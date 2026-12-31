@@ -12,7 +12,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from modules import league_calendar, playoff_bracket, standings_order
+from modules import guillotine, league_calendar, playoff_bracket, standings_order
 
 
 def _safe_text(value: object, default: str = "") -> str:
@@ -219,10 +219,18 @@ def build_league_standings_bundle(
         0,
     )
     playoff_teams = _playoff_team_count(league_settings)
+    # A guillotine league has no playoff bracket and no head-to-head race: the lowest score each week is chopped.
+    # Seeds, a playoff line and "in/out" words would be false there, so none are produced.
+    is_guillotine = bool(guillotine.detect(league_data)["is_guillotine"])
+    if is_guillotine:
+        playoff_teams = None
+        playoff_field = set()
     if playoff_field is None:
         playoff_field = playoff_bracket.league_playoff_field(_safe_text(league_data.get("league_id")), league_data)
     if playoff_field:
         playoff_teams = len(playoff_field)
+    elif is_guillotine:
+        playoff_field = None
     teams_with_games = int((standings_df["games"] > 0).sum()) if not standings_df.empty else 0
     has_divisions = bool(
         not standings_df.empty
@@ -324,5 +332,6 @@ def build_league_standings_bundle(
         "week_label": week_label,
         "playoff_teams": playoff_teams,
         "has_divisions": has_divisions,
+        "is_guillotine": is_guillotine,
         "teams_with_games": teams_with_games,
     }

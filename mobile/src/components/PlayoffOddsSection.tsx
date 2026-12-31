@@ -25,6 +25,7 @@ import { layout, spacing, type ThemeColors, FS } from '../theme';
 const REASONS: Record<string, string> = {
   offseason: 'Playoff odds will be available once the regular season begins.',
   no_playoff_format: "This league's playoff format isn't set yet.",
+  guillotine: 'Guillotine leagues have no playoff race. The lowest score each week is chopped, so there are no odds to show.',
   no_rankings_data: "We don't have enough roster data for this league yet.",
   unavailable: "Playoff odds aren't available for this league right now.",
 };

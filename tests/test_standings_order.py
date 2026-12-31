@@ -108,3 +108,31 @@ def test_live_league_does_not_read_the_bracket():
     with patch("modules.sleeper.get_winners_bracket") as bracket:
         _bundle(rosters, {**_league(playoff_teams=1), "league_id": "123"})
     bracket.assert_not_called()
+
+
+def test_guillotine_league_has_no_playoff_words_and_no_odds():
+    rosters = [_r(1, None, 8, 6, pf=1500), _r(2, None, 9, 5, pf=1700), _r(3, None, 5, 9, pf=1000), _r(4, None, 4, 10, pf=900)]
+    league = {**_league(playoff_teams=2), "name": "Sunday Guillotine"}
+    bundle = _bundle(rosters, league)
+    assert bundle["is_guillotine"] is True and bundle["playoff_teams"] is None
+    frame = bundle["frame"]
+    assert set(frame["playoff_status"]) == {""} and not frame["on_playoff_line"].any()
+    # The same league without the guillotine name keeps its seeds.
+    plain = _bundle(rosters, _league(playoff_teams=2))
+    assert plain["is_guillotine"] is False and plain["frame"]["playoff_status"].str.startswith("Playoff seed").any()
+
+
+def test_guillotine_league_odds_say_so(monkeypatch):
+    rosters = [_r(1, None, 8, 6), _r(2, None, 9, 5)]
+    league = {**_league(playoff_teams=1), "name": "Chopped League", "league_id": "9"}
+    monkeypatch.setattr(playoff_simulator.sleeper, "get_league", lambda lid: league)
+    monkeypatch.setattr(playoff_simulator.sleeper, "get_rosters", lambda lid: rosters)
+    monkeypatch.setattr(playoff_simulator.sleeper, "get_league_roster_profiles", lambda lid: {})
+    import pandas as pd
+
+    monkeypatch.setattr(
+        playoff_simulator.league_rankings, "build_league_rankings_frame_cached",
+        lambda **k: pd.DataFrame([{"roster_id": "1", "power_score": 1.0, "team_name": "A"}, {"roster_id": "2", "power_score": 2.0, "team_name": "B"}]),
+    )
+    out = playoff_simulator.build_league_playoff_odds("9", players_db_path="unused")
+    assert out["reason"] == "guillotine" and out["teams"] == []

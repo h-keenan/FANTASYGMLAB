@@ -723,6 +723,9 @@ def build_league_playoff_odds(
         reason = "offseason" if standings_bundle.get("empty_reason") == "offseason" else "unavailable"
         return {"ok": True, "reason": reason, "teams": []}
 
+    if standings_bundle.get("is_guillotine"):
+        # No playoff race to simulate: the lowest score each week is chopped (see modules.guillotine).
+        return {"ok": True, "reason": "guillotine", "teams": []}
     playoff_teams = standings_bundle.get("playoff_teams")
     if not playoff_teams or playoff_teams <= 0:
         return {"ok": True, "reason": "no_playoff_format", "teams": []}
