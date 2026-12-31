@@ -80,6 +80,11 @@ function TradeHistoryRow({ outcome }: { outcome: PastTradeOutcome }) {
           {pointsLine}
         </p>
       ) : null}
+      {result && result.status === "waiting" && result.message ? (
+        <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="trade-waiting-line">
+          {result.message}
+        </p>
+      ) : null}
       {verdict && result ? (
         <VerdictCallout color="var(--color-text-secondary)" label={result.verdict_label} detail={detailText} />
       ) : null}

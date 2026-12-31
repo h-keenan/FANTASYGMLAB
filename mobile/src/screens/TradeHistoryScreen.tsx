@@ -259,6 +259,9 @@ function TradeHistoryRow({ outcome }: { outcome: PastTradeOutcome }) {
       date={date}
     >
       {pointsLine ? <AppText style={styles.pointsLine}>{pointsLine}</AppText> : null}
+      {result && result.status === 'waiting' && result.message ? (
+        <AppText style={styles.verdictDetail}>{result.message}</AppText>
+      ) : null}
       {verdict && result ? (
         <View style={styles.verdictTextGroup}>
           <AppText style={styles.verdictLabel}>{result.verdict_label}</AppText>

@@ -124,6 +124,6 @@ def fetch_scorecard(config: tor.ResultSweepConfig) -> dict[str, Any]:
         config,
         "trade_outcomes",
         {"select": "outcome,trade_summary,result_summary,result_computed_at,shared_at", "outcome": "eq.yes",
-         "result_summary->>status": "eq.ready", "order": "result_computed_at.desc", "limit": str(FETCH_LIMIT)},
+         "result_summary->>status": "eq.ready", "result_summary->>basis_version": "not.is.null", "order": "result_computed_at.desc", "limit": str(FETCH_LIMIT)},
     )
     return build_scorecard(decisions, trades)

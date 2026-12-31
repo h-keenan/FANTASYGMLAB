@@ -313,6 +313,7 @@ from modules import account_acquisition
 from modules import external_ad_api
 from modules import age_profile
 from modules import decision_log
+from modules import trade_outcome_results
 from modules import derived_cache
 from modules import swr_cache
 from modules import dashboard_swr
@@ -10763,7 +10764,7 @@ def answer_trade_outcome(
 
 def _project_trade_outcome_history(row: dict[str, Any]) -> dict[str, Any]:
     summary = row.get("trade_summary") if isinstance(row.get("trade_summary"), dict) else {}
-    result_summary = row.get("result_summary") if isinstance(row.get("result_summary"), dict) else None
+    result_summary = trade_outcome_results.current_result_summary(row.get("result_summary"))
     return {
         "id": str(row.get("id") or ""),
         "league_id": str(row.get("league_id") or ""),

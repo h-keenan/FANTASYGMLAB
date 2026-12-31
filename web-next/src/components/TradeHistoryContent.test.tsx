@@ -80,6 +80,31 @@ describe("TradeHistoryContent", () => {
     expect(screen.queryByText(/edge since the trade/)).not.toBeInTheDocument();
   });
 
+  it("says plainly that there is no verdict yet when no games were played since the trade", () => {
+    render(
+      <TradeHistoryContent
+        data={{
+          ok: true,
+          outcomes: [
+            outcome({
+              result_summary: {
+                status: "waiting",
+                reason: "no_games_since_trade",
+                verdict: null,
+                days_since_trade: 30,
+                message: "No verdict yet. None of these players has played a game since the trade. It is judged once 2 games are in.",
+              },
+            }),
+          ],
+        }}
+      />,
+    );
+    expandAll();
+
+    expect(screen.getByTestId("trade-waiting-line")).toHaveTextContent("No verdict yet");
+    expect(screen.queryByText(/edge since the trade/)).not.toBeInTheDocument();
+  });
+
   it("renders a ready verdict's label and detail text", () => {
     render(
       <TradeHistoryContent

@@ -2473,8 +2473,10 @@ export interface PendingTradeOutcomesResponse {
  * ever present once a real signal exists; `verdict`/`verdict_label` are null
  * whenever status is 'insufficient_data', never a fabricated call. */
 export interface TradeOutcomeResultSummary {
-  status: 'ready' | 'insufficient_data';
+  status: 'ready' | 'insufficient_data' | 'waiting';
   reason: string;
+  /** Plain words for a 'waiting' result (no games since the trade yet). */
+  message?: string;
   verdict: 'worked_out' | 'didnt_pan_out' | 'mixed' | 'neutral' | null;
   verdict_label?: string;
   confidence?: 'low' | 'medium' | 'high';

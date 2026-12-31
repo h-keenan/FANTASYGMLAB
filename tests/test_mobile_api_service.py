@@ -14736,7 +14736,7 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
             "outcome": "yes",
             "shared_at": "2026-08-01T00:00:00Z",
             "outcome_recorded_at": "2026-08-02T00:00:00Z",
-            "result_summary": {"status": "ready", "verdict": "worked_out"},
+            "result_summary": {"status": "ready", "verdict": "worked_out", "basis_version": 2},
             "result_computed_at": "2026-08-30T00:00:00Z",
         },
         {
@@ -14760,7 +14760,7 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
     assert body["ok"] is True
     assert len(body["outcomes"]) == 2
     assert body["outcomes"][0]["outcome"] == "yes"
-    assert body["outcomes"][0]["result_summary"] == {"status": "ready", "verdict": "worked_out"}
+    assert body["outcomes"][0]["result_summary"] == {"status": "ready", "verdict": "worked_out", "basis_version": 2}
     assert body["outcomes"][1]["outcome"] == "no"
     assert body["outcomes"][1]["result_summary"] is None
     history_url = mock_get.call_args_list[1].args[0]
@@ -17910,6 +17910,7 @@ def test_track_record_requires_auth_and_gates_advanced_on_pro(monkeypatch):
             "trade_summary": {"source": "advice", "confidence": "high"},
             "result_summary": {
                 "status": "ready",
+                "basis_version": 2,
                 "production": {"net_points_ppr": 34.0, "avg_net_per_week": 8.5, "weeks_counted": 4},
             },
         }
