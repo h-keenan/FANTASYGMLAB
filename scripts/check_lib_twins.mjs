@@ -108,6 +108,7 @@ export const IDENTICAL = [
   "referralCopy.ts",
   "simLobby.ts",
   "simLeagues.ts",
+  "simLeagueDraft.ts",
   "simReactions.ts",
   "simLeagueRanks.ts",
   "simFriendLeague.ts",
