@@ -3,7 +3,7 @@
 import { SimAchievementsModule } from "@/components/SimAchievements";
 import type { SimAchievementsPayload } from "@/lib/simAchievements";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { ListRow, Surface } from "@/components/ui/kit";
@@ -26,6 +26,7 @@ import { SeasonWrappedLauncher } from "@/components/SeasonWrapped";
 import { SimDailyFinal } from "@/components/SimDaily";
 import { SimReviewShareButton } from "@/components/SimReviewShareButton";
 import { api } from "@/lib/api";
+import { GRADING_LINE, gradingRetryPause } from "@/lib/gradingRetry";
 import { buildReviewShareModel, buildSimReviewSections } from "@/lib/simReview";
 import { SIM_REVIEW_COLLAPSED_ON_PHONE, SIM_REVIEW_VIEWS, simReviewViewFor, type SimReviewView } from "@/lib/simLayout";
 import {
@@ -234,15 +235,19 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   const [failed, setFailed] = useState(false);
   const [failMessage, setFailMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [grading, setGrading] = useState(false);
+  const autoAsks = useRef(0);
   const wide = useSimWide();
   const [tab, setTab] = useState<SimReviewView>("overview");
 
   useEffect(() => {
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     api
       .getSimGameResult(gameId)
       .then((body) => {
         if (cancelled) return;
+        setGrading(false);
         if (body.result) {
           setResult(body.result);
           setAchievements(body.achievements ?? null);
@@ -251,18 +256,37 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
           setFailed(true);
         }
       })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        // Only slow or busy: the server finishes and saves the grade, so keep loading and ask again with a growing pause.
+        const pause = gradingRetryPause(error, autoAsks.current);
+        if (pause === null) {
+          setGrading(false);
+          setFailed(true);
+          return;
+        }
+        autoAsks.current += 1;
+        setGrading(true);
+        timer = setTimeout(() => setAttempt((n) => n + 1), pause);
       });
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [gameId, attempt]);
 
   if (failed) {
-    return <EmptyState title={SIM_LOAD_ERROR.finalResult} subtitle={failMessage || "Your season is saved. Try again in a moment."} actionLabel="Try again" onAction={() => { setFailed(false); setFailMessage(""); setAttempt((n) => n + 1); }} />;
+    return <EmptyState title={SIM_LOAD_ERROR.finalResult} subtitle={failMessage || "Your season is saved. Try again in a moment."} actionLabel="Try again" onAction={() => { autoAsks.current = 0; setFailed(false); setFailMessage(""); setAttempt((n) => n + 1); }} />;
   }
-  if (!result) return <div className="flex flex-col gap-3" aria-busy="true"><SkeletonCard lines={4} /><SkeletonCard lines={6} /></div>;
+  if (!result) {
+    return (
+      <div className="flex flex-col gap-3" aria-busy="true">
+        {grading ? <p role="status" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{GRADING_LINE}</p> : null}
+        <SkeletonCard lines={4} />
+        <SkeletonCard lines={6} />
+      </div>
+    );
+  }
 
   const view = normalizeSimResult(result);
   // A dynasty result has no grade and no review (both null): the summary stands in their place.

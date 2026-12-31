@@ -51,6 +51,22 @@ describe("buildSimReviewSections", () => {
   });
 });
 
+describe("decision cards never draw a zero part", () => {
+  const card = (impact: Record<string, unknown>) => reviewDecisionCard({ kind: "waiver", title: "t", detail: "d", impact: { season_value: 1, ...impact } }, 0);
+
+  it("draws wins and points only when they moved", () => {
+    expect(card({ wins: 2, points_per_game: 0.02 })?.delta?.text).toBe("+2 W");
+    expect(card({ wins: 0, points_per_game: -1.34 })?.delta?.text).toBe("-1.3 PPG");
+    expect(card({ wins: -1, points_per_game: -2.5 })?.delta?.text).toBe("-1 W · -2.5 PPG");
+    expect(card({ wins: 1, points_per_game: 0.1 })?.delta?.text).toBe("+1 W · +0.1 PPG");
+  });
+
+  it("draws nothing for a decision with no visible change", () => {
+    expect(card({ wins: 0, points_per_game: 0.04 })?.delta).toBeNull();
+    expect(card({ wins: 0, points_per_game: 0 })?.delta).toBeNull();
+  });
+});
+
 describe("weekly award tally", () => {
   const tally = {
     weeks_counted: 3, weeks_total: 14,
