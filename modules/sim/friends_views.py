@@ -1,7 +1,7 @@
 """What the Friends page reads (``FRIENDS_ENABLED``; the rules are in friends.py and friend_invites.py).
 
 * ``page``: requests in, league invites, friends (paged), requests out, my link, my "allow requests" setting and the badge count: ONE read.
-* ``count``: the badge on the icon, from the same rows as the page (so they always agree), and nothing else.
+* ``count``: the badge on the icon, from the same rows as the page (so they always agree), plus unread chat messages (``chat_unread``, ``total``).
 * ``invite_sheet``: for one lobby, every friend with a ``state`` (``can_invite``, ``invited``, ``in``) and the suggestions.
 * ``suggestions``: people you played a league with, at most 10.
 
@@ -16,9 +16,10 @@ from collections import Counter
 from datetime import datetime
 from typing import Any, Mapping, Sequence
 
-from modules.sim import friend_invites, friends
+from modules.sim import friend_invites, friends, social_chats
+from modules.sim import username_rules as rules
 from modules.sim.friends import Person
-from modules.sim.league_store import EVENT_PAGE, FRIEND_HIDES, FRIEND_INVITES, FRIEND_REQUESTS, PROFILES, RESULTS, LeagueStore, iso, parse_time
+from modules.sim.league_store import CHAT_BLOCKS, EVENT_PAGE, FRIEND_HIDES, FRIEND_INVITES, FRIEND_REQUESTS, PROFILES, RESULTS, LeagueStore, iso, parse_time
 from modules.sim.lobby import LobbyStore, normalize_code
 from modules.sim.store import CONFLICT, SimStoreError
 
@@ -123,12 +124,13 @@ def count(store: LeagueStore, lobbies: LobbyStore | None, user_id: str) -> dict[
     """The badge on the icon. Anybody under 13 or with no age on file has none (the page tells them why)."""
 
     if friends.gate(store, user_id, need_name=False):
-        return friends.say(count=0, requests=0, league_invites=0)
+        return friends.say(count=0, requests=0, league_invites=0, chat_unread=0, total=0)
     waiting, invites, _ = incoming(store, lobbies, user_id)
     people = friends.names_of(store, user_id, [s for _, s in waiting] + [str(e["row"]["inviter_id"]) for e in invites]) if waiting or invites else {}
     r = sum(1 for _, s in waiting if s in people)
     i = sum(1 for e in invites if str(e["row"]["inviter_id"]) in people)
-    return friends.say(count=r + i, requests=r, league_invites=i)
+    chat = social_chats.unread_total(store, user_id)  # 0 with chat off, with no chat table, or for a person who may not chat
+    return friends.say(count=r + i, requests=r, league_invites=i, chat_unread=chat, total=r + i + chat)
 
 
 # ------------------------------------------------------------------ the Friends page
@@ -250,3 +252,95 @@ def invite_sheet(store: LeagueStore, lobbies: LobbyStore | None, user_id: str, c
         sub = "Already in this league" if state == "in" else sub_line(i, shared, rank)
         items.append({**people[i].card(), "state": state, "sub": sub})
     return friends.say(lobby=friend_invites.lobby_view(lobby, seats), friends=items, suggestions=suggest(store, user_id, now, shared=shared, friend_set=set(ids)))
+
+
+# ------------------------------------------------------------------ the person card and the people you blocked
+
+
+def _seasons_played(store: LeagueStore, user_id: str, now: datetime) -> int | None:
+    """How many seasons a person with a public rank profile has results in. Nothing for a person without one: this is public data only."""
+
+    from modules.sim import league_core as core
+    from modules.sim import league_ranks as ranks
+
+    found = friends.rows(store, RESULTS, filters={"user_id": user_id}, order="id.asc", limit=EVENT_PAGE)
+    if not found:
+        return None
+    done = ranks.fold_user(found, ranks.season_of(core.week_start(now)), set())
+    return len(done["seasons"]) or None
+
+
+def person(store: LeagueStore, lobbies: LobbyStore | None, user_id: str, username: object, now: datetime) -> dict[str, Any]:
+    """The card behind a name that was tapped (a friend, a chat message, a lobby seat, a suggestion). Only people you already know: friends,
+    requests either way, people you blocked, and people who share a league with you. Anybody else, a person who blocked you and a name nobody
+    holds are ONE answer (``user_not_found``), so this is never a way to look people up. A constant number of reads.
+
+    ``state`` is ``you``, ``friends``, ``requested``, ``requested_you``, ``blocked`` (you blocked them) or ``none``. ``facts`` holds only what the server
+    really knows: ``leagues_together`` (your latest leagues), ``seasons_played`` (only with a public rank profile). ``public_id`` is set only when a public
+    profile exists. ``trade_leagues`` are the friends leagues you share that are still running (where an offer can be made)."""
+
+    reason = friends.gate(store, user_id)
+    if reason:
+        return friends.say(reason)
+    target = friends.find_person(store, username)
+    if target is None:
+        return friends.say("user_not_found")
+    other = target.user_id
+    if other == user_id:
+        return friends.say(person={**target.card(), "state": "you", "facts": {"leagues_together": 0}, "rank": None, "public_id": None, "trade_leagues": []})
+    mine = friends.rows(store, CHAT_BLOCKS, filters={"blocker_id": user_id, "blocked_id": other}, limit=1)
+    if not mine and friends.is_blocked(store, other, user_id):
+        return friends.say("user_not_found")
+    shared = shared_leagues(store, user_id)
+    together = int(shared["count"].get(other, 0))
+    state = "blocked" if mine else friends.relation(store, user_id, other)
+    if state == "none" and not together:
+        return friends.say("user_not_found")
+    rank = ranks_of(store, [other], now).get(other)
+    profile = store.profiles_of([other]).get(other)
+    facts: dict[str, Any] = {"leagues_together": together}
+    seasons = _seasons_played(store, other, now) if profile else None
+    if seasons:
+        facts["seasons_played"] = seasons
+    trade = []
+    if together and state != "blocked":
+        mine_ids = [str(m["league_id"]) for m in sorted(store.memberships(user_id), key=lambda m: str(m.get("joined_at") or ""), reverse=True)[:LEAGUES_LOOKED_AT]]
+        theirs = {str(m["league_id"]) for m in store.memberships(other)}
+        running = [r for r in store.by_ids([i for i in mine_ids if i in theirs]) if r.get("variant") == "private" and r.get("status") == "playing"]
+        trade = [{"id": str(r["id"]), "name": str(r.get("name") or "")} for r in running[:5]]
+    return friends.say(person={**target.card(), "state": state, "facts": facts, "rank": rank, "public_id": (profile or {}).get("public_id") or None,
+                               "trade_leagues": trade})
+
+
+def blocked_list(store: LeagueStore, user_id: str) -> dict[str, Any]:
+    """The people you blocked (the ONE block table), by username where they have one, else by their latest team name as a stranger reads it."""
+
+    from modules.sim import league_chat
+
+    reason = friends.gate(store, user_id, need_name=False)
+    if reason:
+        return friends.say(reason)
+    out = league_chat.blocks(store, user_id)["blocks"]
+    return friends.say(blocks=[{"id": b["id"], "name": b.get("username") or b["name"], "at": b["at"],
+                                **({"crest_seed": friends.crest_seed(rules.fold(b["username"]))} if b.get("username") else {})} for b in out])
+
+
+def unblock(store: LeagueStore, user_id: str, body: Mapping[str, Any]) -> dict[str, Any]:
+    """Take somebody off your block list, by the id the list gave or by exact username. The same row chat's unblock removes."""
+
+    from modules.sim import league_chat
+
+    reason = friends.gate(store, user_id, need_name=False)
+    if reason:
+        return friends.say(reason)
+    if body.get("id") is not None:
+        done = league_chat.unblock(store, user_id, body.get("id"))
+        return friends.say("block_not_found") if not done["ok"] else friends.say(unblocked=True)
+    target = friends.find_person(store, body.get("username"))
+    if target is not None:
+        found = friends.rows(store, CHAT_BLOCKS, filters={"blocker_id": user_id, "blocked_id": target.user_id}, limit=1)
+        if found:
+            ok, err = store.b.delete(CHAT_BLOCKS, filters={"id": found[0]["id"], "blocker_id": user_id})
+            if not ok:
+                raise SimStoreError(err)
+    return friends.say(unblocked=True)
