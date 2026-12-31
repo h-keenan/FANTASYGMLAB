@@ -53,7 +53,7 @@ function WidePlaceControl() {
   if (!session && place.kind !== "league") return null;
   const savedSport = (saved.rows.find((r) => place.kind === "league" && r.league_id === place.leagueId) as { sport?: string | null } | undefined)?.sport;
   return (
-    <div ref={anchor} className="relative min-w-0 max-w-[60%]" data-testid="wide-place-control">
+    <div ref={anchor} className="wide-place-control relative min-w-0" data-testid="wide-place-control">
       <PlaceButton place={place} open={open} onOpen={() => setOpen((v) => !v)} sport={savedSport} />
       <PlaceSwitcherPopover open={open} onClose={() => setOpen(false)} place={place} anchorRef={anchor} />
     </div>

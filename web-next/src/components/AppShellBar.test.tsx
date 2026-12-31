@@ -65,7 +65,7 @@ describe("AppShellBar", () => {
   });
 
   it("Friends joins the Fantasy Sim bar only when friends is switched on, and lights on the Friends page", async () => {
-    const spy = vi.spyOn(api, "getFriendOptions").mockResolvedValue({ ok: true, usernames: true, sizes: [7] } as never);
+    const spy = vi.spyOn(api, "getFriendsCount").mockResolvedValue({ ok: true, count: 0 } as never);
     nav.pathname = "/friends";
     nav.leagueId = undefined;
     render(<AppShellBar />);

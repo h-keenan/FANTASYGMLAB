@@ -21,7 +21,7 @@ import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations, type NavDest
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabForSegment } from "@/lib/pageFamilies";
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
-import { useFriendOptions } from "@/components/friends/useFriendOptions";
+import { useFriendsCount } from "@/components/friends/useFriends";
 import { placeMenuGroup } from "@/lib/headerPlace";
 import { menuItemHref } from "@/lib/placeRoutes";
 import { usePlace } from "@/lib/usePlace";
@@ -37,6 +37,9 @@ import { usePlace } from "@/lib/usePlace";
  * GmOrb does (src/lib/navDestinations.ts) so neither surface can drift
  * out of sync with the other about what pages exist.
  */
+/** The Sim group's icons: the same ones a real league uses for the same page. */
+const SIM_MENU_GLYPH: Record<string, NavDestination["glyph"]> = { leagues: "leagueRankings", friends: "community", gauntlet: "leagueRankings", daily: "matchup", team: "myTeam", players: "players", trades: "tradeHub", chat: "news" };
+
 export function DesktopSidebar() {
   const { session } = useAuth();
   const hydrated = useHydrated();
@@ -50,7 +53,7 @@ export function DesktopSidebar() {
   const showProMarkers = useIsPro() === false;
   // The side menu follows the place like the header button and the bar do: a Sim place adds its own group (lib/headerPlace.ts placeMenuGroup).
   const { place } = usePlace(false);
-  const friendsOn = useFriendOptions(place.kind === "simHome").status === "ready";
+  const friendsOn = useFriendsCount(place.kind === "simHome").status === "on";
   const simGroup = placeMenuGroup(place, { friendsOn });
   const sample = isSamplePath(pathname);
   const [sampleActive, setSampleActive] = useState<SampleTab>("dashboard");
@@ -60,6 +63,9 @@ export function DesktopSidebar() {
     window.addEventListener(SAMPLE_ACTIVE_EVENT, onActive);
     return () => window.removeEventListener(SAMPLE_ACTIVE_EVENT, onActive);
   }, [sample]);
+
+  // In a Sim place the Sim group above already has the way home, so "Fantasy Sim" is not listed (and lit) a second time below.
+  const general = simGroup ? generalDestinations.filter((d) => d.key !== "gm-game") : generalDestinations;
 
   // From 1024 the page-family tab strips (Trades / Team / League) step aside because this nav owns section navigation. A family
   // tab the sidebar has no entry of its own for (Trade Hub's Finder / Grade a trade / History) is listed under its family's first
@@ -134,7 +140,7 @@ export function DesktopSidebar() {
         <SidebarSection
           label={simGroup.label}
           pathname={pathname}
-          destinations={simGroup.items.map((item) => ({ key: `place-${item.key}`, label: item.label, path: menuItemHref(place, item.key), glyph: "fantasySim", color: "var(--color-accent)", subtitle: "" }) as NavDestination)}
+          destinations={simGroup.items.map((item) => ({ key: `place-${item.key}`, label: item.label, path: menuItemHref(place, item.key), glyph: SIM_MENU_GLYPH[item.key] ?? "fantasySim", color: "var(--color-accent)", subtitle: "" }) as NavDestination)}
         />
       ) : !session ? (
         <Link href={SAMPLE_PATH} className="px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>
@@ -150,7 +156,7 @@ export function DesktopSidebar() {
         <SidebarSection label="GM Tools" destinations={gmToolsDestinations} pathname={pathname} showPro={showProMarkers} extras={familyExtras} />
       ) : null}
 
-      <SidebarSection label="General" destinations={demoOnly ? demoUsableDestinations(generalDestinations) : generalDestinations} pathname={pathname} showPro={showProMarkers} />
+      <SidebarSection label="General" destinations={demoOnly ? demoUsableDestinations(general) : general} pathname={pathname} showPro={showProMarkers} />
 
       <SidebarSection label="Account" destinations={demoOnly ? demoUsableDestinations(accountDestinations) : accountDestinations} pathname={pathname} showPro={showProMarkers} />
 

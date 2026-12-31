@@ -11,7 +11,7 @@ import { useFooterHideOnScroll } from "@/lib/useFooterHideOnScroll";
 import { getPillState, getServerPillState, setPillBarPresent, subscribePill } from "@/lib/bottomPillStore";
 import { routeFamilyPillContext } from "@/lib/pageFamilyPill";
 import { shellActiveTab, shellLeagueContext, shellTabs, SHELL_ACTION_SLOT_ID } from "@/lib/shellNav";
-import { useFriendOptions } from "@/components/friends/useFriendOptions";
+import { useFriendsCount } from "@/components/friends/useFriends";
 import { placeBarActive, type Place } from "@/lib/headerPlace";
 import { placeTabs } from "@/lib/placeRoutes";
 import { usePlace } from "@/lib/usePlace";
@@ -47,7 +47,7 @@ function ShellBarInner() {
   // home and a shared Sim league each have their own. A solo game draws its own bar, so here it reads as the Sim home.
   const { place: found } = usePlace(false);
   const place: Place = found.kind === "solo" ? { kind: "simHome", page: "home" } : found;
-  const friendsOn = useFriendOptions(place.kind === "simHome").status === "ready";
+  const friendsOn = useFriendsCount(place.kind === "simHome").status === "on";
   const tabs = place.kind === "league" ? shellTabs({ leagueId, leagueName }) : placeTabs(place, { friendsOn });
   const active = place.kind === "league" ? shellActiveTab(pathname, true) : placeBarActive(place);
   const [moreOpen, setMoreOpen] = useState(false);

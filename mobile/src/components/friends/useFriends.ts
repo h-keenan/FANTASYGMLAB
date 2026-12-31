@@ -37,10 +37,11 @@ export type FriendsCountState = { status: 'pending' | 'off' | 'on'; count: numbe
  * The number on the people icon (GET /friends/count). Nothing is drawn until it answers; a 404, `friends_unavailable` or any failure means
  * no icon at all, never an error. It reads again when the app comes back to the front.
  */
-export function useFriendsCount(): FriendsCountState & { reload: () => void } {
+export function useFriendsCount(enabled = true): FriendsCountState & { reload: () => void } {
   const [state, setState] = useState<FriendsCountState>({ status: 'pending', count: 0 });
   const [tick, setTick] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     const read = (res: FriendsCountResponse | undefined) => {
       if (!live) return;
@@ -57,7 +58,7 @@ export function useFriendsCount(): FriendsCountState & { reload: () => void } {
     return () => {
       live = false;
     };
-  }, [tick]);
+  }, [tick, enabled]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') setTick((n) => n + 1);

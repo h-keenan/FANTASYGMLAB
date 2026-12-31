@@ -30,7 +30,7 @@ import { useSimGameOwnsOrb } from '../lib/simGameChrome';
 import { usePresence } from '../lib/usePresence';
 import { getLastLeague, lastLeagueVersion, subscribeLastLeague } from '../lib/lastLeague';
 import { useShowProTags } from '../lib/useShowProTags';
-import { useFriendOptions } from './friends/useFriendOptions';
+import { useFriendsCount } from './friends/useFriends';
 import { placeBarActive, placeBarTabs, type Place } from '../lib/headerPlace.ts';
 import { placeForRoute, placeTabTarget } from '../lib/placeRoutes.ts';
 import { trackPlacePage } from '../navigation/placeNavigation';
@@ -144,7 +144,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   // their own bars. An open solo game draws its own bar (the footer is off then).
   const place: Place = routePlace ?? (league ? { kind: 'league', leagueId: league.leagueId, leagueName: league.leagueName } : { kind: 'all' });
   const inLeague = place.kind === 'league';
-  const friendsOn = useFriendOptions(place.kind === 'simHome').status === 'ready';
+  const friendsOn = useFriendsCount(place.kind === 'simHome').status === 'on';
   useEffect(() => trackPlacePage(routeName, routeParams), [routeName, routeParams]);
   const tabs = inLeague ? footerTabs(true) : placeBarTabs(place, { friendsOn });
   // A page the table does not know keeps lit the tab it was opened from: the focused tab of the Tabs host under it.
