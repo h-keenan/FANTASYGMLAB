@@ -27,6 +27,17 @@ test('apple re-auth failure does not block deletion', async () => {
   assert.equal(out.error, null);
 });
 
+test('cancelling the second Apple sheet (no code) still deletes, sends no Apple code and reports no error', async () => {
+  let body = 'unset';
+  const out = await requestAccountDeletion({
+    ...base,
+    fetchFn: async (_u, init) => { body = init.body; return resp(200, {}); },
+    getAppleAuthorizationCode: async () => null,
+  });
+  assert.equal(body, '{}');
+  assert.deepEqual(out, { error: null });
+});
+
 test('server refusal shows plain copy, not the server text', async () => {
   const out = await requestAccountDeletion({
     ...base,
