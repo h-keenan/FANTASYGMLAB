@@ -9,7 +9,7 @@ const noopSubscribe = () => () => {};
 import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { api, type AlertsResponse, type NewsResponse } from "@/lib/api";
-import { useDefaultLeague } from "@/lib/useDefaultLeague";
+import { useDefaultLeagueState } from "@/lib/useDefaultLeague";
 import { NewsContent } from "@/components/NewsContent";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { newsHref, resolveNewsTab, type NewsTab } from "@/lib/newsLinks";
@@ -46,7 +46,7 @@ function NewsPageBody() {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
 
-  const defaultLeague = useDefaultLeague();
+  const { league: defaultLeague, failed: leagueFailed, retry: retryLeague } = useDefaultLeagueState();
   // The address drives the page: /news?player=<id>&name=<name> (the quick view's "See all news") and
   // `?tab=league&league=<id>&name=<n>[&recaps=roundup&week=N]` (the retired /league-recaps route, push deep links, the orb).
   // Reading the router's search params re-renders the page on every address change, so a soft navigation from one player's
@@ -148,7 +148,10 @@ function NewsPageBody() {
       allNewsHref={newsHref({ leagueId: leagueFromUrl?.leagueId, leagueName: leagueFromUrl?.leagueName })}
       leagueTab={
         // The league is still being looked up (default league): hold the tab body instead of flashing "Pick a league".
-        tab === "league" && !recapLeague && defaultLeague === null ? null : (
+        // A failed read says so with Try again; it is never a blank tab.
+        tab === "league" && !recapLeague && defaultLeague === null ? (
+          leagueFailed ? <ErrorState compact message="Couldn't find your league just now." onRetry={retryLeague} /> : null
+        ) : (
           <NewsLeagueTab league={recapLeague} recapsTab={initialUrl?.recapsTab} week={initialUrl?.week} />
         )
       }

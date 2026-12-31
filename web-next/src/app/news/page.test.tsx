@@ -5,13 +5,15 @@ const session = { access_token: "tok" };
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session, loading: false }) }));
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackClientError: vi.fn() }));
-vi.mock("@/lib/useDefaultLeague", () => ({ useDefaultLeague: () => ({ only: { leagueId: "l1", leagueName: "Test League" } }) }));
+const defaultLeagueState = vi.hoisted(() => ({ value: { league: { only: { leagueId: "l1", leagueName: "Test League" } } as unknown, failed: false, retry: () => {} } }));
+vi.mock("@/lib/useDefaultLeague", () => ({ useDefaultLeagueState: () => defaultLeagueState.value }));
 vi.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, api: { getNews: vi.fn(), getPlayerNews: vi.fn(), getLeagueAlerts: vi.fn() } }));
 vi.mock("@/components/NewsContent", () => ({
-  NewsContent: ({ alerts, alertsFailed, onRetryAlerts, tab, onTabChange, playerName }: { alerts: { items: unknown[] } | null; alertsFailed: boolean; onRetryAlerts: () => void; tab: string; onTabChange: (t: "nfl" | "league") => void; playerName: string | null }) => (
+  NewsContent: ({ alerts, alertsFailed, onRetryAlerts, tab, onTabChange, playerName, leagueTab }: { leagueTab?: unknown; alerts: { items: unknown[] } | null; alertsFailed: boolean; onRetryAlerts: () => void; tab: string; onTabChange: (t: "nfl" | "league") => void; playerName: string | null }) => (
     <div>
       <button data-testid="news" data-failed={String(alertsFailed)} data-items={alerts ? alerts.items.length : "none"} onClick={onRetryAlerts} />
       <button data-testid="tab" data-tab={tab} data-player={playerName ?? ""} onClick={() => onTabChange("nfl")} />
+      {leagueTab as React.ReactNode}
     </div>
   ),
 }));
@@ -34,6 +36,22 @@ describe("NewsPage", () => {
     await waitFor(() => expect(news).toHaveAttribute("data-items", "1"));
     expect(news).toHaveAttribute("data-failed", "false");
     expect(api.getNews).toHaveBeenCalledTimes(1);
+  });
+
+  it("My League says the league lookup failed and offers Try again, never a blank tab", async () => {
+    const retry = vi.fn();
+    defaultLeagueState.value = { league: null, failed: true, retry };
+    window.history.pushState(null, "", "/news?tab=league");
+    try {
+      vi.mocked(api.getLeagueAlerts).mockResolvedValue({ ok: true, items: [] } as never);
+      render(<NewsPage />);
+      await screen.findByText("Couldn't find your league just now.");
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(retry).toHaveBeenCalledTimes(1);
+    } finally {
+      defaultLeagueState.value = { league: { only: { leagueId: "l1", leagueName: "Test League" } }, failed: false, retry: () => {} };
+      window.history.pushState(null, "", "/news");
+    }
   });
 
   it("shows plain words, not the browser's own error, when the feed fails", async () => {

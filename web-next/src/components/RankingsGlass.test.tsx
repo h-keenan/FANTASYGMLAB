@@ -40,3 +40,12 @@ describe("RankingsGlass", () => {
     expect(onOpen).toHaveBeenCalledWith("2", "Team 2", "owner2", null);
   });
 });
+
+describe("RankingsGlass without a team sheet (imported league)", () => {
+  it("draws plain rows, not buttons that open nothing", () => {
+    render(<TopAndYouList teams={teams} view="standings" myRosterId="9" />);
+    expect(screen.getByTestId("rankings-row-1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Open manager profile/ })).toBeNull();
+    expect(screen.getByTestId("rankings-row-1").tagName).toBe("DIV");
+  });
+});

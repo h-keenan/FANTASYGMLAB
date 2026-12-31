@@ -3475,6 +3475,43 @@ def test_player_search_available_only_excludes_rostered_players(monkeypatch):
     assert free_ids == all_ids - {ids[0]}
 
 
+def test_player_search_serves_an_imported_league_from_its_own_pool_and_rosters(monkeypatch):
+    """/players/search used to be refused (409) for imported leagues, so a deep bench or rookie name could not be found or added to
+    a trade. It answers from the league's own valued pool, and `available_only` reads that league's own rosters: an imported
+    league whose rosters did not read is a failed read, never "everybody is a free agent"."""
+
+    from urllib.parse import quote
+
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    fake_league = {
+        "scoring_settings": {"rec": 1.0},
+        "settings": {"type": 2},
+        "roster_positions": ["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "BN"],
+        "total_rosters": 12,
+    }
+    frame = _fake_players_frame()
+    ids = [str(pid) for pid in frame["player_id"]]
+    headers = {"Authorization": "Bearer good-token"}
+    base = f"/v1/leagues/{quote('espn:42654852:2026', safe='')}/players/search"
+    with patch_http("get", return_value=auth_user_response):
+        with patch("modules.sleeper.get_league", return_value=fake_league):
+            with patch("modules.rankings.load_players", return_value=frame):
+                with patch("modules.player_eligibility.filter_current_fantasy_players", side_effect=lambda df, **kwargs: df):
+                    with patch("modules.sleeper.get_rosters", return_value=[{"roster_id": 1, "players": [ids[0]]}]):
+                        found = client.get(f"{base}?q=r", headers=headers)
+                        by_id = client.get(f"{base}?ids={ids[1]}", headers=headers)
+                        free = client.get(f"{base}?q=r&available_only=true", headers=headers)
+                    with patch("modules.sleeper.get_rosters", return_value=[]):
+                        unread = client.get(f"{base}?q=r&available_only=true", headers=headers)
+
+    assert found.status_code == 200 and ids[0] in {p["player_id"] for p in found.json()["players"]}
+    assert [p["player_id"] for p in by_id.json()["players"]] == [ids[1]]
+    assert free.status_code == 200 and ids[0] not in {p["player_id"] for p in free.json()["players"]}
+    assert unread.status_code in (404, 409), unread.text
+
+
 def test_rankings_endpoint_returns_404_for_missing_league(monkeypatch):
     client = _client(monkeypatch)
 

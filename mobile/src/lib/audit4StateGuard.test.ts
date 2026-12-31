@@ -17,7 +17,7 @@ test('Matchup says when a refresh failed and the guillotine page pulls to refres
   assert.match(src, /matchupQuery\.isRefetchError \? <RefreshFailedStrip/);
   const guillotine = src.slice(src.indexOf('if (guillotine) {'), src.indexOf('if (!matchup || !matchup.my_team'));
   assert.match(guillotine, /refreshControl=/);
-  assert.match(src, /if \(guillotineQuery\.isPending\) return <SkeletonPage/);
+  assert.match(src, /if \(guillotineAsked && guillotineQuery\.isPending\) return <SkeletonPage/);
   assert.match(src, /guillotineQuery\.refetch\(\)/);
   assert.equal((src.match(/hitSlop=\{LINK_HIT_SLOP\}/g) ?? []).length, 2);
 });

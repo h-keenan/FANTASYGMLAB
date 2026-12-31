@@ -104,7 +104,7 @@ function TeamRow({ team, view, total, myRosterId, onOpen, divider }: { team: Tea
   // No opener (an imported league has no team sheet): a plain row, not a button that goes nowhere.
   const Row: ElementType = onOpen ? "button" : "div";
   const press = onOpen
-    ? { type: "button", onClick: () => onOpen(team.roster_id, row.name, team.owner_name, team.avatar_url), "aria-label": `${row.name}, ${row.rankText}, ${row.metric} ${row.metricLabel}. Open manager profile` }
+    ? { type: "button" as const, onClick: () => onOpen(team.roster_id, row.name, team.owner_name, team.avatar_url), "aria-label": `${row.name}, ${row.rankText}, ${row.metric} ${row.metricLabel}. Open manager profile` }
     : {};
   return (
     <Row
