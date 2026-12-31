@@ -11,6 +11,7 @@ import {
   leagueMode,
   quietSummary,
   stepQuietHour,
+  timezoneNeedsRefresh,
 } from "./notificationControls";
 
 const PRESETS = [
@@ -63,5 +64,11 @@ describe("notificationControls", () => {
     expect(stepQuietHour(23, 1, 0)).toBe(1);
     expect(stepQuietHour(5, 1, 20)).toBe(6);
     expect(stepQuietHour(5, -1, 20)).toBe(4);
+  });
+  it("refreshes the saved zone only when the device's differs", () => {
+    expect(timezoneNeedsRefresh("America/New_York", "America/Los_Angeles")).toBe(true);
+    expect(timezoneNeedsRefresh("", "America/Chicago")).toBe(true);
+    expect(timezoneNeedsRefresh("America/Chicago", "America/Chicago")).toBe(false);
+    expect(timezoneNeedsRefresh("America/Chicago", "")).toBe(false);
   });
 });

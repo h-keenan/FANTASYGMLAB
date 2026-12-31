@@ -22,6 +22,7 @@ import {
   digestEnabled,
   digestPatch,
   leagueMode,
+  timezoneNeedsRefresh,
 } from "@/lib/notificationControls";
 import { supabase } from "@/lib/supabase";
 
@@ -73,6 +74,9 @@ export function NotificationControls() {
         if (result.ok) {
           setData(result);
           setLoadFailed(false);
+          // The browser's current zone wins over an old saved one: refresh it when it differs, never on every visit.
+          const zone = deviceTimezone();
+          if (timezoneNeedsRefresh(result.prefs.timezone, zone)) void api.updateNotificationPreferences({ timezone: zone }).catch(() => {});
         } else setLoadFailed(true);
       })
       .catch(() => {

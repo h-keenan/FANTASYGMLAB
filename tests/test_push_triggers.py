@@ -1709,3 +1709,35 @@ def test_every_alert_push_payload_carries_its_category(category):
     )
     assert data["category"] == category
     assert data["url"].startswith("/")
+
+
+def _quiet_prefs_row(saved_zone):
+    return Mock(
+        status_code=200,
+        json=lambda: [{"user_id": "u1", "settings": {"notification_prefs": {"timezone": saved_zone}}}],
+    )
+
+
+def test_sweep_reads_quiet_hours_in_the_phones_zone_not_an_old_saved_one(monkeypatch):
+    # 04:00 UTC: midnight in New York (quiet), 9 PM in Los Angeles (not quiet).
+    monkeypatch.setattr(push_triggers, "_utcnow", lambda: datetime(2026, 10, 22, 4, 0, tzinfo=timezone.utc))
+    monkeypatch.setattr(push_triggers, "fetch_push_timezones", lambda config: {"u1": "America/Los_Angeles"})
+    stats, _post = _run_injury_sweep(preferences_response=_quiet_prefs_row("America/New_York"))
+    assert stats["held_quiet_hours"] == 0
+    assert stats["pushes_sent"] == 1
+
+
+def test_sweep_falls_back_to_the_saved_zone_when_no_phone_zone_is_known(monkeypatch):
+    monkeypatch.setattr(push_triggers, "_utcnow", lambda: datetime(2026, 10, 22, 4, 0, tzinfo=timezone.utc))
+    stats, mock_post = _run_injury_sweep(preferences_response=_quiet_prefs_row("America/New_York"))
+    assert stats["held_quiet_hours"] == 1
+    mock_post.assert_not_called()
+
+
+def test_resolve_timezone_prefers_the_phone_then_the_saved_zone():
+    from modules import notification_prefs as np_
+
+    assert np_.resolve_timezone("Europe/Paris", "America/New_York") == "Europe/Paris"
+    assert np_.resolve_timezone("", "America/New_York") == "America/New_York"
+    assert np_.resolve_timezone("garbage", "America/Chicago") == "America/Chicago"
+    assert np_.resolve_timezone("", "") == ""

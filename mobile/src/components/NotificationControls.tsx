@@ -19,6 +19,7 @@ import {
   hourLabel,
   leagueMode,
   stepQuietHour,
+  timezoneNeedsRefresh,
 } from '../lib/notificationControls';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -45,7 +46,11 @@ export default function NotificationControls({ savedLeagues }: Props) {
     api
       .getNotificationPreferences()
       .then((result) => {
-        if (!cancelled && result.ok) setData(result);
+        if (cancelled || !result.ok) return;
+        setData(result);
+        // The phone's current zone wins over an old saved one: refresh it when it differs, never on every visit.
+        const zone = deviceTimezone();
+        if (timezoneNeedsRefresh(result.prefs.timezone, zone)) void api.updateNotificationPreferences({ timezone: zone }).catch(() => {});
       })
       .catch(() => {});
     return () => {

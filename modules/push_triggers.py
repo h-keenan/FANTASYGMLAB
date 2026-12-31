@@ -2111,7 +2111,7 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
             continue
 
         now = _utcnow()
-        tz_name = user_prefs.get("timezone") or timezones.get(user_id, "")
+        tz_name = notification_prefs.resolve_timezone(timezones.get(user_id, ""), user_prefs.get("timezone"))
         tz_known = bool(tz_name)
         tz_name = tz_name or DEFAULT_TIMEZONE
         sent_count_holder: dict[str, int | None] = {}
@@ -2326,7 +2326,7 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
             continue
         user_prefs = user_notification_prefs.get(user_id) or notification_prefs.default_prefs()
         now = _utcnow()
-        tz_name = user_prefs.get("timezone") or timezones.get(user_id, "")
+        tz_name = notification_prefs.resolve_timezone(timezones.get(user_id, ""), user_prefs.get("timezone"))
         tz_known = bool(tz_name)
         tz_name = tz_name or DEFAULT_TIMEZONE
 

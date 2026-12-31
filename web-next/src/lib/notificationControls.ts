@@ -107,6 +107,16 @@ export function stepQuietHour(value: number, delta: 1 | -1, other: number): numb
   return next === other ? (next + delta + 24) % 24 : next;
 }
 
+/**
+ * Which zone wins, in one place (server: notification_prefs.resolve_timezone): the phone's own zone, refreshed every time
+ * the app starts, wins over the zone saved with these preferences. The saved zone is only a snapshot kept for people
+ * with no phone registered, so opening these controls refreshes it, and writes only when it differs (never each time).
+ * There is no screen where a person picks a zone on purpose.
+ */
+export function timezoneNeedsRefresh(saved: string | null | undefined, device: string): boolean {
+  return device !== "" && (saved ?? "") !== device;
+}
+
 /** The device/browser IANA timezone, sent with quiet-hours edits so the
  * window means the user's own local time. "" when unavailable. */
 export function deviceTimezone(): string {

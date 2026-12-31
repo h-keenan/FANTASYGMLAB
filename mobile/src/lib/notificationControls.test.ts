@@ -14,6 +14,7 @@ import {
   leagueMode,
   quietSummary,
   stepQuietHour,
+  timezoneNeedsRefresh,
 } from './notificationControls.ts';
 
 const PRESETS = [
@@ -65,4 +66,11 @@ test('a quiet-hours step skips the other end of the window, so a tap is never ig
   assert.equal(stepQuietHour(23, 1, 0), 1);
   assert.equal(stepQuietHour(5, 1, 20), 6);
   assert.equal(stepQuietHour(5, -1, 20), 4);
+});
+
+test('refreshes the saved zone only when the device zone differs', () => {
+  assert.equal(timezoneNeedsRefresh('America/New_York', 'America/Los_Angeles'), true);
+  assert.equal(timezoneNeedsRefresh('', 'America/Chicago'), true);
+  assert.equal(timezoneNeedsRefresh('America/Chicago', 'America/Chicago'), false);
+  assert.equal(timezoneNeedsRefresh('America/Chicago', ''), false);
 });
