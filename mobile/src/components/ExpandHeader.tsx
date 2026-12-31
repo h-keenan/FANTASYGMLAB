@@ -8,7 +8,9 @@ import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { CompactTone } from '../lib/compactModule';
 import { EASE, MOTION_MS } from '../lib/motion';
+import { topicColor } from '../lib/destinationAccent';
 import type { TabIconName } from '../lib/tabIcons';
+import { topicForIcon, type Topic } from '../lib/topicColors';
 import type { ThemeColors } from '../theme';
 
 import { FS, radii, spacing } from '../theme';
@@ -28,9 +30,9 @@ export function expandToneColor(tone: CompactTone | undefined, colors: ThemeColo
 }
 
 /** The tinted rounded icon tile (web IconTile): a soft disc of the tone behind a real registry glyph (no emoji). */
-export function IconTile({ icon, tone = 'accent', size = 32, children }: { icon?: TabIconName; tone?: CompactTone; size?: number; children?: ReactNode }) {
+export function IconTile({ icon, tone, topic, size = 32, children }: { icon?: TabIconName; /** A state colour; wins over the topic so a warning or success glyph keeps its meaning. */ tone?: CompactTone; /** The page topic (lib/topicColors.ts) that sets the glyph colour. Left out, a registry glyph with a topic of its own wears that one. */ topic?: Topic; size?: number; children?: ReactNode }) {
   const { colors } = useThemeMode();
-  const color = expandToneColor(tone, colors);
+  const color = tone ? expandToneColor(tone, colors) : topicColor(colors, topic ?? topicForIcon(icon) ?? 'today');
   const hex = /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}29` : colors.glassInset;
   return (
     <View testID="expand-tile" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: hex }}>
@@ -57,7 +59,8 @@ export function ValueChip({ children, tone, wrap = false }: { children: ReactNod
 export function ExpandHeaderFace({
   icon,
   iconNode,
-  tone = 'accent',
+  tone,
+  topic,
   title,
   summary,
   value,
@@ -70,6 +73,8 @@ export function ExpandHeaderFace({
   icon: TabIconName;
   iconNode?: ReactNode;
   tone?: CompactTone;
+  /** The page topic that colours the tile glyph (see IconTile). */
+  topic?: Topic;
   title: ReactNode;
   summary?: ReactNode;
   value?: ReactNode;
@@ -83,7 +88,7 @@ export function ExpandHeaderFace({
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <>
-      {leading ?? <IconTile icon={icon} tone={tone}>{iconNode}</IconTile>}
+      {leading ?? <IconTile icon={icon} tone={tone} topic={topic}>{iconNode}</IconTile>}
       <View style={styles.text}>
         <View style={styles.titleRow}>
           {typeof title === 'string' ? <AppText style={styles.title} numberOfLines={1}>{title}</AppText> : title}

@@ -1,7 +1,6 @@
 import type { NavGlyphName } from "@/components/NavDestinationGlyph";
 import type { CollegeInterest } from "@/lib/displayPreferences";
-import { ACCENT_BY_DESTINATION } from "@/lib/destinationAccents.generated";
-import { accentVar as accent } from "@/lib/destinationAccent";
+import { pageTopicVar, topicVar } from "@/lib/destinationAccent";
 import { HOME_STANDING_SUBTITLE, HOME_SUBTITLE, NAV_PAGES, navPagesIn, type NavCatalogPage } from "@/lib/navCatalog";
 import { newsHref } from "@/lib/newsLinks";
 import { HOME_PATH } from "@/lib/retiredRoutes";
@@ -14,7 +13,7 @@ export interface NavDestination {
   path: string;
   subtitle: string;
   glyph: NavGlyphName;
-  // Per-destination accent, reusing existing semantic tokens (never a new
+  // Per-destination topic colour (lib/topicColors.ts), reusing existing semantic tokens (never a new
   // hex) — coridian_, 2026-10-17: "gm orb and soon to be desktop side menu
   // glyphs need colors." Picked by rough theme, not arbitrary: Waivers
   // uses --color-opportunity (that token's literal name already matches
@@ -130,8 +129,8 @@ export function useNavDestinations(
     path: page.leagueScoped ? `/${page.key}/${id}${query}` : page.key === "news" ? newsHref({ leagueId, leagueName }) : page.key === "community" ? (leagueId ? `${SOCIAL_PATH}?league=${id}&name=${encodeURIComponent(leagueName)}` : SOCIAL_PATH) : `/${page.key}`,
     subtitle: page.subtitle,
     glyph: GLYPH_BY_PAGE[page.key],
-    // The shared accent map is keyed by catalog id; a page whose label was renamed (Draft Center -> Draft) keeps its id.
-    color: accent(ACCENT_BY_DESTINATION[page.key] ? page.key : page.label),
+    // One topic colour per page (lib/topicColors.ts), the same one its icons wear inside the page.
+    color: pageTopicVar(page.key),
     pro: page.pro,
     tabs: page.tabs
       ?.filter((tab) => !(collegeInterest === "off" && page.key === "players" && tab.label === "Prospects"))
@@ -154,7 +153,7 @@ export function useNavDestinations(
       path: HOME_PATH,
       subtitle: HOME_SUBTITLE,
       glyph: "home",
-      color: "var(--color-accent)",
+      color: topicVar("leagues"),
       // Portfolio became a section of Home (2026-11-16 nav consolidation): your standing across every league.
       tabs: [{ label: "Standing", path: `${HOME_PATH}#standing`, subtitle: HOME_STANDING_SUBTITLE, keywords: ["portfolio", "every league", "all leagues", "exposure"], pro: true }],
     },
@@ -164,8 +163,8 @@ export function useNavDestinations(
   // Account-wide chrome that used to be reachable only through the header
   // MENU (Account) or from inside an upsell card (Pro). Not league-scoped.
   const accountDestinations: NavDestination[] = [
-    { label: "Pro", path: "/premium", subtitle: "Plans and billing", glyph: "pro", color: "var(--color-premium)" },
-    { label: "Account", path: "/account", subtitle: "Sign-in, preferences, and settings", glyph: "account", color: "var(--color-text-secondary)" },
+    { label: "Pro", path: "/premium", subtitle: "Plans and billing", glyph: "pro", color: topicVar("pro") },
+    { label: "Account", path: "/account", subtitle: "Sign-in, preferences, and settings", glyph: "account", color: topicVar("account") },
   ];
 
   return { coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations };
