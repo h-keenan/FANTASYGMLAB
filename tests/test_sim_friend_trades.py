@@ -122,6 +122,13 @@ def trade_rows(env, lid):
     return [r for r in env.league.tables.get(TRADES, []) if r["league_id"] == lid]
 
 
+def people_offers(env, lid):
+    """The offers people made, oldest first. AI teams send offers of their own (no ``from_user``), and which ones they send differs from league to
+    league, so a test that counts or takes the first row must not see them."""
+
+    return [r for r in trade_rows(env, lid) if r["from_user"] is not None]
+
+
 def status_of(env, lid, trade_id):
     return next(r["status"] for r in env.league.tables[TRADES] if r["id"] == trade_id)
 
@@ -255,7 +262,7 @@ def test_a_counter_declines_the_offer_and_makes_a_new_one_linked_to_it():
     got = pids(env, lid, "ann", 2)
     c = tpost(env, "ben", lid, f"{first['trade_id']}/counter", give=mine, get=got)
     assert c["ok"] and c["countered"] == first["trade_id"] and c["status"] == "open"
-    rows = {r["id"]: r for r in trade_rows(env, lid)}
+    rows = {r["id"]: r for r in people_offers(env, lid)}
     assert rows[first["trade_id"]]["status"] == "declined" and rows[first["trade_id"]]["closed_reason"] == "countered"
     assert rows[first["trade_id"]]["countered_by"] == c["trade_id"] and rows[c["trade_id"]]["counter_of"] == first["trade_id"]
     assert rows[c["trade_id"]]["from_tid"] == b and rows[c["trade_id"]]["to_tid"] == a
@@ -297,7 +304,7 @@ def test_double_taps_are_the_same_offer_and_the_same_accept():
     c = cid()
     one = offer(env, lid, "ann", "ben", command_id=c)
     two = offer(env, lid, "ann", "ben", command_id=c)
-    assert one["trade_id"] == two["trade_id"] and two["duplicate"] is True and len(trade_rows(env, lid)) == 1
+    assert one["trade_id"] == two["trade_id"] and two["duplicate"] is True and len(people_offers(env, lid)) == 1
     d = cid()
     first = tpost(env, "ben", lid, f"{one['trade_id']}/accept", command_id=d)
     second = tpost(env, "ben", lid, f"{one['trade_id']}/accept", command_id=d)
@@ -322,7 +329,7 @@ def test_malformed_bodies_are_422_and_nothing_is_stored():
         assert env.client.post(url, json=body, headers=hdr("ann")).status_code == 422, body
     assert env.client.post(url, json=[1], headers=hdr("ann")).status_code == 422
     assert env.client.post(f"/v1/sim/leagues/{lid}/trades/{'0' * 8}-0000-4000-8000-{'0' * 12}/accept", json={"command_id": cid()}, headers=hdr("ben")).status_code == 422
-    assert trade_rows(env, lid) == []
+    assert people_offers(env, lid) == []
 
 
 def test_every_refusal_has_a_reason_and_a_message():
@@ -342,7 +349,7 @@ def test_every_refusal_has_a_reason_and_a_message():
         assert ft.MESSAGES[reason]
     out = tpost(env, "ann", lid, "offer", partner="99", give=mine, get=theirs)
     assert out["ok"] is False and out["message"] and no_dashes(out["message"])
-    assert trade_rows(env, lid) == []
+    assert people_offers(env, lid) == []
 
 
 def test_the_caps_per_person_per_pair_and_per_week():
@@ -427,7 +434,7 @@ def test_every_trade_command_gives_a_returning_person_their_team_back(how):
     tick(env, lid)
     assert seat_of(env, lid, who)["missed"] == 0
     if how == "offer":  # and the AI GM left the offered player alone
-        assert holder(env, lid, trade_rows(env, lid)[0]["give"][0]) == tid_of(env, lid, "ann")
+        assert holder(env, lid, people_offers(env, lid)[0]["give"][0]) == tid_of(env, lid, "ann")
 
 
 def test_a_repeated_offer_and_an_answer_in_the_cutoff_write_nothing_to_the_log():
@@ -454,7 +461,7 @@ def test_trades_are_closed_in_the_playoffs_and_after_the_deadline():
     assert status_of(env, lid, late["trade_id"]) in ("open", "expired")  # nothing read it yet
     seen = centre(env, "ben", lid)
     assert seen["open"] is False and seen["closed"] == "trade_deadline_passed" and seen["incoming"] == []
-    assert status_of(env, lid, late["trade_id"]) == "expired" and trade_rows(env, lid)[0]["closed_reason"] == "trade_deadline_passed"
+    assert status_of(env, lid, late["trade_id"]) == "expired" and people_offers(env, lid)[0]["closed_reason"] == "trade_deadline_passed"
     assert offer(env, lid, "ann", "ben")["reason"] == "trade_deadline_passed"
     assert tpost(env, "ben", lid, f"{late['trade_id']}/accept")["reason"] == "offer_closed"
 
@@ -486,7 +493,7 @@ def test_an_offer_lives_through_one_game_and_is_gone_when_the_second_has_been_pl
     tick(env, lid)
     assert [o for o in centre(env, "ben", lid)["incoming"] if "ai" not in o] == [] and status_of(env, lid, made["trade_id"]) == "expired"
     assert tpost(env, "ben", lid, f"{made['trade_id']}/accept")["reason"] == "offer_closed"
-    assert [o["closed_text"] for o in centre(env, "ben", lid)["recent"]] == ["The offer ran out."]
+    assert [o["closed_text"] for o in centre(env, "ben", lid)["recent"] if "ai" not in o] == ["The offer ran out."]
 
 
 def test_a_paused_league_takes_and_answers_offers_and_nothing_runs_out_by_the_clock():
@@ -515,10 +522,10 @@ def test_a_side_that_would_end_over_the_limit_must_name_who_it_drops_when_offeri
     keep = pids(env, lid, "ann", 3, skip=give)
     assert offer(env, lid, "ann", "ben", give, get, drops=[keep[0], keep[1]])["reason"] == "too_many_drops"
     elsewhere = pids(env, lid, "ben", 6, skip=get)[0]  # a player on the other team who is not in the deal
-    assert offer(env, lid, "ann", "ben", give, get, drops=[elsewhere])["reason"] == "drops_invalid" and trade_rows(env, lid) == []
+    assert offer(env, lid, "ann", "ben", give, get, drops=[elsewhere])["reason"] == "drops_invalid" and people_offers(env, lid) == []
     ok = offer(env, lid, "ann", "ben", give, get, drops=[keep[0]])
     assert ok["ok"], ok
-    assert trade_rows(env, lid)[0]["from_drops"] == [keep[0]]
+    assert people_offers(env, lid)[0]["from_drops"] == [keep[0]]
     accepted = tpost(env, "ben", lid, f"{ok['trade_id']}/accept")
     assert accepted["ok"], accepted
     state = state_of(env, lid)
@@ -574,7 +581,7 @@ def test_an_accept_and_the_weekly_tick_at_the_same_moment_the_accept_first():
     env, code, lid = league(env=tapp(backend=backend))
     made = offer(env, lid, "ann", "ben")
     a, b = tid_of(env, lid, "ann"), tid_of(env, lid, "ben")
-    give, get = trade_rows(env, lid)[0]["give"], trade_rows(env, lid)[0]["get"]
+    give, get = people_offers(env, lid)[0]["give"], people_offers(env, lid)[0]["get"]
     due = parse_time(env.store.get(lid)["next_due_at"])
     answers: list = []
 
@@ -601,7 +608,7 @@ def test_an_accept_and_a_cut_of_one_of_the_players_at_the_same_moment():
     backend = RacingBackend(trades=True)
     env, code, lid = league(env=tapp(backend=backend))
     made = offer(env, lid, "ann", "ben")
-    mine = trade_rows(env, lid)[0]["get"][0]  # ben's player in the deal
+    mine = people_offers(env, lid)[0]["get"][0]  # ben's player in the deal
 
     def cut_it():
         week_now = week(env, lid)
@@ -617,7 +624,7 @@ def test_an_accept_and_a_cut_of_one_of_the_players_at_the_same_moment():
 def test_a_waiver_claim_that_drops_a_player_in_an_open_offer_ends_the_offer_at_the_tick():
     env, code, lid = league()
     made = offer(env, lid, "ann", "ben")
-    theirs = trade_rows(env, lid)[0]["get"][0]
+    theirs = people_offers(env, lid)[0]["get"][0]
     state = state_of(env, lid)
     snap = core.get_snapshot(env.store, lid)
     pos = snap.players[theirs].pos
@@ -642,7 +649,7 @@ def test_a_person_who_leaves_ends_every_open_offer_that_names_them():
     seen = centre(env, "ann", lid)
     assert [o["id"] for o in seen["outgoing"]] == [keep["trade_id"]]
     assert status_of(env, lid, to_ben["trade_id"]) == "void" and status_of(env, lid, from_ben["trade_id"]) == "void"
-    assert {r["closed_reason"] for r in trade_rows(env, lid) if r["status"] == "void"} == {"seat_changed"}
+    assert {r["closed_reason"] for r in people_offers(env, lid) if r["status"] == "void"} == {"seat_changed"}
     assert tpost(env, "cat", lid, f"{from_ben['trade_id']}/accept")["reason"] == "offer_closed"
     recent = [o for o in centre(env, "ann", lid)["recent"] if o["id"] == to_ben["trade_id"]]
     assert [o["closed_text"] for o in recent] == [ft.MESSAGES["seat_changed"]] and seen["incoming"] == []
@@ -655,7 +662,7 @@ def test_the_commissioner_removing_or_handing_a_seat_to_an_ai_ends_that_persons_
     out = offer(env, lid, "ben", "ann")
     assert post(env, "host", lid, f"teams/{tid_of(env, lid, 'ben')}/{tool}")["ok"]
     assert tpost(env, "ann", lid, f"{made['trade_id']}/cancel")["reason"] == "offer_closed"
-    assert centre(env, "ann", lid)["incoming"] == [] and {r["status"] for r in trade_rows(env, lid)} == {"void"}
+    assert centre(env, "ann", lid)["incoming"] == [] and {r["status"] for r in people_offers(env, lid)} == {"void"}
     assert out["ok"] and tpost(env, "ann", lid, f"{out['trade_id']}/decline")["reason"] == "offer_closed"
 
 
@@ -695,7 +702,7 @@ def test_without_a_review_nothing_waits_and_with_one_an_agreed_trade_waits_for_t
     out = tpost(env, "ben", lid, f"{made['trade_id']}/accept")
     assert out["ok"] and out["status"] == "review" and out["auto_at"] == iso(T0 + timedelta(hours=24))
     assert not people_trades(env, lid)  # nothing in the league log, nothing moved
-    row = trade_rows(env, lid)[0]
+    row = people_offers(env, lid)[0]
     assert holder(env, lid, row["give"][0]) == tid_of(env, lid, "ann")
     for who, n in (("host", 1), ("ann", 1), ("ben", 1)):
         assert home(env, lid, who)["trades"]["waiting"] == n
@@ -716,7 +723,7 @@ def test_the_commissioner_approves_and_the_trade_is_one_line_in_the_log():
     done = tpost(env, "host", lid, f"{made['trade_id']}/approve", command_id=c)
     assert done["ok"] and done["status"] == "accepted"
     assert tpost(env, "host", lid, f"{made['trade_id']}/approve", command_id=c)["duplicate"] is True
-    row = trade_rows(env, lid)[0]
+    row = people_offers(env, lid)[0]
     assert holder(env, lid, row["give"][0]) == tid_of(env, lid, "ben") and row["review_result"] == "approved"
     assert tpost(env, "host", lid, f"{made['trade_id']}/veto")["reason"] == "offer_closed"
     lines = [c["summary"] for c in home(env, lid, "ben")["friend"]["changes"] if c["kind"] == "trade_approved"]
@@ -732,7 +739,7 @@ def test_the_commissioner_vetoes_and_nothing_moves():
     assert tpost(env, "host", lid, f"{made['trade_id']}/veto", command_id=c)["ok"]
     assert tpost(env, "host", lid, f"{made['trade_id']}/veto", command_id=c)["duplicate"] is True
     assert tpost(env, "host", lid, f"{made['trade_id']}/approve")["reason"] == "offer_closed"
-    row = trade_rows(env, lid)[0]
+    row = people_offers(env, lid)[0]
     assert holder(env, lid, row["give"][0]) == tid_of(env, lid, "ann") and row["status"] == "vetoed"
     line = [c["summary"] for c in home(env, lid, "ann")["friend"]["changes"] if c["kind"] == "trade_vetoed"]
     assert len(line) == 1 and line[0].startswith("The commissioner vetoed the trade between Ann FC and Ben FC. Nothing moved.")
@@ -745,10 +752,10 @@ def test_a_trade_nobody_reviews_goes_through_by_itself_after_a_day():
     env, code, lid = league(review="commissioner")
     made = offer(env, lid, "ann", "ben")
     tpost(env, "ben", lid, f"{made['trade_id']}/accept")
-    row = trade_rows(env, lid)[0]
+    row = people_offers(env, lid)[0]
     assert ft.sweep(env.store, T0 + timedelta(hours=23)) == 1 and status_of(env, lid, made["trade_id"]) == "review"
     assert ft.sweep(env.store, T0 + timedelta(hours=24)) == 1
-    assert status_of(env, lid, made["trade_id"]) == "accepted" and trade_rows(env, lid)[0]["review_result"] == "auto"
+    assert status_of(env, lid, made["trade_id"]) == "accepted" and people_offers(env, lid)[0]["review_result"] == "auto"
     assert holder(env, lid, row["give"][0]) == tid_of(env, lid, "ben")
     line = [c["summary"] for c in home(env, lid, "ann")["friend"]["changes"] if c["kind"] == "trade_auto_approved"]
     assert len(line) == 1 and "because the commissioner did not answer in time" in line[0] and no_dashes(line[0])
@@ -759,7 +766,7 @@ def test_a_trade_waiting_for_review_goes_through_in_the_same_write_as_the_next_g
     env, code, lid = league(review="commissioner")
     made = offer(env, lid, "ann", "ben")
     tpost(env, "ben", lid, f"{made['trade_id']}/accept")
-    row = trade_rows(env, lid)[0]
+    row = people_offers(env, lid)[0]
     due = tick(env, lid)
     assert status_of(env, lid, made["trade_id"]) == "accepted" and holder(env, lid, row["give"][0]) == tid_of(env, lid, "ben")
     events = env.store.load_events(lid, 0)
@@ -776,7 +783,7 @@ def test_the_commissioners_own_trade_goes_through_and_is_marked_in_the_log():
     made = offer(env, lid, "host", "ann")
     out = tpost(env, "ann", lid, f"{made['trade_id']}/accept")
     assert out["ok"] and out["status"] == "accepted"
-    row = trade_rows(env, lid)[0]
+    row = people_offers(env, lid)[0]
     assert row["review_result"] == "commissioner_own" and holder(env, lid, row["give"][0]) == tid_of(env, lid, "ann")
     line = [c["summary"] for c in home(env, lid, "ann")["friend"]["changes"] if c["kind"] == "trade_accepted"][0]
     assert line.endswith("The commissioner is one of the two managers, so nobody reviewed this trade.") and no_dashes(line)
@@ -790,7 +797,7 @@ def test_when_the_commissioner_passes_the_role_on_their_trade_is_released_not_re
     assert tpost(env, "ann", lid, f"{made['trade_id']}/approve")["reason"] == "own_trade"
     assert tpost(env, "ann", lid, f"{made['trade_id']}/veto")["reason"] == "own_trade"
     assert ft.sweep(env.store, T0 + H) == 1
-    assert trade_rows(env, lid)[0]["review_result"] == "commissioner_own"
+    assert people_offers(env, lid)[0]["review_result"] == "commissioner_own"
     assert any("nobody reviewed this trade" in c["summary"] for c in home(env, lid, "ben")["friend"]["changes"])
 
 
@@ -802,7 +809,7 @@ def test_approve_and_veto_at_the_same_moment_only_one_wins():
     second: list = []
     backend.hook = lambda: second.append(tpost(env, "host", lid, f"{made['trade_id']}/veto"))
     assert tpost(env, "host", lid, f"{made['trade_id']}/approve")["ok"] and second[0]["reason"] == "offer_closed"
-    assert trade_rows(env, lid)[0]["status"] == "accepted"
+    assert people_offers(env, lid)[0]["status"] == "accepted"
     env2 = tapp(backend=RacingBackend(trades=True))
     env2, _, lid2 = league(env=env2, review="commissioner")
     m2 = offer(env2, lid2, "ann", "ben")
@@ -826,7 +833,7 @@ def test_the_tick_and_a_veto_at_the_same_moment_only_one_wins():
     backend.hook = veto_now
     env.clock[0] = due
     assert run_pass(env, due)["errors"] == []
-    assert answers[0]["reason"] == "offer_closed" and trade_rows(env, lid)[0]["review_result"] == "auto"
+    assert answers[0]["reason"] == "offer_closed" and people_offers(env, lid)[0]["review_result"] == "auto"
     assert len(people_trades(env, lid)) == 1
 
 
@@ -1049,7 +1056,7 @@ def test_a_counter_repeated_with_its_command_id_is_one_pair_and_an_interrupted_o
     c = cid()
     one = tpost(env, "ben", lid, f"{first['trade_id']}/counter", give=mine, get=got, command_id=c)
     two = tpost(env, "ben", lid, f"{first['trade_id']}/counter", give=mine, get=got, command_id=c)
-    assert one["ok"] and two["ok"] and two["duplicate"] is True and two["trade_id"] == one["trade_id"] and len(trade_rows(env, lid)) == 2
+    assert one["ok"] and two["ok"] and two["duplicate"] is True and two["trade_id"] == one["trade_id"] and len(people_offers(env, lid)) == 2
     # the decline happened and the process died before the new offer was written: the same command finishes it
     env2, _, lid2 = league()
     first2 = offer(env2, lid2, "ann", "ben")
@@ -1073,7 +1080,7 @@ def test_a_crash_after_the_timer_wrote_a_waiting_trade_is_healed_from_the_log(mo
     monkeypatch.setattr(ft, "_finish", real)
     assert status_of(env, lid, made["trade_id"]) == "applying" and len(people_trades(env, lid)) == 1
     centre(env, "ben", lid)
-    assert status_of(env, lid, made["trade_id"]) == "accepted" and trade_rows(env, lid)[0]["review_result"] == "auto"
+    assert status_of(env, lid, made["trade_id"]) == "accepted" and people_offers(env, lid)[0]["review_result"] == "auto"
     assert [c["kind"] for c in home(env, lid, "ann")["friend"]["changes"]].count("trade_auto_approved") == 1
     run_pass(env, parse_time(env.store.get(lid)["next_due_at"]))
     assert len(people_trades(env, lid)) == 1

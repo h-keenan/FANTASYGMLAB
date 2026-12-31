@@ -42,9 +42,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
-      PYTEST_SHARD: ${{ matrix.shard }}/4
+      PYTEST_SHARD: ${{ matrix.shard }}/8
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -283,8 +283,6 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
-      - name: Unit tests
-        run: npm test
       - name: Build
         # NEXT_PUBLIC_* only need to be set (not valid) for a CI build —
         # nothing calls Supabase/the API at build time, only at runtime.
@@ -298,6 +296,30 @@ jobs:
         # delete continue-on-error. See docs/perf-budget.md.
         continue-on-error: true
         run: node ../scripts/perf/check_perf_budget.mjs
+
+  # The whole website unit suite, split over three machines (vitest keeps each test file on exactly one of them).
+  web-test-shard:
+    needs: [classify]
+    if: needs.classify.outputs.web_next_changed == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: web-next
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web-next/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Unit tests
+        run: npm test -- --shard=${{ matrix.shard }}/3
 
   web-guards:
     # Many website tests read files under mobile/ (shared rules, twins, headers, sheets). A change to the app alone skips the web-next
