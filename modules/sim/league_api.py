@@ -23,7 +23,9 @@ from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
+from modules.sim import friend_invites, friends, friends_views
 from modules.sim import usernames
+from modules.sim.lobby import LobbyStore
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
 from modules.sim.daily_api import raise_if_busy
 from modules.sim.store import SimStoreError
@@ -402,6 +404,100 @@ def add_league_routes(
     @router.post("/usernames/report")
     def username_report(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return username_call(lambda s: usernames.report(s, uid_of(user), usernames.find_person(s, uid_of(user), body), str(body.get("reason") or ""), now()))
+
+    # Friends (modules/sim/friends.py, friend_invites.py, friends_views.py): 404 unless FRIENDS_ENABLED (and USERNAMES_ENABLED); a missing table answers
+    # "friends_unavailable" and hides the feature; storage that is busy for a moment is a 503 (retry). The friend link PAGE is /friends/add/<token>;
+    # the API for it is /friends/link/<token>.
+    def friend_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not friends.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            return call(store())
+        except SimStoreError as exc:
+            raise_if_busy(exc)
+            return friends.say("friends_unavailable")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    def lobby_store() -> LobbyStore | None:
+        backend = lobbies()
+        return LobbyStore(backend) if backend is not None else None
+
+    @router.get("/friends")
+    def friends_page(page: int = 1, page_size: int = friends_views.PAGE, user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.page(s, lobby_store(), uid_of(user), now(), number=page, size=page_size))
+
+    @router.get("/friends/count")
+    def friends_count(user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.count(s, lobby_store(), uid_of(user)))
+
+    @router.get("/friends/find")
+    def friends_find(username: str = "", user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.find(s, uid_of(user), username, now()))
+
+    @router.get("/friends/suggestions")
+    def friends_suggestions(user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.suggestions(s, uid_of(user), now()))
+
+    @router.post("/friends/suggestions/hide")
+    def friends_hide_suggestion(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.hide_suggestion(s, uid_of(user), body, now()))
+
+    @router.post("/friends/age")
+    def friends_age(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.set_age(s, uid_of(user), body, now()))
+
+    @router.post("/friends/requests")
+    def friends_send(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.send_request(s, uid_of(user), body, now()))
+
+    @router.post("/friends/requests/accept")
+    def friends_accept(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.accept_request(s, uid_of(user), body, now()))
+
+    @router.post("/friends/requests/decline")
+    def friends_decline(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.decline_request(s, uid_of(user), body, now()))
+
+    @router.post("/friends/requests/cancel")
+    def friends_cancel(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.cancel_request(s, uid_of(user), body, now()))
+
+    @router.post("/friends/remove")
+    def friends_remove(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.remove_friend(s, uid_of(user), body, now()))
+
+    @router.post("/friends/block")
+    def friends_block(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.block(s, uid_of(user), body, now()))
+
+    @router.post("/friends/settings")
+    def friends_settings(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.set_allow_requests(s, uid_of(user), body.get("allow_requests"), now()))
+
+    @router.post("/friends/link/reset")
+    def friends_link_reset(user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.reset_link(s, uid_of(user), now()))
+
+    @router.get("/friends/link/{token}")
+    def friends_link_open(token: str, user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.open_link(s, uid_of(user), token, now()))
+
+    @router.post("/friends/link/{token}/add")
+    def friends_link_add(token: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends.add_by_link(s, uid_of(user), token, body, now()))
+
+    @router.get("/friends/invite-sheet/{code}")
+    def friends_invite_sheet(code: str, user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.invite_sheet(s, lobby_store(), uid_of(user), code, now()))
+
+    @router.post("/friends/invites")
+    def friends_invite(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friend_invites.invite(s, lobby_store(), uid_of(user), body, now()))
+
+    @router.post("/friends/invites/decline")
+    def friends_invite_decline(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friend_invites.decline(s, uid_of(user), lobby_store(), body))
 
     @router.post("/leagues/{league_id}/commands")
     @guarded
