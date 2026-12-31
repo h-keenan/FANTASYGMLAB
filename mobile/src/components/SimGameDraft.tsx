@@ -606,7 +606,23 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
 }
 
 /** The draft recap: team grades with your best/worst pick, then "Start the season". */
-export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftRecap | null; ctx: SimCtx; onStart: () => void }) {
+export function SimDraftRecapView({
+  recap,
+  ctx,
+  onStart,
+  youTeamId,
+  startLabel = 'Start the season',
+  heading = 'Your team is set for Week 1.',
+}: {
+  recap: SimDraftRecap | null;
+  /** The solo game's controller; a league draft has none and passes `youTeamId` instead. */
+  ctx?: SimCtx;
+  onStart: () => void;
+  youTeamId?: string | null;
+  startLabel?: string;
+  heading?: string;
+}) {
+  const youId = youTeamId ?? ctx?.game.you?.team_id;
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -617,7 +633,7 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
     <SimPopIn style={common.stack}>
       <AccentCard accent={colors.success}>
         <AppText style={styles.kicker}>Draft complete</AppText>
-        <AppText style={common.title}>Your team is set for Week 1.</AppText>
+        <AppText style={common.title}>{heading}</AppText>
         {mine ? (
           <View style={common.wrapRow}>
             <ToneBadge label={`Draft grade ${mine.grade}`} color={colors.success} />
@@ -636,13 +652,13 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
             <SimPlayerChip player={nameOf(mine?.worst_pick)!} />
           </View>
         ) : null}
-        <Button label="Start the season" onPress={onStart} />
+        <Button label={startLabel} onPress={onStart} />
       </AccentCard>
       {teams.length > 0 ? (
         <View style={common.stack}>
           <SectionHeading title="How every team drafted" caption="Graded on how strong each team's starting lineup projects." />
           {teams.map((team, index) => (
-            <AccentCard key={team.team_id} accent={team.is_you || team.team_id === ctx.game.you?.team_id ? colors.accent : colors.borderStrong} compact>
+            <AccentCard key={team.team_id} accent={team.is_you || team.team_id === youId ? colors.accent : colors.borderStrong} compact>
               <View style={common.rowBetween}>
                 <AppText style={[common.bodyStrong, common.grow]}>
                   {index + 1}. {team.name}

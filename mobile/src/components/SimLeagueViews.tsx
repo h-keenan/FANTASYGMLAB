@@ -28,6 +28,7 @@ import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { ReactionRow, useReactions } from './SimReactions';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { GAUNTLET_TITLE, isGauntletPool, poolChipLines, poolTonightTitle } from '../lib/simGauntlet';
+import { draftPlanLine, type DraftPlan } from '../lib/simLeagueDraft';
 import { api } from '../lib/api';
 import { simErrorText } from '../lib/simErrorText';
 import {
@@ -348,7 +349,7 @@ function LeagueList({ leagues, now, onOpen }: { leagues: LeagueSummary[]; now: n
 
 // ------------------------------------------------------------------------------------------------- one league
 
-export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague, onCommissioner, onTrades, onOpenGauntlet, onChat }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void; onChat: () => void }) {
+export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague, onCommissioner, onTrades, onOpenGauntlet, onChat, onOpenDraft }: { onOpenDraft?: () => void; id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void; onChat: () => void }) {
   const res = useLeagueLoad(
     useCallback(() => api.getLeagueHome(id), [id]),
     (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? (d.league as { starts_at?: string | null } | undefined)?.starts_at ?? null,
@@ -369,7 +370,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLea
   const strip = res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null;
   const lobby = asLobby(res.data);
   const friend = res.data.friend ?? null;
-  if (lobby && friend) return <LeagueScroll onRefresh={res.reload}>{strip}<FriendDraftingView data={lobby} friend={friend} reload={res.reload} onCommissioner={onCommissioner} /></LeagueScroll>;
+  if (lobby && friend) return <LeagueScroll onRefresh={res.reload}>{strip}<FriendDraftingView data={lobby} friend={friend} plan={res.data.draft ?? null} reload={res.reload} onCommissioner={onCommissioner} onOpenDraft={onOpenDraft} /></LeagueScroll>;
   if (lobby) return <LeagueScroll onRefresh={res.reload}>{strip}<LobbyView id={id} data={lobby} cancelled={screen === 'cancelled'} reload={res.reload} onLeft={onLeft} /></LeagueScroll>;
   const day = asDay(res.data);
   if (day) {
@@ -384,7 +385,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLea
 }
 
 /** A friend league whose draft has not finished: the draft runs by itself, so this page only waits (and reads again on its own while it is in front). */
-function FriendDraftingView({ data, friend, reload, onCommissioner }: { data: LeagueLobbyResponse; friend: FriendLeagueExtras; reload: () => void; onCommissioner: () => void }) {
+function FriendDraftingView({ data, friend, plan, reload, onCommissioner, onOpenDraft }: { data: LeagueLobbyResponse; friend: FriendLeagueExtras; plan: DraftPlan | null; reload: () => void; onCommissioner: () => void; onOpenDraft?: () => void }) {
   const styles = useLeagueStyles();
   const { league, lobby } = data;
   const reloadRef = useRef(reload);
@@ -396,7 +397,7 @@ function FriendDraftingView({ data, friend, reload, onCommissioner }: { data: Le
   return (
     <>
       <AppText style={styles.pageTitle} accessibilityRole="header">{league.name}</AppText>
-      <FriendDrafting detail={mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })} />
+      <FriendDrafting detail={mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })} room={plan && plan.type === 'live' && onOpenDraft ? { onOpen: onOpenDraft, when: draftPlanLine(plan) } : undefined} />
       <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} />
       <SectionHeading title="Who is in" caption={seatsLine({ people: lobby.people, teams: league.teams })} />
       <Surface padding="none">
@@ -505,7 +506,7 @@ function LobbyView({ id, data, cancelled, reload, onLeft }: { id: string; data: 
 }
 
 /** A seat an AI GM holds: a dashed circle in the crest's place (no team to draw). */
-function AiSeatMark() {
+export function AiSeatMark() {
   const { colors } = useThemeMode();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 28, height: 28, borderRadius: radii.pill, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' }}>

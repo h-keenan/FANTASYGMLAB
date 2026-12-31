@@ -30,12 +30,20 @@ POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 
 def _compact(snap: GameSnapshot, pid: str) -> dict[str, Any]:
     p = snap.players[pid]
-    return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": p.nfl_team}
+    return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": p.nfl_team, **_public(snap, pid)}
+
+
+def _public(snap: GameSnapshot, pid: str) -> dict[str, Any]:
+    """The public numbers a player row shows (age, the public projection, bye week), the ones the solo draft and the free agent list show. Never the hidden value or the ADP."""
+
+    p = snap.players[pid]
+    return {"age": p.age, "projection": round(p.mean, 1), "bye_week": snap.bye_of(pid) or None}
 
 
 def _pick_row(snap: GameSnapshot, p: Mapping[str, Any]) -> dict[str, Any]:
     return {"n": int(p["n"]) + 1, "round": int(p["round"]), "pick_in_round": int(p["n"]) % int(snap.settings.teams) + 1, "team_id": p["team"],
-            "player": _compact(snap, p["pid"]), "auto": bool(p.get("auto"))}
+            "player": _compact(snap, p["pid"]), "auto": bool(p.get("auto")),
+            "value_over_adp": round(int(p["n"]) + 1 - snap.players[p["pid"]].adp, 1)}
 
 
 def _clock(state: GameState, snap: GameSnapshot, now_s: int) -> dict[str, Any] | None:
@@ -58,6 +66,13 @@ def _times(now: datetime) -> dict[str, Any]:
 def _config(room: Mapping[str, Any]) -> dict[str, Any]:
     start = datetime.fromtimestamp(room["start_at"], tz=timezone.utc)
     return {"seconds": room["seconds"], "start_at": iso(start), "start_text": draft_config.eastern_text(start), "text": f"Live draft, {draft_config.eastern_text(start)}, {room['seconds']} seconds a pick"}
+
+
+def _shape(snap: GameSnapshot) -> dict[str, Any]:
+    """The roster shape a page needs to draw needs and a team's lineup: the starting slots, the draft's rounds and the roster limit (league settings, public)."""
+
+    s = snap.settings
+    return {"slots": list(s.slots), "rounds": int(s.rounds), "roster_limit": int(s.roster_limit), "bench": int(s.bench)}
 
 
 def _unopened(league: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -162,7 +177,7 @@ def room(store: LeagueStore, league_id: str, user_id: str, now: datetime, *, q: 
               "ref": friend_rules.member_ref(lid, str(people[t]["user_id"])) if t in people else None,
               "here": None if seen is None or t not in people else str(people[t]["user_id"]) in seen or str(people[t]["user_id"]) == user_id,
               "auto": bool(r["auto"].get(t)), "picks_made": len(state.rosters[t])} for t in snap.tids]
-    out = reply(**_head(state, snap, now), draft=_config(r), teams=teams, order=_order(snap, state, names),
+    out = reply(**_head(state, snap, now), draft={**_config(r), **_shape(snap)}, teams=teams, order=_order(snap, state, names),
                 picks=[_pick_row(snap, p) for p in state.picks], next=_next(snap, state, names), here=[t for t in teams if t["here"]])
     if tid is not None:
         out["you"] = {"team_id": tid, "auto": bool(r["auto"].get(tid)), "missed_in_a_row": int(r["missed"].get(tid, 0)), "on_the_clock": room_rules.on_clock(state, snap) == tid,
@@ -209,5 +224,5 @@ def best_available(snap: GameSnapshot, state: GameState, tid: str | None, *, q: 
     if tid is not None and tid in state.rosters:
         ctx = live.make_ctx(snap, state)
         legal = set(draft._candidates(ctx, tid, state.pick_index, limit=live.BIG)) or None
-    items = [{**views._player(snap, state, p), "fits": legal is None or p in legal, "queued": p in queued} for p in chunk]
+    items = [{**views._player(snap, state, p), **_public(snap, p), "fits": legal is None or p in legal, "queued": p in queued} for p in chunk]
     return {"items": items, "total": len(pids), "page": page, "page_size": page_size}
