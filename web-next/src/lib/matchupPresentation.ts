@@ -54,11 +54,13 @@ export function matchupReasonMessage(reason: string, playoffBracket?: unknown, p
   // "Bye" is only said when the league's real playoff bracket says bye (lib/playoffBracket).
   if (reason === "bye_week") return matchupByeMessage(playoffBracket);
   if (reason === "no_matchup_data") return matchupNoDataMessage(platformName);
-  const specific = MATCHUP_REASON_MESSAGES[reason];
+  const imported = platformName === "Sleeper" ? "" : platformName;
+  // An imported league has no Sleeper link: its not-on-a-team and failed-read sentences come from the shared classification.
+  const specific = imported && (reason === "not_a_member_of_league" || reason === "league_not_found") ? null : MATCHUP_REASON_MESSAGES[reason];
   if (specific) return specific;
   const shared = notReadyReasonMessage(reason, {
     linkAccount: MATCHUP_LINK_ACCOUNT,
-  });
+  }, imported);
   return shared ?? DEFAULT_MATCHUP_MESSAGE;
 }
 

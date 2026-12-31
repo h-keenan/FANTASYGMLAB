@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { flushPendingExperienceLevel } from './pendingExperienceLevel.ts';
+import { flushPendingExperienceLevel, saveSetupExperienceLevel } from './pendingExperienceLevel.ts';
 
 function deps(over: Record<string, unknown> = {}) {
   const calls = { save: [] as string[], clear: 0 };
@@ -49,4 +49,52 @@ test('keeps the pending value when the save fails', async () => {
   });
   assert.deepEqual(await flushPendingExperienceLevel(d as never), { status: 'failed' });
   assert.equal(calls.clear, 0);
+});
+
+test('treats a save that answers ok:false as failed and keeps the pending value', async () => {
+  const { d, calls } = deps({
+    save: async () => ({ ok: false }),
+  });
+  assert.deepEqual(await flushPendingExperienceLevel(d as never), { status: 'failed' });
+  assert.equal(calls.clear, 0);
+});
+
+function setupDeps(save: () => Promise<unknown>) {
+  const kept: string[] = [];
+  let forgotten = 0;
+  return {
+    kept,
+    forgotten: () => forgotten,
+    deps: {
+      save,
+      keep: (level: string) => {
+        kept.push(level);
+      },
+      forget: () => {
+        forgotten += 1;
+      },
+    },
+  };
+}
+
+test('setup: clears anything kept after a save that worked', async () => {
+  const t = setupDeps(async () => ({ ok: true }));
+  assert.equal(await saveSetupExperienceLevel('beginner', t.deps as never), 'saved');
+  assert.deepEqual(t.kept, []);
+  assert.equal(t.forgotten(), 1);
+});
+
+test('setup: keeps the answer when the save is rejected', async () => {
+  const t = setupDeps(async () => {
+    throw new Error('offline');
+  });
+  assert.equal(await saveSetupExperienceLevel('new_to_fantasy', t.deps as never), 'kept');
+  assert.deepEqual(t.kept, ['new_to_fantasy']);
+  assert.equal(t.forgotten(), 0);
+});
+
+test('setup: keeps the answer when the save answers ok:false', async () => {
+  const t = setupDeps(async () => ({ ok: false }));
+  assert.equal(await saveSetupExperienceLevel('new_to_fantasy', t.deps as never), 'kept');
+  assert.deepEqual(t.kept, ['new_to_fantasy']);
 });

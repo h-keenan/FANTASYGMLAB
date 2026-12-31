@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SleeperImportForm } from "./SleeperImportForm";
 import { useAuth } from "@/context/AuthContext";
 import { api, type EspnLeaguePreviewResponse } from "@/lib/api";
+import { YAHOO_NO_LEAGUES } from "@/lib/yahooConnect";
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackUse: vi.fn() }));
@@ -96,5 +97,24 @@ describe("Yahoo import in the Connect League flow", () => {
     openYahoo();
     expect(await screen.findByText(/Your Yahoo connection expired/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect Yahoo" })).toBeInTheDocument();
+  });
+
+  it("goes back to Connect when Yahoo refuses the sign-in after the list loaded", async () => {
+    vi.mocked(api.getYahooStatus).mockResolvedValue({ ok: true, available: true, connected: true });
+    vi.mocked(api.listYahooLeagues).mockResolvedValue({ ok: true, leagues: [LEAGUE] });
+    vi.mocked(api.previewYahooLeague).mockResolvedValue({ ok: false, reason: "reconnect_needed", message: "" } as EspnLeaguePreviewResponse);
+    openYahoo();
+    fireEvent.click(await screen.findByRole("button", { name: /Sunday Funday/ }));
+    expect(await screen.findByRole("button", { name: "Connect Yahoo" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Your Yahoo connection expired/)).toHaveLength(1);
+  });
+
+  it("a retry that works drops the old error, and an empty account says it has no leagues", async () => {
+    vi.mocked(api.getYahooStatus).mockResolvedValue({ ok: true, available: true, connected: true });
+    vi.mocked(api.listYahooLeagues).mockResolvedValueOnce({ ok: false, reason: "yahoo_unavailable" }).mockResolvedValueOnce({ ok: true, leagues: [] });
+    openYahoo();
+    fireEvent.click(await screen.findByTestId("yahoo-retry"));
+    expect(await screen.findByText(YAHOO_NO_LEAGUES)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

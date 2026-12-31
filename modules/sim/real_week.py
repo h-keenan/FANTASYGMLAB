@@ -27,6 +27,7 @@ from modules.fantasy_stats_source import WeekSnapshot
 from modules.sim import friend_rules
 from modules.sim import game_engine as eng
 from modules.sim import league_core as core
+from modules.sim import league_final
 from modules.sim import real_clock, real_locks
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_scoring import PlayerWeek
@@ -375,6 +376,8 @@ def _bookkeep(store: LeagueStore, league: Mapping[str, Any], state: GameState, s
                               "next_due_at": None if done or next_due is None else iso(next_due)}
     if "real_phase" in league:
         values["real_phase"] = "complete" if done else phase
+    if done:
+        values.update(league_final.completion_values(league, core.get_snapshot(store, lid), state))  # how it ended, in the same write that ends it
     store.set_league(lid, values)
 
 
@@ -400,7 +403,7 @@ def run_real_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime, 
         played = state.week - 1
         tick_no = int(league["tick_no"])
         if state.status == "complete" and played <= tick_no:
-            store.set_league(lid, {"status": "complete", "next_due_at": None, "locked_until": EPOCH})
+            store.set_league(lid, {"status": "complete", "next_due_at": None, "locked_until": EPOCH, **league_final.completion_values(league, snap, state)})
             return {"result": "complete"}
         if played > tick_no:
             _bookkeep(store, league, state, scheduled, now, played, state.seq, _next_due(source, season, state, now), "open")

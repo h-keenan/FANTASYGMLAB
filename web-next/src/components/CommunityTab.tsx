@@ -132,9 +132,10 @@ export function CommunityTab() {
 
   const handleToggleOptOut = useCallback((nextOptedOut: boolean) => {
     setEdits((current) => ({ ...(current.source === read ? current : { source: read, trades: null, optedOut: null }), optedOut: nextOptedOut }));
-    return api.updateCommunityPreferences(nextOptedOut).catch(() => {
-      // Revert on failure so the toggle never silently lies about state.
+    return api.updateCommunityPreferences(nextOptedOut).catch((err: unknown) => {
+      // Put the switch back so it never lies about what is saved, and reject so the row says so.
       setEdits((current) => ({ ...(current.source === read ? current : { source: read, trades: null, optedOut: null }), optedOut: !nextOptedOut }));
+      throw err;
     });
   }, [read]);
 

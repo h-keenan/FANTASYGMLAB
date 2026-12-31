@@ -1,4 +1,4 @@
-import { leaguePlatformName } from '../lib/leaguePlatform';
+import { importedPlatformLabel, leagueServes, leaguePlatformName } from '../lib/leaguePlatform';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { matchupReasonMessage } from '../lib/notReadyPages';
 import { matchupNoDataMessage } from '../lib/notReadyCopy';
@@ -201,7 +201,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         : false,
     refetchIntervalInBackground: false,
   });
-  const pull = usePullRefresh(() => Promise.all([matchupQuery.refetch(), guillotineQuery.refetch()]));
+  const pull = usePullRefresh(() => Promise.all([matchupQuery.refetch(), guillotineAsked ? guillotineQuery.refetch() : null]));
   const [nowMs, setNowMs] = useState(() => Date.now());
   // The tab stays mounted while another tab is open: a hidden Matchup keeps no clock and no foreground refetch (the focus effect below
   // refreshes it when it comes back).
@@ -217,10 +217,12 @@ export default function MatchupScreen({ route, navigation }: Props) {
       sub.remove();
     };
   }, [queryClient, leagueId, lens, isFocused]);
+  // An imported league has no guillotine format to ask about (its platform answers no such route): the read is skipped, not tried.
+  const guillotineAsked = leagueServes(leagueId, '/guillotine');
   const guillotineQuery = useQuery({
     queryKey: queryKeys.guillotine(leagueId, lens),
     queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
-    enabled: !isRestoring,
+    enabled: !isRestoring && guillotineAsked,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
   const matchup: MatchupResponse | null = matchupQuery.data ?? null;
@@ -300,7 +302,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
 
   if (!matchup || !matchup.my_team || !matchup.opponent || !matchup.comparison) {
     // A guillotine league has no head-to-head, so this empty state is only true once the guillotine read has said it is not one.
-    if (guillotineQuery.isPending) return <SkeletonPage label="Matchup" layout="detail" family="team" topInset={headerHeight} />;
+    if (guillotineAsked && guillotineQuery.isPending) return <SkeletonPage label="Matchup" layout="detail" family="team" topInset={headerHeight} />;
     const reason = matchup?.reason ?? '';
     const next = matchupNextAction(reason);
     const onNext = () => {
@@ -315,7 +317,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           title={
             reason === 'bye_week'
               ? matchupByeMessage(matchup?.playoff_bracket)
-              : (matchupReasonMessage(reason) ?? matchupOnlyMessages(leaguePlatformName(leagueId))[reason] ?? "Couldn't build this week's matchup for this league yet.")
+              : (matchupReasonMessage(reason, importedPlatformLabel(leagueId)) ?? matchupOnlyMessages(leaguePlatformName(leagueId))[reason] ?? "Couldn't build this week's matchup for this league yet.")
           }
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}

@@ -101,6 +101,9 @@ def test_only_the_routes_espn_can_feed_are_open():
     for path in (f"/v1/leagues/{KEY}", f"/v1/leagues/{KEY}/my-team", f"/v1/leagues/{KEY}/trade-analyzer",
                  f"/v1/leagues/{KEY}/players/9221/rank", f"/v1/leagues/{KEY}/save", f"/v1/leagues/{KEY}/draft-picks"):
         assert not espn_leagues.gated_league_path(path), path
+    # Search, archive and restore answer for imported leagues too (tests/test_imported_league_support_parity.py pins the whole list).
+    for path in (f"/v1/leagues/{KEY}/players/search", f"/v1/leagues/{KEY}/archive", f"/v1/leagues/{KEY}/restore"):
+        assert not espn_leagues.gated_league_path(path), path
     # Dashboard and Matchup are open to imported leagues (modules.external_matchups).
     for path in (f"/v1/leagues/{KEY}/dashboard", f"/v1/leagues/{KEY}/matchup", f"/v1/leagues/{KEY}/matchup/what-if"):
         assert not espn_leagues.gated_league_path(path), path
@@ -288,6 +291,27 @@ def test_preview_rejects_bad_input_and_reports_private_leagues(api, monkeypatch)
     }
 
 
+def test_preview_with_a_refused_saved_login_offers_the_login_form_again(api, monkeypatch, espn_key):
+    from modules import espn_credentials
+    from services import mobile_api_service as svc
+
+    class ESPNAccessDenied(Exception):
+        pass
+
+    def factory(**_kwargs):
+        raise ESPNAccessDenied("espn_s2 and swid are required")
+
+    monkeypatch.setattr(espn_leagues, "league_factory_provider", lambda: factory)
+    monkeypatch.setattr(svc.espn_credentials, "load", lambda *a, **k: espn_credentials.normalize(S2, SWID))
+    body = api.client.post("/v1/espn/leagues/preview", json={"league_id": "1", "season": 2026}).json()
+    assert body == {
+        "ok": False,
+        "reason": "espn_login_rejected",
+        "message": espn_leagues.ERROR_MESSAGES["espn_login_rejected"],
+        "can_connect": True,
+    }
+
+
 def test_save_requires_a_team_and_stores_the_platform_in_the_league_id(api):
     no_team = api.client.post("/v1/leagues/save", json={"league_id": KEY}).json()
     assert no_team["reason"] == "espn_team_not_selected"
@@ -313,6 +337,26 @@ def test_my_roster_resolves_from_the_saved_team_and_draft_picks_are_empty(api):
     assert roster["roster_id"] == 2 and roster["players"] == ["9221"]
     picks = api.client.get(f"/v1/leagues/{enc}/draft-picks").json()
     assert picks == {"ok": True, "picks": [], "reason": "espn_not_supported"}
+
+
+def test_archive_and_restore_write_only_the_callers_own_saved_row_of_an_imported_league(api, monkeypatch):
+    from urllib.parse import quote
+
+    enc = quote(KEY, safe="")
+    api.rows.append({"league_id": KEY, "league_name": "FFLR", "is_default": False, "archived_at": None})
+    patched = []
+    monkeypatch.setattr(api.svc.account_store, "patch_saved_league", lambda config, token, user_id, league_id, fields: (patched.append((user_id, league_id, fields)) or True, ""))
+    archived = api.client.post(f"/v1/leagues/{enc}/archive")
+    assert archived.status_code == 200 and archived.json() == {"ok": True, "reason": "", "archived": True, "changed": True}
+    assert [(user_id, league_id) for user_id, league_id, _fields in patched] == [(USER["id"], KEY)]
+    assert patched[0][2]["archived_at"]
+    api.rows[0]["archived_at"] = "2026-12-01T00:00:00+00:00"
+    restored = api.client.post(f"/v1/leagues/{enc}/restore")
+    assert restored.status_code == 200 and restored.json()["archived"] is False and patched[-1][2] == {"archived_at": None}
+    # A league that is not on this account's saved rows is refused, never written.
+    other = quote("espn:111:2026", safe="")
+    assert api.client.post(f"/v1/leagues/{other}/archive").status_code == 404
+    assert len(patched) == 2
 
 
 def test_sleeper_only_features_answer_not_available_for_espn(api):

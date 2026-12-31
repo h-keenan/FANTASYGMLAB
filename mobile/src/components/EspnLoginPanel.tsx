@@ -9,7 +9,7 @@ import Input from './Input';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { ApiError, api } from '../lib/api';
 import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
-import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage } from '../lib/leaguePlatform';
+import { ESPN_COOKIE_STEPS, ESPN_LOGIN_ASK, ESPN_LOGIN_REFUSED, ESPN_LOGIN_REFUSED_ASK, ESPN_LOGIN_WHY, espnCredentialFailureMessage } from '../lib/leaguePlatform';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -21,10 +21,13 @@ import { spacing, type ThemeColors, FS } from '../theme';
 export function EspnLoginPanel({
   leagueId,
   season,
+  refused = false,
   onConnected,
 }: {
   leagueId?: string;
   season?: number;
+  /** A login is saved but ESPN stopped accepting it: ask for fresh values instead of a first connect. */
+  refused?: boolean;
   onConnected: () => void;
 }) {
   const { colors } = useThemeMode();
@@ -61,7 +64,7 @@ export function EspnLoginPanel({
   return (
     <View>
       <View style={styles.titleRow}>
-        <AppText style={[styles.title, styles.titleText]}>This league is private. Connect your ESPN login to read it.</AppText>
+        <AppText style={[styles.title, styles.titleText]}>{refused ? ESPN_LOGIN_REFUSED_ASK : ESPN_LOGIN_ASK}</AppText>
         <InfoToggle open={showSteps} onPress={() => setShowSteps((value) => !value)} label="How the ESPN login works" />
       </View>
       {showSteps ? (
@@ -102,7 +105,7 @@ export function EspnLoginPanel({
 }
 
 /** One line: "ESPN login connected" + Remove. Renders nothing until a login is saved. */
-export function EspnLoginStatus({ saved, onRemoved }: { saved: boolean; onRemoved: () => void }) {
+export function EspnLoginStatus({ saved, refused = false, onRemoved }: { saved: boolean; refused?: boolean; onRemoved: () => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [busy, setBusy] = useState(false);
@@ -128,7 +131,7 @@ export function EspnLoginStatus({ saved, onRemoved }: { saved: boolean; onRemove
   };
   return (
     <View style={styles.statusRow}>
-      <AppText style={styles.hint}>ESPN login connected (private leagues can load).</AppText>
+      <AppText style={styles.hint}>{refused ? ESPN_LOGIN_REFUSED : 'ESPN login connected (private leagues can load).'}</AppText>
       <ConfirmInPlace
         variant="row"
         mode="ask"

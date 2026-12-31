@@ -30,6 +30,14 @@ export interface LeagueTwist {
   text: string;
 }
 
+/** A friends league that has finished, for the signed-in person only: their place, out of how many, and the champion's team name. Absent otherwise. */
+export interface LeagueFinish {
+  place: number;
+  of: number;
+  champion: string;
+  won: boolean;
+}
+
 export interface LeagueSummary {
   id: string;
   name: string;
@@ -55,6 +63,13 @@ export interface LeagueSummary {
   paused?: boolean;
   /** Ranked leagues only: this league's season twist, announced before anybody joins. Absent when the league has none. */
   twist?: LeagueTwist | null;
+  finish?: LeagueFinish;
+}
+
+/** One plain line for a finished league's row, or "" when the server sent no finish (the row then says "Finished"). */
+export function leagueFinishLine(f: LeagueFinish | undefined): string {
+  if (!f || !f.champion || !(f.place >= 1)) return "";
+  return f.won ? "You won it all" : `You finished ${ordinal(f.place)} of ${f.of}. Champion: ${f.champion}`;
 }
 
 export interface LeagueOptions extends LeagueEnvelope {

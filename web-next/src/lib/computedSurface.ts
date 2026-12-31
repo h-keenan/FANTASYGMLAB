@@ -255,6 +255,8 @@ export function planPhaseChips(input: { phaseLabel?: string | null; stanceLabel?
 /** Today's one-line reason nothing needs you, shown only when every tile is quiet and the server gave a reason. */
 export function quietReasonLine(reason: string | null | undefined, allQuiet: boolean): string | null {
   const t = text(reason);
+  // A reason code ("empty_roster") is never a sentence: an older server sent one here, so it is dropped, not shown.
+  if (/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(t)) return null;
   return allQuiet && t ? t : null;
 }
 

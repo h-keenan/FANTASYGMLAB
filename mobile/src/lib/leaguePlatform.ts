@@ -49,19 +49,68 @@ export function notAvailableMessage(leagueId: string | null | undefined): string
   return `Not available for ${importedPlatformLabel(leagueId) || 'ESPN'} leagues.`;
 }
 
-/** League-scoped stack routes an ESPN league can open. Trades opens on its
- * "Make a Trade" (Trade Analyzer) tab only. */
-export const ESPN_SUPPORTED_ROUTES = new Set([
-  'Dashboard',
-  'Matchup',
-  'MyTeam',
-  'Trades',
-  'Players',
-  'PlayerDetail',
-  'PlayerCompare',
-  'Teams',
-  'TeamRoster',
-]);
+/**
+ * What an imported league (ESPN, Yahoo, MFL, Fleaflicker) can serve: the league-scoped API routes, the part after
+ * /v1/leagues/{id}. The ONE statement the server gate, the web pages and the app screens all follow. Same list as
+ * web-next's lib/leaguePlatform.ts and modules/espn_leagues.py ESPN_SUPPORTED_LEAGUE_ROUTES;
+ * tests/test_imported_league_support_parity.py fails when they disagree.
+ */
+export const IMPORTED_LEAGUE_ROUTES: readonly string[] = [
+  '',
+  '/users',
+  '/rosters',
+  '/team-profiles',
+  '/team-rankings',
+  '/my-roster',
+  '/my-team',
+  '/my-team-needs',
+  '/rankings',
+  '/trade-analyzer',
+  '/dashboard',
+  '/matchup',
+  '/matchup/what-if',
+  '/draft-picks',
+  '/players/search',
+  '/save',
+  '/archive',
+  '/restore',
+];
+const IMPORTED_PLAYER_RANK_ROUTE = /^\/players\/[^/]+\/rank$/;
+
+/** Whether the league's own platform can answer this league-scoped route. Sleeper leagues answer every route. Callers skip a read that is `false` instead of asking and getting a 409. */
+export function leagueServes(leagueId: string | null | undefined, route: string): boolean {
+  if (!isEspnLeagueId(leagueId)) return true;
+  const clean = route.length > 1 ? route.replace(/\/+$/, '') : route;
+  return IMPORTED_LEAGUE_ROUTES.includes(clean) || IMPORTED_PLAYER_RANK_ROUTE.test(clean);
+}
+
+/** The league route each league-scoped screen needs to open. A screen not listed here is never offered for an imported league. */
+export const LEAGUE_SCREEN_ROUTE: Readonly<Record<string, string>> = {
+  Dashboard: '/dashboard',
+  Matchup: '/matchup',
+  MyTeam: '/my-team',
+  Trades: '/trade-analyzer', // opens on its "Make a Trade" (Trade Analyzer) tab only
+  Players: '/rankings',
+  PlayerDetail: '/rankings',
+  PlayerCompare: '/rankings',
+  Teams: '/team-rankings',
+  TeamRoster: '/rosters',
+  Waivers: '/waivers',
+  Games: '/games/season-sim',
+  FantasySim: '/games/season-sim',
+  Commissioner: '/commissioner/integrity',
+  DraftCenter: '/draft-center',
+  PickDetail: '/draft-center',
+  GmPlan: '/gm-plan',
+  GuessThePlayerLeaderboard: '/guess-the-player/leaderboard',
+};
+
+/** League-scoped stack routes an imported league can open: the screens whose route it serves. */
+export const ESPN_SUPPORTED_ROUTES: ReadonlySet<string> = new Set(
+  Object.entries(LEAGUE_SCREEN_ROUTE)
+    .filter(([, route]) => IMPORTED_LEAGUE_ROUTES.includes(route))
+    .map(([screen]) => screen),
+);
 
 /** Whether the league's weekly recap (News, My League tab) exists: imported leagues have none, so nothing may link to it. */
 export function leagueRecapAvailable(leagueId: string | null | undefined): boolean {
@@ -71,6 +120,14 @@ export function leagueRecapAvailable(leagueId: string | null | undefined): boole
 /** Whether the league has a news feed matched to its rosters (alerts, News "your players"): imported leagues have none, and the API refuses the read, so nobody asks and nothing offers a retry that cannot work. */
 export function rosterNewsAvailable(leagueId: string | null | undefined): boolean {
   return Boolean(leagueId) && !isEspnLeagueId(leagueId);
+}
+
+/**
+ * The first league that can open `routeName`: an imported league is skipped for a screen its platform cannot serve, so a row that
+ * picks "the league you used last" never lands on a "Not available" page. Null when no candidate can.
+ */
+export function firstLeagueFor<T extends { leagueId: string }>(routeName: string, candidates: ReadonlyArray<T | null | undefined>): T | null {
+  return candidates.find((league): league is T => Boolean(league) && (!isEspnLeagueId(league!.leagueId) || espnRouteSupported(routeName))) ?? null;
 }
 
 export function espnRouteSupported(routeName: string): boolean {
@@ -118,6 +175,12 @@ export function espnImportFailureResult(reason: string | null | undefined): "esp
   if (reason === "league_not_found") return "espn_not_found";
   return "espn_error";
 }
+
+/** The ESPN login panel's heading: the first connect, or a saved login ESPN refused for this league (expired, or an
+ * account that is not in it). */
+export const ESPN_LOGIN_ASK = "This league is private. Connect your ESPN login to read it.";
+export const ESPN_LOGIN_REFUSED_ASK = "ESPN didn't accept your saved login. Paste fresh values from the account that's in this league.";
+export const ESPN_LOGIN_REFUSED = "ESPN didn't accept your saved login.";
 
 /** Why ESPN private leagues need a login, shown above the espn_s2 / SWID fields. */
 export const ESPN_LOGIN_WHY =

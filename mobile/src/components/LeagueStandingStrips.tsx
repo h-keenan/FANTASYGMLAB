@@ -11,6 +11,7 @@ import ToneBadge from './ToneBadge';
 import IconCircle from './IconCircle';
 import TeamAvatar from './TeamAvatar';
 import { api } from '../lib/api';
+import { leagueServes } from '../lib/leaguePlatform';
 import { seasonOddsLine } from '../lib/gamesPresentation';
 import { queryKeys } from '../lib/queryKeys';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -61,7 +62,7 @@ export default function LeagueStandingStrips({
   const oddsQuery = useQuery({
     queryKey: queryKeys.seasonSim(leagueId, lens),
     queryFn: () => api.getGamesSeasonSim(leagueId, { lens }),
-    enabled: !isRestoring,
+    enabled: !isRestoring && leagueServes(leagueId, '/games/season-sim'),
   });
 
   const league = leagueQuery.data?.league;

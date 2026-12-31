@@ -4,7 +4,7 @@ import { View, StyleSheet } from 'react-native';
 import AppBackground from '../components/AppBackground';
 import EspnUnavailableScreen from '../components/EspnUnavailableScreen';
 import { createLegacyRedirectScreen } from '../components/LegacyRouteRedirect';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
+import { espnRouteSupported, isEspnLeagueId } from '../lib/leaguePlatform';
 import { createLazyLoader, type LazyLoader } from '../lib/lazyModule';
 import HomeScreen from '../screens/HomeScreen';
 import { DeskRedirectScreen } from './openToday';
@@ -85,8 +85,6 @@ const SimLeagueSeasonScreen = lazyScreen(() => require('../screens/SimLeagueSeas
 const SimLobbyScreen = lazyScreen(() => require('../screens/SimLobbyScreen'));
 const SimLobbyCreateScreen = lazyScreen(() => require('../screens/SimLobbyCreateScreen'));
 const SimLobbyDetailScreen = lazyScreen(() => require('../screens/SimLobbyDetailScreen'));
-const FriendLeagueCreateScreen = lazyScreen(() => require('../screens/FriendLeagueCreateScreen'));
-const FriendLeagueInviteScreen = lazyScreen(() => require('../screens/FriendLeagueInviteScreen'));
 const FriendLeagueHomeScreen = lazyScreen(() => require('../screens/FriendLeagueHomeScreen'));
 const FriendInviteScreen = lazyScreen(() => require('../screens/FriendInviteScreen'));
 const FriendsScreen = lazyScreen(() => require('../screens/FriendsScreen'));
@@ -97,14 +95,16 @@ const GuessThePlayerLeaderboardScreen = lazyScreen(() => require('../screens/Gue
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
- * ESPN leagues (league id "espn:{id}:{season}", lib/leaguePlatform.ts) can
- * feed only some league screens. Every other league screen is registered
- * through this wrapper, which shows EspnUnavailableScreen for an ESPN
+ * Imported leagues (league id "espn:{id}:{season}", lib/leaguePlatform.ts) can
+ * feed only some league screens, the ones in ESPN_SUPPORTED_ROUTES (derived from the one supported-route list).
+ * Every other league screen is registered through this wrapper, which shows EspnUnavailableScreen for an ESPN
  * league instead of loading a Sleeper-only screen. One check here instead
  * of a copy per screen; Sleeper leagues render the screen unchanged.
  */
 
-function withEspnGate(Screen: React.ComponentType<any>): React.ComponentType<any> {
+function withEspnGate(routeName: string, Screen: React.ComponentType<any>): React.ComponentType<any> {
+  // The gate follows the one supported list (lib/leaguePlatform.ts): a screen whose league route an imported league serves is not wrapped.
+  if (espnRouteSupported(routeName)) return Screen;
 
   function EspnGatedScreen(props: any) {
     const params = (props.route?.params ?? {}) as { leagueId?: string; leagueName?: string };
@@ -122,20 +122,20 @@ const LeagueDetailRedirect = createLegacyRedirectScreen('LeagueDetail');
 const GmTargetsRedirect = createLegacyRedirectScreen('GmTargets');
 const TeamStanceRedirect = createLegacyRedirectScreen('TeamStance');
 const PlayoffOddsRedirect = createLegacyRedirectScreen('PlayoffOdds');
-const EspnWaiversScreen = withEspnGate(WaiversScreen);
-const EspnDashboardScreen = withEspnGate(DashboardScreen);
-const EspnGamesScreen = withEspnGate(GamesScreen);
-const EspnCommissionerScreen = withEspnGate(CommissionerScreen);
-const EspnDraftCenterScreen = withEspnGate(DraftCenterScreen);
-const EspnFantasySimScreen = withEspnGate(FantasySimScreen);
-const EspnPickDetailScreen = withEspnGate(PickDetailScreen);
-const EspnMatchupScreen = withEspnGate(MatchupScreen);
-const EspnGmPlanScreen = withEspnGate(GmPlanScreen);
+const EspnWaiversScreen = withEspnGate('Waivers', WaiversScreen);
+const EspnDashboardScreen = withEspnGate('Dashboard', DashboardScreen);
+const EspnGamesScreen = withEspnGate('Games', GamesScreen);
+const EspnCommissionerScreen = withEspnGate('Commissioner', CommissionerScreen);
+const EspnDraftCenterScreen = withEspnGate('DraftCenter', DraftCenterScreen);
+const EspnFantasySimScreen = withEspnGate('FantasySim', FantasySimScreen);
+const EspnPickDetailScreen = withEspnGate('PickDetail', PickDetailScreen);
+const EspnMatchupScreen = withEspnGate('Matchup', MatchupScreen);
+const EspnGmPlanScreen = withEspnGate('GmPlan', GmPlanScreen);
 const AlertsRedirect = createLegacyRedirectScreen('Alerts');
 const LiveDraftRedirect = createLegacyRedirectScreen('LiveDraft');
 const PortfolioRedirect = createLegacyRedirectScreen('Portfolio');
 const RecapRedirect = createLegacyRedirectScreen('Recap');
-const EspnGuessLeaderboardScreen = withEspnGate(GuessThePlayerLeaderboardScreen);
+const EspnGuessLeaderboardScreen = withEspnGate('GuessThePlayerLeaderboard', GuessThePlayerLeaderboardScreen);
 
 /**
  * Every screen paints its own background. The shared stadium picture used to sit once behind the whole navigator while
@@ -230,8 +230,6 @@ export const SCREEN_COMPONENTS: Record<RootRouteName, React.ComponentType<any>> 
   SimLobby: withScreenBackground(SimLobbyScreen),
   SimLobbyCreate: withScreenBackground(SimLobbyCreateScreen),
   SimLobbyDetail: withScreenBackground(SimLobbyDetailScreen),
-  FriendLeagueCreate: withScreenBackground(FriendLeagueCreateScreen),
-  FriendLeagueInvite: withScreenBackground(FriendLeagueInviteScreen),
   FriendLeagueHome: withScreenBackground(FriendLeagueHomeScreen),
   FriendInvite: withScreenBackground(FriendInviteScreen),
   Friends: withScreenBackground(FriendsScreen),

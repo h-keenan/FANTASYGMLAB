@@ -111,10 +111,6 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'New sim league' };
     case 'SimLobbyDetail':
       return { title: 'Friend league' };
-    case 'FriendLeagueCreate':
-      return { title: 'Make your league' };
-    case 'FriendLeagueInvite':
-      return { title: 'League made' };
     case 'FriendLeagueHome':
       return { title: 'My league' };
     case 'FriendInvite':

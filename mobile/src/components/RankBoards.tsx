@@ -42,7 +42,8 @@ export default function RankBoardSection({
   teams: TeamRanking[];
   myRosterId: string;
   avatarIdByRoster: Record<string, string>;
-  onOpenTeam: (team: TeamRanking) => void;
+  /** Opens the manager profile; absent for a league whose platform has no team sheet (an imported league): rows are not tappable. */
+  onOpenTeam?: (team: TeamRanking) => void;
   /** A deep link asked for this board: open it now (it can still be collapsed). */
   forceOpen?: boolean;
 }) {
@@ -67,9 +68,10 @@ export default function RankBoardSection({
           return (
             <PressableScale
               key={team.roster_id}
-              onPress={() => onOpenTeam(team)}
-              accessibilityRole="button"
-              accessibilityLabel={`${name}, ${rankText(rank, team[config.tiedField])}, ${metric} ${config.scoreLabel}. Open manager profile`}
+              onPress={onOpenTeam ? () => onOpenTeam(team) : undefined}
+              disabled={!onOpenTeam}
+              accessibilityRole={onOpenTeam ? 'button' : undefined}
+              accessibilityLabel={`${name}, ${rankText(rank, team[config.tiedField])}, ${metric} ${config.scoreLabel}${onOpenTeam ? '. Open manager profile' : ''}`}
               testID={`rank-board-${board}-row-${team.roster_id}`}
               style={[styles.row, index < list.length - 1 && styles.rowDivider, mine && styles.rowMine]}
             >
@@ -114,7 +116,7 @@ export function RankBoardList({
   teams: TeamRanking[];
   myRosterId: string;
   avatarIdByRoster: Record<string, string>;
-  onOpenTeam: (team: TeamRanking) => void;
+  onOpenTeam?: (team: TeamRanking) => void;
   target: string | null;
   onSectionLayout: (board: RankBoardKey, y: number) => void;
 }) {

@@ -80,6 +80,8 @@ export const USER_SCOPED_KEEP_BASES: readonly string[] = [
   "fgl:auto-popup-closed-day:name-match",
   "fgl:auto-popup-closed-day:trade-outcome",
   "fgl:launch-count",
+  // the experience level this account chose in setup that could not be saved yet; flushed on its next start or sign-in
+  "fgl:unsaved-experience-level",
 ];
 
 function isKeptUserScopedKey(key: string): boolean {

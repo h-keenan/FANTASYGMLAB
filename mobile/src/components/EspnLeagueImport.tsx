@@ -14,7 +14,7 @@ import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatform
 import { ApiError, api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from '../lib/api';
 import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import YahooConnectStep from './YahooConnectStep';
-import { yahooReasonMessage } from '../lib/yahooConnect';
+import { yahooNeedsConnect, yahooReasonMessage } from '../lib/yahooConnect';
 import { trackImport, trackUse } from '../lib/analytics';
 import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions } from '../lib/leaguePlatform';
 
@@ -94,6 +94,8 @@ export default function EspnLeagueImport({
   const [isPrivate, setIsPrivate] = useState(false);
   const [canConnect, setCanConnect] = useState(false);
   const [loginSaved, setLoginSaved] = useState(false);
+  // ESPN refused the saved login on the last lookup (expired, or the wrong account): say so and ask for fresh values, never "connected".
+  const [loginRefused, setLoginRefused] = useState(false);
   // The ID step comes first; the season step runs the lookup; the team step is the preview.
   const [formStep, setFormStep] = useState<'id' | 'season'>('id');
   // A just-saved league the server is still warming: show the real progress (same as the Sleeper path) before opening it cold.
@@ -114,8 +116,9 @@ export default function EspnLeagueImport({
     };
   }, [platform]);
 
-  /** Yahoo: the user already picked a league from their own list (no league-ID field). */
-  const pickYahooLeague = async (league: YahooLeagueOption) => {
+  /** Yahoo: the user already picked a league from their own list (no league-ID field). Answers the reason when Yahoo wants a new
+   * sign-in, so the step itself goes back to Connect and says it. */
+  const pickYahooLeague = async (league: YahooLeagueOption): Promise<string | null> => {
     setBusy(true);
     setMessage(null);
     setPreview(null);
@@ -124,9 +127,10 @@ export default function EspnLeagueImport({
     try {
       const result = await api.previewYahooLeague(league.league_key);
       if (!result.league) {
-        setMessage(yahooReasonMessage(result.reason, result.message));
         trackImport('failed', platform, { reason: result.reason || 'unavailable' });
-        return;
+        if (yahooNeedsConnect(result.reason)) return result.reason || null;
+        setMessage(yahooReasonMessage(result.reason, result.message));
+        return null;
       }
       setPreview(result);
       if (!result.ok) setMessage(result.message);
@@ -136,6 +140,7 @@ export default function EspnLeagueImport({
     } finally {
       setBusy(false);
     }
+    return null;
   };
 
   const findLeague = async () => {
@@ -149,6 +154,7 @@ export default function EspnLeagueImport({
     setMessage(null);
     setIsPrivate(false);
     setCanConnect(false);
+    setLoginRefused(false);
     setPreview(null);
     setRosterId('');
     trackImport('started', platform);
@@ -159,9 +165,11 @@ export default function EspnLeagueImport({
           : await api.previewImportedLeague(platform, clean, Number(season));
       if (!result.league) {
         const espnPrivate = platform === 'espn' && result.reason === 'private_league';
+        const refused = platform === 'espn' && result.reason === 'espn_login_rejected';
+        setLoginRefused(refused);
         setIsPrivate(espnPrivate);
-        setCanConnect(espnPrivate && Boolean(result.can_connect));
-        setMessage(espnPrivate && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
+        setCanConnect((espnPrivate || refused) && Boolean(result.can_connect));
+        setMessage((espnPrivate || refused) && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
         if (platform === 'espn') trackUse('league_import', 'failed', { props: { result: espnImportFailureResult(result.reason) } });
         trackImport('failed', platform, { reason: result.reason || 'unavailable' });
         return;
@@ -311,10 +319,12 @@ export default function EspnLeagueImport({
     return (
       <View>
         <EspnLoginPanel
+          refused={loginRefused}
           leagueId={leagueId.trim()}
           season={Number(season)}
           onConnected={() => {
             setLoginSaved(true);
+            setLoginRefused(false);
             setCanConnect(false);
             void findLeague();
           }}
@@ -330,7 +340,7 @@ export default function EspnLeagueImport({
     return (
       <View>
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
-        <YahooConnectStep onPick={(league) => void pickYahooLeague(league)} disabled={busy} />
+        <YahooConnectStep onPick={pickYahooLeague} disabled={busy} />
         <View style={styles.actions}>
           <Button label="Cancel" variant="ghost" onPress={onCancel} disabled={busy} />
         </View>
@@ -382,7 +392,16 @@ export default function EspnLeagueImport({
         active={season}
         onChange={setSeason}
       />
-      {platform === 'espn' ? <EspnLoginStatus saved={loginSaved} onRemoved={() => setLoginSaved(false)} /> : null}
+      {platform === 'espn' ? (
+        <EspnLoginStatus
+          saved={loginSaved}
+          refused={loginRefused}
+          onRemoved={() => {
+            setLoginSaved(false);
+            setLoginRefused(false);
+          }}
+        />
+      ) : null}
       {message ? <AppText style={styles.error}>{message}</AppText> : null}
       {isPrivate && !canConnect ? (
         <View testID="espn-private-help">

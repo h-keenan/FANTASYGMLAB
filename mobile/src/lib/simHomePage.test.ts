@@ -114,6 +114,17 @@ it("the list tags friends, ranked and solo, skips Gauntlet pools and lobbies tha
   assert.deepEqual(rows.map((r) => `${r.tag}:${r.title}`), ["FRIENDS:Thursday Lights", "FRIENDS:Sunday Crew", "RANKED:Gold II league", "SOLO:Redraft · 12 teams"]);
 });
 
+it("a finished league's row says how you finished, with the trophy only for a win, and says Finished when the server sent nothing", () => {
+  const line = (over: Partial<LeagueSummary>) => {
+    const row = simHomeModel([], { ...off, leagues: on([leagueSummary({ id: "F1", kind: "friends", status: "complete", is_member: true, ...over })]) }, false).rows[0]!;
+    return [row.line, row.won === true];
+  };
+  assert.deepEqual(line({ finish: { place: 1, of: 12, champion: "Mud Dogs", won: true } }), ["You won it all", true]);
+  assert.deepEqual(line({ finish: { place: 4, of: 12, champion: "Mud Dogs", won: false } }), ["You finished 4th of 12. Champion: Mud Dogs", false]);
+  assert.deepEqual(line({}), ["Finished", false]);
+  assert.deepEqual(line({ status: "playing", finish: { place: 4, of: 12, champion: "Mud Dogs", won: false } }), line({ status: "playing" }));  // a league still playing never shows a finish
+});
+
 it("See all: a handful first, then every row", () => {
   const games = Array.from({ length: 8 }, (_, i) => game(`g${i}`, { updated_at: `2027-01-0${i + 1}T00:00:00Z` }));
   const closed = simHomeModel(games, off, false);

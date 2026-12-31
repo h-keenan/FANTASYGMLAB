@@ -7,6 +7,7 @@ import { leagueActionLayout, type LeagueActionKey } from '../lib/playerHeroView'
 import { api, type RankedPlayer } from '../lib/api';
 import { tradeShortcutsFor } from '../lib/tradeShortcuts';
 import { canBuildOffer } from '../lib/tradeOffer';
+import { leagueServes } from '../lib/leaguePlatform';
 import { useRosterOwnership } from '../lib/useRosterOwnership';
 import { navigateInOpenTab, navigationRef } from '../navigation/navigationRef';
 import { spacing } from '../theme';
@@ -40,7 +41,8 @@ export default function PlayerLeagueActions({
   const ownership = useRosterOwnership(leagueId);
   const shortcuts = tradeShortcutsFor(player.player_id, ownership);
   const showAddToTrade = shortcuts.canAddToTrade && !hideAddToTrade;
-  const showBuildOffer = !hideAddToTrade && canBuildOffer(player.player_id, ownership);
+  // Offers and trade ideas need routes an imported league's platform cannot answer: not offered, so no button ends on an error.
+  const showBuildOffer = !hideAddToTrade && canBuildOffer(player.player_id, ownership) && leagueServes(leagueId, '/trade-target');
   const onMyRoster = ownership?.myPlayerIds.has(player.player_id) ?? null;
   const [watching, setWatching] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,7 +103,7 @@ export default function PlayerLeagueActions({
   const available: LeagueActionKey[] = [
     ...(showBuildOffer ? (['build_offer'] as const) : []),
     ...(showAddToTrade ? (['add_to_trade'] as const) : []),
-    ...(shortcuts.canFindTrades ? (['find_trades'] as const) : []),
+    ...(shortcuts.canFindTrades && leagueServes(leagueId, '/trade-finder') ? (['find_trades'] as const) : []),
     ...(watching !== null ? (['watch'] as const) : []),
   ];
   if (available.length === 0) return null;

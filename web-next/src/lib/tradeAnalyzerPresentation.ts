@@ -25,12 +25,12 @@ export const ALL_POSITION_OPTIONS = ["ALL", ...POSITION_FILTERS];
 /** Same three league-link / empty-roster `reason` values every other
  * roster-scoped page gates on (see lib/notReadyMessages.ts's own docstring),
  * reworded for Trade Analyzer's framing. */
-export function tradeAnalyzerReasonMessage(reason: string): string | null {
+export function tradeAnalyzerReasonMessage(reason: string, platform: string = ""): string | null {
   return notReadyReasonMessage(reason, {
     linkAccount:
       "Link your Sleeper account and join this league from Home before evaluating a trade.",
     emptyRoster: "Your roster in this league looks empty, so there's nothing to trade from yet.",
-  });
+  }, platform);
 }
 
 /** The additional `reason` values only POST .../trade-analyzer can return
@@ -45,9 +45,9 @@ const ANALYZE_FAILURE_MESSAGES: Record<string, string> = {
   fit_unavailable: "Couldn't score this package against your roster. Try again in a bit.",
 };
 
-export function analyzeFailureMessage(reason: string): string {
+export function analyzeFailureMessage(reason: string, platform: string = ""): string {
   return (
-    tradeAnalyzerReasonMessage(reason) ??
+    tradeAnalyzerReasonMessage(reason, platform) ??
     ANALYZE_FAILURE_MESSAGES[reason] ??
     "Could not analyze this trade."
   );

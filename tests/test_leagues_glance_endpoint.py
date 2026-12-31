@@ -8,11 +8,26 @@ Redis is tests/conftest.py's autouse fakeredis, fresh per test.
 
 from __future__ import annotations
 
+import threading
 import time
 from unittest.mock import Mock, patch
 from tests.supabase_http_patch import patch_http
 
 import pytest
+
+
+@pytest.fixture
+def hung_league(monkeypatch):
+    """The call a hung league waits on. Afterwards it is released and its orphan thread is joined while the patches still apply, so the
+    rest of that league's work never runs in another test (it read the real Sleeper there)."""
+
+    before = set(threading.enumerate())
+    release = threading.Event()
+    yield release
+    release.set()
+    for thread in set(threading.enumerate()) - before:
+        if thread is not threading.current_thread() and "AnyIO" not in thread.name:
+            thread.join(10)
 
 
 def _client(monkeypatch):
@@ -320,7 +335,7 @@ def test_loads_the_news_pool_once_and_only_on_a_cache_miss(monkeypatch):
     assert loads["n"] == 1
 
 
-def test_fanout_times_out_a_hung_league_instead_of_the_whole_request(monkeypatch):
+def test_fanout_times_out_a_hung_league_instead_of_the_whole_request(monkeypatch, hung_league):
     """Same bug class as test_portfolio_fanout_times_out_a_hung_league_instead_of_the_whole_request
     (tests/test_mobile_api_service.py), found during a 2026-10-19 performance
     audit: this endpoint's fan-out used a bare `executor.map` with no overall
@@ -348,10 +363,9 @@ def test_fanout_times_out_a_hung_league_instead_of_the_whole_request(monkeypatch
 
     def _fake_glance(*, league_id, **_kwargs):
         if league_id == "L-hung":
-            # Deliberately longer than the shrunk deadline above -- this
-            # thread is still "running" (never cancelled, Python threads
-            # can't be force-killed) when the fan-out gives up on it.
-            time.sleep(1.0)
+            # Still "running" when the fan-out gives up on it (Python threads
+            # can't be force-killed); the hung_league fixture ends it.
+            hung_league.wait(10)
             return _glance_ok(league_id)
         return _glance_ok(league_id)
 
@@ -595,7 +609,7 @@ def test_external_league_the_connector_cannot_read_stays_a_not_available_failure
     assert body["failed_leagues"][0]["reason"] == "espn_not_supported"
 
 
-def test_a_hung_desk_extras_read_times_out_with_the_league_not_the_response(monkeypatch):
+def test_a_hung_desk_extras_read_times_out_with_the_league_not_the_response(monkeypatch, hung_league):
     from services import mobile_api_service
 
     monkeypatch.setattr(mobile_api_service, "_LEAGUE_GLANCE_FANOUT_TIMEOUT_SECONDS", 0.3)
@@ -608,7 +622,7 @@ def test_a_hung_desk_extras_read_times_out_with_the_league_not_the_response(monk
 
     def _desk(*, league_id, **_k):
         if league_id == "L-hung":
-            time.sleep(2)
+            hung_league.wait(10)
         return {"matchup": _MATCHUP}
 
     monkeypatch.setattr(mobile_api_service.league_glance_desk, "build_desk_extras", _desk)

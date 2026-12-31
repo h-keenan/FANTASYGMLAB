@@ -4,6 +4,7 @@ import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useAuth } from "@/context/AuthContext";
 import { maskSavedLeagueRows } from "@/lib/privacy";
@@ -28,6 +29,8 @@ export default function TradeAnalyzerBridgePage() {
   const router = useRouter();
   const { session, loading } = useAuth();
   const [leagues, setLeagues] = useState<SavedLeague[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [trade] = useState(() =>
     typeof window === "undefined" ? null : bridgeTradeFromSearch(window.location.search),
   );
@@ -46,8 +49,12 @@ export default function TradeAnalyzerBridgePage() {
     let cancelled = false;
     readSavedLeagues<SavedLeague>((withArchivedAt) =>
       Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt))),
-    ).then(({ data }) => {
+    ).then(({ data, error }) => {
         if (cancelled) return;
+        if (error) {
+          setFailed(true); // a read that failed is not "no leagues"
+          return;
+        }
         const rows = maskSavedLeagueRows((data ?? []) as SavedLeague[]);
         if (rows.length === 1) {
           router.replace(analyzerBridgePath(rows[0].league_id, rows[0].league_name || rows[0].league_id, trade));
@@ -56,12 +63,26 @@ export default function TradeAnalyzerBridgePage() {
         } else {
           setLeagues(rows);
         }
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [loading, session, trade, router]);
+  }, [loading, session, trade, router, attempt]);
 
+  if (failed) {
+    return (
+      <ErrorState
+        message="We couldn't load your leagues, so your trade is on hold."
+        onRetry={() => {
+          setFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (loading || !session || !trade || !leagues) return <LoadingScreen label="trade" layout="detail" />;
 
   return (

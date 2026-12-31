@@ -114,6 +114,7 @@ test('the season simulation is a GM Plan tab, not its own orb destination', () =
   assert.ok(!NAV_PAGES.some((p) => p.key === 'fantasy-sim'));
   const tab = ORB_TABS.GmPlan.find((t) => t.label === 'Season Forecast');
   assert.equal(tab?.route, 'FantasySim');
+  assert.equal(tab?.needsLeague, true); // the screen reads the league from its params: opened without one it crashed
 });
 
 test('retired pages are tabs/sections reached through the orb search, and the pages total 14', () => {

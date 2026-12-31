@@ -282,3 +282,17 @@ describe("PlayerLeagueActions", () => {
     });
   });
 });
+
+describe("PlayerLeagueActions for an imported league", () => {
+  it("offers Add to Trade but not Build an offer or Find trades, which have no page for that league", async () => {
+    vi.mocked(api.getMyRoster).mockResolvedValue({ ok: true, roster: { roster_id: 1, players: ["mine-1"] }, reason: "" });
+    vi.mocked(api.getLeagueRosters).mockResolvedValue({ ok: true, rosters: [{ roster_id: 1, players: ["mine-1"] }, { roster_id: 2, players: ["other-1"] }] });
+    vi.mocked(api.getLeagueTeamProfiles).mockResolvedValue({ ok: true, profiles: {} });
+    vi.mocked(api.getGmTargets).mockResolvedValue({ ok: true, targets: [] });
+    render(<PlayerLeagueActions leagueId="espn:42654852:2026" leagueName="FFLR" playerId="other-1" sourceSurface="player_quick_view" hideAddToTrade={false} showUntouchable={false} />);
+    await act(async () => {});
+    expect(screen.getByRole("link", { name: "Add to Trade" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Build an offer" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Find trades" })).toBeNull();
+  });
+});
