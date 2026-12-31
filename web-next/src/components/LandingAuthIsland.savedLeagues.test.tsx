@@ -75,4 +75,20 @@ describe("LandingAuthIsland saved-leagues read", () => {
     await screen.findByText("OnboardingCards");
     expect(replace).not.toHaveBeenCalled();
   });
+
+  it("a friend's league link is dropped for someone who is not in that league, and used for someone who is", async () => {
+    rememberReturnPath("/matchup/friends-league");
+    reads = [{ data: [{ league_id: "L1", league_name: "Home" }], error: null }];
+    const view = render(<LandingAuthIsland />);
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(replace).not.toHaveBeenCalledWith("/matchup/friends-league");
+    // Dropped: opening the landing again does not send them there either.
+    expect(localStorage.getItem("fd_protected_route_return_path")).toBeNull();
+    view.unmount();
+    replace.mockClear();
+    rememberReturnPath("/matchup/L1");
+    reads = [{ data: [{ league_id: "L1", league_name: "Home" }], error: null }];
+    render(<LandingAuthIsland />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/matchup/L1"));
+  });
 });
