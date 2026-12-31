@@ -110,18 +110,27 @@ export function FriendAddView({ token, onSignIn, onOpenFriends }: { token: strin
   if (view === 'failed' || (!person && view !== 'age')) return <FriendsFrame><ErrorState message={loaded.message || FRIENDS_LOAD_ERROR} onRetry={() => { setLoaded(null); setAttempt((n) => n + 1); }} /></FriendsFrame>;
 
   const needAge = view === 'age' || ageAsked;
-  const sendAge = async () => {
+  const sendAge = () => {
     const body = birthBody(birth);
     if (!body) return;
-    const res = await api.postFriendsAge(body).catch((e: unknown) => ({ ok: false, reason: 'x', message: simErrorText(e, FRIENDS_ACTION_FAILED) }));
-    setBirth(EMPTY_BIRTH);
-    if (res.ok) {
+    void flight.run(async () => {
+      setBusy(true);
       setError('');
-      setAgeAsked(false);
-      setLoaded(null);
-      setAttempt((n) => n + 1);
-    } else if (res.reason === 'under_13') setLoaded({ view: 'under_13', person: null, message: '' });
-    else setError(friendReasonText(res.reason, res.message));
+      try {
+        const res = await api.postFriendsAge(body).catch((e: unknown) => ({ ok: false, reason: 'x', message: simErrorText(e, FRIENDS_ACTION_FAILED) }));
+        if (res.ok) {
+          setBirth(EMPTY_BIRTH);
+          setAgeAsked(false);
+          setLoaded(null);
+          setAttempt((n) => n + 1);
+        } else if (res.reason === 'under_13') {
+          setBirth(EMPTY_BIRTH);
+          setLoaded({ view: 'under_13', person: null, message: '' });
+        } else setError(friendReasonText(res.reason, res.message)); // what was typed stays, so it can be fixed or sent again
+      } finally {
+        setBusy(false);
+      }
+    });
   };
 
   const add = () => {
@@ -151,7 +160,8 @@ export function FriendAddView({ token, onSignIn, onOpenFriends }: { token: strin
         <Surface testID="friend-add-age">
           <View style={styles.stack}>
             <SimBirthFields value={birth} onChange={setBirth} />
-            <Button label="Continue" disabled={!birthBody(birth)} onPress={() => void sendAge()} />
+            {error ? <AppText style={styles.muted} accessibilityRole="alert" testID="friend-add-age-error">{error}</AppText> : null}
+            <Button label="Continue" loading={busy} disabled={!birthBody(birth)} onPress={sendAge} />
           </View>
         </Surface>
       </FriendsFrame>
