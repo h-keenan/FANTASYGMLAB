@@ -1,5 +1,9 @@
 "use client";
 
+import { topicVar } from "@/lib/destinationAccent";
+import { TILE_GLYPH, type Topic } from "@/lib/topicColors";
+import { IconTileFrame } from "@/components/ui/ExpandHeader";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { EXPORT_DATA_LABEL } from "@/lib/pageCopy";
 import { planOf, type Plan } from "@/lib/plan";
 import {
@@ -220,17 +224,33 @@ const GLYPH_PATHS: Record<RowGlyph, string> = {
   logout: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
 };
 
-function Glyph({ name, color = "var(--color-text-secondary)" }: { name: RowGlyph; color?: string }) {
+/** Each row glyph's topic (lib/topicColors.ts): the settings kinds. A state colour passed as `color` (Delete's red, the Pro plan's gold) wins. */
+const ROW_TOPIC: Record<RowGlyph, Topic> = {
+  mail: "help",
+  user: "account",
+  card: "account",
+  compass: "account",
+  sliders: "display",
+  bell: "notifications",
+  shield: "privacy",
+  download: "export",
+  trash: "account",
+  help: "help",
+  tour: "help",
+  grid: "help",
+  doc: "legal",
+  people: "social",
+  gift: "pro",
+  logout: "session",
+};
+
+function Glyph({ name, color }: { name: RowGlyph; color?: string }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center"
-      style={{ width: "1.75rem", height: "1.75rem", borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
-    >
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <IconTileFrame color={color ?? topicVar(ROW_TOPIC[name])}>
+      <svg width={TILE_GLYPH} height={TILE_GLYPH} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d={GLYPH_PATHS[name]} />
       </svg>
-    </span>
+    </IconTileFrame>
   );
 }
 
@@ -429,7 +449,7 @@ function PlanRow({
         icon="card"
         iconColor={plan === "pro" ? "var(--color-premium)" : undefined}
         label="Plan"
-        value={plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : "Unavailable"}
+        value={plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : undefined}
         copy={plan === "unknown" ? "We could not confirm your plan. Nothing has changed." : undefined}
       >
         {plan === "pro" && manage.action === "store_settings" ? (
@@ -462,7 +482,7 @@ function PlanRow({
             Upgrade to Pro
           </ButtonLink>
         ) : onRetry ? (
-          <Button variant="secondary" size="sm" type="button" onClick={onRetry}>
+          <Button variant="secondary" size="sm" type="button" onClick={onRetry} className="whitespace-nowrap">
             Try again
           </Button>
         ) : null}
@@ -747,11 +767,15 @@ export function AccountContent({
   const displayValue = `${DENSITY_OPTIONS.find((o) => o.value === density)?.label ?? ""} · ${THEME_OPTIONS.find((o) => o.value === themeMode)?.label ?? ""}`;
 
   return (
-    <main className="page-shell page-shell-narrow">
+    <main className="page-shell page-shell-narrow page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="Account" />
       </header>
 
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       {user ? (
         <>
           <ProfileHeader user={user} sleeperUsername={sleeperUsername} guest={guest} />
@@ -779,7 +803,6 @@ export function AccountContent({
       <SavedLeaguesSection />
 
       <ReferralCard referral={referral} error={referralError} onRetry={onRetryReferral} />
-
       <SettingsGroup id="account-preferences-heading" title="Preferences">
         <RowList>
           {[
@@ -803,6 +826,10 @@ export function AccountContent({
         </SettingsGroup>
       ) : null}
 
+      </>
+        }
+        side={
+      <>
       <SettingsGroup id="account-privacy-heading" title="Privacy & data">
         <RowList>
           {[
@@ -856,6 +883,9 @@ export function AccountContent({
         </SettingsRow>
       </Surface>
       </section>
+      </>
+        }
+      />
     </main>
   );
 }

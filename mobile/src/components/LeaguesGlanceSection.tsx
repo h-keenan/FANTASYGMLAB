@@ -222,7 +222,7 @@ export default function LeaguesGlanceSection({
 function GlanceTitle({ styles, updating }: { styles: ReturnType<typeof createStyles>; updating?: boolean }) {
   return (
     <View style={styles.titleRow}>
-      <SectionTitle right={updating ? <AppText style={styles.updating}>Updating</AppText> : null}>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle>
+      <SectionTitle icon="leagues" topic="leagues" right={updating ? <AppText style={styles.updating}>Updating</AppText> : null}>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle>
     </View>
   );
 }

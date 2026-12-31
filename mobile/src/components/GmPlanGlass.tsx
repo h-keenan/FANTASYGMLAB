@@ -110,7 +110,7 @@ export function PlanList({ steps, bodyFor, previewFor }: { steps: PlanStep[]; bo
   const { head, rest } = capList(steps);
   return (
     <View style={styles.section} testID="gm-plan-list">
-      <SectionTitle right={<AppText style={styles.count}>{topOfLabel(steps.length)}</AppText>}>{GM_PLAN_VIEW_COPY.yourPlan}</SectionTitle>
+      <SectionTitle icon="plan" topic="plan" right={<AppText style={styles.count}>{topOfLabel(steps.length)}</AppText>}>{GM_PLAN_VIEW_COPY.yourPlan}</SectionTitle>
       <GlassCard padding="sm">
         {head.map((step, i) => (
           <PlanRow key={step.key} step={step} index={i} body={bodyFor(step)} preview={previewFor?.(step)} divider={i < head.length - 1 || open} styles={styles} colors={colors} />

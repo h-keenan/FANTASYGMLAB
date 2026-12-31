@@ -3,6 +3,8 @@ import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from './Icon';
+import { topicColor } from '../lib/destinationAccent';
+import type { Topic } from '../lib/topicColors';
 
 import AppText from './AppText';
 import PercentileBar from './PercentileBar';
@@ -30,6 +32,7 @@ export default function MetricCard({
   label,
   icon,
   iconColor,
+  topic,
   value,
   percentile,
   valueColor,
@@ -54,6 +57,8 @@ export default function MetricCard({
   icon?: IoniconName;
   /** Tint for the icon (a semantic theme color, as web's per-metric snapshot glyphs); defaults to the accent. */
   iconColor?: string;
+  /** The page topic (lib/topicColors.ts) that colours the icon; an explicit `iconColor` (a state) wins. */
+  topic?: Topic;
   value: string | number | null;
   /** Dollar amount that counts to its new value (TickNumber: tween cap + reduced motion) instead of showing `value` as text. Undefined keeps the plain `value` text. */
   amount?: number | null;
@@ -109,7 +114,7 @@ export default function MetricCard({
     const denseBody = (
       <>
         <View style={styles.denseLabelRow}>
-          {icon ? <Ionicons name={icon} size={11} color={iconColor ?? colors.accent} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
+          {icon ? <Ionicons name={icon} size={11} color={iconColor ?? (topic ? topicColor(colors, topic) : colors.accent)} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
           <AppText style={styles.denseLabel} numberOfLines={1}>
             {label}
           </AppText>
@@ -150,7 +155,7 @@ export default function MetricCard({
       </AppText>
       <View style={[styles.labelRow, centered && styles.labelRowCentered]}>
         <View style={[styles.labelTextRow, centered && styles.centeredText]}>
-          {icon ? <Ionicons name={icon} size={11} color={iconColor ?? colors.accent} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
+          {icon ? <Ionicons name={icon} size={11} color={iconColor ?? (topic ? topicColor(colors, topic) : colors.accent)} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
           <AppText style={[styles.label, centered && styles.centeredText]} numberOfLines={2}>
             {label}
           </AppText>

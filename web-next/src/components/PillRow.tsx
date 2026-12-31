@@ -8,6 +8,8 @@ import { slimTabInset } from "@/lib/sheetTabs";
 import type { TabIconName } from "@/lib/tabIcons";
 
 import { TabGlyph } from "./TabGlyph";
+import { topicVar } from "@/lib/destinationAccent";
+import { topicForIcon, type Topic } from "@/lib/topicColors";
 
 /**
  * The one segmented control / tab bar. Every tab strip in the app is this
@@ -48,9 +50,12 @@ export function PillRow({
   tabIdPrefix,
   className: extraClass,
   snap = false,
+  topic,
 }: {
   /** `icon` is an optional glyph slot rendered before the label (tab icons are added in this one place). */
-  options: { label: string; value: string; href?: string; icon?: ReactNode; glyph?: TabIconName; count?: number }[];
+  options: { label: string; value: string; href?: string; icon?: ReactNode; glyph?: TabIconName; count?: number; /** The topic that colours this tab's glyph; defaults to the strip's `topic`, then to the glyph's own topic. */ topic?: Topic }[];
+  /** The page topic (lib/topicColors.ts) that colours every glyph in the strip, selected or not. The label keeps its own colours. */
+  topic?: Topic;
   active: string;
   onSelect?: (value: string) => void;
   fullWidth?: boolean;
@@ -248,6 +253,7 @@ export function PillRow({
           ) : null;
           // Phones stack the icon over the label so six tabs fit; from sm up they sit side by side.
           const iconNode = option.icon ?? (option.glyph ? <TabGlyph name={option.glyph} /> : null);
+          const glyphTopic = option.glyph ? (option.topic ?? topic ?? topicForIcon(option.glyph)) : undefined;
           const content: ReactNode =
             iconNode || countPill ? (
               <span className="inline-flex min-w-[calc(var(--touch-target-min)-2*var(--space-xs))] flex-col items-center justify-center gap-0.5 sm:flex-row sm:gap-1.5">
@@ -255,7 +261,7 @@ export function PillRow({
                   <span
                     aria-hidden="true"
                     className="inline-flex"
-                    style={{ color: "inherit" }}
+                    style={{ color: glyphTopic ? topicVar(glyphTopic) : "inherit" }}
                   >
                     {iconNode}
                   </span>

@@ -232,6 +232,14 @@ A page opts in with `page-shell page-shell-desk` (the app width from 1440px; bel
 
 Batch 2 (League Rankings, League Recaps, Portfolio, News, GM Plan, Draft Center, Player Compare, Community, Games) reuses the same helper: `DeskColumns` for main plus side (Rankings: hero and list left, Playoff Odds and the rank boards right; Games and Player Compare: result left, odds or extra stats right) and `DeskGrid` or a `desk-grid` container with `desk-span` children for card lists (Portfolio, Community, Roundup, History). A tab that is a plain list of rows (GM Plan Protected core, Draft Picks) stays one centred reading column (`desk-prose mx-auto w-full`) rather than stretching.
 
+Batch 3 (Trade Offer, multi-team trade, Live draft room, Sim lobby, Friends league pages, Leagues states, Commissioner, Account, Prospects, Fantasy Sim forecast, Founder analytics, Basketball, Social) uses the same helpers plus two classes.
+
+- **`desk-rows`** (on a `Surface padding="none"` that holds `ListRow`s): the rows read in two columns from 1440px, one hairline per column (a lobby list, a chat list). Use it for a long list of rows of equal height.
+- **`desk-masonry`** (on a flex-column container): from 1440px the children flow in two gapless columns, top to bottom then left to right, so DOM order is reading order. A child with `desk-span` takes the full width. Use it for cards of different heights where the order is only loosely a ranking (offers, founder sections).
+- **Columns, not rows, when heights differ.** A row grid (`DeskGrid`) makes every card in a row as tall as the tallest, so a short card leaves a hole under it. When the cards differ in height (a short "Who can join" next to a tall "Your league"), split them into two `DeskColumns` (`sideSize="half"`) that each stack with no gap, and keep the DOM order the phone has (first cards in `main`, the rest in `side`). Use `DeskGrid` only for cards of about the same height (trade cards, league cards, prospect rows).
+- A page's loading, empty and error states use the same shell class (`page-shell-desk`) and the `LoadingScreen` `wide` (or `app`) flag, so nothing jumps.
+- `EmptyState centered` centres its button and children too (a `Button` has `self-start`, which beats the column's centring).
+
 ## Loading identity
 
 Every loading state is a content-shaped skeleton from ONE set, never a splash, a spinner on an empty screen or a "Loading..." line.
@@ -1834,3 +1842,50 @@ One `Button` (web `components/Button.tsx`, app `components/Button.tsx`), four pl
 - Removed: `premium`, `premiumOutline`, `accentOutline`, `dangerOutline` and the `outline` / `accent` props, and the app's `PremiumGlow`. Pro actions use the same variants as everything else; gold stays on badges and the locked-card border. A selected chip uses `primary` against `secondary` for the rest.
 - Labels wrap to two lines instead of clipping; rows of buttons use `flex-wrap` (web) or stack (app) so nothing clips at 320pt.
 - Apple's own "Sign in with Apple" button stays the native `AppleAuthenticationButton` in the app (LoginScreen) and is never restyled to match. The web "Continue with Apple" is still a plain `Button` (unchanged by this pass).
+
+## Topic colours (glyph icons)
+
+One map, `lib/topicColors.ts` (byte-identical web/app twin, `scripts/check_lib_twins.mjs`), gives every topic its glyph colour from the
+existing tokens. A destination topic has exactly the colour its side menu row has (`modules/destination_accents.py`, generated into
+`destinationAccents.generated.ts`), so the icons inside a page match its menu row; `topicColors.test.ts` (web and app) fails if any
+destination drifts. The menu, the orb and the features list are unchanged: they still read the generated accents. Web resolves a topic
+with `topicVar(topic)`, the app with `topicColor(colors, topic)` (`lib/destinationAccent.ts`).
+
+| Colour | Topics |
+| --- | --- |
+| accent | today, trades, leagues, account, display, legal |
+| information (same hue as accent) | news |
+| success | team, plan, scouting, privacy |
+| opportunity (teal) | waivers, games, sim, notifications, export |
+| diagnostic (violet) | players, tradeHistory, commissioner, help, session |
+| danger (the menu's coral) | matchup, draft, liveDraft |
+| premium (the menu's gold) | rankings, portfolio, social, pro |
+| warning (amber) | alerts |
+
+Rules:
+- A topic glyph may wear the menu's coral or gold as its identity colour. Red and yellow chips, badges and text still mean injuries,
+  delete or Pro only; Questionable stays yellow. A glyph that carries a state (selected, warning, success, delete, injury) keeps its
+  state colour; the topic only colours a neutral glyph.
+- Settings topics (display, notifications, privacy, help, legal, export, session) are not destinations. They are spread over accent,
+  success, opportunity and diagnostic, never red or gold, so a settings list is not one colour.
+- Set the colour in the shared component with a `topic` prop, never with a one-off colour on a page: `IconTile`, `ExpandHeaderFace`,
+  `CompactModule`, `Collapsible`, `ExpandRow`, `EmptyState`, `SnapshotTile` and `StatStrip` (web), `MetricCard` and `DashboardStatRow`
+  (app), `SectionHeading` (`iconColor`), the settings rows (web `Glyph` in `AccountContent`, app `SettingsRow` in `MoreScreen`) and the
+  Sim setup `GlyphChip`. A `tone` (a state) wins over a `topic`. With neither, a registry glyph takes the topic of its own name
+  (`TOPIC_FOR_ICON`, for example `trades`, `picks`, `addDrop`).
+- In a page where every module would get the same glyph (the live draft room matched "live" and showed the football on every module),
+  give each module its own fitting existing glyph and topic through `icon` and `topic`.
+- **One icon tile** (`IconTileFrame`, web `ui/ExpandHeader.tsx`, app `ExpandHeader.tsx`): a rounded square of `TILE_SIZE` 32 with the glyph at
+  `TILE_GLYPH` 20, filled with `TILE_TINT` 24% of the colour and edged with a thin `TILE_BORDER` 40% line (`lib/topicColors.ts`; the grey tone keeps
+  the softer `TILE_TINT_NEUTRAL` 16% so its glyph still reaches 3:1). `IconTile`, the Account rows, the app More rows and the Sim setup chip all
+  draw through it: never a per-page size, tint or circle. It is no taller than the 40pt row slot or 52/58 expand rows, so rows do not grow;
+  at 320pt the 40pt slot plus 12pt gap leave 236pt for the text, as before.
+- **Headings carry a topic glyph** through the shared heading components (`SectionHeading`, `SectionTitle`: `icon` + `topic`, 20px, coloured
+  by topic, no tile). Only on a title that stands alone or heads a card: never on a small grey field label and never on a title beside a
+  player photo. Existing registry glyphs only.
+- **Tab strips** (`PillRow`, `SegmentedTabBar`; `topic` on the strip or an option): the glyph takes its topic colour selected or not, the
+  label keeps its own colours. Without a `topic` a glyph takes the topic of its own name. Page-family strips pass their family's topic.
+- Contrast: `topicColors.test.ts` (web, over `globals.css`) and `mobile/src/lib/topicColors.test.ts` (over `theme.ts`) check every topic
+  reaches 3:1 as a glyph, bare and under its own tile tint (`TILE_TINT`), on every surface in dark and light; the state tones a tile can carry
+  are checked the same way.
+- The Account menu row keeps its neutral grey (its menu look is unchanged); the settings glyphs inside the page use the account topic.

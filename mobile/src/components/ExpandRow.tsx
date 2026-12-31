@@ -8,6 +8,7 @@ import { EXPAND_CHEVRON_WIDTH, EXPAND_ROW_MIN_HEIGHT, ExpandChevron, ExpandPanel
 import GlassCard from './GlassCard';
 import type { CompactTone } from '../lib/compactModule';
 import type { TabIconName } from '../lib/tabIcons';
+import type { Topic } from '../lib/topicColors';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -20,6 +21,7 @@ import { spacing, type ThemeColors, FS } from '../theme';
 export function ExpandRow({
   icon,
   tone,
+  topic,
   value,
   valueTone,
   valueWrap = false,
@@ -37,6 +39,8 @@ export function ExpandRow({
   /** Tinted icon tile used as the leading mark when there is no `leading` (an avatar). */
   icon?: TabIconName;
   tone?: CompactTone;
+  /** The page topic that colours the tile glyph (see IconTile). */
+  topic?: Topic;
   /** The ONE value chip before the chevron. */
   value?: ReactNode;
   valueTone?: CompactTone;
@@ -62,7 +66,7 @@ export function ExpandRow({
   const hasBody = children != null && children !== false;
   const line = (
     <>
-      {leading ?? (icon ? <IconTile icon={icon} tone={tone} /> : null)}
+      {leading ?? (icon ? <IconTile icon={icon} tone={tone} topic={topic} /> : null)}
       <View style={styles.text}>
         <AppText style={styles.title}>{title}</AppText>
         {caption ? (typeof caption === 'string' ? <AppText style={styles.caption}>{caption}</AppText> : caption) : null}

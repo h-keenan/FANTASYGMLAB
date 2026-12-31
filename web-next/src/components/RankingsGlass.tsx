@@ -143,7 +143,7 @@ export function TopAndYouList({ teams, view, myRosterId, onOpenManager }: { team
   const gap = hasGap(ordered, pinned);
   return (
     <section className="flex flex-col gap-2" data-testid="top-and-you" aria-label={RANKINGS_COPY.topAndYou}>
-      <SectionTitle right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{teamsCountLabel(total)}</span>}>{RANKINGS_COPY.topAndYou}</SectionTitle>
+      <SectionTitle icon="standings" topic="rankings" right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{teamsCountLabel(total)}</span>}>{RANKINGS_COPY.topAndYou}</SectionTitle>
       <div className="glass-surface flex flex-col p-1">
         <div className="enter-list flex flex-col">
           {head.map((team, i) => <TeamRow key={team.roster_id} team={team} view={view} total={total} myRosterId={myRosterId} onOpen={onOpenManager} divider={i < head.length - 1 || open} />)}

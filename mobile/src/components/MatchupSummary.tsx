@@ -104,6 +104,8 @@ export function BestSwapCard({
   return (
     <View style={styles.section} testID="matchup-best-swap">
       <SectionTitle
+        icon="moves"
+        topic="matchup"
         right={
           moveCount > 1 ? (
             <PressableScale onPress={onAllMoves} accessibilityRole="button" testID="matchup-all-moves">
