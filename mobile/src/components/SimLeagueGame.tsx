@@ -204,7 +204,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
       <SimOpenersProvider ctx={ctx}>
         <View style={{ gap: 12 }} testID="league-game">
           <SimLeagueClock caps={caps} />
-          <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />
+          {screen === 'season' ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />}
           <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
           {screen === 'home' ? <SimLeagueRecapEntry ctx={ctx} onFixLineup={() => onTab('team')} /> : null}

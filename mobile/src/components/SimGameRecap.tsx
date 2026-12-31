@@ -388,7 +388,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
       </AccentCard>
       )}
 
-      <SimAchievementsModule payload={achievements} seasonNo={game.dynasty?.season_no ?? 1} id="final.achievements" openOnPhone />
+      {league ? null : <SimAchievementsModule payload={achievements} seasonNo={game.dynasty?.season_no ?? 1} id="final.achievements" openOnPhone />}
 
       {dynasty ? null : <SegmentedTabBar options={SIM_REVIEW_VIEWS.map((v) => ({ key: v.value, label: v.label, glyph: v.glyph }))} active={tab} onChange={setTab} />}
       {dynasty || tab === 'standings' ? (

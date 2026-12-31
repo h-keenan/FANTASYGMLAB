@@ -89,7 +89,7 @@ describe("states", () => {
   it("names the finish", () => {
     const row = { rank: 2, team_id: "3", name: "Mine", wins: 9, losses: 5, ties: 0, pf: 1, pa: 1, streak: null, playoff_seed: null, playoff_status: null, is_you: true, is_person: true };
     const day = { league: { champion_team_id: "7" }, you: { team_id: "3", record: row }, standings: new Array(12).fill(row) } as unknown as LeagueDayResponse;
-    expect(finishLine(day)).toBe("You finished 2nd of 12");
+    expect(finishLine(day)).toBe("You finished 2nd of 12 in the regular season");
     expect(finishLine({ ...day, league: { champion_team_id: "3" } } as unknown as LeagueDayResponse)).toBe("You won the title");
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
   });
