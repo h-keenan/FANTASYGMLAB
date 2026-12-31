@@ -364,7 +364,7 @@ _SOURCE_PAGES: dict[str, LegalPage] = {
                 (
                     f"You can cancel at any time. Canceling stops future renewals. You keep {PRO} until the end of the billing period you already paid for.",
                     Variants(
-                        web=f"Manage or cancel from your {brand_identity.PRODUCT_NAME} account settings on the web app. Canceling takes effect at the end of the current billing period. If you subscribed in the iPhone or Android app, cancel in that store's subscription settings instead, and refunds go through that store.",
+                        web=f"Manage or cancel from your {brand_identity.PRODUCT_NAME} account settings on the web app. Canceling takes effect at the end of the current billing period. If you subscribed in one of our phone apps, cancel in that app store's subscription settings instead, and refunds go through that store too.",
                         ios="Manage or cancel in your device's own account settings. On iOS, open Settings, tap your name, then Subscriptions. Auto-renew must be turned off at least 24 hours before renewal.",
                         android="Manage or cancel in your device's own account settings. On Android, open the Subscriptions page in the Google Play Store. Auto-renew must be turned off at least 24 hours before renewal.",
                     ),
