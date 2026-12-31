@@ -1864,6 +1864,14 @@ def add_lobby_routes(
         if len(after) > int(row["teams"]):  # lost a race for the last seat: give it back
             s.remove_member(lid, uid)
             return lobby.reply("lobby_full", lobby=view_of(row, [m for m in after if str(m["user_id"]) != uid], uid))
+        if league_backend_factory is not None:
+            from modules.sim import league_alerts  # SIM_ALERTS_ENABLED: tell the commissioner (after the write, never raises)
+
+            if league_alerts.enabled():
+                try:
+                    league_alerts.after_join(leagues(), row, uid, team_name, clock())
+                except Exception:  # noqa: BLE001 - a seat is never undone by an alert
+                    logging.getLogger(__name__).exception("join alert failed")
         return lobby.reply(lobby=view_of(row, after, uid))
 
     @router.post("/lobbies/{code}/leave")

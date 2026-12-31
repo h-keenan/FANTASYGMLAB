@@ -39,7 +39,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
 from modules.sim import friend_clock as clock
@@ -917,6 +917,14 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
     return ctx, row
 
 
+def _alert_offer(ctx: Ctx, row: Mapping[str, Any]) -> None:
+    """Tell the person the offer is for (SIM_ALERTS_ENABLED; after the write, never raises)."""
+
+    from modules.sim import league_alerts  # late: it reads this module
+
+    league_alerts.after_offer(ctx.leagues, ctx.league, ctx.snap, ctx.members, row, datetime.now(timezone.utc))
+
+
 def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
     """Insert the prepared row. The id is a fixed function of (league, team, command id), so a double tap is the same row."""
 
@@ -927,6 +935,7 @@ def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
 
         extra = fai.reply_extras(ctx.league, row)
     if ok:
+        _alert_offer(ctx, row)
         return reply(trade_id=row["id"], status=OPEN, duplicate=False, week=int(row["week"]), expires_after_week=int(row["expires_week"]) - 1, **extra)
     if err != CONFLICT:
         raise SimStoreError(err)

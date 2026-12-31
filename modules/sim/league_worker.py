@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
-from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, league_chat, real_data, real_pool, real_week
+from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, league_alerts, league_chat, real_data, real_pool, real_week
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
 from modules.sim.store import SimStoreError
@@ -61,7 +61,8 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         extra = {"real_on": True, "real_source": real_source or real_data.TableSource(league_store.b)} if real else {}
         if real and (pool_loader is None or real_pool_data is not None):
             extra["real_pool_loader"] = real_pool.real_pool_loader(real_pool_data or real_pool.TablePoolData(league_store.b), real_week.real_scoring)
-        result = core.run_pass(league_store, moment, pool_loader or real_pool_loader(), open_weekly=ranked, gauntlet_on=gauntlet, **extra)
+        with league_alerts.sync_mode():  # SIM_ALERTS_ENABLED: this process ends with the pass, so its alerts are sent before it does
+            result = core.run_pass(league_store, moment, pool_loader or real_pool_loader(), open_weekly=ranked, gauntlet_on=gauntlet, **extra)
     except SimStoreError:
         print(json.dumps({"enabled": True, "error": "league tables are not available yet"}), file=out)
         return 1

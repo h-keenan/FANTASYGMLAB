@@ -312,6 +312,7 @@ def offers_after_week(store: LeagueStore, league: Mapping[str, Any], now: dateti
                 made += 1
                 used.add(ai)
                 pairs.append((ai, tid))
+                ft._alert_offer(ctx, row)
             elif err != CONFLICT:
                 raise SimStoreError(err)
             else:

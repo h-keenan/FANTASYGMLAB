@@ -514,6 +514,10 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
                 out["ticked"].append({"league": lid, "result": run_tick(store, league, now)})
         except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
             out["errors"].append({"league": lid, "error": type(exc).__name__})
+    from modules.sim import league_alerts  # late: it reads this module
+
+    if league_alerts.enabled():  # SIM_ALERTS_ENABLED: right after the nights were written, tell people their game was played (never stops a pass)
+        out["alerts"] = league_alerts.after_pass(store, now)
     if gauntlet_on:
         from modules.sim import gauntlet
 

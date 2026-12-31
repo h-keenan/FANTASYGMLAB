@@ -265,8 +265,17 @@ def evaluate(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapshot, 
             continue
         if done:
             finish_live(store, league, state, now)
+        _alert_draft(store, league, snap, state, now)
         return state
     return load_room(store, lid, snap)
+
+
+def _alert_draft(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapshot, state: GameState, now: datetime) -> None:
+    """"Your draft is about to start" and "You are on the clock" (SIM_ALERTS_ENABLED; after the write, never raises)."""
+
+    from modules.sim import league_alerts  # late: it reads this module
+
+    league_alerts.on_draft_change(store, league, snap, state, now)
 
 
 def finish_live(store: LeagueStore, league: Mapping[str, Any], state: GameState, now: datetime) -> None:
@@ -352,6 +361,8 @@ def step(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool_load
         finish_live(store, league, state, now)
         return "started"
     room = state.room
+    if room["state"] == "scheduled":
+        _alert_draft(store, league, snap, state, now)  # a minute after minute inside the last quarter hour: the claim makes it one message
     nxt = now + timedelta(seconds=TIMER_SECONDS)
     if room["state"] == "scheduled":
         nxt = min(datetime.fromtimestamp(room["start_at"], now.tzinfo), now + timedelta(seconds=SCHEDULED_WAKE))
@@ -477,6 +488,8 @@ def pick(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, An
         _remember(lid, state)
         if state.status != "drafting":
             finish_live(store, league, state, now)
+        else:
+            _alert_draft(store, league, snap, state, now)  # the next team is on the clock
         return reply(duplicate=False, n=n, pid=pid, seq=state.seq, done=state.status != "drafting")
     return say("busy")
 
