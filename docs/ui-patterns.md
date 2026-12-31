@@ -1842,3 +1842,27 @@ One `Button` (web `components/Button.tsx`, app `components/Button.tsx`), four pl
 - Removed: `premium`, `premiumOutline`, `accentOutline`, `dangerOutline` and the `outline` / `accent` props, and the app's `PremiumGlow`. Pro actions use the same variants as everything else; gold stays on badges and the locked-card border. A selected chip uses `primary` against `secondary` for the rest.
 - Labels wrap to two lines instead of clipping; rows of buttons use `flex-wrap` (web) or stack (app) so nothing clips at 320pt.
 - Apple's own "Sign in with Apple" button stays the native `AppleAuthenticationButton` in the app (LoginScreen) and is never restyled to match. The web "Continue with Apple" is still a plain `Button` (unchanged by this pass).
+
+## Topic colours (glyph icons)
+
+One map, `lib/topicColors.ts` (byte-identical web/app twin, `scripts/check_lib_twins.mjs`), gives every topic its glyph colour from the
+existing tokens. The side menu (`navDestinations.ts`, `pageTopicVar`), the app's GM orb (`pageTopicColor`), the features list and the icons
+inside pages all read it, so the same topic is the same colour everywhere. Web resolves it with `topicVar(topic)`, the app with
+`topicColor(colors, topic)` (`lib/destinationAccent.ts`).
+
+| Topic | Token | Topic | Token |
+| --- | --- | --- | --- |
+| today, players, leagues, news, account, display, session | accent | team, plan, social, privacy | success |
+| waivers, trades, games, sim, notifications, export | opportunity (teal) | matchup, rankings, draft, commissioner, help, legal | diagnostic (violet) |
+| pro | premium (gold) | | |
+
+Rules:
+- Gold is Pro only. Red is never a topic: it stays for injuries and destructive actions. Questionable stays yellow. A glyph that carries a
+  state (selected, warning, success, delete) keeps its state colour; the topic only colours a neutral glyph.
+- Set the colour in the shared component with a `topic` prop, never with a one-off colour on a page: `IconTile`, `ExpandHeaderFace`,
+  `CompactModule`, `Collapsible`, `ExpandRow`, `EmptyState`, `SnapshotTile` (web), `MetricCard` (app), the settings rows (web `Glyph` in
+  `AccountContent`, app `SettingsRow` in `MoreScreen`) and the Sim setup `GlyphChip`. A `tone` (a state) wins over a `topic`. With neither,
+  a registry glyph takes the topic of its own name (`TOPIC_FOR_ICON`, for example `trades`, `picks`, `addDrop`).
+- Tiles that already exist keep their soft tint, now in the topic colour. No new boxes, rings, glow or emoji.
+- Contrast: `topicColors.test.ts` (web, over `globals.css`) and `mobile/src/lib/topicColors.test.ts` (over `theme.ts`) check every topic
+  reaches 3:1 as a glyph, bare and under its own 16% tile tint, on every surface in dark and light.
