@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
+import ReactionRow from './ReactionRow';
 import ExchangeSide from './ExchangeSide';
 import TradeSummaryRow from './TradeSummaryRow';
 import { NetEdgeBar } from './TradeOutcomeHeader';
@@ -14,12 +15,11 @@ import {
   COMMUNITY_SIDE_SENT,
   COMMUNITY_TRADE_HEADLINE,
   communityVerdictDetail,
-  reactionLabel,
 } from '../lib/communityTrades';
 import { tradeIdeaNamesText } from '../lib/tradeIdeaSummary';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import { tradeValueDelta, tradeVerdictBadge } from '../lib/tradeOutcomeChips';
-import { radii, spacing, type ThemeColors, FS, fontWeights } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 function formatDate(iso: string | null): string {
   if (!iso) return '';
@@ -30,32 +30,6 @@ function formatDate(iso: string | null): string {
 
 function toAssets(assets: CommunityTradeAsset[]): PresentationAsset[] {
   return assets.map((a) => ({ asset_type: 'player' as const, player_id: a.player_id || undefined, name: a.name, position: a.position, score: a.value_score ?? null }));
-}
-
-function ReactionRow({ item, reactionEmoji, onReact }: { item: CommunityTradeItem; reactionEmoji: string[]; onReact: (outcomeId: string, emoji: string) => void }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <View style={styles.reactions}>
-      {reactionEmoji.map((emoji) => {
-        const count = item.reactions[emoji] ?? 0;
-        const active = item.my_reactions.includes(emoji);
-        return (
-          <Pressable
-            key={emoji}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={reactionLabel(emoji, count, active)}
-            onPress={() => onReact(item.id, emoji)}
-            style={[styles.reaction, active && styles.reactionActive]}
-          >
-            <AppText style={styles.reactionEmoji}>{emoji}</AppText>
-            {count > 0 ? <AppText style={[styles.reactionCount, active && styles.reactionCountActive]}>{count}</AppText> : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
 }
 
 /**
@@ -96,7 +70,7 @@ export default function CommunityTradesFeed({
             verdict={tradeVerdictBadge(item.verdict, item.verdict_label)}
             delta={tradeValueDelta(netPct)}
             date={formatDate(item.occurred_at)}
-            footer={<ReactionRow item={item} reactionEmoji={reactionEmoji} onReact={onReact} />}
+            footer={<ReactionRow emoji={reactionEmoji} reactions={item.reactions} myReactions={item.my_reactions} onReact={(symbol) => onReact(item.id, symbol)} />}
           >
             {detail ? <AppText style={styles.detail}>{detail}</AppText> : null}
             {netPct !== null ? <NetEdgeBar netPct={netPct} leftLabel={COMMUNITY_EDGE_LEFT} rightLabel={COMMUNITY_EDGE_RIGHT} /> : null}
@@ -113,22 +87,5 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     list: { gap: spacing.md },
     detail: { fontSize: FS.bodySm, color: colors.textSecondary },
-    reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-    reaction: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 4,
-      minHeight: 44,
-      minWidth: 44,
-      paddingHorizontal: spacing.md,
-      borderRadius: radii.pill,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    reactionActive: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
-    reactionEmoji: { fontSize: FS.body },
-    reactionCount: { fontSize: FS.label, fontWeight: fontWeights.bold, color: colors.textSecondary },
-    reactionCountActive: { color: colors.accent },
   });
 }

@@ -10,7 +10,8 @@ import ToneBadge from './ToneBadge';
 import { AnonymousTeamPair } from './TradeOutcomeHeader';
 import type { SharedCommunityTrade } from '../lib/api';
 import { assetLabel, gradeTone } from '../lib/sharedTrades';
-import { COMMUNITY_REPORT_FAILED } from '../lib/communityTrades';
+import { COMMUNITY_REACT_FAILED, COMMUNITY_REPORT_FAILED } from '../lib/communityTrades';
+import ReactionRow from './ReactionRow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -30,12 +31,18 @@ export default function SharedTradesFeed({
   trades,
   onDelete,
   onReport,
+  reactions,
+  reactError = false,
 }: {
   available: boolean;
   trades: SharedCommunityTrade[];
   onDelete: (id: string) => void | boolean | Promise<unknown>;
   /** Resolves false when the server did not take the report: the trade then stays, with a notice. */
   onReport: (id: string) => Promise<boolean | void> | boolean | void;
+  /** The emoji to show and the tap handler (the screen applies it optimistically). Omit, or pass no emoji, for no reaction buttons. */
+  reactions?: { emoji: string[]; onReact: (tradeId: string, emoji: string) => void };
+  /** A reaction did not save and was undone: say so once, plainly. */
+  reactError?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -73,6 +80,7 @@ export default function SharedTradesFeed({
   return (
     <View style={styles.section}>
       <AppText style={styles.heading}>Shared by users</AppText>
+      {reactError ? <AppText style={styles.why} accessibilityLiveRegion="polite">{COMMUNITY_REACT_FAILED}</AppText> : null}
       {visible.length === 0 ? <AppText style={styles.muted}>Nothing shared yet.</AppText> : null}
       {visible.map((trade) => (
         <AccentCard key={trade.id} accent={toneColor(colors, gradeTone(trade.grade))} compact>
@@ -99,25 +107,37 @@ export default function SharedTradesFeed({
               {assetLabel(asset)}
             </AppText>
           ))}
-          {trade.mine ? (
-            <ConfirmInPlace
-              variant="row"
-              mode="ask"
-              label="Delete"
-              prompt="Delete this shared trade?"
-              confirmLabel="Delete"
-              errorText="Could not delete it. Try again."
-              onConfirm={async () => {
-                const result = await onDelete(trade.id);
-                return result === false ? false : undefined;
-              }}
-            />
-          ) : (
-            <>
-              {failed.has(trade.id) ? <AppText style={styles.why} accessibilityLiveRegion="polite">{COMMUNITY_REPORT_FAILED}</AppText> : null}
-              <Button label="Report" variant="ghost" loading={sending.has(trade.id)} onPress={() => void report(trade.id)} />
-            </>
-          )}
+          {!trade.mine && failed.has(trade.id) ? (
+            <AppText style={styles.why} accessibilityLiveRegion="polite">{COMMUNITY_REPORT_FAILED}</AppText>
+          ) : null}
+          <View style={styles.actions}>
+            {reactions && reactions.emoji.length > 0 ? (
+              <ReactionRow
+                emoji={reactions.emoji}
+                reactions={trade.reactions ?? {}}
+                myReactions={trade.my_reactions ?? []}
+                onReact={(symbol) => reactions.onReact(trade.id, symbol)}
+              />
+            ) : null}
+            <View style={styles.action}>
+              {trade.mine ? (
+                <ConfirmInPlace
+                  variant="row"
+                  mode="ask"
+                  label="Delete"
+                  prompt="Delete this shared trade?"
+                  confirmLabel="Delete"
+                  errorText="Could not delete it. Try again."
+                  onConfirm={async () => {
+                    const result = await onDelete(trade.id);
+                    return result === false ? false : undefined;
+                  }}
+                />
+              ) : (
+                <Button label="Report" variant="ghost" loading={sending.has(trade.id)} onPress={() => void report(trade.id)} />
+              )}
+            </View>
+          </View>
         </AccentCard>
       ))}
     </View>
@@ -136,5 +156,7 @@ function createStyles(colors: ThemeColors) {
     why: { fontSize: FS.bodySm, color: colors.textSecondary },
     sideLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.xs },
     asset: { fontSize: FS.bodySm, color: colors.textPrimary },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
+    action: { marginLeft: 'auto' },
   });
 }
