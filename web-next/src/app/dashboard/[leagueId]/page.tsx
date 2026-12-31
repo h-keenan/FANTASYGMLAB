@@ -25,6 +25,7 @@ import { OFFLINE_SNAPSHOT_MAX_AGE_MS, setTodayShownAt } from "@/lib/offlineToday
 import { useOnline } from "@/lib/useOnline";
 import { useRouter } from "@/lib/useAppRouter";
 import { usableCheck, type SettingsCheck } from "@/lib/leagueSettingsCheck";
+import { isEspnLeagueId } from "@/lib/leaguePlatform";
 
 /** The longest Today waits for the settings check before it paints without it. */
 const SETTINGS_WAIT_MS = 2500;
@@ -89,9 +90,10 @@ function DashboardPageBody() {
   const [error, setError] = useState<string | null>(null);
   // The one-time "Check your league settings" read, started with the page's other reads. Today waits for it (at most
   // SETTINGS_WAIT_MS) so the card is there with the rest of the page and never pushes it down seconds later. An older server
-  // (404) or a failed read means no card.
+  // (404) or a failed read means no card. Only an imported league can have a guessed setting: a Sleeper league never asks or waits.
   const [settings, setSettings] = useState<{ leagueId: string; check: SettingsCheck | null } | null>(null);
-  const settingsSettled = settings?.leagueId === leagueId;
+  const mayAskSettings = isEspnLeagueId(leagueId);
+  const settingsSettled = !mayAskSettings || settings?.leagueId === leagueId;
   // Bumped by the "Try again" button below — included in the fetch effect's
   // deps so a retry re-runs it without a full page reload (see
   // ErrorState.tsx for why this exists: a backgrounded-Safari timeout
@@ -138,16 +140,18 @@ function DashboardPageBody() {
     matchup.then((value) => writeTodaySnapshot(userId, leagueId, lens, { matchup: value })).catch(() => {});
     needs.then((value) => writeTodaySnapshot(userId, leagueId, lens, { needs: value })).catch(() => {});
     let settingsTimer: ReturnType<typeof setTimeout> | undefined;
-    const settingsRead = new Promise<SettingsCheck | null>((resolve) => {
-      settingsTimer = setTimeout(() => resolve(null), SETTINGS_WAIT_MS);
-      Promise.resolve()
-        .then(() => api.getLeagueSettingsCheck(leagueId))
-        .then(resolve, () => resolve(null));
-    });
-    void settingsRead.then((check) => {
-      clearTimeout(settingsTimer);
-      if (!cancelled) setSettings({ leagueId, check: usableCheck(check) });
-    });
+    if (mayAskSettings) {
+      const settingsRead = new Promise<SettingsCheck | null>((resolve) => {
+        settingsTimer = setTimeout(() => resolve(null), SETTINGS_WAIT_MS);
+        Promise.resolve()
+          .then(() => api.getLeagueSettingsCheck(leagueId))
+          .then(resolve, () => resolve(null));
+      });
+      void settingsRead.then((check) => {
+        clearTimeout(settingsTimer);
+        if (!cancelled) setSettings({ leagueId, check: usableCheck(check) });
+      });
+    }
     void Promise.resolve().then(() => {
       if (cancelled) return;
       setTeamRankings(rankings);
@@ -232,7 +236,7 @@ function DashboardPageBody() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, signedIn, userId, leagueId, lens, router, retryToken, armBelowFold, settleBelowFold]);
+  }, [authLoading, signedIn, userId, leagueId, lens, router, retryToken, armBelowFold, settleBelowFold, mayAskSettings]);
 
   if (authLoading && !data) {
     return <LoadingScreen label="Today" layout="dashboard" />;

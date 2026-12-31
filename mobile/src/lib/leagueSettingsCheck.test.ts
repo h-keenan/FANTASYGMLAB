@@ -76,6 +76,8 @@ test("ignores a pick that is not an option", () => {
 });
 test("reads back what was read and not asked", () => {
     assert.equal(readOnlyLine(check), "Read from MFL: 12 teams, 9 starters");
+    // One quarterback read from the league must never come out as "No quarterbacks".
+    assert.equal(readOnlyLine({ ...check, needs: [], rows: rows.map((row) => ({ ...row, source: 'read' as const })) }), 'Read from MFL: 12 teams, 9 starters');
     assert.equal(readOnlyLine({ ...check, rows: [] }), null);
 });
 test("treats anything but a full body as no check", () => {

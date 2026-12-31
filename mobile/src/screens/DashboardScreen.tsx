@@ -244,7 +244,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
   // The one-time "Check your league settings" read, started with the page's other reads. Today waits for it (at most
   // SETTINGS_WAIT_MS) so the card is there with the rest of the screen and never pushes it down later. An older server (404) or a
-  // failed read means no card. Web twin: app/dashboard/[leagueId]/page.tsx.
+  // failed read means no card. Only an imported league can have a guessed setting: a Sleeper league never asks or waits.
+  // Web twin: app/dashboard/[leagueId]/page.tsx.
+  const mayAskSettings = isEspnLeagueId(leagueId);
   const settingsQuery = useQuery({
     queryKey: queryKeys.settingsCheck(leagueId),
     queryFn: () =>
@@ -261,7 +263,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           },
         );
       }),
-    enabled: !isRestoringCache,
+    enabled: !isRestoringCache && mayAskSettings,
     staleTime: 60_000,
   });
   const afterSettingsSaved = useAfterLeagueSettingsSaved(leagueId);
@@ -424,7 +426,11 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // fetch) — the one case that still needs a blank-slate spinner. Once any
   // data exists, it paints immediately and a failed background refetch below
   // never un-paints it.
-  const loading = isRestoring || dashboardQuery.isPending || settingsQuery.isPending;
+  // The settings check is waited for on a cold first read only: a saved copy of Today paints at once, as always.
+  const [painted, setPainted] = useState(false);
+  const waitForSettings = !painted && mayAskSettings && settingsQuery.isPending && dashboardQuery.isFetchedAfterMount;
+  const loading = isRestoring || dashboardQuery.isPending || waitForSettings;
+  if (!loading && !painted) setPainted(true);
   // A background refetch failing after we already have content to show
   // should never blank the whole screen back to an error page — that would
   // defeat the entire point of showing cached data first. Only surface the

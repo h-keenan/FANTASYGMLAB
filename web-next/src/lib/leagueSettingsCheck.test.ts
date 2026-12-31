@@ -75,6 +75,8 @@ describe("leagueSettingsCheck", () => {
   });
   it("reads back what was read and not asked", () => {
     expect(readOnlyLine(check)).toBe("Read from MFL: 12 teams, 9 starters");
+    // One quarterback read from the league must never come out as "No quarterbacks".
+    expect(readOnlyLine({ ...check, needs: [], rows: rows.map((row) => ({ ...row, source: "read" as const })) })).toBe("Read from MFL: 12 teams, 9 starters");
     expect(readOnlyLine({ ...check, rows: [] })).toBeNull();
   });
   it("treats anything but a full body as no check", () => {

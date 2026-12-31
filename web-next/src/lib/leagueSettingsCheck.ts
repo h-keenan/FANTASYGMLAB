@@ -80,12 +80,11 @@ export function importIntro(platformLabel: string): string {
   return `${who} did not tell us these. They change player values and trade advice.`;
 }
 
-/** What we did read and are not asking about: "Read from MFL: 12 teams, 9 starters". Null when there is nothing to say. */
+/** The plain counts we read (rows with nothing to choose): "Read from MFL: 12 teams, 9 starters". Null when there is nothing to say. */
 export function readOnlyLine(check: SettingsCheck | null): string | null {
   if (!check) return null;
-  const needed = new Set(check.needs);
   const parts = check.rows
-    .filter((row) => !needed.has(row.key) && row.source === "read" && row.value_label.trim() !== "")
+    .filter((row) => row.options === null && row.source === "read" && row.value_label.trim() !== "")
     .map((row) => `${row.value_label} ${row.label.toLowerCase()}`);
   if (parts.length === 0) return null;
   const who = check.platform_label.trim();
