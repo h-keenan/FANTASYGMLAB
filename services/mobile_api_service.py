@@ -2746,7 +2746,8 @@ def preview_espn_league(
 
     Public leagues load as-is. A private league loads with the caller's saved
     ESPN login (POST /v1/espn/credentials); without one it answers
-    `private_league`. Everyday failures are a 200 with `ok: false` and a
+    `private_league`, and a saved login ESPN no longer accepts answers
+    `espn_login_rejected`; both carry `can_connect`. Everyday failures are a 200 with `ok: false` and a
     `reason`, like GET /v1/sleeper/leagues."""
 
     league_key = espn_leagues.build_espn_league_key(body.league_id, body.season)
@@ -2771,7 +2772,11 @@ def preview_espn_league(
         try:
             snapshot = espn_leagues.load_league_snapshot(league_key, saved)
         except espn_leagues.ESPNLeagueError as private_exc:
-            return {"ok": False, "reason": private_exc.reason, "message": private_exc.message}
+            answer: dict[str, Any] = {"ok": False, "reason": private_exc.reason, "message": private_exc.message}
+            if private_exc.reason == "espn_login_rejected":
+                # The saved login expired: the client opens the same login panel as for a private league, to paste fresh values.
+                answer["can_connect"] = espn_credentials.is_configured()
+            return answer
         # Bind this user so the private snapshot is cached under them alone.
         espn_leagues.bind_request_credentials(str(user.get("id") or ""), saved)
     # Saving right after previewing (the normal flow) reuses this load

@@ -176,6 +176,12 @@ export function espnImportFailureResult(reason: string | null | undefined): "esp
   return "espn_error";
 }
 
+/** The ESPN login panel's heading: the first connect, or a saved login ESPN refused for this league (expired, or an
+ * account that is not in it). */
+export const ESPN_LOGIN_ASK = "This league is private. Connect your ESPN login to read it.";
+export const ESPN_LOGIN_REFUSED_ASK = "ESPN didn't accept your saved login. Paste fresh values from the account that's in this league.";
+export const ESPN_LOGIN_REFUSED = "ESPN didn't accept your saved login.";
+
 /** Why ESPN private leagues need a login, shown above the espn_s2 / SWID fields. */
 export const ESPN_LOGIN_WHY =
   "ESPN doesn't let other apps read a private league. Two cookies from your own signed-in ESPN session (espn_s2 and SWID) do. They are stored encrypted, used only to read your ESPN leagues, and never shown back. Remove them anytime.";

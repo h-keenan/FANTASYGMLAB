@@ -1,6 +1,6 @@
 import type React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StatStrip, WaiversContent } from "./WaiversContent";
 import { api } from "@/lib/api";
@@ -565,6 +565,40 @@ describe("WaiversContent", () => {
     expect(await screen.findByText("Target Guy")).toBeInTheDocument();
     expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
     spy.mockRestore();
+  });
+
+  describe("Watchlist players who are not on the loaded wire", () => {
+    const target = (player_id: string) => ({ player_id, source_surface: "x", created_at: null, untouchable: false });
+    const open = (ids: string[], data = BASE_RESPONSE) => {
+      vi.spyOn(api, "getGmTargets").mockResolvedValue({ ok: true, targets: ids.map(target) } as Awaited<ReturnType<typeof api.getGmTargets>>);
+      renderOpen(<WaiversContent leagueName="L" data={data} leagueId="L1" lens="Dynasty" />);
+      fireEvent.click(screen.getByRole("tab", { name: "Watchlist" }));
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it("shows a watched defender in an IDP league", async () => {
+      open(["dl9"], { ...BASE_RESPONSE, idp_players: [player({ player_id: "dl9", name: "Free Edge", position: "DL" })] });
+      expect(await screen.findByText("Free Edge")).toBeInTheDocument();
+    });
+
+    it("looks up one below the loaded list, and leaves out one who is on a team", async () => {
+      vi.spyOn(api, "getLeaguePlayersByIds").mockResolvedValue({ players: [player({ player_id: "deep", name: "Deep Guy" }), player({ player_id: "owned", name: "Owned Guy" })] } as never);
+      vi.spyOn(api, "getLeagueRosters").mockResolvedValue({ rosters: [{ players: ["owned"] }] } as never);
+      open(["deep", "owned"]);
+      expect(await screen.findByText("Deep Guy")).toBeInTheDocument();
+      expect(screen.queryByText("Owned Guy")).toBeNull();
+    });
+
+    it("a failed lookup offers Try again and never says none are free agents", async () => {
+      const lookup = vi.spyOn(api, "getLeaguePlayersByIds").mockRejectedValueOnce(new Error("x")).mockResolvedValue({ players: [player({ player_id: "deep", name: "Deep Guy" })] } as never);
+      vi.spyOn(api, "getLeagueRosters").mockResolvedValue({ rosters: [] } as never);
+      open(["deep"]);
+      const strip = await screen.findByTestId("watchlist-check-failed");
+      expect(screen.queryByText(/None of your Watchlist players/)).toBeNull();
+      fireEvent.click(within(strip).getByRole("button"));
+      expect(await screen.findByText("Deep Guy")).toBeInTheDocument();
+      expect(lookup).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("Explore lists free-agent defenders under DL/LB/DB only in IDP leagues", () => {

@@ -7,7 +7,7 @@ import { InfoToggle } from "@/components/InfoToggle";
 import { Input } from "@/components/Input";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { api } from "@/lib/api";
-import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage } from "@/lib/leaguePlatform";
+import { ESPN_COOKIE_STEPS, ESPN_LOGIN_ASK, ESPN_LOGIN_REFUSED, ESPN_LOGIN_REFUSED_ASK, ESPN_LOGIN_WHY, espnCredentialFailureMessage } from "@/lib/leaguePlatform";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /**
@@ -19,10 +19,13 @@ import { toUserErrorMessage } from "@/lib/errorMessages";
 export function EspnLoginPanel({
   leagueId,
   season,
+  refused = false,
   onConnected,
 }: {
   leagueId?: string;
   season?: number;
+  /** A login is saved but ESPN stopped accepting it: ask for fresh values instead of a first connect. */
+  refused?: boolean;
   onConnected: () => void;
 }) {
   const [espnS2, setEspnS2] = useState("");
@@ -60,7 +63,7 @@ export function EspnLoginPanel({
     <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Connect your ESPN login">
       <div className="flex items-center justify-between gap-2">
         <p className="m-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-          This league is private. Connect your ESPN login to read it.
+          {refused ? ESPN_LOGIN_REFUSED_ASK : ESPN_LOGIN_ASK}
         </p>
         <InfoToggle open={helpOpen} onToggle={() => setHelpOpen((v) => !v)} label="How the ESPN login works" />
       </div>
@@ -108,7 +111,7 @@ export function EspnLoginPanel({
 }
 
 /** One line: "ESPN login connected" + Remove. Renders nothing until a login is saved. */
-export function EspnLoginStatus({ saved, onRemoved }: { saved: boolean; onRemoved: () => void }) {
+export function EspnLoginStatus({ saved, refused = false, onRemoved }: { saved: boolean; refused?: boolean; onRemoved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   if (!saved) return null;
@@ -132,7 +135,7 @@ export function EspnLoginStatus({ saved, onRemoved }: { saved: boolean; onRemove
   };
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--color-text-secondary)" }}>
-      <span>ESPN login connected (private leagues can load).</span>
+      <span>{refused ? ESPN_LOGIN_REFUSED : "ESPN login connected (private leagues can load)."}</span>
       <ConfirmInPlace
         plain
         variant="row"
