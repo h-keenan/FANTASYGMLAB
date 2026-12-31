@@ -668,3 +668,19 @@ describe("the username step before sending", () => {
     expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("a long thought I do not want to retype");
   });
 });
+
+describe("the failed-refresh strip", () => {
+  it("Try again reads at once instead of waiting for the next slow poll", async () => {
+    await open(read([m(1)]));
+    apiMock.getLeagueChat.mockRejectedValue(new Error("down"));
+    await tick(5000);
+    await tick(5000);
+    await tick(5000);
+    const before = polls().length;
+    apiMock.getLeagueChat.mockResolvedValue(read([m(1), m(2)]));
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    await flush();
+    expect(polls().length).toBe(before + 1);
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+  });
+});
