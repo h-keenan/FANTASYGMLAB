@@ -9,7 +9,7 @@ import type { BottomTab } from "./bottomNav.ts";
 /** The pages of the Fantasy Sim home: what the header's second line and the bar's lit tab say. */
 export type SimPage = "home" | "leagues" | "friends" | "daily" | "gauntlet";
 /** The sections of one shared Sim league that have a page of their own. */
-export type SimLeagueSection = "home" | "lineup" | "players" | "trades" | "chat" | "commissioner";
+export type SimLeagueSection = "home" | "lineup" | "players" | "trades" | "league" | "chat" | "commissioner";
 
 export type Place =
   /** "All your leagues": the overview of every real league. */

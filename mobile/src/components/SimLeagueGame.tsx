@@ -12,6 +12,7 @@ import { SimHomeTab } from './SimGameHome';
 import { SimNotice, SimOpenersProvider, SimRowAccordion, createSimStyles, type SimCtx } from './SimGameParts';
 import type { PickTapRef } from './PlayerOpenContext';
 import { SimPlayerSheet } from './SimGamePlayers';
+import { SimLeagueTab } from './SimGameLeague';
 import { SimPlayersTab, SimTeamTab } from './SimGameTeam';
 import { useLeagueCommand, useNow } from './SimLeagueHooks';
 import { LeagueScroll } from './SimLeagueChrome';
@@ -43,7 +44,7 @@ import { useSimGameRequest } from '../lib/useSimGameRequest';
  * through lib/simSource.ts to the league's own routes (and commands). What a league cannot do arrives as `caps`, never as a branch in a
  * screen. Web twin: web-next/src/components/SimLeagueGame.tsx.
  */
-export type LeagueScreen = 'home' | 'team' | 'players';
+export type LeagueScreen = 'home' | 'team' | 'players' | 'league';
 
 /** The line that replaces Advance and Sim to: when the next game is, and whether moves are closed until then. */
 export function SimLeagueClock({ caps }: { caps: SimCaps }) {
@@ -203,6 +204,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
           <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
           {screen === 'home' ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
+          {screen === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
           {screen === 'players' ? <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={() => onTab('trades')} /> : null}
         </View>

@@ -10,7 +10,7 @@ import { HOME_PATH } from "@/lib/retiredRoutes";
 
 type Search = { get(key: string): string | null };
 
-const SIM_LEAGUE_SECTIONS: readonly SimLeagueSection[] = ["lineup", "players", "trades", "chat", "commissioner"];
+const SIM_LEAGUE_SECTIONS: readonly SimLeagueSection[] = ["lineup", "players", "trades", "league", "chat", "commissioner"];
 /** Real-league pages carry the league id as their second path segment. News and the account-wide pages carry it as `?league=`. */
 const LEAGUE_SEGMENTS = new Set([
   "dashboard", "alerts", "my-team", "matchup", "players", "waivers", "gm-plan", "fantasy-sim", "gm-targets", "team-situation", "draft-center", "live-draft",

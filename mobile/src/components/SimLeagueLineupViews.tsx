@@ -428,10 +428,11 @@ export interface LeagueTabGo {
   onTeam: () => void;
   onPlayers: () => void;
   onTrades: () => void;
+  onLeague: () => void;
 }
 
 export function leagueTabHandler(go: LeagueTabGo): (tab: SimTab) => void {
-  return (tab) => (tab === 'team' ? go.onTeam() : tab === 'players' ? go.onPlayers() : tab === 'trades' ? go.onTrades() : go.onHome());
+  return (tab) => (tab === 'team' ? go.onTeam() : tab === 'players' ? go.onPlayers() : tab === 'trades' ? go.onTrades() : tab === 'league' ? go.onLeague() : go.onHome());
 }
 
 /** The solo game's Team screen for a shared league; today's page stays for a league the solo screens cannot show (real NFL players, not started). */
@@ -442,4 +443,9 @@ export function SimLeagueLineupView({ id, go }: { id: string; go: LeagueTabGo })
 /** The solo game's Players screen for a shared league; today's page stays where the solo screens cannot show the league. */
 export function SimLeaguePlayersView({ id, go }: { id: string; go: LeagueTabGo }) {
   return <SimLeagueScreens id={id} screen="players" onTab={leagueTabHandler(go)} page fallback={<SimLeaguePlayersClassic id={id} onLineup={go.onTeam} />} />;
+}
+
+/** The league page of a shared league (standings, scores, feed, teams, players): the solo league tab on the league's own reads. */
+export function SimLeagueFeedView({ id, go }: { id: string; go: LeagueTabGo }) {
+  return <SimLeagueScreens id={id} screen="league" onTab={leagueTabHandler(go)} page fallback={<EmptyState title="No league page here" subtitle="This league keeps its standings on the league home." actionLabel="Back to the league" onPressAction={go.onHome} />} />;
 }

@@ -9,7 +9,7 @@ export default function SimLeaguePlayersScreen({ navigation, route }: NativeStac
   return (
     <SimLeaguePlayersView
       id={id}
-      go={{ onHome: () => navigation.navigate('SimLeagueDetail', { id }), onTeam: () => navigation.navigate('SimLeagueLineup', { id }), onPlayers: () => undefined, onTrades: () => navigation.navigate('SimLeagueTrades', { id }) }}
+      go={{ onHome: () => navigation.navigate('SimLeagueDetail', { id }), onTeam: () => navigation.navigate('SimLeagueLineup', { id }), onPlayers: () => undefined, onTrades: () => navigation.navigate('SimLeagueTrades', { id }), onLeague: () => navigation.navigate('SimLeagueFeed', { id }) }}
     />
   );
 }

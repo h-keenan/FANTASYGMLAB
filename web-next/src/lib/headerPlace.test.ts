@@ -54,6 +54,7 @@ it("the lit tab is one of the bar's tabs", () => {
     [{ kind: "simLeague", id: "S1", section: "players" }, "players"],
     [{ kind: "simLeague", id: "S1", section: "trades" }, "trades"],
     [{ kind: "simLeague", id: "S1", section: "chat" }, "home"],
+    [{ kind: "simLeague", id: "S1", section: "league" }, "home"],
   ];
   for (const [place, key] of cases) {
     assert.equal(placeBarActive(place), key);

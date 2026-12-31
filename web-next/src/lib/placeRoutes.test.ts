@@ -27,6 +27,7 @@ describe("placeForRoute", () => {
     ["/sim-gauntlet", "", { kind: "simHome", page: "gauntlet" }],
     ["/sim-leagues/S1", "", { kind: "simLeague", id: "S1", section: "home" }],
     ["/sim-leagues/S1/lineup", "", { kind: "simLeague", id: "S1", section: "lineup" }],
+    ["/sim-leagues/S1/league", "", { kind: "simLeague", id: "S1", section: "league" }],
     ["/sim-leagues/S1/commissioner", "", { kind: "simLeague", id: "S1", section: "commissioner" }],
   ])("%s ?%s", (path, search, place) => {
     expect(placeForRoute(path, q(search))).toEqual(place);
