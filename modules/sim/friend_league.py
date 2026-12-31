@@ -33,7 +33,7 @@ from modules.sim.game_state import Emitter, switch_on
 from modules.sim.game_types import ONESEASON_VERSION
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import CHANGES, EPOCH, GONE, LEAGUES, LeagueStore, iso
-from modules.sim.lobby import MIN_START_MEMBERS, UPSELL_HOST, LobbyStore, reply
+from modules.sim.lobby import MIN_START_MEMBERS, UPSELL_HOST, LobbyStore, reply, seated
 from modules.sim.store import CONFLICT, SimStoreError
 
 ENV_FLAG = "SIM_FRIEND_SHARED_ENABLED"
@@ -329,10 +329,10 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })
-    for m in lobbies.members([lid])[lid]:
+    for m in seated(lobbies.members([lid])[lid], int(t["teams"])):  # never more people than teams
         leagues.add_member({"league_id": lid, "user_id": str(m["user_id"]), "team_name": str(m["team_name"]), "tid": None, "status": "active",
                             "draft_queue": list(m.get("draft_queue") or []), "name_review": "none", "joined_at": str(m["joined_at"])})
-    here = {str(m["user_id"]) for m in lobbies.members([lid])[lid]}
+    here = {str(m["user_id"]) for m in seated(lobbies.members([lid])[lid], int(t["teams"]))}
     for m in leagues.members([lid])[lid]:  # somebody left the lobby while it was being copied: they are not in the league
         if str(m["user_id"]) not in here and m.get("tid") is None:
             leagues.remove_member(lid, str(m["user_id"]))

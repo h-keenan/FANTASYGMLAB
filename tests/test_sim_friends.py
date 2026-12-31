@@ -734,7 +734,6 @@ def test_an_invite_is_never_a_way_around_a_rule_of_the_normal_join_route():
     env.rig.befriend("ann", "cy")
     stand = {"lobby_id": lid, "inviter_id": IDS["ann"], "invitee_id": IDS["cy"], "command_id": "cmd-inv10002", "created_at": "x"}
     env.rig.backend.insert(FRIEND_INVITES, stand)
-    env.rig.lobbies.add_member(lid, "usr-fill9-4f2a9c71", "Fill 9")
     refused = env.client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": "Cy FC"}, headers=hdr("cy")).json()
     assert refused["reason"] == "lobby_full" and not refused["lobby"]["is_member"]
 
