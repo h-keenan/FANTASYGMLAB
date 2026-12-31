@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  lobbySeatsLegend,
   lobbyActionAnswer,
   LOBBY_MEMBERS_SHOWN,
   LOBBY_TABS,
@@ -124,5 +125,13 @@ describe("simLobby copy", () => {
     expect(await lobbyActionAnswer(joined, read)).toBe(joined);
     const full = { ok: false, reason: "lobby_full" };
     expect(await lobbyActionAnswer(full, read)).toBe(full);
+  });
+});
+
+describe("the seat legend", () => {
+  it("says how many people and how many AI hold the seats", () => {
+    expect(lobbySeatsLegend({ seats_filled: 3, ai_seats: 9 })).toBe("3 people, 9 AI");
+    expect(lobbySeatsLegend({ seats_filled: 1, ai_seats: 11 })).toBe("1 person, 11 AI");
+    expect(lobbySeatsLegend({ seats_filled: 12, ai_seats: 0 })).toBe("12 people, 0 AI");
   });
 });

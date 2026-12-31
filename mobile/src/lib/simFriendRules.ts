@@ -4,6 +4,8 @@
 // draft order in the lobby's settings, and taking an open team with the league code. Pure, no React. Backend: modules/sim/friend_rules.py
 // and friend_commissioner.take_open_seat (docs/fantasy-sim-api.md). With the server flag off none of it is sent and nothing is drawn.
 
+import type { FriendSettingsView, FriendValue } from "./simFriendLeague.ts";
+import type { SimGlyphName } from "./simGame.ts";
 import type { DraftChoiceBody, DraftPlan } from "./simLeagueDraft.ts";
 import type { LeagueWaiver, LobbyWaiver, WaiverBody, WaiverMode } from "./simFriendWaivers.ts";
 import { waiverBody } from "./simFriendWaivers.ts";
@@ -133,6 +135,125 @@ export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order
     if (sw) lines.push({ key, label: sw.label, text: sw.text });
   }
   return lines;
+}
+
+// ------------------------------------------------------------------------------------- the short rows (glyph, name, value)
+
+/** One setting as a row: a glyph, a short name, a short value, and the server's full sentence for when the row is opened. */
+export interface RuleRow {
+  key: string;
+  glyph: SimGlyphName;
+  label: string;
+  value: string;
+  /** The server's own words. Empty when the value already says all of it (then the row has nothing to open). */
+  detail: string;
+}
+
+const RULE_ROW_LABEL: Record<string, string> = {
+  playoff_teams: "Playoffs",
+  draft_order: "Order",
+  trade_deadline: "Trade deadline",
+  trade_review: "Trade review",
+  waiver: "Waivers",
+  ai_takeover: "AI cover",
+  best_lineup: "Best lineup",
+  free_pickups: "Free pickups",
+};
+
+const RULE_ROW_GLYPH: Record<string, SimGlyphName> = {
+  playoff_teams: "trophy",
+  draft_order: "shuffle",
+  trade_deadline: "gavel",
+  trade_review: "shield",
+  waiver: "waiver",
+  ai_takeover: "robot",
+  best_lineup: "bench",
+  free_pickups: "trade",
+};
+
+/** The short value of one rule from what the server sent (its current id). An id this build does not know shows the server's own text. */
+export function ruleShortValue(key: string, current: unknown, text: string): string {
+  switch (key) {
+    case "playoff_teams":
+      return typeof current === "number" ? `${current} team${current === 1 ? "" : "s"}` : text;
+    case "trade_deadline":
+      return current === "none" ? "No deadline" : typeof current === "number" ? `After week ${current}` : text;
+    case "trade_review":
+      return current === "none" ? "No review" : current === "commissioner" ? "Commissioner" : text;
+    case "waiver":
+      return current === "worst" ? "Worst record first" : current === "rolling" ? "Rolling order" : current === "bidding" ? "Bidding (FAAB)" : text;
+    case "draft_order":
+      return current === "lot" ? "Drawn by lot" : current === "set" ? "Set by the commissioner" : text;
+    case "ai_takeover":
+    case "best_lineup":
+    case "free_pickups":
+      return typeof current === "boolean" ? (current ? "On" : "Off") : text;
+    default:
+      return text;
+  }
+}
+
+/** The rules as short rows, in the order of `ruleLines`. `skip` leaves out rules another card shows (the lobby's draft card owns "draft" and "draft_order"). */
+export function friendRuleRows(
+  rules: Parameters<typeof ruleLines>[0],
+  members?: RefMember[],
+  skip: string[] = [],
+): RuleRow[] {
+  const bag = (rules ?? {}) as unknown as Record<string, { current?: unknown } | undefined>;
+  return ruleLines(rules, members)
+    .filter((line) => !skip.includes(line.key))
+    .map((line) => {
+      const value = ruleShortValue(line.key, bag[line.key]?.current, line.text);
+      return {
+        key: line.key,
+        glyph: RULE_ROW_GLYPH[line.key] ?? "settings",
+        label: RULE_ROW_LABEL[line.key] ?? line.label,
+        value,
+        detail: value === line.text ? "" : line.text,
+      };
+    });
+}
+
+/** Who picks first, said short: "Drawn by lot", or the people in order when the commissioner set it. */
+export function draftOrderShort(order: { current: DraftOrderMode; text: string; order?: string[] } | undefined, members?: RefMember[]): { value: string; detail: string } {
+  if (!order) return { value: "", detail: "" };
+  const names = order.current === "set" ? orderNames(order.order ?? [], members) : [];
+  const value = names.length ? names.join(", ") : ruleShortValue("draft_order", order.current, order.text);
+  return { value, detail: value === order.text ? "" : names.length ? `${order.text}: ${names.join(", ")}` : order.text };
+}
+
+const SETTING_MAIN: string[] = ["teams", "week_hours", "scoring"];
+const SETTING_LABEL: Record<string, string> = { week_hours: "Week" };
+const SETTING_GLYPH: Record<string, SimGlyphName> = { teams: "people", week_hours: "calendar", scoring: "scoring", te_premium: "scoring", bench: "bench", tiebreaker: "trophy", difficulty: "robot" };
+const SCORING_SHORT: Record<string, string> = { ppr: "PPR", half: "Half PPR", std: "Standard" };
+
+/** The short value of one league setting from its current id; anything this build does not know shows the server's own text. */
+export function settingShortValue(key: string, current: FriendValue | undefined, text: string): string {
+  if (current === undefined) return text;
+  switch (key) {
+    case "teams":
+      return typeof current === "number" ? String(current) : text;
+    case "week_hours":
+      return typeof current === "number" ? `${current} hours` : text;
+    case "scoring":
+      return typeof current === "string" && SCORING_SHORT[current] ? SCORING_SHORT[current] : text;
+    case "bench":
+      return typeof current === "number" ? `${current} spots` : text;
+    case "te_premium":
+      return typeof current === "number" ? (current === 0 ? "None" : `+${current} a catch`) : text;
+    default:
+      return typeof current === "boolean" ? (current ? "On" : "Off") : text;
+  }
+}
+
+/** The league's settings as rows: the three you read first (teams, week, scoring) and everything else, same row shape as the rules. */
+export function friendSettingRows(view: Pick<FriendSettingsView, "items" | "current">): { main: RuleRow[]; rest: RuleRow[] } {
+  const rows = view.items.map((item): RuleRow => {
+    const value = settingShortValue(item.key, view.current?.[item.key], item.text);
+    return { key: item.key, glyph: SETTING_GLYPH[item.key] ?? "settings", label: SETTING_LABEL[item.key] ?? item.label, value, detail: value === item.text ? "" : item.text };
+  });
+  const main = SETTING_MAIN.flatMap((key) => rows.filter((r) => r.key === key));
+  return { main, rest: rows.filter((r) => !SETTING_MAIN.includes(r.key)) };
 }
 
 /** The switches the server sent, in a fixed order (free pickups only exist in a real league, so they are simply missing elsewhere). */

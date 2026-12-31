@@ -155,6 +155,11 @@ export function lobbySeatsFilled(lobby: Pick<SimLobby, "seats_filled" | "teams">
   return `${lobby.seats_filled} of ${lobby.teams}`;
 }
 
+/** Under the seat bar: who holds the seats, "3 people, 9 AI". */
+export function lobbySeatsLegend(lobby: Pick<SimLobby, "seats_filled" | "ai_seats">): string {
+  return `${lobby.seats_filled} ${lobby.seats_filled === 1 ? "person" : "people"}, ${lobby.ai_seats} AI`;
+}
+
 export function lobbyOpenSeatsLine(open: number): string {
   return `${open} open seat${open === 1 ? "" : "s"}`;
 }
