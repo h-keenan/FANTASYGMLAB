@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import legalContent from "@/data/legalContent.json";
 import sitemap from "./sitemap";
 
 const BASE = "https://app.fantasygmlab.com";
@@ -55,7 +56,9 @@ describe("sitemap SEO entries", () => {
     const byUrl = new Map(entries.map((e) => [e.url, e]));
     expect(byUrl.get(`${BASE}/premium`)?.lastModified).toBeUndefined();
     expect(byUrl.get(`${BASE}/`)?.lastModified).toBeUndefined();
-    expect((byUrl.get(`${BASE}/legal/terms`)?.lastModified as Date).toISOString().slice(0, 10)).toBe("2026-10-21");
+    expect((byUrl.get(`${BASE}/legal/terms`)?.lastModified as Date).toISOString().slice(0, 10)).toBe(
+      new Date(`${legalContent.lastUpdated} UTC`).toISOString().slice(0, 10),
+    );
   });
 
   describe("season-gated pages", () => {
