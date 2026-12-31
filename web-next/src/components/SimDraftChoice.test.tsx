@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const apiMock = vi.hoisted(() => ({ getLeagueDraftOptions: vi.fn() }));
@@ -12,8 +12,10 @@ import { useState } from "react";
 const OPTIONS: DraftOptions = {
   ok: true,
   reason: "",
-  types: [{ id: "auto", text: "Automatic" }, { id: "live", text: "Live" }],
-  default_type: "auto",
+  types: [{ id: "live", text: "Live" }, { id: "auto", text: "Automatic" }],
+  default_type: "live",
+  whens: [{ id: "manual", text: "When I start it" }, { id: "set", text: "At a set time" }],
+  default_when: "manual",
   seconds: [{ id: 60, text: "60" }, { id: 90, text: "90" }],
   default_seconds: 90,
 } as DraftOptions;
@@ -30,22 +32,58 @@ function Probe() {
 }
 
 describe("the draft choice", () => {
-  it("starts on the automatic draft and sends only its type", () => {
+  it("starts on the live draft that the commissioner starts: live is listed first, no day or time is drawn, and the body has no time", () => {
     let body: unknown = null;
     render(<Harness onBody={(b) => (body = b)} />);
-    expect(body).toEqual({ draft: { type: "auto" } });
-    expect(screen.queryByText("Time per pick")).toBeNull();
+    expect(body).toEqual({ draft: { type: "live", when: "manual", seconds: 90 } });
+    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs.indexOf("Live draft")).toBeLessThan(tabs.indexOf("Automatic draft"));
+    expect(screen.getByRole("tab", { name: "Live draft" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Everyone picks their own players in a draft room, one at a time. AI teams fill empty seats.")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "When I start it" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tablist", { name: "Draft day" })).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "Draft hour" })).toBeNull();
+    expect(screen.queryByTestId("draft-choice-time")).toBeNull();
   });
 
-  it("a live draft asks for a time and the seconds a pick, and sends them", () => {
-    const seen: { draft: { type: string; seconds?: number } }[] = [];
+  it("'At a set time' draws today's day, hour and minute controls and sends the time", () => {
+    const seen: { draft: { type: string; when?: string; seconds?: number; start_at?: string } }[] = [];
     render(<Harness onBody={(b) => seen.push(b as (typeof seen)[number])} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Live draft" }));
-    expect(screen.getByText("Time per pick")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "At a set time" }));
+    expect(screen.getByRole("tablist", { name: "Draft day" })).toBeTruthy();
+    expect(screen.getByRole("tablist", { name: "Draft hour" })).toBeTruthy();
+    expect(screen.getByRole("tablist", { name: "Draft minute" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("tablist", { name: "Draft day" })).getAllByRole("tab")[1]);
     fireEvent.click(screen.getAllByRole("tab", { name: "60" })[0]);
     const last = seen[seen.length - 1];
     expect(last.draft.type).toBe("live");
     expect(last.draft.seconds).toBe(60);
+    expect(last.draft.when).toBeUndefined();  // a set time keeps the shape every server knows
+    expect(last.draft.start_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/);
+  });
+
+  it("the automatic draft sends only its type and says what it does in plain words", () => {
+    let body: unknown = null;
+    render(<Harness onBody={(b) => (body = b)} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Automatic draft" }));
+    expect(body).toEqual({ draft: { type: "auto" } });
+    expect(screen.getByText("The computer drafts every team for you in seconds when the league starts.")).toBeTruthy();
+    expect(screen.queryByText(/from everyone's draft list/)).toBeNull();
+    expect(screen.queryByText("Time per pick")).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "When it starts" })).toBeNull();
+  });
+
+  it("a server that cannot start a draft without a time asks for one instead", () => {
+    const old = { ...OPTIONS, whens: undefined, default_when: undefined } as DraftOptions;
+    render(<DraftChoiceField options={old} choice={DRAFT_CHOICE_DEFAULT} onChange={() => undefined} />);
+    expect(screen.queryByRole("tab", { name: "When I start it" })).toBeNull();
+    expect(screen.getByRole("tablist", { name: "Draft day" })).toBeTruthy();
+  });
+
+  it("with liveOnly (the draft room) there is no choice between live and automatic", () => {
+    render(<DraftChoiceField options={OPTIONS} choice={DRAFT_CHOICE_DEFAULT} onChange={() => undefined} liveOnly />);
+    expect(screen.queryByRole("tab", { name: "Automatic draft" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "When I start it" })).toBeTruthy();
   });
 
   it("hides the choice when the options route answers 404", async () => {

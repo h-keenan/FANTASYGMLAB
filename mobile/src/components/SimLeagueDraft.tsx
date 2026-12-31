@@ -19,6 +19,7 @@ import { SimDraftRecapView } from './SimGameDraft';
 import { SimPlayerChip, SimPlayerLine, SimToneBadge, createSimStyles } from './SimGameParts';
 import { LeagueScroll } from './SimLeagueChrome';
 import { useDraftRoom, useTicker } from './SimLeagueDraftHooks';
+import { RoomDraftCard } from './SimDraftCard';
 import { SimLeagueDraftCommissioner, SimLeagueDraftTeams, SimLeagueScheduled } from './SimLeagueDraftParts';
 import { SimRosterStrip } from './SimRosterStrip';
 import { SkeletonCard } from './Skeleton';
@@ -115,6 +116,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
   const [optimisticPick, setOptimistic] = useState<string | null>(null);
   const [autoBusy, setAutoBusy] = useState(false);
   const [command, setCommand] = useState<CommissionerKey | null>(null);
+  const [missing, setMissing] = useState<string[] | null>(null);
   const saver = useRef<QueueSaver | null>(null);
   const queueLoaded = useRef(false);
 
@@ -218,7 +220,9 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
       try {
         const { route, body } = commissionerRoute(key);
         const out = await api.leagueDraftCommand(id, route, body);
-        if (!out.ok) notify(draftReasonMessage(out.reason, out.message), 'error');
+        if (key === 'start' && out.reason === 'not_everyone_here' && out.waiting_for?.length) setMissing(out.waiting_for); // ask first, naming them
+        else if (!out.ok) notify(draftReasonMessage(out.reason, out.message), 'error');
+        else setMissing(null);
       } catch (error) {
         notify(simErrorText(error, 'Could not do that. Try again.'), 'error');
       } finally {
@@ -495,7 +499,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
 
   const failedStrip = queueStatus === 'failed' ? <RefreshFailedStrip testID="queue-not-saved" text={DRAFT_QUEUE_NOT_SAVED} onRetry={() => saver.current?.retry()} /> : null;
   const behindStrip = behind ? <AppText style={common.small} accessibilityRole="alert" testID="draft-behind">{behind}</AppText> : null;
-  const commissioner = <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} />;
+  const commissioner = <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} />;
 
   if (room.state === 'scheduled') {
     return (
@@ -505,7 +509,12 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
           room={room}
           offsetMs={offsetMs}
           now={now}
-          commissioner={commissioner}
+          commissioner={
+            <>
+              <RoomDraftCard room={room} leagueId={id} onSaved={() => onRefresh(true)} />
+              {commissioner}
+            </>
+          }
           queue={
             <View style={common.stack}>
               {failedStrip}

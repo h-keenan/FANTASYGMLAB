@@ -1778,19 +1778,22 @@ def add_lobby_routes(
         if isinstance(teams, bool) or teams not in TEAM_COUNTS:
             raise ValueError("teams must be one of: " + ", ".join(str(t) for t in TEAM_COUNTS))
         team_name = clean_name(raw.get("team_name"), lobby.TEAM_NAME_MAX, default="Your Team", field="team_name")
-        host_settings = None
+        host_settings = start_rules = None
         if friend_on():  # the host's league settings, checked by the same GameSettings.parse a solo season uses
             try:
                 host_settings = friend_league.parse_create(raw, teams)
             except friend_settings.SettingNotAvailable as exc:
                 return lobby.reply("setting_not_available", message=exc.reason, fields=exc.fields)
+            start_rules = friend_league.parse_create_draft(raw, teams, host_settings, clock())  # the draft choice, in the same call
+        elif "draft" in raw:
+            return lobby.reply("setting_not_available", message="Draft choices are not available yet.", fields=["draft"])
         pro = bool(is_pro(user))
         if not pro and free_season_used(user):
             return lobby.reply("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
         s = store()
         if s.hosted_count(uid) >= (lobby.MAX_HOSTED_PRO if pro else lobby.MAX_HOSTED_FREE):
             return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST)
-        row = s.create(uid, name=name, visibility=visibility, week_hours=hours, teams=teams, team_name=team_name, settings=host_settings)
+        row = s.create(uid, name=name, visibility=visibility, week_hours=hours, teams=teams, team_name=team_name, settings=host_settings, rules=start_rules)
         return lobby.reply(lobby=one(s, row["code"], uid), is_premium=pro)
 
     @router.get("/lobbies/{code}")
