@@ -60,6 +60,7 @@ KEEP_DAYS = 30
 REPORT_REASONS = ("offensive", "sexual", "hate", "harassment", "threat", "spam", "other")
 SLOT_TRIES = 6
 
+MAX_MUTES = 200  # the most commissioner mutes one read lists (a league has far fewer teams)
 MESSAGES = {
     **chat_text.REASONS,
     "league_not_found": "League not found.",
@@ -368,6 +369,10 @@ def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None,
     live = {int(m["id"]) for m in _shown(window, viewer, blocked, reports, members, reported_tids) if not m["deleted"]}
     gone = sorted(int(r["id"]) for r in window if int(r["id"]) not in live)
     out = dict(gone=gone, has_more=has_more, next_before=cursor, latest=latest, **base)
+    if after is None and _is_commissioner(league, viewer):
+        # Only the commissioner is told who they muted (the teams, never the people), so the menu offers Mute or Let them chat again, not both.
+        by_me = {str(r["user_id"]) for r in _rows(store, CHAT_MUTES, filters={"league_id": league_id, "by_role": "commissioner"}, limit=MAX_MUTES)}
+        out["muted_teams"] = sorted(str(m["tid"]) for m in members if m.get("tid") and str(m["user_id"]) in by_me)
     if after is not None:
         tail = sorted(window, key=lambda r: int(r["id"]))[-RECENT:]
         out["recent"] = [m for m in _shown(tail, viewer, blocked, reports, members, reported_tids) if not m["deleted"]]
