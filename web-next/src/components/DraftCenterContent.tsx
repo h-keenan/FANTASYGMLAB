@@ -304,7 +304,7 @@ export function DraftCenterContent({
         </DeskGrid>
       ) : null}
 
-      {tab === "prospects" ? <div className="desk-prose mx-auto w-full"><ProspectsTab leagueId={leagueId} lens={lens} /></div> : null}
+      {tab === "prospects" ? <ProspectsTab leagueId={leagueId} lens={lens} /> : null}
 
       {tab === "picks" ? (
         <div className="desk-prose mx-auto w-full">

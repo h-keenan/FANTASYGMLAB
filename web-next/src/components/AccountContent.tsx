@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { EXPORT_DATA_LABEL } from "@/lib/pageCopy";
 import { planOf, type Plan } from "@/lib/plan";
 import {
@@ -747,11 +748,15 @@ export function AccountContent({
   const displayValue = `${DENSITY_OPTIONS.find((o) => o.value === density)?.label ?? ""} · ${THEME_OPTIONS.find((o) => o.value === themeMode)?.label ?? ""}`;
 
   return (
-    <main className="page-shell page-shell-narrow">
+    <main className="page-shell page-shell-narrow page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="Account" />
       </header>
 
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       {user ? (
         <>
           <ProfileHeader user={user} sleeperUsername={sleeperUsername} guest={guest} />
@@ -779,7 +784,10 @@ export function AccountContent({
       <SavedLeaguesSection />
 
       <ReferralCard referral={referral} error={referralError} onRetry={onRetryReferral} />
-
+      </>
+        }
+        side={
+      <>
       <SettingsGroup id="account-preferences-heading" title="Preferences">
         <RowList>
           {[
@@ -856,6 +864,9 @@ export function AccountContent({
         </SettingsRow>
       </Surface>
       </section>
+      </>
+        }
+      />
     </main>
   );
 }

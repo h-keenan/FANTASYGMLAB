@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { PageTitle } from "@/components/PageTitle";
@@ -452,12 +453,12 @@ export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: 
   };
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="Commissioner" leagueName={leagueName} />
       </header>
       {draftOrder === null ? (
-        <LoadingScreen label="league lineups" layout="list" />
+        <LoadingScreen label="league lineups" layout="list" wide />
       ) : (
         <CommissionerBody
           leagueId={leagueId}
@@ -498,12 +499,15 @@ function CommissionerBody({
     draftOrder,
     (err) => toUserErrorMessage(err, "Could not load League integrity."),
   );
-  if (load.state.status === "loading") return <LoadingScreen label="league lineups" layout="list" />;
+  if (load.state.status === "loading") return <LoadingScreen label="league lineups" layout="list" wide />;
   if (load.state.status === "error") return <ErrorState bare message={load.state.message} onRetry={load.retry} />;
   const { data, rule } = load.state.data;
   // True while `data` is the previous rule's read: it stays visible but dimmed, never passed off as the new rule's.
   const updating = rule !== draftOrder;
   return (
+    <DeskColumns
+      sideSize="half"
+      main={
     <>
       {load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
       {data.is_premium === false ? (
@@ -532,8 +536,16 @@ function CommissionerBody({
           />
         </ModuleErrorBoundary>
       )}
-      {data.is_premium !== false ? <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} /> : null}
-      {data.is_premium !== false ? <VetoCalculator leagueId={leagueId} lens={lens} /> : null}
     </>
+      }
+      side={
+        data.is_premium !== false ? (
+          <>
+            <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} />
+            <VetoCalculator leagueId={leagueId} lens={lens} />
+          </>
+        ) : null
+      }
+    />
   );
 }
