@@ -40,7 +40,7 @@ describe("TradeHistoryContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(onShowMore).toHaveBeenCalledTimes(1);
     rerender(<TradeHistoryContent data={data} onShowMore={onShowMore} moreFailed />);
-    expect(screen.getByText(/Couldn.t load older trades\. Try again\./)).toBeInTheDocument();
+    expect(screen.getByText(/Older trades did not come through\. Try again\./)).toBeInTheDocument();
   });
 
   it("shows the no-history empty state", () => {

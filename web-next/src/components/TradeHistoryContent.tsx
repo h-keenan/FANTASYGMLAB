@@ -159,7 +159,7 @@ export function TradeHistoryContent({
             <div className="flex flex-col items-start gap-1">
               {moreFailed ? (
                 <p className="m-0 text-xs" role="alert" style={{ color: "var(--color-text-secondary)" }}>
-                  Couldn&apos;t load older trades. Try again.
+                  Older trades did not come through. Try again.
                 </p>
               ) : null}
               <Button variant="secondary" loading={moreBusy} onClick={onShowMore}>

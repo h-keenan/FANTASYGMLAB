@@ -223,7 +223,7 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
           <>
             {nextOffset !== null ? (
               <View style={styles.showMore}>
-                {moreFailed ? <AppText style={styles.verdictDetail}>Couldn't load older trades. Try again.</AppText> : null}
+                {moreFailed ? <AppText style={styles.verdictDetail}>Older trades did not come through. Try again.</AppText> : null}
                 <Button label="Show more" variant="ghost" loading={moreBusy} onPress={() => void showMore()} />
               </View>
             ) : null}
