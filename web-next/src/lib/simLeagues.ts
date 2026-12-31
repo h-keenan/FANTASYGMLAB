@@ -562,7 +562,8 @@ export type LeagueCommand =
   | { kind: "claim"; add: string; drop?: string | null; start_slot?: string | null; bid?: number }
   | { kind: "cancel_claim"; id: string }
   | { kind: "cut"; player: string }
-  | { kind: "my_settings"; ai_cover?: boolean; ai_trades?: boolean; best_lineup?: boolean };
+  | { kind: "my_settings"; ai_cover?: boolean; ai_trades?: boolean; best_lineup?: boolean }
+  | { kind: "untouchable"; player: string; on: boolean };
 
 const ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -607,6 +608,8 @@ export function commandIntent(cmd: LeagueCommand): string {
       return `cut:${cmd.player}`;
     case "lineup":
       return `lineup:${cmd.slots.map((s) => s.join("=")).join(",")}`;
+    case "untouchable":
+      return `untouchable:${cmd.player}:${cmd.on}`;
     case "my_settings":
       return `my_settings:${cmd.ai_cover ?? ""}:${cmd.ai_trades ?? ""}:${cmd.best_lineup ?? ""}`;
     default:

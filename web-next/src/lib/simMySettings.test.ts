@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { hasMySettings, mySettingsRows, mySettingsSummary, type SimMySettings } from "./simMySettings";
+import { hasMySettings, mySettingsRows, mySettingsSummary, untouchableLine, type SimMySettings } from "./simMySettings";
+import { simPlayerTags, simUntouchableTag, type SimGamePlayer } from "./simGame";
 
 const ON = { on: true, by_commissioner: false };
 const ALL: SimMySettings = { ai_cover: ON, ai_trades: ON, best_lineup: ON, ai_running: false };
@@ -35,5 +36,20 @@ describe("my team settings rows", () => {
   it("is only drawn when the league sent it", () => {
     expect(hasMySettings(undefined)).toBe(false);
     expect(hasMySettings(ALL)).toBe(true);
+  });
+});
+
+describe("untouchable players", () => {
+  it("counts them in one short line", () => {
+    expect(untouchableLine(ALL)).toBe("");
+    expect(untouchableLine({ untouchable: ["a"] })).toBe("1 untouchable player");
+    expect(untouchableLine({ untouchable: ["a", "b", "c"] })).toBe("3 untouchable players");
+  });
+
+  it("gives a marked player a chip and an unmarked one none", () => {
+    expect(simUntouchableTag({ untouchable: true })).toMatchObject({ key: "untouchable", label: "Untouchable" });
+    expect(simUntouchableTag({})).toBeNull();
+    const tags = simPlayerTags({ id: "p1", untouchable: true } as unknown as SimGamePlayer);
+    expect(tags?.map((t) => t.key)).toContain("untouchable");
   });
 });

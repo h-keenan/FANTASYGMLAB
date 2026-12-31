@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { hasMySettings, mySettingsRows, mySettingsSummary, type SimMySettings } from './simMySettings.ts';
+import { simUntouchableTag } from './simGame.ts';
+import { hasMySettings, mySettingsRows, mySettingsSummary, untouchableLine, type SimMySettings } from './simMySettings.ts';
 
 const ON = { on: true, by_commissioner: false };
 const ALL: SimMySettings = { ai_cover: ON, ai_trades: ON, best_lineup: ON, ai_running: false };
@@ -25,4 +26,11 @@ test('the summary reads back what the AI does', () => {
   assert.equal(mySettingsSummary(ALL, { ai_trades: false }), 'AI covers for you, no trades');
   assert.equal(hasMySettings(undefined), false);
   assert.equal(hasMySettings(ALL), true);
+});
+
+test('untouchable players: the line and the chip', () => {
+  assert.equal(untouchableLine({ untouchable: ['a', 'b', 'c'] }), '3 untouchable players');
+  assert.equal(untouchableLine({}), '');
+  assert.equal(simUntouchableTag({ untouchable: true })?.label, 'Untouchable');
+  assert.equal(simUntouchableTag({}), null);
 });

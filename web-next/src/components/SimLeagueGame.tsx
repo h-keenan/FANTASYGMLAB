@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ErrorState } from "@/components/ErrorState";
 import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/components/SimGameParts";
 import { SimHomeTab } from "@/components/SimGameHome";
-import { SimMyTeamSettings } from "@/components/SimMyTeamSettings";
+import { SimMyTeamSettings, SimUntouchableToggle } from "@/components/SimMyTeamSettings";
 import { SimBlockToggle, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -215,7 +215,17 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
                     Add to trade
                   </Button>
                 ) : null}
-                {caps.block ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                {caps.block && !sheetPlayer.untouchable ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                {caps.my_settings && sheetPlayer.owner?.type === "you" ? (
+                  <SimUntouchableToggle
+                    id={id}
+                    week={game.week}
+                    player={sheetPlayer}
+                    on={Boolean(sheetPlayer.untouchable)}
+                    onChanged={async (on) => { setSheetPlayer((p) => (p ? { ...p, untouchable: on } : p)); await fetchGame(); setTick((n) => n + 1); }}
+                    onFail={(message) => notify(message, "warning")}
+                  />
+                ) : null}
               </>
             }
           />

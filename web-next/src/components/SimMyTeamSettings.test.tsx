@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const apiMock = vi.hoisted(() => ({ sendLeagueCommand: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
-import { SimMyTeamSettings } from "./SimMyTeamSettings";
+import { SimMyTeamSettings, SimUntouchableToggle } from "./SimMyTeamSettings";
 
 const ON = { on: true, by_commissioner: false };
 const SETTINGS = { ai_cover: ON, ai_trades: ON, best_lineup: ON, ai_running: false };
@@ -38,5 +38,30 @@ describe("My team settings card", () => {
     render(<SimMyTeamSettings id="L1" week={3} settings={{ ...SETTINGS, ai_cover: { on: false, by_commissioner: true } }} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);
     expect(screen.getByRole("switch", { name: "AI runs my team when I'm away" })).toBeDisabled();
     expect(screen.getByText("The Commissioner turned this off for the whole league.")).toBeInTheDocument();
+  });
+});
+
+describe("Untouchable", () => {
+  it("shows how many players are marked", () => {
+    render(<SimMyTeamSettings id="L1" week={3} settings={{ ...SETTINGS, untouchable: ["a", "b", "c"] }} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);
+    expect(screen.getByTestId("untouchable-line")).toHaveTextContent("3 untouchable players");
+  });
+
+  it("marks a player from the sheet with the untouchable command", async () => {
+    apiMock.sendLeagueCommand.mockResolvedValue({ ok: true });
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(<SimUntouchableToggle id="L1" week={3} player={{ id: "p1", name: "Josh Allen" }} on={false} onChanged={onChanged} onFail={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mark Untouchable: Josh Allen" }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(true));
+    expect(apiMock.sendLeagueCommand.mock.calls[0][1]).toMatchObject({ kind: "untouchable", player: "p1", on: true, expected_week: 3 });
+  });
+
+  it("rolls back and says why when the league refuses", async () => {
+    apiMock.sendLeagueCommand.mockResolvedValue({ ok: false, reason: "not_your_player", message: "You can only mark players on your own roster." });
+    const onFail = vi.fn();
+    render(<SimUntouchableToggle id="L1" week={3} player={{ id: "p1", name: "Josh Allen" }} on={false} onChanged={vi.fn()} onFail={onFail} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mark Untouchable: Josh Allen" }));
+    await waitFor(() => expect(onFail).toHaveBeenCalledWith("You can only mark players on your own roster."));
+    expect(screen.getByRole("button", { name: "Mark Untouchable: Josh Allen" })).toBeInTheDocument();
   });
 });

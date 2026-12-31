@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
+import AppText from './AppText';
+import Button from './Button';
 import { useLeagueCommand } from './SimLeagueHooks';
 import { InfoCard, SetupNote, SetupToggleGroup, SetupToggleRow } from './SimSetupParts';
-import { MY_SETTINGS_CLOSED, MY_SETTINGS_FAILED, MY_SETTINGS_TITLE, MY_SETTINGS_WHEN, mySettingsRows, mySettingsSummary, type SimMyChoice, type SimMySettings } from '../lib/simMySettings';
+import { MY_SETTINGS_CLOSED, MY_SETTINGS_FAILED, MY_SETTINGS_TITLE, MY_SETTINGS_WHEN, UNTOUCHABLE_OFF, UNTOUCHABLE_ON, mySettingsRows, mySettingsSummary, untouchableLine, type SimMyChoice, type SimMySettings } from '../lib/simMySettings';
 
 /**
  * "My team settings" on the team page of a friends league: what the AI may do for this person while they are away. Three switches, one live
@@ -46,7 +48,34 @@ export function SimMyTeamSettings({ id, week, settings, closed, onChanged, onFai
           ))}
         </SetupToggleGroup>
         <SetupNote>{closed ? MY_SETTINGS_CLOSED : MY_SETTINGS_WHEN}</SetupNote>
+        {untouchableLine(settings) ? <AppText testID="untouchable-line" style={{ fontWeight: '700' }}>{untouchableLine(settings)}</AppText> : null}
       </InfoCard>
     </View>
+  );
+}
+
+/** The player sheet's "Mark Untouchable" button, next to the trade-block one: only for one of your own players in a friends league. */
+export function SimUntouchableToggle({ id, week, player, on, onChanged, onFail }: { id: string; week: number; player: { id: string; name: string }; on: boolean; onChanged: (on: boolean) => Promise<void>; onFail: (message: string) => void }) {
+  const cmd = useLeagueCommand(id);
+  const [shown, setShown] = useState<boolean | null>(null);
+  const value = shown ?? on;
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      label={value ? UNTOUCHABLE_OFF : UNTOUCHABLE_ON}
+      accessibilityLabel={`${value ? UNTOUCHABLE_OFF : UNTOUCHABLE_ON}: ${player.name}`}
+      loading={cmd.busy}
+      onPress={async () => {
+        const next = !value;
+        setShown(next);
+        const out = await cmd.run({ kind: 'untouchable', player: player.id, on: next }, week);
+        if (out?.kind === 'done') await onChanged(next);
+        else {
+          setShown(null);
+          onFail(out && 'message' in out && out.message ? out.message : MY_SETTINGS_FAILED);
+        }
+      }}
+    />
   );
 }

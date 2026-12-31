@@ -370,9 +370,16 @@ export function SimPlayerLine({
         {extra || model.textTags.length > 0 || expandedExtra ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }} testID="row-extra">
             {extra}
-            {model.textTags.map((tag) => (
-              <ToneBadge key={tag.key} label={tag.label} color={colors.textSecondary} size="xs" />
-            ))}
+            {model.textTags.map((tag) =>
+              tag.key === 'untouchable' ? (
+                <View key={tag.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} testID="untouchable-mark">
+                  <SimGlyph name="shield" color={colors.accent} size={14} />
+                  <ToneBadge label={tag.label} color={colors.accent} size="xs" />
+                </View>
+              ) : (
+                <ToneBadge key={tag.key} label={tag.label} color={colors.textSecondary} size="xs" />
+              ),
+            )}
             {expandedExtra}
           </View>
         ) : null}

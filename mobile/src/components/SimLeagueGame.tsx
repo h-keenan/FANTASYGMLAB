@@ -9,7 +9,7 @@ import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { SimHomeTab } from './SimGameHome';
-import { SimMyTeamSettings } from './SimMyTeamSettings';
+import { SimMyTeamSettings, SimUntouchableToggle } from './SimMyTeamSettings';
 import { SimNotice, SimOpenersProvider, SimRowAccordion, createSimStyles, type SimCtx } from './SimGameParts';
 import type { PickTapRef } from './PlayerOpenContext';
 import { SimPlayerSheet } from './SimGamePlayers';
@@ -246,7 +246,21 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
                       }}
                     />
                   ) : null}
-                  {caps.block ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                  {caps.block && !sheetPlayer.untouchable ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                  {caps.my_settings && sheetPlayer.owner?.type === 'you' ? (
+                    <SimUntouchableToggle
+                      id={id}
+                      week={game.week}
+                      player={sheetPlayer}
+                      on={Boolean(sheetPlayer.untouchable)}
+                      onChanged={async (on) => {
+                        setSheetPlayer((p) => (p ? { ...p, untouchable: on } : p));
+                        await fetchGame();
+                        setTick((n) => n + 1);
+                      }}
+                      onFail={(message) => notify(message, 'warning')}
+                    />
+                  ) : null}
                 </>
               }
             />

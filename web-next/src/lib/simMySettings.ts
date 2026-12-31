@@ -16,12 +16,24 @@ export interface SimMySettings {
   ai_trades: SimMyChoiceState;
   best_lineup: SimMyChoiceState;
   ai_running: boolean;
+  /** The players this person marked Untouchable (absent when none). */
+  untouchable?: string[];
 }
 
 export const MY_SETTINGS_TITLE = "My team settings";
 export const MY_SETTINGS_LINK = "Change what the AI does for you";
 export const MY_SETTINGS_FAILED = "Could not save that. Try again.";
 export const MY_SETTINGS_CLOSED = "Moves are closed until game time passes. Change these after the game.";
+export const UNTOUCHABLE_ON = "Mark Untouchable";
+export const UNTOUCHABLE_OFF = "Take Untouchable off";
+export const UNTOUCHABLE_HELP = "Untouchable players are never cut, never traded by the AI and cannot be asked for in an offer. Everyone in the league can see the shield.";
+
+/** "3 untouchable players" (or "1 untouchable player"); empty when none. */
+export function untouchableLine(settings: Pick<SimMySettings, "untouchable">): string {
+  const n = settings.untouchable?.length ?? 0;
+  return n === 0 ? "" : `${n} untouchable ${n === 1 ? "player" : "players"}`;
+}
+
 export const MY_SETTINGS_WHEN = "A change counts from the next game that runs.";
 export const MY_SETTINGS_AWAY_NO_AI = "You were away. Your team stays as you left it, because the AI does not run it while you are away. Take back control to make moves.";
 
