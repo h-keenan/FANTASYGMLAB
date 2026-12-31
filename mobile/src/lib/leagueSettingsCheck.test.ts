@@ -14,6 +14,7 @@ import {
   settingRowView,
   shouldAskOnToday,
   thingsToCheckTitle,
+  todayCardSentence,
   usableCheck,
   withPick,
   type SettingRow,
@@ -94,4 +95,11 @@ test("offers a way back only when the answer is the person's own", () => {
 test("marks read-only rows as not changeable", () => {
     assert.equal(settingRowView(rows[3]).canChange, false);
     assert.partialDeepStrictEqual(settingRowView(rows[0]), { title: "League type", value: "Dynasty", source: "Our guess", canChange: true });
+});
+test('says what we are using in plain words', () => {
+    const te = { ...rows[1], key: 'te_bonus', label: 'Tight end bonus', value: 0, value_label: 'None' };
+    assert.equal(
+      todayCardSentence({ ...check, needs: ['league_type', 'points_per_catch', 'te_bonus'], rows: [rows[0], rows[1], te] }),
+      'MFL does not tell us everything. For now we are using a dynasty league, half a point per catch and no tight end bonus.',
+    );
 });

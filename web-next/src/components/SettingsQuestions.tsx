@@ -12,11 +12,14 @@ export function SettingsQuestions({
   picks,
   onChange,
   disabled = false,
+  compact = false,
 }: {
   rows: SettingRow[];
   picks: SettingPicks;
   onChange: (next: SettingPicks) => void;
   disabled?: boolean;
+  /** Question and choices only, without the explanations (the Today card, where the page is what people came for). */
+  compact?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4" data-testid="settings-questions">
@@ -25,7 +28,7 @@ export function SettingsQuestions({
           <p className="m-0 text-body-sm" style={{ fontWeight: 700, color: "var(--color-text-primary)" }}>
             {row.question?.trim() || row.label}
           </p>
-          {row.help ? (
+          {row.help && !compact ? (
             <p className="m-0 text-caption" style={{ color: "var(--color-text-muted)" }}>
               {row.help}
             </p>

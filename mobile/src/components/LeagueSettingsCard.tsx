@@ -64,7 +64,7 @@ export default function LeagueSettingsCard({
         {SETTINGS_COPY.todayTitle}
       </AppText>
       <AppText style={{ fontSize: FS.bodySm, color: colors.textSecondary }}>{todayCardSentence(check)}</AppText>
-      <SettingsQuestions rows={rows} picks={picks} onChange={setPicks} disabled={busy !== null} />
+      <SettingsQuestions compact rows={rows} picks={picks} onChange={setPicks} disabled={busy !== null} />
       {failed ? <RefreshFailedStrip text={SETTINGS_COPY.saveFailed} onRetry={() => void send(failed)} testID="league-settings-card-failed" /> : null}
       <Button
         label={busy === 'save' ? 'Saving…' : SETTINGS_COPY.save}

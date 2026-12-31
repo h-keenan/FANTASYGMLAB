@@ -16,11 +16,14 @@ export default function SettingsQuestions({
   picks,
   onChange,
   disabled = false,
+  compact = false,
 }: {
   rows: SettingRow[];
   picks: SettingPicks;
   onChange: (next: SettingPicks) => void;
   disabled?: boolean;
+  /** Question and choices only, without the explanations (the Today card, where the page is what people came for). */
+  compact?: boolean;
 }) {
   const { colors } = useThemeMode();
   return (
@@ -30,7 +33,7 @@ export default function SettingsQuestions({
         return (
           <View key={row.key} style={styles.item}>
             <AppText style={{ fontSize: FS.bodySm, fontWeight: fontWeights.bold, color: colors.textPrimary }}>{question}</AppText>
-            {row.help ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{row.help}</AppText> : null}
+            {row.help && !compact ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{row.help}</AppText> : null}
             <SegmentedControl
               radio
               accessibilityLabel={question}

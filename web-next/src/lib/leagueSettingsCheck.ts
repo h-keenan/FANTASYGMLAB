@@ -171,8 +171,17 @@ export function todayCardSentence(check: SettingsCheck | null): string {
   const rows = questionRows(check);
   if (rows.length === 0) return "";
   const who = check?.platform_label.trim() || "Your league site";
-  const assumed = rows.map((row) => `${row.label.toLowerCase()} is ${row.value_label}`);
-  return `${who} does not tell us everything. We are assuming ${joinPlain(assumed)}.`;
+  return `${who} does not tell us everything. For now we are using ${joinPlain(rows.map(assumedWords))}.`;
+}
+
+/** One assumed setting in plain words: "a dynasty league", "1 point per catch", "no tight end bonus". */
+function assumedWords(row: SettingRow): string {
+  const value = row.value_label.trim();
+  if (row.key === "league_type") return `a ${value.toLowerCase()} league`;
+  if (row.key === "points_per_catch") return Number(row.value) === 0 ? "no points per catch" : value === "Half" ? "half a point per catch" : `${value} ${value === "1" ? "point" : "points"} per catch`;
+  if (row.key === "te_bonus") return Number(row.value) === 0 ? "no tight end bonus" : `a tight end bonus of ${value.toLowerCase()}`;
+  if (row.key === "two_qbs") return row.value === true ? "two quarterbacks" : "one quarterback";
+  return `${row.label.toLowerCase()}: ${value}`;
 }
 
 function joinPlain(items: string[]): string {

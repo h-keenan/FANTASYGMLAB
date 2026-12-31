@@ -13,6 +13,7 @@ import {
   settingRowView,
   shouldAskOnToday,
   thingsToCheckTitle,
+  todayCardSentence,
   usableCheck,
   withPick,
   type SettingRow,
@@ -93,5 +94,12 @@ describe("leagueSettingsCheck", () => {
   it("marks read-only rows as not changeable", () => {
     expect(settingRowView(rows[3]).canChange).toBe(false);
     expect(settingRowView(rows[0])).toMatchObject({ title: "League type", value: "Dynasty", source: "Our guess", canChange: true });
+  });
+  it("says what we are using in plain words", () => {
+    const te = { ...rows[1], key: "te_bonus", label: "Tight end bonus", value: 0, value_label: "None" };
+    expect(todayCardSentence({ ...check, needs: ["league_type", "points_per_catch", "te_bonus"], rows: [rows[0], rows[1], te] })).toBe(
+      "MFL does not tell us everything. For now we are using a dynasty league, half a point per catch and no tight end bonus.",
+    );
+    expect(todayCardSentence({ ...check, needs: ["points_per_catch"], rows: [{ ...rows[1], value: 1, value_label: "1" }] })).toContain("using 1 point per catch.");
   });
 });

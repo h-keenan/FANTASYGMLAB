@@ -62,7 +62,7 @@ export function LeagueSettingsCard({
       <p className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
         {todayCardSentence(check)}
       </p>
-      <SettingsQuestions rows={rows} picks={picks} onChange={setPicks} disabled={busy !== null} />
+      <SettingsQuestions compact rows={rows} picks={picks} onChange={setPicks} disabled={busy !== null} />
       {failed ? <RefreshFailedStrip text={SETTINGS_COPY.saveFailed} onRetry={() => void send(failed)} testId="league-settings-card-failed" /> : null}
       <Button type="button" fullWidth onClick={() => void send("save")} disabled={!allAnswered(rows, picks) || busy === "later"} loading={busy === "save"}>
         {busy === "save" ? "Saving…" : SETTINGS_COPY.save}
