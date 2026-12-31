@@ -68,6 +68,8 @@ export interface SimCaps {
   paused?: boolean;
   budget_total?: number;
   budget_left?: number;
+  /** Your players who are in a trade both sides agreed to that has not gone through (a private league): they cannot be dropped or traded. */
+  in_trade?: string[];
   /** A league on real NFL players and real scores (REAL_LEAGUES_ENABLED): no projections, grades or live scores, each player locks at his own kickoff, people-only trades. */
   real?: boolean;
   projections?: boolean;

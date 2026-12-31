@@ -151,6 +151,7 @@ export function useSimRosterMoves({
       changeSlot: o.changeSlot,
       lineupLocked: o.lineupLocked,
       canCut: Boolean(onCut) && !o.noCut,
+      inTrade: Boolean(ctx.caps?.in_trade?.includes(player.id)),
       block: blocksOn && !o.noBlock && simBlockable(ctx.game.settings, player.pos) ? { on: Boolean(player.block?.mine) } : null,
       profile: true,
     };
