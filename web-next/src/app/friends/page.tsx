@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 
 export default function FriendsRoute() {
   const { session, loading } = useAuth();
-  if (loading) return <LoadingScreen label="Social" layout="list" />;
+  if (loading) return <LoadingScreen label="Social" layout="list" wide />;
   if (!session) return <FriendsSignedOut body="Sign in or make an account to find and add friends." />;
   return <SocialPage />;
 }

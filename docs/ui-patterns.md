@@ -232,6 +232,14 @@ A page opts in with `page-shell page-shell-desk` (the app width from 1440px; bel
 
 Batch 2 (League Rankings, League Recaps, Portfolio, News, GM Plan, Draft Center, Player Compare, Community, Games) reuses the same helper: `DeskColumns` for main plus side (Rankings: hero and list left, Playoff Odds and the rank boards right; Games and Player Compare: result left, odds or extra stats right) and `DeskGrid` or a `desk-grid` container with `desk-span` children for card lists (Portfolio, Community, Roundup, History). A tab that is a plain list of rows (GM Plan Protected core, Draft Picks) stays one centred reading column (`desk-prose mx-auto w-full`) rather than stretching.
 
+Batch 3 (Trade Offer, multi-team trade, Live draft room, Sim lobby, Friends league pages, Leagues states, Commissioner, Account, Prospects, Fantasy Sim forecast, Founder analytics, Basketball, Social) uses the same helpers plus two classes.
+
+- **`desk-rows`** (on a `Surface padding="none"` that holds `ListRow`s): the rows read in two columns from 1440px, one hairline per column (a lobby list, a chat list). Use it for a long list of rows of equal height.
+- **`desk-masonry`** (on a flex-column container): from 1440px the children flow in two gapless columns, top to bottom then left to right, so DOM order is reading order. A child with `desk-span` takes the full width. Use it for cards of different heights where the order is only loosely a ranking (offers, founder sections).
+- **Columns, not rows, when heights differ.** A row grid (`DeskGrid`) makes every card in a row as tall as the tallest, so a short card leaves a hole under it. When the cards differ in height (a short "Who can join" next to a tall "Your league"), split them into two `DeskColumns` (`sideSize="half"`) that each stack with no gap, and keep the DOM order the phone has (first cards in `main`, the rest in `side`). Use `DeskGrid` only for cards of about the same height (trade cards, league cards, prospect rows).
+- A page's loading, empty and error states use the same shell class (`page-shell-desk`) and the `LoadingScreen` `wide` (or `app`) flag, so nothing jumps.
+- `EmptyState centered` centres its button and children too (a `Button` has `self-start`, which beats the column's centring).
+
 ## Loading identity
 
 Every loading state is a content-shaped skeleton from ONE set, never a splash, a spinner on an empty screen or a "Loading..." line.

@@ -275,8 +275,11 @@ export function SimLobbyCreate() {
   const createCard = lobbyCreateCard(options);
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
-      <DeskGrid className="gap-4">
-      <h1 className="desk-span text-xl font-extrabold">New sim league</h1>
+      <h1 className="text-xl font-extrabold">New sim league</h1>
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       <InfoCard glyph="people" title="Who can join" summary={LOBBY_WHO.find((w) => w.key === visibility)?.label} index={0} count={friend ? 5 : 3} testId="lobby-card-who">
         <SegmentedControl ariaLabel="Who can join" options={LOBBY_WHO} active={visibility} onChange={setVisibility} />
         <p className="text-sm" style={muted}>{lobbyWhoNote(visibility)}</p>
@@ -300,6 +303,10 @@ export function SimLobbyCreate() {
         <SegmentedControl ariaLabel="Week length" options={weekOptions.map((w) => ({ key: w.key, label: w.label }))} active={String(weekHours)} onChange={(key) => setHours(Number(key))} />
         {week ? <p className="text-sm" style={muted}>{friend ? FRIEND_WEEK_NOTE(week.hours) : lobbyWeekNote(week.hours, week.days)}</p> : null}
       </InfoCard>
+      </>
+        }
+        side={
+      <>
       {friend ? (
         <>
           {draftOptions ? (
@@ -309,7 +316,7 @@ export function SimLobbyCreate() {
           ) : null}
           <FriendSettingsBlock options={friend} values={settingValues} teams={seatCount} hours={weekHours} errors={refusal.byField} general={refusal.general}
             onChange={(key, value) => { setSettings({ ...settingValues, [key]: value }); setRefusal((r) => ({ ...r, byField: { ...r.byField, [key]: "" } })); }} />
-          <p className="desk-span text-sm" style={muted}>{FRIEND_CREATE_NOTE}</p>
+          <p className="text-sm" style={muted}>{FRIEND_CREATE_NOTE}</p>
         </>
       ) : null}
       <Surface>
@@ -321,11 +328,13 @@ export function SimLobbyCreate() {
         {createCard.line ? <p className="mt-2 text-sm font-semibold">{createCard.line}</p> : null}
         {createCard.needsPro ? <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div> : null}
       </Surface>
-      {error ? <p className="desk-span text-sm" style={muted} role="alert">{error}</p> : null}
-      <div className="desk-span desk-prose mx-auto w-full">
+      {error ? <p className="text-sm" style={muted} role="alert">{error}</p> : null}
+      <div>
         <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={create}>Create league</Button>
       </div>
-      </DeskGrid>
+      </>
+        }
+      />
     </main>
   );
 }
@@ -670,12 +679,11 @@ function LobbyDetailSkeleton() {
 function LobbyFormSkeleton() {
   return (
     <main className="page-shell page-shell-desk">
-      <DeskGrid className="gap-4">
-        <SkeletonCard lines={6} />
-        <div className="desk-only"><SkeletonCard lines={6} /></div>
-        <div className="desk-only"><SkeletonCard lines={4} /></div>
-        <div className="desk-only"><SkeletonCard lines={4} /></div>
-      </DeskGrid>
+      <DeskColumns
+        sideSize="half"
+        main={<><SkeletonCard lines={6} /><div className="desk-only"><SkeletonCard lines={4} /></div></>}
+        side={<div className="desk-only"><SkeletonCard lines={6} /></div>}
+      />
     </main>
   );
 }

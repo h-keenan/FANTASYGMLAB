@@ -1,4 +1,3 @@
-import { DeskGrid } from "@/components/ui/DeskColumns";
 import {
   FOUNDER_ANALYTICS_WINDOWS,
   type FounderAnalyticsNamedCount,
@@ -88,7 +87,7 @@ export function FounderAnalyticsContent({
         </p>
       </header>
 
-      <DeskGrid className="gap-[var(--page-gap)]">
+      <div className="desk-masonry flex flex-col gap-[var(--page-gap)]">
       <div className="desk-span"><PrivacyModeToggle /></div>
 
       <div className="desk-span flex gap-2 flex-wrap" role="group" aria-label="Time window">
@@ -492,7 +491,7 @@ export function FounderAnalyticsContent({
           ))}
         </ul>
       ) : null}
-      </DeskGrid>
+      </div>
     </main>
   );
 }
