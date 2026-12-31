@@ -199,6 +199,22 @@ export function realLockLine(p: RealPlayerWeek | null | undefined): string | nul
   return p.kickoff_at ? `Locks at kickoff, ${realKickoffText(p.kickoff_at)}` : "Kickoff time not set yet";
 }
 
+/**
+ * The ONE second line of a lineup or list row in a real league: when he plays and whether he is locked, or his points once his game is played.
+ * "Sun 12:00 PM · Locked", "Sun 12:00 PM", "Bye", "4.3 pts, not final yet", "4.3 pts". Null when the row has no real week (a draft row).
+ */
+export function realRowLine(p: RealPlayerWeek | null | undefined): string | null {
+  if (!p || (p.locked === undefined && p.bye === undefined)) return null;
+  if (p.bye) return "Bye";
+  if (p.points_state === "provisional" || p.points_state === "final") {
+    const pts = typeof p.points === "number" ? `${p.points.toFixed(1)} pts` : "Played";
+    return p.points_state === "provisional" ? `${pts}, not final yet` : pts;
+  }
+  const when = realKickoffText(p.kickoff_at);
+  if (p.locked) return when ? `${when} · Locked` : "Locked";
+  return when || "Kickoff not set";
+}
+
 export function realPointsLine(p: RealPlayerWeek | null | undefined): string | null {
   if (!p || p.points_state === undefined) return null;
   if (p.points_state === "not_played") return "Not played yet";

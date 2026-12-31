@@ -14,6 +14,7 @@ import {
   realStartLine,
   realClaimsText,
   realKickoffText,
+  realRowLine,
   realWeekLines,
   realWeekShort,
   type RealBlock,
@@ -64,7 +65,7 @@ describe("a real player's week", () => {
   it("draws no projection or grade on a real player's row", () => {
     const model = simAccordionRowModel(player({ locked: true, kickoff_at: "2027-09-12T17:00:00Z", points_state: "not_played", nfl_status: "Out" }));
     expect(model.metaParts.some((m) => m.key === "proj" || m.text.startsWith("PROJ"))).toBe(false);
-    expect(model.metaParts.map((m) => m.key)).toEqual(expect.arrayContaining(["lock", "points", "nfl"]));
+    expect(model.metaParts.map((m) => m.key)).toEqual(expect.arrayContaining(["lock", "nfl"]));
     expect(model.gradeTile).toBeNull();
     expect(simAccordionRowModel(player({ projection: 12 })).metaParts.some((m) => m.key === "proj")).toBe(true);
   });
@@ -111,5 +112,22 @@ describe("the button on a free agent", () => {
     expect(simAddLabel(caps, { on_waivers: true })).toBe("Claim");
     expect(simAddLabel({ ...caps, pickups: false }, {})).toBe("Claim");
     expect(simAddLabel(SOLO_CAPS, { locked: true })).toBe("Add");
+  });
+});
+
+describe("one clear second line on a real row", () => {
+  it("is short and says what matters", () => {
+    expect(realRowLine({ bye: true })).toBe("Bye");
+    expect(realRowLine({ locked: true, kickoff_at: "2027-09-12T17:00:00Z" })).toMatch(/ · Locked$/);
+    expect(realRowLine({ locked: false, kickoff_at: "2027-09-12T17:00:00Z" })).toBe(realKickoffText("2027-09-12T17:00:00Z"));
+    expect(realRowLine({ locked: true, points_state: "provisional", points: 4.3 })).toBe("4.3 pts, not final yet");
+    expect(realRowLine({ locked: true, points_state: "final", points: 4.3 })).toBe("4.3 pts");
+    expect(realRowLine({})).toBeNull();
+  });
+  it("shows Bye N only in the week of the bye or the week before", () => {
+    const row = (week: number) => simAccordionRowModel({ id: "1", name: "A", pos: "WR", team: "LAR", age: 26, bye_week: 8, status: "healthy", out_weeks: 0, squad: "roster", locked: false, bye: false, kickoff_at: "2027-09-12T17:00:00Z" } as never, { week, real: true }).metaParts.map((m) => m.key);
+    expect(row(3)).not.toContain("bye");
+    expect(row(7)).toContain("bye");
+    expect(row(8)).toContain("bye");
   });
 });
