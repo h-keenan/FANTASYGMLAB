@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import io
 import json
 from datetime import datetime, timedelta, timezone
@@ -92,6 +93,50 @@ def play_season(store, lid):
         got = core.run_pass(store, night(day), loader)
         assert got["errors"] == [] and got["ticked"][0]["result"] == "ran", got
     return store.ticks(lid)
+
+
+def test_a_kept_state_is_the_stored_state_on_every_night_and_a_repeat_read_is_one_small_call(monkeypatch):
+    """What a process keeps in memory never differs from a cold read, all season long, and reading a page again does not fetch the checkpoint."""
+
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    asked = []
+    select = store.b.select
+    monkeypatch.setattr(store.b, "select", lambda table, **kw: (asked.append(table), select(table, **kw))[1])
+    for day in range(1, core.SEASON_DAYS + 1):
+        before = state_of(store, lid)
+        rows = [list(r) for r in before.lineups["1"]]
+        assert cmd(store, lid, "ann", "lineup", night(day) - timedelta(minutes=30), before.week, f"set-ann-{day}-000", slots=rows)["ok"]
+        core.run_pass(store, night(day), loader)
+        asked.clear()
+        kept = state_of(store, lid)
+        assert asked == ["sim_league_events"]
+        kept.lineups.clear()  # a caller may do what it likes with its copy
+        kept = state_of(store, lid).digest()
+        core.clear_caches()  # another process, or a restart
+        assert state_of(store, lid).digest() == kept
+    assert state_of(store, lid).status == "complete"
+
+
+def test_what_another_process_wrote_is_seen_at_once():
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    old = state_of(store, lid)
+    mine = core._STATES.get(lid)
+    rows = [list(r) for r in old.lineups["1"]]
+    assert cmd(store, lid, "ann", "lineup", night(1) - timedelta(minutes=30), 1, "other-proc-1", slots=rows)["ok"]
+    after = store.load_events(lid, 0)[-1]["seq"] + 1
+    core._STATES.put(lid, mine)  # this process last read the league before that
+    assert old.seq < after == state_of(store, lid).seq
+
+
+def test_a_database_restored_to_an_earlier_night_is_read_again_not_remembered():
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    core.run_pass(store, night(1), loader)
+    early, tables = state_of(store, lid).digest(), copy.deepcopy(store.b.tables)
+    core.run_pass(store, night(2), loader)
+    assert state_of(store, lid).digest() != early
+    store.b.tables.clear()
+    store.b.tables.update(tables)
+    assert state_of(store, lid).digest() == early
 
 
 def test_two_people_and_bots_play_a_full_season_deterministically():
