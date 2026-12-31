@@ -13,7 +13,7 @@ import type { SimDraftBarModel } from "@/lib/simDraft";
  * (ADP stays as the figure when the game has no grade). Tapping it opens the player. It is the `preview` of the Sim
  * draft-clock CompactModule, so it stays visible collapsed and expanded. Cyan / neutral only; gold is the clock's.
  */
-export function SimDraftBar({ model, onOpen, grade, action }: { model: SimDraftBarModel; onOpen?: () => void; grade?: SimGradeInput | null; action?: ReactNode }) {
+export function SimDraftBar({ model, onOpen, grade, action, kicker = "Best available" }: { model: SimDraftBarModel; onOpen?: () => void; grade?: SimGradeInput | null; action?: ReactNode; kicker?: string }) {
   const body = (
     <>
       <PlayerAvatar playerId={model.playerId} size={36} name={model.name} position={model.position} team={model.team} />
@@ -23,7 +23,7 @@ export function SimDraftBar({ model, onOpen, grade, action }: { model: SimDraftB
           <PositionBadge position={model.position} />
         </span>
         <span className="line-clamp-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
-          {["Best available", model.adp, model.fit].filter(Boolean).join(" · ")}
+          {[kicker, model.adp, model.fit].filter(Boolean).join(" · ")}
         </span>
       </span>
       {grade?.grade ? <LetterGrade grade={grade} size="md" /> : null}
@@ -33,7 +33,7 @@ export function SimDraftBar({ model, onOpen, grade, action }: { model: SimDraftB
   return (
     <div className="flex w-full items-center gap-2" data-testid="draft-bar">
       {onOpen ? (
-        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2" style={{ minHeight: "var(--touch-target-min)", color: "inherit" }} aria-label={`Best available: ${model.name}, ${model.position}${model.grade ? `, grade ${model.grade}` : ""}. Open player`} data-testid="draft-bar-player">
+        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2" style={{ minHeight: "var(--touch-target-min)", color: "inherit" }} aria-label={`${kicker}: ${model.name}, ${model.position}${model.grade ? `, grade ${model.grade}` : ""}. Open player`} data-testid="draft-bar-player">
           {body}
         </button>
       ) : (

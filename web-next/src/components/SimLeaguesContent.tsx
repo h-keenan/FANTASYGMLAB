@@ -1,5 +1,6 @@
 "use client";
 
+import { draftPlanLine, draftRoomPath, type DraftPlan } from "@/lib/simLeagueDraft";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -264,7 +265,7 @@ export function SimLeagueDetail({ id }: { id: string }) {
   const strip = res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null;
   const lobby = asLobby(res.data);
   const friend = res.data.friend ?? null;
-  if (lobby && friend) return <Shell>{strip}<FriendDraftingView data={lobby} friend={friend} reload={res.reload} /></Shell>;
+  if (lobby && friend) return <Shell>{strip}<FriendDraftingView data={lobby} friend={friend} plan={res.data.draft ?? null} reload={res.reload} /></Shell>;
   if (lobby) return <Shell>{strip}<LobbyView id={id} data={lobby} cancelled={screen === "cancelled"} reload={res.reload} /></Shell>;
   const day = asDay(res.data);
   if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} reload={res.reload} />}</Shell>;
@@ -272,7 +273,7 @@ export function SimLeagueDetail({ id }: { id: string }) {
 }
 
 /** A friend league whose draft has not finished: the draft runs by itself, so this page only waits (and reads again on its own while it is in front). */
-function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyResponse; friend: FriendLeagueExtras; reload: () => void }) {
+function FriendDraftingView({ data, friend, plan, reload }: { data: LeagueLobbyResponse; friend: FriendLeagueExtras; plan: DraftPlan | null; reload: () => void }) {
   const { league, lobby } = data;
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -287,7 +288,7 @@ function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyRespons
         sideSize="wide"
         main={
           <>
-            <FriendDrafting detail={mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })} />
+            <FriendDrafting detail={mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })} room={plan && plan.type === "live" ? { href: draftRoomPath(league.id), when: draftPlanLine(plan) } : undefined} />
             <FriendLeagueInfo friend={friend} leagueId={league.id} />
           </>
         }

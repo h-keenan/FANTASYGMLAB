@@ -11,7 +11,7 @@ import { Input, Select } from "@/components/Input";
 import { SkeletonBlock, SkeletonCard, SkeletonRows } from "@/components/Skeleton";
 import { Toggle } from "@/components/Toggle";
 import { ErrorState } from "@/components/ErrorState";
-import { LeagueIdentity } from "@/components/ShellHeader";
+import { PlaceButton } from "@/components/PlaceButton";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { LeanBarMeter } from "@/components/LeanBarMeter";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -884,9 +884,9 @@ export function DesignSystemContent() {
             <h1 style={{ font: "var(--font-page-title)" }}>Page title</h1>
           </div>
         </Spec>
-        <Spec name="LeagueIdentity" path="web-next/src/components/ShellHeader.tsx" note="League identity button (crest, name, lens); tap opens the league switcher sheet.">
+        <Spec name="PlaceButton" path="web-next/src/components/PlaceButton.tsx" note="Header button: where you are (crest, name, short line); tap opens the switcher.">
           <div className="flex gap-2 flex-wrap">
-            <LeagueIdentity leagueId="a" name="Sample Dynasty League" onOpen={() => {}} />
+            <PlaceButton place={{ kind: "league", leagueId: "a", leagueName: "Sample Dynasty League" }} onOpen={() => {}} />
           </div>
         </Spec>
       </Family>

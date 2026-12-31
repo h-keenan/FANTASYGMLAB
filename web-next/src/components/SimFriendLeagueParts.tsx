@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonLink } from "@/components/Button";
 import { FriendChanges, FriendSettingsSummary } from "@/components/SimFriendSettings";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ListRow } from "@/components/ui/ListRow";
@@ -8,6 +9,8 @@ import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
 import {
   FRIEND_DRAFTING_BODY,
+  FRIEND_DRAFTING_BODY_LIVE,
+  FRIEND_DRAFTING_ROOM,
   FRIEND_DRAFTING_TITLE,
   FRIEND_DRAFT_RULE,
   FRIEND_LEAVE_ERROR,
@@ -27,13 +30,15 @@ import { TRADES_TITLE, tradesEntryBadge, tradesEntryLine, tradesEntryShown, trad
  */
 const muted = { color: "var(--color-text-secondary)" } as const;
 
-export function FriendDrafting({ detail }: { detail?: string }) {
+export function FriendDrafting({ detail, room }: { detail?: string; room?: { href: string; when?: string } }) {
   return (
     <Surface variant="primary">
       <div className="flex flex-col gap-2" data-testid="friend-drafting" role="status">
         <h2 className="text-base font-bold">{FRIEND_DRAFTING_TITLE}</h2>
-        <p className="text-sm" style={muted}>{FRIEND_DRAFTING_BODY}</p>
-        <p className="text-sm" style={muted}>{FRIEND_DRAFT_RULE}</p>
+        <p className="text-sm" style={muted}>{room ? FRIEND_DRAFTING_BODY_LIVE : FRIEND_DRAFTING_BODY}</p>
+        {room ? null : <p className="text-sm" style={muted}>{FRIEND_DRAFT_RULE}</p>}
+        {room?.when ? <p className="text-sm font-semibold" data-testid="friend-draft-when">{room.when}</p> : null}
+        {room ? <ButtonLink href={room.href} fullWidth data-testid="friend-draft-room-link">{FRIEND_DRAFTING_ROOM}</ButtonLink> : null}
         {detail ? <p className="text-sm font-semibold">{detail}</p> : null}
       </div>
     </Surface>

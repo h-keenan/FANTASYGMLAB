@@ -59,8 +59,8 @@ test("the GM orb menu and league switcher navigate only after their dismissal", 
   assert.match(orb, /closeOverlaysThen\(\(\) => navigateTo\(destination, tabParams\)\)/);
   assert.match(orb, /closeOverlaysThen\(row\.onPress\)/);
   assert.doesNotMatch(orb, /setTimeout\(row\.onPress/);
-  const sw = read("LeagueSwitcherHeaderButton.tsx");
-  assert.match(sw, /const leaveThen = \(task: \(\) => void\) => \{\s*setOpen\(false\);\s*closeOverlaysThen\(task\);/);
+  const sw = read("PlaceSwitcherSheet.tsx");
+  assert.match(sw, /const leaveThen = \(task: \(\) => void\) => \{\s*close\(\);\s*closeOverlaysThen\(task\);/);
   // every dispatch in the switcher sits inside leaveThen(...)
   const dispatches = sw.match(/navigationRef\.dispatch/g) ?? [];
   const wrapped = sw.match(/leaveThen\([\s\S]*?navigationRef\.dispatch/g) ?? [];

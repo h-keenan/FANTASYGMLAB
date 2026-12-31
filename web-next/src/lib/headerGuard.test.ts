@@ -26,10 +26,10 @@ describe("header guard", () => {
   it("ShellHeader is the one phone header: it uses the shared rules, the switcher sheet and no ellipsis on league names", () => {
     const shell = read(WEB, "components/ShellHeader.tsx");
     expect(shell).toContain("headerShowsTitle");
-    expect(shell).toContain("LeagueSwitcherSheet");
+    expect(shell).toContain("PlaceSwitcherSheet");
     expect(shell).not.toContain("LeagueLensPicker");
     expect(shell).not.toMatch(/shell-header-league[^\n]*truncate/);
-    const sheet = read(WEB, "components/LeagueSwitcherSheet.tsx");
+    const sheet = read(WEB, "components/PlaceSwitcher.tsx");
     // League names wrap because the rows are the kit ListRow, whose title never clips (checked below), not a per-sheet class.
     expect(sheet).toContain("ListRow");
     expect(read(WEB, "components/ui/ui.css")).not.toMatch(/\.kit-row-title\s*\{[^}]*(nowrap|ellipsis)/);
@@ -39,10 +39,11 @@ describe("header guard", () => {
   });
 
   it("app switcher: names wrap (no numberOfLines on the league name), crest, search from 6", () => {
-    const app = read(APP, "components/LeagueSwitcherHeaderButton.tsx");
+    const app = read(APP, "components/PlaceSwitcherSheet.tsx");
     expect(app).not.toMatch(/numberOfLines=\{1\}>\s*\{row\.league_name/);
-    expect(app).toContain("LeagueCrest");
-    expect(app).toContain("SWITCHER_SEARCH_FROM");
+    expect(app).toContain("PlaceCrest");
+    // Search from 6 leagues lives in the shared model (lib/placeSwitcher.ts), which the app sheet builds its list from.
+    expect(app).toContain("buildSwitcher");
   });
 
   it("the status-header kickers do not repeat a page label (Today / Team)", () => {

@@ -4,7 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { HEADER_SPORTS, headerContextFor, identitySublineFor, showSportSwitcher, sportHasLens, staticChipsFor, type HeaderContext, type HeaderSportEntry } from "./headerContext.model.ts";
+import { HEADER_SPORTS, headerContextFor, identitySublineFor, leagueInSport, showSportSwitcher, simInSport, sportHasLens, sportRowFor, staticChipsFor, type HeaderContext, type HeaderSportEntry } from "./headerContext.model.ts";
 
 const fixture: HeaderSportEntry = {
   id: "fixture",
@@ -30,9 +30,10 @@ test("mode comes from the route; a missing or unknown sport is football", () => 
   assert.equal(headerContextFor("/dashboard/L1", "curling").sport, "football");
 });
 
-test("football: subline stays 'Dynasty lens', no chips, no switcher", () => {
+test("football: subline is the lens (and the team count when known), no chips, no switcher", () => {
   const ctx = headerContextFor("/dashboard/L1");
-  assert.equal(identitySublineFor(ctx, "Dynasty"), "Dynasty lens");
+  assert.equal(identitySublineFor(ctx, "Dynasty"), "Dynasty");
+  assert.equal(identitySublineFor(ctx, "Dynasty", 12), "Dynasty, 12 teams");
   assert.deepEqual(staticChipsFor(ctx), []);
   assert.equal(sportHasLens(ctx), true);
   assert.equal(showSportSwitcher(), false);
@@ -48,13 +49,25 @@ test("a sport with no registry entry has no chips, subline or lens", () => {
 test("a second sport turns the switcher on, names the sport in the subline and omits a missing lens", () => {
   withFixture(() => {
     assert.equal(showSportSwitcher(), true);
-    assert.equal(identitySublineFor(headerContextFor("/dashboard/L1"), "Dynasty"), "Football · Dynasty lens");
+    assert.equal(identitySublineFor(headerContextFor("/dashboard/L1"), "Dynasty"), "Football, Dynasty");
     const ctx = headerContextFor("/dashboard/L1", "fixture") as unknown as HeaderContext;
     assert.equal(identitySublineFor(ctx, "Dynasty"), null);
     assert.equal(sportHasLens(ctx), false);
     assert.equal(staticChipsFor(ctx).length, 1);
   });
   assert.equal(showSportSwitcher(), false);
+});
+
+test("the sport row exists only with more than one sport, and marks the chosen one (an unknown choice is football)", () => {
+  assert.equal(sportRowFor("football"), null);
+  withFixture(() => {
+    assert.deepEqual(sportRowFor("fixture"), [{ id: "football", label: "Football", active: false }, { id: "fixture", label: "Fixture", active: true }]);
+    assert.equal(sportRowFor("curling")?.find((o) => o.active)?.id, "football");
+    assert.equal(leagueInSport(null, "football"), true);
+    assert.equal(leagueInSport("fixture", "football"), false);
+    assert.equal(simInSport("football"), true);
+    assert.equal(simInSport("fixture"), false);
+  });
 });
 
 test("web and mobile copies are byte-identical", () => {

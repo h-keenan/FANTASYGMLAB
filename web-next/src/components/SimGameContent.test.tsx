@@ -409,13 +409,11 @@ describe("SimGameContent", () => {
     expect(await screen.findByText("No games yet")).toBeInTheDocument();
   });
 
-  it("the hub has a phone exit (the sim hides the global header, orb and bar, so it needs its own way out)", async () => {
+  it("the hub draws no way out of its own: the header button (every league and the Fantasy Sim) and the bar are on the page", async () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [] });
     render(<SimGameContent />);
     expect(await screen.findByText("No games yet")).toBeInTheDocument();
-    const bar = screen.getByRole("navigation", { name: "Leave Fantasy Sim" });
-    expect(within(bar).getByRole("button", { name: /Back/ })).toBeInTheDocument();
-    expect(within(bar).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("navigation", { name: "Leave Fantasy Sim" })).toBeNull();
   });
 
   it("Free season complete: Advance becomes Go Pro, never calls the API, and reads still render", async () => {

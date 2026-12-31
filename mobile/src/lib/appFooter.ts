@@ -17,8 +17,11 @@ import { TERMS } from './terms.ts';
 /** The footer is a phone control: from this window width up (tablets) the orb keeps floating. Web's shell breaks at 1024. */
 export const FOOTER_MAX_WIDTH = 768;
 
-/** Routes with no footer: the first-run flow, the Sim (it owns its own bar and orb), the paid / lapsed modals and legal text. */
-const NO_FOOTER_ROUTES = new Set(['Onboarding', 'Login', 'GmGame', 'Paywall', 'TrialLapsed', 'LegalPage', 'SampleLeague']);
+/**
+ * Routes with no footer: the first-run flow, the paid / lapsed modals and legal text. The Fantasy Sim home (GmGame) has the Sim bar (Home, Leagues,
+ * Friends, More); an open solo game owns its own bar and orb, which `simOwnsChrome` turns the footer off for.
+ */
+const NO_FOOTER_ROUTES = new Set(['Onboarding', 'Login', 'Paywall', 'TrialLapsed', 'LegalPage', 'SampleLeague']);
 
 export function footerRouteAllowed(routeName: string | null | undefined): boolean {
   return Boolean(routeName) && !NO_FOOTER_ROUTES.has(routeName as string);
@@ -46,13 +49,12 @@ export function footerLeagueOf(params: object | null | undefined): FooterLeague 
  * League, More. Players and Waivers are not bar items on the website either: they are tabs of the Team page's own strip (Roster /
  * Players / Waivers / Matchup), so they stay reachable there. More opens the app's one menu (the where-to-go sheet).
  * Pages without a league of their own use the last league opened. With no league at all (a new account, or the last one removed) the
- * bar is web's outside-a-league set (web-next lib/shellNav.ts shellTabs): Your leagues, Fantasy Sim, News, More.
+ * bar is web's "All your leagues" set (lib/headerPlace.ts placeBarTabs): Your leagues, News, More. The Fantasy Sim places have their own bars.
  */
 export function footerTabs(inLeague: boolean = true): BottomTab[] {
   if (!inLeague) {
     return [
       { key: 'home', label: TERMS.yourLeagues, glyph: 'home' },
-      { key: 'sim', label: 'Fantasy Sim', glyph: 'fantasySim' },
       { key: 'news', label: 'News', glyph: 'news' },
       { key: 'more', label: 'More', glyph: 'more' },
     ];
@@ -113,16 +115,14 @@ export function footerActiveTab(routeName: string | null | undefined, inLeague: 
   return openedFrom ?? 'more';
 }
 
-/** Route to lit tab outside a league, web's OUTSIDE_SEGMENT_TAB: Home is Your leagues, the Sim and News have their own. */
-const OUTSIDE_ROUTE_TAB: Record<string, string> = { Home: 'home', GmGame: 'sim', News: 'news' };
+/** Route to lit tab outside a league, web's OUTSIDE_SEGMENT_TAB: Home is Your leagues, News has its own. */
+const OUTSIDE_ROUTE_TAB: Record<string, string> = { Home: 'home', News: 'news' };
 
 /** Where an outside-a-league tab goes (the app's matching routes); More opens the menu instead. */
 export function footerOutsideTarget(key: string): FooterTarget | null {
   switch (key) {
     case 'home':
       return { name: 'Home' };
-    case 'sim':
-      return { name: 'GmGame' };
     case 'news':
       return { name: 'News' };
     default:

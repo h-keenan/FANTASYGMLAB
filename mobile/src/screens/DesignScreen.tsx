@@ -340,7 +340,7 @@ export default function DesignScreen() {
             <SectionHeading title="Team Snapshot" />
             <SectionHeading title="Watchlist" caption="Sample caption" right={<AppText style={styles.link}>View all</AppText>} />
           </Spec>
-          <Spec styles={styles} name="LeagueSwitcherHeaderButton" path="mobile/src/components/LeagueSwitcherHeaderButton.tsx">
+          <Spec styles={styles} name="PlaceButton" path="mobile/src/components/PlaceButton.tsx">
             <AppText style={styles.note}>Lives in the navigator header (context-bound); see any league screen.</AppText>
           </Spec>
         </Family>
