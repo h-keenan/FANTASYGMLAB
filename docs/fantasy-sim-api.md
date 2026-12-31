@@ -1957,6 +1957,26 @@ Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team
 - **Replays.** Every fact a decision used is in the log (`real_teams` with `signed`, `waiver_claim`, `waiver_result`, `real_recap`, `trade`), so folding the events with a snapshot that never heard of a new signing gives the
   same rosters, points, budgets and digest. Digest: a league without signings has the same digest as before (`real_added` is left out while empty).
 
+### Real leagues: playoffs and the end of the season (slice 6, server only)
+
+- **Calendar.** NFL weeks 1 to 14 are the regular season and the playoff rounds follow (weeks 15 to 17 at most, from the league's own `playoff_teams`: 4 teams play 2 rounds and end after week 16, 6 or 8 teams play 3).
+  Week 18 is never used. Seeding, byes for the top seeds and the bracket are the engine's, unchanged. League sizes are the friend sizes (8, 10, 12, 14).
+- **Rules text, before it matters.** `real.layout.rules` (lobby, preview and the commissioner's `options` layouts) is a list of `{key, text}`: `ties`, `postponed`, `byes`, `away`, `corrections`, `season_end`, in plain words.
+- **Ties.** A regular season tie stands as a tie in the standings. A tied playoff game goes to the better seed (the engine's rule). The week's recap has `ties: [{home, away, winner, pts, text}]` for every playoff game it decided
+  ("Tied at 101.50: Team A (seed 2) goes through over Team B (seed 4) because a tied playoff game goes to the better seed."). The `real_recap` event carries it.
+- **Moved games.** Locks follow the schedule row, so a game moved inside the week locks at its new kickoff and the settle moment follows the last kickoff. A game that is not final and kicks off more than 6 days after the week's first
+  kickoff (`real_clock.WEEK_WINDOW_DAYS`) is postponed: the week does not wait for it, its players score 0 (their outcome in `week_scored.real.players` is `postponed`, and a line the stats file may hold is ignored), `real.postponed` has the plain
+  note and the recap has `notes`. A game the schedule moves to another week is in that week only, so it never counts twice. A cancelled game scores 0 and never blocks a settle (unchanged).
+- **Byes.** `GET /leagues/{id}/lineup` and the answer to a `lineup` command carry `bye_warnings: [{slot, player_id, name, text}]` for each starter on a bye. Nothing is changed for a person. An automatic lineup (an AI GM seat, or a lineup nobody set by
+  hand) never starts a player on a bye when another player can start in his place.
+- **People who stop playing.** Two weeks in a row with no command in the regular season hands the seat to an AI GM (labelled), and any command takes it back (the friend league rule, counted in weeks). Nobody is handed over during the playoffs: the settle
+  of a playoff week does not move the count.
+- **Corrections.** A settled week is read once. A later stat correction never changes it (the rules text says so).
+- **Season end.** The final settle writes `season_complete` (champion), the standings, awards and history work as in every friend league, the league row becomes `status: complete` with `next_due_at` empty (the timer never looks at it again). A command
+  answers `reason: "season_over"`, message "The season is over, so claims, lineups and trades are closed."; trades answer `league_complete` ("The season is over."); `claims_run_at` is not sent.
+
+Proof: `tests/test_sim_real_playoffs.py` replays the full 2025 season for 8, 10 and 12 teams to a champion (and again from the log alone to the same digest), plus each rule above and a crash and restart at every playoff settle.
+
 ## League chat (`SIM_CHAT_ENABLED`, default off)
 
 `modules/sim/league_chat.py`, `chat_text.py` (what a message may say), `league_chat_moderation.py` (founders), routes in `league_api.py`,

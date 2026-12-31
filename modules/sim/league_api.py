@@ -196,6 +196,7 @@ def add_league_routes(
         if real_locks.is_real(row):  # real leagues: each player's kickoff and whether he is locked now, from one read of the week's games
             real_locks.annotate(out, real_locks.load(s, row, state.week, now(), state=state, pids=state.rosters[str(member["tid"])]), snap)
             out.update(real_week.claims_note(s, row, state))  # when claims run next (there are no pickups before then)
+            out["bye_warnings"] = real_week.bye_warnings(snap, state, str(member["tid"]))  # a starter on a bye: a warning, never a silent change
         return core.reply(**out)
 
     @router.get("/leagues/{league_id}/free-agents")

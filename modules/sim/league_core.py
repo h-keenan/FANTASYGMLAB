@@ -609,6 +609,8 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
     if store.find_command(league_id, stored_id) is not None:
         return reply(duplicate=True)
     if league["status"] != "playing":
+        if league["status"] == "complete" and league.get("real_season") is not None:  # a finished real season: nothing moves any more, and the answer says why
+            return reply("season_over", message="The season is over, so claims, lineups and trades are closed.")
         return reply("league_not_playing")
     # A real league has no nightly game time: its next_due_at is its settle moment, so this is the settle cutoff and nothing else (per-player locks are below).
     if league.get("next_due_at") and now >= parse_time(league["next_due_at"]) - timedelta(minutes=CUTOFF_MINUTES):  # a paused friend league has no next game
@@ -661,5 +663,9 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
             from modules.sim import real_week  # late: it reads this module
 
             result = {**result, **real_week.claims_note(store, league, state)}
+        if league.get("real_season") is not None and kind == "lineup":  # a starter on a bye is a warning in the answer, never a change
+            from modules.sim import real_week  # late: it reads this module
+
+            result = {**result, "bye_warnings": real_week.bye_warnings(view, state, tid)}
         return reply(week=state.week, duplicate=False, **result)
     return reply("busy")

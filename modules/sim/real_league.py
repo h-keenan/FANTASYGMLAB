@@ -31,6 +31,7 @@ from typing import Any, Callable, Mapping
 from modules.sim import age_check, friend_commissioner, friend_league, friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import lobby, real_clock, real_week
+from modules.sim.game_state import AUTOPILOT_AFTER
 from modules.sim.game_types import TEAM_COUNTS, GameSettings, playoff_rounds
 from modules.sim.league_store import GONE, LEAGUES, NFL_ROSTERS, LeagueStore, iso
 from modules.sim.lobby import LOBBIES, MEMBERS, LobbyStore, reply
@@ -88,6 +89,25 @@ def utc(now: datetime) -> datetime:
 # ---------------------------------------------------------------------- the calendar
 
 
+def season_rules(regular: int, last: int) -> list[dict[str, str]]:
+    """What every member is told before it matters: ties, moved games, byes, people who stop playing, corrections and the end of the season."""
+
+    after = AUTOPILOT_AFTER
+    return [
+        {"key": "ties", "text": "A tied game in the regular season is a tie in the standings. A tied playoff game goes to the team with the better seed, "
+                                "and the week's recap says so when it decides a game."},
+        {"key": "postponed", "text": "If an NFL game is moved, its players lock at the new kickoff. A moved game that is played before the week settles counts. "
+                                      "One that is not played in its week scores 0 for that week and never counts later. A cancelled game scores 0 and never holds up the week."},
+        {"key": "byes", "text": "A player on a bye scores 0. Your lineup shows a warning for every starter who is on a bye, and nothing is changed behind your back. "
+                                "An automatic lineup never starts a player on a bye when another player can start in his place."},
+        {"key": "away", "text": f"A person who sets nothing for {after} weeks in a row during the regular season is replaced by an AI GM, who is always labelled. "
+                                f"Any command takes the seat back. Nobody is replaced during the playoffs (weeks {regular + 1} to {last})."},
+        {"key": "corrections", "text": "Scores are final when a week settles. A stat correction after that never changes a finished week."},
+        {"key": "season_end", "text": "After the final the league is closed. The champion, the final standings and the history stay, "
+                                       "and claims and trades are refused."},
+    ]
+
+
 def season_layout(teams: int, playoff_teams: int | None = None) -> dict[str, Any]:
     """How a real season of this size is laid out on NFL weeks: 14 regular season weeks, then the playoff rounds, ending by week 17."""
 
@@ -107,7 +127,8 @@ def season_layout(teams: int, playoff_teams: int | None = None) -> dict[str, Any
     text = (f"{teams} teams. Everyone plays NFL weeks 1 to {regular}. The top {field} teams make the playoffs in weeks {regular + 1} to {last}"
             + (f", and the top {byes} seed{'s' if byes != 1 else ''} skip the first round." if byes else "."))
     return {"teams": teams, "regular_weeks": regular, "regular": {"first_week": 1, "last_week": regular}, "playoff_teams": field,
-            "playoff_rounds": rounds_out, "first_playoff_week": regular + 1, "last_week": last, "byes": byes, "text": text}
+            "playoff_rounds": rounds_out, "first_playoff_week": regular + 1, "last_week": last, "byes": byes, "text": text,
+            "rules": season_rules(regular, last)}
 
 
 # ---------------------------------------------------------------------- settings

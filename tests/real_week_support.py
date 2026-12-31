@@ -72,20 +72,21 @@ class GuardedSource:
         return self.inner.week_snapshot(season, week)
 
 
-def real_league_row(seed: int = SEED, *, league_id: str | None = None) -> dict:
+def real_league_row(seed: int = SEED, *, league_id: str | None = None, teams: int = 12, rules: dict | None = None) -> dict:
     return {
         "id": league_id or str(uuid.uuid4()), "slot_key": "real-test-" + str(seed), "name": "Real 2025", "variant": "public", "ranked": False,
-        "status": "open", "cadence_hours": 24, "teams": 12, "season_days": 17, "opens_at": iso(START - timedelta(days=6)),
+        "status": "open", "cadence_hours": 24, "teams": teams, "season_days": 17, "opens_at": iso(START - timedelta(days=6)),
         "starts_at": iso(START), "next_due_at": iso(START), "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": seed,
         "created_at": iso(START - timedelta(days=6)), "real_season": SEASON, "real_phase": "open",
+        **({"rules": rules} if rules else {}),
     }
 
 
-def new_real_league(source, *, people=PEOPLE, seed: int = SEED, backend=None):
+def new_real_league(source, *, people=PEOPLE, seed: int = SEED, backend=None, teams: int = 12, rules: dict | None = None):
     """A store holding one real league with these people signed up, not started."""
 
     store = LeagueStore(backend or InMemoryLeagueBackend())
-    row = real_league_row(seed)
+    row = real_league_row(seed, teams=teams, rules=rules)
     assert store.create_league(row)
     for i, (user, name) in enumerate(people):
         assert store.add_member({"league_id": row["id"], "user_id": user, "team_name": name, "tid": None, "status": "active", "draft_queue": [],
@@ -105,7 +106,7 @@ def start(store, lid, source):
     return out
 
 
-def replay(source_factory=None, *, weeks=range(1, 18), people=PEOPLE, seed: int = SEED, after_week=None):
+def replay(source_factory=None, *, weeks=range(1, 18), people=PEOPLE, seed: int = SEED, after_week=None, teams: int = 12, rules: dict | None = None):
     """Replay 2025 with a fake clock: the league starts in August and each pass runs exactly at its week's settle moment."""
 
     from modules.sim.real_data import FileSource
@@ -113,7 +114,7 @@ def replay(source_factory=None, *, weeks=range(1, 18), people=PEOPLE, seed: int 
     inner = FileSource(str(STATS), str(GAMES), retrieved_at=RETRIEVED)
     clock = Clock(START)
     source = GuardedSource(source_factory(inner) if source_factory else inner, clock)
-    store, lid = new_real_league(inner, people=people, seed=seed)
+    store, lid = new_real_league(inner, people=people, seed=seed, teams=teams, rules=rules)
     start(store, lid, inner)
     results = []
     for week in weeks:

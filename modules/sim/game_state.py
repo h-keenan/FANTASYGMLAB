@@ -832,6 +832,9 @@ def _real_recap(state, snap, week, p):
         rc["waivers"] = [dict(r) for r in p.get("waivers") or ()]
         if p.get("transactions") is not None:
             rc["transactions"] = p["transactions"]
+        for key in ("ties", "notes"):  # a tied playoff game and a postponed game, in plain words
+            if p.get(key):
+                rc[key] = copy.deepcopy(p[key])
 
 
 def real_hold(state, snap, week, p):
