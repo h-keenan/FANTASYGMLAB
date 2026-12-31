@@ -30,6 +30,7 @@ import { requestSimPlayerSearchFocus } from "@/lib/simSearchFocus";
 import { SimDailyCard } from "@/components/SimDaily";
 import { SimHub } from "@/components/SimHub";
 import { EMPTY_SOURCES, startHomeReads, type HomeSources } from "@/lib/simHomePage";
+import { publishHomeOffers } from "@/lib/simSignals";
 import { Sheet } from "@/components/ui/Sheet";
 import { simAttachAchievements } from "@/lib/simAchievements";
 import { SimNotificationBell, useSimNotifications } from "@/components/SimNotificationBell";
@@ -211,7 +212,11 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
           myLobbies: () => Promise.resolve(api.listMySimLobbies()),
           leagueHome: (id) => Promise.resolve(api.getLeagueHome(id)),
         },
-        setHomeSources,
+        (next) => {
+          // The header switcher's "needs you" dots reuse what this home learned (lib/simSignals.ts); it reads no league of its own.
+          publishHomeOffers(next.offers);
+          setHomeSources(next);
+        },
       ),
     [],
   );

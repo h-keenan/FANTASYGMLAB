@@ -52,7 +52,7 @@ export function shellLeagueContext(pathLeagueId: string | null | undefined, sear
   return { leagueId, leagueName: search.get("name") || (leagueId ? unnamed : "") };
 }
 
-/** League context: Today / Team / Trades / League / More. Outside a league: Your leagues (switching + your standing across every league) / Fantasy Sim / News / More. */
+/** League context: Today / Team / Trades / League / More. Outside a league ("All your leagues"): Your leagues / News / More. The Fantasy Sim places have their own bars (lib/headerPlace.ts placeBarTabs). */
 export function shellTabs(ctx: ShellContext): BottomTab[] {
   if (ctx.leagueId) {
     const id = encodeURIComponent(ctx.leagueId);
@@ -67,7 +67,6 @@ export function shellTabs(ctx: ShellContext): BottomTab[] {
   }
   return [
     { key: "home", label: TERMS.yourLeagues, glyph: "home", href: HOME_PATH },
-    { key: "sim", label: "Fantasy Sim", glyph: "fantasySim", href: "/gm-game" },
     { key: "news", label: "News", glyph: "news", href: "/news" },
     { key: "more", label: "More", glyph: "more" },
   ];

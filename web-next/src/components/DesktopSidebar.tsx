@@ -21,6 +21,10 @@ import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations, type NavDest
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabForSegment } from "@/lib/pageFamilies";
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
+import { useFriendOptions } from "@/components/friends/useFriendOptions";
+import { placeMenuGroup } from "@/lib/headerPlace";
+import { menuItemHref } from "@/lib/placeRoutes";
+import { usePlace } from "@/lib/usePlace";
 
 /**
  * Desktop-width persistent left nav — coridian_, 2026-10-17: "desktop side
@@ -44,6 +48,10 @@ export function DesktopSidebar() {
   const leagueName = searchParams.get("name") || (leagueId ? UNNAMED_LEAGUE : "");
   const { coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations } = useNavDestinations(leagueId, leagueName, collegeInterest);
   const showProMarkers = useIsPro() === false;
+  // The side menu follows the place like the header button and the bar do: a Sim place adds its own group (lib/headerPlace.ts placeMenuGroup).
+  const { place } = usePlace(false);
+  const friendsOn = useFriendOptions(place.kind === "simHome").status === "ready";
+  const simGroup = placeMenuGroup(place, { friendsOn });
   const sample = isSamplePath(pathname);
   const [sampleActive, setSampleActive] = useState<SampleTab>("dashboard");
   useEffect(() => {
@@ -122,6 +130,12 @@ export function DesktopSidebar() {
         </div>
       ) : leagueId ? (
         <SidebarSection label={leagueName || "League"} destinations={coreLeagueDestinations} pathname={pathname} showPro={showProMarkers} extras={familyExtras} />
+      ) : simGroup ? (
+        <SidebarSection
+          label={simGroup.label}
+          pathname={pathname}
+          destinations={simGroup.items.map((item) => ({ key: `place-${item.key}`, label: item.label, path: menuItemHref(place, item.key), glyph: "fantasySim", color: "var(--color-accent)", subtitle: "" }) as NavDestination)}
+        />
       ) : !session ? (
         <Link href={SAMPLE_PATH} className="px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>
           {SAMPLE_LEAGUE_NAME}
@@ -176,7 +190,7 @@ function SidebarSection({
           // carries it, so an exact-string match would always miss.
           const destinationPath = destination.path.split(/[?#]/)[0];
           // Fantasy Sim's own pages (leagues, lobbies, friends) live at other addresses: its row stays lit on all of them.
-          const active = pathname === destinationPath || (destinationPath === "/gm-game" && shellActiveTab(pathname, false) === "sim");
+          const active = pathname === destinationPath || (destinationPath === "/gm-game" && !destination.key?.startsWith("place-") && shellActiveTab(pathname, false) === "sim");
           const sub = (destination.key ? extras[destination.key] : undefined) ?? [];
           return (
             <div key={destination.path} className="flex flex-col">

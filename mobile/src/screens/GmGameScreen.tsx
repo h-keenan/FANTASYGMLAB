@@ -48,6 +48,7 @@ import SimHub from '../components/SimHub';
 import { SimDailyCard } from '../components/SimDailyViews';
 import { FriendsIcon } from '../components/friends/FriendsEntry';
 import { EMPTY_SOURCES, startHomeReads, type HomeSources } from '../lib/simHomePage';
+import { publishHomeOffers } from '../lib/simSignals';
 import { simMenuHero, simRulesParts } from '../lib/simSummaries';
 import CompactModule from '../components/CompactModule';
 import { Hero } from '../components/ModuleTemplates';
@@ -220,7 +221,11 @@ export default function GmGameScreen({ navigation, route }: Props) {
           myLobbies: () => Promise.resolve(api.listMySimLobbies()),
           leagueHome: (id) => Promise.resolve(api.getLeagueHome(id)),
         },
-        setHomeSources,
+        (next) => {
+          // The header switcher's "needs you" dots reuse what this home learned (lib/simSignals.ts); it reads no league of its own.
+          publishHomeOffers(next.offers);
+          setHomeSources(next);
+        },
       ),
     [],
   );

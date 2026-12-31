@@ -11,15 +11,19 @@ import { useFooterHideOnScroll } from "@/lib/useFooterHideOnScroll";
 import { getPillState, getServerPillState, setPillBarPresent, subscribePill } from "@/lib/bottomPillStore";
 import { routeFamilyPillContext } from "@/lib/pageFamilyPill";
 import { shellActiveTab, shellLeagueContext, shellTabs, SHELL_ACTION_SLOT_ID } from "@/lib/shellNav";
+import { useFriendOptions } from "@/components/friends/useFriendOptions";
+import { placeBarActive, type Place } from "@/lib/headerPlace";
+import { placeTabs } from "@/lib/placeRoutes";
+import { usePlace } from "@/lib/usePlace";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useShellNav } from "@/lib/useShellNav";
 import { useIsPro } from "@/lib/useIsPro";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 
 /**
- * Phase B phone shell: the site-wide bottom bar. League-aware: inside a league
- * Today / Team / Trades / League / More, outside it Home / Portfolio /
- * Fantasy Sim / News / More. More opens the one shared navigation sheet
+ * Phase B phone shell: the site-wide bottom bar. It follows the place (lib/headerPlace.ts placeBarTabs): inside a league
+ * Today / Team / Trades / League / More; "All your leagues" Your leagues / News / More; the Fantasy Sim home Home / Leagues / Friends / More;
+ * a shared Sim league Home / Team / Players / Trades / More. More opens the one shared navigation sheet
  * (components/NavSheet.tsx), the same sheet the header Search icon and the GM orb open.
  *
  * Layout: an in-flow `.bottom-stack` (position: sticky; bottom: 0 at the end
@@ -39,8 +43,13 @@ function ShellBarInner() {
   const searchParams = useSearchParams();
   const { leagueId, leagueName } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
   // The More tab carries no count: the only one it ever had came from the Sim bell, which exists only on a Sim page where the bell already shows it.
-  const tabs = shellTabs({ leagueId, leagueName });
-  const active = shellActiveTab(pathname, Boolean(leagueId));
+  // The bar follows the place (lib/headerPlace.ts): a real league keeps Today / Team / Trades / League; "All your leagues", the Fantasy Sim
+  // home and a shared Sim league each have their own. A solo game draws its own bar, so here it reads as the Sim home.
+  const { place: found } = usePlace(false);
+  const place: Place = found.kind === "solo" ? { kind: "simHome", page: "home" } : found;
+  const friendsOn = useFriendOptions(place.kind === "simHome").status === "ready";
+  const tabs = place.kind === "league" ? shellTabs({ leagueId, leagueName }) : placeTabs(place, { friendsOn });
+  const active = place.kind === "league" ? shellActiveTab(pathname, true) : placeBarActive(place);
   const [moreOpen, setMoreOpen] = useState(false);
   const pill = useSyncExternalStore(subscribePill, getPillState, getServerPillState);
   // Pro markers on paid tabs only for a person known to be on Free (null while loading: no marker rather than a wrong one).
@@ -64,7 +73,7 @@ function ShellBarInner() {
       <BottomDock className="md:hidden" testId="shell-bottom-stack">
         <div id={SHELL_ACTION_SLOT_ID} className="shell-action-slot empty:hidden" />
         <BottomTabBar
-          ariaLabel={leagueId ? "League sections" : "Main sections"}
+          ariaLabel={place.kind === "league" ? "League sections" : place.kind === "simLeague" ? "Fantasy Sim league sections" : place.kind === "simHome" ? "Fantasy Sim sections" : "Main sections"}
           tabs={tabs}
           active={active}
           testId="shell-tab-bar"

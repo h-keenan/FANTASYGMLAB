@@ -7,7 +7,7 @@ import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import Link from "next/link";
 import { usePathname, useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { AlertsBell } from "@/components/AlertsDropdown";
 import { Button, ButtonLink } from "@/components/Button";
@@ -19,10 +19,13 @@ import { PAGE_INFO_SLOT_ID } from "@/components/PageTitle";
 import { Menu } from "@/components/ui/Menu";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { pathOwnsPhoneChrome } from "@/lib/bottomNav";
-import { LeagueIdentity, LeagueSwitcherSheet, ShellHeader } from "@/components/ShellHeader";
+import { PlaceButton } from "@/components/PlaceButton";
+import { PlaceSwitcherPopover } from "@/components/PlaceSwitcher";
+import { PlaceTracker } from "@/components/PlaceTracker";
+import { ShellHeader } from "@/components/ShellHeader";
 import { headerSlotsFor, headerTemplateFor, headerTitleFor } from "@/lib/appHeader";
 import { useShellNav } from "@/lib/useShellNav";
-import { useSavedLeagues } from "@/lib/useSavedLeagues";
+import { usePlace } from "@/lib/usePlace";
 
 const LEGAL_LINKS: { pageKey: string; label: string }[] = [
   { pageKey: "about_disclaimer", label: "About / Disclaimer" },
@@ -35,28 +38,25 @@ const LEGAL_LINKS: { pageKey: string; label: string }[] = [
 
 
 /**
- * League identity on the wide / signed-out bar: the SAME crest + name + lens button and switcher sheet the phone shell uses
- * (ShellHeader's LeagueIdentity + LeagueSwitcherSheet). The old dropdown pickers (LeagueSwitcherButton, LeagueLensPicker,
- * EvaluationLensButton) are retired; the switcher sheet carries the league list, "Connect a league" and the lens.
+ * The header button on the wide / signed-out bar: the SAME button and switcher the phone shell uses (PlaceButton, PlaceSwitcher), at the
+ * start of the bar to the right of the side menu, opening as a menu below it. It shows on every page that is in a place (a league, the
+ * Fantasy Sim, "Your leagues"); immersive pages and signed-out pages have none.
  */
-function WideLeagueControls() {
-  const params = useParams<{ leagueId?: string }>();
-  const searchParams = useSearchParams();
-  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
-  const { barVisible } = useShellNav();
-  // The phone shell fetches the list itself (ShellHeader); this bar only needs it when the shell is off.
-  const saved = useSavedLeagues(Boolean(leagueId) && !barVisible);
+function WidePlaceControl() {
+  const { session } = useAuth();
+  const { place, saved } = usePlace(true);
   const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState(false);
-  if (!leagueId) return null;
-  const leagueName = searchParams.get("name") || saved.rows.find((row) => row.league_id === leagueId)?.league_name || "Your league";
+  const anchor = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  // A page change closes the menu (the same page never changes by opening or closing it).
+  useEffect(() => setOpen(false), [pathname]); // eslint-disable-line react-hooks/set-state-in-effect
+  if (!session && place.kind !== "league") return null;
+  const savedSport = (saved.rows.find((r) => place.kind === "league" && r.league_id === place.leagueId) as { sport?: string | null } | undefined)?.sport;
   return (
-    <>
-      <div className="min-w-0 max-w-[60%]">
-        <LeagueIdentity leagueId={leagueId} name={leagueName} onOpen={() => { setSeen(true); setOpen(true); }} />
-      </div>
-      {seen || open ? <LeagueSwitcherSheet open={open} onClose={() => setOpen(false)} leagueId={leagueId} leagueName={leagueName} leagues={saved.rows} status={saved.status} onRetry={saved.reload} /> : null}
-    </>
+    <div ref={anchor} className="relative min-w-0 max-w-[60%]" data-testid="wide-place-control">
+      <PlaceButton place={place} open={open} onOpen={() => setOpen((v) => !v)} sport={savedSport} />
+      {open ? <PlaceSwitcherPopover open={open} onClose={() => setOpen(false)} place={place} anchorRef={anchor} /> : null}
+    </div>
   );
 }
 
@@ -183,6 +183,9 @@ export function AppHeader() {
 
   return (
     <>
+    <Suspense fallback={null}>
+      <PlaceTracker />
+    </Suspense>
     {barVisible ? (
       <Suspense fallback={null}>
         <ShellHeader actions={<HeaderIconActions />} />
@@ -194,7 +197,12 @@ export function AppHeader() {
     >
       <div className="flex flex-wrap items-center justify-between gap-x-1">
       <div className="flex items-center min-w-0">
-        <Link href="/" className="flex items-center gap-2 p-2 -m-2 mr-0 shrink-0" aria-label={`${BRAND_NAME} home`}>
+        {minimal ? null : (
+          <Suspense fallback={null}>
+            <WidePlaceControl />
+          </Suspense>
+        )}
+        <Link href="/" className={`flex items-center gap-2 p-2 -m-2 mr-0 shrink-0${!minimal && session ? " md:hidden" : ""}`} aria-label={`${BRAND_NAME} home`}>
           <Image src="/brand-mark.png" alt="" width={28} height={28} className="brand-mark-icon" style={{ objectFit: "contain" }} />
           <span className="hidden sm:inline text-sm font-extrabold " style={{ color: "var(--color-text-primary)", letterSpacing: "0.03em" }}>
             {BRAND_NAME}
@@ -202,12 +210,6 @@ export function AppHeader() {
         </Link>
         <HeaderPageTitle />
       </div>
-
-      {minimal ? null : (
-        <Suspense fallback={null}>
-          <WideLeagueControls />
-        </Suspense>
-      )}
 
       <div className="flex items-center shrink-0">
         {minimal ? null : (

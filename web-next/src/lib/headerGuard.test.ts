@@ -26,10 +26,10 @@ describe("header guard", () => {
   it("ShellHeader is the one phone header: it uses the shared rules, the switcher sheet and no ellipsis on league names", () => {
     const shell = read(WEB, "components/ShellHeader.tsx");
     expect(shell).toContain("headerShowsTitle");
-    expect(shell).toContain("LeagueSwitcherSheet");
+    expect(shell).toContain("PlaceSwitcherSheet");
     expect(shell).not.toContain("LeagueLensPicker");
     expect(shell).not.toMatch(/shell-header-league[^\n]*truncate/);
-    const sheet = read(WEB, "components/LeagueSwitcherSheet.tsx");
+    const sheet = read(WEB, "components/PlaceSwitcher.tsx");
     // League names wrap because the rows are the kit ListRow, whose title never clips (checked below), not a per-sheet class.
     expect(sheet).toContain("ListRow");
     expect(read(WEB, "components/ui/ui.css")).not.toMatch(/\.kit-row-title\s*\{[^}]*(nowrap|ellipsis)/);
