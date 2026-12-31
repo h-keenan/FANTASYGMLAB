@@ -33,7 +33,7 @@ const SEAT = 44;
 export function InviteSkeleton() {
   return (
     <main className="page-shell page-shell-app">
-      <SkeletonRegion label="league invite" className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <SkeletonRegion label="league invite" className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
         <Surface padding="lg" className="flex flex-col gap-3">
           <SkeletonBlock width="40%" height={12} />
           <SkeletonBlock width="75%" height={28} />
@@ -164,7 +164,7 @@ export function SimInviteSignedOut({ code }: { code: string }) {
 
   return (
     <main className="page-shell page-shell-app">
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
         {card}
         <InviteFeatures />
       </div>

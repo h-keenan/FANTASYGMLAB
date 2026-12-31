@@ -58,7 +58,7 @@ function Row({ row, styles, colors }: { row: FeatureRow; styles: ReturnType<type
   return (
     <View style={styles.vRow}>
       <PositionBadge position={row.pos} />
-      <AppText style={styles.vLabel} numberOfLines={1}>{row.label}</AppText>
+      <AppText style={styles.vLabel}>{row.label}</AppText>
       <AppText style={[styles.vNote, { color: tone }]}>{row.note}</AppText>
     </View>
   );
@@ -75,7 +75,7 @@ function Visual({ visual, styles, colors }: { visual: FeatureVisual; styles: Ret
           {[visual.give, visual.get].map((side) => (
             <View key={side.label} style={[styles.vRow, { flex: 1 }]}>
               <PositionBadge position={side.pos} />
-              <AppText style={styles.vLabel} numberOfLines={1}>{side.label}</AppText>
+              <AppText style={styles.vLabel}>{side.label}</AppText>
             </View>
           ))}
         </View>
@@ -87,12 +87,12 @@ function Visual({ visual, styles, colors }: { visual: FeatureVisual; styles: Ret
     <View style={styles.vStack}>
       <View style={styles.scoreRow}>
         <View style={{ flexShrink: 1 }}>
-          <AppText style={styles.vLabel} numberOfLines={1}>{visual.you.label}</AppText>
+          <AppText style={styles.vLabel}>{visual.you.label}</AppText>
           <AppText style={styles.points}>{visual.you.points}</AppText>
         </View>
         <AppText style={styles.vNote}>{visual.middle}</AppText>
         <View style={{ flexShrink: 1, alignItems: 'flex-end' }}>
-          <AppText style={styles.vLabel} numberOfLines={1}>{visual.them.label}</AppText>
+          <AppText style={styles.vLabel}>{visual.them.label}</AppText>
           <AppText style={[styles.points, { color: colors.textSecondary }]}>{visual.them.points}</AppText>
         </View>
       </View>
@@ -241,11 +241,11 @@ function createStyles(colors: ThemeColors) {
     featureText: { padding: spacing.md, gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
     vStack: { gap: spacing.sm },
     vPair: { flexDirection: 'row', gap: spacing.sm },
-    vRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+    vRow: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
     vLabel: { flex: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     vNote: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
     callout: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.success, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-    scoreRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
+    scoreRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
     points: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     bar: { height: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.hairline, overflow: 'hidden' },
     barFill: { height: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.accent },

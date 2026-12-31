@@ -9,10 +9,10 @@ const toneColor = { good: "var(--color-success)", muted: "var(--color-text-muted
 
 function Row({ row }: { row: FeatureRow }) {
   return (
-    <div className="flex min-h-11 items-center gap-2 rounded-xl px-3" style={rowBox}>
+    <div className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-xl px-3 py-2" style={rowBox}>
       <PositionBadge position={row.pos} />
-      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{row.label}</span>
-      <span className="shrink-0 text-xs font-semibold" style={{ color: toneColor[row.tone] }}>{row.note}</span>
+      <span className="min-w-[6rem] flex-1 break-words text-sm font-semibold">{row.label}</span>
+      <span className="text-xs font-semibold" style={{ color: toneColor[row.tone] }}>{row.note}</span>
     </div>
   );
 }
@@ -27,9 +27,9 @@ function Visual({ visual }: { visual: FeatureVisual }) {
       <div className="flex flex-col gap-2">
         <div className="grid grid-cols-2 gap-2">
           {[visual.give, visual.get].map((side) => (
-            <div key={side.label} className="flex min-h-11 items-center gap-2 rounded-xl px-3" style={rowBox}>
+            <div key={side.label} className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-xl px-3 py-2" style={rowBox}>
               <PositionBadge position={side.pos} />
-              <span className="min-w-0 truncate text-sm font-semibold">{side.label}</span>
+              <span className="min-w-[4rem] flex-1 break-words text-sm font-semibold">{side.label}</span>
             </div>
           ))}
         </div>
@@ -41,14 +41,14 @@ function Visual({ visual }: { visual: FeatureVisual }) {
   }
   return (
     <div className="flex flex-col gap-2 px-1">
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold">{visual.you.label}</div>
+          <div className="break-words text-sm font-semibold">{visual.you.label}</div>
           <div className="text-2xl font-extrabold tabular-nums">{visual.you.points}</div>
         </div>
         <div className="pb-1 text-xs" style={{ color: "var(--color-text-muted)" }}>{visual.middle}</div>
         <div className="min-w-0 text-right">
-          <div className="truncate text-sm font-semibold">{visual.them.label}</div>
+          <div className="break-words text-sm font-semibold">{visual.them.label}</div>
           <div className="text-2xl font-extrabold tabular-nums" style={{ color: "var(--color-text-secondary)" }}>{visual.them.points}</div>
         </div>
       </div>
