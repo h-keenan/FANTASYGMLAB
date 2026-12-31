@@ -1987,6 +1987,47 @@ Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team
 
 Proof: `tests/test_sim_real_playoffs.py` replays the full 2025 season for 8, 10 and 12 teams to a champion (and again from the log alone to the same digest), plus each rule above and a crash and restart at every playoff settle.
 
+### Real and friend leagues: the live draft room (slice 7, server only; `docs/supabase_real_draft.sql`, NOT RUN anywhere yet)
+
+Behind the flags that already gate the league (`SIM_FRIEND_SHARED_ENABLED`, and `REAL_LEAGUES_ENABLED` for a real league), off by default. A ranked league never has a room (`league_not_found`); a league whose draft is `auto` answers
+`draft_not_available`. The automatic draft (queues, one step at the start) is unchanged and stays the default; a lobby that never chose a live draft stores nothing and every existing answer is byte for byte what it was.
+
+**Choosing it (commissioner, lobby, until the lobby starts).** `POST /lobbies/{code}/settings` (and `POST /real-leagues/{code}/settings`) take `draft`:
+`{"type": "live" | "auto", "start_at": "2027-08-29T00:00:00Z" | "start_local": "2027-08-28 20:00" (Eastern), "seconds": 30 | 60 | 90 | 120}` (default 90). A live draft needs a start time. `start_local` is Eastern wall time and follows daylight saving: a time that does not
+exist (clocks forward) or happens twice (clocks back) is refused, as is an ISO time with no zone. A start time must be at least 2 minutes ahead and within a year, and in a real league the draft has to be able to finish before the season's first kickoff with every pick taking its
+whole clock (teams x rounds x seconds); otherwise 422 with a plain message. `draft_order` (random by default, or set by the commissioner) is the existing lobby rule. `rules.draft` in the lobby view (only when live) is
+`{type, text, seconds, start_at (ISO UTC), start_text ("Saturday, Aug 28 at 8:00 PM ET"), editable}`; the change log says what changed. Starting a lobby whose draft time has passed answers `draft_time_passed`.
+`GET /leagues/draft/options` and `GET /real-leagues/draft-options` (the latter adds `first_kickoff_at`) list the choices.
+
+**The room** is the same shared log. The timer opens it right after the lobby starts (seats dealt, `draft_open`, state `scheduled`; the league row stays `status: "open"` and the league home shows `draft: {type, text, seconds, start_at, start_text, room}`).
+States: `scheduled`, `live`, `paused`, `complete`. Snake order. When the last pick is in, the same write holds week 1 (lineups, offers, `draft_complete`) and the league starts exactly as after an auto draft (a friend league plays week 1 one week length later; a real league follows its calendar).
+
+All under `/v1/sim/leagues/{id}/draft`, members only (a stranger gets `league_not_found`), 200 with `{ok, reason, message?}`, 422 for a malformed body, 429 (`rate_limited`) over 120 reads a minute or 30 writes per 10 seconds per person:
+
+| Route | What |
+|---|---|
+| `GET /draft?q=&pos=&page=&page_size=` | the room: `state`, `seq`, `now` (server epoch seconds) and `now_iso`, `draft` (`seconds`, `start_at`, `start_text`), `clock`, `teams` (`team_id`, `name`, `is_you`, `is_ai`, `label` "AI GM" for every AI seat, `here`, `auto`, `ref`), `order`, `picks` (`n`, `round`, `pick_in_round`, `team_id`, `player`, `auto`), `next` (the next 8 picks), `here`, `you` (`team_id`, `auto`, `missed_in_a_row`, `on_the_clock`, `roster`, `counts`, `needs`, `flex_open`), `my_queue`, `best` (`items` with `fits` and `queued`, `total`, `page`), `commissioner` (`is_host`, `can`), `league_started` |
+| `GET /draft/poll?since=<seq>&have=<picks held>` | light: `state`, `seq`, `now`, `clock`, `changed`; when `changed` also `picks` (from index `picks_from`: 0 means replace the whole list, sent when a pick was taken back since `since`), `my_queue`, `you`. Costs 3 reads (league, your seat, the log's tail) however many people are in |
+| `POST /draft/pick` `{command_id, pid}` | only the seat on the clock; answers `{n, pid, seq, duplicate}`; reasons `not_your_turn`, `time_ran_out`, `draft_not_live`, `draft_paused`, `draft_over`, `player_taken`, `unknown_player`, `lineup_needs`, `position_limit` |
+| `POST /draft/queue` `{pids}` or `{op: add\|remove\|move, pid, to?}` | before and during the draft; players taken by others drop out |
+| `POST /draft/auto` `{on}` | your own autopick |
+| `POST /draft/settings` `{seconds?, start_at?, start_local?, draft_order?}` | commissioner, until the draft starts |
+| `POST /draft/pause`, `/resume`, `/undo`, `/add-time` `{seconds: 30 \| 60}`, `/start` | commissioner; undo only while paused; time once per pick; `start` only when everybody is in the room (`not_everyone_here` with `waiting_for`) |
+
+`clock` is `{pick, round, pick_in_round, team_id, ends_at (epoch), ends_at_iso, seconds_left, paused_seconds_left, seconds, time_added, short_clock}`; a page corrects its own clock from `now`.
+
+**The clock.** Every moment is stored in the event (`at`), never read from the wall clock when replayed. The clock is judged on every read and write and by the minute timer; each of them writes whatever was due, each event stamped with the time it was due, so any of them writes the same log and a long
+gap is caught up in one write (tests compare read, write and timer on the same log). An expired pick is made for the person: their queue first, then the best player that fits (`via: "clock"`). Missing 2 picks in a row (`draft_room.MISS_LIMIT`) puts a person on autopick (`via: "auto"`, a 3 second pause) until their
+own next action (a pick, a queue change or the toggle). AI GM seats pick 3 seconds after the pick before. A pause keeps the remaining time and ends by itself after 6 hours. A real league's room carries `finish_by`, the first kickoff: no clock, added time or pause runs past it, and picks still open then are made at that moment. Roster rules are the draft's own: a team can always still fill its starting lineup, and caps and the
+kicker/defense rules apply. If nobody shows up, every pick is made by the clock and the draft still finishes.
+
+**Events** (`draft_room.py`): `draft_open`, `draft_config`, `draft_order`, `draft_go`, `draft_pick` (adds `at`, `via`), `draft_pause`, `draft_resume`, `draft_extra`, `draft_undo`, `draft_auto`. `GameState.room` is None (and out of the digest) in every league that drafts in one step. Commissioner actions also write a
+line to the change log. "Who is here" is a light heartbeat row (`sim_draft_presence`), not an event; without that table the room works and `here` is null.
+
+Not built: the web and mobile pages; a person who leaves during the draft keeps being played by the clock (2 misses, then autopick) until the season starts.
+
+Proof: `tests/test_sim_live_draft.py`.
+
 ## League chat (`SIM_CHAT_ENABLED`, default off)
 
 `modules/sim/league_chat.py`, `chat_text.py` (what a message may say), `league_chat_moderation.py` (founders), routes in `league_api.py`,

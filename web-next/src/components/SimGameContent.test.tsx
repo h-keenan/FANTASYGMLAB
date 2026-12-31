@@ -364,7 +364,7 @@ describe("SimGameContent", () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
     render(<SimGameContent />);
     expect(await screen.findByTestId("new-game-block")).toHaveTextContent("Free includes 1 season in 1 saved game");
-    expect(screen.getByRole("button", { name: "New game" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Solo game/ })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Go Pro" })).toHaveAttribute("href", "/premium");
     expect(screen.getByTestId("sim-preview-line")).toHaveTextContent("1 free season");
   });
@@ -377,7 +377,7 @@ describe("SimGameContent", () => {
     render(<SimGameContent />);
     expect(await screen.findByTestId("new-game-block")).toHaveTextContent("You have 2 of 2 saved games");
     expect(screen.getByRole("button", { name: "Manage games / delete one" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New game" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Solo game/ })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Delete game: Finished/ }));
     expect(screen.getByRole("group", { name: /Delete this game\?.*can't be undone/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
@@ -385,7 +385,7 @@ describe("SimGameContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocked.deleteSimGame).toHaveBeenCalledWith("g2"));
     await waitFor(() => expect(screen.queryByTestId("new-game-block")).toBeNull());
-    expect(screen.getByRole("button", { name: "New game" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Solo game/ })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Delete game: Finished/ })).toBeNull();
   });
 
@@ -799,7 +799,7 @@ describe("SimGameContent", () => {
       expect(await screen.findByText("No games yet")).toBeInTheDocument();
       expect(screen.getByText(/Tap New game and choose Quick/)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /What is Fantasy Sim/ })).toHaveAttribute("aria-expanded", "true");
-      fireEvent.click(screen.getByRole("button", { name: "New game" }));
+      fireEvent.click(screen.getByRole("button", { name: /Solo game/ }));
       expect(await screen.findByTestId("sim-preset-chips")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Start Quick game" }));
       await waitFor(() => expect(mocked.createSimGame).toHaveBeenCalledTimes(1));
@@ -812,7 +812,7 @@ describe("SimGameContent", () => {
       render(<SimGameContent />);
       expect(await screen.findByRole("button", { name: /Open game: Week 4 of/ })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /What is Fantasy Sim/ })).toHaveAttribute("aria-expanded", "false");
-      expect(screen.getByText("Your games · 1")).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Your leagues and games" })).toBeInTheDocument();
     });
   });
 
@@ -841,7 +841,7 @@ describe("SimGameContent", () => {
       mocked.getSimGameOptions.mockResolvedValue(setupOptions());
       mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [] });
       render(<SimGameContent />);
-      fireEvent.click(await screen.findByRole("button", { name: "New game" }));
+      fireEvent.click(await screen.findByRole("button", { name: /Solo game/ }));
       fireEvent.click(await screen.findByRole("button", { name: "Customize everything" }));
       await screen.findByTestId("sim-setup-hero");
     }
@@ -1032,7 +1032,7 @@ describe("SimGameContent", () => {
       mocked.getSimGameOptions.mockResolvedValue({ ...setupOptions(), start_modes: [{ id: "fresh", available: true }, { id: "league", available: false }] });
       mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [] });
       render(<SimGameContent />);
-      fireEvent.click(await screen.findByRole("button", { name: "New game" }));
+      fireEvent.click(await screen.findByRole("button", { name: /Solo game/ }));
       fireEvent.click(await screen.findByRole("button", { name: "Customize everything" }));
       await screen.findByText(/Quick start is/);
       fireEvent.click(screen.getByRole("tab", { name: "Customize" }));

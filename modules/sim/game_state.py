@@ -127,6 +127,9 @@ class GameState:
         # ``rolled`` / ``paid`` parts of ``waiver_result`` events, so it is derived from the log. Empty (and out of the digest) in every
         # game that plays the default waiver order.
         self.wire: dict[str, Any] = {}
+        # The live draft room of a friend or real league (modules/sim/draft_room.py): written only by ``draft_open`` and the draft events after it, so a
+        # league that drafts in one step has None here and fingerprints exactly as before.
+        self.room: dict[str, Any] | None = None
 
     # --------------------------------------------------------------- views
 
@@ -224,6 +227,8 @@ class GameState:
             del raw["seats"]
         if not raw["wire"]:
             del raw["wire"]
+        if raw["room"] is None:
+            del raw["room"]
         if raw["auto_manage"] is None:
             del raw["auto_manage"]
         for key in ("draft_clock", "auto_draft"):  # wall-clock stamp and a UI choice: never part of the fingerprint
@@ -318,6 +323,10 @@ def _draft_pick(state, snap, week, p):
     state.pick_index = int(p["n"]) + 1
     if p["pid"] in state.queue:
         state.queue.remove(p["pid"])
+    if state.room is not None:  # a live draft: whose clock is next (modules/sim/draft_room.py)
+        from modules.sim import draft_room
+
+        draft_room.after_pick(state, snap, p)
 
 
 def _league_rosters(state, snap, week, p):
@@ -386,6 +395,19 @@ def _draft_complete(state, snap, week, p):
     state.week = 1
     state.queue = []
     state.boundary_seq = state.seq + 1
+    if state.room is not None:
+        from modules.sim import draft_room
+
+        draft_room.on_complete(state)
+
+
+def _room_event(name: str):
+    def handler(state, snap, week, p):
+        from modules.sim import draft_room
+
+        getattr(draft_room, name)(state, snap, p)
+
+    return handler
 
 
 def _draft_clock(state, snap, week, p):
@@ -878,6 +900,9 @@ def _week_advanced(state, snap, week, p):
 
 
 _HANDLERS = {
+    "draft_open": _room_event("on_open"), "draft_config": _room_event("on_config"), "draft_order": _room_event("on_order"), "draft_go": _room_event("on_go"),
+    "draft_pause": _room_event("on_pause"), "draft_resume": _room_event("on_resume"), "draft_extra": _room_event("on_extra"), "draft_undo": _room_event("on_undo"),
+    "draft_auto": _room_event("on_auto"),
     "draft_pick": _draft_pick, "draft_queue": _draft_queue, "draft_clock": _draft_clock, "draft_auto_set": _draft_auto_set, "draft_complete": _draft_complete,
     "league_rosters": _league_rosters, "league_start": _draft_complete,
     "league_midseason": _league_midseason, "midseason_start": _midseason_start,

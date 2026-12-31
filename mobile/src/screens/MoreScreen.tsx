@@ -88,6 +88,7 @@ import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { UsernameProfileRow } from '../components/UsernameProfileRow';
+import { FriendsProfileRow } from '../components/friends/FriendsEntry';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -630,6 +631,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             <AppText style={[styles.planBadgeText, plan === 'pro' && { color: colors.premium }]}>{planName}</AppText>
           </View>
           <UsernameProfileRow />
+          <FriendsProfileRow />
           </>
         )}
 

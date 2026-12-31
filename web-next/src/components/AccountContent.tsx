@@ -40,6 +40,7 @@ import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { UsernameProfileRow } from "@/components/UsernameProfileRow";
+import { FriendsProfileRow } from "@/components/friends/FriendsEntry";
 import { supportMailto } from "@/lib/support";
 import { api } from "@/lib/api";
 import { basketballData } from "@/lib/basketball";
@@ -399,6 +400,7 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
       </span>
     </Surface>
     <UsernameProfileRow />
+    <FriendsProfileRow />
     </section>
   );
 }

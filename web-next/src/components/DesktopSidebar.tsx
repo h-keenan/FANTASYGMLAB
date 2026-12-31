@@ -1,6 +1,6 @@
 "use client";
 
-import { shellLeagueContext } from "@/lib/shellNav";
+import { shellActiveTab, shellLeagueContext } from "@/lib/shellNav";
 import Image from "next/image";
 import { BRAND_NAME } from "@/lib/brand";
 import Link from "next/link";
@@ -175,7 +175,8 @@ function SidebarSection({
           // Strip the ?name=... query before comparing — pathname never
           // carries it, so an exact-string match would always miss.
           const destinationPath = destination.path.split(/[?#]/)[0];
-          const active = pathname === destinationPath;
+          // Fantasy Sim's own pages (leagues, lobbies, friends) live at other addresses: its row stays lit on all of them.
+          const active = pathname === destinationPath || (destinationPath === "/gm-game" && shellActiveTab(pathname, false) === "sim");
           const sub = (destination.key ? extras[destination.key] : undefined) ?? [];
           return (
             <div key={destination.path} className="flex flex-col">

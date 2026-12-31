@@ -442,7 +442,8 @@ class RealLeagues:
             sched = self.schedule(int(row["real_season"]), now)
             if not sched.open:
                 return say(SEASON_STARTED if sched.status == "started" else NOT_PUBLISHED, row=row)
-        out = friend_league.start(self.lobbies, self.leagues, row, user_id, pro=pro, game_store=game_store, now=now)
+        kickoff = self.schedule(int(row["real_season"]), now).first_kickoff if not row.get("started_at") else None
+        out = friend_league.start(self.lobbies, self.leagues, row, user_id, pro=pro, game_store=game_store, now=now, kickoff=kickoff)
         if out.get("reason") == "not_enough_members":
             return say("not_enough_members", row=row)
         if out.get("reason") == "premium_required":
@@ -467,7 +468,8 @@ class RealLeagues:
             parse_settings({**{k: old[k] for k in fs.HOST_KEYS}, **dict(sent or {})}, int(teams))
         except fs.SettingNotAvailable as exc:
             return reply("setting_not_available", message=exc.reason, fields=exc.fields)
-        out = friend_league.edit_settings(self.lobbies, self.leagues, row, user_id, body, now)
+        kickoff = self.schedule(int(row["real_season"]), now).first_kickoff if "draft" in body or friend_rules.stored(row).get("draft") else None
+        out = friend_league.edit_settings(self.lobbies, self.leagues, row, user_id, body, now, kickoff)
         return out
 
     # ---- leaving, deleting, removing
