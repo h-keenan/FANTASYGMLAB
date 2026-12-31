@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/useAppRouter";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/ErrorState";
