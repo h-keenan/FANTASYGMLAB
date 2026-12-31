@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -520,24 +521,12 @@ export function MultiTeamTradeContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
-    <main className="page-shell page-shell-desk">
-      <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_analyzer" />
-      <header className="flex flex-col gap-2">
-        <PageTitle page="Trade Analyzer" leagueName={leagueName} />
-        {modeToggle}
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          Build a trade between {MULTI_TEAM_MIN} to {MULTI_TEAM_MAX} teams. Add each team, then pick what every team sends and who receives it.
-        </p>
-      </header>
-
-      <div className="desk-grid flex flex-col gap-2" data-testid="multi-team-builder">
-        {ordered.map((rosterId, teamIndex) => {
+  const teamCards = ordered.map((rosterId) => {
           const sends = assets.filter((a) => a.fromRosterId === rosterId);
           const isMe = rosterId === myRosterId;
           const open = picker?.from === rosterId;
           return (
-            <div key={rosterId} className={`glass-surface flex flex-col gap-2 p-3 min-w-0${teamIndex === ordered.length - 1 && teamIndex % 2 === 0 && teamIndex > 0 ? " desk-span" : ""}`} style={open ? { borderColor: "var(--color-accent)" } : undefined} data-testid="team-panel">
+            <div key={rosterId} className="glass-surface flex flex-col gap-2 p-3 min-w-0" style={open ? { borderColor: "var(--color-accent)" } : undefined} data-testid="team-panel">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-black min-w-0 break-words">
                   {teamName(rosterId)}
@@ -600,10 +589,28 @@ export function MultiTeamTradeContent({
               )}
             </div>
           );
-        })}
+  });
 
+  return (
+    <main className="page-shell page-shell-desk">
+      <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_analyzer" />
+      <header className="flex flex-col gap-2">
+        <PageTitle page="Trade Analyzer" leagueName={leagueName} />
+        {modeToggle}
+        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          Build a trade between {MULTI_TEAM_MIN} to {MULTI_TEAM_MAX} teams. Add each team, then pick what every team sends and who receives it.
+        </p>
+      </header>
+
+      <div className="flex flex-col gap-2" data-testid="multi-team-builder">
+        <DeskColumns
+          sideSize="half"
+          main={<>{teamCards.slice(0, Math.ceil(teamCards.length / 2))}</>}
+          side={
+            <>
+              {teamCards.slice(Math.ceil(teamCards.length / 2))}
         {participants.length < MULTI_TEAM_MAX ? (
-          <div className="desk-span flex items-end gap-2">
+          <div className="flex items-end gap-2">
             <div className="flex flex-col gap-1 flex-1 min-w-0">
               <label htmlFor="multi-add-team" className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
                 Add a team
@@ -629,10 +636,13 @@ export function MultiTeamTradeContent({
             </Button>
           </div>
         ) : (
-          <p className="desk-span text-xs" style={{ color: "var(--color-text-muted)" }}>
+          <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
             A trade can include up to {MULTI_TEAM_MAX} teams.
           </p>
         )}
+            </>
+          }
+        />
       </div>
 
       {participants.length >= MULTI_TEAM_MIN ? (

@@ -23,6 +23,8 @@ import { leagueHomePath } from "@/lib/leaguePlatform";
 import { restoreButtonLabel } from "@/lib/archivedLeagues";
 import { slotLeagueName, type SlotLeague } from "@/lib/leagueSlots";
 
+const STANDING_GIVE_UP_MS = 15000;
+
 /**
  * Portfolio's Free state: the first (only) saved league's real standing from the same Today snapshot, then the Pro part
  * locked and named, then `children` (the Pro box). A failed load shows a compact retry row instead of silently vanishing.
@@ -100,18 +102,29 @@ function Standing({ rows, status, reload, archived, onRestored }: ReturnType<typ
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!first || !lensReady) return;
+    if (!first) return;
     let cancelled = false;
-    api
-      .getDashboard(first.league_id, lens)
-      .then((res) => {
-        if (!cancelled) setRead({ key: readKey, snapshot: res.team_snapshot });
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
+    // The standing never stays a skeleton: a read that has not answered (or a lens that never settled) becomes the retry state.
+    const giveUp = setTimeout(() => {
+      if (!cancelled) setFailed(true);
+    }, STANDING_GIVE_UP_MS);
+    if (lensReady) {
+      api
+        .getDashboard(first.league_id, lens)
+        .then((res) => {
+          if (cancelled) return;
+          clearTimeout(giveUp);
+          setRead({ key: readKey, snapshot: res.team_snapshot });
+        })
+        .catch(() => {
+          if (cancelled) return;
+          clearTimeout(giveUp);
+          setFailed(true);
+        });
+    }
     return () => {
       cancelled = true;
+      clearTimeout(giveUp);
     };
   }, [first, lens, lensReady, readKey, attempt]);
   if (status === "error" && !first) return <ErrorState compact onRetry={reload} message="Could not load your saved leagues" />;

@@ -95,11 +95,20 @@ export function EmptyState({
             {subtitle}
           </p>
         ) : null}
-        {children}
+        {/* Buttons carry self-start, which beats the column's items-center: in a centered card the row below centers them. */}
+        {children ? (centered ? <div className="flex w-full justify-center">{children}</div> : children) : null}
         {actionLabel && onAction ? (
-          <Button size="sm" onClick={onAction} className="mt-2">
-            {actionLabel}
-          </Button>
+          centered ? (
+            <div className="flex w-full justify-center">
+              <Button size="sm" onClick={onAction} className="mt-2">
+                {actionLabel}
+              </Button>
+            </div>
+          ) : (
+            <Button size="sm" onClick={onAction} className="mt-2">
+              {actionLabel}
+            </Button>
+          )
         ) : null}
         {helpTopic ? <HelpLink context={{ topic: helpTopic }} className="mt-1" /> : null}
       </div>

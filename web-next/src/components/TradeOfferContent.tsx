@@ -9,7 +9,6 @@ import { useLatestGate } from "@/lib/useLatestGate";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 
 import { ButtonLink } from "@/components/Button";
-import { DeskGrid } from "@/components/ui/DeskColumns";
 import { EmptyState } from "@/components/EmptyState";
 import { TradeCompactCard } from "@/components/ui/TradeCompactCard";
 import { tradeCardAsset } from "@/components/TradeIdeaCard";
@@ -124,14 +123,13 @@ export function TradeOfferContent({
           }
         />
       ) : (
-        <DeskGrid className="gap-4">
-          {result.offers.map((offer, index) => (
-            // An odd last offer takes the whole row from 1440px, so a card is never left beside a hole.
-            <div key={offer.rank} className={index === result.offers.length - 1 && index % 2 === 0 && index > 0 ? "desk-span" : undefined}>
+        <div className="desk-masonry flex flex-col gap-4">
+          {result.offers.map((offer) => (
+            <div key={offer.rank}>
               <OfferCard offer={offer} leagueId={leagueId} leagueName={leagueName} />
             </div>
           ))}
-        </DeskGrid>
+        </div>
       )}
     </main>
   );

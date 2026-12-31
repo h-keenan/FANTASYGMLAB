@@ -9,7 +9,7 @@ import { Input } from "@/components/Input";
 import { SkeletonCard } from "@/components/Skeleton";
 import { SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
-import { DeskGrid } from "@/components/ui/DeskColumns";
+import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
 import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { readFavoriteTeam } from "@/lib/favoriteTeam";
@@ -124,13 +124,16 @@ export function FriendLeagueCreate() {
 
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
-      <DeskGrid className="gap-4">
-      <div className="desk-span flex flex-col gap-1">
+      <div className="flex flex-col gap-1">
         <h1 className="text-xl font-extrabold">{CREATE_TITLE}</h1>
         <p className="text-sm" style={muted}>{CREATE_BODY}</p>
       </div>
-      {upsell ? <div className="desk-span"><FriendUpsell reason={upsell.reason} upsell={upsell.upsell} /></div> : null}
-      {blockedAge ? <p role="alert" className="desk-span text-sm" style={muted}>{friendReasonMessage("age_blocked")}</p> : null}
+      {upsell ? <FriendUpsell reason={upsell.reason} upsell={upsell.upsell} /> : null}
+      {blockedAge ? <p role="alert" className="text-sm" style={muted}>{friendReasonMessage("age_blocked")}</p> : null}
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       <Surface>
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-2 text-sm font-semibold">
@@ -152,7 +155,11 @@ export function FriendLeagueCreate() {
           <p className="text-sm" style={muted}>{sizeNote(friends)}</p>
         </div>
       </Surface>
-      <Surface className="desk-span">
+      </>
+        }
+        side={
+      <>
+      <Surface>
         <div className="flex flex-col gap-3" role="radiogroup" aria-label={CREATE_RULES_LABEL}>
           <h2 className="text-sm font-semibold">{CREATE_RULES_LABEL}</h2>
           {RULES_CHOICES.map((choice) => (
@@ -178,13 +185,15 @@ export function FriendLeagueCreate() {
           ))}
         </div>
       </Surface>
-      {error ? <div className="desk-span"><ErrorState compact message={error} /></div> : null}
-      <div className="desk-span desk-prose mx-auto w-full">
+      {error ? <ErrorState compact message={error} /> : null}
+      <div>
       <Button fullWidth loading={busy} disabled={Boolean(block) || blockedAge || Boolean(upsell)} disabledReason={blockedAge ? friendReasonMessage("age_blocked") : (block ?? undefined)} onClick={() => void requireUsername(() => press(), "Save and create")}>
         {CREATE_CTA}
       </Button>
       </div>
-      </DeskGrid>
+      </>
+        }
+      />
     </main>
   );
 }
