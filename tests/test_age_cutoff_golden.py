@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from tests import age_cutoff_golden_support as support
+from tests.frozen_reason_wording import old_wording
 
 FIXTURE = Path(__file__).parent / "fixtures" / "age_cutoff_golden.json"
 GOLDEN = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -20,7 +21,8 @@ SNAPSHOT = {}
 
 def _snap():
     if not SNAPSHOT:
-        SNAPSHOT.update(support.snapshot())
+        with old_wording():
+            SNAPSHOT.update(support.snapshot())
     return SNAPSHOT
 
 
