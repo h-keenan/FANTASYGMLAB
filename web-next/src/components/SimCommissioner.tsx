@@ -62,7 +62,7 @@ import {
   type SeatAction,
   type ToolKey,
 } from "@/lib/simFriendCommissioner";
-import { LEAGUE_REFRESH_ERROR, leagueReasonMessage, leagueScreen, LEAGUES_NOT_OPEN } from "@/lib/simLeagues";
+import { LEAGUE_REFRESH_ERROR, leagueGoneTitle, leagueReasonMessage, leagueScreen, LEAGUES_NOT_OPEN } from "@/lib/simLeagues";
 
 /**
  * The commissioner's page for a friend league: five compact rows (name, week length, game time, more time, pause) that each open a sheet
@@ -334,7 +334,7 @@ export function SimLeagueCommissioner({ id }: { id: string }) {
   if (res.state === "loading") return <main className="page-shell page-shell-desk flex flex-col gap-4"><SkeletonCard lines={5} /><SkeletonCard lines={4} /></main>;
   if (res.state === "error" || !res.data) return <main className="page-shell"><ErrorState compact message={res.error || COMMISSIONER_LOAD_ERROR} onRetry={res.reload} /></main>;
   if (leagueScreen(res.data) === "gone") {
-    return <main className="page-shell"><EmptyState title="League not found" subtitle={leagueReasonMessage(res.data.reason || "league_not_found")} centered /></main>;
+    return <main className="page-shell"><EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || "league_not_found")} centered /></main>;
   }
   const friend = res.data.friend ?? null;
   const page = commissionerPage(friend);

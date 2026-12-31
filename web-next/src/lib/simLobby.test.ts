@@ -100,7 +100,7 @@ describe("simLobby copy", () => {
 
   it("says a deleted league was deleted, and a bad code does not match", () => {
     expect(lobbyGoneCopy("deleted").title).toBe("This league was deleted");
-    expect(lobbyGoneCopy("deleted").subtitle).toMatch(/host deleted/);
+    expect(lobbyGoneCopy("deleted").subtitle).toMatch(/commissioner deleted/);
     expect(lobbyGoneCopy("never_found").title).toBe("League not found");
     expect(lobbyGoneCopy("never_found").subtitle).toBe(lobbyReasonMessage("lobby_not_found"));
   });

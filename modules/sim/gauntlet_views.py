@@ -197,7 +197,8 @@ def state(store: LeagueStore, user_id: str, now: datetime) -> dict[str, Any]:
     if stage in ("pool_stage", "knockout") and night is not None and night <= 3:
         out["next_night"] = {"night": night, "label": "Pool stage ends" if night == 0 else f"Knockout night {night}",
                              "at": iso(rules.cut_night_at(parse_time(g["starts_at"]), night))}
-    out["message"] = out.get("message") or {"waiting": "Pools are set. The first night is the day after the pools start.",
+    waiting = "Pools are set. The first night is the day after the pools start." if g.get("steps") else "Sign-up is closed. The pools are drawn in a moment."
+    out["message"] = out.get("message") or {"waiting": waiting,
                                             "pool_stage": "Pool stage: top 2 of each pool go on.", "knockout": "Knockout nights: the best scores go on.",
                                             "finished": "The Gauntlet is finished."}.get(stage, "")
     return say(**out)
@@ -228,6 +229,7 @@ def enter(store: LeagueStore, user_id: str, team_name: Any, now: datetime) -> di
     if not added and gs.entrant(gid, user_id) is None:
         return say("busy", message="Try again.")
     row = gs.entrant(gid, user_id) or {"team_name": name}
+    engine.refresh_count(gs, g, now)  # the count the page shows is kept at the write, so every read is right (the worker's recount only confirms it)
     return say(entered=True, changed=added, team_name=row["team_name"], entrants=len(gs.entrants(gid)), message="You are in The Gauntlet.")
 
 
@@ -248,6 +250,7 @@ def leave(store: LeagueStore, user_id: str, now: datetime) -> dict[str, Any]:
         if now >= parse_time(g["closes_at"]) - _minutes(rules.ENTRY_CUTOFF_MINUTES):
             return say("starting_now", message="The Gauntlet is about to start. Try again in a minute.")
         gs.remove_entrant(gid, user_id)
+        engine.refresh_count(gs, g, now)
         return say(left=True, changed=True, message="You are out of The Gauntlet.")
     if status == "put_off":
         return say(left=True, changed=False, message="The Gauntlet was put off this season. There is nothing to leave.")
