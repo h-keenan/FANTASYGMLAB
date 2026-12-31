@@ -2309,8 +2309,9 @@ def link_sleeper_username(
 # Referral program (modules.referrals): per-user invite code/link, distinct-friend tracking, a capped free-month GM Pro reward.
 #
 # Redeeming is its own call (POST /v1/referrals/redeem), made by web and app once when the session is a real account and an
-# invite code is waiting (on sign-in and at start). It is not part of the Sleeper lookup any more (a read must not write, and a
-# friend who connected as a guest has no lookup left to make). The server decides from its own data whether the friend counts:
+# invite code is waiting (on sign-in and at start): a friend who connected as a guest has no lookup left to make. App builds
+# from before that call send the code with the Sleeper lookup and nowhere else, so the lookup still redeems for them
+# (`_redeem_with_lookup`), through the same decision. The server decides from its own data whether the friend counts:
 # a real (not guest) account with a verified email or Apple/Google, AND a Sleeper league saved on it. Nothing the client says
 # about that is believed.
 def _has_sleeper_league(rows: Any) -> bool:
@@ -2322,6 +2323,25 @@ def _has_sleeper_league(rows: Any) -> bool:
         if league_id and not external_leagues.is_external_league_key(league_id):
             return True
     return False
+
+
+def _redeem_with_lookup(*, user: dict[str, Any], config: dict, code: str, found_leagues: bool) -> dict[str, Any]:
+    """For app builds that only know the lookup: the Sleeper leagues just found for this person stand in for a saved one, because
+    those builds save it a moment later and never ask again. Same decision, same once-only credit as the redeem call. They forget
+    their code unless the answer says ``pending_verification``, so everything that is not settled says that."""
+
+    settings_row: dict[str, Any] = {}
+    if referrals.referred_user_counts(user):
+        settings_row, error = account_store.fetch_user_settings(
+            config, str(user.get("_access_token") or ""), user_id=str(user.get("id") or "")
+        )
+        if error:
+            return {"attempted": True, "ok": False, "pending_verification": True, "message": ""}
+    result = referrals.redeem_for_account(
+        config=config, user=user, code=code, settings_row=settings_row, has_sleeper_league=found_leagues,
+    )
+    out = {"attempted": True, "ok": bool(result["ok"]), "message": ""}
+    return out if result["settled"] else {**out, "pending_verification": True}
 
 
 class RedeemReferralRequest(BaseModel):
@@ -2666,8 +2686,8 @@ def lookup_sleeper_leagues(
     caller's linked `profiles.sleeper_username` when none is supplied so
     the app can pre-populate the picker.
 
-    `referral_code` (optional, older app builds only): accepted and ignored.
-    The invite is redeemed by POST /v1/referrals/redeem.
+    `referral_code` (optional, older app builds only): redeemed here for
+    them (see `_redeem_with_lookup`). Newer clients call POST /v1/referrals/redeem.
     """
 
     config = auth_supabase.get_supabase_config()
@@ -2706,10 +2726,10 @@ def lookup_sleeper_leagues(
         "partial": bool(result.partial),
         "partial_message": sleeper_leagues.PARTIAL_LOOKUP_MESSAGE if result.partial else "",
     }
-    if referral_code:
-        # Older app builds still send the invite code here. A lookup is a read and writes nothing now: the credit is made by
-        # POST /v1/referrals/redeem, once the account is real and has a Sleeper league saved. Answer in the shape they read.
-        response["referral"] = {"attempted": False, "ok": True, "message": ""}
+    if str(referral_code or "").strip() and result.status in {"ok", "no_leagues"}:
+        response["referral"] = _redeem_with_lookup(
+            user=user, config=config, code=str(referral_code), found_leagues=result.status == "ok" and bool(response["leagues"])
+        )
     return response
 
 
