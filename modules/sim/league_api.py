@@ -488,7 +488,12 @@ def add_league_routes(
             return got
         if team_id not in got[3].snap.tids:
             raise HTTPException(status_code=404, detail="Team not found.")
-        return {**game_env(), **gview.team_payload(got[3], team_id)}
+        out = {**game_env(), **gview.team_payload(got[3], team_id)}
+        # "Make an offer" goes to this league's own trades page, so it is open when people can trade here (not by the solo game's window).
+        if isinstance(out.get("trade"), dict):
+            people = friend_on() and got[1].get("variant") == "private"
+            out["trade"] = {"open": bool(people), "reason": None if people else "people_trades_off"}
+        return out
 
     @router.get("/leagues/{league_id}/game/teams/{team_id}/history")
     @guarded
