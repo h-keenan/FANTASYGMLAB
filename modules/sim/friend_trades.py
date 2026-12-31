@@ -908,7 +908,15 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
         return say(closed)
     live = rows_of(leagues, ctx.lid, statuses=LIVE)
     if counter_of is None and (same := _same_open_offer(live, row_deal(mine, partner, give, get, drops))) is not None:
-        return _answer_existing(ctx, same)  # the same offer to the same person is the one already made (a second device, a retry whose first try got through)
+        # the same offer to the same person is the one already made (a second device, a retry whose first try got through): unless its players
+        # have since moved or been tied up in another deal, which is refused exactly as a new offer would be
+        if not players_ok(state, {**same, "from_drops": []}):
+            return say("players_moved")
+        if (held := lock_refusal(ctx, state, dict(same), (), now)) is not None:
+            return held
+        if any(p in _others_locked([r for r in live if r["id"] != same["id"]], "") for p in (*give, *get)):
+            return say("already_in_trade")
+        return _answer_existing(ctx, same)
     if other is None:  # an AI team: the solo rules, the season cap and "one offer per week", before anything is stored
         from modules.sim import friend_ai_trades as fai  # late: it reads this module
 

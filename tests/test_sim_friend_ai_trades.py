@@ -601,10 +601,11 @@ def test_an_old_client_that_offers_to_an_ai_team_just_works_and_every_other_team
     made = tpost(env, "ann", lid, "offer", partner=t, give=give, get=get)  # the old route, the old body
     assert made["ok"] and made["status"] == "open" and made["trade_id"] and made["week"] == 1 and made["expires_after_week"] == 2
     again = tpost(env, "ann", lid, "offer", partner=t, give=give, get=get)
-    assert again["reason"] == "duplicate_offer"  # one offer per team and week
+    assert again["ok"] and again["duplicate"] is True and again["trade_id"] == made["trade_id"]  # the identical offer is the one already made
     out = centre(env, "ann", lid)["outgoing"][0]
     assert out["direction"] == "outgoing" and out["to_team"]["team_id"] == t and out["to_team"]["is_ai"] and out["can"]["cancel"] is True
     assert tpost(env, "ann", lid, f"{made['trade_id']}/cancel")["ok"]  # and it can be taken back before the answer
+    assert tpost(env, "ann", lid, "offer", partner=t, give=give, get=get)["reason"] == "duplicate_offer"  # once it is closed, the same deal again this week is still refused: one offer per team and week
     answer_time(env, lid, made["trade_id"])
     assert status_of(env, lid, made["trade_id"]) == "cancelled" and people_trades(env, lid) == []
 

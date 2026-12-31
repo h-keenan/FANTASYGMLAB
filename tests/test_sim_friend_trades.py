@@ -1282,3 +1282,13 @@ def test_two_identical_offers_that_arrive_together_leave_one_row():
     out_a = ft._settle_twins(a[0], a[1], ft._store_offer(*a))
     out_b = ft._settle_twins(b[0], b[1], ft._store_offer(*b))
     assert len(people_offers(env, lid)) == 1 and out_a["trade_id"] == out_b["trade_id"] and out_b["duplicate"] is True and out_b["ok"] is True
+
+
+def test_an_identical_offer_whose_players_are_tied_up_in_another_deal_is_refused_not_answered_as_made():
+    env, code, lid = league(review="commissioner", people=(("ann", "Ann FC"), ("ben", "Ben FC"), ("cat", "Cat FC")))
+    star = pids(env, lid, "ann")
+    first = offer(env, lid, "ann", "ben", star, pids(env, lid, "ben"))
+    second = offer(env, lid, "ann", "cat", star, pids(env, lid, "cat"))
+    assert tpost(env, "ben", lid, f"{first['trade_id']}/accept")["status"] == "review"
+    assert offer(env, lid, "ann", "cat", star, pids(env, lid, "cat"))["reason"] == "already_in_trade"  # the same offer as `second`, but its players are held now
+    assert second["ok"]
