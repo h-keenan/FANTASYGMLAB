@@ -9,7 +9,7 @@ import {
   type CommunityTradesResponse,
   type SharedCommunityTradesResponse,
 } from "@/lib/api";
-import { reactionFailed, reportFailed, toggleReactionInList } from "@/lib/communityTrades";
+import { reactionFailed, reactOptimistically, reportFailed, sharedReactionEmoji, toggleReactionInList } from "@/lib/communityTrades";
 import { CommunityTradesContent } from "@/components/CommunityTradesContent";
 import { ErrorState } from "@/components/ErrorState";
 import { loadData } from "@/lib/loadState";
@@ -27,6 +27,7 @@ export default function CommunityPage() {
   const { session, loading: authLoading } = useAuth();
 
   const [shared, setShared] = useState<SharedCommunityTradesResponse>({ ok: true, available: false, trades: [] });
+  const [sharedReactError, setSharedReactError] = useState(false);
   // Local edits on top of what was read: reactions flip in place, the opt-out switch is optimistic.
   const [edits, setEdits] = useState<{ source: CommunityRead | null; trades: CommunityTradesResponse["trades"] | null; optedOut: boolean | null }>({ source: null, trades: null, optedOut: null });
 
@@ -59,7 +60,10 @@ export default function CommunityPage() {
     api
       .getSharedCommunityTrades()
       .then((result) => {
-        if (!cancelled) setShared(result);
+        if (!cancelled) {
+          setShared(result);
+          setSharedReactError(false);
+        }
       })
       .catch(() => {});
     return () => {
@@ -91,6 +95,25 @@ export default function CommunityPage() {
       .finally(() => inFlight.current.delete(key));
   }, [read]);
 
+  // Shared trades: the same optimistic flip, undone if the request fails, one request per trade and emoji at a time.
+  const sharedInFlight = useRef<Set<string>>(new Set());
+  const handleReactShared = useCallback(
+    (tradeId: string, emoji: string) => {
+      setSharedReactError(false);
+      void reactOptimistically({
+        list: shared.trades,
+        id: tradeId,
+        emoji,
+        inFlight: sharedInFlight.current,
+        update: (change) => setShared((cur) => ({ ...cur, trades: change(cur.trades) })),
+        send: (action) => api.reactToSharedCommunityTrade(tradeId, emoji, action),
+      }).then((outcome) => {
+        if (outcome === "undone") setSharedReactError(true);
+      });
+    },
+    [shared.trades],
+  );
+
   const handleDeleteShared = useCallback(async (id: string) => {
     // Remove from the list only once the server confirms, so a failed delete
     // surfaces as an error on the card instead of a trade that silently reappears.
@@ -121,6 +144,8 @@ export default function CommunityPage() {
     });
   }, [read]);
 
+  const sharedEmoji = sharedReactionEmoji(shared);
+
   if (authLoading || feed.state.status === "loading") {
     return <LoadingScreen label="Community feed" layout="list" wide />;
   }
@@ -138,7 +163,14 @@ export default function CommunityPage() {
       optedOut={optedOut}
       onReact={handleReact}
       onToggleOptOut={handleToggleOptOut}
-      shared={{ available: shared.available, trades: shared.trades, onDelete: handleDeleteShared, onReport: handleReportShared }}
+      shared={{
+        available: shared.available,
+        trades: shared.trades,
+        onDelete: handleDeleteShared,
+        onReport: handleReportShared,
+        reactions: sharedEmoji.length > 0 ? { emoji: sharedEmoji, onReact: handleReactShared } : undefined,
+        reactError: sharedReactError,
+      }}
     />
   );
 }

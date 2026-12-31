@@ -31,6 +31,8 @@ import {
   messageActions,
   needsTerms,
   newPending,
+  personActions,
+  personPlace,
   pollDelay,
   pollNotice,
   previewLine,
@@ -271,6 +273,22 @@ describe("rows", () => {
   it("a person after someone else starts a new run, and a gap of exactly five minutes does too", () => {
     const rows = chatRows([msg(1, { at: at(0) }), msg(2, { at: at(5) })], [], NOW, TZ);
     assert.equal(rows.filter((r) => r.kind === "message" && r.head).length, 2);
+  });
+  it("shows a time only on the newest message and before a long quiet spell or a new day", () => {
+    const rows = chatRows([msg(1, { at: at(0) }), msg(2, { you: true, at: at(1) }), msg(3, { at: at(16) }), msg(4, { you: true, at: at(17) })], [], NOW, TZ);
+    assert.deepEqual(rows.flatMap((r) => (r.kind === "message" ? [r.stamp] : [])), [false, true, false, true]);
+  });
+  it("a tap on a person offers their profile first, then block, and never this message's own actions", () => {
+    const from = { team_id: "2", team_name: "Test Team", public_id: "pub1" };
+    assert.deepEqual(personActions(msg(1, { from }), { commissioner: false }), ["profile", "block"]);
+    assert.deepEqual(personActions(msg(1, { from }), { commissioner: true, muted: new Set(["2"]) }), ["profile", "unmute", "block"]);
+    assert.deepEqual(personActions(msg(1, { from: { ...from, public_id: undefined } }), { commissioner: false }), ["block"]);
+  });
+  it("says where the person stands in this league", () => {
+    const m = msg(1, { from: { team_id: "2", team_name: "Test Team" } });
+    assert.equal(personPlace(m, [{ team_id: "2", rank: 2, wins: 3, losses: 1, ties: 0 }]), "2nd place, 3-1");
+    assert.equal(personPlace(m, [{ team_id: "2", rank: 1, wins: 0, losses: 0, ties: 0 }]), "No games played yet");
+    assert.equal(personPlace(m, null), "");
   });
   it("pending messages come last", () => {
     const p = newPending("hello", "c-00000001", at(20));

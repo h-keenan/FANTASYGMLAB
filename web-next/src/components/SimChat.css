@@ -1,10 +1,28 @@
-/* League chat (components/SimChat.tsx). One calm opaque surface holds the messages so every word reads over the stadium background, dark or light. */
-.sim-chat { display: flex; flex-direction: column; height: calc(100dvh - var(--chat-chrome, 15rem) - var(--kb-inset, 0px)); min-height: 20rem; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-panel); overflow: hidden; }
+/* League chat (components/SimChat.tsx). It fills the phone like a messages app: header, messages, typing bar, nothing around them. From 768px it is a column beside the side menu. */
+.sim-chat-page { position: fixed; inset: var(--chat-top, 0px) 0 var(--kb-inset, 0px); z-index: 1; display: flex; flex-direction: column; } /* no background of its own: the site's moving stadium lights show behind the messages */
+.sim-chat-top { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-xs); min-height: 52px; padding: env(safe-area-inset-top, 0px) var(--space-sm) 0; border-bottom: var(--border-width-default) solid var(--color-border); background: color-mix(in srgb, var(--color-bg) 80%, transparent); }
+.sim-chat-back { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: var(--touch-target-min); min-height: var(--touch-target-min); color: var(--color-accent); }
+.sim-chat-title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-sm); margin: 0; font-size: var(--text-body); font-weight: 800; line-height: 1.2; }
+.sim-chat-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-lg); }
+.sim-chat-notice { flex: 0 0 auto; padding: var(--space-sm) var(--space-md) 0; }
+.sim-chat { position: relative; flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; }
+@media (min-width: 768px) {
+  .sim-chat-page { position: relative; inset: auto; width: 100%; max-width: var(--prose-max); margin-inline: auto; height: calc(100dvh - var(--chat-chrome, 4.5rem)); min-height: 20rem; border-inline: var(--border-width-default) solid var(--color-border); }
+}
 .sim-chat-scroll { position: relative; flex: 1 1 0%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-md); display: flex; flex-direction: column; gap: var(--space-2xs); scroll-padding-bottom: var(--space-md); }
-.sim-chat-day { align-self: center; margin: var(--space-md) 0 var(--space-xs); padding: var(--space-2xs) var(--space-md); font-size: var(--text-caption); font-weight: 700; color: var(--color-text-muted); }
+/* A short chat sits right above the typing bar, like a phone's messages app. */
+.sim-chat-scroll::before { content: ""; flex: 1 1 auto; }
+/* The crest sits beside the bubble, above the time line when there is one. */
+.sim-chat-row[data-stamp="true"] .sim-chat-side { padding-bottom: calc(var(--text-caption) * 1.5 + var(--space-2xs)); }
+.sim-chat-day { align-self: center; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-bg) 60%, transparent); margin: var(--space-md) 0 var(--space-xs); padding: var(--space-2xs) var(--space-md); font-size: var(--text-caption); font-weight: 700; color: var(--color-text-muted); }
 .sim-chat-row { position: relative; display: flex; align-items: flex-end; gap: var(--space-sm); }
 .sim-chat-row[data-mine="true"] { justify-content: flex-end; }
 .sim-chat-row[data-head="true"] { margin-top: var(--space-sm); }
+button.sim-chat-who, .sim-chat-face { background: none; border: 0; margin: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.sim-chat-face { position: relative; display: inline-flex; padding: 0; border-radius: var(--radius-pill); }
+/* The crest and the name are small to look at and full size to tap. */
+.sim-chat-face::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: var(--touch-target-min); height: var(--touch-target-min); transform: translate(-50%, -50%); }
+button.sim-chat-who { min-height: 2rem; padding-block: 0; }
 .sim-chat-side { flex: 0 0 auto; width: var(--space-2xl); display: flex; align-items: flex-end; justify-content: center; }
 .sim-chat-col { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; max-width: 78%; }
 .sim-chat-row[data-mine="true"] .sim-chat-col { align-items: flex-end; }
@@ -15,13 +33,16 @@
 .sim-chat-line { display: flex; align-items: flex-end; gap: var(--space-xs); min-width: 0; }
 .sim-chat-row[data-mine="true"] .sim-chat-line { flex-direction: row-reverse; }
 .sim-chat-bubble { margin: 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-lg); background: var(--color-surface-raised); color: var(--color-text-primary); font-size: var(--text-body); line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; border: var(--border-width-default) solid var(--color-border); }
+/* The last message of a run points at its writer. */
+.sim-chat-row[data-tail="true"] .sim-chat-bubble { border-end-start-radius: var(--radius-sm); }
+.sim-chat-row[data-mine="true"][data-tail="true"] .sim-chat-bubble { border-end-start-radius: var(--radius-lg); border-end-end-radius: var(--radius-sm); }
 /* Your own bubbles: the calm deep teal. Dark: the accent blended into the panel (white-ish text 5:1 or better); light: the theme's own deep teal. */
 .sim-chat-row[data-mine="true"] .sim-chat-bubble { background: color-mix(in srgb, var(--color-accent-strong) 45%, var(--color-surface-primary)); color: var(--color-text-primary); border-color: transparent; }
 :root[data-theme="light"] .sim-chat-row[data-mine="true"] .sim-chat-bubble { background: var(--color-accent-strong); color: var(--color-on-accent); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .sim-chat-row[data-mine="true"] .sim-chat-bubble { background: var(--color-accent-strong); color: var(--color-on-accent); } }
 .sim-chat-bubble[data-pending="failed"] { opacity: 1; border-style: dashed; border-color: var(--color-border-strong); background: var(--color-surface-secondary); color: var(--color-text-primary); }
 .sim-chat-bubble[data-pending="sending"] { opacity: var(--opacity-disabled); }
-.sim-chat-time { flex: 0 0 auto; font-size: var(--text-caption); color: var(--color-text-muted); }
+.sim-chat-time { padding-inline: var(--space-sm); font-size: var(--text-caption); color: var(--color-text-muted); }
 .sim-chat-state { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--text-caption); color: var(--color-text-secondary); padding-inline: var(--space-xs); }
 .sim-chat-bubblebox { position: relative; min-width: 0; }
 /* The small menu button takes no room: it sits over the edge of the bubble (and the time) and shows on hover and keyboard focus only. */
@@ -40,10 +61,10 @@
 .sim-chat-action[data-destructive="true"] { color: var(--color-danger); }
 @media (prefers-reduced-motion: reduce) { .sim-chat-menu { transition: none; } }
 .sim-chat-new { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + var(--sim-chat-composer, 4rem)); z-index: 2; }
-.sim-chat-compose { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-sm) var(--space-md) var(--space-md); border-top: var(--border-width-default) solid var(--color-border); background: var(--color-surface-primary); }
+.sim-chat-compose { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-sm) var(--space-md) max(var(--space-sm), calc(env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px))); border-top: var(--border-width-default) solid var(--color-border); background: color-mix(in srgb, var(--color-bg) 80%, transparent); }
 .sim-chat-compose-row { display: flex; align-items: flex-end; gap: var(--space-sm); }
-.sim-chat-input { flex: 1 1 auto; min-width: 0; resize: none; max-height: 7.5rem; line-height: 1.35; padding-block: var(--space-md); }
-.sim-chat-send { flex: 0 0 auto; width: var(--touch-target-min); min-width: var(--touch-target-min); padding: 0; }
+.sim-chat-input { flex: 1 1 auto; min-width: 0; resize: none; max-height: 7.5rem; line-height: 1.35; padding-block: 0.6875rem; padding-inline: var(--space-lg) !important; border-radius: var(--radius-lg) !important; }
+.sim-chat-send { flex: 0 0 auto; width: var(--touch-target-min); min-width: var(--touch-target-min); height: var(--touch-target-min); padding: 0; border-radius: var(--radius-pill) !important; }
 .sim-chat-count { font-size: var(--text-caption); color: var(--color-text-muted); text-align: right; }
 .sim-chat-count[data-over="true"] { color: var(--color-text-primary); font-weight: 700; }
 .sim-chat-reason { margin: 0; font-size: var(--text-caption); color: var(--color-text-secondary); }

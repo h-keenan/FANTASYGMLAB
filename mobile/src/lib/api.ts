@@ -2164,13 +2164,26 @@ export interface CommunityTradesResponse {
 export interface SharedCommunityTrade {
   id: string;
   display_name: string;
-  send: Array<{ asset_type: 'player' | 'pick'; name: string; position?: string; player_id?: string }>;
-  receive: Array<{ asset_type: 'player' | 'pick'; name: string; position?: string; player_id?: string }>;
+  send: SharedCommunityTradeAsset[];
+  receive: SharedCommunityTradeAsset[];
   grade: string;
   band: string;
   why: string;
   created_at: string | null;
   mine: boolean;
+  /** Emoji -> count (reactions_available only). Never who reacted. */
+  reactions: Record<string, number>;
+  /** Which of reaction_emoji the SIGNED-IN viewer has used on this trade. */
+  my_reactions: string[];
+}
+
+export interface SharedCommunityTradeAsset {
+  asset_type: 'player' | 'pick';
+  name: string;
+  position?: string;
+  player_id?: string;
+  /** Current NFL team abbreviation when known. */
+  team?: string;
 }
 
 /** modules/trade_posture.py: who the verdict thinks the user's team is. */
@@ -2210,6 +2223,9 @@ export interface SharedCommunityTradesResponse {
   ok: boolean;
   available: boolean;
   trades: SharedCommunityTrade[];
+  /** false until the reactions storage exists: show no reaction buttons then. */
+  reactions_available?: boolean;
+  reaction_emoji?: string[];
 }
 
 export interface TradeVerdict {
@@ -5708,6 +5724,8 @@ export const api = {
     authorizedPost<{ ok: boolean; reason: string }>(`/v1/community/trades/${encodeURIComponent(outcomeId)}/react`, { emoji, action }),
   getSharedCommunityTrades: (limit = 30) =>
     authorizedFetch<SharedCommunityTradesResponse>(`/v1/community/shared-trades?limit=${limit}`).then(normalizeSharedCommunityTrades),
+  reactToSharedCommunityTrade: (tradeId: string, emoji: string, action: 'add' | 'remove') =>
+    authorizedPost<{ ok: boolean; reason: string }>(`/v1/community/shared-trades/${encodeURIComponent(tradeId)}/react`, { emoji, action }),
   shareCommunityTrade: (body: {
     send: unknown[];
     receive: unknown[];

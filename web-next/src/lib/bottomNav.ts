@@ -112,7 +112,12 @@ export function simCompactSeason(dynasty: { season_no: number; seasons: number; 
 /** Paths whose page renders its own phone chrome (compact header plus bottom bar), so the global header and the GM orb button step aside below 768px. */
 export function pathOwnsPhoneChrome(pathname: string | null | undefined): boolean {
   const p = pathname || "";
-  return p === "/gm-game" || p.startsWith("/gm-game/");
+  return p === "/gm-game" || p.startsWith("/gm-game/") || pathIsLeagueChat(p);
+}
+
+/** A league's chat page: it fills the phone like a messages app, with its own header and the typing bar at the very bottom. */
+export function pathIsLeagueChat(pathname: string | null | undefined): boolean {
+  return /^\/sim-leagues\/[^/]+\/chat\/?$/.test(pathname || "");
 }
 
 /**
@@ -121,7 +126,7 @@ export function pathOwnsPhoneChrome(pathname: string | null | undefined): boolea
  * so they keep the global footer. `gameStackShown` comes from lib/simGameChrome.
  */
 export function pathOwnsBottomStack(pathname: string | null | undefined, gameStackShown: boolean): boolean {
-  return pathOwnsPhoneChrome(pathname) && gameStackShown;
+  return pathIsLeagueChat(pathname) || (pathOwnsPhoneChrome(pathname) && gameStackShown);
 }
 
 /** Accessible name of the game orb: the page you are on, plus pending trade offers. */
