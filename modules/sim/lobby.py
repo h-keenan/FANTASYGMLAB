@@ -75,8 +75,9 @@ class InMemoryLobbyBackend:
         self.fail = fail
         self._lock = threading.RLock()
 
-    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id")}
-    _UNIQUE = {LOBBIES: ("code",)}
+    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id"), "sim_age_checks": ("user_id",), "sim_blocks": ("blocker_id", "blocked_id"),
+             "sim_lobby_removed": ("lobby_id", "user_id")}
+    _UNIQUE = {LOBBIES: ("code",), MEMBERS: ("seat_key",)}  # a seat is held once; rows with no seat (every lobby but a real league's) never clash
     _DEFAULTS = {LOBBIES: {"settings_rev": 0}}  # a column default, so a row written before the column existed still answers it
 
     def _hits(self, table, filters):
@@ -104,7 +105,7 @@ class InMemoryLobbyBackend:
                     r["id"] == row.get("lobby_id") and r.get("started_at") and r.get("engine") == "shared" for r in self.tables.get(LOBBIES, [])):
                 return False, "lobby_started"
             for keys in (self._KEYS.get(table, ()), self._UNIQUE.get(table, ())):
-                if keys and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
+                if keys and all(row.get(k) is not None for k in keys) and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
                     return False, CONFLICT
             rows.append(copy.deepcopy(dict(row)))
             return True, ""
@@ -136,13 +137,13 @@ def season_days(week_hours: int) -> int:
     return round(SEASON_WEEKS * week_hours / 24)
 
 
-def new_code() -> str:
-    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+def new_code(length: int = CODE_LENGTH) -> str:
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
 
 
-def normalize_code(raw: Any) -> str:
+def normalize_code(raw: Any, length: int = CODE_LENGTH) -> str:
     code = "".join(ch for ch in str(raw or "").upper() if ch.isalnum())
-    if len(code) != CODE_LENGTH or any(ch not in CODE_ALPHABET for ch in code):
+    if len(code) != length or any(ch not in CODE_ALPHABET for ch in code):
         return ""
     return code
 

@@ -1721,7 +1721,7 @@ def add_lobby_routes(
                 ids += [str(m["league_id"]) for m in leagues().memberships(uid) if str(m["league_id"]) not in ids]
             except SimStoreError:
                 pass
-        rows = s.by_ids(ids)
+        rows = [r for r in s.by_ids(ids) if r.get("real_season") is None]  # a real NFL league is listed by its own routes (real_league_api.py), under its own code
         mem = s.members([str(r["id"]) for r in rows])
         views = [view_of(r, mem[str(r["id"])], uid) for r in rows]
         return lobby.reply(lobbies=[v for v in views if not v.get("left")])  # a started shared league you left is no longer yours

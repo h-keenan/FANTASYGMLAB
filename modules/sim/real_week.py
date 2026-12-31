@@ -67,6 +67,12 @@ def real_scoring(settings: GameSettings) -> dict[str, Any]:
     return out
 
 
+def unsupported_scoring(settings: GameSettings) -> list[str]:
+    """The scoring keys of this league that the scoring engine does not score (empty for every preset), so a league is never made with a rule that is silently ignored."""
+
+    return list(score_stats({}, real_scoring(settings)).unsupported_settings)
+
+
 def real_league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], pool_loader: core.PoolLoader) -> GameSnapshot:
     """The frozen players, schedule and teams of a real league. The pool is real players keyed by their gsis id; every simulated model
     (defense strength, injuries, depth charts, usage caps) is off, so nothing hidden can reach an AI GM."""
@@ -274,5 +280,5 @@ def _next_due(source: Any, season: int, state: GameState, now: datetime) -> date
     return cal.settle_at
 
 
-__all__ = ["ENV_FLAG", "real_enabled", "real_scoring", "real_league_snapshot", "week_outcomes", "settle_real_week", "open_real_week",
+__all__ = ["ENV_FLAG", "real_enabled", "real_scoring", "unsupported_scoring", "real_league_snapshot", "week_outcomes", "settle_real_week", "open_real_week",
            "run_real_tick", "RealWeekNotReady", "PLAYED", "BYE", "NO_LINE", "CANCELLED"]
