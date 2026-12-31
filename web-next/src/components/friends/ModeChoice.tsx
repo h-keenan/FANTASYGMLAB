@@ -13,6 +13,7 @@ import {
   MODE_JOIN,
   MODE_LEAGUE,
   MODE_PRACTICE,
+  FRIEND_CREATE_WEB_PATH,
   friendCodeReady,
   friendNormalizeCode,
 } from "@/lib/friendLeagues";
@@ -21,8 +22,9 @@ import { useRouter } from "@/lib/useAppRouter";
 import { PracticeNote } from "./FriendParts";
 
 /**
- * Step 3 of the beginner path ("How do you want to play?"), shown in place of the practice card only when the server says friends
- * leagues are on. Three ways in, the practice note, and a small "I already have a league" link that goes on to the connect card.
+ * Step 3 of the beginner path ("How do you want to play?"), shown in place of the practice card only when the Fantasy Sim lobbies are
+ * available (useFriendLeaguesOn). Start opens the real create page (a signed-out person is asked to sign in there and comes back to it), Join
+ * goes to the real invite page /join/CODE, and a small "I already have a league" link goes on to the connect card.
  * Mobile twin: the same block inside mobile/src/screens/OnboardingScreen.tsx (mobile/src/components/friends/ModeChoice.tsx).
  */
 export function ModeChoice({ onLeave, onPractice, onHaveLeague }: { onLeave: () => void; onPractice: () => void; onHaveLeague: () => void }) {
@@ -41,7 +43,7 @@ export function ModeChoice({ onLeave, onPractice, onHaveLeague }: { onLeave: () 
               <span className="ob-row-body">{MODE_LEAGUE.body}</span>
             </span>
           </div>
-          <ButtonLink href="/friends/new" variant="primary" fullWidth onClick={onLeave} data-testid="onboarding-mode-league">
+          <ButtonLink href={FRIEND_CREATE_WEB_PATH} variant="primary" fullWidth onClick={onLeave} data-testid="onboarding-mode-league">
             {MODE_LEAGUE.cta}
           </ButtonLink>
         </div>
