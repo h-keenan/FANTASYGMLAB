@@ -6,6 +6,7 @@
 import type { FriendLobbyExtras, FriendOptions, FriendValue } from "./simFriendLeague.ts";
 import type { DraftChoiceBody } from "./simLeagueDraft.ts";
 import { SHARE_SITE_URL } from "./shareLinks.ts";
+import { REAL_CODE_LENGTH, isRealCode } from "./simReal.ts";
 
 export type SimLobbyVisibility = "invite" | "public";
 
@@ -127,9 +128,9 @@ export const LOBBY_WHO: { key: SimLobbyVisibility; label: string }[] = [
   { key: "public", label: "Public lobby" },
 ];
 
-export function lobbyWhoNote(visibility: SimLobbyVisibility): string {
+export function lobbyWhoNote(visibility: SimLobbyVisibility, realKind = false): string {
   return visibility === "invite"
-    ? `Friends join with a link or a ${LOBBY_CODE_LENGTH} letter code.`
+    ? realKind ? "Friends join with the link or the code." : `Friends join with a link or a ${LOBBY_CODE_LENGTH} letter code.`
     : "Anyone can find this league in the public list and take a seat.";
 }
 
@@ -172,13 +173,15 @@ export function lobbyShareMessage(lobby: Pick<SimLobby, "name" | "code">): strin
   return `Join my Fantasy Sim league ${lobby.name} on FantasyDesk. Code ${lobby.code}: ${lobbyJoinLink(lobby.code)}`;
 }
 
-/** Cleans a typed or pasted code: upper case, letters and digits only, at most six. */
+/** Cleans a typed or pasted code: upper case, letters and digits only, at most six (a real league's code starts with 0 and is longer). */
 export function lobbyNormalizeCode(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, LOBBY_CODE_LENGTH);
+  const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return clean.slice(0, isRealCode(clean) ? REAL_CODE_LENGTH : LOBBY_CODE_LENGTH);
 }
 
 export function lobbyCodeReady(raw: string): boolean {
-  return lobbyNormalizeCode(raw).length === LOBBY_CODE_LENGTH;
+  const clean = lobbyNormalizeCode(raw);
+  return clean.length === (isRealCode(clean) ? REAL_CODE_LENGTH : LOBBY_CODE_LENGTH);
 }
 
 /** Why Create league is unavailable right now, or null. */

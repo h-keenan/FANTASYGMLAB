@@ -70,6 +70,8 @@ def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
     if row.get("variant") != "private":
         return {}
     hours = int(row["cadence_hours"])
+    if row.get("real_season") is not None:  # a league on the NFL's own weeks: no week length to name
+        return {"kind": "friends", "real": True, "week_label": "", "paused": bool(row.get("paused_at"))}
     return {"kind": "friends", "week_label": {24: "Fast", 48: "Standard", 72: "Slow"}.get(hours, ""), "paused": bool(row.get("paused_at"))}
 
 

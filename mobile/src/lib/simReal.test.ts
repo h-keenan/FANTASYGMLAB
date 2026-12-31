@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { isRealCode, realEnvelope, realLobby, realLockLine, realPointsLine, realWeekLines, type RealBlock, type RealLobbyRaw } from './simReal.ts';
 
 const block = { season: 2027, layout: { rules: [] }, status: 'filling', first_kickoff_at: null, can_start_until: null, min_age: 13 } as unknown as RealBlock;
-const raw = { code: '0ABCDE', name: 'Sunday', teams: 8, seats_filled: 1, seats_open: 7, real: block } as unknown as RealLobbyRaw;
+const raw = { code: '0K7QX2MPQRS', name: 'Sunday', teams: 8, seats_filled: 1, seats_open: 7, real: block } as unknown as RealLobbyRaw;
 
 describe('real league shapes', () => {
   it('maps a preview onto the lobby the screens read', () => {
@@ -13,8 +13,8 @@ describe('real league shapes', () => {
     assert.equal(lobby.week_hours, 0);
     assert.equal(lobby.week_label, 'NFL weeks');
     assert.equal(lobby.ai_seats, 7);
-    assert.equal(realEnvelope({ ok: true, reason: '', real_league: raw }).lobby?.code, '0ABCDE');
-    assert.equal(isRealCode('0ABCDE'), true);
+    assert.equal(realEnvelope({ ok: true, reason: '', real_league: raw }).lobby?.code, '0K7QX2MPQRS');
+    assert.equal(isRealCode('0K7QX2MPQRS'), true);
     assert.equal(isRealCode('K7QX2M'), false);
   });
   it('words a locked player, a bye and provisional points', () => {

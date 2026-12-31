@@ -3262,6 +3262,8 @@ export interface SimTrendRow {
   /** Last week's points minus the player's preseason projection. */
   delta: number;
   avg: number;
+  /** A real league measures the swing from the player's own season average (it has no projection). */
+  basis?: "season_average";
 }
 
 export interface SimHomeStandings {

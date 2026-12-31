@@ -10,7 +10,7 @@ export const REAL_KIND_TITLE = "Kind of league";
 export const REAL_KIND_SIM = "Sim season";
 export const REAL_KIND_REAL = "Real NFL season";
 export const REAL_KIND_SIM_NOTE = "Simulated weeks you play on your own pace.";
-export const REAL_KIND_REAL_NOTE = "Real NFL players and real scores, one week at a time, starting with the 2027 season.";
+export const REAL_KIND_REAL_NOTE = "Real NFL players and real scores, one week at a time.";
 export const REAL_CHIP = "NFL weeks";
 export const REAL_NEW_TITLE = "New real NFL league";
 export const REAL_NO_LIVE = "There is no live play-by-play. Points appear after games finish, usually a few hours later or the next morning, and stay provisional until the week settles on Wednesday.";
@@ -114,9 +114,13 @@ export function isRealLobby(lobby: unknown): lobby is RealLobby {
   return Boolean(lobby && typeof lobby === "object" && (lobby as { real_kind?: unknown }).real_kind === true);
 }
 
-/** Real codes start with 0, which no sim lobby code does (server: real_league.py), so a code alone says which kind it is. */
+/** The shared code of a real league: a 0, then 10 letters and digits (server: real_league.py CODE_PREFIX, CODE_LENGTH). */
+export const REAL_CODE_PREFIX = "0";
+export const REAL_CODE_LENGTH = 11;
+
+/** Real codes start with 0, which no sim lobby code does, so a code alone says which kind it is. */
 export function isRealCode(code: string): boolean {
-  return code.startsWith("0");
+  return code.startsWith(REAL_CODE_PREFIX);
 }
 
 /** The lobby page is the sim lobby page: the code decides which kind it is. */
@@ -153,7 +157,7 @@ export function realCreateCard(options: Pick<RealOptions, "can_create" | "upsell
 }
 
 export function realJoinLink(site: string, code: string): string {
-  return `${site}/sim-lobby/${code}`;
+  return `${site}/join/${code}`;
 }
 
 export function realShareMessage(lobby: { name: string; code: string }, site: string): string {
@@ -195,6 +199,22 @@ export function realLockLine(p: RealPlayerWeek | null | undefined): string | nul
   return p.kickoff_at ? `Locks at kickoff, ${realKickoffText(p.kickoff_at)}` : "Kickoff time not set yet";
 }
 
+/**
+ * The ONE second line of a lineup or list row in a real league: when he plays and whether he is locked, or his points once his game is played.
+ * "Sun 12:00 PM · Locked", "Sun 12:00 PM", "Bye", "4.3 pts, not final yet", "4.3 pts". Null when the row has no real week (a draft row).
+ */
+export function realRowLine(p: RealPlayerWeek | null | undefined): string | null {
+  if (!p || (p.locked === undefined && p.bye === undefined)) return null;
+  if (p.bye) return "Bye";
+  if (p.points_state === "provisional" || p.points_state === "final") {
+    const pts = typeof p.points === "number" ? `${p.points.toFixed(1)} pts` : "Played";
+    return p.points_state === "provisional" ? `${pts}, not final yet` : pts;
+  }
+  const when = realKickoffText(p.kickoff_at);
+  if (p.locked) return when ? `${when} · Locked` : "Locked";
+  return when || "Kickoff not set";
+}
+
 export function realPointsLine(p: RealPlayerWeek | null | undefined): string | null {
   if (!p || p.points_state === undefined) return null;
   if (p.points_state === "not_played") return "Not played yet";
@@ -205,6 +225,11 @@ export function realPointsLine(p: RealPlayerWeek | null | undefined): string | n
 /** The week's state the server sends on every real answer (`real_week`). */
 export interface RealWeekState {
   week: number;
+  /** The NFL season the league plays (named from the server, never a fixed year in a screen). */
+  season?: number;
+  /** One short line about right now. */
+  short?: string;
+  first_kickoff_at?: string | null;
   phase: "before_kickoff" | "games" | "waiting_for_settle" | "settling" | "schedule_pending";
   text: string;
   points_note: string;
@@ -217,10 +242,36 @@ export interface RealWeekState {
   free_pickups?: boolean;
 }
 
-/** The lines the week banner shows, in order; empty when the answer has no real week (a simulated league). */
+/** The time words of a real league are written here from the server's moments, in the viewer's own time zone (never the server's Eastern text). */
+function whenText(iso: string | null | undefined): string {
+  return realKickoffText(iso);
+}
+
+/** One short line about right now: "Week 6 games are on. Points show after each game." */
+export function realWeekShort(state: RealWeekState | null | undefined): string {
+  if (!state) return "";
+  if (state.phase === "before_kickoff" && state.first_kickoff_at && whenText(state.first_kickoff_at)) return `Week ${state.week} starts ${whenText(state.first_kickoff_at)}. Players lock at their own kickoff.`;
+  return state.short || state.text;
+}
+
+/** The longer sentence of the same moment, with the times in the viewer's zone. */
+function realWeekText(state: RealWeekState): string {
+  if (state.phase === "before_kickoff" && state.first_kickoff_at && whenText(state.first_kickoff_at)) return `Week ${state.week} starts ${whenText(state.first_kickoff_at)}. Each player locks when his own game kicks off.`;
+  if (state.phase === "waiting_for_settle" && state.settles_at && whenText(state.settles_at)) return `All of week ${state.week}'s games are over. Points are provisional until it settles ${whenText(state.settles_at)}.`;
+  return state.text;
+}
+
+/** When the weekly claims run, in the viewer's zone ("Claims run Wed 6:00 AM, right after week 6 settles."). */
+export function realClaimsText(state: RealWeekState | null | undefined): string {
+  if (!state) return "";
+  if (state.claims_run_at && whenText(state.claims_run_at)) return `Claims run ${whenText(state.claims_run_at)}, right after week ${state.week} settles. Players nobody owns can be added until their own game kicks off. A player who was just dropped, or whose game has started, stays on waivers until the next run.`;
+  return state.claims_run_text ?? "";
+}
+
+/** The lines "How it works" shows, in order; empty when the answer has no real week (a simulated league). */
 export function realWeekLines(state: RealWeekState | null | undefined): string[] {
   if (!state) return [];
-  return [state.text, ...(state.waiting ?? []), state.points_note, ...(state.claims_run_text ? [state.claims_run_text] : [])].filter(Boolean);
+  return [realWeekText(state), ...(state.waiting ?? []), state.points_note, realClaimsText(state)].filter(Boolean);
 }
 
 /** The two tiles under a real player's name: this week (kickoff, lock, bye, out) and the season so far. No projection, range or ADP exists. */
