@@ -7238,8 +7238,12 @@ def search_league_players(
         # Filter AFTER ranking/rating so ranks and OVR stay league-global, the
         # same numbers /rankings shows for this player.
         # A failed roster read is a retryable error, not "nobody is rostered" (which would list rostered players as free agents).
+        rosters = sleeper.get_rosters_checked(league_id) or []
+        if not rosters and external_leagues.is_external_league_key(league_id):
+            # An imported league whose rosters did not read is a failed read, never "every player is a free agent".
+            raise _league_missing_error(league_id)
         rostered = {
-            str(pid) for r in (sleeper.get_rosters_checked(league_id) or []) for pid in (r.get("players") or []) if pid is not None
+            str(pid) for r in rosters for pid in (r.get("players") or []) if pid is not None
         }
         ranked = ranked[~ranked["player_id"].astype(str).isin(rostered)]
     if wanted_ids:
@@ -14947,7 +14951,8 @@ def get_league_dashboard(
             "ok": True,
             "items": [],
             "quiet": True,
-            "quiet_reason": reason_value,
+            # Prose only: the code lives in `reason` and the clients word it. A code here was drawn as a sentence.
+            "quiet_reason": "",
             "team_snapshot": None,
             "reason": reason_value,
             "entitlement": {

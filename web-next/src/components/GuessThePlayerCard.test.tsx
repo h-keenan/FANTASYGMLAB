@@ -223,3 +223,15 @@ describe("GuessThePlayerCard", () => {
     expect(api.answerGuessThePlayer).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("GuessThePlayerCard league leaderboard link", () => {
+  it("is not offered for an imported league, whose leaderboard page does not exist", async () => {
+    vi.mocked(api.getGuessThePlayer).mockResolvedValue(promptResponse());
+    const { unmount } = render(<GuessThePlayerCard leagueId="espn:42654852:2026" leagueName="FFLR" />);
+    await screen.findByText(/Bench Runner/);
+    expect(screen.queryByText(/League Leaderboard/)).toBeNull();
+    unmount();
+    render(<GuessThePlayerCard leagueId="1180112345678901234" leagueName="Dynasty" />);
+    await screen.findByText(/League Leaderboard/);
+  });
+});

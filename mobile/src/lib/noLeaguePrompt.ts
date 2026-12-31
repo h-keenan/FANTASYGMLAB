@@ -13,16 +13,19 @@ export const NO_LEAGUE_COPY = {
   message: (what: string) => `${what} is built from your own league, and you haven't connected one yet. Add one now; it takes about a minute.`,
   add: 'Add a league',
   later: 'Not now',
+  /** Every league on the account is from another site and this page cannot be built from one: say so, never "you have no league". */
+  titleOtherSitesOnly: 'Needs a Sleeper league',
+  messageOtherSitesOnly: (what: string) => `${what} is not available for the leagues you have connected from other sites yet. Add a Sleeper league to use it.`,
 } as const;
 
-export function useNoLeaguePrompt(): (what: string) => void {
+export function useNoLeaguePrompt(): (what: string, otherSitesOnly?: boolean) => void {
   const dialog = useDialog();
   const navigation = useNavigation<{ navigate: (name: 'Home', params: { openAddLeague: true }) => void }>();
   return useCallback(
-    (what: string) =>
+    (what: string, otherSitesOnly = false) =>
       dialog.confirm({
-        title: NO_LEAGUE_COPY.title,
-        message: NO_LEAGUE_COPY.message(what),
+        title: otherSitesOnly ? NO_LEAGUE_COPY.titleOtherSitesOnly : NO_LEAGUE_COPY.title,
+        message: otherSitesOnly ? NO_LEAGUE_COPY.messageOtherSitesOnly(what) : NO_LEAGUE_COPY.message(what),
         actions: [
           { text: NO_LEAGUE_COPY.add, onPress: () => navigation.navigate('Home', { openAddLeague: true }) },
           { text: NO_LEAGUE_COPY.later, style: 'cancel' },

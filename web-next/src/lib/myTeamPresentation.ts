@@ -257,11 +257,11 @@ export function formatScore(value: number): string {
  * "link your account" vs. "empty roster" vs. "no player data") is shared
  * with Trade Hub's and Waivers' own reason messages — see
  * lib/notReadyMessages.ts. */
-export function myTeamReasonMessage(reason: string): string | null {
+export function myTeamReasonMessage(reason: string, platform: string = ""): string | null {
   return notReadyReasonMessage(reason, {
     linkAccount: "Link your Sleeper account and join this league from Home to see your lineup.",
     emptyRoster: "Your roster in this league looks empty.",
-  });
+  }, platform);
 }
 
 /** Starting slots the server left open this week because nobody eligible
