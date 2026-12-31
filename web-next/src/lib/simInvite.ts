@@ -69,7 +69,7 @@ export const INVITE_COPY = {
   accountLine: "We bring you straight back to this league and save your seat.",
   accountBack: "Back",
   whatTitle: "What is FantasyDesk?",
-  whatLine: "Your fantasy football helper. It works with your Sleeper and ESPN leagues. Yahoo leagues are not supported.",
+  whatLine: "Your fantasy football helper. It works with your Sleeper and ESPN leagues.",
   joinFailed: "We could not save your seat yet. Your invite is still here.",
 } as const;
 
