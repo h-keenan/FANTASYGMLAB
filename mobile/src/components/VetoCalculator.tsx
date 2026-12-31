@@ -510,6 +510,8 @@ export default function VetoCalculator({ leagueId, lens }: { leagueId: string; l
     <View style={styles.section}>
       <SectionHeading
         title="Trade veto calculator"
+        icon="calculator-outline"
+        topic="commissioner"
         caption="Enter a proposed trade and see how lopsided it reads for each team's whole roster, at that team's own direction. A decision aid: the league's rules decide."
       />
       {body}

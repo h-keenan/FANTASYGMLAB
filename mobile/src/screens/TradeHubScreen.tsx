@@ -396,6 +396,8 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
 
   const sectionTitleNode = (
           <SectionTitle
+            icon="hub"
+            topic="trades"
     right={
       <InfoMark
         label={isForYou ? 'your trade ideas' : 'all trades'}

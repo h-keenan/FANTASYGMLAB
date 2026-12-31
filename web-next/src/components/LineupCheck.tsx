@@ -156,7 +156,7 @@ export function LineupCheck({ leagueId, leagueName, lens }: { leagueId: string; 
   if (!state.data || state.data.is_premium === false) return null;
   return (
     <section className="glass-surface flex flex-col gap-3 p-4" aria-label="Lineup check" data-testid="lineup-check">
-      <SectionHeading>Lineup check</SectionHeading>
+      <SectionHeading icon="core" topic="commissioner">Lineup check</SectionHeading>
       <LineupCheckView data={state.data} leagueId={leagueId} leagueName={leagueName} />
     </section>
   );

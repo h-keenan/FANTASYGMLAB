@@ -726,7 +726,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
 
             {roster.length > 0 ? (
               <View style={styles.coreSection} testID="gm-plan-core">
-                <SectionTitle right={<AppText style={styles.coreCount}>{coreCountLabel(protectedRows.length, roster.length)}</AppText>}>
+                <SectionTitle icon="core" topic="plan" right={<AppText style={styles.coreCount}>{coreCountLabel(protectedRows.length, roster.length)}</AppText>}>
                   {GM_PLAN_VIEW_COPY.protectedCore}
                 </SectionTitle>
                 {protectedRows.length > 0 ? (

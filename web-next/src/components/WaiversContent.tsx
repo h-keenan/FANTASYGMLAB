@@ -504,7 +504,7 @@ function TileRow({ title, players, highlightPlayerId, help }: { title: string; p
   if (players.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <SectionHeading help={help}>{title}</SectionHeading>
+      <SectionHeading icon="addDrop" topic="waivers" help={help}>{title}</SectionHeading>
       <div className="desk-wrap flex gap-3 overflow-x-auto pb-1">
         {players.map((player) => (
           <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
@@ -713,7 +713,7 @@ export function WaiversContent({
   const snapshotSection =
     bestAvailable.length > 0 ? (
       <section className="flex flex-col gap-2" aria-labelledby="snapshot-heading">
-        <SectionTitle id="snapshot-heading">{WAIVER_COPY.positionSnapshot}</SectionTitle>
+        <SectionTitle id="snapshot-heading" icon="stats" topic="waivers">{WAIVER_COPY.positionSnapshot}</SectionTitle>
         <div className="desk-wrap flex gap-3 overflow-x-auto pb-1">
           {bestAvailable.map(({ position: pos, player, count }) => (
             <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} />
@@ -752,7 +752,7 @@ export function WaiversContent({
           testId="waivers-header-module"
           title={WAIVER_COPY.headerModuleTitle}
           icon="addDrop"
-          tone="accent"
+          topic="waivers"
           value={waiversHeaderValue(teamNeedStat(data))?.text}
           valueTone={waiversHeaderValue(teamNeedStat(data))?.tone}
           parts={waiversHeaderParts({ available: data.available_count ?? data.players.length, faabLabel: faabItem.label, faab: faabItem.value, need: teamNeedStat(data), room: rosterRoomChip(data.roster_state) })}
@@ -889,7 +889,7 @@ export function WaiversContent({
           {secondaryPriority.length > 0 ? (
             <section className="flex flex-col gap-3" aria-labelledby="more-adds-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <SectionTitle id="more-adds-heading" right={topCountLabel(visibleSecondary.length) ? <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</span> : undefined}>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
+                <SectionTitle id="more-adds-heading" icon="moves" topic="waivers" right={topCountLabel(visibleSecondary.length) ? <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</span> : undefined}>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
               </div>
               {visibleSecondary.length === 0 ? (
                 <EmptyState title="None in this group." />
@@ -941,6 +941,8 @@ export function WaiversContent({
         {data.waiver_board && filteredFreeAgents.length > shownRows ? <ShowMoreFreeAgents onShowMore={showMoreRows} shown={shownRows} total={filteredFreeAgents.length} /> : null}
         {data.waiver_board ? null : <section className="flex flex-col gap-3" aria-labelledby="all-free-agents-heading">
           <SectionHeading
+            icon="players"
+            topic="waivers"
             help={
               <InfoMark
                 label="all free agents"
@@ -972,7 +974,7 @@ export function WaiversContent({
 
       {tab === "watchlist" ? (
         <section className="flex flex-col gap-3" aria-labelledby="watchlist-heading">
-          <SectionTitle id="watchlist-heading">{WAIVER_COPY.watchlist}</SectionTitle>
+          <SectionTitle id="watchlist-heading" icon="watchlist" topic="waivers">{WAIVER_COPY.watchlist}</SectionTitle>
           {watchlistLoad.state.status === "error" || !leagueId ? (
             <RefreshFailedStrip text="Couldn't load your Watchlist." onRetry={watchlistLoad.retry} testId="watchlist-load-failed" />
           ) : targetIds === null ? (

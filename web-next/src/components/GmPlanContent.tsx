@@ -921,7 +921,7 @@ export function GmPlanContent({
 
           {myTeam && leagueId && !noRoster ? (
             <section className="flex flex-col gap-2" aria-label={GM_PLAN_VIEW_COPY.protectedCore} data-testid="gm-plan-core">
-              <SectionTitle right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{coreCountLabel(protectedRows.length, protectRows.length)}</span>}>
+              <SectionTitle icon="core" topic="plan" right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{coreCountLabel(protectedRows.length, protectRows.length)}</span>}>
                 {GM_PLAN_VIEW_COPY.protectedCore}
               </SectionTitle>
               {protectedRows.length > 0 ? (
@@ -983,6 +983,8 @@ export function GmPlanContent({
       {tab === "core" ? (
         <section className="desk-prose mx-auto flex w-full flex-col gap-2">
           <SectionHeading
+            icon="core"
+            topic="plan"
             help={
               <InfoMark
                 label="Protected Core"
@@ -1031,7 +1033,7 @@ export function GmPlanContent({
 
       {tab === "watching" ? (
         <section className="desk-prose mx-auto flex w-full flex-col gap-2">
-          <SectionHeading note="Considering or monitoring; not trade-protected.">{TERMS.watchlist}</SectionHeading>
+          <SectionHeading icon="watchlist" topic="plan" note="Considering or monitoring; not trade-protected.">{TERMS.watchlist}</SectionHeading>
           {targetsNote}
           {/* A watchlist that was never read is said by the strip on top; it is not an empty one. */}
           {!leagueId || !seenChoices.targets ? null : !rankings && trackedRows.length > 0 ? (

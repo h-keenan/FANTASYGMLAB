@@ -262,7 +262,7 @@ function CalendarCard({ calendar }: { calendar: IntegrityCalendar | null | undef
       : null;
   return (
     <section className="flex flex-col gap-2" aria-label="League calendar" data-testid="integrity-calendar">
-      <SectionHeading>League calendar</SectionHeading>
+      <SectionHeading icon="schedule" topic="commissioner">League calendar</SectionHeading>
       <div className="grid grid-cols-3 gap-2">
         {now ? (
           <SnapshotTile compact topic="commissioner" glyph="age" label="Now" value={now.value} note={now.note ?? undefined} />
@@ -358,7 +358,7 @@ export function CommissionerView({
 
       {flagged.length ? (
         <section className="flex flex-col gap-3">
-          <SectionHeading>Worth a look</SectionHeading>
+          <SectionHeading icon="insights" topic="commissioner">Worth a look</SectionHeading>
           <IntegrityRows testId="integrity-flagged">
             {flagged.map((team) => (
               <IntegrityTeamRow key={team.roster_id} team={team} leagueId={leagueId} />
@@ -370,6 +370,8 @@ export function CommissionerView({
       {data.collusion.length ? (
         <section className="flex flex-col gap-3">
           <SectionHeading
+            icon="trades"
+            topic="commissioner"
             help={
               <InfoMark
                 label="repeated trades"
@@ -393,7 +395,7 @@ export function CommissionerView({
       <>
       {data.inactive.length ? (
         <section className="flex flex-col gap-3">
-          <SectionHeading>Possibly inactive</SectionHeading>
+          <SectionHeading icon="watching" topic="commissioner">Possibly inactive</SectionHeading>
           <IntegrityRows testId="integrity-inactive">
             {data.inactive.map((m) => (
               <InactiveRow key={m.roster_id} manager={m} teams={data.teams} leagueId={leagueId} />
@@ -404,7 +406,7 @@ export function CommissionerView({
 
       {rest.length ? (
         <section className="flex flex-col gap-3">
-          <SectionHeading>{flagged.length ? "Everyone else" : "Team lineups"}</SectionHeading>
+          <SectionHeading icon="roster" topic="commissioner">{flagged.length ? "Everyone else" : "Team lineups"}</SectionHeading>
           <div className="glass-surface p-4 flex items-center justify-between gap-3" data-testid="integrity-rest-summary">
             <IconRow icon="check" color="var(--color-success)" textClassName="text-sm font-bold">
               <span style={{ color: "var(--color-success)" }}>{restSummary(data.teams, flagged.length)}</span>

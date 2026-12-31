@@ -243,7 +243,7 @@ function PickList({ category, label, items, count, onOpen, styles, colors }: { c
   const buttonLabel = [expandText, moreCountLabel(total)].filter((part) => part && !open).join('  ') || (expandText ?? '');
   return (
     <View style={{ gap: spacing.sm }} testID={`board-card-${category}`}>
-      <SectionTitle right={<AppText style={styles.count}>{open && canExpand ? `all ${total}` : (top ?? String(count))}</AppText>}>{label}</SectionTitle>
+      <SectionTitle icon="addDrop" topic="waivers" right={<AppText style={styles.count}>{open && canExpand ? `all ${total}` : (top ?? String(count))}</AppText>}>{label}</SectionTitle>
       <AppText style={styles.muted}>{BOARD_CATEGORY_BLURB[category]}</AppText>
       {head.map((item) => <PickCard key={item.player_id} item={item} maxGain={maxGain} onOpen={onOpen} styles={styles} colors={colors} />)}
       {canExpand ? (
