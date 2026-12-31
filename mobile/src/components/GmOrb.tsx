@@ -39,8 +39,7 @@ import { useUnreadAlerts } from '../lib/useUnreadAlerts';
 import { api, type DashboardResponse, type RankedPlayer } from '../lib/api';
 import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
-import { accentColor } from '../lib/destinationAccent';
-import { ACCENT_BY_DESTINATION } from '../lib/destinationAccents.generated';
+import { pageTopicColor, topicColor } from '../lib/destinationAccent';
 import { queryKeys } from '../lib/queryKeys';
 import { TERMS } from '../lib/terms';
 import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
@@ -117,8 +116,8 @@ function destinationFor(colors: ThemeColors, page: NavCatalogPage): Destination 
     icon: ICON_BY_PAGE[page.key],
     tab: TAB_BY_PAGE[page.key],
     needsLeague: page.leagueScoped,
-    // The catalog key is the accent table's id where it has one (a renamed label such as Draft Center -> Draft keeps its accent).
-    color: accentColor(colors, ACCENT_BY_DESTINATION[page.key] ? page.key : page.label),
+    // One topic colour per page (lib/topicColors.ts), the same one the side menu and the page's own icons wear.
+    color: pageTopicColor(colors, page.key),
     subtitle: page.subtitle,
     pro: page.pro,
     pageKey: page.key,
@@ -140,12 +139,12 @@ const MANAGE_SUBSCRIPTION_ROUTE = '__manage_subscription__';
 function generalDestinations(colors: ThemeColors): Destination[] {
   return [
     // Moves across every league and Play (games), with the first-league guide for newcomers.
-    { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
-    { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: colors.accent, subtitle: 'Your players across leagues' },
-    { label: 'Play', route: 'Play', icon: 'football-outline', color: colors.accent, subtitle: 'Fantasy Sim and games' },
-    { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: colors.accent, subtitle: 'A short guide to your first league' },
+    { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: topicColor(colors, 'waivers'), subtitle: 'The best moves across every league' },
+    { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: topicColor(colors, 'team'), subtitle: 'Your players across leagues' },
+    { label: 'Play', route: 'Play', icon: 'football-outline', color: topicColor(colors, 'games'), subtitle: 'Fantasy Sim and games' },
+    { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: topicColor(colors, 'help'), subtitle: 'A short guide to your first league' },
     // The league switcher; Account (below) owns settings.
-    { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: colors.accent, subtitle: HOME_SUBTITLE },
+    { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: topicColor(colors, 'leagues'), subtitle: HOME_SUBTITLE },
     destinationFor(colors, navPage('gm-game')),
     destinationFor(colors, navPage('news')),
     destinationFor(colors, navPage('community')),
@@ -160,21 +159,21 @@ function accountDestinations(colors: ThemeColors, storeSubscriber = false, found
           label: 'Manage subscription',
           route: MANAGE_SUBSCRIPTION_ROUTE,
           icon: 'star-outline',
-          color: colors.premium,
+          color: topicColor(colors, 'pro'),
           subtitle: 'Change or cancel your plan',
         }
       : {
           label: 'Pro',
           route: 'Paywall',
           icon: 'star-outline',
-          color: colors.premium,
+          color: topicColor(colors, 'pro'),
           subtitle: 'Unlock the full FantasyDesk experience',
         },
     {
       label: 'Account',
       route: 'More',
       icon: 'person-circle-outline',
-      color: colors.textSecondary,
+      color: topicColor(colors, 'account'),
       subtitle: 'Settings, legal, and support',
     },
     ...(founder
