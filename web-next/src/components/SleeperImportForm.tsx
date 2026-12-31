@@ -6,6 +6,9 @@ import { useState, type ReactNode } from "react";
 import { api, type SaveLeagueResponse, type SleeperLeagueSummary } from "@/lib/api";
 import { LEAGUE_CAP_UPSELL, isSaveFailure, saveFailureMessage } from "@/lib/leagueSave";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
+import { LeagueReplacePanel } from "@/components/LeagueReplacePanel";
+import { useLeagueSlots } from "@/lib/useLeagueSlots";
+import { needsReplace, pickHint, pickLimit, replaceFailedMessage, togglePick } from "@/lib/leagueSlots";
 import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
@@ -44,7 +47,6 @@ import {
   planSaves,
   retryableFailures,
   summarizeSaves,
-  toggleLeague,
   type SaveOutcome,
 } from "@/lib/connectFlow";
 import { Icon } from "@/components/ui/Icon";
@@ -244,6 +246,10 @@ function SleeperUsernameImport({
   onStartSession?: () => void;
 }) {
   const { signInAsGuest, session } = useAuth();
+  // The plan's spots and what uses them (archived leagues included): said before anything is picked, never only after Connect.
+  const { slots, reload: reloadSlots } = useLeagueSlots();
+  const [swapping, setSwapping] = useState(false);
+  const [swapError, setSwapError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "saving" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
@@ -351,7 +357,8 @@ function SleeperUsernameImport({
       // docstring for why this step exists).
       await api.linkSleeperUsername(clean);
 
-      if (result.leagues.length === 1) {
+      // One league, but every spot is used and it is not saved yet: show the choice (open, replace, upgrade) instead of saving into a wall.
+      if (result.leagues.length === 1 && !needsReplace(slots, [result.leagues[0].league_id])) {
         const only = result.leagues[0];
         const saved = await api.saveLeague({ leagueId: only.league_id, sleeperUsername: clean, leagueName: only.name, makeDefault: true });
         if (finishSave(saved)) {
@@ -449,6 +456,39 @@ function SleeperUsernameImport({
     settleSaves(mergeOutcomes(partialSave.outcomes, await saveEach(list)));
   };
 
+  // The swap: ONE save call naming the league to give up. The server checks the new league first and removes the old one only after
+  // the new one saved; if that removal fails it puts everything back and says replace_failed.
+  const replaceWith = async (replaceLeagueId: string, replaceName: string) => {
+    const league = leagues.find((l) => l.league_id === selected[0]);
+    if (!league || swapping) return;
+    setSwapping(true);
+    setSwapError(null);
+    try {
+      const saved = await api.saveLeague({
+        leagueId: league.league_id,
+        sleeperUsername: username.trim(),
+        leagueName: league.name,
+        makeDefault: true,
+        replaceLeagueId,
+      });
+      if (isSaveFailure(saved)) {
+        setSwapError(saved?.reason === "replace_failed" ? replaceFailedMessage(replaceName) : saveFailureMessage(saved?.reason));
+        trackImportFailed("sleeper", saved?.reason || "unavailable");
+        setSwapping(false);
+        reloadSlots();
+        return;
+      }
+      trackImportCompleted("sleeper", league.league_id);
+      continueAfterSave(saved, league.league_id, league.name);
+    } catch (error) {
+      // No answer: the swap may or may not have happened. Re-read what is saved and say so plainly.
+      setSwapError("We could not confirm that. Your leagues may have changed, so check them before trying again.");
+      trackImportFailed("sleeper", "exception", error);
+      setSwapping(false);
+      reloadSlots();
+    }
+  };
+
   if (partialSave) {
     const failed = retryableFailures(partialSave.outcomes);
     return (
@@ -483,13 +523,32 @@ function SleeperUsernameImport({
     // (once per season). Grouped by season, newest first, under a visible
     // year header so the wrong year's league is never picked by mistake.
     const groups = groupLeaguesBySeason(leagues);
+    const limit = pickLimit(slots);
+    const hint = pickHint(slots);
+    const swapNeeded = needsReplace(slots, selected);
+    const pickedName = swapNeeded ? (leagues.find((l) => l.league_id === selected[0])?.name ?? null) : null;
     return (
       <div className="flex flex-col gap-3 motion-in" data-motion="in" data-testid="league-picker">
         <h2 style={{ font: "var(--font-card-title)" }}>
           Found {leagues.length} leagues for {username.trim()}
         </h2>
+        {slots.kind === "full" ? (
+          <LeagueReplacePanel
+            slots={slots}
+            newLeagueName={pickedName}
+            busy={swapping}
+            error={swapError}
+            onReplace={(id, name) => void replaceWith(id, name)}
+            onOpen={onLeagueChosen}
+          />
+        ) : null}
+        {hint ? (
+          <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
+            {hint}
+          </span>
+        ) : null}
         {groups.map((group) => (
-          <div key={group.season} className="flex flex-col gap-2">
+          <div key={group.season} className="flex flex-col gap-2" role={limit === 1 ? "radiogroup" : undefined} aria-label={limit === 1 ? `${group.season} season` : undefined}>
             <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>
               {group.season} season
             </span>
@@ -499,10 +558,10 @@ function SleeperUsernameImport({
                 <button
                   key={league.league_id}
                   type="button"
-                  role="checkbox"
+                  role={limit === 1 ? "radio" : "checkbox"}
                   aria-checked={on}
                   aria-label={`${league.name}, ${leagueMeta(league)}`}
-                  onClick={() => setSelected((current) => toggleLeague(current, league.league_id))}
+                  onClick={() => setSelected((current) => togglePick(current, league.league_id, limit))}
                   className="glass-surface flex items-center gap-3 px-3 py-2 text-left"
                   style={{
                     minHeight: "var(--touch-target-min)",
@@ -546,9 +605,11 @@ function SleeperUsernameImport({
             Check again
           </Button>
         ) : null}
-        <Button type="button" onClick={() => void connectSelected()} disabled={selected.length === 0} loading={status === "saving"} data-testid="connect-selected">
-          {connectCtaLabel(selected.length)}
-        </Button>
+        {swapNeeded || (slots.kind === "full" && selected.length === 0) ? null : (
+          <Button type="button" onClick={() => void connectSelected()} disabled={selected.length === 0} loading={status === "saving"} data-testid="connect-selected">
+            {connectCtaLabel(selected.length)}
+          </Button>
+        )}
         <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
           {CONNECT_TRUST_LINE}
         </p>

@@ -2724,6 +2724,9 @@ class SaveLeagueRequest(BaseModel):
     # picked as theirs in the import step. Sleeper leagues resolve this
     # from the username instead.
     roster_id: str = ""
+    # Swap in one call: the caller's own saved league to remove once THIS league is verified and saved (the plan's league spots
+    # are all used). Ignored when league_id is already saved (that is a plain update). Nothing is removed unless the save worked.
+    replace_league_id: str = ""
 
 
 class EspnLeaguePreviewRequest(BaseModel):
@@ -3317,7 +3320,7 @@ def save_league(
         access_token,
         saved_leagues.LEAGUES_TABLE,
         user_id=user_id,
-        extra_query="select=league_id",
+        extra_query="select=league_id,is_default",
     )
     if error:
         # Fail closed, same as add_gm_target: the write below targets the
@@ -3325,7 +3328,16 @@ def save_league(
         # "allow" would almost certainly fail anyway — and silently
         # un-capped.
         return {"ok": False, "reason": "not_available", "cap": cap}
-    if saved_leagues.is_at_cap(existing, league_id=league_id, cap=cap):
+    # A swap: the league to give up must be one of the caller's own saved rows (archived ones count, they hold a spot).
+    # Saving a league that is already on the account is a plain update, so a swap request on it is ignored.
+    replace_id = saved_leagues.normalize_league_id(payload.replace_league_id)
+    replaced_row: dict[str, Any] | None = None
+    if replace_id and replace_id != league_id and league_id not in saved_leagues.saved_league_ids(existing):
+        replaced_row = next((row for row in existing if saved_leagues.normalize_league_id(row.get("league_id")) == replace_id), None)
+        if replaced_row is None:
+            return {"ok": False, "reason": "replace_league_not_found", "cap": cap}
+    remaining_rows = [row for row in existing if replaced_row is None or row is not replaced_row]
+    if saved_leagues.is_at_cap(remaining_rows, league_id=league_id, cap=cap):
         return {"ok": False, "reason": "at_cap", "cap": cap}
 
     if is_espn:
@@ -3338,7 +3350,11 @@ def save_league(
         roster_id = sleeper.get_user_roster_id(league_id, username) if username else None
     league_name = str(payload.league_name or "").strip() or str(league.get("name") or "")
     # First league saved becomes the default so Home has something to open.
-    is_default = bool(payload.make_default) or not saved_leagues.saved_league_ids(existing)
+    is_default = (
+        bool(payload.make_default)
+        or not saved_leagues.saved_league_ids(remaining_rows)
+        or bool(replaced_row and replaced_row.get("is_default"))
+    )
 
     ok, _write_error = account_store.upsert_saved_league(
         config,
@@ -3355,6 +3371,24 @@ def save_league(
     )
     if not ok:
         return {"ok": False, "reason": "not_available", "cap": cap}
+    if replaced_row is not None:
+        # The new league is saved and verified; now give up the old one (default promotion, caches, claims and a typed-in
+        # team's stored roster are handled by the one removal path). If that fails the swap is undone: the new row goes
+        # away again so the account is exactly as it was.
+        removed = remove_saved_league(replace_id, user)
+        if not removed.get("ok"):
+            account_store.delete_rows(
+                config,
+                access_token,
+                saved_leagues.LEAGUES_TABLE,
+                query=f"user_id=eq.{user_id}&league_id=eq.{league_id}",
+            )
+            if replaced_row.get("is_default"):
+                account_store.upsert_saved_league(
+                    config, access_token, {"user_id": user_id, "league_id": replace_id, "is_default": True}
+                )
+            _forget_saved_leagues_cache(user_id)
+            return {"ok": False, "reason": "replace_failed", "cap": cap}
     # The saved set just changed: drop the cached list (ESPN roster resolution
     # reads roster_id from this row, and the Free league cap counts saved
     # rows) and release any unsaved-league claim so the saved league REPLACES

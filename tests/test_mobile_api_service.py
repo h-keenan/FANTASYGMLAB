@@ -15297,6 +15297,133 @@ def test_save_league_allows_resaving_a_league_already_on_the_account(monkeypatch
     assert response.json()["ok"] is True
 
 
+def _swap_responses(existing_rows, *, entitlement="free"):
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    profile_response = Mock(status_code=200)
+    profile_response.json.return_value = [{"entitlement": entitlement, "sleeper_username": "gm"}]
+    existing_response = Mock(status_code=200)
+    existing_response.json.return_value = existing_rows
+    return auth_user_response, profile_response, existing_response
+
+
+def test_save_league_swaps_the_full_plans_league_in_one_call(monkeypatch):
+    """replace_league_id: the new league is verified and saved first, then the named one is removed; the default carries over."""
+
+    client = _client(monkeypatch)
+    auth, profile, existing = _swap_responses([{"league_id": "old", "is_default": True}])
+    write_response = Mock(status_code=201)
+    write_response.json.return_value = []
+    # The removal reads the rows again: both are there now, the new one already holds the default.
+    after = Mock(status_code=200)
+    after.json.return_value = [{"league_id": "old", "is_default": False}, {"league_id": "new-league", "is_default": True}]
+
+    with patch_http("get", side_effect=[auth, profile, existing, after]):
+        with patch("modules.sleeper.get_league", return_value={"league_id": "new-league", "name": "Second"}):
+            with patch("modules.sleeper.get_user_roster_id", return_value=4):
+                with patch_http("patch", return_value=Mock(status_code=204)):
+                    with patch_http("post", return_value=write_response) as mock_post:
+                        with patch_http("delete", return_value=Mock(status_code=204)) as mock_delete:
+                            response = client.post(
+                                "/v1/leagues/save",
+                                json={"league_id": "new-league", "replace_league_id": "old"},
+                                headers={"Authorization": "Bearer good-token"},
+                            )
+
+    body = response.json()
+    assert body["ok"] is True
+    assert body["league"]["is_default"] is True
+    assert mock_post.call_args.kwargs["json"]["league_id"] == "new-league"
+    assert "league_id=eq.old" in mock_delete.call_args[0][0]
+
+
+def test_save_league_swap_removes_nothing_when_the_new_league_is_not_verified(monkeypatch):
+    client = _client(monkeypatch)
+    auth, profile, existing = _swap_responses([{"league_id": "old", "is_default": True}])
+
+    with patch_http("get", side_effect=[auth, profile, existing]):
+        with patch("modules.sleeper.get_league", return_value=None):
+            with patch("modules.sleeper.diagnose_league_failure", return_value=None):
+                with patch_http("delete") as mock_delete:
+                    response = client.post(
+                        "/v1/leagues/save",
+                        json={"league_id": "new-league", "replace_league_id": "old"},
+                        headers={"Authorization": "Bearer good-token"},
+                    )
+
+    assert response.json()["reason"] == "league_not_found"
+    mock_delete.assert_not_called()
+
+
+def test_save_league_swap_only_removes_the_callers_own_saved_league(monkeypatch):
+    client = _client(monkeypatch)
+    auth, profile, existing = _swap_responses([{"league_id": "old", "is_default": True}])
+
+    with patch_http("get", side_effect=[auth, profile, existing]):
+        with patch("modules.sleeper.get_league", return_value={"league_id": "new-league", "name": "Second"}):
+            with patch_http("post") as mock_post:
+                with patch_http("delete") as mock_delete:
+                    response = client.post(
+                        "/v1/leagues/save",
+                        json={"league_id": "new-league", "replace_league_id": "someone-elses"},
+                        headers={"Authorization": "Bearer good-token"},
+                    )
+
+    assert response.json()["reason"] == "replace_league_not_found"
+    mock_post.assert_not_called()
+    mock_delete.assert_not_called()
+
+
+def test_save_league_swap_puts_the_account_back_when_the_removal_fails(monkeypatch):
+    client = _client(monkeypatch)
+    auth, profile, existing = _swap_responses([{"league_id": "old", "is_default": True}])
+    write_response = Mock(status_code=201)
+    write_response.json.return_value = []
+    after = Mock(status_code=200)
+    after.json.return_value = [{"league_id": "old", "is_default": False}, {"league_id": "new-league", "is_default": True}]
+    deletes = [Mock(status_code=500, json=Mock(return_value={"message": "boom"})), Mock(status_code=204)]
+
+    with patch_http("get", side_effect=[auth, profile, existing, after]):
+        with patch("modules.sleeper.get_league", return_value={"league_id": "new-league", "name": "Second"}):
+            with patch("modules.sleeper.get_user_roster_id", return_value=4):
+                with patch_http("patch", return_value=Mock(status_code=204)):
+                    with patch_http("post", return_value=write_response) as mock_post:
+                        with patch_http("delete", side_effect=deletes) as mock_delete:
+                            response = client.post(
+                                "/v1/leagues/save",
+                                json={"league_id": "new-league", "replace_league_id": "old"},
+                                headers={"Authorization": "Bearer good-token"},
+                            )
+
+    assert response.json()["ok"] is False
+    assert response.json()["reason"] == "replace_failed"
+    # The second delete removes the league that was just added; the old default is made the default again.
+    assert "league_id=eq.new-league" in mock_delete.call_args[0][0]
+    assert mock_post.call_args.kwargs["json"]["league_id"] == "old"
+    assert mock_post.call_args.kwargs["json"]["is_default"] is True
+
+
+def test_save_league_swap_on_a_league_already_saved_removes_nothing(monkeypatch):
+    client = _client(monkeypatch)
+    auth, profile, existing = _swap_responses([{"league_id": "old", "is_default": True}, {"league_id": "again", "is_default": False}])
+    write_response = Mock(status_code=201)
+    write_response.json.return_value = []
+
+    with patch_http("get", side_effect=[auth, profile, existing]):
+        with patch("modules.sleeper.get_league", return_value={"league_id": "again", "name": "Again"}):
+            with patch("modules.sleeper.get_user_roster_id", return_value=4):
+                with patch_http("post", return_value=write_response):
+                    with patch_http("delete") as mock_delete:
+                        response = client.post(
+                            "/v1/leagues/save",
+                            json={"league_id": "again", "replace_league_id": "old"},
+                            headers={"Authorization": "Bearer good-token"},
+                        )
+
+    assert response.json()["ok"] is True
+    mock_delete.assert_not_called()
+
+
 def test_save_league_fails_closed_when_the_saved_league_count_is_unreadable(monkeypatch):
     client = _client(monkeypatch)
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
+import { ARCHIVE_COPY, isArchivedRow, readSavedLeagues, restoreButtonLabel, restoreWithNotice, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -9,10 +9,11 @@ import { LeagueCrest } from "@/components/LeagueCrest";
 import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 
-type SavedLeague = { league_id: string; league_name: string | null };
+type SavedLeague = { league_id: string; league_name: string | null; archived_at?: string | null };
 
 /**
- * Account's "Saved leagues" list with removal. Uses the same saved_leagues
+ * Account's "Saved leagues" list with removal. Archived leagues are listed too, labelled "Archived", with Restore and Remove: they hide
+ * everywhere else but still use a plan spot, and the Archived section on Leagues is Pro only. Uses the same saved_leagues
  * read as FreeLeagueLimitNote and the same api.removeSavedLeague as
  * Portfolio, but is reachable on every plan (Portfolio is Pro-only, so a
  * Free user who saved the wrong league had no way to swap it). Mirrors
@@ -32,6 +33,7 @@ export function SavedLeaguesSection() {
     let cancelled = false;
     readSavedLeagues<SavedLeague>((withArchivedAt) =>
       Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt)).order("is_default", { ascending: false })),
+      "all",
     )
       .then(({ data, error: readError }) => {
         if (cancelled) return;
@@ -49,6 +51,22 @@ export function SavedLeaguesSection() {
       cancelled = true;
     };
   }, [attempt]);
+
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const restore = async (leagueId: string) => {
+    setRestoringId(leagueId);
+    await restoreWithNotice(
+      async (id) => {
+        const result = await api.restoreSavedLeague(id);
+        if (!result.ok) return false;
+        setLeagues((prev) => prev.map((league) => (league.league_id === id ? { ...league, archived_at: null } : league)));
+        return true;
+      },
+      leagueId,
+      setError,
+    );
+    setRestoringId(null);
+  };
 
   const remove = (leagueId: string) => {
     setBusyId(leagueId);
@@ -93,7 +111,17 @@ export function SavedLeaguesSection() {
           >
             <div className="flex items-center gap-3 text-sm">
               <LeagueCrest leagueId={league.league_id} name={league.league_name} size={32} />
-              <span className="font-semibold min-w-0 flex-1 break-words">{league.league_name || league.league_id}</span>
+              <span className="font-semibold min-w-0 flex-1 break-words">{(league.league_name ?? "").trim() || "Unnamed league"}</span>
+              {isArchivedRow(league) ? (
+                <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
+                  Archived
+                </span>
+              ) : null}
+              {isArchivedRow(league) ? (
+                <Button variant="secondary" size="sm" loading={restoringId === league.league_id} aria-label={restoreButtonLabel(league.league_name)} onClick={() => void restore(league.league_id)}>
+                  {ARCHIVE_COPY.restore}
+                </Button>
+              ) : null}
               {confirmingId === league.league_id ? null : (
                 <button
                   type="button"

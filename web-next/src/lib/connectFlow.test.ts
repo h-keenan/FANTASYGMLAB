@@ -41,8 +41,9 @@ describe("connect flow", () => {
     expect(groupLeaguesBySeason(leagues).map((g) => g.season)).toEqual(["2026", "2025", "2024"]);
   });
 
-  it("preselects only the first league of the newest season", () => {
-    expect(defaultLeagueSelection(leagues)).toEqual(["b26"]);
+  it("preselects a league only when exactly one was found", () => {
+    expect(defaultLeagueSelection(leagues)).toEqual([]);
+    expect(defaultLeagueSelection([leagues[0]])).toEqual([leagues[0].league_id]);
     expect(defaultLeagueSelection([])).toEqual([]);
   });
 

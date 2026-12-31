@@ -10,6 +10,9 @@ import { api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from "@/l
 import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, espnImportFailureResult, espnSeasonOptions } from "@/lib/leaguePlatform";
 import { Button } from "@/components/Button";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
+import { LeagueReplacePanel } from "@/components/LeagueReplacePanel";
+import { useLeagueSlots } from "@/lib/useLeagueSlots";
+import { needsReplace, replaceFailedMessage } from "@/lib/leagueSlots";
 import { LEAGUE_CAP_UPSELL, saveFailureMessage } from "@/lib/leagueSave";
 import { Input } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
@@ -130,6 +133,8 @@ export function EspnImportForm({
   const [rosterId, setRosterId] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
   const [atCap, setAtCap] = useState(false);
+  // The plan's spots and what uses them: when all are used this step offers open / replace / upgrade before saving.
+  const { slots, reload: reloadSlots } = useLeagueSlots();
   const [canConnect, setCanConnect] = useState(false);
   const [loginSaved, setLoginSaved] = useState(false);
   // The ID step comes first; the season step runs the lookup; the team step is the preview.
@@ -227,17 +232,20 @@ export function EspnImportForm({
   };
 
   const [warming, setWarming] = useState<{ leagueId: string; name: string } | null>(null);
-  const saveLeague = async () => {
+  const saveLeague = async (replace?: { id: string; name: string }) => {
     if (!preview?.league || !rosterId || status !== "idle") return; // single flight
     const { league_key: key, name } = preview.league;
     setStatus("saving");
     setMessage(null);
     try {
-      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true });
+      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true, replaceLeagueId: replace?.id });
       if (!result?.ok) {
         setStatus("idle");
         if (result?.reason === "at_cap") {
           setAtCap(true);
+        } else if (replace && result?.reason === "replace_failed") {
+          setMessage(replaceFailedMessage(replace.name));
+          reloadSlots();
         } else {
           setMessage(saveFailureMessage(result?.reason));
         }
@@ -254,7 +262,13 @@ export function EspnImportForm({
       onLeagueChosen(key, name);
     } catch (error) {
       setStatus("idle");
-      setMessage(importErrorText(error, "Could not save that league."));
+      if (replace) {
+        // No answer: the swap may or may not have happened, so re-read what is saved and say so plainly.
+        setMessage("We could not confirm that. Your leagues may have changed, so check them before trying again.");
+        reloadSlots();
+      } else {
+        setMessage(importErrorText(error, "Could not save that league."));
+      }
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };
@@ -372,9 +386,19 @@ export function EspnImportForm({
             {message}
           </p>
         ) : null}
+        {preview.ok && slots.kind === "full" && needsReplace(slots, [preview.league.league_key]) ? (
+          <LeagueReplacePanel
+            slots={slots}
+            newLeagueName={rosterId ? preview.league.name : null}
+            busy={status === "saving"}
+            error={null}
+            onReplace={(id, replaceName) => void saveLeague({ id, name: replaceName })}
+            onOpen={onLeagueChosen}
+          />
+        ) : null}
         <div className="flex items-center gap-3">
-          {preview.ok ? (
-            <Button type="button" onClick={saveLeague} disabled={!rosterId} loading={status === "saving"} style={{ alignSelf: "auto" }}>
+          {preview.ok && !(slots.kind === "full" && needsReplace(slots, [preview.league.league_key])) ? (
+            <Button type="button" onClick={() => void saveLeague()} disabled={!rosterId} loading={status === "saving"} style={{ alignSelf: "auto" }}>
               {status === "saving" ? "Saving…" : "Add this league"}
             </Button>
           ) : null}

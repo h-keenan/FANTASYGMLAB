@@ -73,10 +73,9 @@ export function groupLeaguesBySeason<T extends ConnectLeague>(leagues: ReadonlyA
   return seasons.map((season) => ({ season, leagues: leagues.filter((l) => l.season === season) }));
 }
 
-/** Preselect exactly one league: the first of the newest season, so one tap on Connect is enough. */
+/** Preselect a league only when exactly one was found. With several, nothing is ticked: a league the person never chose must not be saved. */
 export function defaultLeagueSelection(leagues: ReadonlyArray<ConnectLeague>): string[] {
-  const first = groupLeaguesBySeason(leagues)[0]?.leagues[0];
-  return first ? [first.league_id] : [];
+  return leagues.length === 1 ? [leagues[0].league_id] : [];
 }
 
 export function toggleLeague(selected: ReadonlyArray<string>, id: string): string[] {

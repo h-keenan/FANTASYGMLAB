@@ -57,13 +57,17 @@ export function PlayerMetaLine({
   injuryStatus,
   children,
   style,
+  lead,
 }: {
+  /** Shown first on the line (the position pill in a narrow trade column). */
+  lead?: ReactNode;
   injuryStatus: string | null | undefined;
   children: ReactNode;
   style?: CSSProperties;
 }) {
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 min-w-0 text-xs">
+      {lead}
       <span className="break-words min-w-0" style={{ color: "var(--color-text-muted)", ...style }}>
         {children}
       </span>

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   rows: [] as Array<{ league_id: string; league_name: string | null }>,
   readError: null as { message: string } | null,
   remove: vi.fn(),
+  restore: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -14,7 +15,7 @@ vi.mock("@/lib/supabase", () => ({
     from: () => ({ select: () => ({ order: () => Promise.resolve({ data: mocks.readError ? null : mocks.rows, error: mocks.readError }) }) }),
   },
 }));
-vi.mock("@/lib/api", () => ({ api: { removeSavedLeague: (id: string) => mocks.remove(id) } }));
+vi.mock("@/lib/api", () => ({ api: { removeSavedLeague: (id: string) => mocks.remove(id), restoreSavedLeague: (id: string) => mocks.restore(id) } }));
 
 describe("SavedLeaguesSection", () => {
   beforeEach(() => {
@@ -59,5 +60,19 @@ describe("SavedLeaguesSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm remove" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByText("Alpha")).toBeInTheDocument();
+  });
+});
+
+describe("SavedLeaguesSection archived leagues", () => {
+  it("lists an archived league as Archived with Restore, on any plan, and restores it", async () => {
+    mocks.rows = [{ league_id: "9", league_name: "Stinkus", archived_at: "2026-12-01T00:00:00Z" } as never];
+    mocks.restore.mockReset().mockResolvedValue({ ok: true, reason: "" });
+    render(<SavedLeaguesSection />);
+    expect(await screen.findByText("Stinkus")).toBeInTheDocument();
+    expect(screen.getByText("Archived")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Not your league? Remove" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restore Stinkus" }));
+    await waitFor(() => expect(screen.queryByText("Archived")).not.toBeInTheDocument());
+    expect(mocks.restore).toHaveBeenCalledWith("9");
   });
 });

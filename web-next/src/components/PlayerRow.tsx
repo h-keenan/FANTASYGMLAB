@@ -73,15 +73,8 @@ export function PlayerIdentity({
           className="text-sm font-bold"
           style={{ color: muted ? "var(--color-text-secondary)" : "var(--color-text-primary)" }}
         />
-        <PlayerMetaLine injuryStatus={injuryStatus}>
-          {badgeBelow && position ? (
-            <span className="inline-flex flex-wrap items-center gap-x-1.5">
-              <PositionBadge position={position} />
-              {children}
-            </span>
-          ) : (
-            children
-          )}
+        <PlayerMetaLine injuryStatus={injuryStatus} lead={badgeBelow && position ? <PositionBadge position={position} /> : undefined}>
+          {children}
         </PlayerMetaLine>
         {after}
       </div>
