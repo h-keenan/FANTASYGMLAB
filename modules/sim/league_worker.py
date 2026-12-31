@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         try:
             result["chat_reports"] = league_chat.open_reports(league_store, moment)
         except SimStoreError:
-            result["chat_reports"] = {"open": 0, "oldest_hours": 0.0}
+            result["chat_reports"] = None  # not read: never "nothing waiting"
     print(json.dumps({"enabled": True, **result}), file=out)
     return 1 if result["errors"] else 0
 

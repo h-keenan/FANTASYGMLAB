@@ -61,3 +61,19 @@ def test_swearing_has_its_own_plain_reason_and_other_abuse_does_not():
 def test_team_names_are_judged_as_before():
     assert not name_allowed("won 112 118 120 131 points")  # a run of digits is still a phone number in a NAME
     assert not name_allowed("see foo.com") and not name_allowed("fuck") and name_allowed("Ann FC")
+
+
+@pytest.mark.parametrize("text", [
+    "text me the trade", "discord is where we draft", "he hung 40 on me", "my team is dying", "I would die for this RB", "this matchup kills me", "Hancock and Peacock both start",
+    "injured his neck", "snap counts are up", "the number is 5 5 5", "shiitake for dinner", "add me to the trade",
+])
+def test_talk_that_only_looks_like_a_refused_phrase_is_sent(text):
+    assert chat_text.check(text) == (text, "")
+
+
+@pytest.mark.parametrize("text, why", [
+    ("shithead", "swearing"), ("you dickhead", "swearing"), ("bigdick", "swearing"), ("you should die", "not_allowed"), ("you should just die", "not_allowed"),
+    ("snap: bobby99", "no_contact"), ("ig bob_smith", "no_contact"), ("discord: bob", "no_contact"), ("bob(at)gmail(dot)com", "no_contact"), ("text me on whatsapp", "no_contact"),
+])
+def test_glued_swearing_and_other_ways_to_share_a_contact_are_refused(text, why):
+    assert chat_text.check(text) == ("", why)
