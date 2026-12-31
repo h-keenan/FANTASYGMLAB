@@ -218,6 +218,7 @@ export const PERSON_INVITE_TITLE = "Invite to a league";
 export const PERSON_INVITED = "Invited";
 export const PERSON_LOAD_ERROR = "We could not load this person.";
 export const PERSON_NO_LEAGUES = "You have no league open to invite them to.";
+export const PERSON_LEAGUES_ERROR = "We could not load your leagues.";
 
 const RELATION: Record<PersonState, string> = {
   friends: "Friends",
