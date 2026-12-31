@@ -235,7 +235,7 @@ def test_checks_are_limited_per_person_per_minute_and_the_count_is_shared_betwee
     oks = 0
     for i in range(80):
         s = store if i % 2 else other_process
-        out = un.check(s, "ann", f"name_{i}x", T0)
+        out = un.check(s, "ann", f"Typer_{i}z", T0)
         oks += 1 if out["ok"] else 0
         if not out["ok"]:
             assert out["reason"] == "rate_limited" and out["available"] is False
