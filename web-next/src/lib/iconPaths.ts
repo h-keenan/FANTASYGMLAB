@@ -51,4 +51,18 @@ export const ICON_PATHS: Record<IconName, IconElement[]> = {
     { tag: "path", attrs: { d: "M5.5 11h13v9h-13z" } },
     { tag: "path", attrs: { d: "M8.5 11V8a3.5 3.5 0 0 1 7 0v3" } },
   ],
+  people: [
+    { tag: "circle", attrs: { cx: 9, cy: 8, r: 3.5 } },
+    { tag: "path", attrs: { d: "M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" } },
+    { tag: "path", attrs: { d: "M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4c2 .8 3.5 2.6 3.5 5.6" } },
+  ],
+  clock: [
+    { tag: "circle", attrs: { cx: 12, cy: 12, r: 9 } },
+    { tag: "path", attrs: { d: "M12 7v5l3.5 2" } },
+  ],
+  trophy: [
+    { tag: "path", attrs: { d: "M7 4h10v5a5 5 0 0 1-10 0z" } },
+    { tag: "path", attrs: { d: "M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5" } },
+    { tag: "path", attrs: { d: "M12 14v4M8.5 20h7" } },
+  ],
 };

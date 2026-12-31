@@ -100,6 +100,8 @@ export const PURGE_UNSCOPED_KEYS: readonly string[] = [
   "fgl.lastLeague.v1",
   // web: return paths written before sign-in so the right page opens after it
   "fd_protected_route_return_path",
+  // web: "I asked to join this invite" (league code and time, one hour), written before the account exists (lib/simJoinIntent.ts)
+  "fd_sim_join_intent",
   "fd_auth_return_path",
   // web: a trade handed from the public analyzer to the signed-in one
   "fd_pending_bridge_trade_v1",

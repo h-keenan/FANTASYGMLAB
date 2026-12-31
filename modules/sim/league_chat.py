@@ -619,6 +619,10 @@ def block(store: LeagueStore, league_id: str, user_id: str, message_id: Any, now
     ok, err = store.b.insert(CHAT_BLOCKS, {"blocker_id": user_id, "blocked_id": str(row["user_id"]), "created_at": iso(now)})
     if not ok and err != CONFLICT:
         raise SimStoreError(err)
+    from modules.sim import friends  # late: friends reads the same block table
+
+    if friends.enabled():  # a block ends the friendship, requests and league invites both ways (silently; a failure never undoes the block)
+        friends.on_blocked(store, user_id, str(row["user_id"]))
     return say(blocked=True)
 
 

@@ -28,8 +28,10 @@ from modules.sim.analysis import run_world
 from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
 from modules.sim import friend_league
+from modules.sim import friends
 from modules.sim import game_api
 from modules.sim import real_league_api, real_week
+from modules.sim import usernames
 from modules.sim import league_core
 from modules.sim import daily_core
 from modules.sim import daily_play
@@ -327,8 +329,8 @@ def build_router(deps: SimApiDeps) -> APIRouter:
                                            backend_factory=lobby_backend, league_backend_factory=league_backend, game_store=game_store_for,
                                            **({"now": deps.league_now} if deps.league_now else {}))
     real_on = real_week.real_enabled
-    if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on() or gauntlet_rules.enabled() or real_on():
-        add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend, friend_enabled=lambda: friend_on() or real_on(),
+    if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on() or gauntlet_rules.enabled() or friends.enabled() or usernames.enabled() or real_on():
+        add_league_routes(router, ranked_enabled=deps.leagues_enabled or league_core.leagues_enabled, require_user=deps.require_user, backend_factory=league_backend, friend_enabled=lambda: friend_on() or real_on(),
                           lobby_backend_factory=lobby_backend, is_pro=deps.is_pro, **({"now": deps.league_now} if deps.league_now else {}))
 
     @router.get("/forecast")

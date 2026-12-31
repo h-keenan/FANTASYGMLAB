@@ -1791,6 +1791,34 @@ def add_lobby_routes(
         found = one(store(), clean, str(user.get("id") or "")) if clean else None
         return lobby.reply(lobby=found) if found else lobby.reply("lobby_not_found")
 
+    @router.get("/lobbies/preview/{code}")
+    @guarded
+    def preview_lobby(code: str):
+        """The signed-out invite card: league name, the commissioner's team name, seats and timing, nothing private (lobby.invite_view).
+        No sign-in, no writes, a few reads (the lobby, its seats, and the two lists of hidden names). The server rate limits it per address
+        (services/mobile_api_service.py, scope ``invite``) so codes cannot be guessed at speed; a wrong code and a closed lobby answer alike."""
+
+        clean = lobby.normalize_code(code)
+        s = store()
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return {"ok": False, "reason": "lobby_not_found", "invite": dict(lobby.INVITE_NOT_FOUND)}
+        members = s.members([str(row["id"])])[str(row["id"])]
+        hidden: set[tuple[str, str]] = set()
+        if league_backend_factory is not None:
+            try:
+                from modules.sim.daily_store import DailyStore
+
+                ls = leagues()
+                hidden |= {(str(m["user_id"]), str(m["team_name"])) for m in ls.hidden_members()}
+                hidden |= {(str(a["user_id"]), str(a["team_name"])) for a in DailyStore(ls.b).hidden_attempts()}
+            except SimStoreError:
+                pass  # storage for reports not set up: nothing is flagged
+        invite = lobby.invite_view(row, members, frozenset(hidden))
+        if invite["status"] == "not_found":
+            return {"ok": False, "reason": "lobby_not_found", "invite": invite}
+        return {"ok": True, "reason": "", "invite": invite}
+
     @router.post("/lobbies/{code}/join")
     @guarded
     def join_lobby(code: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):

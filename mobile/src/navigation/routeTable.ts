@@ -117,6 +117,8 @@ export const ROOT_ONLY_PAGES = [
   'FriendLeagueInvite',
   'FriendLeagueHome',
   'FriendInvite',
+  'Friends',
+  'FriendAdd',
   'Lesson',
   'FounderAnalytics',
   'LiveDraft',

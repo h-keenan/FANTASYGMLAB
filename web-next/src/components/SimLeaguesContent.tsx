@@ -44,6 +44,8 @@ import {
 import {
   LEAGUES_NOT_OPEN,
   LEAGUES_TITLE,
+  MY_LEAGUES_EMPTY,
+  MY_LEAGUES_TITLE,
   LEAGUE_AI_RUNNING,
   LEAGUE_FIND_PLAYERS,
   LEAGUE_JOIN_NOTE,
@@ -119,7 +121,7 @@ export function SimLeaguesHome() {
   const [joinError, setJoinError] = useState("");
   const load = useCallback(async () => {
     const [mine, open] = await Promise.all([api.listMyLeagues(), api.listOpenLeagues()]);
-    return { ok: mine.ok && open.ok, reason: mine.reason || open.reason, mine: mine.leagues ?? [], open: open.leagues ?? [] };
+    return { ok: mine.ok && open.ok, reason: mine.reason || open.reason, mine: mine.leagues ?? [], open: open.leagues ?? [], ranked: open.ranked_open !== false };
   }, []);
   const res = useLeagueLoad(load, () => null, LEAGUE_LOAD_ERROR, "home");
 
@@ -154,12 +156,12 @@ export function SimLeaguesHome() {
 
   return (
     <Shell>
-      <h1 className="text-xl font-extrabold">{LEAGUES_TITLE}</h1>
+      <h1 className="text-xl font-extrabold">{res.data.ranked ? LEAGUES_TITLE : MY_LEAGUES_TITLE}</h1>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
       <DeskColumns
         main={
           <>
-            <SimRankCard />
+            {res.data.ranked ? <SimRankCard /> : null}
             <SimGauntletCard />
             {week ? (
               <Surface variant="primary">
@@ -184,11 +186,17 @@ export function SimLeaguesHome() {
                 </div>
               </Surface>
             ) : groups.current.length === 0 ? (
-              <EmptyState title="No league open right now" subtitle="A new ranked league opens for sign-up every Monday." centered />
+              res.data.ranked ? (
+                <EmptyState title="No league open right now" subtitle="A new ranked league opens for sign-up every Monday." centered />
+              ) : (
+                <EmptyState title={MY_LEAGUES_EMPTY.title} subtitle={MY_LEAGUES_EMPTY.subtitle} centered>
+                  <ButtonLink href="/sim-lobby">{MY_LEAGUES_EMPTY.action}</ButtonLink>
+                </EmptyState>
+              )
             ) : null}
             {groups.current.length > 0 ? (
               <>
-                <SectionHeading>Your leagues</SectionHeading>
+                {res.data.ranked ? <SectionHeading>Your leagues</SectionHeading> : null}
                 <LeagueList leagues={groups.current} now={now} />
               </>
             ) : null}

@@ -511,6 +511,11 @@ RATE_LIMIT_ANALYTICS_WINDOW_SECONDS = int(os.environ.get("RATE_LIMIT_ANALYTICS_W
 # Feedback is stored as an anonymous row, so it gets its own small bucket (default 10 per 10 minutes).
 RATE_LIMIT_FEEDBACK_MAX = int(os.environ.get("RATE_LIMIT_FEEDBACK_MAX", "10"))
 RATE_LIMIT_FEEDBACK_WINDOW_SECONDS = int(os.environ.get("RATE_LIMIT_FEEDBACK_WINDOW_SECONDS", "600"))
+# The signed-out Fantasy Sim invite card (GET /v1/sim/lobbies/preview/<code>) answers a code with no sign-in, so it gets its own small
+# per-address bucket (default 20 per minute) that a rotating Authorization header cannot widen: codes cannot be guessed at speed.
+RATE_LIMIT_INVITE_MAX = int(os.environ.get("RATE_LIMIT_INVITE_MAX", "20"))
+RATE_LIMIT_INVITE_WINDOW_SECONDS = int(os.environ.get("RATE_LIMIT_INVITE_WINDOW_SECONDS", "60"))
+_RATE_LIMIT_INVITE_PREFIX = "/v1/sim/lobbies/preview/"
 _RATE_LIMIT_FEEDBACK_PATHS = frozenset({"/v1/feedback/verdict", "/v1/feedback/report"})
 _RATE_LIMIT_ANALYTICS_PATH = "/v1/analytics/event"
 # Neutral alias for the same ingest: "/analytics/" in a URL is a common
@@ -627,6 +632,9 @@ class _RateLimitMiddleware(BaseHTTPMiddleware):
         if is_mutating and request.url.path in _RATE_LIMIT_FEEDBACK_PATHS:
             limit, window, scope = RATE_LIMIT_FEEDBACK_MAX, RATE_LIMIT_FEEDBACK_WINDOW_SECONDS, "feedback"
         client_key = _client_rate_limit_key(request)
+        if not is_mutating and request.url.path.startswith(_RATE_LIMIT_INVITE_PREFIX):
+            limit, window, scope = RATE_LIMIT_INVITE_MAX, RATE_LIMIT_INVITE_WINDOW_SECONDS, "invite"
+            client_key = _client_ip(request)
         # hit() calls the plain synchronous redis-py client (see
         # modules/redis_cache.py), which can block for up to
         # _SOCKET_CONNECT_TIMEOUT_SECONDS/_SOCKET_TIMEOUT_SECONDS (0.5s
