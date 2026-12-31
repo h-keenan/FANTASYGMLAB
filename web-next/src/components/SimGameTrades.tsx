@@ -197,10 +197,10 @@ function OutgoingOffers({ ctx, items, kit }: { ctx: SimCtx; items: SimOutgoingOf
                   <span className="break-words text-title-sm font-extrabold">{offer.to.name}</span>
                   {offer.to_ai ? <Tag label={TRADES_AI_TAG} /> : null}
                 </span>
-                <span className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="sim-outgoing-line">{outgoingLine(offer)}</span>
               </span>
               <ToneBadge label={simOfferExpiry(offer.expires_week, ctx.game.week)} color="var(--color-warning)" size="sm" />
             </div>
+            <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="sim-outgoing-line">{outgoingLine(offer)}</p>
             <div className="flex flex-col gap-2">
               <SimOfferSide label="You give" tone="muted" assets={offer.you_give} onOpenPlayer={ctx.openPlayer} />
               <SimOfferSide label="You get" tone="success" assets={offer.you_get} onOpenPlayer={ctx.openPlayer} />

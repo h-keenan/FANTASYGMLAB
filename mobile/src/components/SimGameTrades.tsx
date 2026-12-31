@@ -198,10 +198,10 @@ function OutgoingOffers({ ctx, items, kit }: { ctx: SimCtx; items: SimOutgoingOf
                 <AppText style={{ fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary }}>{offer.to.name}</AppText>
                 {offer.to_ai ? <Tag label={TRADES_AI_TAG} /> : null}
               </View>
-              <AppText style={common.muted} testID="sim-outgoing-line">{outgoingLine(offer)}</AppText>
             </View>
             <ToneBadge label={simOfferExpiry(offer.expires_week, ctx.game.week)} color={colors.warning} />
           </View>
+          <AppText style={common.muted} testID="sim-outgoing-line">{outgoingLine(offer)}</AppText>
           <SimOfferSide label="You give" tone="muted" assets={offer.you_give} onOpenPlayer={ctx.openPlayer} />
           <SimOfferSide label="You get" tone="success" assets={offer.you_get} onOpenPlayer={ctx.openPlayer} />
           <Button label={TRADES_WITHDRAW_LABEL} variant="secondary" loading={busyId === offer.id} onPress={() => void withdraw(offer)} />
