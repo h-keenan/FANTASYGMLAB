@@ -139,7 +139,7 @@ COMMUNITY_FEED_LIMIT = 40
 # What a stored player id may look like (Sleeper ids are digits or a team code such as "KC"), and the one draft-pick label
 # our own code writes ("2027 Round 2", optionally followed by the original owner's team name in brackets, which is dropped).
 PLAYER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
-_PICK_LABEL_RE = re.compile(r"^(20\d\d) Round ([1-9]\d?)(?: \([^()]{1,60}\))?$")
+_PICK_LABEL_RE = re.compile(r"^(20\d\d) Round ([1-9]\d?)(?: \(.{1,120}\))?$")
 MAX_VALUE_SCORE = 100_000.0
 
 
