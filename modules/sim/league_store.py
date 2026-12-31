@@ -147,12 +147,13 @@ class InMemoryLeagueBackend:
         self._lock = threading.RLock()
         self._ids: dict[str, int] = {}
 
-    def _gate(self, table: str, named: Mapping[str, Any] | None = None) -> str:
+    def _gate(self, table: str) -> str:
         if self.fail or table in self.missing:
             return "Supabase tables are not set up yet. (404)"
-        if self.without and table == LEAGUES and self.without & set(named or ()):
-            return "Supabase request failed. (400)"  # PostgREST: the column does not exist
         return ""
+
+    def _unknown_column(self, table: str, named: Mapping[str, Any] | None) -> str:
+        return "Supabase request failed. (400)" if table == LEAGUES and self.without & set(named or ()) else ""  # PostgREST: the column does not exist
 
     def _shown(self, table: str, row: Mapping[str, Any]) -> dict[str, Any]:
         out = {**self.DEFAULTS.get(table, {}), **row}
@@ -167,7 +168,7 @@ class InMemoryLeagueBackend:
 
     def select(self, table, *, filters=None, order="", limit=0):
         with self._lock:
-            err = self._gate(table, filters)
+            err = self._gate(table) or self._unknown_column(table, filters)
             if err:
                 return [], err
             rows = [self._shown(table, r) for r in self._hits(table, filters)]
@@ -195,7 +196,7 @@ class InMemoryLeagueBackend:
 
     def insert_many(self, table, rows):
         with self._lock:
-            err = self._gate(table, {k: 1 for row in rows for k in row})
+            err = self._gate(table) or self._unknown_column(table, {k: 1 for row in rows for k in row})
             if err:
                 return False, err
             existing = self.tables.setdefault(table, [])
@@ -213,7 +214,7 @@ class InMemoryLeagueBackend:
 
     def update(self, table, *, filters, values):
         with self._lock:
-            err = self._gate(table, {**filters, **values})
+            err = self._gate(table) or self._unknown_column(table, {**filters, **values})
             if err:
                 return [], err
             hit = self._hits(table, filters)
