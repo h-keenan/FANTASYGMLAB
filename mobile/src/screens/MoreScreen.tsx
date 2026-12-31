@@ -38,6 +38,7 @@ import { basketballData } from '../lib/basketball';
 import { BB_COPY } from '../lib/basketballView';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
+import { SAMPLE_NOTIFICATION_FAILED, SAMPLE_NOTIFICATION_LABEL, SAMPLE_NOTIFICATION_SENT } from '../lib/sampleNotificationCopy';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
@@ -450,14 +451,14 @@ export default function MoreScreen({ navigation, route }: Props) {
       await syncPushToken();
       const result = await api.sendTestPush();
       if (result.ok) {
-        notify.alert('Test notification sent', 'It should arrive shortly.');
+        notify.alert(SAMPLE_NOTIFICATION_SENT.title, SAMPLE_NOTIFICATION_SENT.body);
       } else if (result.reason === 'no_registered_tokens') {
         notify.alert('No device registered yet', "We couldn't find a push token for this device. Make sure notifications are allowed for this app in Settings, then try again.");
       } else {
-        notify.alert('Could not send test notification', 'Please try again in a moment.');
+        notify.alert(SAMPLE_NOTIFICATION_FAILED.title, SAMPLE_NOTIFICATION_FAILED.body);
       }
     } catch {
-      notify.alert('Could not send test notification', 'Please try again in a moment.');
+      notify.alert(SAMPLE_NOTIFICATION_FAILED.title, SAMPLE_NOTIFICATION_FAILED.body);
     } finally {
       setSendingTestPush(false);
     }
@@ -914,7 +915,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           <SettingsRow
             icon="paper-plane-outline"
             iconColor={colors.accent}
-            label="Send test notification"
+            label={SAMPLE_NOTIFICATION_LABEL}
             onPress={onSendTestPush}
             disabled={sendingTestPush}
             right={sendingTestPush ? <ActivityIndicator size="small" color={colors.accent} /> : undefined}

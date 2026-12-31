@@ -30,6 +30,7 @@ import PhotoRow from '../components/PhotoRow';
 import ScoreboardHero from '../components/ScoreboardHero';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import type { ConnectMode } from '../lib/connectFlow';
+import { PAGE_MAX_WIDTH } from '../lib/pageColumn';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import TeamHelmet from '../components/TeamHelmet';
@@ -276,6 +277,12 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     scrollRef.current?.scrollTo({ x: clamped * width, animated: true });
   };
 
+  // A rotation or a window resize changes every page's width: put the pager back on the current card (not between two), without animation.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ x: index * width, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a width change re-snaps; a step change scrolls through goTo
+  }, [width]);
+
   // Android hardware back steps to the previous slide; on the first real card (never the welcome behind it) it is left alone, so it leaves the app (or the replay).
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -365,7 +372,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     setIndex(Math.max(startIndex, Math.min(stepKeys.length - 1, next)));
   };
 
-  const teamTile = (width - spacing.xl * 2 - spacing.xs * 3) / 4;
+  const teamTile = (Math.min(width, PAGE_MAX_WIDTH) - spacing.xl * 2 - spacing.xs * 3) / 4;
   const chosenTeam = findTeam(team);
 
   // A plain list row (no card per item): optional lead tag, title, one line of body, hairline separator.
@@ -711,6 +718,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
     topRow: {
+      width: '100%',
+      maxWidth: PAGE_MAX_WIDTH,
+      alignSelf: 'center',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -728,7 +738,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    segments: { flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, zIndex: 1 },
+    segments: { width: '100%', maxWidth: PAGE_MAX_WIDTH, alignSelf: 'center', flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, zIndex: 1 },
     sportCards: { alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.md },
     sportCardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
     sportCardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
@@ -738,6 +748,10 @@ function createStyles(colors: ThemeColors) {
     scroll: { flex: 1 },
     slide: {
       flexGrow: 1,
+      // Wide screens: the card's content is the shared page column, centred; a phone is narrower, so nothing changes there.
+      width: '100%',
+      maxWidth: PAGE_MAX_WIDTH,
+      alignSelf: 'center',
       alignItems: 'stretch',
       justifyContent: 'flex-start',
       paddingHorizontal: spacing.xl,
@@ -820,7 +834,7 @@ function createStyles(colors: ThemeColors) {
     teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     teamCode: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
-    footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
+    footer: { width: '100%', maxWidth: PAGE_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
     controlsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     backButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
     backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.accent },
