@@ -208,7 +208,7 @@ def home_payload(seen: Seen) -> dict[str, Any]:
 
 
 def lineup_payload(seen: Seen) -> dict[str, Any]:
-    return memo(seen, ("lineup",), lambda: view.lineup_view(seen.snap, seen.state))
+    return memo(seen, ("lineup",), lambda: view.lineup_view(seen.snap, seen.state, seen.seed))
 
 
 def players_payload(seen: Seen, *, q: str, pos: str, status: str, team: str, sort: str, page: int, page_size: int) -> dict[str, Any]:

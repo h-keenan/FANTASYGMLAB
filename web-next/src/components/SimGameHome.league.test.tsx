@@ -39,7 +39,8 @@ describe("the solo Home inside a shared league", () => {
   it("is one column from 1440px and leaves out what a league has no use for", async () => {
     render(<SimHomeTab ctx={ctxFor("league")} setClaims={vi.fn()} onTab={vi.fn()} />);
     const page = await screen.findByTestId("sim-home");
-    expect(page.className).toContain("min-[1440px]:grid-cols-1");
+    expect(page.className).toContain("lg:max-[1439px]:grid-cols-2");
+    expect(page.className).not.toMatch(/lg:grid( |$)/);
     expect(screen.queryByTestId("realism-banner")).toBeNull();
     expect(screen.queryByText("Open Trades")).toBeNull();
     expect(screen.queryByText("Full standings")).toBeNull();
@@ -48,7 +49,7 @@ describe("the solo Home inside a shared league", () => {
   it("keeps its two columns and every card in the solo game", async () => {
     render(<SimHomeTab ctx={ctxFor("solo")} setClaims={vi.fn()} onTab={vi.fn()} />);
     const page = await screen.findByTestId("sim-home");
-    expect(page.className).not.toContain("min-[1440px]:grid-cols-1");
+    expect(page.className).toMatch(/lg:grid-cols-2/);
     expect(screen.getByTestId("realism-banner")).toBeInTheDocument();
   });
 });

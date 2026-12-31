@@ -196,3 +196,21 @@ def test_the_head_to_head_book_is_only_kept_for_the_seat_it_was_written_for(bidd
         tid = tid_of(env, lid, user)
         seen = gview.viewer_state(gview.viewer_snap(snap, lid, tid, {}, state), state, tid, {}, owner)
         assert seen.h2h_user == (state.h2h_user if tid == owner else {})
+
+
+def test_every_page_shows_the_same_projection_for_this_weeks_game(bidding):
+    """Home, Team and the game summary add up the lineup the opponent is about to start, not the one it started last week."""
+
+    env, lid = bidding
+    checked = 0
+    for _ in range(5):
+        for user in ("ann", "ben"):
+            game = get(env, lid, user, "")["game"]["this_week"]
+            match, team = get(env, lid, user, "/home")["matchup"], get(env, lid, user, "/lineup")
+            if match["bye"]:
+                continue
+            checked += 1
+            assert team["opponent"]["projection"] == match["opp_projection"] == game["opponent_projection"]
+            assert team["projected_total"] == match["you_projection"] == game["your_projection"]
+        tick(env, lid)
+    assert checked >= 5

@@ -8,6 +8,9 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { KIT_MIN_TARGET, listRowSpoken, PRIMITIVE_TEST_IDS } from '../lib/uiPrimitives';
 import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
+/** A value this short ("4-1", "+3.0", "$12") never breaks over two lines; a longer one may wrap. Same number in the web row. */
+const SHORT_VALUE = 10;
+
 /**
  * THE list row (kit foundation; twin of web-next/src/components/ui/ListRow.tsx, same props). Avatar slot, title, subtitle, a
  * trailing value (with a small label under it) or any trailing node such as a Tag or InjuryChip, an optional chevron, 44pt
@@ -72,7 +75,7 @@ export default function ListRow({
         {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}
       </View>
       {trailing || value ? (
-        <View style={styles.trailing}>
+        <View style={[styles.trailing, !trailing && (value?.length ?? 0) <= SHORT_VALUE && styles.trailingShort]}>
           {trailing ?? (
             <>
               <AppText style={[styles.value, valueTone === 'money' && styles.money]}>{value}</AppText>
@@ -117,6 +120,7 @@ function createStyles(colors: ThemeColors) {
     // Shrinks (never past 60% of the row) so a long value wraps under its own width instead of drawing over the title.
     action: { flexShrink: 0 },
     trailing: { alignItems: 'flex-end', justifyContent: 'center', alignSelf: 'center', flexShrink: 1, maxWidth: '60%' },
+    trailingShort: { flexShrink: 0 },
     value: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary, textAlign: 'right' },
     money: { color: colors.success },
     valueLabel: { fontSize: FS.caption, color: colors.textSecondary },
