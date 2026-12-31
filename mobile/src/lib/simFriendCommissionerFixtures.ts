@@ -175,4 +175,5 @@ export const LOBBY_STARTED_OPEN_SEATS: SimLobby = {
 
 export const LOBBY_STARTED_ONE_OPEN_SEAT: SimLobby = { ...LOBBY_STARTED_OPEN_SEATS, seats_open: 1, open_seats: [{ team_id: "t4", team_name: "Waiver Wolves" }] };
 export const LOBBY_STARTED_NO_OPEN_SEATS: SimLobby = { ...LOBBY_STARTED_OPEN_SEATS, seats_open: 0, open_seats: [] };
-export const LOBBY_STARTED_REMOVED: SimLobby = { ...LOBBY_STARTED_NO_OPEN_SEATS, removed: true };
+// The server marks a removed person as `left` too (every person who is out of the league is), so a lobby that says `removed` says `left`.
+export const LOBBY_STARTED_REMOVED: SimLobby = { ...LOBBY_STARTED_NO_OPEN_SEATS, removed: true, left: true };

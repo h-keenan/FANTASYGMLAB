@@ -315,7 +315,14 @@ const REASONS: Record<string, string> = {
   not_reportable: "That team name can not be reported.",
   league_not_open: "This league is not open for sign-up.",
   leave_from_lobby: "Leave this league from its lobby.",
+  removed_from_league: "You were removed from this league. The commissioner can invite you back.",
+  left_league: "You are not in this league now. An AI GM runs your old team.",
 };
+
+/** The title over the reason when a league page cannot be opened: somebody who was in the league is told so, not "not found". */
+export function leagueGoneTitle(reason: string | undefined): string {
+  return reason === "removed_from_league" || reason === "left_league" ? "You are not in this league" : "League not found";
+}
 
 export function leagueReasonMessage(reason: string, message?: string): string {
   return REASONS[reason] ?? (message && !/^Request failed/.test(message) ? message : "Something went wrong. Try again.");

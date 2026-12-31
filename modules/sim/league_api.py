@@ -26,6 +26,7 @@ from modules.sim import league_views as views
 from modules.sim import real_locks, real_week
 from modules.sim import usernames
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
+from modules.sim.daily_api import raise_if_busy
 from modules.sim.store import SimStoreError
 
 
@@ -45,12 +46,29 @@ def add_league_routes(
             raise SimStoreError(NOT_READY)
         return LeagueStore(backend_factory())
 
+    def told_if_out(league_id: str, uid: str, out: dict[str, Any]) -> dict[str, Any]:
+        """Somebody the commissioner removed, or whose seat went to an AI GM, is told so on every league screen, not "not found". Anybody else
+        (a stranger, a member of other leagues) still gets the one answer a league that does not exist gets, so a private league is never revealed."""
+
+        s = store()
+        row = s.get(league_id)
+        if row is None or row.get("variant") != "private":
+            return out
+        mine = next((m for m in s.members([league_id])[league_id] if str(m["user_id"]) == uid and m.get("status") in GONE), None)
+        if mine is None:
+            return out
+        return commissioner.say("removed_from_league" if mine.get("status") == "removed" else "left_league")
+
     def guarded(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
-                return fn(*args, **kwargs)
-            except SimStoreError:
+                out = fn(*args, **kwargs)
+                if isinstance(out, dict) and out.get("reason") in ("league_not_found", "not_member") and kwargs.get("league_id") and kwargs.get("user"):
+                    return told_if_out(kwargs["league_id"], str(kwargs["user"].get("id") or ""), out)
+                return out
+            except SimStoreError as exc:
+                raise_if_busy(exc)
                 return core.reply("sim_storage_unavailable", message=NOT_READY)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from None
@@ -154,6 +172,9 @@ def add_league_routes(
         private = row is not None and row.get("variant") == "private"  # a friend league is only ever shown to its members, one answer otherwise
         hidden = row is not None and row.get("variant") in ("private", "gauntlet")  # so is a Gauntlet pool
         if row is None or not inside and (row["status"] != "open" or hidden):
+            out = next((m for m in members if str(m["user_id"]) == uid and m.get("status") in GONE), None) if private else None
+            if out is not None:  # somebody the commissioner removed (or handed to an AI GM) is told so, not "not found"
+                return commissioner.say("removed_from_league" if out.get("status") == "removed" else "left_league")
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
             extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
@@ -276,7 +297,8 @@ def add_league_routes(
             raise HTTPException(status_code=404, detail="Not Found")
         try:
             return call(store())
-        except SimStoreError:
+        except SimStoreError as exc:
+            raise_if_busy(exc)  # a service that is busy for a moment is a retry, not chat being off
             return league_chat.say("chat_unavailable")
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None

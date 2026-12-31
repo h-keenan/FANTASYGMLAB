@@ -105,6 +105,7 @@ from modules.sim.personas import PERSONAS
 from modules.sim.rng import WorldRng
 from modules.sim.names import clean_name
 from modules.sim.league_store import LeagueStore
+from modules.sim.daily_api import raise_if_busy
 from modules.sim.store import SimStoreError
 from modules.sim.team_roles import PROJ_CEIL, week_one_roles
 from modules.sim.team_roles import soft_ceiling as tr_soft_ceiling
@@ -1670,11 +1671,11 @@ def add_lobby_routes(
             raise SimStoreError("Supabase tables are not set up yet.")
         return LeagueStore(league_backend_factory())
 
-    def view_of(row: dict[str, Any], members: list[dict[str, Any]], uid: str) -> dict[str, Any]:
+    def view_of(row: dict[str, Any], members: list[dict[str, Any]], uid: str, loaded: dict[str, Any] | None = None) -> dict[str, Any]:
         out = lobby.lobby_view(row, members, uid)
         if not friend_on():
             return out
-        return friend_league.decorate(out, row, members, uid, leagues() if league_backend_factory is not None else None)
+        return friend_league.decorate(out, row, members, uid, leagues() if league_backend_factory is not None else None, loaded)
 
     def store() -> lobby.LobbyStore:
         if backend_factory is None:
@@ -1688,7 +1689,8 @@ def add_lobby_routes(
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return fn(*args, **kwargs)
-            except SimStoreError:
+            except SimStoreError as exc:
+                raise_if_busy(exc)
                 return lobby.reply("sim_storage_unavailable")
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from None
@@ -1723,7 +1725,13 @@ def add_lobby_routes(
                 pass
         rows = [r for r in s.by_ids(ids) if r.get("real_season") is None]  # a real NFL league is listed by its own routes (real_league_api.py), under its own code
         mem = s.members([str(r["id"]) for r in rows])
-        views = [view_of(r, mem[str(r["id"])], uid) for r in rows]
+        loaded = None
+        if friend_on() and league_backend_factory is not None:
+            try:  # two reads for every started league together, so the page costs the same for one league as for eight
+                loaded = friend_league.preload(leagues(), rows)
+            except SimStoreError:
+                loaded = None
+        views = [view_of(r, mem[str(r["id"])], uid, loaded) for r in rows]
         return lobby.reply(lobbies=[v for v in views if not v.get("left")])  # a started shared league you left is no longer yours
 
     @router.get("/lobbies")

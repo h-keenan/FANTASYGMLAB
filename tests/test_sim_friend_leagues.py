@@ -559,8 +559,8 @@ def test_leaving_after_the_start_hands_the_seat_to_an_ai_gm_and_the_league_goes_
     assert out["ok"], out
     assert state_of(env, lid).seats[ben]["mode"] == "autopilot"
     assert leave(env, code, "ben")["reason"] == "not_member"  # a repeat is harmless
-    assert env.client.get(f"/v1/sim/leagues/{lid}/lineup", headers=hdr("ben")).json()["reason"] == "not_member"
-    assert env.client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ben")).json()["reason"] == "league_not_found"
+    assert env.client.get(f"/v1/sim/leagues/{lid}/lineup", headers=hdr("ben")).json()["reason"] == "left_league"
+    assert env.client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ben")).json()["reason"] == "left_league"  # told plainly, no longer "not found"
     assert lid not in [x["id"] for x in env.client.get("/v1/sim/leagues/mine", headers=hdr("ben")).json()["leagues"]]
     assert code not in [x["code"] for x in env.client.get("/v1/sim/lobbies/mine", headers=hdr("ben")).json()["lobbies"]]
     assert view(env, code, "ann")["lobby"]["seats_filled"] == 2

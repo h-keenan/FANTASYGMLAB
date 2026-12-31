@@ -63,7 +63,7 @@ import {
   type SeatAction,
   type ToolKey,
 } from '../lib/simFriendCommissioner';
-import { LEAGUE_REFRESH_ERROR, leagueReasonMessage, leagueScreen } from '../lib/simLeagues';
+import { LEAGUE_REFRESH_ERROR, leagueGoneTitle, leagueReasonMessage, leagueScreen } from '../lib/simLeagues';
 import { listRowDivider } from '../lib/uiPrimitives';
 import { spacing } from '../theme';
 
@@ -332,7 +332,7 @@ export function SimLeagueCommissionerView({ id }: { id: string }) {
   if (res.state === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
   if (res.state === 'error' || !res.data) return <LeagueScroll><ErrorState compact message={res.error || COMMISSIONER_LOAD_ERROR} onRetry={res.reload} /></LeagueScroll>;
   if (leagueScreen(res.data) === 'gone') {
-    return <LeagueScroll><EmptyState icon="trophy-outline" title="League not found" subtitle={leagueReasonMessage(res.data.reason || 'league_not_found')} /></LeagueScroll>;
+    return <LeagueScroll><EmptyState icon="trophy-outline" title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || 'league_not_found')} /></LeagueScroll>;
   }
   const friend = res.data.friend ?? null;
   const page = commissionerPage(friend);

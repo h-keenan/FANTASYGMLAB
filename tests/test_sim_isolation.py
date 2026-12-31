@@ -54,6 +54,10 @@ EXTERNAL_IMPORTERS = {
     # these guards only name the sim path as an exclusion from their scan; they do not import it
     "tests/test_no_local_float_coercers.py": set(),
     "tests/test_no_age_literals_outside_age_profile.py": set(),
+    # writes the example answers the website and app page tests read, from the real Sim routes on the in-memory store (a developer script, never run by the service)
+    "scripts/sim_page_fixtures.py": {
+        "modules.sim.daily_core", "modules.sim.game_api", "modules.sim.league_core", "modules.sim.league_ranks", "modules.sim.league_reactions", "modules.sim.league_store", "modules.sim.league_store.InMemoryLeagueBackend", "modules.sim.league_store.LeagueStore",
+    },
     # the real NFL week tests drive the league clock, worker and the 2025 replay against the in-memory store (no network, no real data)
     "tests/real_week_support.py": {
         "modules.sim.inputs", "modules.sim.inputs.PlayerPool", "modules.sim.league_core", "modules.sim.league_store", "modules.sim.league_store.EPOCH", "modules.sim.league_store.InMemoryLeagueBackend", "modules.sim.league_store.LeagueStore", "modules.sim.league_store.iso", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_data.FileSource",
@@ -171,7 +175,7 @@ def test_no_sim_branches_in_real_code():
     offenders = []
     for path in _py_files(REPO):
         rel = path.relative_to(REPO).as_posix()
-        if rel.startswith("modules/sim/") or rel.startswith("tests/"):
+        if rel.startswith("modules/sim/") or rel.startswith("tests/") or rel == "scripts/sim_page_fixtures.py":  # (that script turns the sim on for its own example run)
             continue
         for lineno, line in enumerate(path.read_text().splitlines(), 1):
             if pattern.search(line):
