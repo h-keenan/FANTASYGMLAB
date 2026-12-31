@@ -29,7 +29,7 @@ def test_session_is_created_lazily_once_and_reused():
     assert supabase_http._session() is first
     adapter = first.get_adapter("https://example.supabase.co")
     assert adapter._pool_connections == 4
-    assert adapter._pool_maxsize == 32
+    assert adapter._pool_maxsize == 100
     assert adapter.max_retries.total == 0
 
 

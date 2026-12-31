@@ -744,8 +744,21 @@ def _enable_background_sleeper_players_refresh() -> None:
     sleeper.PLAYERS_BACKGROUND_REFRESH = True
 
 
+# How many requests one process works on at the same time. Most of a request is waiting for the database, so the usual 40 left people queueing while the
+# processor sat idle (stress test: 50 leagues drafting at once). Heavy pages have their own, much smaller limit (modules.admission) and so does Fantasy Sim's
+# engine. The database connection pools hold as many connections (modules.supabase_http and the Sim backend).
+REQUEST_THREADS = 100
+
+
+def _raise_request_threads() -> None:
+    from anyio.to_thread import current_default_thread_limiter
+
+    current_default_thread_limiter().total_tokens = REQUEST_THREADS
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
+    _raise_request_threads()
     _check_push_token_handoff_key()
     _enable_background_sleeper_players_refresh()
     _warm_players_cache_at_startup()
