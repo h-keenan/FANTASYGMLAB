@@ -19,6 +19,7 @@ export default function SimLeagueDetailScreen({ navigation, route }: NativeStack
       onOpenGauntlet={() => navigation.navigate('SimGauntlet')}
       onChat={() => navigation.navigate('SimLeagueChat', { id })}
       onOpenDraft={() => navigation.navigate('SimLeagueDraft', { id })}
+      onSeason={() => navigation.navigate('SimLeagueSeason', { id })}
     />
   );
 }

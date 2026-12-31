@@ -1381,6 +1381,41 @@ Events (existing funnel path, `feature_use` `sim_game`): `daily_started` and `da
 (per mode starts, finishes, finish rate, median minutes, next-day return rate, each rate beside its sample size); no route.
 `daily_play.yield_finished_daily_result` returns each finished `DailyResult(day_key, user_id, finish, wins, losses)` exactly once.
 
+### A league through the solo screens: recap, head-to-head, awards, season review, Wrapped
+
+`GET /leagues/{id}/game/...` answers the solo game's own payloads from one member's seat (`modules/sim/league_game_view.py`, the solo builders reused,
+never copied). Members only, read only, nothing is played or written; a league on real NFL players or a Gauntlet pool answers `reason: "not_available"`
+on every one of them. `GET /game` carries `capabilities` (`kind: "league"`; `can_advance`, `can_undo`, `can_skip`, `can_revert` and `can_auto_manage`
+are false), and the clients open the solo screens from those flags. Two more say what is on: `can_recap` (a played week's recap can be read on demand,
+a solo game is handed it by Advance) and `can_review` (the season in review and Wrapped open when the league is complete).
+
+The event log's recap is the one the engine wrote for the snapshot's own seat, so every other seat's is derived at read time (`modules/sim/league_recaps.py`).
+Nothing the log stores, and nothing about how it replays, changes: leagues already running get all of it.
+
+- **`GET /game/recap?week=N`** (the last played week by default; `reason: "no_recap"` for a week not played): the solo recap for this member. The
+  league-wide parts are as written (scores, table, awards, injuries with `is_yours` for this seat, claims that settled, AI trades). This seat's own
+  `your_game` (starters, bench, opponent starters, bench points, efficiency, optimal points, win chance, best and worst decision), `moves` and
+  `rival` are the engine's own builders (`game_engine._your_game`, `game_moves`) run on the state the log holds just before the week was scored:
+  one pass over the log (`apply_event`), one evaluator for the week asked for, no season replayed. The result equals the log's own recap for the
+  seat it was written for, a stat line apart (`tests/test_sim_league_recaps.py`). Not in the log, so not here: a player's stat line for the week
+  (`stats` is null) and the slots the engine filled for a person (`auto_filled_slots` is empty). A played week never changes, so a derived week is kept
+  per league, seat and the names the viewer may see (not per log length); the log is read only when a week is missing.
+- **Head-to-head and rivals**: every seat's own book (`state.h2h_user`, as the solo game keeps it for "you") is read from the season's played games
+  (`game_state.h2h_from_history`, the same `record_h2h` the fold uses), against people and AI teams, so the home arc lists rivals and
+  `rivals_since` for everybody. A league is one season, so `state.history` holds every game.
+- **Awards** stay the league's (one set per week, in the recap and the home arc), under the team names this member may see (a reported, hidden name is
+  "Team N" to everybody but its owner).
+- **`GET /game/result`** (only when complete, else `reason: "not_complete"`): the solo result for this seat, `game_result.build_result` on the member's
+  own snapshot and a log read as that member (`league_recaps.seat_log`: their moves carry actor "user", other people's claims, bids, queue and offers
+  are gone, the draft recap is aimed at their team, every lineup is history once the season is over). Grade, decisions that mattered (what their own
+  team would have done, `game_counterfactual`, no replay), the season review, the final table. `seed` is null. The grade is personal; the league's own
+  results (final standings, trophy, ranked points on a Ranked league) stay on `GET /leagues/{id}` and `league_results`, and the two pages link to each
+  other. Cost: one derivation of every played week (one pass, one evaluator per week), the counterfactual tape and the review's fold, then memoised.
+- **`GET /game/wrapped`**: the whole-season deck when complete, "so far" while playing (every card unlocked, as the rest of a league is free).
+- What stays out: undo, revert, skip ahead and auto-manage (the capabilities say so). Privacy: a derived week only reads state before its own
+  `week_scored`, so nothing queued for a later week can reach it; a person never sees another's unplayed lineups, claims, bids or draft queue
+  (`tests/test_sim_league_game.py` and `test_sim_league_recaps.py` sweep every answer).
+
 ### Season twists for ranked leagues (`SIM_TWISTS_ENABLED`, off by default)
 
 One small rule change per rank season, the same for every ranked league and person in it; free, never random per person, announced before joining.

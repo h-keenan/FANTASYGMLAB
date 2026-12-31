@@ -581,6 +581,7 @@ function FinalView({ id, day, friend, trades, chat, result, reload }: { id: stri
               <p className="text-base" data-testid="your-finish">{finishLine(day)}</p>
               {day.you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
               {mates && !pool ? <p className="text-sm" style={muted}>{FRIEND_NOT_RANKED}</p> : null}
+              {pool ? null : <ButtonLink href={`/sim-leagues/${encodeURIComponent(id)}/season`} fullWidth>Your season in review</ButtonLink>}
               <ButtonLink href={pool ? GAUNTLET_PATH : "/sim-leagues"} variant="secondary" fullWidth>{pool ? GAUNTLET_TITLE : mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE}</ButtonLink>
             </div>
           </Surface>

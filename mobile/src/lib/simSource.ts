@@ -36,6 +36,10 @@ export interface SimCaps {
   can_skip: boolean;
   can_revert: boolean;
   can_auto_manage: boolean;
+  /** A played week's recap can be read on demand (a shared league has no Advance to hand it back). */
+  can_recap: boolean;
+  /** The season in review and Wrapped open once the season is over. */
+  can_review: boolean;
   waiver_kind: SimWaiverKind;
   waiver_mode?: "worst" | "rolling" | "bidding";
   /** The next game, and when lineups, claims and cuts close for it (shared leagues only). */
@@ -64,6 +68,8 @@ export const SOLO_CAPS: SimCaps = {
   can_skip: true,
   can_revert: true,
   can_auto_manage: true,
+  can_recap: false,
+  can_review: true,
   waiver_kind: "claims",
   next_game_at: null,
   commands_close_at: null,

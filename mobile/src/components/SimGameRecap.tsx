@@ -252,6 +252,7 @@ function DailyFinalSlot({ gameId }: { gameId: string }) {
 /** Final screen: champion, record, grade and the decisions that mattered. */
 export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame: () => void; onHub: () => void }) {
   const { gameId, game } = ctx;
+  const league = ctx.caps?.kind === 'league'; // a shared league: no Play again, and the hub is the league's own results page
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -377,16 +378,17 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         </SimPopIn>
         {view.summaryText ? <AppText style={common.body}>{view.summaryText}</AppText> : null}
         {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. A Daily Season has no second season: its card above holds the main button. */}
-        {game.daily ? null : <Button label="Play again" onPress={onNewGame} style={{ alignSelf: 'stretch' }} />}
+        {game.daily || league ? null : <Button label="Play again" onPress={onNewGame} style={{ alignSelf: 'stretch' }} />}
+        {league ? <Button label="League results" onPress={onHub} style={{ alignSelf: 'stretch' }} /> : null}
         <View style={common.wrapRow}>
-          <Button label="All games" variant="secondary" onPress={onHub} />
+          {league ? null : <Button label="All games" variant="secondary" onPress={onHub} />}
           <Button label="Share your season" variant="secondary" onPress={() => setSharing(true)} />
           <SeasonWrappedLauncher label="Season Wrapped" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
         </View>
       </AccentCard>
       )}
 
-      <SimAchievementsModule payload={achievements} seasonNo={game.dynasty?.season_no ?? 1} id="final.achievements" openOnPhone />
+      {league ? null : <SimAchievementsModule payload={achievements} seasonNo={game.dynasty?.season_no ?? 1} id="final.achievements" openOnPhone />}
 
       {dynasty ? null : <SegmentedTabBar options={SIM_REVIEW_VIEWS.map((v) => ({ key: v.value, label: v.label, glyph: v.glyph }))} active={tab} onChange={setTab} />}
       {dynasty || tab === 'standings' ? (
@@ -412,7 +414,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         <SeasonReviewSections sections={sections} only={sections.filter((sec) => simReviewViewFor(sec.id) === tab).map((sec) => sec.id)} closed={SIM_REVIEW_COLLAPSED_ON_PHONE} />
       )}
       <AppText style={common.muted}>
-        A game, not a forecast. Season {game.settings.regular_weeks} weeks plus playoffs against AI managers; nothing here touches your real leagues.
+        {league
+          ? `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs with your league; nothing here touches your real leagues.`
+          : `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs against AI managers; nothing here touches your real leagues.`}
       </AppText>
       {dynasty ? null : <SimReviewShareModal visible={sharing} onClose={() => setSharing(false)} model={shareModel} sections={sections} />}
     </View>

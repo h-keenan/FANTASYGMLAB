@@ -32,6 +32,23 @@ describe("SimFinalView", () => {
     expect(screen.getByText(/finished 2nd/)).toBeTruthy();
   });
 
+  it("a shared league's final page has no Play again and goes back to the league's own results", async () => {
+    vi.mocked(api.getSimGameResult).mockResolvedValue({
+      ok: true,
+      result: { champion: null, final_standings: [row("1", true, "missed")], grade: { letter: "B" }, decisions_that_mattered: [] },
+    } as never);
+    const onHub = vi.fn();
+    const leagueCtx = { gameId: "league:L1", caps: { kind: "league" }, game: { settings: { regular_weeks: 14 } } } as unknown as SimCtx;
+    render(<SimFinalView ctx={leagueCtx} onNewGame={() => {}} onHub={onHub} />);
+    await waitFor(() => expect(screen.getByTestId("final-result")).toBeTruthy());
+    expect(screen.queryByText("Play again")).toBeNull();
+    expect(screen.queryByText("All games")).toBeNull();
+    expect(screen.getByText(/plus playoffs with your league/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "League results" }));
+    expect(onHub).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.getSimGameResult)).toHaveBeenCalledWith("league:L1");
+  });
+
   it("renders a missed-playoffs result with no champion, no decisions and no summary", async () => {
     vi.mocked(api.getSimGameResult).mockResolvedValue({
       ok: true,
