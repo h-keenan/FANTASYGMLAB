@@ -25,6 +25,7 @@ from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
+from modules.sim import league_game_view as gview
 from modules.sim import real_locks, real_week
 from modules.sim import friend_invites, friends, friends_views
 from modules.sim import usernames
@@ -32,6 +33,7 @@ from modules.sim.lobby import LobbyStore
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
 from modules.sim.daily_api import raise_if_busy
 from modules.sim.store import SimStoreError
+from modules.sim.types import FLEX_SLOTS, GAME_POSITIONS
 
 
 def _now() -> datetime:
@@ -360,6 +362,170 @@ def add_league_routes(
         if real_locks.is_real(row):
             out.update(real_week.claims_note(s, row, state))
         return core.reply(**out)
+
+    # ------------------------------------------------- the solo game's screens, from one member's seat
+    # Same payloads as /v1/sim/games/{id}/... (the builders are the solo ones, see league_game_view). Members only, read only: nothing here
+    # advances the league or writes to it, and what another person queued for the coming week is never in an answer.
+
+    def game_env(**extra: Any) -> dict[str, Any]:
+        return {"ok": True, "reason": "", "is_premium": True, "upsell": None, "preview": None, **extra}
+
+    def game_seen(league_id: str, user: dict[str, Any]):
+        """``(store, row, members, Seen)`` or the reply to send instead."""
+
+        uid, s = uid_of(user), store()
+        row, members = loaded(s, league_id)
+        member = s.member(league_id, uid)
+        if row is None or member is None:
+            return core.reply("not_member" if row is not None and row.get("variant") != "private" else "league_not_found")
+        if not member.get("tid"):
+            return core.reply("league_not_playing")
+        if not gview.is_supported(row):
+            return core.reply("not_available", message="A league on real NFL players keeps its own pages.")
+        if row["status"] not in ("playing", "complete"):
+            return core.reply("league_not_playing")
+        snap = core.get_snapshot(s, league_id)
+        state = s.load_state(league_id, snap)
+        reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
+        names = views.team_names(snap, members, uid, reported)
+        return s, row, members, gview.open_view(league_id, row, snap, state, str(member["tid"]), names)
+
+    @router.get("/leagues/{league_id}/game")
+    @guarded
+    def league_game(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        _, row, _, seen = got
+        caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and row.get("variant") == "private",
+                                  chat=league_chat.availability(row) if league_chat.enabled() else None)
+        return game_env(game=gview.game(seen), capabilities=caps)
+
+    @router.get("/leagues/{league_id}/game/home")
+    @guarded
+    def league_game_home(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        seen = got[3]
+        if seen.state.status not in ("in_season", "playoffs"):
+            return game_env(reason="wrong_phase", phase={"drafting": "draft", "offseason": "offseason"}.get(seen.state.status, "complete"))
+        return {**game_env(), **gview.home_payload(seen), "achievements": {"items": [], "counts": {}}}
+
+    @router.get("/leagues/{league_id}/game/lineup")
+    @guarded
+    def league_game_lineup(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        seen = got[3]
+        if seen.state.status == "drafting":
+            return game_env(reason="wrong_phase", phase="draft")
+        return {**game_env(), **gview.lineup_payload(seen)}
+
+    @router.get("/leagues/{league_id}/game/players")
+    @guarded
+    def league_game_players(league_id: str, q: str = "", pos: str = "", status: str = "", team: str = "", sort: str = "projection",
+                            page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        pos = pos.upper()
+        if pos and pos not in GAME_POSITIONS and pos not in FLEX_SLOTS:
+            raise ValueError("pos must be one of QB, RB, WR, TE, K, DEF, FLEX, WRRB_FLEX, REC_FLEX, SUPER_FLEX.")
+        if status not in ("", "available", "rostered", "mine", "injured", "bye"):
+            raise ValueError("status must be available, rostered, mine, injured or bye.")
+        from modules.sim import game_view
+
+        if sort not in game_view.SORTS:
+            raise ValueError("sort must be one of: " + ", ".join(game_view.SORTS))
+        return {**game_env(), **gview.players_payload(got[3], q=q, pos=pos, status=status, team=team, sort=sort, page=page, page_size=page_size)}
+
+    @router.get("/leagues/{league_id}/game/players/{pid}")
+    @guarded
+    def league_game_player(league_id: str, pid: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        if pid not in got[3].snap.players:
+            raise HTTPException(status_code=404, detail="Player not found.")
+        return {**game_env(), **gview.player_payload(got[3], pid)}
+
+    @router.get("/leagues/{league_id}/game/players/{pid}/history")
+    @guarded
+    def league_game_player_history(league_id: str, pid: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        s, seen = got[0], got[3]
+        root = seen.snap.root
+        if not any(pid in root.season_view(n).players for n in range(1, max(1, int(root.settings.seasons)) + 1)):
+            raise HTTPException(status_code=404, detail="Player not found.")
+        return {**game_env(), **gview.player_history(seen, lambda: s.load_events(league_id), pid), "achievements": []}
+
+    @router.get("/leagues/{league_id}/game/teams/{team_id}")
+    @guarded
+    def league_game_team(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        if team_id not in got[3].snap.tids:
+            raise HTTPException(status_code=404, detail="Team not found.")
+        return {**game_env(), **gview.team_payload(got[3], team_id)}
+
+    @router.get("/leagues/{league_id}/game/teams/{team_id}/history")
+    @guarded
+    def league_game_team_history(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        s, seen = got[0], got[3]
+        if team_id not in seen.snap.tids:
+            raise HTTPException(status_code=404, detail="Team not found.")
+        return {**game_env(), **gview.team_history(seen, lambda: s.load_events(league_id), team_id)}
+
+    @router.get("/leagues/{league_id}/game/league")
+    @guarded
+    def league_game_league(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        if got[3].state.status == "drafting":
+            return game_env(reason="wrong_phase", phase="draft")
+        return {**game_env(), **gview.league_payload(got[3])}
+
+    @router.get("/leagues/{league_id}/game/league/rosters")
+    @guarded
+    def league_game_rosters(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        if got[3].state.status == "drafting":
+            return game_env(reason="wrong_phase", phase="draft")
+        return {**game_env(), **gview.rosters_payload(got[3])}
+
+    @router.get("/leagues/{league_id}/game/picks")
+    @guarded
+    def league_game_picks(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        if not got[3].snap.settings.dynasty:
+            return game_env(reason="not_dynasty")
+        return {**game_env(), **gview.picks_payload(got[3])}
+
+    @router.get("/leagues/{league_id}/game/recap")
+    @guarded
+    def league_game_recap(league_id: str, week: int = 0, user: dict[str, Any] = Depends(require_user)):
+        """The recap of a played week (the last one by default), as this member may see it. Nothing is played to answer it."""
+
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        seen = got[3]
+        want = week or max((int(k) for k in seen.state.recaps), default=0)
+        recap = gview.recap_payload(seen, want)
+        return game_env(reason="" if recap else "no_recap", recap=recap, also_played=[])
 
     @router.post("/leagues/{league_id}/report-name")
     @guarded

@@ -1,0 +1,141 @@
+"""A shared league read through the solo game's screens: same payloads, one member's seat, nothing another person queued."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from modules.sim import league_game_view as gview
+from modules.sim import league_core as core
+from tests.test_sim_commissioner import cmd
+from tests.test_sim_friend_leagues import hdr, state_of, tid_of
+from tests.test_sim_friend_waivers import claim, free, league, tick
+
+ROUTES = ("", "/home", "/lineup", "/players?page_size=40", "/league", "/league/rosters", "/recap")
+
+
+def get(env, lid, user, path):
+    r = env.client.get(f"/v1/sim/leagues/{lid}/game{path}", headers=hdr(user))
+    assert r.status_code == 200, (path, r.text)
+    return r.json()
+
+
+def everything(env, lid, user):
+    """Every payload a screen reads for this member: the routes above, every team, and a few players and histories."""
+
+    out = {p or "/": get(env, lid, user, p) for p in ROUTES}
+    for tid in sorted(out["/league/rosters"]["teams"], key=lambda t: t["team_id"]):
+        out[f"/teams/{tid['team_id']}"] = get(env, lid, user, f"/teams/{tid['team_id']}")
+        out[f"/teams/{tid['team_id']}/history"] = get(env, lid, user, f"/teams/{tid['team_id']}/history")
+    for pid in [p["id"] for p in out["/players?page_size=40"]["items"][:5]]:
+        out[f"/players/{pid}"] = get(env, lid, user, f"/players/{pid}")
+        out[f"/players/{pid}/history"] = get(env, lid, user, f"/players/{pid}/history")
+    return out
+
+
+@pytest.fixture()
+def bidding():
+    env, code, lid = league("bidding", 100)
+    tick(env, lid)  # one week played: there is a recap, and the week after it is open for claims
+    return env, lid
+
+
+def worst_starter_swap(env, lid, user):
+    """A lineup change by one person: a starter goes to the bench and a bench player of the same position takes his slot."""
+
+    mine = env.client.get(f"/v1/sim/leagues/{lid}/lineup", headers=hdr(user)).json()
+    slots = [[s["slot"], s["player"]["id"] if s["player"] else None] for s in mine["slots"]]
+    for i, s in enumerate(mine["slots"]):
+        same = [b["id"] for b in mine["bench"] if s["player"] and b["pos"] == s["player"]["pos"]]
+        if same:
+            old, slots[i][1] = slots[i][1], same[0]
+            return cmd(env, user, lid, "lineup", slots=slots), old
+    raise AssertionError("no bench player fits a starting slot")
+
+
+def test_the_screens_read_the_solo_payloads_from_the_members_own_seat(bidding):
+    env, lid = bidding
+    a = get(env, lid, "ann", "")
+    assert a["ok"] and a["game"]["you"]["team_id"] == tid_of(env, lid, "ann") and a["game"]["status"] == "in_season"
+    b = get(env, lid, "ben", "")
+    assert b["game"]["you"]["team_id"] == tid_of(env, lid, "ben") != a["game"]["you"]["team_id"]
+    assert a["game"]["you"]["name"] == "Ann FC" and b["game"]["you"]["name"] == "Ben FC"
+    home = get(env, lid, "ann", "/home")
+    assert home["ok"] and "checklist" in home and home["achievements"] == {"items": [], "counts": {}}
+    assert [s["player"] is None or s["player"]["id"] for s in get(env, lid, "ann", "/lineup")["slots"]]
+    page = get(env, lid, "ann", "/players?page_size=10&status=available")
+    assert page["ok"] and page["items"] and page["queued_claims"] == []
+    one = get(env, lid, "ann", f"/players/{page['items'][0]['id']}")
+    assert one["ok"]
+    assert get(env, lid, "ann", "/league")["ok"]
+
+
+def test_the_capabilities_say_what_this_game_cannot_do(bidding):
+    env, lid = bidding
+    caps = get(env, lid, "ann", "")["capabilities"]
+    assert (caps["kind"], caps["can_advance"], caps["can_undo"], caps["can_skip"], caps["can_revert"]) == ("league", False, False, False, False)
+    assert caps["waiver_kind"] == "bidding" and caps["budget_total"] == 100 and caps["budget_left"] == 100
+    assert caps["next_game_at"] and caps["commands_close_at"] and caps["closed"] is False
+    assert caps["people_trades"] is True and caps["variant"] == "private"
+
+
+def test_what_another_person_queued_never_changes_my_answers(bidding):
+    env, lid = bidding
+    before = everything(env, lid, "ann")
+    pid = free(env, lid, "ben", last=1)["items"][0]["id"]
+    done = claim(env, lid, "ben", pid, bid=37)
+    assert done["ok"], done
+    changed, benched = worst_starter_swap(env, lid, "ben")
+    assert changed.get("ok"), changed
+    after = everything(env, lid, "ann")
+    assert after == before  # strict: not one field of any of ann's screens moved
+    text = json.dumps(after)
+    assert done["claim_id"] not in text and '"bid": 37' not in text
+    mine = get(env, lid, "ben", "/players?page_size=40&status=available")
+    assert [c["add"]["id"] for c in mine["queued_claims"]] == [pid]
+    assert get(env, lid, "ben", "")["game"]["pending"]["claims"] == 1 and get(env, lid, "ann", "")["game"]["pending"]["claims"] == 0
+
+
+def test_another_persons_lost_claim_and_hidden_name_stay_theirs(bidding):
+    env, lid = bidding
+    pid = free(env, lid, "ben", last=1)["items"][0]["id"]
+    assert claim(env, lid, "ben", pid, bid=5)["ok"] and claim(env, lid, "ann", pid, bid=60)["ok"]
+    tick(env, lid)
+    for user, other in (("ann", "ben"), ("ben", "ann")):
+        recap = get(env, lid, user, "/recap")["recap"]
+        mine = next(t for t in get(env, lid, user, "/league/rosters")["teams"] if t["is_you"])
+        assert all(w["ok"] or w["team_id"] == mine["team_id"] for w in recap["waivers"])
+        assert recap["your_game"]["starters"] == []
+        for h in (get(env, lid, user, f"/teams/{tid_of(env, lid, other)}/history"),):
+            assert h["ok"]
+    ann_losses = [w for w in get(env, lid, "ann", "/recap")["recap"]["waivers"] if not w["ok"]]
+    ben_losses = [w for w in get(env, lid, "ben", "/recap")["recap"]["waivers"] if not w["ok"]]
+    assert ann_losses == [] and len(ben_losses) == 1 and ben_losses[0]["is_you"] is True
+
+
+def test_the_other_persons_lineup_is_their_best_one_not_the_one_they_chose(bidding):
+    env, lid = bidding
+    snap = gview.viewer_snap(core.get_snapshot(env.store, lid), lid, tid_of(env, lid, "ann"), {}, state_of(env, lid))
+    changed, _ = worst_starter_swap(env, lid, "ben")
+    assert changed["ok"]
+    state = state_of(env, lid)
+    ben = tid_of(env, lid, "ben")
+    seen = gview.viewer_state(snap, state, tid_of(env, lid, "ann"), {})
+    assert state.lineups[ben] != seen.lineups[ben]  # what he chose is in the log, not in what ann's screens are built from
+    assert seen.lineups[tid_of(env, lid, "ann")] == state.lineups[tid_of(env, lid, "ann")]
+    assert seen.claims == [] and seen.offers == []
+
+
+def test_reads_write_nothing_and_only_members_read(bidding):
+    env, lid = bidding
+    seq, rows = state_of(env, lid).seq, {k: len(v) for k, v in env.league.tables.items()}
+    everything(env, lid, "ann")
+    assert state_of(env, lid).seq == seq and {k: len(v) for k, v in env.league.tables.items()} == rows
+    for path in ROUTES:
+        out = env.client.get(f"/v1/sim/leagues/{lid}/game{path}", headers=hdr("stranger")).json()
+        assert out["ok"] is False and out["reason"] == "league_not_found"
+    assert env.client.get(f"/v1/sim/leagues/{lid}/game", headers={}).status_code == 401
+    assert env.client.get(f"/v1/sim/leagues/{lid}/game/players?pos=XX", headers=hdr("ann")).status_code == 422
+    assert env.client.get(f"/v1/sim/leagues/{lid}/game/players/nobody", headers=hdr("ann")).status_code == 404
+    assert env.client.get(f"/v1/sim/leagues/{lid}/game/teams/nobody", headers=hdr("ann")).status_code == 404
