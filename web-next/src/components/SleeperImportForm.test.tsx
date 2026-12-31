@@ -518,6 +518,82 @@ describe("SleeperImportForm", () => {
     expect(onLeagueChosen).toHaveBeenCalledWith("league-a", "League A");
   });
 
+  it("says which checked leagues were not saved and why, retries only those, and still opens the saved one", async () => {
+    vi.mocked(api.lookupSleeperLeagues).mockResolvedValue({
+      ok: true,
+      status: "ok",
+      username: "someone",
+      leagues: [
+        { league_id: "league-a", name: "League A", season: "2026", total_rosters: 12 },
+        { league_id: "league-b", name: "League B", season: "2026", total_rosters: 10 },
+        { league_id: "league-c", name: "League C", season: "2026", total_rosters: 10 },
+      ],
+      message: "",
+    });
+    vi.mocked(api.linkSleeperUsername).mockResolvedValue({ ok: true } as never);
+    vi.mocked(api.saveLeague).mockClear();
+    vi.mocked(api.saveLeague)
+      .mockResolvedValueOnce({ ok: true, reason: "", cap: 5 })
+      .mockResolvedValueOnce({ ok: false, reason: "provider_unavailable", cap: 0 })
+      .mockResolvedValueOnce({ ok: true, reason: "", cap: 5 });
+    const onLeagueChosen = vi.fn();
+    render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
+    openSleeper();
+    fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
+    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /League B/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /League C/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect 3 leagues" }));
+    await waitFor(() => expect(screen.getByTestId("partial-save")).toBeInTheDocument());
+    expect(screen.getByText("Connected 2 of 3.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/League B was not saved/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/temporarily unreachable/i);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/League A|League C/);
+    expect(onLeagueChosen).not.toHaveBeenCalled();
+    // Try again sends only the one that failed, and a success there opens the first saved league.
+    vi.mocked(api.saveLeague).mockClear();
+    vi.mocked(api.saveLeague).mockResolvedValueOnce({ ok: true, reason: "", cap: 5 });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith("league-a", "League A"));
+    expect(api.saveLeague).toHaveBeenCalledTimes(1);
+    expect(api.saveLeague).toHaveBeenCalledWith(expect.objectContaining({ leagueId: "league-b" }));
+  });
+
+  it("a second try that hits the plan limit shows the limit and what still failed, not the old list", async () => {
+    vi.mocked(api.lookupSleeperLeagues).mockResolvedValue({
+      ok: true,
+      status: "ok",
+      username: "someone",
+      leagues: ["a", "b", "c"].map((k) => ({ league_id: `league-${k}`, name: `League ${k.toUpperCase()}`, season: "2026", total_rosters: 12 })),
+      message: "",
+    });
+    vi.mocked(api.linkSleeperUsername).mockResolvedValue({ ok: true } as never);
+    vi.mocked(api.saveLeague)
+      .mockResolvedValueOnce({ ok: true, reason: "", cap: 5 })
+      .mockResolvedValueOnce({ ok: false, reason: "provider_unavailable", cap: 0 })
+      .mockResolvedValueOnce({ ok: false, reason: "provider_unavailable", cap: 0 })
+      .mockResolvedValueOnce({ ok: false, reason: "at_cap", cap: 1 })
+      .mockResolvedValueOnce({ ok: false, reason: "provider_unavailable", cap: 0 });
+    const onLeagueChosen = vi.fn();
+    render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
+    openSleeper();
+    fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
+    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /League B/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /League C/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect 3 leagues" }));
+    await waitFor(() => expect(screen.getByText("Connected 1 of 3.")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByText("Free includes 1 league. Upgrade to add more.")).toBeInTheDocument());
+    expect(screen.queryByTestId("partial-save")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(/League C was not saved/);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/League B/);
+    fireEvent.click(screen.getByRole("button", { name: /continue to league a/i }));
+    expect(onLeagueChosen).toHaveBeenCalledWith("league-a", "League A");
+  });
+
   it("shows five equal platform tiles, the sample league and the account row on one screen, with no More ways collapse", async () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} accountSlot={<p>account form</p>} />);
     expect(screen.queryByRole("button", { name: /more ways to connect/i })).toBeNull();

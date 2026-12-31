@@ -55,6 +55,7 @@ from modules.sim.lobby import reply
 from modules.sim.store import CONFLICT, SimStoreError
 from modules.sim.types import is_pick_id
 
+EVENT_TRIES = 6
 OPEN, REVIEW, APPLYING = "open", "review", "applying"
 LIVE = (OPEN, REVIEW, APPLYING)
 DONE = ("accepted", "declined", "cancelled", "expired", "vetoed", "void")
@@ -437,14 +438,39 @@ def _line_done(ctx: Ctx, row: Mapping[str, Any], how: str, read: Mapping[str, An
 # ------------------------------------------------------------- applying a trade
 
 
+def _away(state: GameState, tid: str) -> bool:
+    """True while the log has not seen this person do anything this week (or an AI GM runs the team)."""
+
+    seat = state.seats.get(tid)
+    return seat is not None and (seat["mode"] == "autopilot" or seat["active_week"] != state.week)
+
+
+def mark_here(ctx: Ctx, tid: str, now: datetime) -> None:
+    """The person on this seat just used a trade command: they are here, so the AI GM gives the team back, exactly as for every other command
+    (``league_core.run_command``). Without it an AI GM could drop or trade the very player the person had just offered. Gated on the log's next
+    number like every write. Not in the cutoff before a game, when the log is closed to people. Safe to repeat."""
+
+    if in_cutoff(ctx.league, now):
+        return
+    for _ in range(EVENT_TRIES):
+        state = ctx.leagues.load_state(ctx.lid, ctx.snap)
+        if state.status in ("complete", "offseason") or not _away(state, tid):
+            return
+        em = Emitter(state, ctx.snap)
+        em.emit(state.week, tid, "seat_set", tid=tid, mode="human")
+        try:
+            ctx.leagues.append_events(ctx.lid, em.events)
+            return
+        except GameConflict:
+            continue
+
+
 def emit_trade(em: Emitter, state: GameState, row: Mapping[str, Any], plan: Plan, actor: str, *, seat: str | None = None) -> None:
     """The events of an accepted trade, in one batch: (the accepting person is here), the swap, then every named drop. The swap is the
     engine's own ``trade`` event, keyed by the row's id so the log can say which row it was."""
 
-    if seat is not None:
-        seat_row = state.seats.get(seat)
-        if seat_row is not None and (seat_row["mode"] == "autopilot" or seat_row["active_week"] != state.week):
-            em.emit(state.week, seat, "seat_set", tid=seat, mode="human")  # any command counts as being here, as in league_core.run_command
+    if seat is not None and _away(state, seat):
+        em.emit(state.week, seat, "seat_set", tid=seat, mode="human")  # any command counts as being here, as in league_core.run_command
     em.emit(state.week, actor, "trade", team_a=str(row["from_tid"]), team_b=str(row["to_tid"]), give=[str(p) for p in row["give"]],
             get=[str(p) for p in row["get"]], key=f"p:{row['id']}", source="people")
     for tid, drops in ((str(row["from_tid"]), plan.from_drops), (str(row["to_tid"]), plan.to_drops)):
@@ -866,7 +892,10 @@ def make_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping
     if table_ready(leagues) and (again := _repeat(leagues, league_id, user_id, body)) is not None:
         return again
     prepared = prepare_offer(leagues, league_id, user_id, body, now)
-    return prepared if isinstance(prepared, dict) else _store_offer(*prepared)
+    if isinstance(prepared, dict):
+        return prepared
+    mark_here(prepared[0], prepared[1]["from_tid"], now)  # before the row: an offer never stands on a team an AI GM still runs
+    return _store_offer(*prepared)
 
 
 def counter(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -898,6 +927,7 @@ def counter(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, b
     if not resumed and not _set(leagues, trade_id, {"status": OPEN}, {"status": "declined", "closed_reason": "countered", "closed_at": iso(now),
                                                                       "closed_command": command}):
         return say("offer_closed")
+    mark_here(prepared[0], prepared[1]["from_tid"], now)
     out = _store_offer(*prepared)
     _set(leagues, trade_id, {"status": "declined"}, {"countered_by": out["trade_id"]})
     return {**out, "countered": trade_id}
@@ -966,6 +996,7 @@ def _agree_for_review(ctx: Ctx, row: dict[str, Any], state: GameState, drops: li
         make_plan(ctx, state, row, drops, _others_locked(live, str(row["id"])))
     except GameError as err:
         return say(err.code, message=str(err), **err.detail)
+    mark_here(ctx, str(row["to_tid"]), now)
     until = parse_time(iso(now)) + timedelta(hours=REVIEW_HOURS)
     values = {"status": REVIEW, "to_drops": drops, "accepted_at": iso(now), "review_until": iso(until), "closed_command": command,
               "pause_used_at_accept": clock.pause_used(ctx.league), "accept_seq": state.seq, "fair": fair_read(ctx.snap, state, row)}
@@ -1041,7 +1072,7 @@ def cancel(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, bo
 
 def _close_own(leagues, league_id, user_id, trade_id, body, now, *, who: str, status: str, wrong: str) -> dict[str, Any]:
     """Decline (the recipient) or cancel (the offerer): one conditional update from ``open``. Allowed at any time, in the game cutoff and while
-    the league is paused too, because it never touches the league log. A repeat of the same command answers ``duplicate``."""
+    the league is paused too, because the answer never waits for the league log (outside the cutoff the person is also marked as here). A repeat of the same command answers ``duplicate``."""
 
     command = _command_id(body)
     ctx, me, row, err = _answer_gate(leagues, league_id, user_id, trade_id, now, playing=False)
@@ -1051,6 +1082,8 @@ def _close_own(leagues, league_id, user_id, trade_id, body, now, *, who: str, st
         return say(wrong)
     if row["status"] == status and row.get("closed_command") == command:
         return reply(trade_id=trade_id, status=status, duplicate=True)
+    if row["status"] == OPEN:
+        mark_here(ctx, str(me["tid"] or ""), now)
     if not _set(leagues, trade_id, {"status": OPEN}, {"status": status, "closed_at": iso(now), "closed_reason": status, "closed_command": command}):
         fresh = row_of(leagues, ctx.lid, trade_id)
         if fresh is not None and fresh["status"] == status and fresh.get("closed_command") == command:

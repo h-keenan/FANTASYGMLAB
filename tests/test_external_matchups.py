@@ -20,6 +20,15 @@ import pytest
 from modules import espn_leagues, external_leagues, external_matchups, fleaflicker_leagues, mfl_leagues, this_week
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def _regular_season_now(monkeypatch):
+    """The fixtures are in-season leagues: pin the one week clock to a regular-season week so these tests do not depend on today's date."""
+
+    from modules import season_clock
+
+    monkeypatch.setattr(season_clock, "nfl_week", lambda today=None: 11)
 FF_KEY = "fleaflicker:206154:2025"
 MFL_KEY = "mfl:10015:2025"
 ESPN_KEY = "espn:42654852:2025"

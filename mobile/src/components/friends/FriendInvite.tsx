@@ -69,6 +69,24 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one preview per code (and per "Try again")
   }, [code, attempt]);
 
+  // The join request itself (the person has an account by now, and a username when one was asked for).
+  const sendJoin = async (name: string, passed: boolean): Promise<boolean> => {
+    const fav = await readFavoriteTeam();
+    const res = await api.joinFriendLeague(code, { ...(name.trim() ? { team_name: name.trim() } : {}), ...(fav ? { fav_team: fav } : {}) });
+    if (res.ok || res.reason === 'already_joined') {
+      onJoined(code);
+      return true;
+    }
+    if (res.reason === 'age_check_required') {
+      if (passed) setError(AGE_RECHECK_MESSAGE);
+      else setNeedAge(true);
+    }
+    else setError(friendReasonMessage(res.reason, res.field));
+    return false;
+  };
+
+  // Order: the account (a guest one for a signed-out friend), then the username step (once, when usernames are on and none is saved),
+  // then the join. The join resumed after the guest sign-in goes through the same steps, so it asks for the username too.
   const join = async (name = teamName, passed = false) => {
     setBusy(true);
     setError(null);
@@ -84,17 +102,8 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
         }
         return;
       }
-      const fav = await readFavoriteTeam();
-      const res = await api.joinFriendLeague(code, { ...(name.trim() ? { team_name: name.trim() } : {}), ...(fav ? { fav_team: fav } : {}) });
-      if (res.ok || res.reason === 'already_joined') {
-        onJoined(code);
-        return;
-      }
-      if (res.reason === 'age_check_required') {
-        if (passed) setError(AGE_RECHECK_MESSAGE);
-        else setNeedAge(true);
-      }
-      else setError(friendReasonMessage(res.reason, res.field));
+      const gated = await requireUsername(() => sendJoin(name, passed), 'Save and join');
+      if (gated.ran && gated.value) return;
     } catch (e) {
       setError(failureText(e));
     }
@@ -197,7 +206,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
       <PracticeNote />
       <NoteRow glyph="shield">{NO_MONEY_NOTE}</NoteRow>
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
-      <Button label={`Join ${leagueName}`} loading={busy} disabled={needAge} onPress={() => void requireUsername(() => join(), 'Save and join')} />
+      <Button label={`Join ${leagueName}`} loading={busy} disabled={needAge} onPress={() => void join()} />
       {session || !onSignIn ? null : <Button label={JOIN_SIGN_IN} variant="ghost" onPress={onSignIn} />}
     </FriendScroll>
   );
