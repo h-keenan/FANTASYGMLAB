@@ -2,7 +2,7 @@
 // No real Sleeper, Supabase or Stripe call and no secret: localhost:8000 (the API) and dummy.supabase.co (auth + saved_leagues) are answered by
 // route handlers below; any other host is aborted. Waits are on selectors / locator state, never fixed sleeps.
 //
-//   1  signed-out landing: platform buttons above the fold, quiz only after a connect entry; "look around a sample league" -> the sample league whose Today has real modules
+//   1  signed-out landing: connect button above the fold, quiz only after a connect entry; "look around a sample league" -> the sample league whose Today has real modules
 //   2  signed-out connect: Sleeper username -> mocked lookup + save -> /dashboard/<id> Today with modules filled
 //   2b signed-in (stubbed session) with no league: onboarding intro, then the connect step, then Today
 //   3  free account, no league: "No saved league yet" with Connect + Sample actions
@@ -140,21 +140,21 @@ async function check(env, name, { app = false, expectText = [], expectSel = [], 
 const browser = await pw.chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
 
-// 1. Signed-out landing: headline plus the three platform buttons are above the fold at 390x844, the quiz only appears AFTER
+// 1. Signed-out landing: headline plus the connect button are above the fold at 390x844, the quiz only appears AFTER
 //    a connect entry; "look around a sample league" -> the sample league whose Today has real modules.
 {
   const env = await newPage(browser, world());
   await goto(env, "/");
-  await check(env, "1a landing (signed out, first visit)", { expectSel: ['[data-testid="platform-web"]', '[data-testid="practice-season-link"]', '[data-testid="sample-league-link"]'], expectText: ["Fantasy football advice for your exact roster"] });
+  await check(env, "1a landing (signed out, first visit)", { expectSel: ['[data-testid="landing-platform-status"]', '[data-testid="practice-season-link"]', '[data-testid="sample-league-link"]'], expectText: ["Fantasy football advice for your exact team"] });
   const fails = [];
-  // Landing v2: the one primary action (Get started free) is the above-the-fold control; the device tiles moved to the closing section.
+  // Landing v2: the one primary action (Connect my league) is the above-the-fold control.
   const web = await env.page.locator('[data-testid="landing-create"]').boundingBox();
   const h1 = await env.page.locator("h1").first().boundingBox();
-  if (!web || web.y + web.height > 844) fails.push(`Get started free not fully above the fold (bottom ${web ? Math.round(web.y + web.height) : "missing"} > 844)`);
-  if (web && h1 && web.y < h1.y + h1.height - 1) fails.push("Get started free is above the headline");
+  if (!web || web.y + web.height > 844) fails.push(`the connect button is not fully above the fold (bottom ${web ? Math.round(web.y + web.height) : "missing"} > 844)`);
+  if (web && h1 && web.y < h1.y + h1.height - 1) fails.push("the connect button is above the headline");
   if (await env.page.locator(".onboarding-welcome, .onboarding-skip").count()) fails.push("the quiz showed BEFORE the visitor chose a path");
   if (await env.page.locator('img[alt="FantasyDesk"]').count() > 1) fails.push("brand lockup rendered more than once");
-  console.log(`${fails.length ? "FAIL" : "ok  "} 1a Get started free above the fold, quiz not first${fails.length ? "  " + fails.join("; ") : ""}`);
+  console.log(`${fails.length ? "FAIL" : "ok  "} 1a connect button above the fold, quiz not first${fails.length ? "  " + fails.join("; ") : ""}`);
   results.push({ name: "1a above the fold", fails });
   await env.page.getByTestId("sample-league-link").first().click();
   await env.page.waitForURL("**/sample-league", { timeout: T });
@@ -168,10 +168,10 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
 {
   const env = await newPage(browser, world());
   await goto(env, "/");
-  // One-screen landing: the connect flow stays collapsed until the visitor asks (Mac & Windows -> quiz -> connect form).
-  await check(env, "2 landing (signed out, first visit)", { expectSel: ['[data-testid="platform-web"]'] });
+  // One-screen landing: the connect flow stays collapsed until the visitor asks (Connect my league -> quiz -> connect form).
+  await check(env, "2 landing (signed out, first visit)", { expectSel: ['[data-testid="landing-create"]'] });
   if (await env.page.locator('[data-testid="connect-hero"]').count()) { console.log("FAIL 2 connect block stacked under the hero before it was asked for"); results.push({ name: "2 collapsed", fails: ["connect-hero visible before asked"] }); }
-  await env.page.getByTestId("platform-web").click();
+  await env.page.getByTestId("landing-create").click();
   // The first screen has no Skip (nothing at the top): Get started opens the steps, where a plain Skip jumps to the connect step.
   await env.page.getByRole("button", { name: "Get started", exact: true }).click();
   await env.page.locator(".onboarding-skip").first().click();
@@ -213,7 +213,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
   const env = await newPage(browser, world());
   await goto(env, "/dashboard");
   await env.page.waitForURL(`${BASE}/`, { timeout: T });
-  await check(env, "4a /dashboard signed out -> /", { expectSel: ['[data-testid="platform-web"]'] });
+  await check(env, "4a /dashboard signed out -> /", { expectSel: ['[data-testid="landing-create"]'] });
   await env.ctx.close();
 }
 {
