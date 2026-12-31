@@ -18,6 +18,7 @@ import { footerActiveTab, FOOTER_PILL_MAX_WIDTH, footerEnabled, footerFamilyTarg
 import { bottomTabAriaLabel } from '../lib/bottomNav';
 import { BAR_METRICS, BAR_PILL_HEIGHT, barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { setPillBarPresent } from '../lib/bottomPillStore';
+import { usePillState } from '../lib/useBottomPillContext';
 import { footerScrollStore, setFooterMirror } from '../lib/footerScrollStore';
 import { footerHiddenSV, resetFooterScrollUI, setFooterHiddenFromJS } from '../lib/footerScrollUI';
 import { haptic } from '../lib/haptic';
@@ -189,7 +190,9 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
       selectTradesPane(key);
     }
   };
-  const pageTabs = footerPageContext(routeName, routeParams, league, tradesPane, selectPageTab);
+  // A page that handed the bar its own tabs and action (Social, a friends league's draft room) comes first, as on the web (AppShellBar).
+  const registered = usePillState().ctx;
+  const pageTabs = registered ?? footerPageContext(routeName, routeParams, league, tradesPane, selectPageTab);
   const pageKey = pageTabs ? `${routeName}:${pageTabs.id}` : null;
   const sectionsOpen = pageKey !== null && sectionsFor === pageKey;
   useEffect(() => {

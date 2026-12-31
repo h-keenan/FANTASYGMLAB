@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import LandingPage from "./page";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -51,9 +52,12 @@ vi.mock("@/components/SignInForm", () => ({
   SignInForm: () => <div>SignInForm</div>,
 }));
 vi.mock("@/components/OnboardingCards", () => ({
-  OnboardingCards: ({ onDone }: { onDone: () => void }) => (
+  OnboardingCards: ({ onDone, onSignIn }: { onDone: () => void; onSignIn: () => void }) => (
     <div>
       OnboardingCards
+      <button type="button" onClick={onSignIn}>
+        have-account
+      </button>
       <button type="button" onClick={onDone}>
         finish-quiz
       </button>
@@ -577,7 +581,7 @@ describe("LandingPage product-first hero", () => {
     expect(scroll).toHaveBeenCalled();
   });
 
-  it("the quiz also opens from the Get started free button, then scrolls to the form", () => {
+  it("finishing the cards is remembered on this device", () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<LandingPage />);
     fireEvent.click(screen.getByTestId("landing-create"));
@@ -585,6 +589,23 @@ describe("LandingPage product-first hero", () => {
     fireEvent.click(screen.getByText("finish-quiz"));
     expect(screen.queryByText("OnboardingCards")).toBeNull();
     expect(hasCompletedOnboardingStep(DEVICE_PROGRESS_ID, "carousel")).toBe(true);
+  });
+
+  // The pop-up itself answers this event: LandingAuthIsland.connect.test.tsx.
+  it("I already have an account on the cards asks for the log in pop-up, not the connect form", async () => {
+    // The tests before this one finish the cards, which scrolls to the form on a timer: let those run out first.
+    await new Promise((done) => setTimeout(done, 5));
+    const asked = vi.fn();
+    const connect = vi.fn();
+    window.addEventListener(LANDING_SIGNIN_EVENT, asked, { once: true });
+    window.addEventListener(LANDING_CONNECT_EVENT, connect);
+    render(<LandingPage />);
+    fireEvent.click(screen.getByTestId("landing-create"));
+    fireEvent.click(screen.getByText("have-account"));
+    expect(screen.queryByText("OnboardingCards")).toBeNull();
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+    expect(connect).not.toHaveBeenCalled();
+    window.removeEventListener(LANDING_CONNECT_EVENT, connect);
   });
 
   it("a device that already did the quiz goes straight to the form from the connect button", () => {

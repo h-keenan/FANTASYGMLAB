@@ -481,6 +481,23 @@ function SleeperUsernameImport({
         <h2 style={{ font: "var(--font-card-title)" }}>
           Found {leagues.length} leagues for {username.trim()}
         </h2>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          disabled={status === "saving"}
+          onClick={() => {
+            // Back to the name field with what was typed still in it.
+            setLeagues([]);
+            setSelected([]);
+            setPartial(false);
+            setMessage(null);
+            setStatus("idle");
+          }}
+        >
+          Not you? Change username
+        </Button>
         {groups.map((group) => (
           <div key={group.season} className="flex flex-col gap-2">
             <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>

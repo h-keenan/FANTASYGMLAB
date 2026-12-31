@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api, ApiError, type PushCategory } from "@/lib/api";
 import { AccountContent } from "@/components/AccountContent";
 import { LeagueSettingsList, settingsCheckAbsent, useLeagueSettingsCheck } from "@/components/LeagueSettingsList";
+import { LANDING_SIGNIN_PATH } from "@/lib/landingEntry";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
 import { toUserErrorMessage } from "@/lib/errorMessages";
@@ -153,6 +154,11 @@ export default function AccountPage() {
     void signOut().then(() => router.replace("/"));
   }, [signOut, router]);
 
+  const handleGuestLeave = useCallback(
+    (reason: "sign-out" | "existing") => signOut().then(() => router.replace(reason === "existing" ? LANDING_SIGNIN_PATH : "/")),
+    [signOut, router],
+  );
+
   if (authLoading || !session) {
     return <LoadingScreen label="account" layout="detail" wide />;
   }
@@ -161,6 +167,7 @@ export default function AccountPage() {
   return (
     <AccountContent
       guest={isGuest}
+      onGuestLeave={handleGuestLeave}
       user={meData ? meData.user : null}
       userError={meLoad.state.status === "error" ? meLoad.state.message : null}
       onRetryUser={meLoad.retry}

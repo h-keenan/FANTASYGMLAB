@@ -159,3 +159,28 @@ describe("AppHeader signed-out landing Log in", () => {
     expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
   });
 });
+
+describe("signing out from the header", () => {
+  const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "Account" }));
+
+  it("a guest gets the full question before anything is lost", () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useAuth).mockReturnValue({ session: { user: { id: "g" } }, loading: false, isGuest: true, signOut } as never);
+    render(<AppHeader />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByText("Sign out of guest mode?")).toBeInTheDocument();
+  });
+
+  it("an account keeps the two-tap sign out", () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useAuth).mockReturnValue({ session: { user: { id: "a" } }, loading: false, isGuest: false, signOut } as never);
+    render(<AppHeader />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Tap again to confirm" }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+});

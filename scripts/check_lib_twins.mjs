@@ -149,6 +149,7 @@ export const IDENTICAL = [
   "simCardStyles.ts",
   "simCardStylesFixtures.ts",
   "simUsername.ts",
+  "guestSignOutCopy.ts",
   "friendLeagues.ts",
   "beginnerLessons.ts",
   "friendGlyphs.ts",
@@ -365,6 +366,7 @@ export const MIRRORED = [
 export const DIVERGED = [
   // Platform glue that is meant to differ (storage, SDKs, env, gestures).
   "analytics.ts",
+  "usePageFocused.ts", // web: a mounted page is the page on screen; app: asks the navigator, covered pages stay mounted
   "placeRoutes.ts", // route <-> Place translation (web: paths and queries; app: route names and params); the model both read is headerPlace.ts
   "useSwitcherSources.ts", // platform hook over the shared placeSwitcher reads (web: next api; app: react-native api import)
   "favoriteTeam.ts", // platform binding of the same local-only helper (web: localStorage; app: AsyncStorage, async)
