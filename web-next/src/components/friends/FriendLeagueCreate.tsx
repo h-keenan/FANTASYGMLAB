@@ -9,7 +9,7 @@ import { Input } from "@/components/Input";
 import { SkeletonCard } from "@/components/Skeleton";
 import { SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
-import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { readFavoriteTeam } from "@/lib/favoriteTeam";

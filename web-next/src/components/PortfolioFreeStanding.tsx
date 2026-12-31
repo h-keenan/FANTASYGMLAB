@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -38,19 +39,22 @@ export function PortfolioFreeStanding({ children }: { children?: ReactNode }) {
   const known = saved.status === "ready" || saved.status === "error";
   const none = saved.status === "ready" && saved.rows.length === 0 && archived.length === 0;
   return (
-    <>
-      <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
-        <Standing
-          {...saved}
-          archived={archived}
-          onRestored={() => {
-            saved.reload();
-            reloadSlots();
-          }}
-        />
-      </div>
-      {known && !none && archived.length === 0 ? children : null}
-    </>
+    <DeskColumns
+      sideSize="half"
+      main={
+        <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
+          <Standing
+            {...saved}
+            archived={archived}
+            onRestored={() => {
+              saved.reload();
+              reloadSlots();
+            }}
+          />
+        </div>
+      }
+      side={known && !none && archived.length === 0 ? children : null}
+    />
   );
 }
 

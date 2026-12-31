@@ -634,7 +634,7 @@ export function PortfolioContent({
 
   if (!data.is_premium) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         {refreshStrip}
         <PageTitle page="Your leagues" />
         <PortfolioFreeStanding>
@@ -653,7 +653,7 @@ export function PortfolioContent({
   // The server could not read the saved leagues (HTTP 200, empty lists): say so, never "No saved leagues yet".
   if (savedLeaguesUnavailable(data)) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         {refreshStrip}
         <header className="flex flex-col gap-1">
           <LargeTitle>Your leagues</LargeTitle>
@@ -665,7 +665,7 @@ export function PortfolioContent({
 
   if (activeCards.length === 0 && allFailedLeagues.length === 0 && pendingCards.length === 0) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         {refreshStrip}
         <header className="flex flex-col gap-1">
           <LargeTitle>Your leagues</LargeTitle>
