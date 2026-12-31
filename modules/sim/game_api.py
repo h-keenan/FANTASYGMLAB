@@ -62,6 +62,7 @@ from modules.sim.game_store import GameConflict, GameLimitReached, GameStore, pu
 from modules.sim.game_mode import DEFAULT_ROOKIE_ROUNDS, DEFAULT_SEASONS, PICK_YEARS, ROOKIE_ROUNDS, SEASON_CHOICES, mode_options
 from modules.sim.game_types import (
     DEFAULT_WATCH_TRADES,
+    ONESEASON_VERSION,
     DEFAULT_WATCH_WAIVERS,
     WATCH_TRADES,
     WATCH_WAIVERS,
@@ -700,7 +701,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 raw["user_slot"] = int(WorldRng(seed).stream(0, "gsetup", 7).integers(1, n + 1))
             if raw.get("mode") == "dynasty" and not raw.get("start_year"):
                 raw["start_year"] = default_start_year()
-            settings = GameSettings.parse(raw)
+            settings = GameSettings.parse({**raw, "oneseason_v": ONESEASON_VERSION})  # a new one-season game: its AI drafts ignore age
         if not pro and (current or (picked.mode if start == START_LEAGUE else settings.mode) == "dynasty"):
             return _premium(None, UPSELL_PRO_START)  # Free's one season is a standard league from the preseason
         store = ctx.store_for(user)
