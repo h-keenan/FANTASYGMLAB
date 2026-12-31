@@ -268,7 +268,7 @@ export function byId(a: { id: number }, b: { id: number }): number {
 /** Merge answers into the messages on screen: by id (a repeat replaces), oldest first, never a deleted one, and none of `gone`. */
 export function mergeMessages(
   current: readonly ChatMessage[],
-  ...incoming: ReadonlyArray<readonly ChatMessage[] | null | undefined>
+  ...incoming: readonly (readonly ChatMessage[] | null | undefined)[]
 ): ChatMessage[] {
   const map = new Map<number, ChatMessage>();
   for (const m of current) map.set(m.id, m);
