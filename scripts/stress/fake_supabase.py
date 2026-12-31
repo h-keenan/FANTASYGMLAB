@@ -25,6 +25,7 @@ from modules.sim.league_store import InMemoryLeagueBackend
 from modules.sim.store import CONFLICT
 
 LOBBY_TABLES = {LOBBIES, LOBBY_MEMBERS, "sim_lobby_removed"}
+MEMO_TABLES = {"sim_league_snapshots"}
 RESERVED = {"select", "order", "limit", "offset", "on_conflict"}
 # primary keys of the per-user game tables (the twin of InMemoryBackend._PKS)
 EXTRA_KEYS = {"sim_events": ("game_id", "seq"), "sim_week_checkpoints": ("game_id", "week"), "sim_games": ("id",),
@@ -68,13 +69,65 @@ class State:
         self.codes: Counter = Counter()
         self.inflight = 0
         self.max_inflight = 0
+        self.memo: dict = {}
+        self.bytes: Counter = Counter()  # response bytes per table
         self.busy_s = 0.0  # seconds the lock was held (the fake's own CPU use, so the report can say the fake was not the limit)
 
     def reset(self) -> None:
-        self.calls.clear(); self.codes.clear(); self.max_inflight = 0; self.busy_s = 0.0
+        self.calls.clear(); self.codes.clear(); self.bytes.clear(); self.max_inflight = 0; self.busy_s = 0.0
 
 
 S = State()
+
+
+def clone_league(src: str, n: int, prefix: str, due_at: str, full_logs: int = 20, status: str | None = None) -> list[dict]:
+    """Test seeding (not a REST call): copy a played template league ``n`` times with new ids and new people, so a minute with 1000 leagues due
+    can be set up in seconds. Rows share their (never mutated) inner JSON with the template, so memory stays small. The first ``full_logs`` copies
+    keep the whole event log (for the replay check); the others keep the log from the template's last checkpoint on."""
+    import copy as _copy
+    import uuid as _uuid
+    T = S.league.tables
+    with S.lock:
+        row = next(r for r in T["sim_leagues"] if r["id"] == src)
+        members = [r for r in T.get("sim_league_members", []) if r["league_id"] == src]
+        cp = max((r for r in T.get("sim_league_checkpoints", []) if r["league_id"] == src), key=lambda r: r["week"], default=None)
+        events = sorted((r for r in T.get("sim_league_events", []) if r["league_id"] == src), key=lambda r: r["seq"])
+        snaps = [r for r in T.get("sim_league_snapshots", []) if r["league_id"] == src]
+        small = {t: [r for r in T.get(t, []) if r.get("league_id") == src] for t in ("sim_league_trades", "sim_league_changes", "sim_league_ticks")}
+        tail = [e for e in events if cp is None or e["seq"] >= cp["event_seq"]]
+        out = []
+        for i in range(n):
+            nid = str(_uuid.uuid4())
+            umap = {str(m["user_id"]): f"{prefix}{i:04d}u{k}" for k, m in enumerate(members)}
+
+            def sub(obj):
+                text = json.dumps(obj, default=str).replace(src, nid)
+                for old, new in umap.items():
+                    text = text.replace(old, new)
+                return json.loads(text)
+
+            lg = dict(row)
+            lg.update(id=nid, slot_key=None, next_due_at=due_at, locked_until="1970-01-01T00:00:00Z")
+            if status:
+                lg["status"] = status
+            lg["host_user_id"] = umap.get(str(row.get("host_user_id")), lg.get("host_user_id"))
+            T["sim_leagues"].append(lg)
+            for m in members:
+                T.setdefault("sim_league_members", []).append({**m, "league_id": nid, "user_id": umap[str(m["user_id"])]})
+            for r in snaps:
+                T["sim_league_snapshots"].append({**r, "league_id": nid})
+            if cp is not None:
+                T.setdefault("sim_league_checkpoints", []).append({**cp, "league_id": nid})
+            for e in (events if i < full_logs else tail):
+                T.setdefault("sim_league_events", []).append({**e, "league_id": nid})
+            for t, rows in small.items():
+                for r in rows:
+                    nr = sub(r)
+                    if t == "sim_league_trades":
+                        nr["id"] = str(_uuid.uuid4())
+                    T.setdefault(t, []).append(nr)
+            out.append({"lid": nid, "users": list(umap.values())})
+        return out
 
 
 def _filters(pairs) -> dict[str, str]:
@@ -97,6 +150,10 @@ def _handle(method: str, parsed, body):
     with S.lock:
         try:
             if method == "GET":
+                memo = S.memo.get((table, parsed.query)) if table in MEMO_TABLES else None
+                if memo is not None:  # an insert-only table: the stored answer is shipped as it is (a database does not rebuild a jsonb value each time)
+                    S.bytes[table] += len(memo)
+                    return 200, memo
                 rows, err = eng.select(table, filters=flt, order=q.get("order", ""), limit=int(q.get("limit") or 0))
                 if err:
                     return 404, {"message": err}
@@ -104,7 +161,11 @@ def _handle(method: str, parsed, body):
                 if cols != "*":
                     keep = {c.strip() for c in cols.split(",")}
                     rows = [{k: v for k, v in r.items() if k in keep} for r in rows]
-                return 200, json.dumps(rows)
+                out = json.dumps(rows)
+                if table in MEMO_TABLES and rows:
+                    S.memo[(table, parsed.query)] = out
+                S.bytes[table] += len(out)
+                return 200, out
             if method == "POST":
                 rows = body if isinstance(body, list) else [body]
                 if q.get("on_conflict"):
@@ -191,8 +252,10 @@ class H(BaseHTTPRequestHandler):
         if p == "/__stats":
             with S.lock:
                 return self._send(200, {"calls": {f"{m} {t}": n for (m, t), n in sorted(S.calls.items())}, "total": sum(S.calls.values()),
-                                        "codes": {str(k): v for k, v in S.codes.items()}, "max_inflight": S.max_inflight, "busy_s": round(S.busy_s, 2),
+                                        "codes": {str(k): v for k, v in S.codes.items()}, "bytes_out_mb": {k: round(v / 1e6, 1) for k, v in S.bytes.most_common(4)}, "max_inflight": S.max_inflight, "busy_s": round(S.busy_s, 2),
                                         "ctl": S.ctl})
+        if p == "/__clone" and method == "POST":
+            return self._send(200, clone_league(**json.loads(raw)))
         if p == "/__reset_stats":
             S.reset()
             return self._send(200, {"ok": True})

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from .core import Infra, Meter, pct
+from .core import GEN, Infra, Meter, pct
 
 
 def server_rows(app_stats: list[dict]) -> list[tuple]:
@@ -28,11 +28,22 @@ def render(title: str, meter: Meter, infra: Infra, *, seconds: float, people: in
     L.append(f"- {n} requests in {seconds:.0f} s ({n / max(seconds, 1):.0f}/s), {people} people, {perp:.1f} requests per person per minute; all routes p50/p95/p99 = {p50}/{p95}/{p99} ms")
     kinds = ", ".join(f"{k} {v}" for k, v in meter.kinds.most_common())
     L.append(f"- answers by kind: {kinds}; `sim_busy` (503): {meter.kinds.get('busy', 0)}")
+    import time as _t
+    lg = sorted(GEN["lag"])
+    if lg:
+        L.append(f"- load generator loop lateness p50/p95/max: {lg[len(lg) // 2]:.0f}/{lg[int(len(lg) * .95)]:.0f}/{lg[-1]:.0f} ms, cpu {_t.process_time():.0f} s (whole run)")
+    from .core import PARTS
+    if PARTS["server"]:
+        L.append("- where a request's time went (client side, p50/p95 ms): " + ", ".join(f"{k} {pct(v, .5) * 1000:.0f}/{pct(v, .95) * 1000:.0f}" for k, v in PARTS.items()))
     srv = server_rows(apps)
     tot_req = sum(r[1] for r in srv)
     tot_calls = sum(r[1] * r[2] for r in srv)
     L.append(f"- store calls: {fk['total']} total ({fk['total'] / max(seconds, 1):.0f}/s; the fake was busy {fk['busy_s']} s, max {fk['max_inflight']} in flight); "
              f"per API request {tot_calls / max(tot_req, 1):.1f} (counted in the API processes)")
+    top_calls = sorted(fk["calls"].items(), key=lambda kv: -kv[1])[:8]
+    L.append("- store calls by kind: " + ", ".join(f"{k} {v}" for k, v in top_calls))
+    L.append(f"- fake store process: cpu {fk.get('cpu_s', '?')} s of {seconds:.0f} s wall (if near the wall time the harness store, not the product, is the limit); bytes sent by table (MB): {fk.get('bytes_out_mb')}")
+    L.append("- as the app saw it, per process: store call p50/p95/p99 ms " + " | ".join(str(s.get("store_ms")) for s in apps) + "; event loop lateness p50/p95/p99/max ms " + " | ".join(str(s.get("loop_lag_ms")) for s in apps))
     L.append("- processes: " + "; ".join(f"#{s['idx']} pid {s['pid']} rss now {s['rss_now']} MB, peak {s['rss_mb_peak']} MB, cpu {s['cpu_s']} s" for s in apps))
     if infra.passes:
         L.append("- timer passes: " + "; ".join(f"{p.get('wall_s')} s" + (" KILLED at 300 s" if p.get("killed_by_timeout") else "") + (f" (errors {len(p['errors'])})" if p.get("errors") else "") for p in infra.passes[-12:])

@@ -120,7 +120,10 @@ class Infra:
         self.sync.post(f"{FAKE}/__ctl", json=kw)
 
     def fake_stats(self) -> dict:
-        return self.sync.get(f"{FAKE}/__stats").json()
+        s = self.sync.get(f"{FAKE}/__stats").json()
+        if self.fake is not None:
+            s["cpu_s"] = round(cpu_s(self.fake.pid), 1)
+        return s
 
     def dump(self, table: str) -> list[dict]:
         return self.sync.get(f"{FAKE}/__dump/{table}", timeout=120).json()
@@ -217,13 +220,25 @@ class Meter:
         return (len(allv), round(pct(allv, .5) * 1000), round(pct(allv, .95) * 1000), round(pct(allv, .99) * 1000))
 
 
+GEN: dict = {"lag": []}
+PARTS: dict = defaultdict(list)  # where a request's time went on the client side
+
+
 class Net:
     """The client side of one run: picks an API process per request (what the proxy does), applies the app's 30 s timeout, classifies the answer."""
 
     def __init__(self, infra: Infra, meter: Meter, conns: int = 600):
         self.infra, self.meter = infra, meter
         self.http = httpx.AsyncClient(timeout=30, limits=httpx.Limits(max_connections=conns, max_keepalive_connections=conns))
-        self.lag = 0.0
+        self.lag = GEN["lag"] = []
+        self._t = asyncio.get_event_loop().create_task(self._probe())
+
+    async def _probe(self):
+        """How late this load generator's own loop ran a 100 ms tick: if it is large the generator, not the product, is the limit."""
+        while True:
+            t = time.perf_counter()
+            await asyncio.sleep(0.1)
+            self.lag.append((time.perf_counter() - t - 0.1) * 1000)
 
     async def call(self, method: str, path: str, user: str, body: Any = None, *, kind_tag: str = "") -> tuple[int, Any, str]:
         key = norm(method, path)
@@ -233,7 +248,18 @@ class Net:
             live = [i for i in range(self.infra.n) if self.infra.up[i]] or list(range(self.infra.n))
             i = random.choice(live)
             try:
-                r = await self.http.request(method, f"http://127.0.0.1:{self.infra.port(i)}{path}", headers={"Authorization": f"u-{user}"}, json=body)
+                marks: dict = {}
+
+                async def trace(event, info, _m=marks):
+                    _m.setdefault(event, time.perf_counter())
+
+                r = await self.http.request(method, f"http://127.0.0.1:{self.infra.port(i)}{path}", headers={"Authorization": f"u-{user}"}, json=body,
+                                            extensions={"trace": trace})
+                if "http11.send_request_headers.started" in marks and "http11.receive_response_headers.complete" in marks:
+                    PARTS["pool_wait"].append(marks["http11.send_request_headers.started"] - t0)
+                    PARTS["connect"].append(marks.get("connection.connect_tcp.complete", 0) - marks.get("connection.connect_tcp.started", 0))
+                    PARTS["server"].append(marks["http11.receive_response_headers.complete"] - marks["http11.send_request_headers.started"])
+                    PARTS["body_done"].append(time.perf_counter() - marks["http11.receive_response_headers.complete"])
                 status = r.status_code
                 try:
                     data = r.json()

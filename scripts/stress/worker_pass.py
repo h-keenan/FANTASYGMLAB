@@ -23,7 +23,16 @@ ROWS, BYES = build_synthetic_pool(7)
 imported = time.perf_counter() - t0
 buf = io.StringIO()
 t1 = time.perf_counter()
-code = league_worker.main([], environ=dict(os.environ), store=LeagueStore(ServiceRoleLeagueBackend(STORE, "local")),
+def _now():
+    from datetime import datetime, timedelta, timezone
+    try:
+        off = float(open(os.environ["STRESS_CLOCK_FILE"]).read().strip() or 0)
+    except Exception:  # noqa: BLE001
+        off = 0.0
+    return datetime.now(timezone.utc) + timedelta(seconds=off)
+
+
+code = league_worker.main([], environ=dict(os.environ), now=_now, store=LeagueStore(ServiceRoleLeagueBackend(STORE, "local")),
                           pool_loader=lambda settings: PlayerPool(ROWS, BYES), out=buf)
 took = time.perf_counter() - t1
 try:

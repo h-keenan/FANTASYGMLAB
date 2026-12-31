@@ -46,6 +46,29 @@ def require_user(authorization: str | None = Header(default=None)):
     return {"id": authorization, "_access_token": "tok"}
 
 
+def shifted_now():
+    """The league clock, moved by the seconds in STRESS_CLOCK_FILE (shared by every process and the timer pass), so the Gauntlet's and the real
+    leagues' calendars can be walked without waiting. Unset: the real clock."""
+    from datetime import datetime, timedelta, timezone
+    try:
+        off = float(open(os.environ["STRESS_CLOCK_FILE"]).read().strip() or 0)
+    except Exception:  # noqa: BLE001
+        off = 0.0
+    return datetime.now(timezone.utc) + timedelta(seconds=off)
+
+
+STORE_MS: list = []  # how long each store call took as the app saw it
+LAG: list = []  # how late the event loop ran a 100 ms tick
+
+
+async def _lag_probe():
+    import asyncio
+    while True:
+        t = time.perf_counter()
+        await asyncio.sleep(0.1)
+        LAG.append(round((time.perf_counter() - t - 0.1) * 1000, 1))
+
+
 CALLS: contextvars.ContextVar = contextvars.ContextVar("stress_calls", default=None)
 _orig = requests.Session.request
 
@@ -56,7 +79,11 @@ def _counting(self, method, url, *a, **k):
     box = CALLS.get()
     if box is not None:
         box[0] += 1
-    return _orig(self, method, url, *a, **k)
+    t0 = time.perf_counter()
+    try:
+        return _orig(self, method, url, *a, **k)
+    finally:
+        STORE_MS.append(round((time.perf_counter() - t0) * 1000, 1))
 
 
 requests.Session.request = _counting
@@ -66,6 +93,7 @@ sim_api.mount(app, sim_api.SimApiDeps(
     require_user=require_user, is_pro=lambda u: True, sleeper_username=lambda u: "",
     supabase_config=lambda: {"enabled": True, "url": STORE, "anon_key": "local"},
     lobby_service_role=lambda: {"url": STORE, "service_role_key": "local"}, inputs=PoolInputs(),
+    **({"league_now": shifted_now} if os.environ.get("STRESS_CLOCK_FILE") else {}),
 ))
 
 LOCK = threading.Lock()
@@ -113,11 +141,22 @@ def stats():
     with LOCK:
         out = {k: v[:] for k, v in REC.items()}
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024 * 1024)  # macOS reports bytes
-    return JSONResponse({"pid": os.getpid(), "rss_mb_peak": round(rss, 1), "routes": out})
+    sm, lg = sorted(STORE_MS), sorted(LAG)
+    q = lambda xs, f: xs[min(len(xs) - 1, int(f * len(xs)))] if xs else 0  # noqa: E731
+    return JSONResponse({"pid": os.getpid(), "rss_mb_peak": round(rss, 1), "routes": out,
+                         "store_ms": [q(sm, .5), q(sm, .95), q(sm, .99)], "loop_lag_ms": [q(lg, .5), q(lg, .95), q(lg, .99), lg[-1] if lg else 0]})
 
 
 @app.post("/__stress/reset")
 def reset():
     with LOCK:
         REC.clear()
+    STORE_MS.clear()
+    LAG.clear()
     return {"ok": True}
+
+
+@app.on_event("startup")
+async def _start_probe():
+    import asyncio
+    asyncio.get_event_loop().create_task(_lag_probe())

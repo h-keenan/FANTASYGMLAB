@@ -178,6 +178,7 @@ async def run(size: int, *, window: int = 330, procs: int = 4, delay_ms: float =
                 f"replay from the start equals checkpoint+tail: {'OK' if not replay else 'FAILED ' + '; '.join(replay[:5])}",
                 f"setup problems: {len(bad)} {[b['error'] for b in bad[:2]]}"]
         extra = [f"{len(leagues)} leagues of 12 ({n_people} people, 2 to 12 each), 30 s pick clock, window {elapsed:.0f} s; drafts finished and season started: {complete}/{len(leagues)}",
+                 f"picks in the logs at the end: {st.get('picks', 0)} of {len(leagues) * 108} ({st.get('picks', 0) / max(elapsed, 1):.1f} picks/s overall; one league alone needs 3 s per AI pick)",
                  f"picks accepted {c.picks_ok}, duplicates answered {c.dups}, refused {dict(c.refused)}, sends that got no usable answer and were retried {c.unsent}",
                  f"server process 0 killed (SIGKILL) at the half and restarted 4 s later: {c.kills}",
                  f"setup of {size} lobbies took {setup_s:.0f} s; opening passes (s): {[p.get('wall_s') for p in opened_passes]}",
