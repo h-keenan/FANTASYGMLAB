@@ -28,7 +28,7 @@ from modules.sim import friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
 from modules.sim import real_locks
-from modules.sim.game_state import Emitter, ai_runs, switch_on, untouched
+from modules.sim.game_state import Emitter, ai_runs, clear_seat_prefs, switch_on, untouched
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import GONE, LeagueStore, iso, parse_time
 from modules.sim.lobby import NAME_MAX, reply
@@ -441,10 +441,12 @@ def _autopilot(leagues: LeagueStore, league_id: str, tid: str, *, explicit: bool
         state = leagues.load_state(league_id, snap)
         seat = state.seats.get(tid)
         hand = explicit and not switch_on(state, "ai_takeover")
-        if seat is None or (seat["mode"] == "autopilot" and not (hand and not seat.get("hand"))):
+        if seat is None or (seat["mode"] == "autopilot" and not (hand and not seat.get("hand")) and not seat.get("prefs")):
             return True
         em = Emitter(state, snap)
-        em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot", **({"hand": True} if hand else {}))
+        clear_seat_prefs(em, state, tid)  # the person's own choices end with their seat: an AI GM may run it as the league's switches say
+        if not (seat["mode"] == "autopilot" and not (hand and not seat.get("hand"))):
+            em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot", **({"hand": True} if hand else {}))
         try:
             leagues.append_events(league_id, em.events)
             return True
@@ -472,6 +474,7 @@ def _human(leagues: LeagueStore, league_id: str, tid: str) -> bool:
         em = Emitter(state, snap)
         if tid not in state.seats:
             em.emit(state.week, tid, "seat_join", tid=tid)
+        clear_seat_prefs(em, state, tid)  # a new manager starts from the defaults
         em.emit(state.week, tid, "seat_set", tid=tid, mode="human")
         try:
             leagues.append_events(league_id, em.events)
@@ -574,7 +577,7 @@ def close_seat(leagues: LeagueStore, league_id: str, user_id: str, tid: str, now
     changed = _set_open(leagues, league_id, str(tid), add=False)
     if changed is None:
         return say("busy")
-    if untouched(leagues.load_state(league_id, snap), str(tid)):
+    if untouched(leagues.load_state(league_id, snap), str(tid), league_only=True):
         _autopilot(leagues, league_id, str(tid), explicit=True)
         changed = True
     if changed:
@@ -685,10 +688,10 @@ def seats(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
         holder = _holder(members, tid)
         seat = state.seats.get(tid)
         kind = "person" if holder is not None else "open" if tid in opened else "ai"
-        idle = untouched(state, tid)  # nobody moves this team ("AI GM takes over" is off and its person is away or gone)
+        idle = untouched(state, tid, league_only=True)  # (a person's own cover choice is theirs alone, never listed) nobody moves this team ("AI GM takes over" is off and its person is away or gone)
         out.append({"team_id": tid, "team_name": names.get(tid, _team_name(snap, tid)), "state": kind,
                     "is_you": bool(holder and str(holder["user_id"]) == viewer), "is_host": bool(holder and str(holder["user_id"]) == host),
-                    "ai_running": not idle if kind != "person" else ai_runs(state, tid), "untouched": idle})
+                    "ai_running": not idle if kind != "person" else ai_runs(state, tid, league_only=True), "untouched": idle})
     return out
 
 

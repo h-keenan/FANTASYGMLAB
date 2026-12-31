@@ -31,13 +31,13 @@ from modules.sim import game_dynasty_view as dview
 from modules.sim import game_wire
 from modules.sim.game_engine import ensure_rank_movement
 from modules.sim.game_eval import Evaluator
-from modules.sim.game_state import GameState
+from modules.sim.game_state import GameState, seat_settings
 from modules.sim.game_types import GameSnapshot
 from modules.sim.league_core import CUTOFF_MINUTES, viewer_snapshot
 from modules.sim.league_store import parse_time
 
 # What one person queues for the coming week. Another person's copy of any of these never reaches a view. (The trade block is not here: a block is public.)
-PRIVATE_EVENTS = frozenset({"lineup_set", "waiver_claim", "waiver_cancel", "draft_queue", "auto_manage_set", "inbox_offer", "inbox_response"})
+PRIVATE_EVENTS = frozenset({"seat_prefs", "lineup_set", "waiver_claim", "waiver_cancel", "draft_queue", "auto_manage_set", "inbox_offer", "inbox_response"})
 
 WAIVER_KIND = {"worst": "claims", "rolling": "claims", "bidding": "bidding"}
 
@@ -168,6 +168,8 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
         "people_trades": bool(people_trades), "ai_trades": bool(people_trades), "block": bool(people_trades and snap.settings.block), "chat": dict(chat) if chat else None, "ranked": bool(row.get("ranked")),
         "variant": row.get("variant"), "seat_mode": seat.get("mode"), "paused": bool(row.get("paused_at")),
     }
+    if row.get("variant") == "private":  # a friend league's own-seat choices (never anyone else's); absent in ranked, Gauntlet and solo
+        out["my_settings"] = seat_settings(state, tid)
     if mode == "bidding":
         out["budget_total"], out["budget_left"] = snap.settings.waiver_budget, game_wire.left(snap, state, tid)
     return out

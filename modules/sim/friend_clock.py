@@ -182,6 +182,9 @@ def heal_seats(store: LeagueStore, league_id: str, em: Any, state: Any) -> list[
     healed = [tid for tid, seat in sorted(state.seats.items()) if seat["mode"] == "human" and tid not in held]
     for tid in healed:
         em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot")
+    for tid, seat in sorted(state.seats.items()):  # a person's own choices go with them: a deleted account whose seat was already on autopilot, too
+        if seat.get("prefs") and tid not in held:
+            em.emit(state.week, "engine", "seat_prefs", tid=tid, clear=True)
     return healed
 
 

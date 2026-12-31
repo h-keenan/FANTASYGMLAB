@@ -39,7 +39,7 @@ from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
-from modules.sim.game_state import Emitter, GameState, auto_manage_on, best_lineup_for, managed_tids
+from modules.sim.game_state import Emitter, GameState, auto_manage_on, best_lineup_for, managed_tids, no_ai_trades
 from modules.sim import game_watch as watch
 from modules.sim.game_usage import group_factors
 from modules.sim.game_types import GameError, GameSnapshot, headshot_id, slot_positions
@@ -482,7 +482,7 @@ def _ai_trade_phase(em: Emitter, snap: GameSnapshot, state: GameState, seed: int
     rng = WorldRng(seed)
     n = len(snap.tids)
     order = rng.stream(week, "gtrade", 0).permutation(n)
-    people = managed_tids(snap, state)
+    people = managed_tids(snap, state) | no_ai_trades(state)  # a seat whose person kept AI trades off takes no part, on either side
     done: set[str] = set()
     made: list[dict[str, Any]] = []
     for ti in order:
