@@ -123,7 +123,7 @@ export function TradeOfferContent({
           }
         />
       ) : (
-        <div className="desk-masonry flex flex-col gap-4">
+        <div className="grid items-start gap-4 min-[1440px]:grid-cols-2">
           {result.offers.map((offer) => (
             <div key={offer.rank}>
               <OfferCard offer={offer} leagueId={leagueId} leagueName={leagueName} />
