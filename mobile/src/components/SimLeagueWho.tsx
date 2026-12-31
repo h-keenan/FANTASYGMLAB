@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { simShowsProjections } from '../lib/simSource';
 import { Pressable, View } from 'react-native';
 
 import AppText from './AppText';
@@ -30,7 +31,7 @@ export function SimLeagueTeamsView({ ctx, state, onRetry }: { ctx: SimCtx; state
   if (state.status !== 'ready') return <Loading state={state} onRetry={onRetry} />;
   return (
     <View style={common.stack} accessibilityLabel="Teams">
-      <SimSectionTitle glyph="team" title="Teams" caption="Who has who. Power rank is roster strength right now. Tap a team for its full roster." />
+      <SimSectionTitle glyph="team" title="Teams" caption={simShowsProjections(ctx.caps) ? "Who has who. Power rank is roster strength right now. Tap a team for its full roster." : "Who has who. Tap a team for its full roster."} />
       {simTeamsByPower(state.teams).map((team) => (
         <SimTeamCard key={team.team_id} team={team} onOpen={ctx.openTeam} />
       ))}

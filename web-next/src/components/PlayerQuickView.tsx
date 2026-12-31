@@ -103,6 +103,8 @@ const ModelRadarChart = dynamic(() => import("@/components/ModelRadarChart").the
 /** The Fantasy Sim's own tab contents inside the Player Quick View (see `simSections`). */
 export interface SimPqvSections {
   overview: ReactNode;
+  /** A real NFL league: no market value exists, so the page draws no FantasyCalc credit. */
+  noMarket?: boolean;
   /** The hero's letter-grade tile. Present in the sim: the numeric Player score ring, Value tile and overall / position ranks never show there. */
   heroGrade?: ReactNode;
   outlook?: ReactNode;
@@ -674,7 +676,7 @@ export function PlayerQuickView({
               </ButtonLink>
             </div>
           ) : null}
-          {customSections ? null : <ValuesCredit className="text-center" freshness={["values", "injuries"]} />}
+          {customSections || sim?.noMarket ? null : <ValuesCredit className="text-center" freshness={["values", "injuries"]} />}
           </div>
         </div>
       </div>

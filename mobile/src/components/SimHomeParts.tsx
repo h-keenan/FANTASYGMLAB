@@ -14,7 +14,6 @@ import { SimRaceBlock } from './SimArcParts';
 import { SimPlayerChip, SimProgressBar, SimSheet, SimTeamLink, simToneColor } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge from './ToneBadge';
-import { simProjectionText } from '../lib/simProjection';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
@@ -123,13 +122,13 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
             <SimTeamLogo name={youName} size="card" />
             <View style={styles.grow}>
               <AppText style={styles.sideName} numberOfLines={1}>You</AppText>
-              <AppText style={styles.caption}>{`proj ${simProjectionText(model.youProj)}`}</AppText>
+              <AppText style={styles.caption}>{model.youLine}</AppText>
             </View>
           </View>
           <View style={[styles.side, styles.sideRight]}>
             <View style={[styles.grow, { alignItems: 'flex-end' }]}>
               <AppText style={[styles.sideName, { textAlign: 'right' }]}>{model.opponentName}</AppText>
-              <AppText style={styles.caption}>{`proj ${simProjectionText(model.oppProj)}`}</AppText>
+              <AppText style={styles.caption}>{model.oppLine}</AppText>
             </View>
             <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
           </View>
@@ -143,7 +142,7 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
         {model.faces.length > 0 ? (
           <View style={styles.faces} testID="sim-this-week-faces">
             {model.faces.map((p) => <SimFace key={p.id} player={p} size={40} onOpen={onOpenPlayer} />)}
-            <AppText style={[styles.small, styles.grow]}>{`Your top ${model.faces.length} projected starters`}</AppText>
+            <AppText style={[styles.small, styles.grow]}>{model.facesLabel}</AppText>
           </View>
         ) : null}
         <View style={styles.buttons}>

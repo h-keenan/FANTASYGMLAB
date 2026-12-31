@@ -11,6 +11,7 @@ import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { shareLink } from '../lib/shareLinks';
 import { simGameDayModel, simWeekShareModel } from '../lib/simArcView';
+import { simShowsProjections } from '../lib/simSource';
 import { simFmtPts, type SimWeekRecap } from '../lib/simGame';
 import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
@@ -44,7 +45,7 @@ export function SimGameDayRows({ recap, ctx, youName, inHero = false }: { recap:
       <View style={{ gap: spacing.sm }} testID="gameday-performers">
         <View style={common.rowBetween}>
           <AppText style={[styles.eyebrow, { color: colors.accent }]}>Top performers</AppText>
-          <AppText style={common.muted}>Points vs projection</AppText>
+          <AppText style={common.muted}>{simShowsProjections(ctx.caps) ? 'Points vs projection' : 'Points'}</AppText>
         </View>
         {day.performers.map((p) => {
           const player = p.starter.player!;

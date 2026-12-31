@@ -346,15 +346,16 @@ def test_the_other_persons_game_in_my_recap_is_the_lineup_they_played_not_one_th
 # ------------------------------------------------------------------------------- what stays as it was
 
 
-def test_real_nfl_leagues_and_gauntlet_pools_have_no_season_pages_here(midway):
+def test_gauntlet_pools_have_no_season_pages_here(midway):
+    """Real NFL leagues do have these pages (tests/test_sim_real_league_game_view.py)."""
+
     env, lid = midway
-    for change in ({"real_season": 2026}, {"variant": "gauntlet"}):
-        row = env.store.get(lid)
-        env.store.set_league(lid, {k: row.get(k) for k in change} | change)
-        for path in ("/recap", "/result", "/wrapped"):
-            out = get(env, lid, "ann", path)
-            assert out["ok"] is False and out["reason"] == "not_available", (change, path)
-        env.store.set_league(lid, {k: row.get(k) for k in change})
+    before = env.store.get(lid).get("variant")
+    env.store.set_league(lid, {"variant": "gauntlet"})
+    for path in ("/recap", "/result", "/wrapped"):
+        out = get(env, lid, "ann", path)
+        assert out["ok"] is False and out["reason"] == "not_available", path
+    env.store.set_league(lid, {"variant": before})
 
 
 def test_the_answers_a_person_had_before_keep_their_shape(midway):

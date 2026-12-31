@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { simShowsProjections } from '../lib/simSource';
 import { View } from 'react-native';
 
 import AccentCard from './AccentCard';
@@ -91,10 +92,10 @@ function TeamBody({ ctx, data, onTrade }: { ctx: SimCtx; data: SimTeamRosterResp
     { label: 'Record', value: record ? simFmtRecord(record) : '-' },
     { label: 'Rank', value: record ? `#${record.rank}` : '-' },
     { label: 'PF', value: record ? simFmtPts(record.pf) : '-' },
-    { label: 'Proj', value: simFmtPts(data.projected_total) },
+    ...(simShowsProjections(ctx.caps) ? [{ label: 'Proj', value: simFmtPts(data.projected_total) }] : []),
   ];
   const manager = simManagerLabel(team.owner, { isYou: team.is_you });
-  const chips: TeamSheetChip[] = [{ label: `Power #${team.power_rank}`, tone: 'premium' }];
+  const chips: TeamSheetChip[] = typeof team.power_rank === 'number' ? [{ label: `Power #${team.power_rank}`, tone: 'premium' }] : [];
   if (status) chips.push({ label: status, tone: record?.playoff_status === 'out' || record?.playoff_status === 'eliminated' ? 'muted' : 'success' });
   return (
     <TeamSheetFrame
@@ -137,7 +138,7 @@ function TeamBody({ ctx, data, onTrade }: { ctx: SimCtx; data: SimTeamRosterResp
             render: () => (
               <>
       <View style={common.tight}>
-        <SimSectionTitle glyph="team" title="Lineup" caption={`Projected ${simFmtPts(data.projected_total)} points this week`} />
+        <SimSectionTitle glyph="team" title="Lineup" caption={simShowsProjections(ctx.caps) ? `Projected ${simFmtPts(data.projected_total)} points this week` : undefined} />
         {lineup.map((slot, index) => (
           <View key={`${slot.slot}-${index}`} style={[common.row, common.divider]}>
             <View style={common.slotCol}>

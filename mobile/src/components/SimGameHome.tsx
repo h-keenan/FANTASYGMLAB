@@ -14,6 +14,8 @@ import { MatchupHeroCard } from './MatchupModule';
 import { simMatchupCardModel } from '../lib/matchupModules';
 import { SimSeasonArcBody } from './SimArcParts';
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from './SimHomeParts';
+import { simShowsProjections } from '../lib/simSource';
+import { simSidePoints } from '../lib/simReal';
 import { simArcModel, simChecklistChipLabel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from '../lib/simHomeView';
 import CompactModule from './CompactModule';
 import ListRow from './ListRow';
@@ -164,7 +166,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
   const names = { ...leagueNames, ...Object.fromEntries((home.standings?.rows ?? []).map((r) => [r.team_id, r.name])) };
   const youName = ctx.game.you?.name ?? 'Your team';
   const hero = simHeroModel({ name: youName, home, week: home.week ?? home.matchup?.week ?? ctx.game.week, regularWeeks: ctx.game.settings.regular_weeks, fallbackRecord: ctx.game.you });
-  const thisWeek = simThisWeekModel(home);
+  const thisWeek = simThisWeekModel(home, 4, simShowsProjections(ctx.caps));
   const feed = simFeedPreview(simFeedItems({ league, names, youId: teamId, injuries: home.injuries, week: home.week ?? null }));
   const arc = simArcModel(home, ctx.game.settings.playoff_teams);
   const milestone = simMilestoneModel(home.achievements);
@@ -264,6 +266,7 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
     youProjection: youProj,
     oppProjection: oppProj,
     winProb: prob,
+    projections: simShowsProjections(ctx.caps),
     rows: matchup.rows,
   });
   return (
@@ -302,19 +305,19 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
                 <View style={styles.slotMid}>
                   <PositionBadge position={row.slot} label={labels[index]} />
                 </View>
-                <Side player={row.opp} win={edge === 'opp'} lose={edge === 'you'} align="right" ctx={ctx} />
+                <Side player={row.opp} win={edge === 'opp'} lose={edge === 'you'} align="right" ctx={ctx} hidden={row.opp_hidden === true} />
               </View>
             );
           })}
         </View>
-        <SimMoreNote>Their lineup is what their manager will start. Projections update when injuries or byes change.</SimMoreNote>
+        <SimMoreNote>{simShowsProjections(ctx.caps) ? 'Their lineup is what their manager will start. Projections update when injuries or byes change.' : 'A player on their side shows once his own game has started. Points are provisional until the week settles.'}</SimMoreNote>
         </View>
       ) : null}
     </MatchupHeroCard>
   );
 }
 
-function Side({ player, win, lose, align, ctx }: { player: SimGamePlayer | null; win: boolean; lose: boolean; align: 'left' | 'right'; ctx: SimCtx }) {
+function Side({ player, win, lose, align, ctx, hidden = false }: { player: SimGamePlayer | null; win: boolean; lose: boolean; align: 'left' | 'right'; ctx: SimCtx; hidden?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const tint = win ? colors.success : lose ? colors.textTertiary : colors.textSecondary;
@@ -322,14 +325,14 @@ function Side({ player, win, lose, align, ctx }: { player: SimGamePlayer | null;
   if (!player) {
     return (
       <View style={[styles.side, end && styles.sideRight]}>
-        <AppText style={styles.empty}>Empty</AppText>
+        <AppText style={styles.empty}>{hidden ? 'Shows at kickoff' : 'Empty'}</AppText>
       </View>
     );
   }
   // Projection above the name so the name keeps the whole cell width (two lines allowed).
   return (
     <View style={[styles.side, end && styles.sideRight, win && { backgroundColor: colors.successMuted }]}>
-      <AppText style={[styles.sideProj, { color: player.status === 'healthy' ? tint : colors.textTertiary }]}>{simProjText(player)}</AppText>
+      <AppText style={[styles.sideProj, { color: player.status === 'healthy' ? tint : colors.textTertiary }]}>{simShowsProjections(ctx.caps) ? simProjText(player) : simSidePoints(player)}</AppText>
       <SimMiniPlayer player={player} align={align} onOpen={ctx.openPlayer} size={24} wrap />
     </View>
   );
