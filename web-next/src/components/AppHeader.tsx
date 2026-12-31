@@ -16,6 +16,7 @@ import { LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { BRAND_NAME } from "@/lib/brand";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
 import { PAGE_INFO_SLOT_ID } from "@/components/PageTitle";
+import { GuestSignOutSheet } from "@/components/GuestSignOutSheet";
 import { Menu } from "@/components/ui/Menu";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { pathOwnsPhoneChrome } from "@/lib/bottomNav";
@@ -173,7 +174,8 @@ export function HeaderIconActions() {
  * invented fresh here.
  */
 export function AppHeader() {
-  const { session, loading, signOut } = useAuth();
+  const { session, isGuest, loading, signOut } = useAuth();
+  const [guestLeaving, setGuestLeaving] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   // Pages with their own phone header + bottom bar (the Fantasy Sim game) hide this one below 768px.
@@ -263,9 +265,11 @@ export function AppHeader() {
                     key: "sign-out",
                     label: "Sign out",
                     destructive: true,
-                    confirm: true,
+                    confirm: !isGuest,
                     onSelect: () => {
-                      void signOut().then(() => router.replace("/"));
+                      // A guest loses their leagues by signing out, so they get the full question (GuestSignOutSheet).
+                      if (isGuest) setGuestLeaving(true);
+                      else void signOut().then(() => router.replace("/"));
                     },
                   },
                 ]
@@ -275,6 +279,7 @@ export function AppHeader() {
       </div>
       </div>
     </header>
+    <GuestSignOutSheet open={guestLeaving} onClose={() => setGuestLeaving(false)} onLeave={() => signOut().then(() => router.replace("/"))} />
     </>
   );
 }

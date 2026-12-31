@@ -367,6 +367,29 @@ describe("SleeperImportForm", () => {
     expect(api.saveLeague).toHaveBeenCalledTimes(1);
   });
 
+  it("someone else's leagues: the name can be changed from the list, with what was typed still there and nothing saved", async () => {
+    vi.mocked(api.lookupSleeperLeagues).mockResolvedValue({
+      ok: true,
+      status: "ok",
+      username: "someone",
+      leagues: [
+        { league_id: "league-a", name: "League A", season: "2026", total_rosters: 12 },
+        { league_id: "league-b", name: "League B", season: "2026", total_rosters: 10 },
+      ],
+      message: "",
+    });
+    vi.mocked(api.linkSleeperUsername).mockResolvedValue({ ok: true } as never);
+    vi.mocked(api.saveLeague).mockClear();
+    render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
+    openSleeper();
+    fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
+    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not you? Change username" }));
+    expect(screen.getByPlaceholderText("e.g. gridiron_gm")).toHaveValue("someone");
+    expect(screen.queryByTestId("league-picker")).toBeNull();
+    expect(api.saveLeague).not.toHaveBeenCalled();
+  });
+
   // Bug report, 2026-10-21: a continuing dynasty league gets a new
   // league_id each season it rolls over on Sleeper, so the SAME league can
   // legitimately appear twice here (once per season) -- users were tapping

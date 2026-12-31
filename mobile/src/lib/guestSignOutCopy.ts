@@ -1,6 +1,6 @@
 /**
  * What a guest is told before signing out. A guest session has no email or password, so once it ends nothing can bring it
- * back: its leagues and settings are gone. Plain words, no emoji. Used by Home's sign-out and the Account page.
+ * back: its leagues and settings are gone. Plain words, no emoji. Used by every Sign out and the Account page.
  */
 export const GUEST_SIGN_OUT = {
   title: 'Sign out of guest mode?',

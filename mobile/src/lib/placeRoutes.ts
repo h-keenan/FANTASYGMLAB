@@ -17,6 +17,9 @@ const SIM_LEAGUE_ROUTES: Record<string, SimLeagueSection> = {
   SimLeagueTrades: 'trades',
   SimLeagueChat: 'chat',
   SimLeagueCommissioner: 'commissioner',
+  // Opened from the league's home, which stays lit.
+  SimLeagueDraft: 'home',
+  SimLeagueSeason: 'home',
 };
 const SIM_HOME_ROUTES: Record<string, SimPage> = {
   GmGame: 'home',
@@ -56,7 +59,8 @@ export function placeForRoute(routeName: string | null | undefined, params: obje
 }
 
 /** Pages that are a place's own root (their header carries the whole button); every other page of a place keeps its title and gets the crest. */
-const ROOT_ROUTES = new Set(['Home', 'News', 'GmGame', ...Object.keys(SIM_LEAGUE_ROUTES)]);
+const OPENED_ABOVE = new Set(['SimLeagueDraft', 'SimLeagueSeason']);
+const ROOT_ROUTES = new Set(['Home', 'News', 'GmGame', ...Object.keys(SIM_LEAGUE_ROUTES).filter((r) => !OPENED_ABOVE.has(r))]);
 export function isPlaceRootRoute(routeName: string | null | undefined): boolean {
   return Boolean(routeName && ROOT_ROUTES.has(routeName));
 }

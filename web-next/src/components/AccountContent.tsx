@@ -39,6 +39,9 @@ import { NotificationControls } from "@/components/NotificationControls";
 import { WebPushToggle } from "@/components/WebPushToggle";
 import { SavedLeaguesSection } from "@/components/SavedLeaguesSection";
 import { SleeperUsernameRelink } from "@/components/SleeperUsernameRelink";
+import { GuestCreateAccountSheet, GuestSignOutSheet } from "@/components/GuestSignOutSheet";
+import { GUEST_SIGN_IN_EXISTING } from "@/lib/guestSignOutCopy";
+import { rememberReturnPath } from "@/lib/landingEntry";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
 import { Icon } from "@/components/ui/Icon";
@@ -551,6 +554,27 @@ function PushSettings({
   );
 }
 
+/** A guest has no email or password: the way to keep their leagues comes first on the page, then the way back to an account they already have. */
+function GuestAccountGroup({ onLeave }: { onLeave: (reason: "sign-out" | "existing") => Promise<void> }) {
+  const [open, setOpen] = useState<"create" | "existing" | null>(null);
+  return (
+    <SettingsGroup id="account-guest-heading" title="You are using a guest account">
+      <RowList>
+        {[
+          <SettingsRow key="create" icon="user" label="Create a free account" copy="Keeps your leagues. Without one, signing out or clearing this browser loses them.">
+            <Button size="sm" onClick={() => { rememberReturnPath(); setOpen("create"); }}>Create account</Button>
+          </SettingsRow>,
+          <SettingsRow key="existing" icon="logout" label={GUEST_SIGN_IN_EXISTING.row} copy={GUEST_SIGN_IN_EXISTING.rowDescription}>
+            <Button size="sm" variant="secondary" onClick={() => setOpen("existing")}>Log in</Button>
+          </SettingsRow>,
+        ]}
+      </RowList>
+      <GuestCreateAccountSheet open={open === "create"} onClose={() => setOpen(null)} />
+      <GuestSignOutSheet reason="existing" open={open === "existing"} onClose={() => setOpen(null)} onLeave={() => onLeave("existing")} />
+    </SettingsGroup>
+  );
+}
+
 function ActionRow({
   icon,
   label,
@@ -709,6 +733,7 @@ function HelpAndLegalGroup() {
 export function AccountContent({
   user,
   guest = false,
+  onGuestLeave = async () => undefined,
   userError = null,
   onRetryUser,
   communityOptedOut,
@@ -754,6 +779,8 @@ export function AccountContent({
   onExportData: () => Promise<void>;
   onDeleteAccount: () => Promise<void>;
   onSignOut: () => void;
+  /** A guest leaving for good: to the front page, or on to the log in pop-up for the account they already have. */
+  onGuestLeave?: (reason: "sign-out" | "existing") => Promise<void>;
 }) {
   const [linkedUsername, setLinkedUsername] = useState<string | null>(null);
   const [togglingCommunity, setTogglingCommunity] = useState(false);
@@ -762,6 +789,7 @@ export function AccountContent({
   const { level } = useExperienceLevel();
   const { density, themeMode } = useDisplayPreferences();
   const experienceValue = level === null ? "Not set" : EXPERIENCE_LEVEL_OPTIONS[level].title;
+  const [guestLeaving, setGuestLeaving] = useState(false);
   const displayValue = `${DENSITY_OPTIONS.find((o) => o.value === density)?.label ?? ""} · ${THEME_OPTIONS.find((o) => o.value === themeMode)?.label ?? ""}`;
 
   return (
@@ -777,11 +805,12 @@ export function AccountContent({
       {user ? (
         <>
           <ProfileHeader user={user} sleeperUsername={sleeperUsername} guest={guest} />
+          {guest ? <GuestAccountGroup onLeave={onGuestLeave} /> : null}
 
           <SettingsGroup id="account-identity-heading" title="Account">
             <RowList>
               {[
-                sleeperUsername ? null : <SettingsRow key="email" icon="mail" label="Email" value={user.email || "—"} />,
+                sleeperUsername || guest ? null : <SettingsRow key="email" icon="mail" label="Email" value={user.email || "—"} />,
                 <SettingsRow key="sleeper" icon="user" label="Sleeper username" value={sleeperUsername ? undefined : "Not linked"}>
                   <SleeperUsernameRelink current={sleeperUsername} onLinked={setLinkedUsername} />
                 </SettingsRow>,
@@ -877,10 +906,17 @@ export function AccountContent({
       <section aria-label="Sign out">
       <Surface padding="none">
         <SettingsRow icon="logout" label="Session">
-          <ConfirmInPlace label="Sign out" buttonVariant="secondary" onConfirm={onSignOut} />
+          {guest ? (
+            <Button variant="secondary" onClick={() => setGuestLeaving(true)}>
+              Sign out
+            </Button>
+          ) : (
+            <ConfirmInPlace label="Sign out" buttonVariant="secondary" onConfirm={onSignOut} />
+          )}
         </SettingsRow>
       </Surface>
       </section>
+      <GuestSignOutSheet open={guestLeaving} onClose={() => setGuestLeaving(false)} onLeave={() => onGuestLeave("sign-out")} />
       </>
         }
       />

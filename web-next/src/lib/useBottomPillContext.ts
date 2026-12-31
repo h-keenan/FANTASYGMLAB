@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { PillContext } from "@/lib/bottomNav";
+import { usePageFocused } from "@/lib/usePageFocused";
 import { getPillState, getServerPillState, setPillContext, subscribePill } from "@/lib/bottomPillStore";
 
 /**
@@ -17,12 +18,13 @@ import { getPillState, getServerPillState, setPillContext, subscribePill } from 
  */
 export function useBottomPillContext(ctx: PillContext | null): boolean {
   const [who] = useState(() => ({}));
+  const focused = usePageFocused();
   useEffect(() => {
-    setPillContext(who, ctx);
+    setPillContext(who, focused ? ctx : null);
   });
   useEffect(() => () => setPillContext(who, null), [who]);
   const state = useSyncExternalStore(subscribePill, getPillState, getServerPillState);
-  return Boolean(ctx && state.barPresent && state.ctx && state.ctx.id === ctx.id);
+  return Boolean(ctx && state.barPresent && (!focused || state.ctx?.id === ctx.id));
 }
 
 /** The pill's current state (registered context + whether a phone pill is on screen), for hosts that render it (the Fantasy Sim bars). */

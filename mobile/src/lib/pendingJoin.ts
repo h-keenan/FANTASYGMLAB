@@ -14,6 +14,8 @@ export interface PendingJoin {
    * the account they are joined to that lobby once. Never set by a plain sign-in, so a link opened while signed in joins nobody.
    */
   lobby?: boolean;
+  /** Set by "I already have an account" on a friend's invite: after signing in the invite opens again, and it joins nobody by itself. */
+  reopen?: boolean;
 }
 
 export const JOIN_INTENT_KEY = 'fd_sim_join_intent';

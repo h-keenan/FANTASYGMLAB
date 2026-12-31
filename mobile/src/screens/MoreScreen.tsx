@@ -53,7 +53,7 @@ import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 import { activeTrialEnd } from '../lib/revenuecat';
 import { trialEndLabel } from '../lib/freeTrial';
 import { getPushPermissionState, syncPushToken } from '../lib/pushNotifications';
-import type { PushPermissionState } from '../lib/pushPermissionPrompt';
+import { pushSummary, type PushPermissionState } from '../lib/pushPermissionPrompt';
 import { useOrbClearance } from '../lib/orbLayout';
 import { isShowcaseModeAvailable } from '../lib/showcaseMode';
 import { trackOnboarding } from '../lib/onboardingAnalytics';
@@ -428,6 +428,12 @@ export default function MoreScreen({ navigation, route }: Props) {
       sub.remove();
     };
   }, []);
+
+  // Never asked, or "Not now": the phone's own question can still be shown, so offer it right here.
+  const onAllowPush = async () => {
+    await syncPushToken();
+    setPushPermission(await getPushPermissionState());
+  };
 
   const onTogglePushCategory = async (category: PushCategory, nextEnabled: boolean) => {
     if (!pushCategories) return;
@@ -875,13 +881,23 @@ export default function MoreScreen({ navigation, route }: Props) {
               showDivider
             />
           ) : null}
+          {pushPermission === 'undetermined' ? (
+            <SettingsRow
+              icon="notifications-off-outline"
+              iconColor={colors.accent}
+              label="Turn on notifications"
+              description="This phone is not getting alerts yet. Your choices below start working once you allow them."
+              onPress={() => void onAllowPush()}
+              showDivider
+            />
+          ) : null}
           {pushCategories ? (
             <>
               <SettingsRow
                 icon="notifications-outline"
                 iconColor={colors.accent}
                 label="Push notifications"
-                value={`${pushOnCount} of ${PUSH_CATEGORY_LABELS.length} on`}
+                value={pushSummary(pushPermission, pushOnCount, PUSH_CATEGORY_LABELS.length)}
                 chevronOpen={openRow === 'push'}
                 onPress={() => toggleRow('push')}
                 showDivider
