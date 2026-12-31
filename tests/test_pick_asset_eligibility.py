@@ -231,3 +231,48 @@ def test_future_discount_counts_from_next_draft_not_calendar_year(monkeypatch):
     assert firsts[2027]["years_out"] == 0
     assert firsts[2028]["years_out"] == 1
     assert firsts[2028]["score"] < firsts[2027]["score"]
+
+
+class _RoundsAdapter(_Adapter):
+    def __init__(self, rounds, **kwargs):
+        super().__init__(**kwargs)
+        self.rounds = rounds
+
+    def get_league(self, league_id):
+        return {"season": self.season, "status": "pre_draft", "settings": {"draft_rounds": self.rounds}}
+
+
+def _round_picks(rounds, traded=None):
+    return trade_ideas.list_draft_pick_assets(
+        "league",
+        _summary(),
+        league_settings={"league_format": "Dynasty"},
+        adapter=_RoundsAdapter(rounds, season=2026, traded=traded),
+    )
+
+
+def test_draft_picks_follow_the_leagues_own_number_of_rounds():
+    picks = _round_picks(8)
+    assert max(int(p["round"]) for p in picks) == 8
+    assert {int(p["round"]) for p in picks if int(p["season"]) == 2026} == set(range(1, 9))
+
+
+def test_late_round_picks_are_priced_from_the_existing_curve_and_never_rise():
+    firsts = {}
+    for p in _round_picks(8):
+        if p["original_roster_id"] == 1 and int(p["season"]) == 2026:
+            firsts[int(p["round"])] = p["score"]
+    scores = [firsts[r] for r in range(1, 9)]
+    assert scores == sorted(scores, reverse=True)
+    assert all(score > 0 for score in scores)
+
+
+def test_a_traded_round_seven_pick_is_owned_by_its_new_team():
+    traded = [{"season": "2026", "round": 7, "roster_id": 1, "owner_id": 2}]
+    picks = _round_picks(7, traded=traded)
+    seven = [p for p in picks if int(p["round"]) == 7 and int(p["season"]) == 2026 and p["original_roster_id"] == 1]
+    assert seven and seven[0]["owner_roster_id"] == 2
+
+
+def test_an_absurd_round_setting_is_bounded():
+    assert max(int(p["round"]) for p in _round_picks(30)) == trade_ideas.MAX_PICK_ROUNDS

@@ -103,6 +103,9 @@ PICK_TIER_BASE_VALUES = {
     3: {"early": 1600, "mid": 1450, "late": 1350},
     4: {"early": 850, "mid": 650, "late": 500},
 }
+# The league's own rookie-draft length decides which rounds exist; this only bounds a startup-style draft setting (25+ rounds)
+# so the pick list stays a sane size. Rounds past 4 are priced by _round_tier_base_value's existing curve.
+MAX_PICK_ROUNDS = 10
 PICK_TIER_MULTIPLIERS = {
     "early": 1.10,
     "mid": 1.0,
@@ -799,7 +802,7 @@ def _build_roster_pick_assets(
     platform_adapter = adapter or get_sleeper_adapter()
     league = platform_adapter.get_league(league_id)
     draft_rounds = _safe_int(league.get("settings", {}).get("draft_rounds"), 4) or 4
-    draft_rounds = max(1, min(draft_rounds, 6))
+    draft_rounds = max(1, min(draft_rounds, MAX_PICK_ROUNDS))
 
     traded_picks = platform_adapter.get_traded_picks(league_id)
     league_year = _safe_int(league.get("season"), season_clock.current_season()) or season_clock.current_season()
