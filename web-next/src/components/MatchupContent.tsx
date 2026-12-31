@@ -14,7 +14,6 @@ import { BEGINNER_HELP } from "@/lib/experienceCopy";
 import { RangeCompare } from "@/components/RangeCompare";
 import { TickNumber } from "@/components/TickNumber";
 import { RANGE_CAPTION, leanLabel, rangeDisplayRows } from "@/lib/startSitRange";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type {
@@ -74,6 +73,7 @@ import {
 import { compareLineupSlots, type SlotSortMode } from "@/lib/lineupSlots";
 import { emptySlotsOf, plannerBase, plannerOpponentPlayers, slotIndexFor, winPercent } from "@/lib/matchupPlanner";
 import { parseMatchupPlan } from "@/lib/todayView";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Weekly Matchup, laid out to the owner's concept (2026-10-21): header with

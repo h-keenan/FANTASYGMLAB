@@ -28,6 +28,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { api } from '../lib/api';
 import { EMPTY_BIRTH, birthBody, type BirthPick } from '../lib/simBirth';
 import {
@@ -692,8 +693,9 @@ function MessageSheet({
     else if (key === 'block') setView('block');
     else if (key === 'delete') setView('delete');
     else if (key === 'profile') {
+      const publicId = m.from?.public_id;
       onClose();
-      if (m.from?.public_id) onProfile(m.from.public_id);
+      if (publicId) closeOverlaysThen(() => onProfile(publicId));
     } else {
       onClose();
       onAction(key, m);

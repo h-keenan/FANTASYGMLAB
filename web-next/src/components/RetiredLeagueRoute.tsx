@@ -1,11 +1,12 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { retiredRouteTarget, type RetiredLeagueSegment } from "@/lib/retiredRoutes";
 import { useSearchParams } from "@/lib/useSearchParams";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * The body of a retired league route (/alerts, /live-draft, /league-recaps): it only forwards to the tab/section that

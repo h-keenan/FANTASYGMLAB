@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { loadData } from "@/lib/loadState";
@@ -12,6 +11,7 @@ import { AccountContent } from "@/components/AccountContent";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRouter } from "@/lib/useAppRouter";
 
 /** League settings (moved here from My Team): the league-type override for the league My Team linked from. */
 function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; leagueName: string | null }) {

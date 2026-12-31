@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -18,6 +17,7 @@ import {
   friendNormalizeCode,
 } from "@/lib/friendLeagues";
 import { PRACTICE_WEB_PATH } from "@/lib/onboardingFlow";
+import { useRouter } from "@/lib/useAppRouter";
 import { PracticeNote } from "./FriendParts";
 
 /**

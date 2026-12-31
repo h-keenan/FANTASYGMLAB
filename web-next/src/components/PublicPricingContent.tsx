@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -14,6 +13,7 @@ import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
 import { SkeletonCard } from "@/components/Skeleton";
 import { fetchPublicBillingPlans } from "@/lib/publicPricing";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Public pricing for a signed-out visitor who lands on /premium (shared

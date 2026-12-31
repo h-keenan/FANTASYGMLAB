@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
@@ -27,6 +27,7 @@ import { offerPrefillFromSearch } from "@/lib/tradeOffer";
 import { decodePrefill } from "@/lib/multiTeamIdeas";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 interface LoadedData {
   /** The lens this read was made under: the builder grades, labels and shares under it, never the live selection. */

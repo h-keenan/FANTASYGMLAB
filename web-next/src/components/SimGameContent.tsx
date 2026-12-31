@@ -1,7 +1,6 @@
 "use client";
 
 import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -151,6 +150,7 @@ import { useSimLeagueChoices } from "@/lib/useSimLeagueChoices";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 import { simErrorText } from "@/lib/simErrorText";
 import { saveSimSetupDraft, takeSimSetupDraft } from "@/lib/simSetupDraft";
+import { useRouter } from "@/lib/useAppRouter";
 
 const UPSELL_FALLBACK = {
   title: "Your free season is complete",

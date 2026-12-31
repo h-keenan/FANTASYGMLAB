@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { useRouter } from "@/lib/useAppRouter";
 
 // The old friend-leagues backend does not exist (the server answers friend_leagues_unavailable), so an old or shared link here lands on Social.
 // Real friends leagues live under /sim-leagues.

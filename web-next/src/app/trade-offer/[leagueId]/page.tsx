@@ -1,7 +1,7 @@
 "use client";
 
 import { sendSignedOutVisitorToSignIn } from "@/lib/landingEntry";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useValuationLens } from "@/context/ValuationLensContext";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function TradeOfferPage() {
   const params = useParams<{ leagueId: string }>();

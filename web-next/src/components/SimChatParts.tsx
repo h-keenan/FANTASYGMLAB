@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/Button";
@@ -64,6 +63,7 @@ import {
 } from "@/lib/simChat";
 import { EMPTY_BIRTH, birthBody, type BirthPick } from "@/lib/simBirth";
 import { simErrorText } from "@/lib/simErrorText";
+import { useRouter } from "@/lib/useAppRouter";
 
 import "./SimChat.css";
 

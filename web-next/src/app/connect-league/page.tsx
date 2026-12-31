@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +9,7 @@ import { SleeperImportForm } from "@/components/SleeperImportForm";
 import type { ConnectPlatformKey } from "@/lib/connectFlow";
 import { pathAfterLeagueChosen } from "@/lib/tradeBridge";
 import { LANDING_CONNECT_PATH, rememberReturnPath } from "@/lib/landingEntry";
+import { useRouter } from "@/lib/useAppRouter";
 
 // coridian_, screenshot of the league switcher: "how do i add leauges" —
 // SleeperImportForm (the real "load my Sleeper leagues, pick one, save it"

@@ -5,7 +5,6 @@ import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { percentColorVar } from "@/lib/verdictToneCss";
 import { PageTabBar } from "@/components/PageTabBar";
 import { PageTitle } from "@/components/PageTitle";
-import { useRouter } from "next/navigation";
 import { useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
 import { useMemo, useRef, useState } from "react";
 import type { GamesTab } from "@/lib/pageTabs";
@@ -55,6 +54,7 @@ import { PLAYER_SEARCH_MAX_RESULTS, useLeaguePlayerSearch } from "@/lib/leaguePl
 import { SkeletonModule, SkeletonRegion } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
 import { TERMS } from "@/lib/terms";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Games: the Season Simulator (the shared playoff-odds Monte Carlo, plus a

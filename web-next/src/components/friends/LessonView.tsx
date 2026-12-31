@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -22,6 +21,7 @@ import {
   type Lesson,
   type LessonPlayer,
 } from "@/lib/beginnerLessons";
+import { useRouter } from "@/lib/useAppRouter";
 import { muted } from "./FriendParts";
 
 function PlayerLine({ p, last }: { p: LessonPlayer; last?: boolean }) {

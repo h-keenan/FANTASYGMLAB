@@ -12,6 +12,7 @@ import { Sheet } from '../Sheet';
 import { ListRow, Surface } from '../kit';
 import { FriendCrest } from './FriendCrest';
 import { useThemeMode } from '../../context/ThemeModeContext';
+import { closeOverlaysThen } from '../../lib/afterOverlays';
 import { api } from '../../lib/api';
 import { simErrorText } from '../../lib/simErrorText';
 import { FRIENDS_BLOCK, FRIENDS_KEEP, FRIENDS_REMOVE, friendHandle, friendReasonText } from '../../lib/simFriends';
@@ -117,7 +118,7 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
 
   const openTrade = (id: string) => {
     onClose();
-    navigation.navigate('SimLeagueTrades', { id });
+    closeOverlaysThen(() => navigation.navigate('SimLeagueTrades', { id }));
   };
 
   const choose = (a: PersonAction) => {
@@ -125,8 +126,9 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
     if (a.key === 'add') void run(() => api.sendFriendRequest(card.username, ids.idFor(`add:${card.username}`)), reload);
     else if (a.key === 'accept') void run(() => api.acceptFriendRequest(card.username), reload);
     else if (a.key === 'profile' && card.public_id) {
+      const publicId = card.public_id;
       onClose();
-      navigation.navigate('SimProfile', { publicId: card.public_id });
+      closeOverlaysThen(() => navigation.navigate('SimProfile', { publicId }));
     } else if (a.key === 'trade') {
       if (card.trade_leagues.length === 1) openTrade(card.trade_leagues[0]!.id);
       else setView('trade');
