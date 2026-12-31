@@ -51,7 +51,7 @@ _NFL_TEAMS = (
 )
 # Words people add to make a name look official or like a second copy. Taken off the ends (any number of times) before looking for a reserved name.
 _AFFIXES = frozenset((
-    "the", "real", "official", "team", "bot", "hq", "app", "fan", "fans", "new", "my", "of", "by", "from", "at", "is", "mr", "ms", "dr", "ceo",
+    "the", "real", "official", "team", "bot", "hq", "app", "new", "my", "of", "by", "from", "at", "is", "mr", "ms", "dr", "ceo",
     "account", "acct", "user", "name", "page", "online", "live", "tv", "usa", "us", "x", "xx", "xxx", "one", "two", "backup", "alt", "main",
     "original", "verified", "ver", "2024", "2025", "2026", "2027",
 ))
@@ -76,9 +76,11 @@ def _variants(text: str) -> set[str]:
             out.add(re.sub(r"\d+", "", squashed))  # a name with trailing or inner numbers
             out.add(re.sub(r"(.)\1+", r"\1", re.sub(r"\d+", "", squashed)))  # "adminn", "aadmin"
     # the same again with the numbers kept as they were typed ("49ers", "ai_gm1")
-    out.add(base.replace("_", ""))
-    out.add(re.sub(r"(.)\1+", r"\1", base.replace("_", "")))
-    return {v for v in out if v}
+    plain = base.replace("_", "")
+    out.add(plain)
+    out.add(re.sub(r"\d+", "", plain))  # "admin1", "admin_99"
+    out.add(re.sub(r"(.)\1+", r"\1", plain))
+    return {v for v in out if v} | {v[:-1] for v in out if len(v) > 3 and v.endswith("s")}  # "admins"
 
 
 def _squash(word: str) -> str:
