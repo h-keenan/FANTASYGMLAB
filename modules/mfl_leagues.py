@@ -85,7 +85,10 @@ ERROR_MESSAGES = {
         "to value the rosters accurately."
     ),
 }
-FEATURE_SUPPORT = features_for(MFL_LABEL, espn_leagues.ESPN_FEATURE_SUPPORT, espn_leagues.ESPN_NOT_AVAILABLE_MESSAGE)
+FEATURE_SUPPORT = features_for(
+    MFL_LABEL, espn_leagues.ESPN_FEATURE_SUPPORT, espn_leagues.ESPN_NOT_AVAILABLE_MESSAGE,
+    players_note="Player values for your lineup slots. MFL's scoring and league type aren't read, so values assume PPR scoring and a dynasty league.",
+)
 
 # MFL team abbreviations that differ from Sleeper's (ESPN's aliases cover JAC, OAK, ...).
 _MFL_TEAM_ALIASES = {"GBP": "GB", "KCC": "KC", "NEP": "NE", "NOS": "NO", "SFO": "SF", "TBB": "TB", "LVR": "LV", "SDC": "LAC"}

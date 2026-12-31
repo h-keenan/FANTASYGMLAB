@@ -2,7 +2,7 @@
  * First-party acquisition attribution (web only; mobile has no UTM capture). Reads utm_*, ?ref= and
  * document.referrer, keeps the FIRST touch and the LAST touch in localStorage, and exposes them as a handful of
  * allowlisted analytics props (modules.launch_analytics.ALLOWED_PROP_KEYS)
- * plus a pending referral code to redeem when the visitor connects a league.
+ * plus a pending referral code to redeem once they have a real account and a Sleeper league.
  * Also keeps utm_content/utm_term and the ad click id value (gclid, fbclid, ttclid, ...) so paid
  * conversions can be tied back to the ad. No third-party pixels, no raw URLs and no free text are ever sent.
  */

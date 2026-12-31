@@ -1120,3 +1120,10 @@ def test_a_second_device_opening_a_half_made_draft_start_changes_nothing():
     again = rig.start("a")
     assert again["you"]["game_id"] == gid and again["you"]["status"] == "playing" and attempt["game_id"] == gid
     assert _draft_picks(rig, gid) == picks
+
+
+def test_a_team_half_a_point_off_the_average_never_reads_zero_points_a_week():
+    for diff, words in ((0.5, "1 points a week above"), (-0.5, "1 points a week below"), (2.5, "3 points a week above"),
+                        (0.4, "right at the average")):
+        text = core._theme("2027-01-04", "takeover", "average", {"rank": 6, "teams": 12, "points_vs_average": diff})["description"]
+        assert words in text and "0 points" not in text

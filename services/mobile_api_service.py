@@ -2312,51 +2312,68 @@ def link_sleeper_username(
     return {"ok": True, "sleeper_username": username}
 
 
-# Referral program (modules.referrals) — a complete, already-built system
-# (per-user invite code/link, distinct-leaguemate connection tracking, a
-# capped free-month GM Pro reward) that until now was only ever wired into
-# the legacy Streamlit app.py, invisible to every web-next/mobile user. This
-# exposes the exact same logic here, reusing modules.referrals as-is (no
-# changes to its reward math or anti-abuse rules).
+# Referral program (modules.referrals): per-user invite code/link, distinct-friend tracking, a capped free-month GM Pro reward.
 #
-# app.py's own trigger for crediting a referral is not a separate "redeem"
-# action — it's the moment `modules.sleeper_leagues.lookup_user_leagues`
-# resolves successfully (status "ok" or "no_leagues"), right after the
-# existing `sleeper_connected` analytics event (see app.py's
-# `load_leagues_for_username` and modules/referrals.py's own
-# "Wiring" docstring). GET /v1/sleeper/leagues below is this service's exact
-# equivalent of that call, so an optional `referral_code` param there is
-# where redemption is wired, not a new standalone endpoint — matching the
-# real flow rather than inventing one.
-#
-# modules.referrals.handle_sleeper_connected expects a Streamlit-shaped
-# mutable `session_state`; this service has no such durable per-session
-# object (every request is stateless), so `_redeem_referral_code` builds one
-# ephemeral dict per call from this request's own auth + a fresh read of the
-# caller's own user_settings row, then throws it away. The web-next/mobile
-# client is what holds the pending code across the gap between landing on a
-# `?ref=` link and connecting Sleeper (captured client-side into
-# localStorage the same way modules.referrals.capture_referral_code stashes
-# it in session_state), and passes it back on that one call.
-def _redeem_referral_code(*, user: dict[str, Any], config: dict, code: str) -> dict[str, Any]:
-    clean_code = str(code or "").strip()
-    if not clean_code:
-        return {"attempted": False}
-    if not referrals.referred_user_counts(user):
-        # Guests and unverified accounts never earn a referrer credit. Nothing is recorded, so the client keeps the
-        # pending code and it redeems on the first lookup after the account verifies its email or signs in with
-        # Apple/Google.
-        return {"attempted": True, "ok": False, "pending_verification": True, "message": ""}
+# Redeeming is its own call (POST /v1/referrals/redeem), made by web and app once when the session is a real account and an
+# invite code is waiting (on sign-in and at start): a friend who connected as a guest has no lookup left to make. App builds
+# from before that call send the code with the Sleeper lookup and nowhere else, so the lookup still redeems for them
+# (`_redeem_with_lookup`), through the same decision. The server decides from its own data whether the friend counts:
+# a real (not guest) account with a verified email or Apple/Google, AND a Sleeper league saved on it. Nothing the client says
+# about that is believed.
+def _has_sleeper_league(rows: Any) -> bool:
+    """A saved league that lives on Sleeper (not ESPN, Yahoo, MFL, Fleaflicker or a typed-in team). Archived ones count: the
+    friend did connect it."""
+
+    for row in rows or []:
+        league_id = saved_leagues.normalize_league_id(row.get("league_id")) if isinstance(row, dict) else ""
+        if league_id and not external_leagues.is_external_league_key(league_id):
+            return True
+    return False
+
+
+def _redeem_with_lookup(*, user: dict[str, Any], config: dict, code: str, found_leagues: bool) -> dict[str, Any]:
+    """For app builds that only know the lookup: the Sleeper leagues just found for this person stand in for a saved one, because
+    those builds save it a moment later and never ask again. Same decision, same once-only credit as the redeem call. They forget
+    their code unless the answer says ``pending_verification``, so everything that is not settled says that."""
+
+    settings_row: dict[str, Any] = {}
+    if referrals.referred_user_counts(user):
+        settings_row, error = account_store.fetch_user_settings(
+            config, str(user.get("_access_token") or ""), user_id=str(user.get("id") or "")
+        )
+        if error:
+            return {"attempted": True, "ok": False, "pending_verification": True, "message": ""}
+    result = referrals.redeem_for_account(
+        config=config, user=user, code=code, settings_row=settings_row, has_sleeper_league=found_leagues,
+    )
+    out = {"attempted": True, "ok": bool(result["ok"]), "message": ""}
+    return out if result["settled"] else {**out, "pending_verification": True}
+
+
+class RedeemReferralRequest(BaseModel):
+    code: str = ""
+
+
+@app.post("/v1/referrals/redeem")
+def redeem_referral(body: RedeemReferralRequest, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """Credit the inviter for this account, once. Idempotent and safe to repeat from any device. ``settled`` is true when the
+    client may forget its stored code (credited now or before, or a code that can never count); false means keep it and try
+    again later (``status``: ``not_real`` guest or unverified, ``no_league`` no Sleeper league saved yet, ``error``)."""
+
+    config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     access_token = str(user.get("_access_token") or "")
-    settings_row, _error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    session_state: dict[str, Any] = {
-        referrals.PENDING_CODE_SESSION_KEY: clean_code,
-        "auth_session": {"user_id": user_id, "access_token": access_token},
-        "account_user_settings": settings_row,
-    }
-    error = referrals.handle_sleeper_connected(config=config, session_state=session_state)
-    return {"attempted": True, "ok": not bool(error), "message": error}
+    settings_row: dict[str, Any] = {}
+    has_league = False
+    if referrals.referred_user_counts(user):  # a guest or unverified account answers "not_real" without reading anything
+        settings_row, settings_error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        rows, rows_error = account_store.fetch_saved_leagues(config, access_token, user_id=user_id)
+        if settings_error or rows_error:
+            return {"ok": False, "status": "error", "settled": False, "message": "We could not check your account just now."}
+        has_league = _has_sleeper_league(rows)
+    return referrals.redeem_for_account(
+        config=config, user=user, code=body.code, settings_row=settings_row, has_sleeper_league=has_league,
+    )
 
 
 @app.get("/v1/referrals/my-code")
@@ -2675,12 +2692,8 @@ def lookup_sleeper_leagues(
     caller's linked `profiles.sleeper_username` when none is supplied so
     the app can pre-populate the picker.
 
-    `referral_code` (optional): this is also the real moment app.py credits
-    a pending referral (see modules.referrals.handle_sleeper_connected's own
-    docstring and the "Referral program" comment above
-    link_sleeper_username) — a username resolving here, successfully or
-    with no leagues, is exactly app.py's own `sleeper_connected` condition.
-    The caller only sends this once, right after landing on a `?ref=` link.
+    `referral_code` (optional, older app builds only): redeemed here for
+    them (see `_redeem_with_lookup`). Newer clients call POST /v1/referrals/redeem.
     """
 
     config = auth_supabase.get_supabase_config()
@@ -2719,8 +2732,10 @@ def lookup_sleeper_leagues(
         "partial": bool(result.partial),
         "partial_message": sleeper_leagues.PARTIAL_LOOKUP_MESSAGE if result.partial else "",
     }
-    if referral_code and result.status in {"ok", "no_leagues"}:
-        response["referral"] = _redeem_referral_code(user=user, config=config, code=referral_code)
+    if str(referral_code or "").strip() and result.status in {"ok", "no_leagues"}:
+        response["referral"] = _redeem_with_lookup(
+            user=user, config=config, code=str(referral_code), found_leagues=result.status == "ok" and bool(response["leagues"])
+        )
     return response
 
 

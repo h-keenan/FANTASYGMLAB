@@ -39,6 +39,7 @@ import { forgetPushTokenForUserChange, syncPushToken, unregisterCurrentPushToken
 import { unregisterThenDropSession } from '../lib/pushHandoffCore';
 import { sessionToKeep } from '../lib/sessionLookup';
 import { readFirstSession } from '../lib/firstSessionRead';
+import { redeemWaitingReferral } from '../lib/referralRedeemApp';
 import { readStoredSession, signOutHere, supabase } from '../lib/supabase';
 import { useDensity } from './DensityContext';
 import { useExperienceLevel } from './ExperienceLevelContext';
@@ -108,6 +109,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // no-op for an ordinary token refresh of the SAME user — only a genuine
   // user-id change triggers a cache clear.
   const lastHandledUserIdRef = useRef<string | null>(null);
+
+  // A real (not guest) account with an invite code waiting: ask the server to credit the inviter. On sign-in and at start; the code is
+  // only forgotten once the server says it is settled (lib/referralRedeem.ts). The server decides whether the friend counts.
+  const accountId = session?.user?.id ?? null;
+  const accountIsGuest = canConvertGuestToAccount(session);
+  useEffect(() => {
+    if (loading || !accountId) return;
+    void redeemWaitingReferral(accountIsGuest);
+  }, [loading, accountId, accountIsGuest]);
 
   useEffect(() => {
     let isMounted = true;

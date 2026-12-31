@@ -435,7 +435,6 @@ export interface SleeperLeaguesResponse {
   partial_message?: string;
   /** Present only when a pending ?ref= code was sent with the lookup. `pending_verification`: guest or
    * unverified account, nothing was credited, keep the code for later. */
-  referral?: { attempted?: boolean; ok?: boolean; pending_verification?: boolean; message?: string };
 }
 
 export interface SaveLeagueResponse {
@@ -5018,14 +5017,9 @@ export const api = {
   openBillingPortal: () =>
     authorizedBillingRequest<BillingPortalResponse>("billing-portal-session", { method: "POST" }),
 
-  /** `referralCode`: the visitor's captured ?ref= invite code; the server
-   * credits the referrer when the username resolves (see lib/attribution.ts). */
-  lookupSleeperLeagues: (username: string, referralCode?: string) =>
-    authorizedRequest<SleeperLeaguesResponse>(
-      `/v1/sleeper/leagues?username=${encodeURIComponent(username)}${
-        referralCode ? `&referral_code=${encodeURIComponent(referralCode)}` : ""
-      }`,
-    ),
+  /** A read: it saves nothing and credits nobody (an invite is redeemed by `redeemReferral`). */
+  lookupSleeperLeagues: (username: string) =>
+    authorizedRequest<SleeperLeaguesResponse>(`/v1/sleeper/leagues?username=${encodeURIComponent(username)}`),
 
   saveLeague: (input: {
     leagueId: string;
@@ -6198,6 +6192,12 @@ export const api = {
   // code/link + reward status (see services/mobile_api_service.py's
   // GET /v1/referrals/my-code).
   getMyReferralCode: () => authorizedRequest<ReferralStatusResponse>("/v1/referrals/my-code"),
+  /** Credit the inviter for this account (POST /v1/referrals/redeem). `settled` true: the stored code may be forgotten. */
+  redeemReferral: (code: string) =>
+    authorizedRequest<{ ok: boolean; status: string; settled: boolean; message: string }>("/v1/referrals/redeem", {
+      method: "POST",
+      jsonBody: { code },
+    }),
 
   // Account page (2026-10-19) — GDPR/CCPA data export, the same
   // GET /v1/me/export mobile's "Export My Data" row already calls.

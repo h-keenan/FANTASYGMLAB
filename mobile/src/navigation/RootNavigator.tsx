@@ -23,7 +23,8 @@ import { navigationRef } from './navigationRef';
 import { isFriendCreateUrl, joinCodeFromUrl } from '../lib/friendLeagues';
 import { friendTokenFromUrl } from '../lib/simFriends';
 import { peekPendingFriendAdd, takePendingFriendAdd } from '../lib/pendingFriendAdd';
-import { peekPendingJoin } from '../lib/pendingJoin';
+import { peekPendingJoin, restorePendingJoin } from '../lib/pendingJoin';
+import '../lib/pendingJoinStorage';
 
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
@@ -323,14 +324,24 @@ export default function RootNavigator() {
   }, []);
   useEffect(() => {
     if (!session) return;
-    const resumed = peekPendingJoin();
-    if (resumed) setPendingFriend({ kind: 'join', code: resumed.code });
+    let cancelled = false;
+    let addResumed = false;
+    // A lobby ask made before the app was ended (the confirmation mail) is read back from the device first, once, if it is under an hour old.
+    void restorePendingJoin().then(() => {
+      if (cancelled || addResumed) return;
+      const resumed = peekPendingJoin();
+      if (resumed) setPendingFriend({ kind: 'join', code: resumed.code });
+    });
     // A friend link opened while signed out resumes after sign-in (memory only, taken once).
     const resumedAdd = peekPendingFriendAdd();
     if (resumedAdd) {
       takePendingFriendAdd();
+      addResumed = true; // the friend link wins, as before
       setPendingFriend({ kind: 'add', token: resumedAdd });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [session]);
   useEffect(() => {
     if (!pendingFriend || loading) return;
