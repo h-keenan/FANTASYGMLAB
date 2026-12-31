@@ -44,6 +44,7 @@ import {
   trackPremiumViewed,
 } from '../lib/milestoneAnalytics';
 import { useOrbClearance } from '../lib/orbLayout';
+import { PURCHASE_MESSAGES } from '../lib/purchaseErrors';
 import { STILL_LOCKED_MESSAGE, UNLOCKING_MESSAGE, UNLOCKING_RETRY_LABEL } from '../lib/purchaseSync';
 import {
   getCurrentOffering,
@@ -92,6 +93,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
   // Whether the plan read has answered: while it has not (or has failed) there is no buy button (lib/paywallPlan.ts).
   const [planRead, setPlanRead] = useState<PaywallPlanRead>('pending');
   const [failedReads, setFailedReads] = useState(0);
+  const [waitingApproval, setWaitingApproval] = useState(false);
   const [billingSource, setBillingSource] = useState<string | undefined>(undefined);
   // Set when this is the first-run trial offer right after the intro
   // carousel (web-next's OnboardingPaywall step). Leaving it, by Skip,
@@ -282,6 +284,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
       return;
     }
     setPurchaseError(null);
+    setWaitingApproval(false);
     setPurchasing(true);
     trackUse('paywall', 'purchase_started', { tier: 'free' });
     const interval = checkoutIntervalOf(pack.packageType, pack.identifier);
@@ -292,7 +295,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
     if (outcome.purchased) trackCheckoutCompleted(interval);
     else if (outcome.cancelled) trackCheckoutCancelled(interval);
     trackUse('paywall', 'purchase_finished', {
-      props: { result: outcome.purchased ? 'purchased' : outcome.cancelled ? 'cancelled' : 'error' },
+      props: { result: outcome.purchased ? 'purchased' : outcome.cancelled ? 'cancelled' : outcome.pending ? 'pending' : 'error' },
     });
     if (outcome.purchased) {
       refreshAfterPlanChange();
@@ -305,7 +308,12 @@ export default function PaywallScreen({ navigation, route }: Props) {
       setFollowUp(outcome.followUp);
       return;
     }
-    setPurchaseError(outcome.errorMessage ?? 'Purchase failed. Please try again.');
+    // Ask to Buy: not a failure. The late-plan watcher (lib/latePlanChange.ts) unlocks Pro when the approval arrives.
+    if (outcome.pending) {
+      setWaitingApproval(true);
+      return;
+    }
+    setPurchaseError(outcome.errorMessage ?? 'The purchase did not go through. Try again in a moment.');
   };
 
   const onRecheck = async () => {
@@ -635,6 +643,12 @@ export default function PaywallScreen({ navigation, route }: Props) {
               <Button label={rechecking ? 'Checking' : UNLOCKING_RETRY_LABEL} variant="secondary" size="sm" onPress={() => void onRecheck()} loading={rechecking} disabled={rechecking} />
             ) : null}
           </View>
+        </View>
+      ) : null}
+      {waitingApproval ? (
+        <View style={styles.errorRow} accessibilityRole="alert" testID="paywall-waiting-approval">
+          <Icon name="info" size="md" color={colors.accent} />
+          <AppText style={styles.followUpMessage}>{PURCHASE_MESSAGES.pending}</AppText>
         </View>
       ) : null}
       {purchaseError ? (

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 // The App Privacy answers exist in three places that must tell one story: the manifest every `expo prebuild --clean` ships
 // (app.json), the fastlane answers uploaded to App Store Connect, and the table in docs/app-store-privacy-labels.md.
-const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const read = (rel: string) => readFileSync(join(import.meta.dirname, rel), 'utf8');
 
 interface Entry {
   linked: boolean;
