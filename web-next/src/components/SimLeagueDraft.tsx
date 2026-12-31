@@ -301,7 +301,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
   const loadBest = useCallback(
     async (query: string, signal: AbortSignal) => {
       const q = new URLSearchParams(query);
-      const params = new URLSearchParams({ page: q.get("page") ?? "1", page_size: q.get("page_size") ?? "25" });
+      const params = new URLSearchParams({ page: q.get("page") ?? "1", page_size: q.get("page_size") ?? "25", only: "players" });
       if (q.get("q")) params.set("q", q.get("q") as string);
       if (q.get("pos")) params.set("pos", q.get("pos") as string);
       const body = await api.getLeagueDraft(id, params.toString(), signal);
