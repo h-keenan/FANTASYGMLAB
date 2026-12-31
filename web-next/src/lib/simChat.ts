@@ -291,11 +291,13 @@ export interface ChatState {
   quiet: number;
   /** Polls in a row that failed. */
   failures: number;
+  /** Every poll that has answered or failed: the next poll is scheduled from each one, whatever it brought. */
+  polls: number;
   loaded: boolean;
 }
 
 export function initialChat(): ChatState {
-  return { messages: [], pending: [], hasMore: false, nextBefore: null, latest: 0, canSend: false, muted: false, off: false, maxChars: CHAT_MAX_CHARS, unread: 0, unreadMore: false, quiet: 0, failures: 0, loaded: false };
+  return { messages: [], pending: [], hasMore: false, nextBefore: null, latest: 0, canSend: false, muted: false, off: false, maxChars: CHAT_MAX_CHARS, unread: 0, unreadMore: false, quiet: 0, failures: 0, polls: 0, loaded: false };
 }
 
 export type ChatAction =
@@ -353,10 +355,11 @@ export function chatReduce(state: ChatState, action: ChatAction): ChatState {
         unreadMore: typeof r.unread_more === "boolean" ? r.unread_more : state.unreadMore,
         quiet: arrived || removed ? 0 : state.quiet + 1,
         failures: 0,
+        polls: state.polls + 1,
       };
     }
     case "pollFailed":
-      return { ...state, quiet: state.quiet + 1, failures: state.failures + 1 };
+      return { ...state, quiet: state.quiet + 1, failures: state.failures + 1, polls: state.polls + 1 };
     case "addPending":
       return { ...state, pending: [...state.pending, action.pending], quiet: 0 };
     case "pendingState":

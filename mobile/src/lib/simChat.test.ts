@@ -140,6 +140,16 @@ describe("the store", () => {
     assert.deepEqual(s1.messages.map((m) => m.id), [11, 12, 13]);
     assert.equal(s1.latest, 13);
     assert.equal(s1.quiet, 0);
+    assert.equal(s1.polls, 1);
+  });
+  it("counts every poll, so the next one is scheduled even when the quiet count stays at zero", () => {
+    let s = first([msg(1)]);
+    s = chatReduce(s, { type: "poll", res: { ok: true, messages: [msg(2)], recent: [], gone: [], latest: 2 } });
+    const again = chatReduce(s, { type: "poll", res: { ok: true, messages: [msg(3)], recent: [], gone: [], latest: 3 } });
+    assert.equal(s.quiet, 0);
+    assert.equal(again.quiet, 0);
+    assert.equal(again.polls, s.polls + 1);
+    assert.equal(chatReduce(again, { type: "pollFailed" }).polls, again.polls + 1);
   });
   it("counts quiet polls and a failure does not lose messages", () => {
     let s = first([msg(1)]);

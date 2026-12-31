@@ -209,7 +209,7 @@ export function useChatStore(leagueId: string) {
     if (phase !== "ready" || !shouldPoll(active, active, state.off)) return undefined;
     const id = window.setTimeout(poll, pollDelay(state.quiet));
     return () => window.clearTimeout(id);
-  }, [phase, active, state.off, state.quiet, state.failures, tick, poll]);
+  }, [phase, active, state.off, state.quiet, state.polls, tick, poll]);
 
   // Coming back to the page: one read at once.
   const wasActive = useRef(active);

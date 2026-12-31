@@ -253,6 +253,7 @@ describe("polling", () => {
     expect(live).toHaveAttribute("aria-live", "polite");
     expect(live).toHaveTextContent("New message from Harbor Foxes: Anyone?");
     apiMock.getLeagueChat.mockResolvedValue(read([], { unchanged: true, recent: [m(1), two], latest: 2 }));
+    await flush();
     await tick(5000);
     expect(polls().length).toBe(2);
     expect(live).toHaveTextContent("New message from Harbor Foxes: Anyone?");
