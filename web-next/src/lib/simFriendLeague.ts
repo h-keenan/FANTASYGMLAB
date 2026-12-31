@@ -159,7 +159,7 @@ export function friendStage(lobby: FriendLobbyLike): FriendStage {
   if (!lobby.settings) return "own_copy";
   if (!lobby.started) return "before";
   if (lobby.shared === false) return "own_copy";
-  if (lobby.left) return "left";
+  if (lobby.left && !lobby.removed) return "left"; // somebody the commissioner removed is told that (the seats view), not "you left"
   if (lobby.league_status === "playing" || lobby.league_status === "complete") return lobby.league_id ? "open" : "drafting";
   return "drafting";
 }

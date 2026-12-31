@@ -83,7 +83,7 @@ test('the create card tells the truth for Free with a free season, Free without,
 
 test('a deleted league says it was deleted, a bad code says it does not match', () => {
   assert.equal(lobbyGoneCopy('deleted').title, 'This league was deleted');
-  assert.match(lobbyGoneCopy('deleted').subtitle, /host deleted/);
+  assert.match(lobbyGoneCopy('deleted').subtitle, /commissioner deleted/);
   assert.equal(lobbyGoneCopy('never_found').title, 'League not found');
   assert.equal(lobbyGoneCopy('never_found').subtitle, lobbyReasonMessage('lobby_not_found'));
 });

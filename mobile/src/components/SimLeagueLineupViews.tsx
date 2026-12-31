@@ -42,6 +42,7 @@ import {
   claimedMessage,
   commandsClosed,
   isLeaguesOff,
+  leagueGoneTitle,
   leagueReasonMessage,
   leaguesUnavailable,
   lineupDirty,
@@ -104,6 +105,7 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
   if (res.state === 'off') return <NotOpen />;
   if (res.state === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
   if (res.state === 'error' || !res.data) return <LeagueScroll><ErrorState compact message={res.error || LEAGUE_LOAD_ERROR} onRetry={res.reload} /></LeagueScroll>;
+  if (!res.data.ok && leagueGoneTitle(res.data.reason) !== 'League not found') return <LeagueScroll><EmptyState icon="trophy-outline" title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason)} /></LeagueScroll>;
   if (!res.data.ok || !server || !edit) return <LeagueScroll><ErrorState compact message={leagueReasonMessage(res.data.reason)} onRetry={res.reload} /></LeagueScroll>;
 
   const day = res.data.home.ok && !res.data.home.lobby ? (res.data.home as LeagueDayResponse) : null;

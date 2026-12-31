@@ -32,6 +32,7 @@ import {
   LEAGUE_TAKE_BACK,
   assignSlot,
   commandsClosed,
+  leagueGoneTitle,
   leagueReasonMessage,
   lineupDirty,
   lineupPayload,
@@ -78,6 +79,7 @@ export function SimLeagueLineup({ id }: { id: string }) {
   if (res.state === "off") return <main className="page-shell"><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered /></main>;
   if (res.state === "loading") return <main className="page-shell flex flex-col gap-4"><SkeletonCard lines={6} /><SkeletonCard lines={4} /></main>;
   if (res.state === "error" || !res.data) return <main className="page-shell"><ErrorState compact message={res.error || LEAGUE_LOAD_ERROR} onRetry={res.reload} /></main>;
+  if (!res.data.ok && leagueGoneTitle(res.data.reason) !== "League not found") return <main className="page-shell"><EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason)} centered /></main>;
   if (!res.data.ok || !server || !edit) return <main className="page-shell"><ErrorState compact message={leagueReasonMessage(res.data.reason)} onRetry={res.reload} /></main>;
 
   const day = res.data.home.ok && !res.data.home.lobby ? (res.data.home as LeagueDayResponse) : null;
