@@ -1948,7 +1948,7 @@ without them, for an account with nothing on file, answers `age_needed` and stor
 
 | Route | What |
 |---|---|
-| `GET /leagues/{id}/chat?before=&since=&limit=` | Newest page first (oldest first inside it), `next_before` cursor, `has_more`, `unread` (max 99, `unread_more`), `latest`, `can_send`, `muted`, `off`; for the commissioner only, on a full read, `muted_teams` (the team ids they muted). `since=<latest>` answers only what is new, or `{unchanged: true}` with no messages read |
+| `GET /leagues/{id}/chat?before=&since=&limit=` | Newest page first (oldest first inside it), `next_before` cursor, `has_more`, `unread` (max 99, `unread_more`), `latest`, `can_send`, `muted`, `off`; for the commissioner only, on a full read, `muted_teams` (the team ids they muted). With `USERNAMES_ENABLED` each message's `from` also has `username` (as `usernames.lookup` reads it for the viewer; hidden names read `Player`) and `public_id` (when the person has a public profile; never for yourself): one username read and one profile read per page. `since=<latest>` answers only what is new, or `{unchanged: true}` with no messages read |
 | `POST /leagues/{id}/chat {text, command_id}` | Send. `command_id` is 8 to 64 of `A-Za-z0-9_-`; the same one again answers the first message with `duplicate: true` |
 | `POST /leagues/{id}/chat/read {up_to}` | Move the read point (forward only, never past the newest) |
 | `POST /leagues/{id}/chat/{message_id}/delete` | Your own message, or any message as the commissioner of a friend league (logged as a change, never the text) |

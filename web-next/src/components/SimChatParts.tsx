@@ -46,6 +46,7 @@ import {
   actionDestructive,
   actionLabel,
   authorLine,
+  blockedLine,
   canSendText,
   countText,
   messageActions,
@@ -493,9 +494,10 @@ export function ChatBlockedSheet({ open, onClose, onChange }: { open: boolean; o
             {rows.map((r) => (
               <ListRow
                 key={r.id}
-                avatar={<SimTeamLogo name={r.team_name} size="row" />}
-                title={r.team_name}
-                trailing={<Button type="button" variant="secondary" size="sm" onClick={() => void unblock(r)} aria-label={`${CHAT_UNBLOCK} ${r.team_name}`}>{CHAT_UNBLOCK}</Button>}
+                avatar={<SimTeamLogo name={r.name} size="row" />}
+                title={r.name}
+                subtitle={blockedLine(r).handle ?? undefined}
+                trailing={<Button type="button" variant="secondary" size="sm" onClick={() => void unblock(r)} aria-label={`${CHAT_UNBLOCK} ${r.name}`}>{CHAT_UNBLOCK}</Button>}
                 testId={`chat-blocked-${r.id}`}
               />
             ))}

@@ -89,7 +89,11 @@ export interface ChatTermsResponse extends ChatEnvelope {
 
 export interface ChatBlockRow {
   id: number;
-  team_name: string;
+  /** Their latest team name as a stranger reads it. */
+  name: string;
+  /** Only with usernames on and when they have one (hidden names read "Player"). */
+  username?: string | null;
+  at?: string;
 }
 
 export interface ChatBlocksResponse extends ChatEnvelope {
@@ -681,6 +685,11 @@ export function actionDestructive(key: ChatActionKey): boolean {
 export function profilePath(m: ChatMessage): string | null {
   const id = m.from?.public_id;
   return id ? `/sim-leagues/profile/${encodeURIComponent(id)}` : null;
+}
+
+/** One row of the blocked list: the team name and, when there is one, `@username`. */
+export function blockedLine(row: ChatBlockRow): { name: string; handle: string | null } {
+  return { name: row.name, handle: row.username ? `@${row.username}` : null };
 }
 
 export function authorLine(m: ChatMessage): { name: string; handle: string | null } {

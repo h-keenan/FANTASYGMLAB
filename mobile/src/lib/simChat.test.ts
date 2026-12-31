@@ -9,6 +9,7 @@ import {
   announceText,
   arrivedFromOthers,
   authorLine,
+  blockedLine,
   canSendText,
   chatAbsent,
   chatGone,
@@ -762,5 +763,12 @@ describe("the controller", () => {
     const out = await sent;
     assert.equal(out?.kind, "terms");
     assert.equal(h.c.getSnapshot().chat.pending.length, 0);
+  });
+});
+
+describe("the blocked list", () => {
+  it("reads the team name and, when there is one, the @username", () => {
+    assert.deepEqual(blockedLine({ id: 1, name: "Copper Ridge Bison", username: "bisonbeth" }), { name: "Copper Ridge Bison", handle: "@bisonbeth" });
+    assert.deepEqual(blockedLine({ id: 2, name: "Owls" }), { name: "Owls", handle: null });
   });
 });

@@ -89,6 +89,7 @@ import {
   announceText,
   arrivedFromOthers,
   authorLine,
+  blockedLine,
   canSendText,
   chatRows,
   countText,
@@ -811,10 +812,11 @@ function BlockedSheet({ open, onClose, onChange }: { open: boolean; onClose: () 
             {rows.map((r, i) => (
               <ListRow
                 key={r.id}
-                avatar={<SimTeamLogo name={r.team_name} size="row" />}
-                title={r.team_name}
+                avatar={<SimTeamLogo name={r.name} size="row" />}
+                title={r.name}
+                subtitle={blockedLine(r).handle ?? undefined}
                 divider={i < rows.length - 1}
-                trailing={<Button label={CHAT_UNBLOCK} variant="secondary" size="sm" accessibilityLabel={`${CHAT_UNBLOCK} ${r.team_name}`} onPress={() => void unblock(r)} />}
+                trailing={<Button label={CHAT_UNBLOCK} variant="secondary" size="sm" accessibilityLabel={`${CHAT_UNBLOCK} ${r.name}`} onPress={() => void unblock(r)} />}
               />
             ))}
           </GlassCard>

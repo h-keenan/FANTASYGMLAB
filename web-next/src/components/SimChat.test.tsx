@@ -18,6 +18,8 @@ const apiMock = vi.hoisted(() => ({
   unblockChat: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
+const gateMock = vi.hoisted(() => ({ require: vi.fn() }));
+vi.mock("@/context/UsernameGateContext", () => ({ useRequireUsername: () => gateMock.require }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 import { SimChatEntry, SimLeagueChat } from "./SimChat";
@@ -43,6 +45,7 @@ const tick = async (ms: number) => { await act(async () => { await vi.advanceTim
 
 beforeEach(() => {
   vi.clearAllMocks();
+  gateMock.require.mockImplementation(async (action: () => unknown) => ({ ran: true, value: await action() }));
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   hasFocus = true;
   vi.spyOn(document, "hasFocus").mockImplementation(() => hasFocus);
@@ -515,13 +518,14 @@ describe("page menu", () => {
   });
   it("lists blocked people with Unblock", async () => {
     await open(read([m(1)]));
-    apiMock.getChatBlocks.mockResolvedValue({ ok: true, blocks: [{ id: 7, team_name: "Copper Ridge Bison" }] });
+    apiMock.getChatBlocks.mockResolvedValue({ ok: true, blocks: [{ id: 7, name: "Copper Ridge Bison", username: "bisonbeth" }] });
     apiMock.unblockChat.mockResolvedValue({ ok: true });
     fireEvent.click(screen.getByRole("button", { name: "Chat menu" }));
     fireEvent.click(await find(() => screen.getByRole("menuitem", { name: "Blocked people" })));
     const sheet = await find(() => screen.getByTestId("chat-blocked-sheet"));
     await flush();
     expect(sheet).toHaveTextContent("Copper Ridge Bison");
+    expect(sheet).toHaveTextContent("@bisonbeth");
     fireEvent.click(within(sheet).getByRole("button", { name: "Unblock Copper Ridge Bison" }));
     await flush();
     await flush();
@@ -638,5 +642,29 @@ describe("what was typed is never lost", () => {
     await flush();
     expect(screen.getByTestId("chat-pending")).toHaveTextContent("still here");
     expect(screen.getByTestId("chat-pending")).toHaveTextContent("Not sent");
+  });
+});
+
+describe("the username step before sending", () => {
+  const type = (text: string) => fireEvent.change(screen.getByTestId("chat-input"), { target: { value: text } });
+  it("asks with the label Save and chat, and sends once a name is saved", async () => {
+    await open(read([m(1)]));
+    apiMock.sendLeagueChat.mockResolvedValue({ ok: true, reason: "", message: m(9, { you: true }) });
+    type("hello");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await flush();
+    expect(gateMock.require).toHaveBeenCalledWith(expect.any(Function), "Save and chat");
+    expect(apiMock.sendLeagueChat).toHaveBeenCalledTimes(1);
+  });
+  it("closing the popup sends nothing and the typed text is back in the box", async () => {
+    await open(read([m(1)]));
+    gateMock.require.mockResolvedValue({ ran: false });
+    type("a long thought I do not want to retype");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await flush();
+    await flush();
+    expect(apiMock.sendLeagueChat).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("chat-pending")).toBeNull();
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("a long thought I do not want to retype");
   });
 });

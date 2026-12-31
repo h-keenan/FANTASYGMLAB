@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { AppState } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 
+import { useRequireUsername } from '../context/UsernameGateContext';
 import { api } from '../lib/api';
 import { createChatController } from '../lib/simChat';
 import { isLeaguesOff } from '../lib/simLeagues';
@@ -21,11 +22,13 @@ export function useChatActive(): boolean {
 }
 
 /**
- * THE place the username gate is called (web twin: components/SimChatHooks.ts). feat/usernames adds `useRequireUsername()`; when that branch is
- * merged this returns `useRequireUsername()('chat', 'Save and chat')`. Until then everybody passes.
+ * THE place the username gate is called. Before a message is sent the person needs a username: with one the send goes straight on, without one the
+ * "Pick a username" popup opens with the button "Save and chat", and closing it sends nothing (the controller hands the text back to the box).
+ * Nothing else in the chat calls a username check.
  */
 function useChatUsernameGate(): () => Promise<boolean> {
-  return useCallback(async () => true, []);
+  const requireUsername = useRequireUsername();
+  return useCallback(async () => (await requireUsername(() => true, 'Save and chat')).ran, [requireUsername]);
 }
 
 /** The whole chat of one league as a hook: lib/simChat.ts createChatController does the work, this only subscribes and tells it when the screen is in front. */

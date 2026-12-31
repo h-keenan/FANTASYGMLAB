@@ -26,7 +26,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Any, Mapping
 
-from modules.sim import age_check, chat_text
+from modules.sim import age_check, chat_text, usernames
 from modules.sim.league_store import (
     CHAT_BLOCKS, CHAT_MESSAGES, CHAT_MUTES, CHAT_PREFS, CHAT_RATE, CHAT_REPORTS, CHAT_STATE, GONE, MEMBERS, LeagueStore, _is_id, iso, parse_time,
 )
@@ -316,6 +316,33 @@ def _shown(rows: list[dict[str, Any]], viewer: str, blocked: set[str], reports: 
     return out
 
 
+def _with_names(store: LeagueStore, viewer: str, seen: Mapping[int, Mapping[str, Any]], *lists: list[dict[str, Any]] | None) -> None:
+    """Add ``username`` (as ``usernames.lookup`` says this viewer reads it: hidden or reported names read ``Player``) and ``public_id`` (when the
+    person has a public profile) to the ``from`` of every shown message, with ONE username read and ONE profile read for the whole page. Nothing at all
+    (and no read) with usernames off, or when storage fails: the answer is then exactly what it was."""
+
+    if not usernames.enabled():
+        return
+    shown = [m for chunk in lists for m in (chunk or []) if not m.get("deleted") and isinstance(m.get("from"), dict)]
+    people = {int(m["id"]): str(seen[int(m["id"])]["user_id"]) for m in shown if int(m["id"]) in seen}
+    ids = sorted(set(people.values()))
+    if not ids:
+        return
+    found = usernames.lookup(store, viewer, ids)
+    try:
+        profiles = store.profiles_of(ids)
+    except SimStoreError:
+        profiles = {}
+    for m in shown:
+        uid = people.get(int(m["id"]))
+        if uid is None:
+            continue
+        if uid in found:
+            m["from"]["username"] = found[uid]
+        if uid in profiles and uid != viewer:
+            m["from"]["public_id"] = profiles[uid].get("public_id")
+
+
 def _count(value: Any, default: int, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         return default
@@ -377,8 +404,10 @@ def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None,
         tail = sorted(window, key=lambda r: int(r["id"]))[-RECENT:]
         out["recent"] = [m for m in _shown(tail, viewer, blocked, reports, members, reported_tids) if not m["deleted"]]
         if not raw:
+            _with_names(store, viewer, seen, out["recent"])
             return say(messages=[], unchanged=True, **out)
     shown = _shown(raw, viewer, blocked, reports, members, reported_tids)
+    _with_names(store, viewer, seen, shown, out.get("recent"))
     unread, more = _unread(store, league_id, viewer, state, blocked, members, reported_tids)
     return say(messages=shown, unread=unread, unread_more=more, **out)
 
@@ -604,7 +633,12 @@ def blocks(store: LeagueStore, user_id: str) -> dict[str, Any]:
         m = latest.get(str(r["blocked_id"]))
         name = str((m or {}).get("team_name") or "")
         shown = name if m and m.get("name_review") != "hidden" and name_allowed(name) else HIDDEN_NAME
-        out.append({"id": int(r["id"]), "name": shown, "at": r["created_at"]})
+        out.append({"id": int(r["id"]), "name": shown, "at": r["created_at"], "_user": str(r["blocked_id"])})
+    found = usernames.lookup(store, user_id, [r["_user"] for r in out]) if out and usernames.enabled() else {}  # ONE read for the whole list
+    for r in out:
+        who = r.pop("_user")
+        if who in found:
+            r["username"] = found[who]
     return say(blocks=out)
 
 

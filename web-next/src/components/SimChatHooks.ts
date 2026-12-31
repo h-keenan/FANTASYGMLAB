@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 
+import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { createChatController } from "@/lib/simChat";
 import { isLeaguesOff } from "@/lib/simLeagues";
@@ -29,12 +30,13 @@ export function useChatActive(): boolean {
 }
 
 /**
- * THE place the username gate is called. feat/usernames adds `useRequireUsername()`; when that branch is merged this hook returns
- * `useRequireUsername()("chat", "Save and chat")` (resolves true when the person has a username and may go on, false when they closed the popup).
- * Until then everybody passes. Nothing else in the chat calls a username check.
+ * THE place the username gate is called. Before a message is sent the person needs a username: with one the send goes straight on, without one the
+ * "Pick a username" popup opens with the button "Save and chat", and closing it sends nothing (the controller hands the text back to the box).
+ * Nothing else in the chat calls a username check.
  */
 function useChatUsernameGate(): () => Promise<boolean> {
-  return useCallback(async () => true, []);
+  const requireUsername = useRequireUsername();
+  return useCallback(async () => (await requireUsername(() => true, "Save and chat")).ran, [requireUsername]);
 }
 
 export const LONG_PRESS_MS = 400;
