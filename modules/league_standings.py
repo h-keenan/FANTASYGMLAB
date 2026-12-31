@@ -1,7 +1,9 @@
 """League standings presentation from canonical Sleeper roster/league fields.
 
-Does not invent wins, points, playoff odds, or seeds. Ranking order is a
-presentation sort of Sleeper-stored W-L-T and points-for fields.
+Does not invent wins, points, playoff odds, or seeds. Ranking order is the one
+seeding rule in modules.standings_order (wins then points for, division winners
+first, a finished league's real bracket first) applied to Sleeper-stored W-L-T
+and points-for fields.
 """
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from modules import league_calendar
+from modules import league_calendar, playoff_bracket, standings_order
 
 
 def _safe_text(value: object, default: str = "") -> str:
@@ -106,13 +108,14 @@ def _playoff_team_count(league_settings: Mapping[str, Any] | None) -> int | None
     return None
 
 
-def playoff_status_label(*, standing_rank: int, playoff_teams: int | None) -> str:
+def playoff_status_label(*, standing_rank: int, playoff_teams: int | None, byes: int = 0) -> str:
     """Seed / bubble labels from playoff_teams setting only — no odds."""
 
     if not playoff_teams or standing_rank <= 0:
         return ""
     if standing_rank <= playoff_teams:
-        return f"Playoff seed #{standing_rank}"
+        label = f"Playoff seed #{standing_rank}"
+        return f"{label}, first-round bye" if standing_rank <= byes else label
     if standing_rank == playoff_teams + 1:
         return "On the bubble"
     return "Outside playoff line"
@@ -124,8 +127,13 @@ def build_league_standings_bundle(
     roster_profiles: Mapping[str, Any] | None = None,
     league: Mapping[str, Any] | None = None,
     team_frame: pd.DataFrame | None = None,
+    playoff_field: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Assemble standings rows from already-loaded Sleeper roster/league payloads."""
+    """Assemble standings rows from already-loaded Sleeper roster/league payloads.
+
+    A finished league shows its real playoff field (roster ids in the bracket,
+    modules.playoff_bracket.league_playoff_field, read here unless `playoff_field`
+    is given) so the page shows what happened rather than a re-derived guess."""
 
     league_data = league if isinstance(league, Mapping) else {}
     league_settings = (
@@ -211,11 +219,14 @@ def build_league_standings_bundle(
         0,
     )
     playoff_teams = _playoff_team_count(league_settings)
+    if playoff_field is None:
+        playoff_field = playoff_bracket.league_playoff_field(_safe_text(league_data.get("league_id")), league_data)
+    if playoff_field:
+        playoff_teams = len(playoff_field)
     teams_with_games = int((standings_df["games"] > 0).sum()) if not standings_df.empty else 0
     has_divisions = bool(
         not standings_df.empty
-        and standings_df["division_id"].notna().any()
-        and standings_df["division_id"].fillna(0).gt(0).any()
+        and standings_order.divisions_active(league_settings, standings_df["division_id"].tolist())
     )
 
     if standings_df.empty:
@@ -246,19 +257,22 @@ def build_league_standings_bundle(
             "teams_with_games": 0,
         }
 
-    ordered = standings_df.sort_values(
-        by=["wins", "win_pct", "points_for", "points_against", "team_name"],
-        ascending=[False, False, False, True, True],
-        kind="mergesort",
-    ).reset_index(drop=True)
-    ordered["standing_rank"] = range(1, len(ordered) + 1)
+    seeded = standings_order.seed_rows(
+        rows, settings=league_settings, playoff_teams=playoff_teams, playoff_field=playoff_field or None
+    )
+    ordered = pd.DataFrame(seeded)
+    ordered["standing_rank"] = ordered["seed"]
     ordered["win_pct_label"] = ordered["win_pct"].map(format_win_percentage)
     ordered["points_for_label"] = ordered["points_for"].map(format_points)
     ordered["points_against_label"] = ordered["points_against"].map(format_points)
+    byes = 0
+    if playoff_teams and standings_order.playoff_bracket_format(league_settings, playoff_teams)["available"]:
+        byes = standings_order.byes_for(playoff_teams)
     ordered["playoff_status"] = ordered["standing_rank"].map(
         lambda rank: playoff_status_label(
             standing_rank=int(rank),
             playoff_teams=playoff_teams,
+            byes=byes,
         )
     )
     ordered["on_playoff_line"] = False
@@ -270,11 +284,7 @@ def build_league_standings_bundle(
         for division_id, group in ordered.groupby("division_id", sort=True):
             if pd.isna(division_id) or int(division_id) <= 0:
                 continue
-            division_frame = group.sort_values(
-                by=["wins", "win_pct", "points_for", "points_against", "team_name"],
-                ascending=[False, False, False, True, True],
-                kind="mergesort",
-            ).reset_index(drop=True)
+            division_frame = group.sort_values(by="standing_rank", kind="mergesort").reset_index(drop=True)
             division_frame["division_rank"] = range(1, len(division_frame) + 1)
             label = _safe_text(division_frame.iloc[0].get("division_label")) or f"Division {int(division_id)}"
             groups.append(
