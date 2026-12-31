@@ -1,5 +1,7 @@
 "use client";
 
+import { topicVar } from "@/lib/destinationAccent";
+import type { Topic } from "@/lib/topicColors";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { EXPORT_DATA_LABEL } from "@/lib/pageCopy";
 import { planOf, type Plan } from "@/lib/plan";
@@ -221,7 +223,28 @@ const GLYPH_PATHS: Record<RowGlyph, string> = {
   logout: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
 };
 
-function Glyph({ name, color = "var(--color-text-secondary)" }: { name: RowGlyph; color?: string }) {
+/** Each row glyph's topic (lib/topicColors.ts): the settings kinds. A state colour passed as `color` (Delete's red, the Pro plan's gold) wins. */
+const ROW_TOPIC: Record<RowGlyph, Topic> = {
+  mail: "help",
+  user: "account",
+  card: "account",
+  compass: "account",
+  sliders: "display",
+  bell: "notifications",
+  shield: "privacy",
+  download: "export",
+  trash: "account",
+  help: "help",
+  tour: "help",
+  grid: "help",
+  doc: "legal",
+  people: "social",
+  gift: "pro",
+  logout: "session",
+};
+
+function Glyph({ name, color }: { name: RowGlyph; color?: string }) {
+  color = color ?? topicVar(ROW_TOPIC[name]);
   return (
     <span
       aria-hidden="true"
