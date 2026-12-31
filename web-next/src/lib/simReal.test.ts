@@ -21,7 +21,7 @@ import {
 
 const NO_DASH = /[\u2014\u2013]/;
 const block: RealBlock = { season: 2027, layout: { teams: 8, regular_weeks: 14, playoff_teams: 4, first_playoff_week: 15, last_week: 16, byes: 0, text: "8 teams.", rules: [{ key: "ties", text: "Ties stand." }] }, status: "filling", first_kickoff_at: "2027-09-10T00:20:00Z", can_start_until: "2027-09-10T00:20:00Z", min_age: 13 };
-const raw = { code: "0ABCDE", name: "Sunday", teams: 8, seats_filled: 1, seats_open: 7, real: block } as unknown as RealLobbyRaw;
+const raw = { code: "0K7QX2MPQRS", name: "Sunday", teams: 8, seats_filled: 1, seats_open: 7, real: block } as unknown as RealLobbyRaw;
 const player = (over: Record<string, unknown> = {}) => ({ id: "00-1", name: "Pat Nacua", pos: "WR", team: "LAR", age: 26, bye_week: 11, status: "healthy", out_weeks: 0, squad: "roster", ...over }) as unknown as SimGamePlayer & RealPlayerWeek;
 
 describe("real league lobby mapping", () => {
@@ -30,11 +30,11 @@ describe("real league lobby mapping", () => {
     expect(lobby).toMatchObject({ is_member: false, started: false, members: [], week_hours: 0, week_label: "NFL weeks", real_kind: true, ai_seats: 7 });
   });
   it("moves real_league into lobby", () => {
-    expect(realEnvelope({ ok: true, reason: "", real_league: raw }).lobby?.code).toBe("0ABCDE");
+    expect(realEnvelope({ ok: true, reason: "", real_league: raw }).lobby?.code).toBe("0K7QX2MPQRS");
     expect(realEnvelope({ ok: false, reason: "age_needed", message: "x" }).lobby).toBeUndefined();
   });
   it("tells a real code from a sim code", () => {
-    expect(isRealCode("0ABCDE")).toBe(true);
+    expect(isRealCode("0K7QX2MPQRS")).toBe(true);
     expect(isRealCode("K7QX2M")).toBe(false);
   });
   it("shows the choice only when the server answered the options", () => {

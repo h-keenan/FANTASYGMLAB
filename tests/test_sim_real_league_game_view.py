@@ -42,7 +42,9 @@ def keys(obj):
 
 def real_env(people=("ann", "ben", "cal"), backend=None):
     env = make_app(league_backend=backend)
-    code = make(env)["real_league"]["code"]
+    created = make(env)
+    env.created_answer = created  # the create answer as the server sent it (the fixture carries it so the clients read a real-shaped code)
+    code = created["real_league"]["code"]
     for u in people:
         assert join(env, code, u, f"{u.title()} FC")["ok"]
     lid = post(env, code, "start")["real_league"]["league_id"]
@@ -325,6 +327,7 @@ def real_answers() -> dict:
         out[moment] = answers
 
     record("before")
+    out["lobby"] = {"created": env.created_answer, "opened": env.client.get(f"/v1/sim/real-leagues/{env.created_answer['real_league']['code']}", headers=hdr("ann")).json()}
     first = min((g for g in env.source.games(SEASON) if int(g["week"]) == 1), key=lambda g: g["kickoff_at"])
     for g in env.league.tables[NFL_GAMES]:
         if int(g["week"]) == 1:

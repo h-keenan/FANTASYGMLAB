@@ -640,7 +640,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       {visiting ? (seatsNode ?? joinNode) : null}
       {visiting ? errorNode : null}
       {drafting || visiting ? null : (
-        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility)} testID="lobby-invite-card">
+        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility, isRealLobby(lobby))} testID="lobby-invite-card">
           <View style={styles.center}>
             <AppText style={styles.eyebrow}>Invite code</AppText>
             <AppText style={styles.code} selectable testID="lobby-code">{lobby.code}</AppText>

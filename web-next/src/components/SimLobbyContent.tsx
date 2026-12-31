@@ -44,6 +44,7 @@ import {
   REAL_NO_LIVE,
   REAL_NO_MONEY,
   REAL_RULES_TITLE,
+  isRealCode,
   isRealLobby,
   realCreateBlock,
   realCreateCard,
@@ -131,7 +132,7 @@ function settingsPlayoff(friend: FriendOptions | null, settings: Record<string, 
 
 /** The share link of a lobby: a real league's link opens the same lobby page (its code starts with 0). */
 function isRealCodeLink(code: string): string {
-  return code.startsWith("0") ? realJoinLink(SHARE_SITE_URL, code) : lobbyJoinLink(code);
+  return isRealCode(code) ? realJoinLink(SHARE_SITE_URL, code) : lobbyJoinLink(code);
 }
 
 function failureText(error: unknown): string {
@@ -650,7 +651,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
       {visiting ? (seatsNode ?? joinNode) : null}
       {visiting ? errorNode : null}
       {drafting || visiting ? null : (
-        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility)} testId="lobby-invite-card">
+        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility, isRealLobby(lobby))} testId="lobby-invite-card">
           <div className="flex flex-col items-center gap-2 text-center">
             <span className="text-label font-semibold" style={muted}>Invite code</span>
             <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>

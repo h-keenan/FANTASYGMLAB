@@ -114,9 +114,13 @@ export function isRealLobby(lobby: unknown): lobby is RealLobby {
   return Boolean(lobby && typeof lobby === "object" && (lobby as { real_kind?: unknown }).real_kind === true);
 }
 
-/** Real codes start with 0, which no sim lobby code does (server: real_league.py), so a code alone says which kind it is. */
+/** The shared code of a real league: a 0, then 10 letters and digits (server: real_league.py CODE_PREFIX, CODE_LENGTH). */
+export const REAL_CODE_PREFIX = "0";
+export const REAL_CODE_LENGTH = 11;
+
+/** Real codes start with 0, which no sim lobby code does, so a code alone says which kind it is. */
 export function isRealCode(code: string): boolean {
-  return code.startsWith("0");
+  return code.startsWith(REAL_CODE_PREFIX);
 }
 
 /** The lobby page is the sim lobby page: the code decides which kind it is. */
@@ -153,7 +157,7 @@ export function realCreateCard(options: Pick<RealOptions, "can_create" | "upsell
 }
 
 export function realJoinLink(site: string, code: string): string {
-  return `${site}/sim-lobby/${code}`;
+  return `${site}/join/${code}`;
 }
 
 export function realShareMessage(lobby: { name: string; code: string }, site: string): string {

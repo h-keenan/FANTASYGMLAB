@@ -327,7 +327,8 @@ def test_creating_makes_a_private_league_by_code_with_the_commissioner_seated_an
     assert out["ok"], out
     view = out["real_league"]
     code = view["code"]
-    assert len(code) == 10 and set(code) <= set(lobby.CODE_ALPHABET) and view["is_host"] and view["is_member"] and not view["started"]
+    # the shared code starts with 0 (both apps tell a real league by that) and keeps 10 random letters and digits after it
+    assert len(code) == 11 and code.startswith("0") and set(code[1:]) <= set(lobby.CODE_ALPHABET) and view["is_host"] and view["is_member"] and not view["started"]
     row = env.lobby.tables["sim_lobbies"][0]
     assert row["visibility"] == "invite" and row["real_season"] == SEASON and row["settings"]["scoring"] == "half" and row["settings"]["superflex"] is True
     assert [m["seat"] for m in env.lobby.tables["sim_lobby_members"]] == [1]
@@ -345,6 +346,9 @@ def test_creating_makes_a_private_league_by_code_with_the_commissioner_seated_an
     assert env.client.get("/v1/sim/lobbies/mine", headers=hdr("host")).json()["lobbies"] == []  # the old list does not carry it
     assert env.client.get("/v1/sim/real-leagues/mine", headers=hdr("host")).json()["leagues"][0]["code"] == code
     assert env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("ann")).json()["reason"] == "lobby_not_found"
+    # the real route opens it by the code as typed, in lower case or with spaces, and not by the old 10 character code without the 0
+    assert env.client.get(f"/v1/sim/real-leagues/{code.lower()}", headers=hdr("host")).json()["ok"] is True
+    assert env.client.get(f"/v1/sim/real-leagues/{code[1:]}", headers=hdr("host")).json()["ok"] is False
     assert env.client.get("/v1/sim/lobbies", headers=hdr("ann")).json()["lobbies"] == []
     assert get(env, code, "host")["ok"]
 
@@ -782,7 +786,7 @@ def test_the_mine_list_reads_a_fixed_number_of_tables_however_many_leagues_there
             lobby_id = f"00000000-0000-0000-0000-{i:012d}"
             env.lobby.tables["sim_lobbies"].append({"id": lobby_id, "code": f"AAAAAAAAA{i}"[:10].ljust(10, "A"), "host_user_id": "host", "name": f"L{i}", "teams": 8,
                                                     "visibility": "invite", "week_hours": 24, "created_at": "x", "real_season": SEASON,
-                                                    "link_code": f"BBBBBBBBB{i}"})
+                                                    "link_code": f"0BBBBBBBBB{i}"})
             env.lobby.tables.setdefault("sim_lobby_members", []).append({"lobby_id": lobby_id, "user_id": "host", "team_name": "T", "seat": 1, "joined_at": "x"})
         env.lobby.selects.clear()
         env.league.selects.clear()
