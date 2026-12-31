@@ -5659,7 +5659,7 @@ export const api = {
       theme_mode: body.themeMode,
       last_league_id: body.lastLeagueId,
       last_league_name: body.lastLeagueName,
-    }),
+    }).then(requireSettingsOk),
   markAlertRead: (leagueId: string, alertKey: string) =>
     authorizedPost<{ ok: boolean; reason: string }>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/alerts/read`,
