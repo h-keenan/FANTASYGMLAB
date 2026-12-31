@@ -358,7 +358,12 @@ def ai_manage_reserves(em: Emitter, ev: Evaluator, tid: str) -> list[dict[str, A
 
     snap, state = em.snap, em.state
     S = snap.settings
-    if not S.reserves or _is_the_user(snap, state, tid):  # an AI GM covering a shared league's first seat manages its IR like any AI team
+    # NOT _is_the_user: a shared league's first seat is "the user" in the stored snapshot, so an AI GM covering it never manages its IR here.
+    # Giving it the same care as every other AI team (as enforce_roster_cap now does) writes new slot_move events in ticks that ran before
+    # and so changes the season of every ranked league and Gauntlet pool whose first seat goes on autopilot, which the golden in
+    # tests/test_sim_commissioner.py (a ranked league's digests are exactly what they were) refuses. That is a decision for a new
+    # engine version flag, not a fix; until then this skip stays.
+    if not S.reserves or snap.team(tid).is_user:
         return []
     moves: list[dict[str, Any]] = []
     params = team_params(snap, tid)

@@ -39,16 +39,3 @@ def test_an_ai_covered_first_seat_is_trimmed_to_the_limit_after_an_ai_deal_like_
     assert len(em.state.rosters[user]) <= limit
     assert len(em.state.rosters[other]) <= limit
 
-
-def test_an_ai_covered_first_seat_also_gets_its_reserves_managed_like_any_ai_team():
-    from modules.sim.game_eval import Evaluator
-
-    env, code, lid = started()
-    snap, user = _full_ai_covered_seat(env, lid)
-    state = state_of(env, lid)
-    assert snap.settings.reserves
-    em = Emitter(state, snap)
-    hurt = state.rosters[user][0]
-    state.out[hurt] = 8  # a long injury: an AI GM stashes the player on IR when it has a spot
-    act.ai_manage_reserves(em, Evaluator(snap, state), user)
-    assert any(e["type"] == "slot_move" for e in em.events), "the covered first seat was skipped as if a person ran it"
