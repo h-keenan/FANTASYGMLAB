@@ -14,7 +14,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
-from modules.sim import age_check, friend_league, friend_settings, lobby, real_league, real_week
+from modules.sim import age_check, draft_config, friend_league, friend_settings, lobby, real_league, real_week
 from modules.sim.real_league import MESSAGES, RealLeagues
 from modules.sim.store import SimStoreError
 
@@ -112,6 +112,14 @@ def add_real_league_routes(
             first_kickoff_at=sched.first_kickoff.strftime("%Y-%m-%dT%H:%M:%SZ") if sched.first_kickoff else None,
             age_known=have is not None, min_age=age_check.MIN_AGE, name_max=lobby.NAME_MAX, team_name_max=lobby.TEAM_NAME_MAX,
             default_teams=lobby.DEFAULT_TEAMS, **real_league.options())
+
+    @sub.get("/real-leagues/draft-options")
+    @guarded
+    def draft_options(user: dict[str, Any] = Depends(require_user)):
+        """What a commissioner can choose for the draft, and the first kickoff a live draft has to finish before."""
+
+        sched = service().schedule(seasons[-1], clock(), rosters=True)
+        return lobby.reply(first_kickoff_at=sched.first_kickoff.strftime("%Y-%m-%dT%H:%M:%SZ") if sched.first_kickoff else None, **draft_config.options())
 
     # --------------------------------------------------------------- create
     @sub.post("/real-leagues")

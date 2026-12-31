@@ -54,6 +54,7 @@ RESULTS = "sim_rank_results"
 PROFILES = "sim_rank_profiles"
 RANK_TABLES = (RESULTS, PROFILES)  # kept apart from ALL_TABLES: a worker without them still plays the leagues
 
+DRAFT_PRESENCE = "sim_draft_presence"  # who is in a live draft room right now (live_draft.py, docs/supabase_real_draft.sql): not in ALL_TABLES, a missing one only hides "who is here"
 NFL_GAMES = "nfl_games"  # real NFL weeks (real_data.py, docs/supabase_real_leagues.sql): not in ALL_TABLES, a missing one only holds real leagues back
 NFL_WEEK_STATS = "nfl_week_stats"
 NFL_PLAYER_STATUS = "nfl_player_status"
@@ -120,7 +121,7 @@ class InMemoryLeagueBackend:
             CHAT_STATE: ("league_id", "user_id"), CHAT_MUTES: ("league_id", "user_id"), CHAT_RATE: ("user_id",),
             RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",), CARD_STYLES: ("user_id",),
             NFL_GAMES: ("game_id",), NFL_WEEK_STATS: ("season", "week", "fingerprint"), NFL_PLAYER_STATUS: ("season", "week", "gsis_id"),
-            GAUNTLETS: ("id",), GAUNTLET_ENTRANTS: ("gauntlet_id", "user_id"), GAUNTLET_SCORES: ("gauntlet_id", "night", "pool_no", "tid"),
+            DRAFT_PRESENCE: ("league_id", "user_id"), GAUNTLETS: ("id",), GAUNTLET_ENTRANTS: ("gauntlet_id", "user_id"), GAUNTLET_SCORES: ("gauntlet_id", "night", "pool_no", "tid"),
             GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id"), "sim_age_checks": ("user_id",)}
     UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),), USERNAMES: (("user_id",),), GAUNTLETS: (("season",),),
               CHAT_MESSAGES: (("league_id", "user_id", "command_id"),)}
@@ -581,5 +582,5 @@ class LeagueStore:
 __all__ = [
     "LeagueStore", "InMemoryLeagueBackend", "ServiceRoleLeagueBackend", "iso", "parse_time", "EPOCH", "NOT_READY", "ALL_TABLES",
     "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS", "CHANGES", "TRADES", "GONE",
-    "NFL_GAMES", "NFL_WEEK_STATS", "NFL_PLAYER_STATUS", "RESULTS", "PROFILES", "RANK_TABLES", "GAUNTLETS", "GAUNTLET_ENTRANTS", "GAUNTLET_SCORES", "GAUNTLET_CUTS", "GAUNTLET_RESULTS", "GAUNTLET_TABLES",
+    "NFL_GAMES", "NFL_WEEK_STATS", "NFL_PLAYER_STATUS", "DRAFT_PRESENCE", "RESULTS", "PROFILES", "RANK_TABLES", "GAUNTLETS", "GAUNTLET_ENTRANTS", "GAUNTLET_SCORES", "GAUNTLET_CUTS", "GAUNTLET_RESULTS", "GAUNTLET_TABLES",
 ]
