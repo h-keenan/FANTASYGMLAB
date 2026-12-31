@@ -19,7 +19,7 @@ from .setup import make_league
 
 
 async def chatter(net: Net, lid: str, user: str, stop: asyncio.Event, rng: random.Random, c: Counter) -> None:
-    await net.call("POST", "/v1/sim/chat/terms/accept", user, {})
+    await net.call("POST", "/v1/sim/chat/terms/accept", user, {"version": "2027-01", "birth_month": 6, "birth_year": 1990})
     last = 0
     n = 0
     while not stop.is_set():
@@ -57,12 +57,19 @@ async def player(net: Net, lid: str, user: str, host: bool, week: int, stop: asy
                 c["claim_" + (str(d.get("reason") or "ok") if isinstance(d, dict) else k)] += 1
         elif r < 0.75:
             st, d, k = await net.call("GET", f"{base}/trades", user)
-            for t in (d.get("incoming") or d.get("offers") or [])[:1] if isinstance(d, dict) else []:
-                tid = t.get("id")
-                if tid:
-                    act = rng.choice(["decline", "accept", "counter"])
-                    st, d2, k = await net.call("POST", f"{base}/trades/{tid}/{act}", user, {"command_id": cid(), "expected_week": week})
-                    c["trade_" + act + "_" + (str(d2.get("reason") or "ok") if isinstance(d2, dict) else k)] += 1
+            parts = (d or {}).get("partners") or [] if isinstance(d, dict) else []
+            if parts:
+                ptid = str(rng.choice(parts).get("team_id") or rng.choice(parts).get("tid") or "")
+                st, d, k = await net.call("GET", f"{base}/trades?partner={ptid}", user)
+                mine = find_ids((d or {}).get("you", {}).get("roster", {})) if isinstance(d, dict) else []
+                theirs = find_ids((d or {}).get("partner", {}).get("roster", {})) if isinstance(d, dict) else []
+                if len(mine) > 3 and len(theirs) > 3:
+                    st, d2, k = await net.call("POST", f"{base}/trades/offer", user, {"partner": ptid, "give": [mine[3]], "get": [theirs[3]], "command_id": cid(), "expected_week": week})
+                    c["trade_offer_" + (str(d2.get("reason") or "ok") if isinstance(d2, dict) else k)] += 1
+                    for tid in find_ids(d2, "id")[:1] if isinstance(d2, dict) and d2.get("ok") else []:
+                        act = rng.choice(["cancel", "cancel", "decline"])
+                        st, d3, k = await net.call("POST", f"{base}/trades/{tid}/{act}", user, {"command_id": cid(), "expected_week": week})
+                        c["trade_" + act + "_" + (str(d3.get("reason") or "ok") if isinstance(d3, dict) else k)] += 1
         elif r < 0.85:
             await net.call("GET", f"{base}/transactions", user)
         elif r < 0.95:

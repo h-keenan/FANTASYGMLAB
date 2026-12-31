@@ -81,7 +81,7 @@ class Infra:
         self.sync = httpx.Client(timeout=30)
 
     def env(self) -> dict:
-        return {**os.environ, **self.flags, "STRESS_STORE_URL": FAKE, "PYTHONPATH": str(ROOT), "PYTHONUNBUFFERED": "1"}
+        return {**os.environ, **self.flags, "STRESS_STORE_URL": FAKE, "STRESS_THREADS": os.environ.get("STRESS_THREADS", "100"), "PYTHONPATH": str(ROOT), "PYTHONUNBUFFERED": "1"}
 
     def port(self, i: int) -> int:
         return APP_PORT0 + i
@@ -227,6 +227,9 @@ class Meter:
         return (len(allv), round(pct(allv, .5) * 1000), round(pct(allv, .95) * 1000), round(pct(allv, .99) * 1000))
 
 
+# Plain answers a scenario provokes on purpose (races, clocks, rules); anything else that says ok:false is counted as a failure.
+EXPECTED_REFUSALS = {"not_your_turn", "time_ran_out", "player_taken", "position_limit", "lineup_needs", "lobby_full", "lobby_started", "already_joined",
+                     "week_locked", "draft_paused", "draft_not_live", "draft_over", "team_name_taken", "rate_limited", "not_everyone_here", "already_paused", "not_paused"}
 GEN: dict = {"lag": []}
 PARTS: dict = defaultdict(list)  # where a request's time went on the client side
 
@@ -297,6 +300,8 @@ class Net:
                 kind = "http_4xx"
             elif reason == "sim_storage_unavailable":
                 kind = "storage"
+            elif isinstance(data, dict) and data.get("ok") is False and reason and reason not in EXPECTED_REFUSALS:
+                kind = "refused:" + str(reason)  # an answer the scenario did not expect counts as a failure, not as ok
         self.meter.add(key, time.perf_counter() - t0, kind, user)
         return status, data, kind
 

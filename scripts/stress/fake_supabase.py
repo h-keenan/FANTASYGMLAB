@@ -98,7 +98,7 @@ def clone_league(src: str, n: int, prefix: str, due_at: str, full_logs: int = 20
         out = []
         for i in range(n):
             nid = str(_uuid.uuid4())
-            umap = {str(m["user_id"]): f"{prefix}{i:04d}u{k}" for k, m in enumerate(members)}
+            umap = {str(m["user_id"]): f"u-{prefix}{i:04d}u{k}" for k, m in enumerate(members)}
 
             def sub(obj):
                 text = json.dumps(obj, default=str).replace(src, nid)
@@ -126,7 +126,7 @@ def clone_league(src: str, n: int, prefix: str, due_at: str, full_logs: int = 20
                     if t == "sim_league_trades":
                         nr["id"] = str(_uuid.uuid4())
                     T.setdefault(t, []).append(nr)
-            out.append({"lid": nid, "users": list(umap.values())})
+            out.append({"lid": nid, "users": [u[2:] for u in umap.values()]})
         return out
 
 
