@@ -10,6 +10,8 @@ export interface SharedTradeAssetInput {
   name: string;
   position?: string;
   player_id?: string;
+  /** Current NFL team abbreviation when known. */
+  team?: string;
 }
 
 export interface ShareableVerdict {
@@ -51,6 +53,8 @@ export function gradeTone(grade: string): GradeTone {
   return toneToken(grade.toLowerCase());
 }
 
+/** "Name · WR · PHI": position and team when known, never a filler word. Picks are just their name. */
 export function assetLabel(asset: SharedTradeAssetInput): string {
-  return asset.position ? `${asset.name} · ${asset.position}` : asset.name;
+  const parts = asset.asset_type === 'pick' ? [asset.name] : [asset.name, asset.position, asset.team];
+  return parts.filter(Boolean).join(' · ');
 }

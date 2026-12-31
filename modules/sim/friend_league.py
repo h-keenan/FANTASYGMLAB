@@ -23,10 +23,10 @@ from __future__ import annotations
 
 import os
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
-from modules.sim import friend_rules
+from modules.sim import draft_config, friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
 from modules.sim.game_state import Emitter
@@ -145,7 +145,7 @@ def _hours(value: Any) -> int:
 
 
 def edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], user_id: str, body: Mapping[str, Any],
-                  now: datetime) -> dict[str, Any]:
+                  now: datetime, kickoff: datetime | None = None) -> dict[str, Any]:
     """The host changes settings, team count or week length until the lobby starts. Only what is sent changes. Everyone who can see the
     lobby sees the new settings at once; members also get a line in the change log (when, and what changed)."""
 
@@ -173,7 +173,7 @@ def edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
             return reply("teams_below_members", message=f"{len(members)} people are already in, so the league needs at least {len(members)} teams.")
         new = {**host, "teams": teams, "week_hours": hours}
         changes = fs.diff(old, new)
-        rules, rule_changes = _edit_rules(row, members, body, teams)
+        rules, rule_changes = _edit_rules(row, members, body, teams, host=host, now=now, kickoff=kickoff)
         changes += rule_changes
         if not changes:
             return reply(row=row, changed=[])
@@ -192,7 +192,8 @@ def trades_ready(leagues: LeagueStore) -> bool:
     return friend_trades.table_ready(leagues)
 
 
-def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: Mapping[str, Any], teams: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: Mapping[str, Any], teams: int, *, host: Mapping[str, Any] | None = None,
+                now: datetime | None = None, kickoff: datetime | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """The league rules the host may change until the start (friend_rules.py): playoff field and draft order. Returns the rules the lobby will
     hold and what changed, in words. A playoff field that does not fit a new team count goes back to that size's default (and says so)."""
 
@@ -219,6 +220,16 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
         new["trade_deadline"] = friend_rules.default_trade_deadline(teams)
     if "trade_review" in body:
         new["trade_review"] = friend_rules.parse_trade_review(body["trade_review"])
+    draft_old = draft_config.stored_of(row)
+    draft_new, draft_changed = draft_old, False
+    if "draft" in body:
+        draft_new, draft_changed = draft_config.edit(row, body["draft"], teams=teams, host=host or {}, now=now or datetime.now(timezone.utc), kickoff=kickoff)
+    elif draft_old is not None and kickoff is not None:  # the team count or the settings moved under a live draft: it must still be able to finish in time
+        start_at = draft_config.parse_time(draft_old["start_at"])
+        if draft_config.worst_case_end(start_at, teams, draft_config.rounds_of(host or {}, teams), draft_old["seconds"]) >= kickoff:
+            raise ValueError(draft_config.MESSAGES["draft_too_late"])
+    if draft_new is not None:
+        new["draft"] = draft_new
     changes = []
     if new["playoff_teams"] != old["playoff_teams"]:
         changes.append({"field": "playoff_teams", "label": "Playoff teams", "from_text": friend_rules.say("playoff_teams", old["playoff_teams"]),
@@ -233,13 +244,16 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
     if waiver_new != waiver_old:
         changes.append({"field": "waiver", "label": "Waiver rule", "from_text": friend_rules.waiver_text(waiver_old),
                         "to_text": friend_rules.waiver_text(waiver_new)})
+    if draft_changed:
+        changes.append(draft_config.change_line(draft_old, draft_new))
     return new, changes
 
 
 # ---------------------------------------------------------------------- starting
 
 
-def start(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], user_id: str, *, pro: bool, game_store: Any, now: datetime) -> dict[str, Any]:
+def start(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], user_id: str, *, pro: bool, game_store: Any, now: datetime,
+          kickoff: datetime | None = None) -> dict[str, Any]:
     """The host starts the lobby on the shared engine (or repeats the call: every step below is safe to run again).
     Returns ``reply(row=<the started lobby row>)`` or a reason (``not_enough_members``, ``premium_required``)."""
 
@@ -248,6 +262,13 @@ def start(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], use
         if len(lobbies.members([lid])[lid]) < MIN_START_MEMBERS:
             return reply("not_enough_members")
         leagues.ready()  # plain "not available yet" before anything is claimed
+        live = draft_config.stored_of(row)
+        if live is not None:  # a live draft needs a start time that is still ahead (and, in a real league, before the kickoff) when the league starts
+            t = fs.terms(row)
+            why = draft_config.check_start(draft_config.parse_time(live["start_at"]), now=now, teams=t["teams"], rounds=draft_config.rounds_of(t, t["teams"]),
+                                           seconds=live["seconds"], kickoff=kickoff, lead=1)
+            if why:
+                return reply(why, message=draft_config.MESSAGES[why])
         if not pro:
             # The free season belongs to the account and is claimed once, by the host only, with this league's id (a repeat finds its own claim).
             mine = lambda c: c is not None and str(c.get("game_id")) == lid  # noqa: E731
@@ -419,6 +440,8 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
         "waiver": _waiver_view(row, editable=editable),
         "locked": bool(view["started"]),
     }
+    if draft_config.is_live(row):  # only a lobby whose commissioner chose a live draft says so; every other answer is unchanged
+        out["rules"]["draft"] = draft_config.view(row, editable=editable)
     if not row.get("started_at"):  # an opaque id per person, so a page can order people before the seats exist
         out["members"] = [{**m, "ref": ref} for m, ref in zip(out["members"], refs)]
     out["season_days"] = round(out["season_weeks"] * t["week_hours"] / 24)

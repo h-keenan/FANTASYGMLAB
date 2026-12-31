@@ -119,7 +119,8 @@ def test_owner_rb_scenario_empty_rb_slot_costs_a_lot_and_is_explained_with_numbe
     # The text cites the numbers the structured response carries.
     assert f"{abs(m['positions']['RB']['per_week_delta']):.1f} pts/week at RB" in m["explanation"]
     assert "FA_RB" in m["explanation"]  # the pickup is named, with what it recovers
-    assert f"{abs(m['points']['ros_delta']):.0f} lineup pts" in m["explanation"]
+    assert f"about {abs(m['points']['ros_delta']):.0f} fewer points" in m["explanation"]
+    assert "lineup pts" not in m["explanation"] and "Posture" not in m["explanation"]
     # Verdict, confidence, risk text and counter all derive from the one score.
     assert verdict.trade_score == fit["trade_score"] == m["trade_score"]
     assert verdict.tone in {"counter", "decline"}

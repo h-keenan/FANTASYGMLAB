@@ -36,6 +36,7 @@ export function toSharedTradeAssets(assets: SharedCommunityTrade["send"]): Trade
           player_id: asset.player_id || undefined,
           name: asset.name,
           position: asset.position,
+          team: asset.team || undefined,
         },
   );
 }

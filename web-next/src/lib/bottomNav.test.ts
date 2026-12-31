@@ -57,6 +57,11 @@ describe("route ownership", () => {
     expect(pathOwnsPhoneChrome("/gm-game/")).toBe(true);
     expect(pathOwnsPhoneChrome("/fantasy-sim/abc")).toBe(false);
     expect(pathOwnsPhoneChrome("/dashboard/1")).toBe(false);
+    // League chat fills the phone: no site header, no bottom bar; every other league page keeps both.
+    expect(pathOwnsPhoneChrome("/sim-leagues/abc/chat")).toBe(true);
+    expect(pathOwnsBottomStack("/sim-leagues/abc/chat", false)).toBe(true);
+    expect(pathOwnsPhoneChrome("/sim-leagues/abc")).toBe(false);
+    expect(pathOwnsPhoneChrome("/sim-leagues/abc/players")).toBe(false);
     expect(pathOwnsPhoneChrome(null)).toBe(false);
   });
   it("the sim hub (no game stack) does not own the bottom stack, so the global footer shows", () => {

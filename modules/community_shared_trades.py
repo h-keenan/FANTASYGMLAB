@@ -17,12 +17,12 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 import requests
 from modules import supabase_http
 
-from modules import account_store, auth_supabase
+from modules import account_store, auth_supabase, community_trades, trade_reason_text
 
 TRADES_TABLE = "community_shared_trades"
 # Read-only projection without user_id (docs/supabase_scouting_privacy_2026_11.sql); falls back to the table before
@@ -30,6 +30,16 @@ TRADES_TABLE = "community_shared_trades"
 FEED_VIEW = "community_shared_trades_feed"
 REPORTS_TABLE = "community_shared_trade_reports"
 SETUP_DOC = "docs/supabase_community_trades.sql"
+
+# Emoji reactions on shared trades (docs/supabase_shared_trade_reactions.sql). The five emoji are the Community
+# "craziest trades" feed's own set, imported so the two features can never drift apart.
+REACTIONS_TABLE = "community_shared_trade_reactions"
+REACTIONS_SETUP_DOC = "docs/supabase_shared_trade_reactions.sql"
+REACTION_EMOJI: tuple[str, ...] = community_trades.COMMUNITY_REACTION_EMOJI
+REACTION_PAGE = 1000
+REACTION_MAX_PAGES = 20
+_TRADE_ID = re.compile(r"^[0-9a-fA-F-]{36}$")
+_TEAM = re.compile(r"^[A-Z]{2,4}$")
 
 ANONYMOUS_NAME = "Anonymous"
 DISPLAY_NAME_MAX = 24
@@ -99,7 +109,7 @@ def clean_display_name(value: Any) -> str:
 
 
 def clean_why(value: Any) -> str:
-    why = _URL.sub("", clean_text(value, WHY_MAX * 2))[:WHY_MAX].strip()
+    why = trade_reason_text.plain_reason(_URL.sub("", clean_text(value, WHY_MAX * 2)))[:WHY_MAX].strip()
     if contains_blocked_language(why):
         return ""
     return why
@@ -123,6 +133,9 @@ def clean_assets(assets: Any) -> list[dict[str, Any]]:
         player_id = clean_text(asset.get("player_id"), 32)
         if player_id and asset_type == "player":
             entry["player_id"] = player_id
+        team = clean_text(asset.get("team"), 4).upper()
+        if team and asset_type == "player" and _TEAM.match(team):
+            entry["team"] = team
         cleaned.append(entry)
     return cleaned
 
@@ -180,17 +193,39 @@ def fetch_profile_display_name(config: dict, token: str, user_id: str) -> str:
     return ""
 
 
-def project_item(row: Mapping[str, Any], viewer_user_id: str) -> dict[str, Any]:
-    """Public projection of a row. Never includes user_id."""
+def _with_teams(assets: list[dict[str, Any]], team_of: Callable[[str], str] | None) -> list[dict[str, Any]]:
+    """Fill a missing team from the server's own player data (by player id); unknown stays absent."""
+
+    if team_of is None:
+        return assets
+    for asset in assets:
+        player_id = asset.get("player_id")
+        if player_id and not asset.get("team"):
+            try:
+                team = clean_text(team_of(str(player_id)), 4).upper()
+            except Exception:
+                team = ""
+            if _TEAM.match(team):
+                asset["team"] = team
+    return assets
+
+
+def project_item(
+    row: Mapping[str, Any], viewer_user_id: str, team_of: Callable[[str], str] | None = None
+) -> dict[str, Any]:
+    """Public projection of a row. Never includes user_id.
+
+    Stored reasons keep the wording they were posted with, so the served text is cleaned of the engine's internal
+    phrasing (trade_reason_text.plain_reason); ``team_of`` fills a team the stored asset never had."""
 
     return {
         "id": _text(row.get("id")),
         "display_name": _text(row.get("display_name")) or ANONYMOUS_NAME,
-        "send": clean_assets(row.get("send")),
-        "receive": clean_assets(row.get("receive")),
+        "send": _with_teams(clean_assets(row.get("send")), team_of),
+        "receive": _with_teams(clean_assets(row.get("receive")), team_of),
         "grade": _text(row.get("grade")),
         "band": _text(row.get("band")),
-        "why": _text(row.get("why")),
+        "why": trade_reason_text.plain_reason(_text(row.get("why"))),
         "created_at": row.get("created_at"),
         "mine": row.get("mine") is True or (bool(viewer_user_id) and _text(row.get("user_id")) == viewer_user_id),
     }
@@ -230,7 +265,13 @@ def _check(response: requests.Response) -> None:
         raise Unavailable(SETUP_DOC if is_missing_table(response) else "request_failed")
 
 
-def fetch_feed(config: dict, token: str, viewer_user_id: str, limit: int = FEED_LIMIT_DEFAULT) -> list[dict[str, Any]]:
+def fetch_feed(
+    config: dict,
+    token: str,
+    viewer_user_id: str,
+    limit: int = FEED_LIMIT_DEFAULT,
+    team_of: Callable[[str], str] | None = None,
+) -> list[dict[str, Any]]:
     limit = max(1, min(int(limit), FEED_LIMIT_MAX))
     query = f"select=*&hidden=eq.false&order=created_at.desc&limit={limit}"
     response = None
@@ -247,7 +288,9 @@ def fetch_feed(config: dict, token: str, viewer_user_id: str, limit: int = FEED_
     rows = response.json()
     if not isinstance(rows, list):
         return []
-    return [project_item(r, viewer_user_id) for r in rows if isinstance(r, Mapping) and r.get("hidden") is not True]
+    return [
+        project_item(r, viewer_user_id, team_of) for r in rows if isinstance(r, Mapping) and r.get("hidden") is not True
+    ]
 
 
 def count_recent_shares(config: dict, token: str, user_id: str, *, now: datetime | None = None) -> int:
@@ -307,3 +350,124 @@ def insert_report(config: dict, token: str, trade_id: str, reporter_id: str, rea
     except Exception as exc:
         raise Unavailable("unreachable") from exc
     _check(response)
+
+
+# --- emoji reactions ---------------------------------------------------------------------------------------------
+
+
+def _reaction_headers(service_key: str) -> dict[str, str]:
+    return {"apikey": service_key, "Authorization": f"Bearer {service_key}", "Content-Type": "application/json"}
+
+
+def fetch_reaction_rows(trade_ids: list[str]) -> list[dict[str, Any]]:
+    """Raw (trade_id, user_id, emoji) rows for the given trades, read with the service role.
+
+    The table is own-rows-only under RLS, so cross-user counts can only be read this way (the same pattern as the
+    craziest-trades feed). The rows are reduced to counts by ``annotate_reactions`` and never returned as-is.
+    Raises Unavailable when the table is missing, the service key is not set, or the read fails: the caller then
+    reports reactions as unavailable instead of showing buttons that cannot work."""
+
+    ids = [i for i in trade_ids if _TRADE_ID.match(i or "")]
+    if not ids:
+        return []
+    feed_config = community_trades.load_community_feed_config()
+    if not feed_config.configured:
+        raise Unavailable("not_configured")
+    rows: list[dict[str, Any]] = []
+    for page in range(REACTION_MAX_PAGES):
+        try:
+            response = supabase_http.get(
+                f"{feed_config.url}/rest/v1/{REACTIONS_TABLE}",
+                headers=_reaction_headers(feed_config.service_role_key),
+                params={
+                    "select": "trade_id,user_id,emoji",
+                    "trade_id": "in.(" + ",".join(ids) + ")",
+                    "order": "trade_id.asc,user_id.asc,emoji.asc",
+                    "limit": str(REACTION_PAGE),
+                    "offset": str(page * REACTION_PAGE),
+                },
+                timeout=15,
+            )
+        except Exception as exc:
+            raise Unavailable("unreachable") from exc
+        if response.status_code >= 400:
+            raise Unavailable(REACTIONS_SETUP_DOC if is_missing_table(response) else "request_failed")
+        try:
+            batch = response.json()
+        except Exception as exc:
+            raise Unavailable("request_failed") from exc
+        if not isinstance(batch, list):
+            raise Unavailable("request_failed")
+        rows.extend(r for r in batch if isinstance(r, Mapping))
+        if len(batch) < REACTION_PAGE:
+            return rows
+    return rows
+
+
+def annotate_reactions(
+    items: list[dict[str, Any]], rows: list[Mapping[str, Any]], viewer_user_id: str
+) -> list[dict[str, Any]]:
+    """Add ``reactions`` (emoji -> count) and ``my_reactions`` to each item. Who reacted is never returned."""
+
+    counts: dict[str, dict[str, int]] = {}
+    mine: dict[str, set[str]] = {}
+    for row in rows:
+        trade_id, emoji = _text(row.get("trade_id")), _text(row.get("emoji"))
+        if not trade_id or emoji not in REACTION_EMOJI:
+            continue
+        per_trade = counts.setdefault(trade_id, {})
+        per_trade[emoji] = per_trade.get(emoji, 0) + 1
+        if viewer_user_id and _text(row.get("user_id")) == viewer_user_id:
+            mine.setdefault(trade_id, set()).add(emoji)
+    for item in items:
+        item["reactions"] = {e: counts.get(item["id"], {})[e] for e in REACTION_EMOJI if e in counts.get(item["id"], {})}
+        item["my_reactions"] = [e for e in REACTION_EMOJI if e in mine.get(item["id"], set())]
+    return items
+
+
+def trade_is_visible(config: dict, token: str, trade_id: str) -> bool:
+    """True when the caller can see this shared trade in the feed (exists and is not hidden)."""
+
+    query = f"select=id&id=eq.{account_store.pg_eq(trade_id)}&hidden=eq.false&limit=1"
+    response = None
+    for table in (FEED_VIEW, TRADES_TABLE):
+        try:
+            response = supabase_http.get(
+                auth_supabase.rest_api_url(config, table, query), headers=_headers(config, token), timeout=15
+            )
+        except Exception as exc:
+            raise Unavailable("unreachable") from exc
+        if not (response.status_code >= 400 and is_missing_table(response)):
+            break
+    _check(response)
+    rows = response.json()
+    return isinstance(rows, list) and bool(rows)
+
+
+def set_reaction(config: dict, token: str, trade_id: str, user_id: str, emoji: str, *, add: bool) -> None:
+    """Add or remove the caller's own reaction with the caller's own token (RLS: own rows only).
+
+    Repeats are harmless: adding twice is ignored by the unique key, removing a missing one deletes nothing."""
+
+    try:
+        if add:
+            response = supabase_http.post(
+                auth_supabase.rest_api_url(config, REACTIONS_TABLE, "on_conflict=trade_id,user_id,emoji"),
+                headers=_headers(config, token, "return=minimal,resolution=ignore-duplicates"),
+                json={"trade_id": trade_id, "user_id": user_id, "emoji": emoji},
+                timeout=15,
+            )
+        else:
+            query = (
+                f"trade_id=eq.{account_store.pg_eq(trade_id)}&user_id=eq.{account_store.pg_eq(user_id)}"
+                f"&emoji=eq.{account_store.pg_eq(emoji)}"
+            )
+            response = supabase_http.delete(
+                auth_supabase.rest_api_url(config, REACTIONS_TABLE, query),
+                headers=_headers(config, token, "return=minimal"),
+                timeout=15,
+            )
+    except Exception as exc:
+        raise Unavailable("unreachable") from exc
+    if response.status_code >= 400:
+        raise Unavailable(REACTIONS_SETUP_DOC if is_missing_table(response) else "request_failed")

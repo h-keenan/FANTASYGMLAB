@@ -106,6 +106,9 @@ _VIEWERS = _Lru(48)
 def clear_caches() -> None:
     _SNAPSHOTS.clear()
     _VIEWERS.clear()
+    from modules.sim import live_draft  # late: it reads this module
+
+    live_draft.clear()
 
 
 def get_snapshot(store: LeagueStore, league_id: str) -> GameSnapshot:
@@ -324,6 +327,11 @@ def start_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, p
     A real league takes its players from ``real_pool_loader(season, settings)`` (nflverse only, real_pool.py) when one is given."""
 
     lid = str(league["id"])
+    if league.get("variant") == "private" and (league.get("rules") or {}).get("draft"):  # a live draft room: opened here, played in modules/sim/live_draft.py
+        from modules.sim import draft_config, live_draft  # late: they read this module
+
+        if draft_config.is_live(league):
+            return live_draft.step(store, league, now, pool_loader, real_pool_loader)
     if real_pool_loader is not None and league.get("real_season") is not None:
         season = int(league["real_season"])
         pool_loader = lambda settings: real_pool_loader(season, settings)  # noqa: E731

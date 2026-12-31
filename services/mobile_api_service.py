@@ -2224,6 +2224,7 @@ _EXPORTABLE_USER_TABLES = (
     "guess_the_player_name_match_streaks",
     "community_trade_reactions",
     "community_shared_trades",
+    "community_shared_trade_reactions",
 )
 
 
@@ -11083,23 +11084,51 @@ def _shared_trade_id_or_422(trade_id: str) -> str:
     return trade_id
 
 
+def _shared_trade_team_of(player_id: str) -> str:
+    """Current NFL team for a stored shared-trade asset, from the player directory the server already keeps."""
+
+    try:
+        entry = (sleeper.get_players() or {}).get(str(player_id))
+    except Exception:
+        return ""
+    return str((entry or {}).get("team") or "") if isinstance(entry, dict) else ""
+
+
 @app.get("/v1/community/shared-trades")
 def list_shared_community_trades(
     limit: int = 30, user: dict[str, Any] = Depends(require_user)
 ) -> dict[str, Any]:
     """Feed of opted-in shared trades. available=false when storage is not
-    set up (or unreachable): clients hide the feed and the share toggle."""
+    set up (or unreachable): clients hide the feed and the share toggle.
+
+    Each trade carries ``reactions`` (emoji -> count) and ``my_reactions`` (the viewer's own), never who reacted.
+    ``reactions_available`` is false until docs/supabase_shared_trade_reactions.sql is applied (or when the counts
+    cannot be read): clients then show no reaction buttons at all."""
 
     config = auth_supabase.get_supabase_config()
     if not auth_supabase.is_configured(config):
         return {"ok": True, "available": False, "trades": []}
+    viewer_id = str(user.get("id") or "")
     try:
         trades = community_shared_trades.fetch_feed(
-            config, str(user.get("_access_token") or ""), str(user.get("id") or ""), limit
+            config, str(user.get("_access_token") or ""), viewer_id, limit, _shared_trade_team_of
         )
     except community_shared_trades.Unavailable:
         return {"ok": True, "available": False, "trades": []}
-    return {"ok": True, "available": True, "trades": trades}
+    try:
+        rows = community_shared_trades.fetch_reaction_rows([t["id"] for t in trades])
+        community_shared_trades.annotate_reactions(trades, rows, viewer_id)
+        reactions_available = True
+    except community_shared_trades.Unavailable:
+        community_shared_trades.annotate_reactions(trades, [], viewer_id)
+        reactions_available = False
+    return {
+        "ok": True,
+        "available": True,
+        "trades": trades,
+        "reactions_available": reactions_available,
+        "reaction_emoji": list(community_shared_trades.REACTION_EMOJI),
+    }
 
 
 class ShareCommunityTradeRequest(BaseModel):
@@ -11151,6 +11180,41 @@ def delete_shared_community_trade(trade_id: str, user: dict[str, Any] = Depends(
     except community_shared_trades.Unavailable:
         return {"ok": False, "reason": "not_available"}
     return {"ok": True}
+
+
+class SharedTradeReactionRequest(BaseModel):
+    emoji: str = Field(max_length=16)
+    action: str = Field(default="add", max_length=8)
+
+
+@app.post("/v1/community/shared-trades/{trade_id}/react")
+def react_to_shared_community_trade(
+    trade_id: str, body: SharedTradeReactionRequest, user: dict[str, Any] = Depends(require_user)
+) -> dict[str, Any]:
+    """Add or remove the caller's own emoji reaction on a shared trade (same five emoji as the craziest-trades feed).
+
+    Runs on the caller's own token, so RLS limits it to their own rows. A trade that is hidden or does not exist
+    is a 404; repeating the same tap is harmless."""
+
+    trade_id = _shared_trade_id_or_422(trade_id)
+    emoji = body.emoji.strip()
+    if emoji not in community_shared_trades.REACTION_EMOJI:
+        raise HTTPException(status_code=422, detail="emoji must be one of: " + " ".join(community_shared_trades.REACTION_EMOJI))
+    action = body.action.strip().lower()
+    if action not in {"add", "remove"}:
+        raise HTTPException(status_code=422, detail="action must be add or remove.")
+    config = auth_supabase.get_supabase_config()
+    user_id = str(user.get("id") or "")
+    token = str(user.get("_access_token") or "")
+    if not user_id or not auth_supabase.is_configured(config):
+        return {"ok": False, "reason": "not_available"}
+    try:
+        if not community_shared_trades.trade_is_visible(config, token, trade_id):
+            raise HTTPException(status_code=404, detail="That trade is no longer available.")
+        community_shared_trades.set_reaction(config, token, trade_id, user_id, emoji, add=action == "add")
+    except community_shared_trades.Unavailable:
+        return {"ok": False, "reason": "not_available"}
+    return {"ok": True, "reason": ""}
 
 
 class ReportSharedTradeRequest(BaseModel):
