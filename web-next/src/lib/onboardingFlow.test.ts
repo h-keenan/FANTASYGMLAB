@@ -28,15 +28,15 @@ import {
 
 describe("onboardingFlow (shared by web and mobile)", () => {
   it("only the cards up to the level question exist until a path is chosen; each path has its own cards", () => {
-    expect(stepsForPath(null)).toEqual(["welcome", "sports", "level"]);
+    expect(stepsForPath(null)).toEqual(["welcome", "level"]);
     expect(stepsForPath(null)).toEqual(PRE_LEVEL_STEPS);
     expect(stepsForPath("beginner")).toEqual(BEGINNER_STEPS);
     expect(stepsForPath("advanced")).toEqual(ADVANCED_STEPS);
   });
 
   it("beginners get the teaching cards and practice season, advanced users skip them; both end plans then connect", () => {
-    expect(BEGINNER_STEPS).toEqual(["welcome", "sports", "level", "team", "roles", "how", "practice", "plans", "connect"]);
-    expect(ADVANCED_STEPS).toEqual(["welcome", "sports", "level", "team", "plans", "connect"]);
+    expect(BEGINNER_STEPS).toEqual(["welcome", "level", "sports", "team", "roles", "how", "practice", "plans", "connect"]);
+    expect(ADVANCED_STEPS).toEqual(["welcome", "level", "team", "plans", "connect"]);
   });
 
   it("maps the level answer onto EXISTING experience levels only (Beginner keeps the new_to_fantasy path)", () => {

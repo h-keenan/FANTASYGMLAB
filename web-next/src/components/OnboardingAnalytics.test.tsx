@@ -27,24 +27,22 @@ describe("onboarding funnel analytics", () => {
     const { rerender } = render(<OnboardingCards onDone={vi.fn()} />);
     rerender(<OnboardingCards onDone={vi.fn()} />);
     cont();
-    cont();
     fireEvent.click(screen.getByRole("radio", { name: /advanced/i }));
     cont();
     const viewed = calls().filter((c) => c.action === "step_viewed");
-    expect(viewed.map((c) => c.step)).toEqual(["welcome", "sports", "level", "team"]);
-    expect(viewed.map((c) => c.step_index)).toEqual([0, 1, 2, 3]);
+    expect(viewed.map((c) => c.step)).toEqual(["welcome", "level", "team"]);
+    expect(viewed.map((c) => c.step_index)).toEqual([0, 1, 2]);
   });
 
   it("tracks experience_selected (new|expert), path_selected and completed with only allowlisted fixed props", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
-    cont();
     cont();
     fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
     cont();
     const all = calls();
     expect(all.find((c) => c.action === "experience_selected")).toMatchObject({ experience: "new" });
     expect(all.find((c) => c.action === "path_selected")).toMatchObject({ experience: "new", step: "level" });
-    expect(all.find((c) => c.action === "completed")).toMatchObject({ experience: "new", step: "level", step_index: 2 });
+    expect(all.find((c) => c.action === "completed")).toMatchObject({ experience: "new", step: "level", step_index: 1 });
     for (const c of all) {
       expect(Object.keys(c).every((k) => ["feature", "action", "step", "step_index", "experience"].includes(k))).toBe(true);
     }
