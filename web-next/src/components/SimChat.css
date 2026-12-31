@@ -1,0 +1,38 @@
+/* League chat (components/SimChat.tsx). One calm opaque surface holds the messages so every word reads over the stadium background, dark or light. */
+.sim-chat { display: flex; flex-direction: column; height: calc(100dvh - var(--chat-chrome, 15rem) - var(--kb-inset, 0px)); min-height: 20rem; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-panel); overflow: hidden; }
+.sim-chat-scroll { position: relative; flex: 1 1 0%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-md); display: flex; flex-direction: column; gap: var(--space-2xs); scroll-padding-bottom: var(--space-md); }
+.sim-chat-day { align-self: center; margin: var(--space-md) 0 var(--space-xs); padding: var(--space-2xs) var(--space-md); font-size: var(--text-caption); font-weight: 700; color: var(--color-text-muted); }
+.sim-chat-row { position: relative; display: flex; align-items: flex-end; gap: var(--space-sm); }
+.sim-chat-row[data-mine="true"] { justify-content: flex-end; }
+.sim-chat-row[data-head="true"] { margin-top: var(--space-sm); }
+.sim-chat-side { flex: 0 0 auto; width: var(--space-2xl); display: flex; align-items: flex-end; justify-content: center; }
+.sim-chat-col { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; max-width: 80%; }
+.sim-chat-row[data-mine="true"] .sim-chat-col { align-items: flex-end; }
+.sim-chat-who { display: flex; gap: var(--space-xs); align-items: baseline; padding-inline: var(--space-xs); font-size: var(--text-caption); min-width: 0; }
+.sim-chat-who b { font-weight: 700; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sim-chat-who span { color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sim-chat-line { display: flex; align-items: flex-end; gap: var(--space-xs); min-width: 0; }
+.sim-chat-row[data-mine="true"] .sim-chat-line { flex-direction: row-reverse; }
+.sim-chat-bubble { margin: 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-lg); background: var(--color-surface-raised); color: var(--color-text-primary); font-size: var(--text-body); line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; border: var(--border-width-default) solid var(--color-border); }
+.sim-chat-row[data-mine="true"] .sim-chat-bubble { background: var(--color-accent-strong); color: var(--color-on-accent); border-color: transparent; }
+.sim-chat-bubble[data-pending="failed"] { opacity: 1; border-style: dashed; border-color: var(--color-border-strong); background: var(--color-surface-secondary); color: var(--color-text-primary); }
+.sim-chat-bubble[data-pending="sending"] { opacity: var(--opacity-disabled); }
+.sim-chat-time { flex: 0 0 auto; font-size: var(--text-caption); color: var(--color-text-muted); }
+.sim-chat-state { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--text-caption); color: var(--color-text-secondary); padding-inline: var(--space-xs); }
+.sim-chat-menu { flex: 0 0 auto; opacity: 0; transition: opacity var(--motion-fast, 120ms) ease; }
+.sim-chat-row:hover .sim-chat-menu, .sim-chat-row:focus-within .sim-chat-menu, .sim-chat-menu:has([aria-expanded="true"]) { opacity: 1; }
+@media (hover: none) { .sim-chat-menu { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .sim-chat-menu { transition: none; } }
+.sim-chat-new { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + var(--sim-chat-composer, 4rem)); z-index: 2; }
+.sim-chat-compose { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-sm) var(--space-md) var(--space-md); border-top: var(--border-width-default) solid var(--color-border); background: var(--color-surface-primary); }
+.sim-chat-compose-row { display: flex; align-items: flex-end; gap: var(--space-sm); }
+.sim-chat-input { flex: 1 1 auto; min-width: 0; resize: none; max-height: 7.5rem; line-height: 1.35; padding-block: var(--space-md); }
+.sim-chat-send { flex: 0 0 auto; width: var(--touch-target-min); min-width: var(--touch-target-min); padding: 0; }
+.sim-chat-count { font-size: var(--text-caption); color: var(--color-text-muted); text-align: right; }
+.sim-chat-count[data-over="true"] { color: var(--color-text-primary); font-weight: 700; }
+.sim-chat-reason { margin: 0; font-size: var(--text-caption); color: var(--color-text-secondary); }
+.sim-chat-note { margin: 0; padding: var(--space-md); text-align: center; font-size: var(--text-caption); color: var(--color-text-secondary); border-top: var(--border-width-default) solid var(--color-border); }
+.sim-chat-empty { margin: auto; text-align: center; color: var(--color-text-secondary); font-size: var(--text-body); padding: var(--space-xl); }
+.sim-chat-older { align-self: center; }
+.sim-chat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sim-chat-compose-row > .sim-chat-send { align-self: flex-end; }

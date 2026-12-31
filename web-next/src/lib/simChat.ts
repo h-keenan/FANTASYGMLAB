@@ -58,8 +58,11 @@ export interface ChatReadResponse extends ChatEnvelope {
   terms?: ChatTermsBlock;
 }
 
-export interface ChatSendResponse extends ChatEnvelope {
-  message?: ChatMessage;
+/** On success `message` is the stored message; on a refusal it is the plain sentence for the reason. */
+export interface ChatSendResponse {
+  ok?: boolean;
+  reason?: string;
+  message?: ChatMessage | string;
   duplicate?: boolean;
 }
 
@@ -121,8 +124,7 @@ export const CHAT_GONE_NOTE = "You are not a manager in this league any more.";
 export const CHAT_UNAVAILABLE_TITLE = "Chat is not open yet";
 export const CHAT_UNAVAILABLE_NOTE = "League chat will show up here.";
 export const CHAT_OFF_TITLE = "Chat is off";
-export const CHAT_OFF_NOTE_HERE = "You turned chat off in this league. Nothing is shown or sent.";
-export const CHAT_OFF_NOTE_ALL = "You turned chat off everywhere. Nothing is shown or sent.";
+export const CHAT_OFF_NOTE = "You turned chat off. Nothing is shown or sent.";
 export const CHAT_TURN_ON = "Turn on";
 export const CHAT_MENU_LABEL = "Chat menu";
 export const CHAT_MENU_OFF_HERE = "Turn off chat in this league";
@@ -179,7 +181,7 @@ export const CHAT_REASON_TEXT: Record<string, string> = {
   league_not_found: "League not found.",
 };
 
-export function reasonText(res: ChatEnvelope | null | undefined, fallback: string = CHAT_ACTION_FAILED): string {
+export function reasonText(res: { ok?: boolean; reason?: string; message?: unknown } | null | undefined, fallback: string = CHAT_ACTION_FAILED): string {
   if (!res) return fallback;
   if (typeof res.message === "string" && res.message) return res.message;
   return CHAT_REASON_TEXT[res.reason ?? ""] ?? fallback;
@@ -568,7 +570,7 @@ export function isRateReason(code: string | undefined | null): boolean {
 }
 
 export function sendOutcome(res: ChatSendResponse): SendOutcome {
-  if (res.ok && res.message) return { kind: "sent", message: res.message, duplicate: !!res.duplicate };
+  if (res.ok && res.message && typeof res.message === "object") return { kind: "sent", message: res.message, duplicate: !!res.duplicate };
   const code = res.reason ?? "";
   if (needsTerms(code)) return { kind: "terms", reason: reasonText(res) };
   if (code === "chat_off" || code === "league_not_found" || code === "chat_not_available" || code === "chat_unavailable") return { kind: "closed", reason: reasonText(res), code };
@@ -657,14 +659,4 @@ export function messageLabel(m: ChatMessage, time: string): string {
 
 export function placeholderFor(name: string | null | undefined): string {
   return name ? `Message ${name}` : CHAT_PLACEHOLDER_FALLBACK;
-}
-
-/** When the box is replaced by a note. */
-export function composerNote(s: Pick<ChatState, "canSend" | "muted">): string | null {
-  return s.muted ? CHAT_MUTED_NOTE : null;
-}
-
-/** Chat off: here, or everywhere (the server answers one `off` for both; the page knows which switch it just turned). */
-export function offNote(everywhere: boolean): string {
-  return everywhere ? CHAT_OFF_NOTE_ALL : CHAT_OFF_NOTE_HERE;
 }

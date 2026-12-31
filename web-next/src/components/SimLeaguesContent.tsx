@@ -83,6 +83,8 @@ import {
 import { GAUNTLET_PATH, GAUNTLET_TITLE, isGauntletPool, poolChipLines, poolTonightTitle } from "@/lib/simGauntlet";
 import type { LeagueResult } from "@/lib/simLeagueRanks";
 import type { TradeCounters } from "@/lib/simFriendTrades";
+import type { ChatAvailability } from "@/lib/simChat";
+import { SimChatEntry } from "@/components/SimChat";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
@@ -251,7 +253,7 @@ export function SimLeagueDetail({ id }: { id: string }) {
   if (lobby && friend) return <Shell>{strip}<FriendDraftingView data={lobby} friend={friend} reload={res.reload} /></Shell>;
   if (lobby) return <Shell>{strip}<LobbyView id={id} data={lobby} cancelled={screen === "cancelled"} reload={res.reload} /></Shell>;
   const day = asDay(res.data);
-  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} reload={res.reload} />}</Shell>;
+  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} reload={res.reload} />}</Shell>;
   return <Shell><ErrorState compact message={LEAGUE_LOAD_ERROR} onRetry={res.reload} /></Shell>;
 }
 
@@ -397,7 +399,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
   );
 }
 
-function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; reload: () => void }) {
+function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; chat?: ChatAvailability; reload: () => void }) {
   const router = useRouter();
   const now = useNow();
   const toast = useLeagueToast();
@@ -484,6 +486,7 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
         }
         side={
           <>
+            <SimChatEntry leagueId={id} chat={chat} />
             {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
             {pool ? (
               <ButtonLink href={GAUNTLET_PATH} variant="secondary" fullWidth>{GAUNTLET_TITLE}</ButtonLink>
@@ -502,7 +505,7 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
   );
 }
 
-function FinalView({ id, day, friend, trades, result, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; result: LeagueResult | null | undefined; reload: () => void }) {
+function FinalView({ id, day, friend, trades, chat, result, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; chat?: ChatAvailability; result: LeagueResult | null | undefined; reload: () => void }) {
   const pool = isGauntletPool(day.league);
   const mates = friend !== null || isFriendLeague(day.league) || pool;
   const [reporting, setReporting] = useState(false);
@@ -532,6 +535,7 @@ function FinalView({ id, day, friend, trades, result, reload }: { id: string; da
         }
         side={
           <>
+            <SimChatEntry leagueId={id} chat={chat} />
             <SectionHeading>Final table</SectionHeading>
             <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
           </>
