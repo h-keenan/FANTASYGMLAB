@@ -68,8 +68,13 @@ def _item(seq: int, n: int, week: int, kind: str, icon: str, headline: str, scre
 
 def derive(
     snap: GameSnapshot, state: GameState, events: Sequence[Mapping[str, Any]], since: int = 0, limit: int = MAX_ITEMS,
-    achievements: Sequence[Mapping[str, Any]] | None = None,
+    achievements: Sequence[Mapping[str, Any]] | None = None, stamps: Mapping[int, str] | None = None,
 ) -> dict[str, Any]:
+    """``stamps`` (event seq -> when it was written) says which RUN of the log an item belongs to: an Undo deletes events and the
+    replay reuses their seq numbers, but the replayed events are written later. Each item carries ``at`` and the answer carries
+    the newest event's ``at``, so a client can tell a replayed item from one it already read. A store that does not stamp
+    events sends none and the clients fall back to comparing seq alone."""
+
     user = snap.user_team.tid
     items: list[dict[str, Any]] = []
     offers: dict[str, dict[str, Any]] = {}
@@ -146,7 +151,13 @@ def derive(
 
     items.sort(key=lambda i: (-i["seq"], i["id"]))
     items = items[:limit]
-    return {"items": items, "unread": sum(1 for i in items if i["seq"] > since), "seq": int(state.seq)}
+    out: dict[str, Any] = {"items": items, "unread": sum(1 for i in items if i["seq"] > since), "seq": int(state.seq)}
+    if stamps:
+        for item in items:
+            if int(item["seq"]) in stamps:
+                item["at"] = stamps[int(item["seq"])]
+        out["at"] = stamps[max(stamps)]  # the newest event written (``seq`` is the count, one past it)
+    return out
 
 
 __all__ = ["derive", "MAX_ITEMS", "EVENT_WINDOW"]

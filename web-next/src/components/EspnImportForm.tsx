@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { trackUse } from "@/lib/analytics";
 import { importProviderOf, trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
 import { api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from "@/lib/api";
-import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, espnImportFailureResult, espnSeasonOptions, importDefaultSeason } from "@/lib/leaguePlatform";
+import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, espnImportFailureResult, espnSeasonOptions, IMPORT_SEASON_AUTO } from "@/lib/leaguePlatform";
 import { Button } from "@/components/Button";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { LEAGUE_CAP_UPSELL, saveFailureMessage } from "@/lib/leagueSave";
@@ -123,7 +123,7 @@ export function EspnImportForm({
   const { signInAsGuest, session } = useAuth();
   const seasons = espnSeasonOptions();
   const [leagueId, setLeagueId] = useState("");
-  const [season, setSeason] = useState(importDefaultSeason());
+  const [season, setSeason] = useState<number | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "saving">("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [preview, setPreview] = useState<EspnLeaguePreviewResponse | null>(null);
@@ -409,7 +409,7 @@ export function EspnImportForm({
         <EspnLoginPanel
           refused={loginRefused}
           leagueId={leagueId.trim()}
-          season={season}
+          season={season ?? undefined}
           onConnected={() => {
             setLoginSaved(true);
             setLoginRefused(false);
@@ -484,9 +484,9 @@ export function EspnImportForm({
         <PillRow
           ariaLabel={`${copy.label} season`}
           variant="fill"
-          options={seasons.map((option) => ({ label: String(option), value: String(option) }))}
-          active={String(season)}
-          onSelect={(value) => setSeason(Number(value))}
+          options={[{ label: "Latest", value: IMPORT_SEASON_AUTO }, ...seasons.map((option) => ({ label: String(option), value: String(option) }))]}
+          active={season === null ? IMPORT_SEASON_AUTO : String(season)}
+          onSelect={(value) => setSeason(value === IMPORT_SEASON_AUTO ? null : Number(value))}
         />
       </div>
       {platform === "espn" ? (

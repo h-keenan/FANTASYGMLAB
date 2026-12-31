@@ -435,7 +435,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
 
         {tab === 'overview' && !locked ? (
           <>
-            <RookieAdpBoard board={rookieBoard} />
+            <RookieAdpBoard board={rookieBoard} onOpenProspects={() => setTab('prospects')} />
 
             <SectionHeading title="League Draft Decision Signals" topGap={16} />
             {decisionCards.map((card) => (

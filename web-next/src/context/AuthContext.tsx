@@ -26,6 +26,7 @@ import { clearPortfolioSnapshots } from "@/lib/portfolioSnapshot";
 import { noteExplicitSignOut, noteSessionStarted, storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 import { clearSessionEnded, isForcedSignOut, markSessionEnded, readSessionEnded } from "@/lib/sessionEnded";
 import { sessionToKeep } from "@/lib/sessionLookup";
+import { redeemWaitingReferral } from "@/lib/referralRedeemWeb";
 import { readStoredSession, signOutHere, supabase } from "@/lib/supabase";
 import { applySessionUser } from "@/lib/userStorage";
 
@@ -218,6 +219,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearReturnPath(storage);
     }
   }, [loading, session]);
+
+  // A real (not guest) account with an invite code waiting: ask the server to credit the inviter. On sign-in and at start; the code
+  // is only forgotten once the server says it is settled (lib/referralRedeem.ts).
+  const accountId = session?.user?.id ?? null;
+  const accountIsGuest = Boolean(session?.user?.is_anonymous);
+  useEffect(() => {
+    if (loading || !accountId) return;
+    void redeemWaitingReferral(accountIsGuest);
+  }, [loading, accountId, accountIsGuest]);
 
   useEffect(() => {
     let isMounted = true;

@@ -7,7 +7,7 @@ import { isProOrNull, planOf } from '../lib/plan';
 import { trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
 import { noteSimStartSource } from '../lib/simAnalytics';
 import FreeLimitNote from '../components/FreeLimitNote';
-import { clearPendingReferralCode, getPendingReferralCode } from '../lib/referralCapture';
+import { redeemWaitingReferral } from '../lib/referralRedeemApp';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -137,7 +137,7 @@ export default function HomeScreen({ navigation, route }: Props) {
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { session, signOut } = useAuth();
+  const { session, signOut, isGuest } = useAuth();
   const dialog = useDialog();
   const { showcaseMode } = useShowcaseMode();
   const { consumeFirstLeagueTeamStanceRouting, consumeAddLeagueAfterOnboarding } = useOnboarding();
@@ -454,6 +454,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       });
       trackImport(result.ok ? 'completed' : 'failed', 'sleeper', { reason: String(result.reason ?? 'unavailable'), leagueId: input.leagueId });
       if (result.ok) {
+        void redeemWaitingReferral(isGuest); // a league is now saved: a waiting invite code can count (the server decides)
         void noteRealLeagueConnected();
         // Fix 1 (welcome/signup audit): a genuine-first-run onboarding
         // "Get Started" arms this signal (OnboardingContext), and this is
@@ -554,10 +555,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setAddCapMessage(null);
     trackImport('started', 'sleeper');
     try {
-      const pendingRef = await getPendingReferralCode();
-      const result = await api.lookupSleeperLeagues(trimmed, pendingRef || undefined);
-      // A guest/unverified account is not credited yet: keep the code so it redeems after the account verifies.
-      if (pendingRef && result.ok && !result.referral?.pending_verification) void clearPendingReferralCode();
+      const result = await api.lookupSleeperLeagues(trimmed);
       setAddOptions(result.leagues);
       setAddSelected(defaultLeagueSelection(result.leagues));
       // One season's lookup failed: the list may be missing leagues. Say so above the picker; searching again retries.

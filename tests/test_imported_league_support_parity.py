@@ -108,3 +108,16 @@ def test_the_import_steps_feature_list_tells_the_truth_about_the_gate():
         assert (listed[feature] == "available") == _served(route), (feature, route)
     # Every feature other than Portfolio (a cross-league page with no league route) is checked above.
     assert set(listed) - set(FEATURE_ROUTES) == {"Portfolio"}
+
+
+def test_mfl_fleaflicker_and_yahoo_do_not_promise_values_for_the_leagues_scoring():
+    from modules import fleaflicker_leagues, mfl_leagues, yahoo_leagues
+
+    espn = {i["feature"]: i["note"] for i in espn_leagues.ESPN_FEATURE_SUPPORT}
+    assert "scoring and lineup" in espn["Players"]  # ESPN reads both
+    for platform in (mfl_leagues, fleaflicker_leagues, yahoo_leagues):
+        notes = {i["feature"]: i["note"] for i in platform.FEATURE_SUPPORT}
+        assert "scoring and lineup" not in notes["Players"] and "dynasty" in notes["Players"]
+        # every other row is unchanged from ESPN's, with the platform name in the refusals
+        assert {k for k, v in notes.items() if v != espn[k]} >= {"Players"}
+    assert "aren't read" in mfl_leagues.FEATURE_SUPPORT[2]["note"] and "aren't read" in fleaflicker_leagues.FEATURE_SUPPORT[2]["note"]

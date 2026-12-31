@@ -418,11 +418,35 @@ def build_result(
     }
 
 
+def result_fits_state(result: Mapping[str, Any], snap: GameSnapshot, final: GameState) -> bool:
+    """Does a stored season result still describe this finished season? Compared on what the log decides (each team's record
+    and points, the champion); a field a stored result lacks is not held against it. Older undos left a result from a season
+    that was later played again, and this keeps serving the right one without touching results that still fit."""
+
+    try:
+        stored = {r.get("team_id"): r for r in result.get("final_standings") or []}
+        for row in standing_rows(snap, final):
+            old = stored.get(row["team_id"])
+            if old is None:
+                if stored:
+                    return False
+                continue
+            for key in ("wins", "losses", "ties", "pf", "pa"):
+                if key in old and old[key] != row[key]:
+                    return False
+        champ = result.get("champion")
+        if isinstance(champ, Mapping) and final.champion and champ.get("team_id") != final.champion:
+            return False
+    except Exception:  # noqa: BLE001 - a stored shape this cannot read is served as it is, as before
+        return True
+    return True
+
+
 def _draft_from_state(snap: GameSnapshot, final: GameState) -> dict[str, Any]:
     return draft_recap(snap, final)
 
 
 __all__ = [
     "replay_game", "season_summary", "outcome_value", "evaluate_decisions", "all_decisions", "grade_game", "build_result",
-    "DECISIONS_VERSION",
+    "DECISIONS_VERSION", "result_fits_state",
 ]

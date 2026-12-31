@@ -58,7 +58,7 @@ from modules import (
     trade_hub_engine,
 )
 from modules.canonical_recommendation_narrative import build_waiver_narrative, complete_sentence_text
-from modules import bye_cover, derived_cache, league_calendar, model_status, roster_value_model
+from modules import bye_cover, derived_cache, league_calendar, model_status, roster_ownership, roster_value_model
 from modules.compact_fantasy_assets import compact_package
 from modules.league_value_settings import DEFAULT_LEAGUE_VALUE_SETTINGS
 from modules.league_display import _format_score
@@ -1082,9 +1082,7 @@ def build_league_summary(
         return {"ok": False, "reason": "league_season_ended"}
 
     rosters = _get_rosters_for_league_summary(league_id)
-    my_roster = next(
-        (r for r in rosters if str(r.get("owner_id") or "") == sleeper_user_id), None
-    )
+    my_roster = roster_ownership.roster_for_user(rosters, sleeper_user_id)
     if my_roster is None:
         return {"ok": False, "reason": "not_a_member_of_league"}
 

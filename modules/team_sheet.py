@@ -14,7 +14,7 @@ from typing import Any, Mapping, Sequence
 
 import pandas as pd
 
-from modules import injury_status
+from modules import injury_status, roster_ownership
 from modules.coerce import float_nan_to_none
 
 POSITION_ORDER = ("QB", "RB", "WR", "TE", "K", "DEF")
@@ -156,7 +156,7 @@ def season_result(
 
     if not owner_id:
         return None
-    mine = next((r for r in season_rosters if _text(r.get("owner_id")) == owner_id), None)
+    mine = roster_ownership.roster_for_user(season_rosters, owner_id)
     if mine is None:
         return None
     order = sorted(season_rosters, key=lambda r: (-int(_s(r).get("wins") or 0), -_pf(r)))

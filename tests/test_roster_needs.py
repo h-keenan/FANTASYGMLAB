@@ -242,3 +242,33 @@ class TestContextualNeedHeadline(unittest.TestCase):
         needs = self._hurts_on_ir()
         out = contextual_need_headline(self._headline(needs), needs, strategy="rebuild", weeks_remaining=3, in_season=False)
         self.assertEqual(out["framing"], "current")
+
+
+def test_a_finished_league_never_counts_weeks_left_while_rebuilding(monkeypatch):
+    """Sleeper keeps leg at the last week after the season: the offseason answer applies, not "1 week left"."""
+
+    from unittest import mock
+
+    from datetime import date
+
+    from modules import roster_needs, season_clock
+
+    monkeypatch.setenv(season_clock.OFFLINE_ENV, "1")
+    monkeypatch.setattr(season_clock, "_clock_today", lambda now=None: date(2027, 2, 15))
+    season_clock.reset_cache()
+    room = {"position": "RB", "future_gap": True, "aging_starters": ["x"], "label": "RB"}
+    needs = {"positions": [room]}
+    head = {"category": "true_need", "value": "RB", "label": "Biggest Team Need"}
+    notes = {}
+    for status in ("in_season", "complete"):
+        league = {"status": status, "settings": {"leg": 17}}
+        with mock.patch.object(roster_needs, "select_need_headline", return_value=dict(head)), mock.patch.object(
+            roster_needs, "_long_term_why", return_value="aging RBs"
+        ):
+            notes[status] = roster_needs.team_need_headline(
+                object(), needs, strategy="rebuild", league=league, settings={"playoff_week_start": 15, "playoff_teams": 6}
+            )
+    season_clock.reset_cache()
+    assert "1 week left" in notes["in_season"]["note"]
+    assert "week left" not in notes["complete"].get("note", "") and "weeks left" not in notes["complete"].get("note", "")
+    assert notes["complete"]["label"] == "Biggest Team Need" and notes["complete"]["framing"] == "current"

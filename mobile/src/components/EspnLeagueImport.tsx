@@ -16,7 +16,7 @@ import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import YahooConnectStep from './YahooConnectStep';
 import { yahooNeedsConnect, yahooReasonMessage } from '../lib/yahooConnect';
 import { trackImport, trackUse } from '../lib/analytics';
-import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions, importDefaultSeason } from '../lib/leaguePlatform';
+import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions, IMPORT_SEASON_AUTO } from '../lib/leaguePlatform';
 
 export type ImportPlatform = 'espn' | 'fleaflicker' | 'mfl' | 'yahoo';
 
@@ -86,7 +86,7 @@ export default function EspnLeagueImport({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const seasons = useMemo(() => espnSeasonOptions(), []);
   const [leagueId, setLeagueId] = useState('');
-  const [season, setSeason] = useState(String(importDefaultSeason()));
+  const [season, setSeason] = useState<string>(IMPORT_SEASON_AUTO);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [preview, setPreview] = useState<EspnLeaguePreviewResponse | null>(null);
@@ -161,8 +161,8 @@ export default function EspnLeagueImport({
     try {
       const result =
         platform === 'espn'
-          ? await api.previewEspnLeague(clean, Number(season))
-          : await api.previewImportedLeague(platform, clean, Number(season));
+          ? await api.previewEspnLeague(clean, season === IMPORT_SEASON_AUTO ? null : Number(season))
+          : await api.previewImportedLeague(platform, clean, season === IMPORT_SEASON_AUTO ? null : Number(season));
       if (!result.league) {
         const espnPrivate = platform === 'espn' && result.reason === 'private_league';
         const refused = platform === 'espn' && result.reason === 'espn_login_rejected';
@@ -321,7 +321,7 @@ export default function EspnLeagueImport({
         <EspnLoginPanel
           refused={loginRefused}
           leagueId={leagueId.trim()}
-          season={Number(season)}
+          season={season === IMPORT_SEASON_AUTO ? undefined : Number(season)}
           onConnected={() => {
             setLoginSaved(true);
             setLoginRefused(false);
@@ -388,7 +388,7 @@ export default function EspnLeagueImport({
       <StepProgress step="season" styles={styles} accent={colors.accent} border={colors.border} />
       <AppText style={styles.kicker}>{importStepTitle('season', copy.label)}</AppText>
       <SegmentedTabBar<string>
-        options={seasons.map((option) => ({ key: String(option), label: String(option) }))}
+        options={[{ key: IMPORT_SEASON_AUTO, label: 'Latest' }, ...seasons.map((option) => ({ key: String(option), label: String(option) }))]}
         active={season}
         onChange={setSeason}
       />
