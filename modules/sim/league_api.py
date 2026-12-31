@@ -18,6 +18,7 @@ from modules.sim import friend_league
 from modules.sim import friend_trades as trades
 from modules.sim import friend_trades_view as trades_view
 from modules.sim import card_styles, gauntlet_rules, gauntlet_views
+from modules.sim import league_chat
 from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
@@ -174,6 +175,8 @@ def add_league_routes(
             out["result"] = None
         league_reactions.attach(out, s, league_id, members, uid, snap, state)  # only with SIM_REACTIONS_ENABLED; otherwise the answer is untouched
         usernames.attach_league(s, uid, members, out, friend=extras.get("friend"))  # only with USERNAMES_ENABLED; otherwise the answer is untouched
+        if league_chat.enabled():  # only with SIM_CHAT_ENABLED; no reads
+            out["chat"] = league_chat.availability(row)
         return core.reply(**out, **extras)
 
     @router.get("/leagues/{league_id}/lineup")
@@ -248,6 +251,69 @@ def add_league_routes(
         if not isinstance(muted, bool):
             raise HTTPException(status_code=422, detail="muted must be true or false.")
         return reaction_call(lambda s: league_reactions.mute(s, uid_of(user), muted, now()))
+
+    # League chat (modules/sim/league_chat.py): 404 unless SIM_CHAT_ENABLED; a missing table only hides the feature. Strangers get ``league_not_found``.
+    def chat_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not league_chat.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            return call(store())
+        except SimStoreError:
+            return league_chat.say("chat_unavailable")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @router.get("/chat/terms")
+    def chat_terms(user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.terms(s, uid_of(user)))
+
+    @router.post("/chat/terms/accept")
+    def chat_terms_accept(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.accept_terms(s, uid_of(user), body, now()))
+
+    @router.post("/chat/prefs")
+    def chat_prefs(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.set_off_everywhere(s, uid_of(user), body.get("off"), now()))
+
+    @router.get("/chat/blocks")
+    def chat_blocks(user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.blocks(s, uid_of(user)))
+
+    @router.post("/chat/blocks/{block_id}/remove")
+    def chat_unblock(block_id: int, user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.unblock(s, uid_of(user), block_id))
+
+    @router.get("/leagues/{league_id}/chat")
+    def chat_read(league_id: str, before: int | None = None, since: int | None = None, limit: int | None = None, user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.read(s, league_id, uid_of(user), before=before, since=since, limit=limit))
+
+    @router.post("/leagues/{league_id}/chat")
+    def chat_send(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.send(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/chat/read")
+    def chat_mark_read(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.mark_read(s, league_id, uid_of(user), body.get("up_to"), now()))
+
+    @router.post("/leagues/{league_id}/chat/prefs")
+    def chat_prefs_here(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.set_off_here(s, league_id, uid_of(user), body.get("off"), now()))
+
+    @router.post("/leagues/{league_id}/chat/mute")
+    def chat_mute(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.mute(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/chat/{message_id}/delete")
+    def chat_delete(league_id: str, message_id: int, user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.delete_message(s, league_id, uid_of(user), message_id, now()))
+
+    @router.post("/leagues/{league_id}/chat/{message_id}/report")
+    def chat_report(league_id: str, message_id: int, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.report(s, league_id, uid_of(user), message_id, body.get("reason"), now()))
+
+    @router.post("/leagues/{league_id}/chat/{message_id}/block")
+    def chat_block(league_id: str, message_id: int, user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.block(s, league_id, uid_of(user), message_id, now()))
 
     # The Gauntlet (modules/sim/gauntlet_views.py): 404 unless SIM_GAUNTLET_ENABLED; a missing table only hides the feature.
     def gauntlet_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:

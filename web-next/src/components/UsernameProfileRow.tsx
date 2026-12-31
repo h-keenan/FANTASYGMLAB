@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
+import { Surface } from "@/components/ui/kit";
 import { UsernamePopup } from "@/components/UsernamePopup";
 import { api } from "@/lib/api";
 import { USERNAME_BUTTONS, USERNAME_COPY, nextChangeText, usernameLabel, type UsernameMe } from "@/lib/simUsername";
@@ -25,7 +26,7 @@ export function UsernameProfileRow() {
   const name = me.hidden ? "" : me.username || "";
   const wait = nextChangeText(me);
   return (
-    <div className="flex flex-col gap-1" data-testid="username-row">
+    <Surface padding="md" className="mt-2 flex flex-col gap-1" testId="username-row">
       <div className="flex min-h-11 items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold" data-testid="username-current">
           {name ? usernameLabel(name) : me.hidden ? USERNAME_COPY.hiddenNote : USERNAME_COPY.none}
@@ -44,6 +45,6 @@ export function UsernameProfileRow() {
           if (saved && next) setMe(next);
         }}
       />
-    </div>
+    </Surface>
   );
 }

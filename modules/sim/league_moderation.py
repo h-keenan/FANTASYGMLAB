@@ -7,6 +7,9 @@
     python -m modules.sim.league_moderation username list
     python -m modules.sim.league_moderation username hide <name>
     python -m modules.sim.league_moderation username keep <name>
+    python -m modules.sim.league_moderation chat list|keep <message id>|remove <message id>|mute <league id> <team id>|unmute <league id> <team id>
+
+``chat`` is for league chat messages (modules/sim/league_chat_moderation.py): a summary of the last day, then reported messages.
 
 Usernames work the same way: ``hide`` shows the name as "Player" to everybody and the owner must pick another (outside the 30 day limit);
 ``keep`` puts it back and later reports no longer hide it.
@@ -72,6 +75,10 @@ def main(argv: list[str] | None = None, *, store: LeagueStore | None = None, out
         except SimStoreError:
             print("The league tables are not available.", file=out)
             return 1
+    if args[:1] == ["chat"]:
+        from modules.sim import league_chat_moderation
+
+        return league_chat_moderation.main(args[1:], store=store, out=out)
     if not (args == ["list"] or (len(args) == 3 and args[0] in REVIEW)):
         print(__doc__, file=out)
         return 2

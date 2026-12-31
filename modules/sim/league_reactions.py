@@ -21,6 +21,7 @@ import os
 from datetime import datetime
 from typing import Any, Mapping
 
+from modules.sim import league_chat
 from modules.sim import league_views as views
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot
@@ -166,7 +167,8 @@ def block(store: LeagueStore, league_id: str, members: list[Mapping[str, Any]], 
         last = state.history[-1]
         games += [(int(last["week"]), "after", {"home": g["home"], "away": g["away"]}) for g in last["games"]]
     rows = _week_rows(store, league_id, [w for w, _, _ in games])
-    given = {(int(r["week"]), str(r["tid"])): r for r in rows if r.get("reaction_id") in TEXT}
+    blocked = _blocked(store, viewer)
+    given = {(int(r["week"]), str(r["tid"])): r for r in rows if r.get("reaction_id") in TEXT and str(r.get("user_id") or "") not in blocked}
     for week, when, game in games:
         sides = (game["home"], game["away"])
         count = sum(1 for t in sides if (week, t) in given)
@@ -185,6 +187,17 @@ def block(store: LeagueStore, league_id: str, members: list[Mapping[str, Any]], 
             entry["theirs"] = {**_shown(theirs["reaction_id"]), "from": names[opp]} if theirs else None
         out["matchups"].append(entry)
     return out
+
+
+def _blocked(store: LeagueStore, viewer: str) -> set[str]:
+    """People who blocked the viewer or were blocked by them (league chat): what they sent is not shown. Nothing with chat off."""
+
+    if not league_chat.enabled():
+        return set()
+    try:
+        return league_chat.hidden_users(store, viewer)
+    except SimStoreError:
+        return set()
 
 
 def _shown(reaction_id: Any) -> dict[str, str]:

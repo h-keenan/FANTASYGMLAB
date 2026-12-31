@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
+import Surface from './GlassCard';
 import { UsernamePopup } from './UsernamePopup';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
@@ -29,7 +30,7 @@ export function UsernameProfileRow() {
   const name = me.hidden ? '' : me.username || '';
   const wait = nextChangeText(me);
   return (
-    <View testID="username-row">
+    <Surface testID="username-row">
       <View style={styles.row}>
         <AppText style={styles.name} numberOfLines={1} testID="username-current">
           {name ? usernameLabel(name) : me.hidden ? USERNAME_COPY.hiddenNote : USERNAME_COPY.none}
@@ -46,7 +47,7 @@ export function UsernameProfileRow() {
           if (saved && next) setMe(next);
         }}
       />
-    </View>
+    </Surface>
   );
 }
 

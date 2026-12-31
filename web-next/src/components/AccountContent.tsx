@@ -386,7 +386,6 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
             {user.email}
           </span>
         ) : null}
-        <UsernameProfileRow />
       </div>
       <span
         className="text-xs font-bold px-2 py-1 shrink-0"
@@ -399,6 +398,7 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
         {plan === "pro" ? "Pro" : plan === "free" ? "Free" : "Unavailable"}
       </span>
     </Surface>
+    <UsernameProfileRow />
     </section>
   );
 }
