@@ -84,7 +84,10 @@ ERROR_MESSAGES = {
     ),
 }
 NOT_AVAILABLE_MESSAGE = f"Not available for {YAHOO_LABEL} leagues yet."
-FEATURE_SUPPORT = features_for(YAHOO_LABEL, espn_leagues.ESPN_FEATURE_SUPPORT, espn_leagues.ESPN_NOT_AVAILABLE_MESSAGE)
+FEATURE_SUPPORT = features_for(
+    YAHOO_LABEL, espn_leagues.ESPN_FEATURE_SUPPORT, espn_leagues.ESPN_NOT_AVAILABLE_MESSAGE,
+    players_note="Player values for your lineup slots and Yahoo's main scoring settings. Bonuses and kicker or defense scoring aren't read, and the league is assumed to be dynasty.",
+)
 
 # --- league key -----------------------------------------------------------------
 
