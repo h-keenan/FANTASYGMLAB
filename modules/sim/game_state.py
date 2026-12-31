@@ -99,6 +99,8 @@ class GameState:
         self.real_out: dict[str, str] = {}
         # Players who entered the NFL after the pool was frozen (``real_teams`` events carry their rows), {pid: row}: claimable from the settle that wrote them.
         self.real_added: dict[str, dict[str, Any]] = {}
+        # The NFL players outside the pool on the first public roster the league read (the baseline: not new signings). None until it is read.
+        self.real_seen: list[str] | None = None
         # Auto-manage lineup: the user's runtime switch (None = follow ``settings.auto_lineup``) and the week of their last
         # hand-set lineup (0 = none). Inert (and out of the digest) at their defaults, so every older save fingerprints as before.
         self.auto_manage: bool | None = None
@@ -213,7 +215,7 @@ class GameState:
         for key in ("ir", "taxi"):
             if not any(raw[key].values()):
                 del raw[key]
-        for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "posture", "real_teams", "real_opened", "real_locked", "real_out", "real_added"):
+        for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "posture", "real_teams", "real_opened", "real_locked", "real_out", "real_added", "real_seen"):
             if not raw[key]:
                 del raw[key]
         for key in ("awards", "h2h_user", "h2h_since"):  # display history: left out always, so a save keeps its fingerprint whether or not it has any
@@ -792,6 +794,8 @@ def _real_teams(state, snap, week, p):
         state.real_locked = sorted(str(x) for x in (p.get("locked") or ()))
     if "out" in p:
         state.real_out = {str(k): str(v) for k, v in p["out"].items()}
+    if "seen" in p:
+        state.real_seen = sorted(str(x) for x in p["seen"])
     if p.get("signed"):  # players who entered the NFL since the pool froze: the rows ride in the event, so a replay builds them without a lookup
         state.real_added.update({str(k): dict(v) for k, v in p["signed"].items()})
         register_players(snap, p["signed"])

@@ -191,26 +191,33 @@ def trade_locked(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapsh
 REPLACEMENT_SHARE = 0.2  # a player who signed after the pool froze is ranked like the 20th percentile of his position in the pool until he has a record here
 
 
-def new_players(snap: GameSnapshot, state: GameState, public: PublicInfo | None, season: int) -> dict[str, dict[str, Any]]:
-    """Players on an NFL roster today (active, reserve or inactive) whom the pool does not have: the rows they enter the league with. Nothing about
-    them is known but the roster row, so they are valued at the replacement level of their position (never by hype, a draft slot or a result)."""
+def outside_pool(snap: GameSnapshot, public: PublicInfo) -> list[str]:
+    """The pool-eligible players on an NFL roster whom the frozen pool does not hold (the pool is capped per position, so many are there on day one)."""
 
-    if public is None or not public.ok or season < 1:
+    return sorted(pid for pid, r in public.rows.items() if pid not in snap.players and str(r.get("position") or "") in real_pool.POSITIONS)
+
+
+def new_players(snap: GameSnapshot, state: GameState, public: PublicInfo | None, season: int) -> dict[str, dict[str, Any]]:
+    """Players who entered an NFL roster (active, reserve or inactive) after the first roster the league read, and whom the pool does not have: the
+    rows they enter the league with. Nothing about them is known but the roster row, so they are valued at the replacement level of their position
+    (never by hype, a draft slot or a result). The first roster read is the baseline: everybody on it is the league's starting universe, not a signing."""
+
+    if public is None or not public.ok or season < 1 or state.real_seen is None:
         return {}
+    seen = set(state.real_seen)
     by_pos: dict[str, list[GamePlayer]] = {}
     for p in snap.players.values():
         by_pos.setdefault(p.pos, []).append(p)
     out: dict[str, dict[str, Any]] = {}
     for pid, r in sorted(public.rows.items()):
         pos = str(r.get("position") or "")
-        if pid in snap.players or pos not in real_pool.POSITIONS or not str(r.get("name") or "").strip() or pos not in by_pos:
+        if pid in snap.players or pid in seen or pos not in real_pool.POSITIONS or not str(r.get("name") or "").strip() or pos not in by_pos:
             continue
         pool = sorted(by_pos[pos], key=lambda p: (p.mean, p.pid))
         base = pool[min(len(pool) - 1, int(len(pool) * REPLACEMENT_SHARE))]
         out[pid] = {"name": str(r["name"]), "pos": pos, "nfl_team": str(r["team"]), "age": real_pool._age(str(r.get("birth_date") or ""), season),
                     "market": base.market, "mean": base.mean, "sd": base.sd, "injury_weeks": 0,
-                    "extra": {"gsis_id": pid, "birth_date": str(r.get("birth_date") or ""), "draft_pick": None, "years_exp": 0, "is_rookie": False,
-                              "expected": base.mean, "basis": "signed"}}
+                    "extra": {"years_exp": 0, "is_rookie": False, "expected": base.mean, "signed": 1}}  # numbers only, as every pool row keeps them
     return out
 
 
@@ -225,9 +232,11 @@ def announce(em: Emitter, snap: GameSnapshot, state: GameState, public: PublicIn
     teams = {p: t for p, t in teams.items() if p in state.real_teams or t != snap.players[p].nfl_team}  # only the players whose team moved
     locks = Locks.from_games(list(games or ()), week, now, teams, teams) if games and now is not None else None
     locked = {p for p in snap.players if locks is not None and locks.player_locked(snap, p)}
+    baseline = public is not None and public.ok and state.real_seen is None
     signed = new_players(snap, state, public, int(games[0]["season"]) if games else 0)
     locked |= {p for p, r in signed.items() if locks is not None and r["nfl_team"] in locks.started}
-    payload: dict[str, Any] = {"now": teams, "opened": True, "locked": sorted(locked), **({"signed": signed} if signed else {})}
+    payload: dict[str, Any] = {"now": teams, "opened": True, "locked": sorted(locked), **({"signed": signed} if signed else {}),
+                                **({"seen": outside_pool(snap, public)} if baseline and public is not None else {})}
     if public is not None and public.ok and (public.out or state.real_out):  # an empty list changes nothing, so it is not written (a file source and a table source then write the same log)
         payload["out"] = {p: v for p, v in public.out.items() if p in snap.players}
     em.emit(week, "engine", "real_teams", **payload)
