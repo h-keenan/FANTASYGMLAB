@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import io
 import json
 from datetime import datetime, timedelta, timezone
@@ -125,6 +126,17 @@ def test_what_another_process_wrote_is_seen_at_once():
     after = store.load_events(lid, 0)[-1]["seq"] + 1
     core._STATES.put(lid, mine)  # this process last read the league before that
     assert old.seq < after == state_of(store, lid).seq
+
+
+def test_a_database_restored_to_an_earlier_night_is_read_again_not_remembered():
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    core.run_pass(store, night(1), loader)
+    early, tables = state_of(store, lid).digest(), copy.deepcopy(store.b.tables)
+    core.run_pass(store, night(2), loader)
+    assert state_of(store, lid).digest() != early
+    store.b.tables.clear()
+    store.b.tables.update(tables)
+    assert state_of(store, lid).digest() == early
 
 
 def test_two_people_and_bots_play_a_full_season_deterministically():
