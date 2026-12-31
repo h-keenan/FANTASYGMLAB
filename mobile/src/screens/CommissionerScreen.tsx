@@ -155,7 +155,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   } else if (data.reason) {
     body = (
       <View style={styles.stack}>
-        <EmptyState icon="shield-checkmark-outline" title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
+        <EmptyState icon="shield-checkmark-outline" topic="commissioner" title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
         <CalendarCard calendar={data.calendar} accent={colors.accent} styles={styles} />
       </View>
     );
@@ -464,10 +464,11 @@ function CalendarCard({
       <SectionHeading title="League calendar" />
       <View style={styles.tileRow}>
         {now ? (
-          <MetricCard style={styles.tile} icon="calendar-outline" label="Now" value={now.value} note={now.note} />
+          <MetricCard style={styles.tile} topic="commissioner" icon="calendar-outline" label="Now" value={now.value} note={now.note} />
         ) : null}
         <MetricCard
           style={styles.tile}
+          topic="commissioner"
           icon="flag-outline"
           label="Trade deadline"
           value={d == null ? 'None' : `Wk ${d}`}
@@ -475,7 +476,7 @@ function CalendarCard({
           valueColor={calendar.deadline_phase === 'final_week' ? colors.warning : undefined}
         />
         {calendar.playoff_week_start ? (
-          <MetricCard style={styles.tile} icon="trophy-outline" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
+          <MetricCard style={styles.tile} topic="commissioner" icon="trophy-outline" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
         ) : null}
       </View>
       {progress !== null ? (
