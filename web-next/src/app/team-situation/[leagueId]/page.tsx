@@ -1,7 +1,8 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
+import { useRouter } from "@/lib/useAppRouter";
 import { useEffect } from "react";
 
 import { LoadingScreen } from "@/components/LoadingScreen";

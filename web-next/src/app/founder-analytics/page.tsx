@@ -1,11 +1,11 @@
 "use client";
 
 import { toUserErrorMessage } from "@/lib/errorMessages";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { api, type FounderAnalyticsResponse } from "@/lib/api";
+import { useRouter } from "@/lib/useAppRouter";
 import { FounderAnalyticsContent } from "@/components/FounderAnalyticsContent";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";

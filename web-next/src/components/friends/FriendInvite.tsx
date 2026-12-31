@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
@@ -28,6 +27,7 @@ import {
   previewTitle,
   type FriendPreview,
 } from "@/lib/friendLeagues";
+import { useRouter } from "@/lib/useAppRouter";
 import { BirthdayCheck, NoteRow, PracticeNote, failureText, muted } from "./FriendParts";
 
 /**

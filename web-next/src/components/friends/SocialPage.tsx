@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -16,6 +15,7 @@ import { socialHref } from "@/lib/placeRoutes";
 import { usePlace } from "@/lib/usePlace";
 import { useBottomPillContext } from "@/lib/useBottomPillContext";
 import { useSearchParams } from "@/lib/useSearchParams";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Social: one home for people (route /friends; `/community` opens its Community tab). Tabs: Friends, Chats, Community, deep-linkable with

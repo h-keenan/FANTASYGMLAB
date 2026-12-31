@@ -5,7 +5,7 @@ import { shellLeagueContext } from "@/lib/shellNav";
 import Image from "next/image";
 import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import Link from "next/link";
-import { usePathname, useParams, useRouter } from "next/navigation";
+import { usePathname, useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -27,6 +27,7 @@ import { ShellHeader } from "@/components/ShellHeader";
 import { headerSlotsFor, headerTemplateFor, headerTitleFor } from "@/lib/appHeader";
 import { useShellNav } from "@/lib/useShellNav";
 import { usePlace } from "@/lib/usePlace";
+import { useRouter } from "@/lib/useAppRouter";
 
 const LEGAL_LINKS: { pageKey: string; label: string }[] = [
   { pageKey: "about_disclaimer", label: "About / Disclaimer" },

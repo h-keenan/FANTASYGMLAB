@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
@@ -18,6 +17,7 @@ import { markOverlayNavigating } from "@/lib/overlayHistory";
 import { pathForSwitch } from "@/lib/placeMemoryStore";
 import { useSavedLeagues } from "@/lib/useSavedLeagues";
 import { useSwitcherSources } from "@/lib/useSwitcherSources";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * THE switcher: one list, two groups. Real leagues ("All your leagues", then each league) and Fantasy Sim ("Fantasy Sim home", then your Sim

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
@@ -37,6 +36,7 @@ import {
   type PersonAction,
   type PersonCardData,
 } from "@/lib/simSocial";
+import { useRouter } from "@/lib/useAppRouter";
 
 const muted = { color: "var(--color-text-secondary)" } as const;
 type View = "card" | "more" | "report" | "invite" | "trade";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useRef } from "react";
 
@@ -26,6 +26,7 @@ import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ErrorState } from "@/components/ErrorState";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function GmPlanPage() {
   const params = useParams<{ leagueId: string }>();

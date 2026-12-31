@@ -1,7 +1,7 @@
 "use client";
 
 import { sendSignedOutVisitorToSignIn } from "@/lib/landingEntry";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect } from "react";
 
@@ -13,6 +13,7 @@ import { MatchupContent } from "@/components/MatchupContent";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function MatchupPage() {
   const params = useParams<{ leagueId: string }>();

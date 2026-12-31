@@ -1,7 +1,6 @@
 "use client";
 
 import { simErrorText } from "@/lib/simErrorText";
-import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
@@ -26,6 +25,7 @@ import {
   type FriendMember,
   type FriendUpsell,
 } from "@/lib/friendLeagues";
+import { useRouter } from "@/lib/useAppRouter";
 
 export const muted = { color: "var(--color-text-secondary)" } as const;
 

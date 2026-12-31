@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { AlertItem, AlertsResponse } from "@/lib/api";
 import { markAlertReadSynced, overlayPendingAlertReads, reconcileAlertReads } from "@/lib/alertReadSync";
-import { useRouter } from "next/navigation";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
@@ -23,6 +22,7 @@ import {
 } from "@/lib/alertsPresentation";
 import { trackUse } from "@/lib/analytics";
 import { leagueRecapsHref } from "@/lib/newsLinks";
+import { useRouter } from "@/lib/useAppRouter";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 

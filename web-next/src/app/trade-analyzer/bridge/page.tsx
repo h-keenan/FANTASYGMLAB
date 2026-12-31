@@ -2,7 +2,6 @@
 
 import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -11,6 +10,7 @@ import { maskSavedLeagueRows } from "@/lib/privacy";
 import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 import { supabase } from "@/lib/supabase";
 import { analyzerBridgePath, bridgeTradeFromSearch } from "@/lib/tradeBridge";
+import { useRouter } from "@/lib/useAppRouter";
 import { Icon } from "@/components/ui/Icon";
 
 interface SavedLeague {

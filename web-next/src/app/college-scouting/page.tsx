@@ -1,7 +1,6 @@
 "use client";
 
 import { toUserErrorMessage } from "@/lib/errorMessages";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -13,6 +12,7 @@ import { useDefaultLeague } from "@/lib/useDefaultLeague";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { prospectsHref } from "@/lib/retiredRoutes";
 import { PROSPECT_PAGE_SIZE } from "@/lib/prospectProfile";
+import { useRouter } from "@/lib/useAppRouter";
 
 // Like Portfolio/News/Trade History, College Scouting has no [leagueId]
 // segment — the real current page (modules/college_scouting_ui.py) and GET

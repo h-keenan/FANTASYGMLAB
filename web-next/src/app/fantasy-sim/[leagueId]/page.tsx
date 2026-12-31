@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { FantasySimContent } from "@/components/FantasySimContent";
@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function FantasySimPage() {
   const params = useParams<{ leagueId: string }>();

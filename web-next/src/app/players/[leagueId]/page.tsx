@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect } from "react";
 
@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { parsePlayersTab, type PlayersTab } from "@/lib/pageTabs";
+import { useRouter } from "@/lib/useAppRouter";
 
 interface LoadedData {
   /** The lens this read was made under. */
