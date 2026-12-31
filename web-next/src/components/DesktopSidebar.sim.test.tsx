@@ -8,14 +8,16 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: { user: { i
 vi.mock("next/navigation", () => ({ usePathname: () => at.path, useParams: () => ({}), useSearchParams: () => new URLSearchParams() }));
 
 describe("DesktopSidebar on Fantasy Sim's own pages", () => {
-  // The General group's "Fantasy Sim" stays lit on every Sim page; the Sim place's own group (lib/headerPlace.ts placeMenuGroup) lights the page itself.
+  // The Sim place's own group (lib/headerPlace.ts placeMenuGroup) lights the section you are in; General's "Fantasy Sim" row steps aside there.
   it.each([
-    ["/friends", ["Fantasy Sim"]],
-    ["/friends/add/abc", ["Fantasy Sim"]],
-    ["/sim-leagues/abc", ["League home", "Fantasy Sim"]],
-    ["/sim-lobby/K7QX2M", ["Fantasy Sim"]],
-    ["/gm-game", ["Fantasy Sim home", "Fantasy Sim"]],
-  ])("keeps Fantasy Sim lit on %s and nothing outside it", (path, lit) => {
+    ["/friends", ["Fantasy Sim home"]],
+    ["/friends/add/abc", ["Fantasy Sim home"]],
+    ["/sim-leagues/abc", ["League home"]],
+    ["/sim-leagues/abc/chat", ["Chat"]],
+    ["/sim-lobby/K7QX2M", ["Leagues"]],
+    ["/sim-gauntlet", ["The Gauntlet"]],
+    ["/gm-game", ["Fantasy Sim home"]],
+  ])("lights exactly one row on %s", (path, lit) => {
     at.path = path;
     render(<DesktopSidebar />);
     expect(screen.getAllByRole("link", { current: "page" }).map((el) => el.textContent)).toEqual(lit);

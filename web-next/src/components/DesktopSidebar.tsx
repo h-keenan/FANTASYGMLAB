@@ -22,7 +22,7 @@ import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabForSegment } from "@/lib/pageFamilies";
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import { useFriendsCount } from "@/components/friends/useFriends";
-import { placeMenuGroup } from "@/lib/headerPlace";
+import { placeBarActive, placeMenuGroup } from "@/lib/headerPlace";
 import { menuItemHref } from "@/lib/placeRoutes";
 import { usePlace } from "@/lib/usePlace";
 
@@ -65,6 +65,9 @@ export function DesktopSidebar() {
   }, [sample]);
 
   // In a Sim place the Sim group above already has the way home, so "Fantasy Sim" is not listed (and lit) a second time below.
+  const litSim = simGroup
+    ? (simGroup.items.find((i) => menuItemHref(place, i.key).split(/[?#]/)[0] === pathname) ?? simGroup.items.find((i) => i.key === placeBarActive(place)) ?? simGroup.items.find((i) => i.key === "home"))?.key
+    : undefined;
   const general = simGroup ? generalDestinations.filter((d) => d.key !== "gm-game") : generalDestinations;
 
   // From 1024 the page-family tab strips (Trades / Team / League) step aside because this nav owns section navigation. A family
@@ -140,6 +143,7 @@ export function DesktopSidebar() {
         <SidebarSection
           label={simGroup.label}
           pathname={pathname}
+          activeKey={`place-${litSim}`}
           destinations={simGroup.items.map((item) => ({ key: `place-${item.key}`, label: item.label, path: menuItemHref(place, item.key), glyph: SIM_MENU_GLYPH[item.key] ?? "fantasySim", color: "var(--color-accent)", subtitle: "" }) as NavDestination)}
         />
       ) : !session ? (
@@ -174,6 +178,7 @@ function SidebarSection({
   pathname,
   showPro = false,
   extras = {},
+  activeKey,
 }: {
   label: string;
   destinations: NavDestination[];
@@ -181,6 +186,8 @@ function SidebarSection({
   showPro?: boolean;
   /** Family tabs with no destination of their own, by the destination key they hang under. */
   extras?: Record<string, { label: string; path: string; segment: string }[]>;
+  /** The one lit row, for a group that knows its own section (a lobby lights Leagues); otherwise the row whose address is open. */
+  activeKey?: string;
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -196,7 +203,7 @@ function SidebarSection({
           // carries it, so an exact-string match would always miss.
           const destinationPath = destination.path.split(/[?#]/)[0];
           // Fantasy Sim's own pages (leagues, lobbies, friends) live at other addresses: its row stays lit on all of them.
-          const active = pathname === destinationPath || (destinationPath === "/gm-game" && !destination.key?.startsWith("place-") && shellActiveTab(pathname, false) === "sim");
+          const active = activeKey ? destination.key === activeKey : pathname === destinationPath || (destinationPath === "/gm-game" && shellActiveTab(pathname, false) === "sim");
           const sub = (destination.key ? extras[destination.key] : undefined) ?? [];
           return (
             <div key={destination.path} className="flex flex-col">
