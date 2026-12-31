@@ -1,33 +1,34 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import AccentCard from './AccentCard';
 import AppText from './AppText';
 import Button from './Button';
 import CompactModule from './CompactModule';
 import ConfirmInPlace from './ConfirmInPlace';
 import EmptyState from './EmptyState';
-import GlassCard from './GlassCard';
-import { LetterGrade } from './LetterGrade';
+import { GlyphWell } from './friends/FriendGlyph';
+import SectionHeading from './SectionHeading';
 import { Sheet } from './Sheet';
 import SegmentedTabBar from './SegmentedTabBar';
 import { SimTeamLogo } from './SimTeamIdentity';
-import { SimProgressBar, simToneColor } from './SimGameParts';
+import Tag from './Tag';
 import ToneBadge from './ToneBadge';
+import { ListRow, Surface } from './kit';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useThemeMode } from '../context/ThemeModeContext';
+import type { FriendGlyphName } from '../lib/friendGlyphs';
+import { GAUNTLET_PATH } from '../lib/simGauntlet';
 import { simCanManageGames, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
-import { simHubRow } from '../lib/simHub';
-import { simHubEmptyHint, simHubGameName, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from '../lib/simHubPresets';
-import type { SimGradeInput } from '../lib/simGrade';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { HOME_LIST_TITLE, HOME_PLAY_TITLE, HOME_SEE_ALL, HOME_SEE_LESS, HOME_TURN_TITLE, simHomeModel, type HomeIcon, type HomeSources, type HomeTag, type HomeTarget, type HomeTile, type HomeTileKey } from '../lib/simHomePage';
+import { simHubEmptyHint, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from '../lib/simHubPresets';
+import { disabledOpacity, spacing, type ThemeColors, FS } from '../theme';
 
 /**
- * The Fantasy Sim hub (docs/audits/ui-pass-3/sim-hub-options.html, V1), native twin of web-next/src/components/SimHub.tsx.
- * A "New game" button in the header opens a presets sheet (Quick preselected; Customize everything opens the full setup
- * seeded with the preset). Saved games are the page: one tappable row each (crest, name, shape, letter grade once
- * finished, progress, phase), no chevrons. First-timers get the explainer open and a nudge; returning players get it
- * collapsed to one line. Presets and copy: lib/simHubPresets.ts (byte-identical twin).
+ * The Fantasy Sim home (the approved picture "Sim home"), native twin of web-next/src/components/SimHub.tsx: three parts. "Your turn" appears
+ * only when something waits for you; "Play" is the tiles (Daily Season, Ranked, With friends, Solo game, and the Gauntlet while its season is
+ * open, each only when the server has it on); "Your leagues and games" is one list with a tag (Friends, Ranked, Solo) and See all past a
+ * handful. With every switch off the page is the Solo tile and the saved games, so nothing anybody can reach today is lost. What is on, and
+ * what waits, comes from lib/simHomePage.ts (byte-identical twin). The people icon sits in the header (GmGameScreen).
  */
 export default function SimHub({
   games,
@@ -37,12 +38,11 @@ export default function SimHub({
   managing,
   deletingId,
   creating,
+  home,
+  renderDaily,
+  onNavigate,
   onManage,
   onGoPro,
-  onPlayWithFriends,
-  onRankedLeagues,
-  dailySlot = null,
-  gauntletSlot = null,
   onOpen,
   onDelete,
   onStart,
@@ -56,16 +56,14 @@ export default function SimHub({
   managing: boolean;
   deletingId: string | null;
   creating: boolean;
+  /** What the server has switched on and what it said about your leagues, as far as it has answered. */
+  home: HomeSources;
+  /** The Daily Season card (it starts, continues or shows the board), drawn in a sheet when its tile is tapped. */
+  renderDaily?: (close: () => void) => ReactNode;
+  /** Web-style paths ("/sim-leagues/ID", "/sim-lobby/CODE", "/sim-gauntlet"); the screen maps them to its own routes. */
+  onNavigate: (path: string) => void;
   onManage: () => void;
   onGoPro: () => void;
-  /** Opens the friend lobbies (public list, join with a code, create). Left out when the server has them switched off. */
-  onPlayWithFriends?: () => void;
-  /** Opens the ranked leagues. Left out unless the server answers its options call cleanly (off or tables missing shows nothing). */
-  onRankedLeagues?: () => void;
-  /** The Daily Season card, drawn first on the page (it draws nothing when the feature is off). */
-  dailySlot?: React.ReactNode;
-  /** The Gauntlet card, under the Daily Season (it draws nothing when the feature is off). */
-  gauntletSlot?: React.ReactNode;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
@@ -74,30 +72,122 @@ export default function SimHub({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const first = simHubMode(games.length) === 'first';
+  const [dailyOpen, setDailyOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const mode = simHubMode(games.length);
+  const presetNames = useMemo(() => simHubPresets(options), [options]);
+  const first = mode === 'first';
+  const model = useMemo(() => simHomeModel(games, home, expanded), [games, home, expanded]);
+
+  const go = (target: HomeTarget) => {
+    if (target.type === 'game') onOpen(target.id);
+    else if (target.type === 'league') onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}`);
+    else if (target.type === 'trades') onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}/trades`);
+    else onNavigate(`/sim-lobby/${encodeURIComponent(target.code)}`);
+  };
+  const press = (key: HomeTileKey) => {
+    if (key === 'daily') setDailyOpen(true);
+    else if (key === 'ranked') onNavigate('/sim-leagues');
+    else if (key === 'friends') onNavigate('/sim-lobby');
+    else if (key === 'gauntlet') onNavigate(GAUNTLET_PATH);
+    else setSheetOpen(true);
+  };
+
+  const turn = model.turn.length ? (
+    <View style={styles.section} accessibilityLabel={HOME_TURN_TITLE} testID="sim-turn">
+      <SectionHeading title={HOME_TURN_TITLE} />
+      <Surface variant="primary" padding="none">
+        {model.turn.map((item) => (
+          <View key={item.key} style={styles.turnRow}>
+            <SimTeamLogo name={item.title} size="row" />
+            <View style={styles.grow}>
+              <AppText style={styles.rowName} numberOfLines={1}>{item.title}</AppText>
+              <AppText style={styles.muted}>{item.line}</AppText>
+            </View>
+            <Button label={item.button} size="sm" accessibilityLabel={`${item.button}: ${item.title}`} onPress={() => go(item.target)} />
+          </View>
+        ))}
+      </Surface>
+    </View>
+  ) : null;
+
+  const tiles = (
+    <View style={styles.section} accessibilityLabel={HOME_PLAY_TITLE} testID="sim-play">
+      <SectionHeading title={HOME_PLAY_TITLE} />
+      <View style={styles.grid}>
+        {model.tiles.map((t, i) => (
+          <PlayTile key={t.key} tile={t} wide={model.tiles.length === 1 || (i === model.tiles.length - 1 && model.tiles.length % 2 === 1)} disabled={t.key === 'solo' && (Boolean(block) || creating)} busy={t.key === 'solo' && creating} onPress={() => press(t.key)} />
+        ))}
+      </View>
+    </View>
+  );
+
+  const blockNode = block ? (
+    <View style={styles.tight}>
+      <AppText style={styles.body} testID="new-game-block">{block}</AppText>
+      <View style={styles.wrapRow}>
+        {isPremium === false ? <Button label="Go Pro" variant="primary" size="sm" onPress={onGoPro} /> : null}
+        {simCanManageGames(isPremium) ? <Button label="Manage games / delete one" variant="secondary" size="sm" onPress={onManage} /> : null}
+      </View>
+    </View>
+  ) : null;
+
+  const list = (
+    <View style={styles.section} accessibilityLabel={HOME_LIST_TITLE} testID="sim-list">
+      <SectionHeading
+        title={HOME_LIST_TITLE}
+        right={model.hasMore ? <Button label={expanded ? HOME_SEE_LESS : HOME_SEE_ALL} variant="ghost" size="sm" expanded={expanded} onPress={() => setExpanded((v) => !v)} /> : undefined}
+      />
+      {model.rows.length === 0 ? (
+        <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(presetNames)} />
+      ) : (
+        <>
+          {managing ? <AppText style={styles.muted}>Tap the trash can on a game to delete it.</AppText> : null}
+          <Surface padding="none">
+            {model.shown.map((row, i) => {
+              const content = (
+                <ListRow
+                  avatar={<SimTeamLogo name={row.crest} size="card" />}
+                  title={row.title}
+                  subtitle={row.line}
+                  trailing={<Tag label={homeTagLabel(row.tag)} tone="neutral" />}
+                  chevron={false}
+                  divider={i > 0}
+                  onPress={() => go(row.target)}
+                  accessibilityLabel={row.game ? `Open game: ${simGameLiteLine(row.game)}` : `Open ${row.title}`}
+                  testID="sim-home-row"
+                />
+              );
+              const game = row.game;
+              return game ? (
+                <ConfirmInPlace
+                  key={row.key}
+                  variant="icon"
+                  label={`Delete game: ${simGameLiteLine(game)}`}
+                  prompt={simGameDeletePrompt(isPremium, options?.free_season_used)}
+                  confirmLabel="Delete"
+                  keepLabel="Keep"
+                  errorText="Could not delete it. Try again."
+                  disabled={deletingId !== null}
+                  onConfirm={() => onDelete(game.id)}
+                  rowContent={content}
+                />
+              ) : (
+                <React.Fragment key={row.key}>{content}</React.Fragment>
+              );
+            })}
+          </Surface>
+        </>
+      )}
+    </View>
+  );
+
   return (
     <>
-      {dailySlot}
-      {gauntletSlot}
-      {/* The page title is in the navigation bar, so it is not repeated here. One main button; friends is the quieter second one. */}
-      <GlassCard primary style={styles.stack}>
-        <View style={styles.tight}>
-          <AppText style={styles.pageTitle} accessibilityRole="header">Be the GM</AppText>
-          <AppText style={styles.body}>Draft a team and play a full season.</AppText>
-        </View>
-        <Button label={creating ? 'Starting...' : 'New game'} loading={creating} disabled={Boolean(block) || creating} onPress={() => setSheetOpen(true)} />
-        {onRankedLeagues ? <Button label="Ranked leagues" variant="ghost" onPress={onRankedLeagues} /> : null}
-        {onPlayWithFriends ? <Button label="Play with friends" variant="ghost" onPress={onPlayWithFriends} /> : null}
-      </GlassCard>
-      {block ? (
-        <View style={styles.tight}>
-          <AppText style={styles.body} testID="new-game-block">{block}</AppText>
-          <View style={styles.wrapRow}>
-            {isPremium === false ? <Button label="Go Pro" variant="primary" size="sm" onPress={onGoPro} /> : null}
-            {simCanManageGames(isPremium) ? <Button label="Manage games / delete one" variant="secondary" size="sm" onPress={onManage} /> : null}
-          </View>
-        </View>
-      ) : null}
+      {turn}
+      {tiles}
+      {blockNode}
+      {list}
       <CompactModule
         id="sim.hub.about"
         title="What is this"
@@ -110,31 +200,11 @@ export default function SimHub({
           Draft a full league against AI managers, set your lineup, work waivers and trades week by week, and take on the playoffs. At the end you get a grade. Nothing here touches your real leagues.
         </AppText>
       </CompactModule>
-      <View style={styles.stack}>
-        <AppText style={styles.kicker}>{`Your games${games.length ? ` · ${games.length}` : ''}`}</AppText>
-        {games.length === 0 ? (
-          <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(simHubPresets(options))} />
-        ) : (
-          <>
-            {managing ? <AppText style={styles.muted}>Tap the trash can on a game to delete it.</AppText> : null}
-            {games.map((g) => (
-              <ConfirmInPlace
-                key={g.id}
-                variant="icon"
-                label={`Delete game: ${simGameLiteLine(g)}`}
-                prompt={simGameDeletePrompt(isPremium, options?.free_season_used)}
-                confirmLabel="Delete"
-                keepLabel="Keep"
-                errorText="Could not delete it. Try again."
-                disabled={deletingId !== null}
-                onConfirm={() => onDelete(g.id)}
-                rowContent={<SavedGameRow game={g} onPress={() => onOpen(g.id)} />}
-              />
-            ))}
-            <AppText style={[styles.muted, styles.center]}>Tap a game to continue</AppText>
-          </>
-        )}
-      </View>
+      {renderDaily ? (
+        <Sheet open={dailyOpen} onClose={() => setDailyOpen(false)} title="Daily Season" size="sm" testID="sim-daily-sheet">
+          {renderDaily(() => setDailyOpen(false))}
+        </Sheet>
+      ) : null}
       <NewGameSheet
         open={sheetOpen}
         options={options}
@@ -153,33 +223,28 @@ export default function SimHub({
   );
 }
 
-function SavedGameRow({ game, onPress }: { game: SimGameLite; onPress: () => void }) {
+function homeTagLabel(tag: HomeTag): string {
+  return tag === 'FRIENDS' ? 'Friends' : tag === 'RANKED' ? 'Ranked' : 'Solo';
+}
+
+const HOME_GLYPH: Record<HomeIcon, FriendGlyphName> = { calendar: 'calendar', trophy: 'trophy', people: 'people', flash: 'bolt', ribbon: 'flag' };
+
+/** One tile of Play: a glyph in a round well, the name and one line. The whole tile is the target. */
+function PlayTile({ tile, wide, disabled, busy, onPress }: { tile: HomeTile; wide: boolean; disabled: boolean; busy: boolean; onPress: () => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const row = simHubRow(game);
-  const tone = row.chip.tone;
-  const done = game.status === 'complete';
-  const grade: SimGradeInput | null = done && game.grade_letter ? { grade: game.grade_letter as SimGradeInput['grade'] } : null;
-  const name = simHubGameName(game);
   return (
-    <AccentCard accent={done ? simToneColor(tone, colors) : colors.accent} compact onPress={onPress}>
-      <View style={styles.rowHead}>
-        <SimTeamLogo name={`${name} ${game.seed}`} size="card" />
-        <View style={styles.grow}>
-          <AppText style={styles.rowName}>{name}</AppText>
-          <AppText style={styles.muted}>{row.meta.split(' · ').slice(1).join(' · ')}</AppText>
+    <View style={[styles.tileCell, wide && styles.tileWide, disabled && styles.disabled]}>
+      <Surface onPress={disabled ? undefined : onPress} accessibilityLabel={`${tile.title}. ${tile.line}`} style={styles.tile} testID={`sim-tile-${tile.key}`}>
+        <View style={styles.tight}>
+          <GlyphWell name={HOME_GLYPH[tile.icon]} size={40} tone="accent" />
+          <View>
+            <AppText style={styles.tileTitle}>{tile.title}</AppText>
+            <AppText style={styles.muted}>{busy ? 'Starting...' : tile.line}</AppText>
+          </View>
         </View>
-        {grade ? <LetterGrade grade={grade} size="md" /> : null}
-      </View>
-      {row.progress ? <SimProgressBar done={row.progress.done} total={row.progress.total} tone={tone} label={`${row.progress.done} of ${row.progress.total} weeks played`} /> : null}
-      <View style={styles.rowBetween}>
-        <ToneBadge label={done ? 'Finished' : row.title} color={simToneColor(done ? 'muted' : 'accent', colors)} size="xs" />
-        <AppText style={styles.muted}>
-          {row.played}
-          {row.open ? <AppText style={[styles.muted, { color: colors.accent, fontWeight: '700' }]}>{row.played ? ' · ' : ''}Continue</AppText> : null}
-        </AppText>
-      </View>
-    </AccentCard>
+      </Surface>
+    </View>
   );
 }
 
@@ -225,17 +290,20 @@ function NewGameSheet({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    section: { gap: spacing.sm },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+    tileCell: { flexGrow: 1, flexBasis: '45%' },
+    tileWide: { flexBasis: '100%' },
+    tile: { minHeight: 112 },
+    tileTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+    turnRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
+    disabled: { opacity: disabledOpacity },
     stack: { gap: spacing.md },
     tight: { gap: spacing.xs },
     wrapRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     body: { fontSize: FS.body, lineHeight: 21, color: colors.textSecondary },
     muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
-    center: { textAlign: 'center' },
     grow: { flex: 1, minWidth: 0 },
-    rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     rowName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
-    rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   });
 }

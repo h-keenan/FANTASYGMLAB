@@ -86,6 +86,8 @@ const FriendLeagueCreateScreen = lazyScreen(() => require('../screens/FriendLeag
 const FriendLeagueInviteScreen = lazyScreen(() => require('../screens/FriendLeagueInviteScreen'));
 const FriendLeagueHomeScreen = lazyScreen(() => require('../screens/FriendLeagueHomeScreen'));
 const FriendInviteScreen = lazyScreen(() => require('../screens/FriendInviteScreen'));
+const FriendsScreen = lazyScreen(() => require('../screens/FriendsScreen'));
+const FriendAddScreen = lazyScreen(() => require('../screens/FriendAddScreen'));
 const LessonScreen = lazyScreen(() => require('../screens/LessonScreen'));
 const FounderAnalyticsScreen = lazyScreen(() => require('../screens/FounderAnalyticsScreen'));
 const GuessThePlayerLeaderboardScreen = lazyScreen(() => require('../screens/GuessThePlayerLeaderboardScreen'));
@@ -226,6 +228,8 @@ export const SCREEN_COMPONENTS: Record<RootRouteName, React.ComponentType<any>> 
   FriendLeagueInvite: withScreenBackground(FriendLeagueInviteScreen),
   FriendLeagueHome: withScreenBackground(FriendLeagueHomeScreen),
   FriendInvite: withScreenBackground(FriendInviteScreen),
+  Friends: withScreenBackground(FriendsScreen),
+  FriendAdd: withScreenBackground(FriendAddScreen),
   Lesson: withScreenBackground(LessonScreen),
   FounderAnalytics: withScreenBackground(FounderAnalyticsScreen),
   LiveDraft: withScreenBackground(LiveDraftRedirect),

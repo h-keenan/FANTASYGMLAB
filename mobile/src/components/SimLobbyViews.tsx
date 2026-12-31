@@ -15,6 +15,8 @@ import Input from './Input';
 import LeagueCrest from './LeagueCrest';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import SectionHeading from './SectionHeading';
+import { InviteFriendsSheet } from './friends/InviteFriendsSheet';
+import { useFriendsCount } from './friends/useFriends';
 import { FriendOpenSeats } from './SimFriendSeats';
 import { FriendDraftList } from './SimFriendDraftList';
 import { FriendDrafting } from './SimFriendLeagueParts';
@@ -62,6 +64,7 @@ import {
   type SimLobbyVisibility,
 } from '../lib/simLobby';
 import { simErrorText } from '../lib/simErrorText';
+import { INVITE_BUTTON } from '../lib/simFriends';
 import { useLatestGate } from '../lib/useLatestGate';
 import {
   FRIEND_CREATE_NOTE,
@@ -336,6 +339,9 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   const [upsell, setUpsell] = useState<{ title: string; body: string } | null>(null);
   const [editing, setEditing] = useState<'closed' | 'loading' | FriendOptions>('closed');
   const [editError, setEditError] = useState<string | null>(null);
+  // "Invite friends" shows only while the friends list is on; with it off the lobby keeps its share link and nothing else changes.
+  const friendsOn = useFriendsCount().status === 'on';
+  const [inviteOpen, setInviteOpen] = useState(false);
   const focused = useIsFocused();
   const busyRef = useRef(false);
   busyRef.current = busy;
@@ -509,8 +515,10 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
     <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => void requireUsername(() => act(() => api.joinSimLobby(lobby.code, '', seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby)), 'Save and join')} />
   ) : null;
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
+  const inviteFriends = friendsOn && friendLobby && lobby.is_member && !lobby.started;
   return (
     <LobbyScroll>
+      {inviteFriends ? <InviteFriendsSheet code={lobby.code} open={inviteOpen} onClose={() => setInviteOpen(false)} onShareLink={() => closeOverlaysThen(() => void share())} onFindFriends={() => closeOverlaysThen(() => navigation.navigate('Friends'))} /> : null}
       <View style={styles.titleRow}>
         <AppText style={[styles.pageTitle, styles.flex]} accessibilityRole="header">{lobby.name}</AppText>
         <View style={styles.chips}>
@@ -527,7 +535,11 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
             <AppText style={styles.eyebrow}>Invite code</AppText>
             <AppText style={styles.code} selectable testID="lobby-code">{lobby.code}</AppText>
             <AppText style={styles.body} selectable>{lobbyJoinLink(lobby.code)}</AppText>
-            <Button label="Share link" variant={startInSeats && mainIsStart ? 'secondary' : 'primary'} onPress={() => void share()} />
+            {inviteFriends ? (
+              <Button label={INVITE_BUTTON} variant={startInSeats && mainIsStart ? 'secondary' : 'primary'} onPress={() => setInviteOpen(true)} />
+            ) : (
+              <Button label="Share link" variant={startInSeats && mainIsStart ? 'secondary' : 'primary'} onPress={() => void share()} />
+            )}
           </View>
         </Surface>
       )}
