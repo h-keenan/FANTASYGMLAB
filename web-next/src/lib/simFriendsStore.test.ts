@@ -15,6 +15,7 @@ function calls(over: Partial<FriendsCalls> = {}): FriendsCalls & { log: string[]
     send: async (u, id) => (log.push(`send:${u}:${id}`), { ...ok, state: "requested" }),
     accept: async (u) => (log.push(`accept:${u}`), { ...ok, state: "friends" }),
     decline: async (u) => (log.push(`decline:${u}`), ok),
+    declineInvite: async (code) => (log.push(`decline-invite:${code}`), ok),
     cancel: async (u) => (log.push(`cancel:${u}`), ok),
     remove: async (u) => (log.push(`remove:${u}`), ok),
     block: async (u) => (log.push(`block:${u}`), ok),
@@ -118,6 +119,23 @@ it("decline, cancel, remove and block each leave the right lists", async () => {
   await s.block(person("mooseline"));
   assert.equal(s.getSnapshot().data?.league_invites.length, 0);
   assert.deepEqual(c.log, ["decline:copperkid", "cancel:brookline", "remove:foxden", "block:mooseline"]);
+});
+
+it("declining a league invite drops it and one from the badge, tells nobody, and rolls back on failure", async () => {
+  const c = calls();
+  const s = createFriendsStore(c);
+  await s.load();
+  const invite = s.getSnapshot().data!.league_invites[0]!;
+  const badge = s.getSnapshot().data!.badge;
+  assert.equal(await s.declineInvite(invite), true);
+  assert.equal(s.getSnapshot().data?.league_invites.length, 0);
+  assert.equal(s.getSnapshot().data?.badge, badge - 1);
+  assert.deepEqual(c.log, ["decline-invite:THU123"]);
+
+  const bad = createFriendsStore(calls({ declineInvite: async () => { throw new Error("offline"); } }));
+  await bad.load();
+  assert.equal(await bad.declineInvite(bad.getSnapshot().data!.league_invites[0]!), false);
+  assert.equal(bad.getSnapshot().data?.league_invites.length, 1);
 });
 
 it("a double tap sends once", async () => {

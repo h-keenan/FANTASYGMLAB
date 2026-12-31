@@ -16,6 +16,7 @@ export function useFriendsStore() {
       send: (u, id) => api.sendFriendRequest(u, id),
       accept: (u) => api.acceptFriendRequest(u),
       decline: (u) => api.declineFriendRequest(u),
+      declineInvite: (code) => api.declineFriendInvite(code),
       cancel: (u) => api.cancelFriendRequest(u),
       remove: (u) => api.removeFriend(u),
       block: (u) => api.blockFriend(u),
