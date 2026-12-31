@@ -18,6 +18,7 @@ import { DeskColumns } from "@/components/ui/DeskColumns";
 import { ListRow } from "@/components/ui/ListRow";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
+import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import {
   GAUNTLET_ENTER,
@@ -169,11 +170,12 @@ function Header({ g }: { g: Gauntlet }) {
 // ---------------------------------------------------------------------------------------------------------- doing things
 
 function EnterForm({ g, reload }: { g: Gauntlet; reload: () => void }) {
+  const requireUsername = useRequireUsername();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const flying = useRef(false);
-  const run = async () => {
+  const runNow = async () => {
     if (flying.current) return; // a second tap while one is out does nothing
     flying.current = true;
     setBusy(true);
@@ -187,6 +189,7 @@ function EnterForm({ g, reload }: { g: Gauntlet; reload: () => void }) {
       if (out.reload) reload();
     }
   };
+  const run = () => requireUsername(() => runNow(), "Save and join");
   return (
     <Surface>
       <div className="flex flex-col gap-3" data-testid="gauntlet-enter">

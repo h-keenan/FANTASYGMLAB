@@ -46,6 +46,7 @@ import { pageOptions, stackScreenOptions } from './screenOptions';
 import { SCREEN_COMPONENTS, TOP_SCREEN_LOADERS } from './screens';
 import { ROOT_ONLY_PAGES, TAB_STACK_PAGES, TABS_ROUTE, type RootRouteName } from './routeTable';
 import { clearParkedTabs, rootTabsRouter, tabsRouteParams } from './tabsRouter';
+import { UsernameGateProvider } from '../context/UsernameGateContext';
 
 
 
@@ -469,6 +470,7 @@ export default function RootNavigator() {
 
   return (
     <PlayerQuickViewProvider>
+    <UsernameGateProvider>
     <View style={{ flex: 1, backgroundColor: colors.background }}>
     {/* Signed-in screens draw their own background (navigation/screens.tsx); the sign-in stack is transparent over this one. */}
     {session ? null : <AppBackground />}
@@ -538,6 +540,7 @@ export default function RootNavigator() {
       )}
     </NavigationContainer>
     </View>
+    </UsernameGateProvider>
     </PlayerQuickViewProvider>
   );
 }

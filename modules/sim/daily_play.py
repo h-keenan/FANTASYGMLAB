@@ -20,6 +20,7 @@ from modules.sim import game_draft as draft
 from modules.sim import game_funnel_events as funnel
 from modules.sim import league_core
 from modules.sim import league_results as rank_results
+from modules.sim import usernames
 from modules.sim.name_flags import load_flags
 from modules.sim.daily_store import NOT_READY, DailyStore
 from modules.sim.game_engine import start_from_league
@@ -327,11 +328,13 @@ def _decorator(ctx: DailyCtx, viewer: str) -> core.Decorate:
             profiles = league.profiles_of([str(r["user_id"]) for r in rows])
         except SimStoreError:
             profiles = {}  # rank tables not set up: the board still reads, it just cannot be reported from yet
+        found = usernames.lookup(league, viewer, [str(r["user_id"]) for r in rows]) if usernames.enabled() else {}  # ONE read for the page
         out = {}
         for r in rows:
             uid = str(r["user_id"])
             name, hidden = flags.shown(viewer, uid, str(r.get("team_name") or "Your Team"))
-            out[uid] = {"name": name, "name_hidden": hidden, "public_id": (profiles.get(uid) or {}).get("public_id")}
+            out[uid] = {"name": name, "name_hidden": hidden, "public_id": (profiles.get(uid) or {}).get("public_id"),
+                        **({"username": found[uid]} if uid in found else {})}
         return out
 
     return decorate

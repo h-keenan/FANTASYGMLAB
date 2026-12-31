@@ -10,6 +10,7 @@ import { Input } from "@/components/Input";
 import { SkeletonCard } from "@/components/Skeleton";
 import { SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
+import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { readFavoriteTeam } from "@/lib/favoriteTeam";
 import {
@@ -38,6 +39,7 @@ import { useFriendOptions } from "./useFriendOptions";
 /** Step 4 of the approved flow: name the league, pick how many friends, pick the rules, create it. Mobile twin: mobile/src/components/friends/FriendLeagueCreate.tsx. */
 export function FriendLeagueCreate() {
   const router = useRouter();
+  const requireUsername = useRequireUsername();
   const state = useFriendOptions();
   const [name, setName] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -175,7 +177,7 @@ export function FriendLeagueCreate() {
         </div>
       </Surface>
       {error ? <ErrorState compact message={error} /> : null}
-      <Button fullWidth loading={busy} disabled={Boolean(block) || blockedAge || Boolean(upsell)} disabledReason={blockedAge ? friendReasonMessage("age_blocked") : (block ?? undefined)} onClick={press}>
+      <Button fullWidth loading={busy} disabled={Boolean(block) || blockedAge || Boolean(upsell)} disabledReason={blockedAge ? friendReasonMessage("age_blocked") : (block ?? undefined)} onClick={() => void requireUsername(() => press(), "Save and create")}>
         {CREATE_CTA}
       </Button>
     </main>

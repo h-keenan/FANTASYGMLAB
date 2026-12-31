@@ -325,7 +325,7 @@ def board_row(placed: Mapping[str, Any], viewer: str, info: Mapping[str, Any]) -
     return {"place": placed["place"], "public_id": info["public_id"], "name": info["name"], "name_hidden": bool(info["name_hidden"]),
             "finish": r["finish"], "finish_label": FINISHES[r["finish"]]["label"],
             "wins": int(r["wins"]), "losses": int(r["losses"]), "ties": int(r.get("ties") or 0), "points": round(r["points"], 1),
-            "is_you": str(r["user_id"]) == viewer}
+            "is_you": str(r["user_id"]) == viewer, **({"username": info["username"]} if info.get("username") else {})}
 
 
 def build_board(rows: Sequence[Mapping[str, Any]], viewer: str, page: int, decorate: Decorate = _plain_info) -> dict[str, Any]:

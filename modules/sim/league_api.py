@@ -23,6 +23,7 @@ from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
+from modules.sim import usernames
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
 from modules.sim.store import SimStoreError
 
@@ -155,7 +156,9 @@ def add_league_routes(
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
             extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
-            return core.reply(league=views.summary(row, members, uid), lobby=views.lobby(row, members, uid), **extras)
+            lobby = views.lobby(row, members, uid)
+            usernames.attach_league(s, uid, members, lobby, teams=int(row["teams"]), friend=extras.get("friend"))  # only with USERNAMES_ENABLED
+            return core.reply(league=views.summary(row, members, uid), lobby=lobby, **extras)
         snap = core.get_snapshot(s, league_id)
         state = s.load_state(league_id, snap)
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
@@ -171,6 +174,7 @@ def add_league_routes(
         except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
             out["result"] = None
         league_reactions.attach(out, s, league_id, members, uid, snap, state)  # only with SIM_REACTIONS_ENABLED; otherwise the answer is untouched
+        usernames.attach_league(s, uid, members, out, friend=extras.get("friend"))  # only with USERNAMES_ENABLED; otherwise the answer is untouched
         if league_chat.enabled():  # only with SIM_CHAT_ENABLED; no reads
             out["chat"] = league_chat.availability(row)
         return core.reply(**out, **extras)
@@ -345,6 +349,37 @@ def add_league_routes(
     @router.get("/gauntlet/results")
     def gauntlet_results(user: dict[str, Any] = Depends(require_user)):
         return gauntlet_call(lambda s: gauntlet_views.results(s, uid_of(user), now()))
+
+    # Usernames (modules/sim/usernames.py): 404 unless USERNAMES_ENABLED; a missing table answers "unavailable" and nothing else changes.
+    def username_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not usernames.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            return call(store())
+        except SimStoreError:
+            return usernames.say("unavailable")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @router.get("/usernames/me")
+    def username_me(user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.view_me(s, uid_of(user), now()))
+
+    @router.get("/usernames/check")
+    def username_check(name: str = "", user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.check(s, uid_of(user), name, now()))
+
+    @router.get("/usernames/suggestions")
+    def username_suggestions(user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.suggestions(s, uid_of(user), now()))
+
+    @router.post("/usernames/me")
+    def username_set(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.set_username(s, uid_of(user), body.get("username"), now()))
+
+    @router.post("/usernames/report")
+    def username_report(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.report(s, uid_of(user), usernames.find_person(s, uid_of(user), body), str(body.get("reason") or ""), now()))
 
     @router.post("/leagues/{league_id}/commands")
     @guarded

@@ -11,6 +11,7 @@ import Tag from './Tag';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
+import { USERNAME_COPY } from '../lib/simUsername';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { LEAGUES_NOT_OPEN, REPORT_REASON_LABELS, REPORT_REASON_ORDER, twistOf, type LeagueTwist } from '../lib/simLeagues';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -89,6 +90,20 @@ export function ReportReasonChips({ reason, onPick }: { reason: string; onPick: 
     <>
       {REPORT_REASON_ORDER.map((key) => <Chip key={key} label={REPORT_REASON_LABELS[key]} selected={reason === key} onPress={() => onPick(key)} />)}
     </>
+  );
+}
+
+/** Team name or username: which of the two this report is about (only when the person has a username). Web twin: ReportWhat in SimLeagueParts.tsx. */
+export function ReportWhat({ what, onPick }: { what: 'team' | 'username'; onPick: (next: 'team' | 'username') => void }) {
+  const styles = useLeagueStyles();
+  return (
+    <View style={styles.stack} accessibilityRole="radiogroup" accessibilityLabel={USERNAME_COPY.reportWhat}>
+      <AppText style={styles.body}>{USERNAME_COPY.reportWhat}</AppText>
+      <View style={styles.wrap}>
+        <Chip label={USERNAME_COPY.reportTeam} selected={what === 'team'} onPress={() => onPick('team')} />
+        <Chip label={USERNAME_COPY.reportUsername} selected={what === 'username'} onPress={() => onPick('username')} />
+      </View>
+    </View>
   );
 }
 
