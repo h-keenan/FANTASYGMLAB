@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AppText from '../AppText';
 import Button from '../Button';
 import ConfirmInPlace from '../ConfirmInPlace';
+import ErrorState from '../ErrorState';
 import { Icon } from '../Icon';
 import PressableScale from '../PressableScale';
 import { Sheet } from '../Sheet';
@@ -25,6 +26,7 @@ import {
   PERSON_LOAD_ERROR,
   PERSON_MORE,
   PERSON_MORE_TITLE,
+  PERSON_LEAGUES_ERROR,
   PERSON_NO_LEAGUES,
   PERSON_REMOVE_PROMPT,
   PERSON_REPORT,
@@ -61,6 +63,7 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [lobbies, setLobbies] = useState<SimLobby[] | null>(null);
+  const [lobbiesFailed, setLobbiesFailed] = useState(false);
   const [invited, setInvited] = useState<string[]>([]);
   const ids = useMemo(() => createCommandIds(), []);
   const [attempt, setAttempt] = useState(0);
@@ -134,13 +137,20 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
       else setView('trade');
     } else if (a.key === 'invite') {
       setView('invite');
-      if (lobbies === null) {
-        void api
-          .listMySimLobbies()
-          .then((res) => setLobbies((res.lobbies ?? []).filter((l) => l.is_member && !l.started)))
-          .catch(() => setLobbies([]));
-      }
+      if (lobbies === null) loadLobbies();
     }
+  };
+
+  // Empty means the answer came back with no open league; a read that did not go through is its own state, with Try again.
+  const loadLobbies = () => {
+    setLobbiesFailed(false);
+    void api
+      .listMySimLobbies()
+      .then((res) => {
+        if (res.ok === false || !res.lobbies) setLobbiesFailed(true);
+        else setLobbies(res.lobbies.filter((l) => l.is_member && !l.started));
+      })
+      .catch(() => setLobbiesFailed(true));
   };
 
   const unblock = () =>
@@ -163,7 +173,8 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
     if (view === 'invite') {
       return (
         <View style={styles.stack}>
-          {lobbies === null ? <AppText style={styles.muted} accessibilityRole="progressbar">Loading</AppText> : null}
+          {lobbiesFailed ? <ErrorState compact message={PERSON_LEAGUES_ERROR} onRetry={loadLobbies} /> : null}
+          {lobbies === null && !lobbiesFailed ? <AppText style={styles.muted} accessibilityRole="progressbar">Loading</AppText> : null}
           {lobbies && lobbies.length === 0 ? <AppText style={styles.muted}>{PERSON_NO_LEAGUES}</AppText> : null}
           {lobbies && lobbies.length ? (
             <Surface padding="none">

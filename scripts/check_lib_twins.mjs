@@ -93,6 +93,7 @@ export const IDENTICAL = [
   "headerPlace.ts",
   "placeSwitcher.ts",
   "simSignals.ts",
+  "friendsCountStore.ts",
   "leagueCrest.ts",
   "simHomeView.ts",
   "simAnalytics.ts",
