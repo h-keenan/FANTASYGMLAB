@@ -259,6 +259,7 @@ function RoundupBody({
       {!data.is_premium && data.upsell ? (
         <PremiumLock
           title={data.upsell.title}
+          cta={data.upsell?.cta}
           description={data.upsell.body}
           feature="weekly_roundup"
           leagueName={leagueName}

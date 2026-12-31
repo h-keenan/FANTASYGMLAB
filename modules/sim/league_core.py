@@ -104,7 +104,10 @@ class _Lru:
             self.items.clear()
 
 
-_SNAPSHOTS = _Lru(8)
+# How many leagues one process keeps ready. Requests reach the processes at random, so each of them serves every league that is busy right now, and
+# a league that is not kept costs a read of about 120 KB and 25 ms of work each time. About half a MB each, so 100 MB when full.
+LEAGUES_IN_MEMORY = 200
+_SNAPSHOTS = _Lru(LEAGUES_IN_MEMORY)
 _VIEWERS = _Lru(48)
 
 

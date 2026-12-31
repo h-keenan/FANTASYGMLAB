@@ -149,6 +149,8 @@ async function performRequest<T>(
       method: init?.method ?? 'GET',
       headers: {
         Authorization: `Bearer ${accessToken}`,
+        // Says what this client is, so locked cards only talk about an app trial to the app.
+        'X-Dgm-Client': 'app',
         ...(init?.jsonBody !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
       // Privacy mode is display-only: masked labels never go back to the server.
@@ -573,7 +575,7 @@ export interface PlayoffOddsResponse {
   season?: string;
   /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 // Games (Season Simulator + Pick'em) — GET/POST .../games/*, see
@@ -614,7 +616,7 @@ export interface GamesSeasonSimResponse {
   ok: boolean;
   reason: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   my_roster_id?: string;
   my_team: GamesOddsRow | null;
   teams: GamesSimTeam[];
@@ -633,7 +635,7 @@ export interface GamesWhatIfResponse {
   ok: boolean;
   reason: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   baseline?: GamesOddsRow;
   scenario?: GamesOddsRow;
   change?: {
@@ -736,7 +738,7 @@ export interface TradeOddsEffectResponse {
   /** Top-level not-ready state: premium_required, offseason, no_games_left, ... */
   reason: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   results: TradeOddsEffectItem[];
 }
 
@@ -881,7 +883,7 @@ export interface DraftCenterResponse {
   partner_cards: DraftCard[];
   /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 export interface WaiverTeamDefenseContext {
@@ -2131,7 +2133,7 @@ export interface GmPlanResponse {
   trade_window?: TradeWindow;
   /** Free callers get quiet: true with is_premium: false (GM Plan is Premium). */
   is_premium?: boolean;
-  upsell?: { title?: string; body?: string } | null;
+  upsell?: { title?: string; body?: string; cta?: string } | null;
 }
 
 export interface TradeCounterAction {
@@ -2618,7 +2620,7 @@ export interface RoundupResponse {
   season: RoundupSeasonTally | null;
   method: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
 }
 
 /** In-app twin of the weekly roundup push, on the Alerts feed. */
@@ -3051,7 +3053,7 @@ export interface UsageGate {
   gated: true;
   required: 'pro';
   unlocks: string[];
-  upsell: { title: string; body: string };
+  upsell: { title: string; body: string; cta?: string };
 }
 
 export interface UsageProfile {
@@ -3436,7 +3438,7 @@ export interface CollegeProspectsResponse {
   own_lists_available?: boolean;
   /** The list is free; `false` only means grading and following are Pro. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
   /** Rows matching the query before paging, and the whole catalog. Absent from older servers. */
   total?: number;
   total_all?: number;
@@ -3932,6 +3934,7 @@ export interface PortfolioFailedLeague {
 export interface PortfolioUpsell {
   title: string;
   body: string;
+  cta?: string;
 }
 
 export interface PortfolioResponse {
@@ -3997,7 +4000,7 @@ export interface PortfolioExposureResponse {
   lens: string;
   exposure: PortfolioExposure | null;
   skipped_leagues: PortfolioFailedLeague[];
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   reason?: string;
 }
 
@@ -4322,7 +4325,7 @@ export interface TradeFinderResponse extends Omit<TradeHubResponse, 'ideas'> {
   search?: TradeFinderSearch;
   /** Pro-only feature: false (with `upsell`) when the server withheld the ideas. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 export interface AllTradesEntitlement {
@@ -4356,6 +4359,8 @@ const MAX_PLAYER_IDS_PER_REQUEST = 300;
 export interface PremiumUpsell {
   title: string;
   body: string;
+  /** The button word for this person ("Upgrade", "Resubscribe", ...). Older servers omit it. */
+  cta?: string;
 }
 
 export interface LiveDraftSummary {
@@ -5652,7 +5657,7 @@ export const api = {
       theme_mode: body.themeMode,
       last_league_id: body.lastLeagueId,
       last_league_name: body.lastLeagueName,
-    }),
+    }).then(requireSettingsOk),
   markAlertRead: (leagueId: string, alertKey: string) =>
     authorizedPost<{ ok: boolean; reason: string }>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/alerts/read`,

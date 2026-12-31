@@ -24,7 +24,8 @@ import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
 import { trackFeatureUse } from "@/lib/analytics";
 import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
 import { noteSimStartSource } from "@/lib/simAnalytics";
-import { DEVICE_PROGRESS_ID, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
+import { DEVICE_PROGRESS_ID, clearOnboardingResume, markOnboardingStepCompleted, readOnboardingResume, writeOnboardingResume } from "@/lib/onboardingProgress";
+import { parseResume, resumeIndex, serializeResume } from "@/lib/onboardingResume";
 import {
   BACK_LABEL,
   CONNECT_CTA,
@@ -95,8 +96,11 @@ export function OnboardingCards({
 }) {
   const portalRoot = usePortalRoot();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
-  const [path, setPath] = useState<OnboardingPath | null>(null);
-  const [step, setStep] = useState(0);
+  // Closed half-way and back: start at the card they left, with the level they answered (never asked twice). Read once, here:
+  // these cards render only after the page is interactive, never in the static HTML.
+  const [resumed] = useState(() => parseResume(readOnboardingResume(DEVICE_PROGRESS_ID), stepsForPath));
+  const [path, setPath] = useState<OnboardingPath | null>(resumed?.path ?? null);
+  const [step, setStep] = useState(() => (resumed ? resumeIndex(resumed, stepsForPath) : 0));
   const [direction, setDirection] = useState<"next" | "back">("next");
   // Rendered only after the page is interactive (never in the static HTML), so reading storage up front is safe.
   const [team, setTeam] = useState<string | null>(() => readFavoriteTeam());
@@ -117,6 +121,11 @@ export function OnboardingCards({
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
+  }, [key, path]);
+
+  // Remember the card and the answer, so closing the page half-way does not start over.
+  useEffect(() => {
+    if (key !== "welcome") writeOnboardingResume(DEVICE_PROGRESS_ID, serializeResume(path, key));
   }, [key, path]);
 
   const go = (to: number) => {
@@ -149,11 +158,13 @@ export function OnboardingCards({
   };
 
   const finish = () => {
+    clearOnboardingResume(DEVICE_PROGRESS_ID);
     trackFeatureUse("onboarding_completed", { props: path ? { experience: bucketForPath(path) } : undefined });
     onDone();
   };
 
   const skip = () => {
+    clearOnboardingResume(DEVICE_PROGRESS_ID);
     trackOnboarding("skipped", { step: key, step_index: stepIndexFor(path, key) });
     // One tap out. The level stays unanswered (beginner-lite help), never "veteran".
     onDone();
@@ -170,6 +181,7 @@ export function OnboardingCards({
     noteSimStartSource("onboarding_practice");
     // The link leaves the page, so mark the intro seen here; it must not replay on return.
     markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
+    clearOnboardingResume(DEVICE_PROGRESS_ID);
   };
 
   const onTouchEnd = (clientX: number, clientY: number) => {

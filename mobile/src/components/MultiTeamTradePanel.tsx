@@ -309,6 +309,7 @@ export default function MultiTeamTradePanel({
           <PremiumLock
             feature="veto_risk"
             title={response.veto_upsell?.title ?? 'See which teams might cry foul'}
+            cta={response.veto_upsell?.cta}
             description={response.veto_upsell?.body ?? 'Veto risk for every team is a Pro detail.'}
             leagueName={leagueName}
           />

@@ -15,7 +15,12 @@ import { trackFeatureUse, trackUse } from "@/lib/analytics";
 import { setLandingPending, setLandingSignedIn } from "@/lib/landingPending";
 import { leagueHomePath } from "@/lib/leaguePlatform";
 import { analyzerBridgePath, bridgePickerPath, consumePendingBridge, pathAfterLeagueChosen } from "@/lib/tradeBridge";
-import { consumeProtectedReturnPath, consumeProtectedReturnPathForNewAccount } from "@/lib/protectedRouteReturn";
+import {
+  consumeProtectedReturnPath,
+  consumeProtectedReturnPathForNewAccount,
+  discardProtectedReturnPath,
+  returnPathIsNotTheirs,
+} from "@/lib/protectedRouteReturn";
 import { api } from "@/lib/api";
 import { hasPendingLandingOverride, readLastLeague } from "@/lib/lastLeagueHint";
 import { supabase } from "@/lib/supabase";
@@ -201,8 +206,9 @@ export function LandingAuthIsland() {
           // consumed here, never for a brand-new signup still going
           // through the carousel/paywall below (that branch never reaches
           // this far) -- see protectedRouteReturn.ts's own comment.
+          // Read once and dropped either way. A friend's league link is not for someone who is not in that league.
           const returnPath = consumeProtectedReturnPath();
-          if (returnPath) {
+          if (returnPath && !returnPathIsNotTheirs(returnPath, leagues.map((row) => row.league_id))) {
             router.replace(returnPath);
             return;
           }
@@ -293,6 +299,8 @@ export function LandingAuthIsland() {
     // A trade carried over from the public Trade Analyzer opens in this
     // league's analyzer; otherwise the usual league home.
     const destination = pathAfterLeagueChosen(leagueId, leagueName);
+    // They have their own league now: a link remembered from before sign-in (a friend's league page) no longer applies.
+    discardProtectedReturnPath();
     // Paywall AFTER connect AND after the first league view (owner decision
     // 2026-11): no wall here. Arm the dismissible trial-offer card that the
     // league's Today view shows (components/FirstValueOfferCard.tsx), once.

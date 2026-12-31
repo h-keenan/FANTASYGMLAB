@@ -13,10 +13,13 @@ import {
   LEAGUE_MODE_OPTIONS,
   activeCapPreset,
   deviceTimezone,
+  digestDeliveryNote,
   digestEnabled,
   digestPatch,
   hourLabel,
   leagueMode,
+  stepQuietHour,
+  timezoneNeedsRefresh,
 } from '../lib/notificationControls';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -43,7 +46,11 @@ export default function NotificationControls({ savedLeagues }: Props) {
     api
       .getNotificationPreferences()
       .then((result) => {
-        if (!cancelled && result.ok) setData(result);
+        if (cancelled || !result.ok) return;
+        setData(result);
+        // The phone's current zone wins over an old saved one: refresh it when it differs, never on every visit.
+        const zone = deviceTimezone();
+        if (timezoneNeedsRefresh(result.prefs.timezone, zone)) void api.updateNotificationPreferences({ timezone: zone }).catch(() => {});
       })
       .catch(() => {});
     return () => {
@@ -94,10 +101,13 @@ export default function NotificationControls({ savedLeagues }: Props) {
   const Stepper = ({
     label,
     value,
+    other,
     onChange,
   }: {
     label: string;
     value: number;
+    /** The other end of the quiet window: a tap steps over it, never ignored. */
+    other?: number;
     onChange: (next: number) => void;
   }) => (
     <View style={styles.stepper}>
@@ -107,7 +117,7 @@ export default function NotificationControls({ savedLeagues }: Props) {
           accessibilityRole="button"
           accessibilityLabel={`${label}, earlier`}
           disabled={saving}
-          onPress={() => onChange(stepHour(value, -1))}
+          onPress={() => onChange(other === undefined ? stepHour(value, -1) : stepQuietHour(value, -1, other))}
           style={styles.stepButton}
         >
           <AppText style={styles.stepGlyph}>{'−'}</AppText>
@@ -117,7 +127,7 @@ export default function NotificationControls({ savedLeagues }: Props) {
           accessibilityRole="button"
           accessibilityLabel={`${label}, later`}
           disabled={saving}
-          onPress={() => onChange(stepHour(value, 1))}
+          onPress={() => onChange(other === undefined ? stepHour(value, 1) : stepQuietHour(value, 1, other))}
           style={styles.stepButton}
         >
           <Icon name="plus" size="md" color={colors.textPrimary} />
@@ -150,8 +160,8 @@ export default function NotificationControls({ savedLeagues }: Props) {
               <Stepper
                 label="From"
                 value={prefs.quiet_start}
+                other={prefs.quiet_end}
                 onChange={(next) => {
-                  if (next === prefs.quiet_end) return;
                   void save({ quiet_start: next, quiet_end: prefs.quiet_end, ...withTz }, withPrefs({ quiet_start: next }));
                 }}
               />
@@ -160,8 +170,8 @@ export default function NotificationControls({ savedLeagues }: Props) {
               <Stepper
                 label="To"
                 value={prefs.quiet_end}
+                other={prefs.quiet_start}
                 onChange={(next) => {
-                  if (next === prefs.quiet_start) return;
                   void save({ quiet_start: prefs.quiet_start, quiet_end: next, ...withTz }, withPrefs({ quiet_end: next }));
                 }}
               />
@@ -227,11 +237,18 @@ export default function NotificationControls({ savedLeagues }: Props) {
           />
         </View>
         {digestOn ? (
-          <Stepper
-            label="Deliver around"
-            value={prefs.digest_hour}
-            onChange={(next) => void save({ digest_hour: next, ...withTz }, withPrefs({ digest_hour: next }))}
-          />
+          <>
+            <Stepper
+              label="Deliver around"
+              value={prefs.digest_hour}
+              onChange={(next) => void save({ digest_hour: next, ...withTz }, withPrefs({ digest_hour: next }))}
+            />
+            <View style={styles.row}>
+              <AppText style={styles.rowDescription} testID="digest-delivery-note">
+                {digestDeliveryNote(prefs)}
+              </AppText>
+            </View>
+          </>
         ) : null}
       </AnimatedCard>
 

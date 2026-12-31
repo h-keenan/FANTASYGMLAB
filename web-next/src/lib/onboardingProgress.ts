@@ -35,6 +35,37 @@ export function markOnboardingStepCompleted(userId: string | null | undefined, s
   }
 }
 
+const resumeKey = (userId: string) => `fgl:onboarding:resume:${userId}`;
+
+/** The saved position in the welcome cards (see lib/onboardingResume.ts), as text; null when none or storage is blocked. */
+export function readOnboardingResume(userId: string | null | undefined): string | null {
+  if (!userId) return null;
+  try {
+    return window.localStorage.getItem(resumeKey(userId));
+  } catch {
+    return null;
+  }
+}
+
+export function writeOnboardingResume(userId: string | null | undefined, text: string): void {
+  if (!userId) return;
+  try {
+    window.localStorage.setItem(resumeKey(userId), text);
+  } catch {
+    // Best effort.
+  }
+}
+
+/** The cards ended (Finish, Skip, practice season): the next visit starts them fresh. */
+export function clearOnboardingResume(userId: string | null | undefined): void {
+  if (!userId) return;
+  try {
+    window.localStorage.removeItem(resumeKey(userId));
+  } catch {
+    // Best effort.
+  }
+}
+
 /** Where this account's trial offer stands, for lib/firstRunFlow.ts. */
 export function trialOfferState(userId: string | null | undefined): "idle" | "armed" | "dismissed" {
   if (hasCompletedOnboardingStep(userId, "paywall")) return "dismissed";

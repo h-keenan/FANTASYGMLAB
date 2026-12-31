@@ -7,6 +7,7 @@ import { DisplayPreferencesProvider, useDisplayPreferences } from "./DisplayPref
 import { OptionRadioGroup } from "@/components/OptionRadioGroup";
 import { resetAccountCaches } from "@/lib/accountCaches";
 import { api } from "@/lib/api";
+import { applySessionUser, resetUserStorageForTests } from "@/lib/userStorage";
 import {
   DENSITY_OPTIONS,
   DENSITY_STORAGE_KEY,
@@ -165,6 +166,40 @@ describe("DisplayPreferencesProvider", () => {
     expect(api.updateDevicePreferences).toHaveBeenCalledWith({ ui_density: "compact" });
     expect(window.localStorage.getItem(DENSITY_STORAGE_KEY)).toBe("compact");
     expect(screen.getByTestId("state").textContent).toBe("compact|false|auto|on");
+  });
+});
+
+describe("a theme that failed to save", () => {
+  it("is kept, shown on the next load over the server's older answer, and saved once the network is back", async () => {
+    window.localStorage.clear();
+    resetUserStorageForTests();
+    applySessionUser("user-1");
+    authUser.id = "user-1";
+    vi.mocked(api.getDevicePreferences).mockReset().mockResolvedValue(prefs({ theme_mode: "dark", theme_mode_set: true }));
+    vi.mocked(api.updateDevicePreferences).mockReset().mockRejectedValue(new Error("offline"));
+    const first = render(
+      <DisplayPreferencesProvider>
+        <Probe />
+      </DisplayPreferencesProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("state").textContent).toContain("|dark|"));
+    await act(async () => {
+      fireEvent.click(screen.getByText("day"));
+    });
+    expect(api.updateDevicePreferences).toHaveBeenCalledWith({ theme_mode: "light" });
+    first.unmount();
+    // A later visit: the server still says dark (the save never reached it), the person's Day stays, and it is sent again.
+    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    vi.mocked(api.updateDevicePreferences).mockReset().mockResolvedValue(prefs({ theme_mode: "light", theme_mode_set: true }));
+    render(
+      <DisplayPreferencesProvider>
+        <Probe />
+      </DisplayPreferencesProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("state").textContent).toContain("|light|"));
+    await waitFor(() => expect(api.updateDevicePreferences).toHaveBeenCalledWith({ theme_mode: "light" }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    resetUserStorageForTests();
   });
 });
 

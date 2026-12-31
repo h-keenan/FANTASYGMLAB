@@ -68,7 +68,7 @@ export default function CollegeScoutingPanel({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [position, setPosition] = useState('All');
   const [sort, setSort] = useState<ProspectSortKey>('projected');
-  const [locked, setLocked] = useState<{ title: string; body: string } | null>(null);
+  const [locked, setLocked] = useState<{ title: string; body: string; cta?: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingRows, setLoadingRows] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -239,6 +239,7 @@ export default function CollegeScoutingPanel({
       <PremiumLock
         feature="college_scouting"
         title={locked.title || 'Scout the next rookie class'}
+        cta={locked?.cta}
         description={
           locked.body ||
           'Grading prospects and following them are Pro features. The prospect list, stats and projected scores are free. Go Pro to unlock grading and following.'

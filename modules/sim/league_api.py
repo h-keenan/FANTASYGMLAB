@@ -183,11 +183,7 @@ def add_league_routes(
         uid = uid_of(user)
         if not (writes if write else reads).allow(uid):
             return JSONResponse(status_code=429, content=live_draft.say("rate_limited"))
-        s = store()
-        row = s.get(league_id)
-        if row is not None and row.get("real_season") is not None and not real_week.real_enabled():
-            return live_draft.say("league_not_found")
-        return call(s)
+        return call(store())  # live_draft.gate answers for a real league while real leagues are off (one read of the league, not two)
 
     @router.get("/leagues/draft/options")
     @guarded
@@ -198,8 +194,9 @@ def add_league_routes(
 
     @router.get("/leagues/{league_id}/draft")
     @guarded
-    def draft_room(league_id: str, q: str = "", pos: str = "", page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
-        return draft_call(league_id, user, lambda s: live_draft_view.room(s, league_id, uid_of(user), now(), q=q, pos=pos, page=page, page_size=page_size))
+    def draft_room(league_id: str, q: str = "", pos: str = "", page: int = 1, page_size: int = 25, only: str = "", user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft_view.room(s, league_id, uid_of(user), now(), q=q, pos=pos, page=page, page_size=page_size,
+                                                                          players_only=only == "players"))
 
     @router.get("/leagues/{league_id}/draft/poll")
     @guarded

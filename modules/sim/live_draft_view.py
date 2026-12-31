@@ -174,8 +174,10 @@ def _same(since: Any, seq: int) -> bool:
         return False
 
 
-def room(store: LeagueStore, league_id: str, user_id: str, now: datetime, *, q: str = "", pos: str = "", page: int = 1, page_size: int = 25) -> dict[str, Any]:
-    """The whole room for a member. Raises ValueError for a position that does not exist."""
+def room(store: LeagueStore, league_id: str, user_id: str, now: datetime, *, q: str = "", pos: str = "", page: int = 1, page_size: int = 25,
+         players_only: bool = False) -> dict[str, Any]:
+    """The whole room for a member. Raises ValueError for a position that does not exist. ``players_only`` answers just the list of players still on
+    the board (the page's own list re-reads often while computers pick), without the reads the rest of the room needs."""
 
     pos = pos.upper()
     if pos and pos not in POSITIONS:
@@ -192,6 +194,11 @@ def room(store: LeagueStore, league_id: str, user_id: str, now: datetime, *, q: 
     if state.room is None:
         return _unopened(league, now)
     live.touch(store, lid, user_id, now)
+    if players_only:
+        out = reply(**_head(state, snap, now))
+        if state.status == "drafting" and state.room["state"] != "complete":
+            out["best"] = _best_for(snap, state, me, league, q=q, pos=pos, page=page, page_size=page_size)
+        return out
     members = [m for m in store.members([lid])[lid]]
     active = [m for m in members if m.get("status", "active") not in GONE]
     reported = {str(r["tid"]) for r in store.reports(lid, reporter_id=user_id)}
@@ -212,7 +219,7 @@ def room(store: LeagueStore, league_id: str, user_id: str, now: datetime, *, q: 
                       "roster": [_compact(snap, p, real) for p in state.rosters[tid]], **_needs(snap, state, tid)}
         out["my_queue"] = _my_queue(snap, state, me, real)
     if state.status == "drafting" and r["state"] != "complete":
-        out["best"] = best_available(snap, state, tid, q=q, pos=pos, page=page, page_size=page_size, queued={str(p) for p in (me.get("draft_queue") or [])}, real=real)
+        out["best"] = _best_for(snap, state, me, league, q=q, pos=pos, page=page, page_size=page_size)
     host = str(league.get("host_user_id") or "") == user_id
     out["commissioner"] = {"is_host": host, "can": {
         "pause": host and r["state"] == "live", "resume": host and r["state"] == "paused", "undo": host and r["state"] == "paused" and bool(state.picks),
@@ -232,6 +239,10 @@ def _next(snap: GameSnapshot, state: GameState, names: Mapping[str, str]) -> lis
     order = room_rules.snake(state.room["order"], int(snap.settings.rounds))
     return [{"n": n + 1, "round": pick_round(snap, n), "pick_in_round": n % int(snap.settings.teams) + 1, "team_id": order[n], "name": names[order[n]]}
             for n in range(state.pick_index, min(len(order), state.pick_index + NEXT_PICKS))]
+
+
+def _best_for(snap: GameSnapshot, state: GameState, me: Mapping[str, Any], league: Mapping[str, Any], **asked: Any) -> dict[str, Any]:
+    return best_available(snap, state, str(me["tid"]) if me.get("tid") else None, queued={str(p) for p in (me.get("draft_queue") or [])}, real=is_real(league), **asked)
 
 
 def best_available(snap: GameSnapshot, state: GameState, tid: str | None, *, q: str = "", pos: str = "", page: int = 1, page_size: int = 25,

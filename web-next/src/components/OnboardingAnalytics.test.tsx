@@ -19,6 +19,8 @@ describe("onboarding funnel analytics", () => {
   beforeEach(() => {
     trackUse.mockClear();
     resetOnboardingAnalytics();
+    // The cards remember where a visitor left; each test is a new visitor.
+    window.localStorage.clear();
   });
 
   it("fires step_viewed once per card with its path index, even after re-renders", () => {

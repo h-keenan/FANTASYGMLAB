@@ -133,7 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const result = await api.getDevicePreferences();
         if (!result.ok) return;
-        syncDensityFromServer(result.ui_density);
+        await syncDensityFromServer(result.ui_density);
         // Always applied, including null (unanswered), so a different
         // account signing in on this device never inherits the last one's
         // cached experience level.
@@ -142,7 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await flushPendingLevel(serverLevel);
         // Only a theme the account really picked is adopted: an account that never chose reports a fallback, which
         // must not be stored here as if it were a choice (the default is Auto, the device's own setting).
-        if (result.theme_mode_set === true) syncModeFromServer(result.theme_mode);
+        await syncModeFromServer(result.theme_mode_set === true ? result.theme_mode : null);
         if (result.last_league) {
           await syncLastLeagueFromServer({
             leagueId: result.last_league.league_id,
