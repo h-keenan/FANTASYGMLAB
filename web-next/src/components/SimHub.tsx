@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
-import { GlyphWell } from "@/components/friends/FriendGlyph";
+import { FriendGlyph, GlyphWell } from "@/components/friends/FriendGlyph";
 import { PillRow } from "@/components/PillRow";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
@@ -147,7 +147,7 @@ export function SimHub({
                     avatar={<SimTeamLogo name={row.crest} size="card" />}
                     title={row.title}
                     subtitle={row.line}
-                    trailing={<Tag label={homeTagLabel(row.tag)} tone="neutral" />}
+                    trailing={row.won ? <span className="inline-flex items-center gap-2"><span style={{ color: "var(--color-accent)" }}><FriendGlyph name="trophy" size={18} /></span><Tag label={homeTagLabel(row.tag)} tone="neutral" /></span> : <Tag label={homeTagLabel(row.tag)} tone="neutral" />}
                     chevron={false}
                     divider={false}
                     onPress={() => go(row.target)}

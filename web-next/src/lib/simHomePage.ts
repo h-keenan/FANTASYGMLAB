@@ -7,7 +7,7 @@
 import { dailyCardKind, type DailyToday, type DailyTodayResponse } from "./simDaily.ts";
 import { asGauntlet, type GauntletStateResponse } from "./simGauntlet.ts";
 import { simGameLiteLine, type SimGameLite } from "./simGame.ts";
-import { leaguesUnavailable, type LeagueHomeResponse, type LeagueListResponse, type LeagueSummary } from "./simLeagues.ts";
+import { leagueFinishLine, leaguesUnavailable, type LeagueHomeResponse, type LeagueListResponse, type LeagueSummary } from "./simLeagues.ts";
 import type { SimLobby, SimLobbyEnvelope } from "./simLobby.ts";
 
 export const HOME_LIST_SHOWN = 5;
@@ -52,6 +52,8 @@ export interface HomeRow {
   /** What the crest is drawn from (a solo game carries its seed in the name so two games differ). */
   crest: string;
   target: HomeTarget;
+  /** A finished league you won: the row shows the trophy glyph. */
+  won?: boolean;
   /** Solo games only: the game, so the page can offer delete. */
   game?: SimGameLite;
 }
@@ -110,10 +112,10 @@ function leagueRow(l: LeagueSummary): HomeRow {
   const friends = l.kind === "friends";
   let line: string;
   if (l.status === "open") line = `${l.people} of ${l.teams} seats taken`;
-  else if (l.status === "complete") line = "Finished";
+  else if (l.status === "complete") line = leagueFinishLine(l.finish) || "Finished";
   else if (l.status === "cancelled") line = "Closed";
   else line = l.week_label || (friends ? `Week ${l.day}` : `Day ${l.day}`);
-  return { key: `league:${l.id}`, tag: friends ? "FRIENDS" : "RANKED", title: l.name, line, crest: l.name, target: { type: "league", id: l.id } };
+  return { key: `league:${l.id}`, tag: friends ? "FRIENDS" : "RANKED", title: l.name, line, crest: l.name, target: { type: "league", id: l.id }, ...(l.status === "complete" && l.finish?.won ? { won: true } : {}) };
 }
 
 function lobbyRow(l: SimLobby): HomeRow {
