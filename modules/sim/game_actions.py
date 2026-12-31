@@ -28,7 +28,7 @@ from modules.sim.game_ai import (
 from modules.sim.game_ai_depth import cut_order
 from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
-from modules.sim.game_state import Emitter, GameState, switch_on
+from modules.sim.game_state import Emitter, GameState, ai_runs, switch_on
 from modules.sim.types import is_pick_id
 from modules.sim.game_types import NON_TRADABLE, GameError, GameSnapshot, slot_positions
 
@@ -349,7 +349,9 @@ def ai_manage_reserves(em: Emitter, ev: Evaluator, tid: str) -> list[dict[str, A
 
     snap, state = em.snap, em.state
     S = snap.settings
-    if not S.reserves or snap.team(tid).is_user:
+    if not S.reserves:
+        return []
+    if snap.team(tid).is_user and not (S.seat_reserve_v and ai_runs(state, tid)):  # the first seat is a person's, unless an AI GM covers it in a league made with seat_reserve_v
         return []
     moves: list[dict[str, Any]] = []
     params = team_params(snap, tid)
