@@ -161,3 +161,18 @@ def test_real_nfl_leagues_and_gauntlet_pools_keep_their_own_pages():
     assert gview.is_supported({"real_season": None, "variant": "private"}) and gview.is_supported({"variant": None})
     assert not gview.is_supported({"real_season": 2026, "variant": "private"})
     assert not gview.is_supported({"real_season": None, "variant": "gauntlet"})
+
+
+def test_a_reported_name_goes_away_at_once_though_no_week_was_played(bidding):
+    """Reporting a name adds nothing to the event log, so a view kept for that log length must not keep showing the name."""
+
+    env, lid = bidding
+    tid = tid_of(env, lid, "ben")
+    for path in ("/home", "/league", "/league/rosters", f"/teams/{tid}"):
+        get(env, lid, "ann", path)
+    assert "Ben FC" in json.dumps(get(env, lid, "ann", "/league"))
+    out = env.client.post(f"/v1/sim/leagues/{lid}/report-name", json={"team_id": tid, "reason": "spam"}, headers=hdr("ann")).json()
+    assert out["ok"], out
+    for path in ("/home", "/league", "/league/rosters", f"/teams/{tid}"):
+        assert "Ben FC" not in json.dumps(get(env, lid, "ann", path)), path
+    assert "Ben FC" in json.dumps(get(env, lid, "ben", "/league"))

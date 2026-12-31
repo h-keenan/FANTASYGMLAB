@@ -167,9 +167,10 @@ MEMO_MAX = 128
 
 
 def memo(seen: Seen, key: tuple, build: Callable[[], Any]) -> Any:
-    """A view is a pure function of the log's length and the seat, so the answer is reused until the next event (bounded LRU)."""
+    """A view is a pure function of the log's length, the seat and the team names it may see, so the answer is reused until the next event (bounded LRU)."""
 
-    ck = (seen.league_id, seen.tid, int(seen.state.seq), *key)
+    # The names too: a report or a hidden name changes what this member may see without adding an event to the log.
+    ck = (seen.league_id, seen.tid, int(seen.state.seq), tuple(t.name for t in seen.snap.teams), *key)
     hit = _MEMO.get(ck)
     if hit is not None:
         _MEMO.move_to_end(ck)
