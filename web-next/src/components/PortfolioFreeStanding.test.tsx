@@ -9,7 +9,9 @@ vi.mock("@/context/ValuationLensContext", () => ({
 }));
 const saved = vi.hoisted(() => ({ value: { rows: [] as { league_id: string; league_name: string }[], status: "ready", reload: vi.fn() } }));
 vi.mock("@/lib/useSavedLeagues", () => ({ useSavedLeagues: () => saved.value }));
-vi.mock("@/lib/api", () => ({ api: { getDashboard: vi.fn() } }));
+const slotsMock = vi.hoisted(() => ({ value: { slots: { kind: "unknown" } as unknown, reload: vi.fn() } }));
+vi.mock("@/lib/useLeagueSlots", () => ({ useLeagueSlots: () => slotsMock.value }));
+vi.mock("@/lib/api", () => ({ api: { getDashboard: vi.fn(), restoreSavedLeague: vi.fn() } }));
 
 const view = () =>
   render(
@@ -20,6 +22,7 @@ const view = () =>
 
 beforeEach(() => {
   saved.value = { rows: [], status: "ready", reload: vi.fn() };
+  slotsMock.value = { slots: { kind: "unknown" }, reload: vi.fn() };
 });
 
 describe("PortfolioFreeStanding", () => {
@@ -52,5 +55,31 @@ describe("PortfolioFreeStanding", () => {
     expect(screen.queryByText("No saved league yet")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(saved.value.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("the standing card opens the league", async () => {
+    saved.value = { ...saved.value, rows: [{ league_id: "1", league_name: "Test League" }] };
+    vi.mocked(api.getDashboard).mockResolvedValue({ team_snapshot: { wins: 1, losses: 0, ties: 0, power_rank: 1, franchise_rank: 2 } } as never);
+    view();
+    expect(await screen.findByRole("link", { name: "Open league" })).toHaveAttribute("href", "/dashboard/1?name=Test%20League");
+  });
+
+  it("shows the shared skeleton, not a blank page, while the standing loads", () => {
+    saved.value = { ...saved.value, rows: [{ league_id: "1", league_name: "Test League" }] };
+    vi.mocked(api.getDashboard).mockReturnValue(new Promise(() => {}));
+    view();
+    expect(screen.getByRole("status", { name: "Loading your standing" })).toBeInTheDocument();
+  });
+
+  it("an account whose only league is archived says so and restores it, never 'No saved league yet'", async () => {
+    slotsMock.value = { slots: { kind: "full", cap: 1, used: 1, isPro: false, leagues: [{ league_id: "9", league_name: "Stinkus", archived: true }] }, reload: vi.fn() };
+    vi.mocked(api.restoreSavedLeague).mockResolvedValue({ ok: true, reason: "" });
+    view();
+    expect(screen.getByText("Stinkus is archived")).toBeInTheDocument();
+    expect(screen.queryByText("No saved league yet")).toBeNull();
+    expect(screen.queryByText("Pro box")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Restore Stinkus" }));
+    await vi.waitFor(() => expect(saved.value.reload).toHaveBeenCalled());
+    expect(api.restoreSavedLeague).toHaveBeenCalledWith("9");
   });
 });

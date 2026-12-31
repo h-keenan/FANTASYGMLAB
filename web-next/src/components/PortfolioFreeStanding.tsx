@@ -3,7 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
-import { ButtonLink } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
+import { SkeletonRegion, SkeletonModule } from "@/components/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { NavProMarker } from "@/components/NavProMarker";
@@ -16,6 +17,10 @@ import { PORTFOLIO_FREE_HEADING, PORTFOLIO_LOCKED_HEADING, PORTFOLIO_LOCKED_ROWS
 import { TERMS } from "@/lib/terms";
 import { useValuationLens } from "@/context/ValuationLensContext";
 import { useSavedLeagues } from "@/lib/useSavedLeagues";
+import { useLeagueSlots } from "@/lib/useLeagueSlots";
+import { leagueHomePath } from "@/lib/leaguePlatform";
+import { restoreButtonLabel } from "@/lib/archivedLeagues";
+import { slotLeagueName, type SlotLeague } from "@/lib/leagueSlots";
 
 /**
  * Portfolio's Free state: the first (only) saved league's real standing from the same Today snapshot, then the Pro part
@@ -27,19 +32,61 @@ import { useSavedLeagues } from "@/lib/useSavedLeagues";
  */
 export function PortfolioFreeStanding({ children }: { children?: ReactNode }) {
   const saved = useSavedLeagues(true);
+  // Archived leagues are not in the active list but still hold the spot: an account whose only league is archived says so.
+  const { slots, reload: reloadSlots } = useLeagueSlots();
+  const archived = saved.status === "ready" && saved.rows.length === 0 && slots.kind !== "unknown" ? slots.leagues.filter((l) => l.archived) : [];
   const known = saved.status === "ready" || saved.status === "error";
-  const none = saved.status === "ready" && saved.rows.length === 0;
+  const none = saved.status === "ready" && saved.rows.length === 0 && archived.length === 0;
   return (
     <>
       <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
-        <Standing {...saved} />
+        <Standing
+          {...saved}
+          archived={archived}
+          onRestored={() => {
+            saved.reload();
+            reloadSlots();
+          }}
+        />
       </div>
-      {known && !none ? children : null}
+      {known && !none && archived.length === 0 ? children : null}
     </>
   );
 }
 
-function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) {
+function ArchivedOnly({ league, onRestored }: { league: SlotLeague; onRestored: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const restore = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await api.restoreSavedLeague(league.league_id);
+      if (result.ok) onRestored();
+      else setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <EmptyState title={`${slotLeagueName(league)} is archived`} subtitle="It is hidden from your lists but still uses your league spot. Restore it to see your standing.">
+      <div className="mt-2 flex flex-col items-start gap-1">
+        <Button size="sm" loading={busy} aria-label={restoreButtonLabel(league.league_name)} onClick={() => void restore()}>
+          Restore
+        </Button>
+        {failed ? (
+          <p role="alert" className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>
+            Could not restore it just now. Try again.
+          </p>
+        ) : null}
+      </div>
+    </EmptyState>
+  );
+}
+
+function Standing({ rows, status, reload, archived, onRestored }: ReturnType<typeof useSavedLeagues> & { archived: SlotLeague[]; onRestored: () => void }) {
   const first = rows[0] ?? null;
   // Ranks are read under the league's own lens; an answer for another lens never shows.
   const { lens, lensReady } = useValuationLens(first?.league_id ?? "");
@@ -64,6 +111,7 @@ function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) 
     };
   }, [first, lens, lensReady, readKey, attempt]);
   if (status === "error" && !first) return <ErrorState compact onRetry={reload} message="Could not load your saved leagues" />;
+  if (status === "ready" && !first && archived.length > 0) return <ArchivedOnly league={archived[0]} onRestored={onRestored} />;
   if (status === "ready" && !first) {
     return (
       <EmptyState title="No saved league yet" subtitle="Connect a league to see your record and rank here, or look around a sample league first.">
@@ -81,7 +129,15 @@ function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) 
     setAttempt((n) => n + 1);
   };
   if (first && failed && !snapshot) return <ErrorState compact onRetry={retry} message="Could not load your standing" />;
-  if (!first || !snapshot) return null;
+  if (!first) return null;
+  // The league is known and its standing is still loading: the shared skeleton, never a blank page.
+  if (!snapshot) {
+    return (
+      <SkeletonRegion label="your standing">
+        <SkeletonModule lines={2} />
+      </SkeletonRegion>
+    );
+  }
   const items: StatStripItem[] = [
     { glyph: "record", label: "Record", value: portfolioRecordText(snapshot) },
     { glyph: "power", label: TERMS.thisSeason, value: formatRank(snapshot.power_rank, snapshot.power_rank_tied) },
@@ -90,6 +146,9 @@ function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) 
   return (
     <AccentCard accent="var(--color-accent)" as="section" data-testid="portfolio-free-standing">
       <SectionHeading note={first.league_name ?? undefined}>{PORTFOLIO_FREE_HEADING}</SectionHeading>
+      <ButtonLink href={leagueHomePath(first.league_id, (first.league_name ?? "").trim() || "League")} size="sm" variant="secondary">
+        Open league
+      </ButtonLink>
       <StatStrip items={items} columns={3} />
       <div className="flex flex-col gap-1" data-testid="portfolio-locked-rows">
         <span className="flex items-center gap-2 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>

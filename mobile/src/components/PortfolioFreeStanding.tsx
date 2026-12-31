@@ -9,6 +9,11 @@ import AppText from './AppText';
 import DashboardStatRow from './DashboardStatRow';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
+import Button from './Button';
+import { SkeletonModule } from './Skeleton';
+import { supabase } from '../lib/supabase';
+import { ARCHIVE_COPY, archivedLeagues as pickArchived, activeLeagues, readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
+import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import SectionHeading from './SectionHeading';
 import ToneBadge from './ToneBadge';
 import { api, type TeamSnapshot } from '../lib/api';
@@ -31,6 +36,10 @@ export default function PortfolioFreeStanding() {
   const [league, setLeague] = useState<LastLeague | null>(null);
   const [snapshot, setSnapshot] = useState<TeamSnapshot | null>(null);
   const [noLeague, setNoLeague] = useState(false);
+  // An account whose only league is archived: it still uses the spot, so it is named here with Restore, never "no league".
+  const [archivedOnly, setArchivedOnly] = useState<{ league_id: string; league_name: string | null } | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -40,7 +49,14 @@ export default function PortfolioFreeStanding() {
       .then(async (last) => {
         if (cancelled) return;
         if (!last) {
-          setNoLeague(true);
+          const all = await readSavedLeagues<{ league_id: string; league_name: string | null }>((withArchivedAt) =>
+            supabase.from('saved_leagues').select(savedLeagueColumns('league_id, league_name', withArchivedAt)),
+          'all').catch(() => null);
+          if (cancelled) return;
+          const rows = all?.data ?? [];
+          const archived = pickArchived(rows);
+          if (activeLeagues(rows).length === 0 && archived.length > 0) setArchivedOnly(archived[0]);
+          else setNoLeague(true);
           return;
         }
         const dashboard = await api.getLeagueDashboard(last.leagueId, { lens: await resolveLeagueLens(last.leagueId) });
@@ -55,6 +71,33 @@ export default function PortfolioFreeStanding() {
       cancelled = true;
     };
   }, [attempt]);
+  if (archivedOnly) {
+    const restore = async () => {
+      setRestoring(true);
+      setRestoreFailed(false);
+      try {
+        const result = await api.restoreSavedLeague(archivedOnly.league_id);
+        if (result.ok) {
+          invalidateSavedLeagues();
+          setArchivedOnly(null);
+          setAttempt((n) => n + 1);
+        } else setRestoreFailed(true);
+      } catch {
+        setRestoreFailed(true);
+      } finally {
+        setRestoring(false);
+      }
+    };
+    return (
+      <EmptyState
+        icon="archive-outline"
+        title={`${(archivedOnly.league_name ?? '').trim() || 'Your league'} is archived`}
+        subtitle={restoreFailed ? 'Could not restore it just now. Try again.' : 'It is hidden from your lists but still uses your league spot. Restore it to see your standing.'}
+        actionLabel={restoring ? undefined : `${ARCHIVE_COPY.restore}`}
+        onPressAction={() => void restore()}
+      />
+    );
+  }
   if (noLeague) {
     return (
       <EmptyState
@@ -73,10 +116,12 @@ export default function PortfolioFreeStanding() {
     setAttempt((n) => n + 1);
   };
   if (failed && !snapshot) return <ErrorState compact title="Could not load your standing" onRetry={retry} />;
-  if (!league || !snapshot) return null;
+  if (!league) return <SkeletonModule lines={2} />;
+  if (!snapshot) return <SkeletonModule lines={2} />;
   return (
     <AccentCard accent={colors.accent} style={styles.card}>
       <SectionHeading title={PORTFOLIO_FREE_HEADING} caption={league.leagueName} />
+      <Button label="Open league" variant="secondary" size="sm" onPress={() => navigation.navigate('Dashboard', { leagueId: league.leagueId, leagueName: league.leagueName })} />
       <DashboardStatRow
         items={[
           { label: 'Record', icon: 'flag-outline', value: portfolioRecordText(snapshot) },
