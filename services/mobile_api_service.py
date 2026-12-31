@@ -2216,6 +2216,7 @@ _EXPORTABLE_USER_TABLES = (
     "guess_the_player_name_match_streaks",
     "community_trade_reactions",
     "community_shared_trades",
+    "community_shared_trade_reactions",
 )
 
 
