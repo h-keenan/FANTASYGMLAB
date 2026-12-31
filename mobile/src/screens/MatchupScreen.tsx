@@ -36,7 +36,7 @@ import { usePullRefresh } from '../lib/usePullRefresh';
 import { feedKey, liveFeedStore } from '../lib/liveFeed';
 import { playerCardFromStarter } from '../lib/playerCard';
 import PositionBadge from '../components/PositionBadge';
-import SegmentedTabBar from '../components/SegmentedTabBar';
+import FilterDropdownButton from '../components/FilterDropdownButton';
 import DashboardStatRow from '../components/DashboardStatRow';
 import CompactModule from '../components/CompactModule';
 import AfterFirstPaint from '../components/AfterFirstPaint';
@@ -54,7 +54,7 @@ import SegmentedControl from '../components/SegmentedControl';
 import Tag from '../components/Tag';
 import { LargeTitle } from '../components/TitleKit';
 import { BestSwapCard, MatchupSummaryHero } from '../components/MatchupSummary';
-import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from '../lib/matchupView';
+import { LINEUP_VIEW_OPTIONS, MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from '../lib/matchupView';
 import ValuesCredit from '../components/ValuesCredit';
 import {
   type MatchupStarter,
@@ -894,17 +894,14 @@ function LineupComparison({
         />
       ) : bestBall ? null : (
         <View style={styles.lineupControls}>
-          <View style={{ flex: 1 }}>
-            <SegmentedTabBar
-              topic="matchup"
-              options={[
-                { key: 'suggested' as const, label: 'Suggested', glyph: 'suggested' as const },
-                { key: 'actual' as const, label: 'Actual', glyph: 'actual' as const },
-              ]}
-              active={view}
-              onChange={onViewChange}
-            />
-          </View>
+          <FilterDropdownButton<string>
+            label="Lineup shown"
+            select
+            options={LINEUP_VIEW_OPTIONS.map((o) => o.label)}
+            value={LINEUP_VIEW_OPTIONS.find((o) => o.value === view)!.label}
+            onChange={(label) => onViewChange(LINEUP_VIEW_OPTIONS.find((o) => o.label === label)!.value)}
+            testID="matchup-lineup-view"
+          />
           {canPlan ? <Button label="Edit lineup" variant="secondary" size="sm" onPress={() => planner.start(view)} /> : null}
         </View>
       )}
@@ -1179,7 +1176,7 @@ function createStyles(colors: ThemeColors) {
     footnote: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },
     rangeToggle: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary },
     emptyNote: { fontSize: FS.bodySm, color: colors.textTertiary, textAlign: 'center', paddingVertical: spacing.md },
-    lineupControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    lineupControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     teamHeaderRow: { flexDirection: 'row', alignItems: 'center', paddingBottom: spacing.sm },
     teamHead: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
     teamHeadText: { flex: 1, minWidth: 0, gap: 1 },
