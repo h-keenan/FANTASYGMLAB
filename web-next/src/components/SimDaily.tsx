@@ -81,6 +81,7 @@ import { moveLine } from "@/lib/simLeagueRanks";
 import { isLeaguesOff } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
 import { useLatestGate } from "@/lib/useLatestGate";
+import { subtitleWith } from "@/lib/simUsername";
 
 /**
  * The Daily Season on the web: the card on the Fantasy Sim start page, the finished result (also shown on the finished daily game) and the
@@ -290,7 +291,7 @@ function DailyRow({ row, onOpen }: { row: DailyBoardRow; onOpen: (publicId: stri
     <ListRow
       avatar={<SimTeamLogo name={row.name} size="row" />}
       title={`${row.place}. ${row.name}`}
-      subtitle={dailyRowSubtitle(row)}
+      subtitle={subtitleWith(row.username, dailyRowSubtitle(row))}
       trailing={<span className="text-sm font-bold tabular-nums">{pointsScoredText(row.points)}</span>}
       chevron={false}
       onPress={row.public_id ? () => onOpen(row.public_id!) : undefined}

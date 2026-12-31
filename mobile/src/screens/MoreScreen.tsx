@@ -87,6 +87,7 @@ import Icon from '../components/Icon';
 import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { UsernameProfileRow } from '../components/UsernameProfileRow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -617,6 +618,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}
       >
         {isGuest ? null : (
+          <>
           <View style={styles.profileCard}>
             <TeamAvatar avatarId={null} name={profileName} size={56} />
             <View style={styles.profileText}>
@@ -627,6 +629,8 @@ export default function MoreScreen({ navigation, route }: Props) {
             </View>
             <AppText style={[styles.planBadgeText, plan === 'pro' && { color: colors.premium }]}>{planName}</AppText>
           </View>
+          <UsernameProfileRow />
+          </>
         )}
 
         {/* The assistant, the page menu and News used to sit on the bar / Home header; the Desk's bar has four tabs, so they are here. */}

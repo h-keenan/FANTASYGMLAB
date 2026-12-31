@@ -89,6 +89,7 @@ import {
 import { ruleLines, seatJoinBody, visitorSeatStage } from '../lib/simFriendRules';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
+import { useRequireUsername } from '../context/UsernameGateContext';
 
 /**
  * Fantasy Sim friend lobbies (invite and public), built from the UI kit. Web twin: web-next/src/components/SimLobbyContent.tsx.
@@ -196,6 +197,7 @@ export function SimLobbyHubView({ onOpen, onCreate, onOpenLeague }: { onOpen: (c
 
 export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) => void }) {
   const styles = useLobbyStyles();
+  const requireUsername = useRequireUsername();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [options, setOptions] = useState<SimLobbyOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -314,7 +316,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
         );
       })()}
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
-      <Button label="Create league" loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onPress={() => void create()} />
+      <Button label="Create league" loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onPress={() => void requireUsername(() => create(), 'Save and create')} />
     </LobbyScroll>
   );
 }
@@ -322,6 +324,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
 export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpenLeague }: { code: string; onGone: () => void; onOpenHub: () => void; onOpenDraft: (gameId: string) => void; onOpenLeague?: (leagueId: string) => void }) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const styles = useLobbyStyles();
+  const requireUsername = useRequireUsername();
   const [lobby, setLobby] = useState<SimLobby | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState<LobbyGone | null>(null);
@@ -497,13 +500,13 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
               <Input value={teamName} maxLength={40} placeholder="Your Team" accessibilityLabel="Your team name" onChangeText={setTeamName} />
             </View>
             <Button label="Join league" loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage('lobby_started') : lobby.seats_open <= 0 ? lobbyReasonMessage('lobby_full') : undefined}
-              onPress={() => void act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))} />
+              onPress={() => void requireUsername(() => act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby)), 'Save and join')} />
           </View>
         </Surface>
   );
   // Somebody with the code of a started league sees the open teams first, in the join card's place.
   const seatsNode = visitor ? (
-    <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => act(() => api.joinSimLobby(lobby.code, '', seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby))} />
+    <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => void requireUsername(() => act(() => api.joinSimLobby(lobby.code, '', seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby)), 'Save and join')} />
   ) : null;
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   return (

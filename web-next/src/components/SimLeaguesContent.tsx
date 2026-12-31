@@ -22,6 +22,7 @@ import { DeskColumns } from "@/components/ui/DeskColumns";
 import { ListRow } from "@/components/ui/ListRow";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
+import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
 import {
@@ -83,6 +84,9 @@ import {
 import { GAUNTLET_PATH, GAUNTLET_TITLE, isGauntletPool, poolChipLines, poolTonightTitle } from "@/lib/simGauntlet";
 import type { LeagueResult } from "@/lib/simLeagueRanks";
 import type { TradeCounters } from "@/lib/simFriendTrades";
+import type { ChatAvailability } from "@/lib/simChat";
+import { SimChatEntry } from "@/components/SimChat";
+import { subtitleWith } from "@/lib/simUsername";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
@@ -105,6 +109,7 @@ function NotOpen() {
 
 export function SimLeaguesHome() {
   const router = useRouter();
+  const requireUsername = useRequireUsername();
   const now = useNow();
   const toast = useLeagueToast();
   const [name, setName] = useState("");
@@ -125,7 +130,7 @@ export function SimLeaguesHome() {
   const week = groups.open.find((l) => l.status === "open") ?? null;
   const block = week ? joinBlock(week, now) : null;
 
-  const join = async (league: LeagueSummary) => {
+  const joinNow = async (league: LeagueSummary) => {
     if (busy) return;
     setBusy(true);
     setJoinError("");
@@ -142,6 +147,8 @@ export function SimLeaguesHome() {
       setBusy(false);
     }
   };
+
+  const join = (league: LeagueSummary) => requireUsername(() => joinNow(league), "Save and join"); // asks for a username first, only when one is needed
 
   return (
     <Shell>
@@ -251,7 +258,7 @@ export function SimLeagueDetail({ id }: { id: string }) {
   if (lobby && friend) return <Shell>{strip}<FriendDraftingView data={lobby} friend={friend} reload={res.reload} /></Shell>;
   if (lobby) return <Shell>{strip}<LobbyView id={id} data={lobby} cancelled={screen === "cancelled"} reload={res.reload} /></Shell>;
   const day = asDay(res.data);
-  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} reload={res.reload} />}</Shell>;
+  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} reload={res.reload} />}</Shell>;
   return <Shell><ErrorState compact message={LEAGUE_LOAD_ERROR} onRetry={res.reload} /></Shell>;
 }
 
@@ -281,7 +288,7 @@ function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyRespons
             <Surface padding="none">
               {lobby.seats.map((seat) =>
                 seat.kind === "person" ? (
-                  <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={seat.is_you ? "You" : undefined} />
+                  <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={subtitleWith(seat.username, seat.is_you ? "You" : undefined)} />
                 ) : (
                   <ListRow key={seat.seat} avatar={<AiSeatMark />} title="AI GM" subtitle="Holds an empty seat" />
                 ),
@@ -296,6 +303,7 @@ function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyRespons
 
 function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLobbyResponse; cancelled: boolean; reload: () => void }) {
   const router = useRouter();
+  const requireUsername = useRequireUsername();
   const now = useNow();
   const toast = useLeagueToast();
   const [name, setName] = useState("");
@@ -306,7 +314,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
   const block = joinBlock(league, now);
   const mine = lobby.seats.find((s) => s.is_you);
 
-  const join = async () => {
+  const joinNow = async () => {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -320,6 +328,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
       setBusy(false);
     }
   };
+  const join = () => requireUsername(() => joinNow(), "Save and join");
   const leave = async () => {
     const out = await api.leaveLeague(id);
     if (!out.ok) {
@@ -382,7 +391,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
               <Surface padding="none">
                 {lobby.seats.map((seat) =>
                   seat.kind === "person" ? (
-                    <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={seat.is_you ? "You" : undefined} trailing={seat.is_you && seat.name_hidden ? <Tag label="Name hidden" tone="caution" /> : undefined} />
+                    <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={subtitleWith(seat.username, seat.is_you ? "You" : undefined)} trailing={seat.is_you && seat.name_hidden ? <Tag label="Name hidden" tone="caution" /> : undefined} />
                   ) : (
                     <ListRow key={seat.seat} avatar={<AiSeatMark />} title="Open seat" subtitle="An AI GM fills it at the start" trailing={<Tag label="AI GM" />} />
                   ),
@@ -397,7 +406,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
   );
 }
 
-function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; reload: () => void }) {
+function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; chat?: ChatAvailability; reload: () => void }) {
   const router = useRouter();
   const now = useNow();
   const toast = useLeagueToast();
@@ -484,6 +493,7 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
         }
         side={
           <>
+            <SimChatEntry leagueId={id} chat={chat} />
             {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
             {pool ? (
               <ButtonLink href={GAUNTLET_PATH} variant="secondary" fullWidth>{GAUNTLET_TITLE}</ButtonLink>
@@ -502,7 +512,7 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
   );
 }
 
-function FinalView({ id, day, friend, trades, result, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; result: LeagueResult | null | undefined; reload: () => void }) {
+function FinalView({ id, day, friend, trades, chat, result, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; chat?: ChatAvailability; result: LeagueResult | null | undefined; reload: () => void }) {
   const pool = isGauntletPool(day.league);
   const mates = friend !== null || isFriendLeague(day.league) || pool;
   const [reporting, setReporting] = useState(false);
@@ -532,6 +542,7 @@ function FinalView({ id, day, friend, trades, result, reload }: { id: string; da
         }
         side={
           <>
+            <SimChatEntry leagueId={id} chat={chat} />
             <SectionHeading>Final table</SectionHeading>
             <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
           </>

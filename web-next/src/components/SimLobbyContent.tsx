@@ -19,6 +19,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
+import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
 import {
@@ -173,6 +174,7 @@ export function SimLobbyHub() {
 
 export function SimLobbyCreate() {
   const router = useRouter();
+  const requireUsername = useRequireUsername();
   const [options, setOptions] = useState<SimLobbyOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -211,7 +213,7 @@ export function SimLobbyCreate() {
   const friend: FriendOptions | null = friendOptionsOn(options) ? options.friend_settings : null;
   const settingValues = friend ? (settings ?? friendInitialValues(friend)) : {};
 
-  const create = async () => {
+  const createNow = async () => {
     setBusy(true);
     setError(null);
     setRefusal({ byField: {}, general: "" });
@@ -236,6 +238,7 @@ export function SimLobbyCreate() {
     }
   };
 
+  const create = () => requireUsername(() => createNow(), "Save and create"); // asks for a username first, only when one is needed
   const createCard = lobbyCreateCard(options);
   return (
     <main className="page-shell flex flex-col gap-4">
@@ -291,6 +294,7 @@ export function SimLobbyCreate() {
 
 export function SimLobbyDetail({ code }: { code: string }) {
   const router = useRouter();
+  const requireUsername = useRequireUsername();
   const [lobby, setLobby] = useState<SimLobby | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState<"never_found" | "deleted" | null>(null);
@@ -479,7 +483,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
               <Input value={teamName} maxLength={40} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
             </label>
             <Button fullWidth loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage("lobby_started") : lobby.seats_open <= 0 ? lobbyReasonMessage("lobby_full") : undefined}
-              onClick={() => act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))}>
+              onClick={() => void requireUsername(() => act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby)), "Save and join")}>
               Join league
             </Button>
           </div>
@@ -487,7 +491,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   );
   // Somebody with the code of a started league sees the open teams first, in the join card's place.
   const seatsNode = visitor ? (
-    <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => act(() => api.joinSimLobby(lobby.code, "", seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby))} />
+    <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => void requireUsername(() => act(() => api.joinSimLobby(lobby.code, "", seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby)), "Save and join")} />
   ) : null;
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   return (
