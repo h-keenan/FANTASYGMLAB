@@ -5,14 +5,14 @@ import { AppShellBar } from "./AppShellBar";
 import { useSimNotifications } from "./SimNotificationBell";
 import { api } from "@/lib/api";
 
-const nav = vi.hoisted(() => ({ pathname: "/dashboard/league-1", leagueId: "league-1" as string | undefined, visible: true }));
+const nav = vi.hoisted(() => ({ pathname: "/dashboard/league-1", leagueId: "league-1" as string | undefined, search: "", visible: true }));
 vi.mock("@/context/ValuationLensContext", () => ({
   useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => nav.pathname,
   useParams: () => (nav.leagueId ? { leagueId: nav.leagueId } : {}),
-  useSearchParams: () => new URLSearchParams("name=My%20League"),
+  useSearchParams: () => new URLSearchParams(nav.search || "name=My%20League"),
 }));
 vi.mock("@/lib/useShellNav", () => ({ useShellNav: () => ({ enabled: nav.visible, barVisible: nav.visible }) }));
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: { user: { id: "u1" } } }) }));
@@ -64,16 +64,29 @@ describe("AppShellBar", () => {
     nav.leagueId = "league-1";
   });
 
-  it("Friends joins the Fantasy Sim bar only when friends is switched on, and lights on the Friends page", async () => {
+  it("Social is in the header, not in the bar: opened from the Fantasy Sim home it keeps that bar", () => {
     const spy = vi.spyOn(api, "getFriendsCount").mockResolvedValue({ ok: true, count: 0 } as never);
     nav.pathname = "/friends";
     nav.leagueId = undefined;
+    nav.search = "sim=home";
     render(<AppShellBar />);
     const bar = screen.getByRole("navigation", { name: "Fantasy Sim sections" });
-    await waitFor(() => expect(within(bar).getByRole("link", { name: "Friends" })).toHaveAttribute("href", "/friends"));
-    expect(within(bar).getAllByRole("link").map((l) => l.textContent)).toEqual(["Home", "Leagues", "Friends"]);
-    expect(within(bar).getByRole("link", { name: "Friends" })).toHaveAttribute("aria-current", "page");
+    expect(within(bar).getAllByRole("link").map((l) => l.textContent)).toEqual(["Home", "Leagues"]);
+    expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+    nav.search = "";
+    nav.pathname = "/dashboard/league-1";
+    nav.leagueId = "league-1";
+  });
+
+  it("Social opened from a real league keeps that league's bar", () => {
+    nav.pathname = "/friends";
+    nav.leagueId = undefined;
+    nav.search = "league=league-1&name=My%20League";
+    render(<AppShellBar />);
+    const bar = screen.getByRole("navigation", { name: "League sections" });
+    expect(within(bar).getByRole("link", { name: "Today" })).toHaveAttribute("href", "/dashboard/league-1?name=My%20League");
+    nav.search = "";
     nav.pathname = "/dashboard/league-1";
     nav.leagueId = "league-1";
   });

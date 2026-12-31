@@ -13,7 +13,7 @@ export const SAMPLE_SELECT_EVENT = "fgl:sample-select";
 export const SAMPLE_ACTIVE_EVENT = "fgl:sample-active";
 
 /** Paths that work with no league connected (everything else under General/Account needs saved leagues). */
-const DEMO_USABLE_PATHS = new Set(["/gm-game", "/news", "/community", "/premium", "/account"]);
+const DEMO_USABLE_PATHS = new Set(["/gm-game", "/news", "/community", "/friends", "/premium", "/account"]);
 
 export function isSamplePath(pathname: string | null | undefined): boolean {
   return pathname === SAMPLE_PATH || pathname === `${SAMPLE_PATH}/`;

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,6 +15,8 @@ vi.mock("@/lib/shareInvite", () => ({ shareInvite: share, inviteShareNote: () =>
 const mocks = vi.hoisted(() => ({
   getFriendsPage: vi.fn(),
   getFriendsCount: vi.fn(),
+  getFriendPerson: vi.fn(),
+  getFriendBlocks: vi.fn(),
   getFriendSuggestions: vi.fn(),
   findFriend: vi.fn(),
   sendFriendRequest: vi.fn(),
@@ -36,9 +39,11 @@ vi.mock("@/lib/api", async () => {
   return { ...actual, api: { ...actual.api, ...mocks } };
 });
 
-import { FriendsPage } from "./FriendsPage";
+import { FriendsTab } from "./FriendsPage";
+import { resetSharedCount, useFriendsStore } from "./useFriends";
+import { SocialIcon } from "./SocialIcon";
 import { FriendAddPage } from "./FriendAddPage";
-import { FriendsIcon, FriendsProfileRow } from "./FriendsEntry";
+import { FriendsProfileRow } from "./FriendsEntry";
 import { InviteFriendsSheet } from "./InviteFriendsSheet";
 import { FRIENDS_SUGGESTIONS, FRIENDS_TOKEN, friendsCount, friendsEmpty, friendsPage, inviteSheet } from "@/lib/simFriendsFixtures";
 
@@ -47,28 +52,41 @@ const err404 = () => Object.assign(new Error("Not found"), { status: 404 });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetSharedCount();
   auth.session = { user: { id: "u" } };
   mocks.getFriendsPage.mockResolvedValue(friendsPage());
   mocks.getFriendSuggestions.mockResolvedValue({ ...ok, suggestions: FRIENDS_SUGGESTIONS });
   mocks.getFriendsCount.mockResolvedValue(friendsCount());
 });
 
+function FriendsPage() {
+  const { store, snap } = useFriendsStore();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" aria-label="Share my friend link" data-testid="friends-share" onClick={() => setOpen(true)} />
+      <FriendsTab store={store} snap={snap} linkOpen={open} onLinkClose={() => setOpen(false)} />
+    </>
+  );
+}
+
 describe("the people icon and the profile row", () => {
   it("shows the count of requests plus invites", async () => {
-    render(<FriendsIcon />);
-    expect(await screen.findByTestId("friends-count")).toHaveTextContent("2");
-    expect(screen.getByRole("link", { name: "Friends, 2 waiting" })).toHaveAttribute("href", "/friends");
+    render(<SocialIcon style={{}} />);
+    expect(await screen.findByTestId("social-count")).toHaveTextContent("2");
+    expect(screen.getByRole("link", { name: "Social, 2 new" })).toHaveAttribute("href", "/friends");
   });
 
   it("shows the icon with no number when nothing waits, and 9+ past nine", async () => {
     mocks.getFriendsCount.mockResolvedValue(friendsCount({ count: 0 }));
-    const { unmount } = render(<FriendsIcon />);
-    expect(await screen.findByTestId("friends-icon")).toBeInTheDocument();
-    expect(screen.queryByTestId("friends-count")).toBeNull();
+    const { unmount } = render(<SocialIcon style={{}} />);
+    expect(await screen.findByTestId("social-icon")).toBeInTheDocument();
+    expect(screen.queryByTestId("social-count")).toBeNull();
     unmount();
+    resetSharedCount();
     mocks.getFriendsCount.mockResolvedValue(friendsCount({ count: 14 }));
-    render(<FriendsIcon />);
-    expect(await screen.findByTestId("friends-count")).toHaveTextContent("9+");
+    render(<SocialIcon style={{}} />);
+    expect(await screen.findByTestId("social-count")).toHaveTextContent("9+");
   });
 
   it("draws nothing when friends are off (404, unavailable or a failed read), and never a placeholder first", async () => {
@@ -77,7 +95,7 @@ describe("the people icon and the profile row", () => {
       if (reject === true) mocks.getFriendsCount.mockRejectedValue(err404());
       else if (reject === false) mocks.getFriendsCount.mockResolvedValue({ ok: false, reason: "friends_unavailable" });
       else mocks.getFriendsCount.mockRejectedValue(new Error("offline"));
-      const { container, unmount } = render(<><FriendsIcon /><FriendsProfileRow /></>);
+      const { container, unmount } = render(<><SocialIcon style={{}} /><FriendsProfileRow /></>);
       expect(container).toBeEmptyDOMElement();
       await act(async () => { await Promise.resolve(); });
       expect(container).toBeEmptyDOMElement();
@@ -85,19 +103,19 @@ describe("the people icon and the profile row", () => {
     }
   });
 
-  it("the profile row says Friends with the count and goes to the page", async () => {
+  it("the profile row says Social with the count and goes to the page", async () => {
     render(<FriendsProfileRow />);
     const row = await screen.findByTestId("friends-row");
     expect(within(row).getByRole("link")).toHaveAttribute("href", "/friends");
-    expect(row).toHaveTextContent("Friends");
+    expect(row).toHaveTextContent("Social");
   });
 });
 
 describe("the Friends page", () => {
   it("loads, then shows requests, league invites, friends, sent requests and suggestions", async () => {
     render(<FriendsPage />);
-    expect(await screen.findByTestId("friends-requests")).toHaveTextContent("@copperkid");
-    expect(screen.getByTestId("friends-invites")).toHaveTextContent("@mooseline");
+    expect(await screen.findByTestId("friends-needs")).toHaveTextContent("@copperkid");
+    expect(screen.getByTestId("friends-needs")).toHaveTextContent("@mooseline");
     expect(screen.getByRole("link", { name: /View Thursday Lights/ })).toHaveAttribute("href", "/sim-lobby/THU123");
     expect(screen.getByTestId("friends-list")).toHaveTextContent("@foxden");
     expect(screen.getByTestId("friends-list")).toHaveTextContent("4");
@@ -107,7 +125,7 @@ describe("the Friends page", () => {
 
   it("asks for the username once the page is ready", async () => {
     render(<FriendsPage />);
-    await screen.findByTestId("friends-requests");
+    await screen.findByTestId("friends-needs");
     expect(gate.run).toHaveBeenCalledWith(expect.any(Function), "Save and add friends");
   });
 
@@ -118,7 +136,7 @@ describe("the Friends page", () => {
     expect(await screen.findByText("No friends yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share my friend link" })).toBeInTheDocument();
     expect(screen.getByLabelText("Find by username")).toBeInTheDocument();
-    expect(screen.queryByTestId("friends-requests")).toBeNull();
+    expect(screen.queryByTestId("friends-needs")).toBeNull();
   });
 
   it("friends off: a plain line, no controls", async () => {
@@ -162,7 +180,7 @@ describe("the Friends page", () => {
     const accept = await screen.findByRole("button", { name: "Accept @copperkid" });
     fireEvent.click(accept);
     fireEvent.click(accept);
-    expect(screen.queryByTestId("friends-requests")).toBeNull();
+    expect(screen.getByTestId("friends-needs")).not.toHaveTextContent("@copperkid");
     expect(screen.getByTestId("friends-list")).toHaveTextContent("@copperkid");
     await act(async () => release());
     expect(mocks.acceptFriendRequest).toHaveBeenCalledTimes(1);
@@ -174,14 +192,14 @@ describe("the Friends page", () => {
     render(<FriendsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Accept @copperkid" }));
     expect(await screen.findByTestId("friends-notice")).toHaveTextContent(/full/i);
-    expect(screen.getByTestId("friends-requests")).toHaveTextContent("@copperkid");
+    expect(screen.getByTestId("friends-needs")).toHaveTextContent("@copperkid");
   });
 
   it("decline removes the request", async () => {
     mocks.declineFriendRequest.mockResolvedValue(ok);
     render(<FriendsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Decline @copperkid" }));
-    await waitFor(() => expect(screen.queryByTestId("friends-requests")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("friends-needs")).not.toHaveTextContent("@copperkid"));
     expect(mocks.declineFriendRequest).toHaveBeenCalledWith("copperkid");
   });
 
@@ -267,8 +285,11 @@ describe("the Friends page", () => {
   describe("a friend", () => {
     const openFoxden = async () => {
       render(<FriendsPage />);
+      mocks.getFriendPerson.mockResolvedValue({ ok: true, reason: "", person: { username: "foxden", crest_seed: "abc", state: "friends", facts: { leagues_together: 2 }, rank: null, public_id: null, trade_leagues: [] } });
       fireEvent.click(await screen.findByRole("button", { name: /@foxden/ }));
-      return await screen.findByTestId("friend-sheet");
+      const card = await screen.findByTestId("person-card");
+      fireEvent.click(await within(card).findByTestId("person-more"));
+      return card;
     };
 
     it("remove is asked in place, then goes out and closes the sheet", async () => {

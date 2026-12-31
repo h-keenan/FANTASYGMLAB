@@ -23,7 +23,7 @@ export function goToPlace(place: Place): void {
 /** Called on every page change (the footer, mounted once at the root, is where): remembers the page for its place. */
 export function trackPlacePage(routeName: string | undefined, params: object | undefined): void {
   const place = placeForRoute(routeName, params);
-  if (!place || !routeName) return;
+  if (!place || !routeName || routeName === 'Friends') return; // Social only passes through a place
   // A league's detail pages (a player, a matchup) belong to the tab they were opened from, which has its own history: remember the section.
   if ((TAB_STACK_PAGES as readonly string[]).includes(routeName)) return;
   rememberRoute(place, routeName, params);

@@ -5,7 +5,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { GlyphWell } from "@/components/friends/FriendGlyph";
-import { FriendsIcon } from "@/components/friends/FriendsEntry";
 import { PillRow } from "@/components/PillRow";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
@@ -24,7 +23,7 @@ import { simHubEmptyHint, simHubMode, simHubPresetChips, simHubPresets, type Sim
 
 /**
  * The Fantasy Sim home (the approved picture "Sim home"): three parts. "Your turn" appears only when something waits for you; "Play" is the
- * tiles (Daily Season, Ranked, With friends, Solo game, and the Gauntlet while its season is open, each only when the server has it on);
+ * tiles (Daily Season, Ranked, Friends leagues, Solo game, and the Gauntlet while its season is open, each only when the server has it on);
  * "Your leagues and games" is one list with a tag (Friends, Ranked, Solo) and See all past a handful. With every switch off the page is the
  * Solo tile and the saved games, so nothing anybody can reach today is lost (saved games, delete, the explainer). What is on, and what
  * waits, comes from lib/simHomePage.ts (the same file the app uses). Real NFL leagues are never part of this page. Mobile twin:
@@ -195,7 +194,6 @@ export function SimHub({
     <>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-extrabold">Fantasy Sim</h2>
-        <FriendsIcon />
       </div>
       <DeskColumns
         sideSize="wide"

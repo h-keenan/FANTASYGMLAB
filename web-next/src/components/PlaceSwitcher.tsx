@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
-import { FriendLeaguesSection } from "@/components/friends/FriendLeaguesSection";
 import { Input } from "@/components/Input";
 import { PlaceCrest } from "@/components/PlaceCrest";
 import { PillRow } from "@/components/PillRow";
@@ -117,7 +116,6 @@ export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: (
         <div className="flex flex-col gap-1">
           <Caption>Fantasy Sim</Caption>
           <Surface padding="none">{model.sim.map(renderRow)}</Surface>
-          <FriendLeaguesSection onNavigate={onClose} />
         </div>
       ) : null}
       {model.noMatch ? (

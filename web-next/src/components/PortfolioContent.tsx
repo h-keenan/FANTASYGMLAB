@@ -1,6 +1,5 @@
 "use client";
 
-import { FriendLeaguesSection } from "@/components/friends/FriendLeaguesSection";
 import { rosterValueRankLabel } from "@/lib/computedSurface";
 import { PageTitle } from "@/components/PageTitle";
 import { InfoMark } from "@/components/ui/InfoMark";
@@ -501,8 +500,6 @@ export function PortfolioShell() {
   return (
     <main className="page-shell page-shell-desk" data-portfolio-shell="">
       <PortfolioHeader title="Your leagues" />
-
-      <FriendLeaguesSection />
       <div className="desk-grid flex flex-col gap-4">
         {Array.from({ length: PORTFOLIO_SHELL_SKELETON_COUNT }, (_, index) => (
           <PortfolioLeagueSkeleton key={index} />
@@ -692,7 +689,6 @@ export function PortfolioContent({
             <SampleLeagueLink />
           </div>
         </EmptyState>
-        <FriendLeaguesSection />
         <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} notice={restoreNotice} />
         {archivedToast}
       </main>

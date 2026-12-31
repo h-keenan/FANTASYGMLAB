@@ -94,7 +94,7 @@ function tilesFor(s: HomeSources): HomeTile[] {
     tiles.push({ key: "daily", title: "Daily Season", line: kind === "continue" ? "Keep playing" : kind === "finished" ? "See the board" : kind === "used" ? "Back tomorrow" : "New one today", icon: "calendar" });
   }
   if (s.ranked.status === "on") tiles.push({ key: "ranked", title: "Ranked", line: "Climb the ranks", icon: "trophy" });
-  if (s.lobbies.status === "on") tiles.push({ key: "friends", title: "With friends", line: "Start or join a league", icon: "people" });
+  if (s.lobbies.status === "on") tiles.push({ key: "friends", title: "Friends leagues", line: "Start or join a league", icon: "people" });
   tiles.push({ key: "solo", title: "Solo game", line: "Play at your pace", icon: "flash" });
   if (s.gauntlet.status === "on" && ["signup", "waiting", "pool_stage", "knockout"].includes(s.gauntlet.data.stage)) {
     tiles.push({ key: "gauntlet", title: "Gauntlet", line: s.gauntlet.data.stage === "signup" ? "Sign-up is open" : "In progress", icon: "ribbon" });

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppText from './AppText';
 import HeaderBackdrop from './HeaderBackdrop';
 import LeagueHeaderMenu from './LeagueHeaderMenu';
+import { SocialIcon } from './friends/SocialIcon';
 import PlaceButton from './PlaceButton';
 import PlaceSwitcherSheet from './PlaceSwitcherSheet';
 import Icon from './Icon';
@@ -36,6 +37,9 @@ export const HEADER_RIBBON_HEIGHT = 38;
  * the default below unless a page sets its own `headerRight` (an extra menu row, no actions at all). The
  * header's measured height never changes while scrolling (the ribbon folds inside it), so content never jumps.
  */
+/** Immersive pages keep a bare header: no people icon on the paywall, the live draft room, the first-run flow or the sample league. */
+const HEADER_WITHOUT_SOCIAL: ReadonlySet<string> = new Set(['Paywall', 'TrialLapsed', 'LiveDraft', 'Onboarding', 'SampleLeague']);
+
 export default function AppHeader({ options, route, navigation }: NativeStackHeaderProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -48,7 +52,7 @@ export default function AppHeader({ options, route, navigation }: NativeStackHea
   // The header button (lib/headerPlace.ts): a page in a Sim place, or "All your leagues", carries it here. A real league's pages carry it through
   // their own title (components/ScreenHeaderTitle.tsx), except News, which is named by the page itself.
   const place = placeForRoute(route.name, route.params);
-  const placeHere = place !== null && (place.kind !== 'league' || route.name === 'News');
+  const placeHere = place !== null && (place.kind !== 'league' || route.name === 'News' || route.name === 'Friends');
   const placeRoot = placeHere && isPlaceRootRoute(route.name);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherSeen, setSwitcherSeen] = useState(false);
@@ -100,6 +104,7 @@ export default function AppHeader({ options, route, navigation }: NativeStackHea
             ) : null}
           </View>
           {placeHere && !placeRoot ? <PlaceButton compact place={place} onOpen={openSwitcher} /> : null}
+          {HEADER_WITHOUT_SOCIAL.has(route.name) ? null : <SocialIcon place={place} />}
           {options.headerRight ? options.headerRight({ canGoBack: under, tintColor: tint }) : <DefaultHeaderRight params={route.params} />}
         </View>
         {placeHere && switcherSeen ? <PlaceSwitcherSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} place={place} /> : null}

@@ -35,7 +35,6 @@ vi.mock("@/lib/api", async () => {
 import { FriendInvite } from "./FriendInvite";
 import { FriendLeagueCreate } from "./FriendLeagueCreate";
 import { FriendLeagueHome } from "./FriendLeagueHome";
-import { FriendLeaguesSection } from "./FriendLeaguesSection";
 import { LessonView } from "./LessonView";
 import type { FriendLeague, FriendOptions } from "@/lib/friendLeagues";
 
@@ -357,22 +356,6 @@ describe("lessons", () => {
   it("an unknown lesson is a plain not found", () => {
     render(<LessonView lessonKey="nope" />);
     expect(screen.getByText("Lesson not found")).toBeInTheDocument();
-  });
-});
-
-describe("the way back into a league", () => {
-  it("renders nothing when friends leagues are unavailable", async () => {
-    mocks.getMyFriendLeagues.mockResolvedValue({ ok: false, reason: "friend_leagues_unavailable" });
-    const { container } = render(<FriendLeaguesSection />);
-    await waitFor(() => expect(mocks.getMyFriendLeagues).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("lists my leagues with a link into each", async () => {
-    mocks.getMyFriendLeagues.mockResolvedValue({ ok: true, reason: "", leagues: [league({ is_commissioner: true })] });
-    render(<FriendLeaguesSection />);
-    const row = await screen.findByRole("link", { name: /Sunday Regulars, Commissioner, 2 of 8 teams/ });
-    expect(row).toHaveAttribute("href", "/friends/K7M2QX");
   });
 });
 

@@ -130,7 +130,10 @@ export function CommunityTradesContent({
   onReact,
   onToggleOptOut,
   shared,
+  embedded = false,
 }: {
+  /** Inside the Social page: no page shell of its own and no second heading. */
+  embedded?: boolean;
   trades: CommunityTradeItem[];
   reactionEmoji: string[];
   optedOut: boolean;
@@ -149,11 +152,13 @@ export function CommunityTradesContent({
 }) {
   const [togglingOptOut, setTogglingOptOut] = useState(false);
 
+  const Shell = embedded ? "div" : "main";
   return (
-    <main className="page-shell page-shell-desk">
+    <Shell className={embedded ? "flex flex-col gap-4" : "page-shell page-shell-desk"}>
       <header className="flex flex-col gap-2">
         <PageTitle
           page="Community"
+          hideHeading={embedded}
           info={
             <p>{COMMUNITY_FEED_INFO}</p>
           }
@@ -198,6 +203,6 @@ export function CommunityTradesContent({
       )}
       {shared ? <SharedTradesFeed {...shared} /> : null}
       <ValuesCredit />
-    </main>
+    </Shell>
   );
 }

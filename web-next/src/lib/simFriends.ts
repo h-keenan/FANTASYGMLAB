@@ -47,7 +47,7 @@ export interface FriendsPageData {
 }
 
 export type FriendsPageResponse = FriendsEnvelope & Partial<FriendsPageData>;
-export type FriendsCountResponse = FriendsEnvelope & { count?: number; requests?: number; league_invites?: number };
+export type FriendsCountResponse = FriendsEnvelope & { count?: number; requests?: number; league_invites?: number; chat_unread?: number; total?: number };
 export type FriendFindResponse = FriendsEnvelope & { person?: FriendFound };
 export type FriendSendResponse = FriendsEnvelope & { state?: FriendState; duplicate?: boolean };
 export type FriendSuggestionsResponse = FriendsEnvelope & { suggestions?: FriendListRow[] };
@@ -110,6 +110,8 @@ export function friendCrestLetter(username: string): string {
 // ----------------------------------------------------------------------------------------------------------- words
 
 export const FRIENDS_TITLE = "Friends";
+/** The title of the page that holds the Friends tab (route /friends). */
+export const SOCIAL_PAGE_TITLE = "Social";
 export const FRIENDS_ICON_LABEL = "Friends";
 export const FRIENDS_FIND_LABEL = "Find by username";
 export const FRIENDS_FIND_BUTTON = "Find";

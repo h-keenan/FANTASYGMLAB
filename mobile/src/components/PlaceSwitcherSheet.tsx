@@ -11,7 +11,6 @@ import PlaceCrest from './PlaceCrest';
 import SegmentedControl from './SegmentedControl';
 import { Sheet } from './Sheet';
 import { LENS_LABELS } from './EvaluationLensHeaderButton';
-import { FriendLeaguesSection } from './friends/FriendLeaguesSection';
 import Icon from './Icon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
@@ -85,7 +84,6 @@ export default function PlaceSwitcherSheet({ open, onClose, place }: { open: boo
         <View style={styles.group}>
           <AppText style={styles.groupCaption}>Fantasy Sim</AppText>
           <GlassCard padding="none">{model.sim.map(row)}</GlassCard>
-          <FriendLeaguesSection onOpen={(code) => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.push('FriendLeagueHome', { code })))} />
         </View>
       ) : null}
       {model.noMatch ? (
