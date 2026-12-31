@@ -23,6 +23,7 @@ from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
+from modules.sim import real_locks, real_week
 from modules.sim import friend_invites, friends, friends_views
 from modules.sim import usernames
 from modules.sim.lobby import LobbyStore
@@ -226,7 +227,14 @@ def add_league_routes(
         if not member.get("tid"):
             return core.reply("league_not_playing")
         snap = core.get_snapshot(s, league_id)
-        return core.reply(**views.lineup(snap, s.load_state(league_id, snap), str(member["tid"])))
+        state = s.load_state(league_id, snap)
+        out = views.lineup(snap, state, str(member["tid"]))
+        row = s.get(league_id)
+        if real_locks.is_real(row):  # real leagues: each player's kickoff and whether he is locked now, from one read of the week's games
+            real_locks.annotate(out, real_locks.load(s, row, state.week, now(), state=state, pids=state.rosters[str(member["tid"])]), snap)
+            out.update(real_week.claims_note(s, row, state))  # when claims run next (there are no pickups before then)
+            out["bye_warnings"] = real_week.bye_warnings(snap, state, str(member["tid"]))  # a starter on a bye: a warning, never a silent change
+        return core.reply(**out)
 
     @router.get("/leagues/{league_id}/free-agents")
     @guarded
@@ -239,7 +247,13 @@ def add_league_routes(
         if not member.get("tid"):
             return core.reply("league_not_playing")
         snap = core.get_snapshot(s, league_id)
-        return core.reply(**views.free_agents(snap, s.load_state(league_id, snap), str(member["tid"]), q=q, pos=pos, page=page, page_size=page_size))
+        state = s.load_state(league_id, snap)
+        out = views.free_agents(snap, state, str(member["tid"]), q=q, pos=pos, page=page, page_size=page_size)
+        row = s.get(league_id)
+        if real_locks.is_real(row):
+            real_locks.annotate(out["roster"], real_locks.load(s, row, state.week, now(), state=state, pids=state.rosters[str(member["tid"])]), snap)
+            out.update(real_week.claims_note(s, row, state))
+        return core.reply(**out)
 
     @router.get("/leagues/{league_id}/transactions")
     @guarded
@@ -256,7 +270,11 @@ def add_league_routes(
         snap = core.get_snapshot(s, league_id)
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
         names = views.team_names(snap, members, uid, reported)
-        return core.reply(**views.transactions(snap, s.load_state(league_id, snap), str(member["tid"]), names))
+        state = s.load_state(league_id, snap)
+        out = views.transactions(snap, state, str(member["tid"]), names)
+        if real_locks.is_real(row):
+            out.update(real_week.claims_note(s, row, state))
+        return core.reply(**out)
 
     @router.post("/leagues/{league_id}/report-name")
     @guarded

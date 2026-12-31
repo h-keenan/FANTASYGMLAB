@@ -63,9 +63,12 @@ def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
 
 def _player(snap: GameSnapshot, state: GameState, pid: str) -> dict[str, Any]:
     p = snap.players[pid]
-    status = "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
-    return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": p.nfl_team, "status": status,
-            **({"weeks_out": state.out[pid]} if pid in state.out else {}), **game_grades.grade_fields(snap, pid, state.view_no)}
+    real = bool(state.real_teams or state.real_out or state.real_opened)  # a real league: today's team and the public injury list, from the log
+    team = state.real_teams[pid] if pid in state.real_teams else p.nfl_team  # empty when the NFL cut him: he shows as without a team
+    status = ("out" if pid in state.out or pid in state.real_out or state.no_team(pid) else "bye" if int(snap.bye_weeks.get(team, 0)) == state.week else "healthy") if real \
+        else "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
+    return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": team, "status": status,
+            **({"weeks_out": state.out[pid]} if pid in state.out else {}), **({"injury": state.real_out[pid]} if pid in state.real_out else {}), **game_grades.grade_fields(snap, pid, state.view_no)}
 
 
 def _phase(snap: GameSnapshot, state: GameState) -> str:
@@ -269,7 +272,7 @@ def free_agents(snap: GameSnapshot, state: GameState, tid: str, *, q: str = "", 
     pids = []
     for pid in snap.pids:
         p = snap.players[pid]
-        if pid in owned or (pos and p.pos != pos):
+        if pid in owned or state.no_team(pid) or (pos and p.pos != pos):  # a player the NFL cut is not a free agent: nobody can claim a player with no team
             continue
         if needle and needle not in p.name.lower() and needle != p.nfl_team.lower():
             continue

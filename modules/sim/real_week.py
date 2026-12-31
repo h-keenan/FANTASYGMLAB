@@ -20,26 +20,28 @@ from __future__ import annotations
 import dataclasses
 import os
 from datetime import datetime, timedelta
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from modules.fantasy_scoring_engine import HALF_PPR, KICKER_AND_DEFENSE, PPR, STANDARD, TE_PREMIUM_KEY, score_stats
 from modules.fantasy_stats_source import WeekSnapshot
+from modules.sim import friend_rules
 from modules.sim import game_engine as eng
 from modules.sim import league_core as core
-from modules.sim import real_clock
+from modules.sim import real_clock, real_locks
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_scoring import PlayerWeek
 from modules.sim.game_setup import build_snapshot
-from modules.sim.game_state import Emitter, GameState, managed_tids
+from modules.sim.game_state import Emitter, GameState, managed_tids, team_of
 from modules.sim.game_store import GameConflict
-from modules.sim.game_types import GameSettings, GameSnapshot
+from modules.sim.game_types import GameSettings, GameSnapshot, slot_positions
 from modules.sim.league_store import EPOCH, LeagueStore, iso, parse_time
+from modules.sim.store import SimStoreError
 
 ENV_FLAG = "REAL_LEAGUES_ENABLED"
 MAX_RETRIES = 3
 SCHEDULE_RETRY_HOURS = 6  # a week the schedule does not know yet is looked at again this often
 PRESETS = {"ppr": PPR, "half": HALF_PPR, "std": STANDARD}
-PLAYED, BYE, NO_LINE, CANCELLED = "played", "bye", "no_line", "cancelled"
+PLAYED, BYE, NO_LINE, CANCELLED, POSTPONED = "played", "bye", "no_line", "cancelled", "postponed"
 
 
 def real_enabled(environ: Mapping[str, str] | None = None) -> bool:
@@ -67,6 +69,12 @@ def real_scoring(settings: GameSettings) -> dict[str, Any]:
     return out
 
 
+def unsupported_scoring(settings: GameSettings) -> list[str]:
+    """The scoring keys of this league that the scoring engine does not score (empty for every preset), so a league is never made with a rule that is silently ignored."""
+
+    return list(score_stats({}, real_scoring(settings)).unsupported_settings)
+
+
 def real_league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], pool_loader: core.PoolLoader) -> GameSnapshot:
     """The frozen players, schedule and teams of a real league. The pool is real players keyed by their gsis id; every simulated model
     (defense strength, injuries, depth charts, usage caps) is off, so nothing hidden can reach an AI GM."""
@@ -74,6 +82,9 @@ def real_league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]
     settings = GameSettings.parse({**(league.get("settings") or {}), "teams": int(league["teams"]), "user_slot": 1, "auto_lineup": False,
                                    "include_def": True})
     settings = dataclasses.replace(settings, defense_v=0, world_v=0, incumbent_v=0, injury_v=0, watch_v=0)
+    waiver = friend_rules.waiver_of(league) if league.get("variant") == "private" else {"mode": "worst", "budget": None}
+    if waiver["mode"] != "worst":  # the commissioner's waiver rule (rolling order or a budget with bids), frozen with the snapshot as in every friend league
+        settings = dataclasses.replace(settings, waiver_mode=waiver["mode"], waiver_budget=int(waiver["budget"] or 0))
     pool = pool_loader(settings)
     snap = build_snapshot(pool.rows, pool.bye_weeks, settings, int(league["seed"]), user_team_name=str(members[0]["team_name"]),
                           scoring_model="", notes=pool.notes)
@@ -91,10 +102,13 @@ def week_outcomes(snap: GameSnapshot, state: GameState, cal: real_clock.WeekCale
     ``bye`` (his team has no game) or ``no_line`` (his team played and he has no line: he did not play)."""
 
     called_off = cal.cancelled_teams
+    moved = cal.postponed_teams
     out: dict[str, str] = {}
     for pid in sorted(state.owner_map()):
-        team = snap.players[pid].nfl_team
-        if pid in week.lines:
+        team = team_of(state, snap, pid)  # the team he is on now (the log's), not the one he had at the draft
+        if team in moved:
+            out[pid] = POSTPONED  # his game was moved out of the week: no line counts, whatever the stats file holds
+        elif pid in week.lines:
             out[pid] = PLAYED
         elif team in called_off:
             out[pid] = CANCELLED
@@ -106,7 +120,8 @@ def week_outcomes(snap: GameSnapshot, state: GameState, cal: real_clock.WeekCale
 
 
 def settle_real_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week_snapshot: WeekSnapshot,
-                     calendar: real_clock.WeekCalendar, now: datetime) -> dict[str, Any]:
+                     calendar: real_clock.WeekCalendar, now: datetime, *, public: real_locks.PublicInfo | None = None,
+                     next_games: Sequence[Mapping[str, Any]] | None = None, between: Callable[[set[str]], set[str]] | None = None) -> dict[str, Any]:
     """Score ``state.week`` from ``week_snapshot`` and open the next week. Raises ``RealWeekNotReady`` unless the clock says the week
     can settle at ``now`` (every game that was not cancelled final, the stats loaded, the settle moment reached). Returns the recap."""
 
@@ -119,17 +134,19 @@ def settle_real_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: in
     if not ready.ready:
         raise RealWeekNotReady(ready)
     carried = [dict(c) for c in state.claims]  # a week's end clears the queue: the claims of a person who is still here are asked again below
-    core.lock_in(em, state)
-    ev = Evaluator(snap, state)
-    for tid in sorted(managed_tids(snap, state)):
-        if state.seats[tid]["manual_week"] == W:  # a lineup set by hand keeps its choices; a slot left empty (a cut, a trade) is filled
-            eng.fill_empty_slots(em, ev, tid, W)
+    if W > snap.settings.regular_weeks:  # the playoffs: nobody is handed to an AI GM for being away (the rules text says so); the count is not moved
+        em.emit(W, "engine", "lock_in", week=W, kept=[], missed=[])
+    else:
+        core.lock_in(em, state)
+    # Nothing here sets a lineup: every game of the week is over, so a slot that is empty now stays empty. Automatic lineups were decided when
+    # the week opened and looked at again only before each kickoff (real_locks.recheck_pass), from public numbers.
     ev = Evaluator(snap, state)
     scoring = real_scoring(snap.settings)
     played: dict[str, PlayerWeek] = {}
+    moved = calendar.postponed_teams
     for pid in snap.pids:
         line = week_snapshot.lines.get(pid)
-        if line is None:
+        if line is None or team_of(state, snap, pid) in moved or line.team in moved:
             continue
         result = score_stats(line.stats, scoring, position=snap.players[pid].pos, points_allowed=line.points_allowed)
         played[pid] = PlayerWeek(float(result.total), {k: v for k, v in sorted(line.stats.items()) if v}, True, False)  # never clipped: a bad week is negative
@@ -138,23 +155,203 @@ def settle_real_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: in
         "fingerprint": week_snapshot.fingerprint, "settled_at": iso(now), "settle_at": iso(calendar.settle_at) if calendar.settle_at else None,
         "players": week_outcomes(snap, state, calendar, week_snapshot), "byes": list(calendar.byes),
         "cancelled": [{"game_id": g["game_id"], "reason": str(g.get("reason") or "cancelled")} for g in calendar.cancelled],
+        **({"postponed": [{"game_id": g["game_id"], "moved_to": g.get("kickoff_at"), "text": moved[str(g["home_team"])]} for g in calendar.postponed]} if calendar.postponed else {}),
         "unsupported_settings": list(score_stats({}, scoring).unsupported_settings),
+        # a player who changed teams: the team he had when the week opened and the team the week judged him by
+        "teams": {pid: {"opened": state.real_opened.get(pid) or state.real_teams[pid], "now": state.real_teams[pid]} for pid in sorted(state.owner_map()) if pid in state.real_teams},
     }
     recap = eng._close_week(em, snap, state, seed, ev, played, [], {}, [], [], [], extra_payload={"real": real})
+    ties = tie_notes(snap, state, recap)
+    notes = [f"{g['away_team']} at {g['home_team']} was moved to {real_clock.eastern_text(real_clock.parse_utc(g.get('kickoff_at')))} and was not played this week, so its players scored 0."
+             for g in calendar.postponed if real_clock.parse_utc(g.get("kickoff_at")) is not None]
+    extra = {**({"ties": ties} if ties else {}), **({"notes": notes} if notes else {})}
     if state.status not in ("complete", "offseason"):
         for claim in carried:
             em.emit(state.week, "user", "waiver_claim", **claim)
-        open_real_week(em, snap, state, seed)
+        run = open_real_week(em, snap, state, seed, public=public, next_games=next_games, now=now, between=between)
+        em.emit(state.week, "engine", "real_recap", week=W, waivers=run["waivers"], transactions=run["transactions"], **extra)  # the claim results ride with the week they followed
+        recap = {**recap, "waivers": run["waivers"], "transactions": run["transactions"], **extra}
+    elif extra:
+        em.emit(state.week, "engine", "real_recap", week=W, waivers=[], transactions=[], **extra)
+        recap = {**recap, **extra}
     return recap
 
 
-def open_real_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> dict[str, Any]:
-    """Open ``state.week``: waivers (worst record first), AI trades and cover, then every AI GM's lineup and the people's. The same
-    steps, in the same order, as the start of a sim week (``game_engine._week_moves``)."""
+def tie_notes(snap: GameSnapshot, state: GameState, recap: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """A tied playoff game goes to the better seed (the rule the engine plays; the league's rules text says so before it matters). One plain row for
+    each game it decided. A tie in the regular season is just a tie in the standings, so it has no row."""
+
+    if recap.get("kind") != "playoff":
+        return []
+    seeds = list((state.playoff or {}).get("seeds") or ())
+    out: list[dict[str, Any]] = []
+    for g in recap.get("scores") or ():
+        if g.get("winner") and abs(g["home_pts"] - g["away_pts"]) < 1e-9 and g["home"] in seeds and g["away"] in seeds:
+            won, lost = g["winner"], g["home"] if g["winner"] == g["away"] else g["away"]
+            out.append({"home": g["home"], "away": g["away"], "winner": won, "pts": g["home_pts"],
+                        "text": f"Tied at {g['home_pts']:.2f}: {snap.team(won).name} (seed {seeds.index(won) + 1}) goes through over {snap.team(lost).name} "
+                                f"(seed {seeds.index(lost) + 1}) because a tied playoff game goes to the better seed."})
+    return out
+
+
+def open_real_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, *, public: real_locks.PublicInfo | None = None,
+                   next_games: Sequence[Mapping[str, Any]] | None = None, now: datetime | None = None,
+                   between: Callable[[set[str]], set[str]] | None = None) -> dict[str, Any]:
+    """Open ``state.week``: waivers (in the commissioner's mode), AI trades and cover, then every AI GM's lineup and the people's. The same
+    steps, in the same order, as the start of a sim week (``game_engine._week_moves``).
+
+    ``public`` (today's teams and the injury list) and ``next_games`` (the new week's schedule) are written into the log first (``real_teams``), so a
+    replay reads nothing. ``between`` runs right after that and before any claim: it receives the players whose game has already started and
+    puts in the trades that were waiting for the settle (returning the players still in a trade that is waiting, who cannot be dropped by a claim).
+    If a game of the new week has already started (late stats slid the settle past a kickoff) nobody whose game started moves: AI GMs make no claims or
+    trades, a claim that would move one is held for the next opening with a plain reason, and lineups only change in unlocked slots.
+
+    Returns ``waivers`` (one row for every claim, with ``ok``, ``reason`` and a plain ``text``) and ``transactions``."""
 
     W = state.week
-    waivers, trades, _, _ = eng._week_moves(em, snap, state, seed, W, managed_tids(snap, state), bool(state.seats))
-    return {"week": W, "waivers": waivers, "transactions": trades}
+    locked = real_locks.announce(em, snap, state, public, next_games, now, W) if (public is not None or next_games) else set()
+    in_trade = between(locked) if between is not None else set()
+    first = len(em.events)
+    rows = _precheck(em, snap, state, W, in_trade)
+    if locked:
+        moved = _late_moves(em, snap, state, seed, W, locked)
+        rows += moved["waivers"]
+        trades: list[dict[str, Any]] = moved["transactions"]
+    else:
+        waivers, trades, _, _ = eng._week_moves(em, snap, state, seed, W, managed_tids(snap, state), bool(state.seats))
+        rows += waivers
+    ran = {e["payload"].get("claim_id") for e in em.events[first:] if e["type"] == "waiver_result"}
+    for c in [dict(c) for c in state.claims if c["id"] in ran]:
+        em.emit(W, "engine", "waiver_cancel", id=c["id"])  # a claim that has its result leaves the queue: the next settle never runs it again
+    return {"week": W, "waivers": explain(snap, rows, em.events[first:]), "transactions": trades}
+
+
+def _precheck(em: Emitter, snap: GameSnapshot, state: GameState, W: int, in_trade: set[str]) -> list[dict[str, Any]]:
+    """A claim whose dropped player is in a trade somebody accepted that is still waiting cannot run: the trade decides first. It gets its result now
+    (and leaves the queue), so no claim in the run below can drop a player a trade is about to move."""
+
+    people = managed_tids(snap, state)
+    rows: list[dict[str, Any]] = []
+    for c in [dict(c) for c in state.claims if c.get("drop") in in_trade]:
+        em.emit(W, "engine", "waiver_cancel", id=c["id"])
+        rows.append(eng._settle_claim(em, snap, state, W, people, c["team"], c, "drop_in_trade", {"bid": c["bid"]} if "bid" in c else None))
+    return rows
+
+
+def _late_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W: int, locked: set[str]) -> dict[str, Any]:
+    eng.update_posture(em, snap, state, W)
+    held = [dict(c) for c in state.claims if c["add"] in locked or c.get("drop") in locked]
+    rows: list[dict[str, Any]] = []
+    for c in held:  # taken off the queue for this run, put back after it, with the reason in the log
+        names = ", ".join(snap.players[p].name for p in (c["add"], c.get("drop")) if p in locked)
+        why = f"{names} already played this week, so this claim waits for the next waiver run."
+        em.emit(W, "engine", "waiver_cancel", id=c["id"])
+        em.emit(W, "engine", "real_hold", kind="claim", id=c["id"], team=c["team"], players=[p for p in (c["add"], c.get("drop")) if p in locked], reason=why)
+        rows.append({"team_id": c["team"], "name": snap.team(c["team"]).name, "is_you": snap.team(c["team"]).is_user, "add": eng._brief(snap, c["add"]),
+                     "drop": eng._brief(snap, c.get("drop")), "ok": False, "reason": "held", "text": why, **({"bid": c["bid"]} if "bid" in c else {})})
+    waivers = eng._resolve_waivers(em, snap, state, seed, W, ai=False)
+    for c in held:
+        em.emit(W, "engine", "waiver_claim", **c)
+    ev = Evaluator(snap, state)
+    for tid in sorted(snap.tids):
+        lineup = [list(r) for r in state.lineups[tid]]
+        used = {pid for _, pid in lineup if pid and pid in locked}
+        for row in lineup:
+            if row[1] is not None and row[1] in locked:
+                continue
+            cands = sorted((p for p in state.rosters[tid] if p not in used and p not in locked and snap.players[p].pos in slot_positions(row[0])
+                            and ev.status(p, W) == "healthy"), key=lambda p: (-ev.ros_mean(p), p))
+            row[1] = cands[0] if cands else None
+            if cands:
+                used.add(cands[0])
+        if lineup != [list(r) for r in state.lineups[tid]]:
+            em.emit(W, "engine", "lineup_set", team=tid, slots=lineup, auto=True)
+    return {"week": W, "waivers": [*rows, *waivers], "transactions": []}
+
+
+# ------------------------------------------------------------ claim results in plain words
+
+REASON_TEXT = {
+    "drop_not_owned": "{drop} was no longer on your roster, so the claim did not run.",
+    "roster_full": "Your roster was full, so {add} could not be added. Name a player to drop.",
+    "over_budget": "Your bid was more than the budget you had left.",
+    "no_team": "{add} is not on an NFL team right now, so he cannot be signed.",
+    "drop_in_trade": "{drop} is in a trade you accepted that goes through when the week settles, so the claim did not run.",
+}
+
+
+def explain(snap: GameSnapshot, rows: Sequence[Mapping[str, Any]], events: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Give every claim row of one waiver run a plain ``text``. ``events`` are the run's events: who won a player is read from them, and the
+    winning bid is only named in a league that bids (the paid bid of a winner is public there already, the loser's own bid is never repeated)."""
+
+    won: dict[str, tuple[str, int | None]] = {}
+    for e in events:
+        p = e.get("payload") or {}
+        if e.get("type") == "waiver_result" and p.get("ok"):
+            won.setdefault(p["add"], (p["team"], p.get("paid")))
+    mode = snap.settings.waiver_mode
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        row = dict(r)
+        add = (row.get("add") or {}).get("name") or "the player"
+        drop = (row.get("drop") or {}).get("name") or "the player"
+        reason = row.get("reason") or ""
+        if row.get("text"):
+            pass
+        elif row.get("ok"):
+            paid = f" for a bid of {row['bid']}" if mode == "bidding" and row.get("bid") is not None else ""
+            row["text"] = f"Signed {add}{paid}" + (f" and dropped {drop}." if row.get("drop") else ".")
+        elif reason == "taken":
+            winner = won.get((row.get("add") or {}).get("id"))
+            if winner is None:
+                row["text"] = f"{add} is on another team now, so the claim did not run."
+            elif mode == "bidding" and winner[1] is not None:
+                same = row.get("bid") is not None and int(row["bid"]) == int(winner[1])
+                row["text"] = (f"Tied at {winner[1]}: the team lower in the standings got {add}." if same
+                               else f"Outbid: another team got {add} with a bid of {winner[1]}.")
+            elif mode == "rolling":
+                row["text"] = f"Another team was ahead of you in the claim order and got {add}."
+            else:
+                row["text"] = f"Another team with a worse record got {add} first."
+        else:
+            row["text"] = REASON_TEXT.get(reason, "The claim did not go through.").format(add=add, drop=drop)
+        out.append(row)
+    return out
+
+
+def bye_warnings(snap: GameSnapshot, state: GameState, tid: str) -> list[dict[str, Any]]:
+    """One plain warning for every starter of ``tid`` whose NFL team has a bye this week. Nothing is changed for the person: the warning is the whole answer
+    (an automatic lineup is a different thing, and never starts a player on a bye when another can start)."""
+
+    ev = Evaluator(snap, state)
+    out = []
+    for slot, pid in state.lineups.get(tid, ()):
+        if pid and ev.on_bye(pid, state.week):
+            name = snap.players[pid].name
+            out.append({"slot": slot, "player_id": pid, "name": name,
+                        "text": f"{name} is on a bye in week {state.week}, so he scores 0 unless you move him out of your lineup."})
+    return out
+
+
+def claims_note(store: LeagueStore, league: Mapping[str, Any], state: GameState) -> dict[str, Any]:
+    """When claims run next, from the server, in the league's own words: ``claims_run_at`` (ISO, UTC) and ``claims_run_text``. A real league has no
+    free agent pickups in between, so this is also the answer to "when does my claim happen". The moment is the week's settle moment from the schedule
+    rows (the league row's own due time when the schedule cannot be read). Empty once the season is over."""
+
+    if state.status not in ("in_season", "playoffs"):
+        return {}
+    due = None
+    try:
+        cal = real_clock.week_calendar(real_locks.week_rows(store, int(league["real_season"]), state.week), int(league["real_season"]), state.week)
+        due = cal.settle_at if cal is not None else None
+    except SimStoreError:
+        pass
+    if due is None and league.get("next_due_at"):
+        due = parse_time(league["next_due_at"])
+    if due is None:
+        return {}
+    return {"claims_run_at": iso(due), "claims_run_text": f"Claims run on {real_clock.eastern_text(due)}, right after week {state.week} settles. "
+            "There are no free agent pickups before then."}
 
 
 # ------------------------------------------------------------------ tick
@@ -210,14 +407,45 @@ def run_real_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime, 
             return {"result": "waiting", "why": list(ready.reasons)}
         em = Emitter(state, snap)
         start_seq = state.seq
-        settle_real_week(em, snap, state, int(league["seed"]), week, cal, now)
+        info = getattr(source, "public_info", None)
+        try:
+            public = info(season, state.week + 1) if info else None  # today's teams and injury list, read once for the week that is about to open
+        except Exception:  # noqa: BLE001 - an unreadable roster never stops a settle: the log keeps the last teams it knew
+            public = real_locks.PublicInfo({}, {}, ok=False)
+        released: list[dict[str, Any]] = []
+        settle_real_week(em, snap, state, int(league["seed"]), week, cal, now, public=public,
+                         next_games=[g for g in source.games(season) if int(g["week"]) == state.week + 1] or None,
+                         between=_release_trades(store, league, em, state, now, released))
         try:
             store.append_events(lid, em.events)
         except GameConflict:  # another worker settled it first (or a member's command landed): look again from the fresh log
             continue
+        if released:
+            from modules.sim import friend_trades  # late: it reads this module's neighbours
+
+            friend_trades.after_week(store, league, released, state, now)  # the trade rows close once their events are in the log (a crash here is healed by the next sweep)
         _bookkeep(store, league, state, scheduled, now, tick_no + 1, start_seq, _next_due(source, season, state, now), "open")
         return {"result": "settled", "week": state.week - 1}
     return {"result": "busy"}
+
+
+def _release_trades(store: LeagueStore, league: Mapping[str, Any], em: Emitter, state: GameState, now: datetime,
+                    released: list[dict[str, Any]]) -> Callable[[set[str]], set[str]] | None:
+    """The settle's step for trades two people agreed that were waiting for it (a player in them had played, or the commissioner had not answered yet).
+    They go into the log after the week is scored and before any claim, so the claims below see the rosters as the trades left them. Only a friend
+    league has such trades."""
+
+    if league.get("variant") != "private":
+        return None
+
+    def run(locked: set[str]) -> set[str]:
+        from modules.sim import friend_trades  # late: it reads this module's neighbours
+
+        held: set[str] = set()
+        released.extend(friend_trades.before_week(store, league, em, state, now, locked=locked, held=held))
+        return held
+
+    return run
 
 
 def _next_due(source: Any, season: int, state: GameState, now: datetime) -> datetime | None:
@@ -231,5 +459,5 @@ def _next_due(source: Any, season: int, state: GameState, now: datetime) -> date
     return cal.settle_at
 
 
-__all__ = ["ENV_FLAG", "real_enabled", "real_scoring", "real_league_snapshot", "week_outcomes", "settle_real_week", "open_real_week",
-           "run_real_tick", "RealWeekNotReady", "PLAYED", "BYE", "NO_LINE", "CANCELLED"]
+__all__ = ["ENV_FLAG", "real_enabled", "real_scoring", "unsupported_scoring", "real_league_snapshot", "week_outcomes", "settle_real_week", "open_real_week", "explain", "claims_note", "bye_warnings",
+           "run_real_tick", "RealWeekNotReady", "PLAYED", "BYE", "NO_LINE", "CANCELLED", "POSTPONED"]

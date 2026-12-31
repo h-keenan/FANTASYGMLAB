@@ -18,7 +18,7 @@ import json
 import marshal
 from typing import Any, Iterable, Mapping
 
-from modules.sim.game_types import GameSnapshot
+from modules.sim.game_types import GamePlayer, GameSnapshot
 from modules.sim.types import is_pick_id
 
 STATUSES = ("drafting", "in_season", "playoffs", "offseason", "complete")
@@ -90,6 +90,17 @@ class GameState:
         self.rules: list[dict[str, Any]] = []
         # posture_v 1+: each AI team's buy / sell posture, {tid: {"stance": "buy" | "sell" | "", "week": n, "odds": p}}. Inert (and out of the digest) while empty; cleared each season.
         self.posture: dict[str, dict[str, Any]] = {}
+        # Real NFL leagues only (real_week.py), all written by ``real_teams`` events so a replay never looks anything up: the team a player is on NOW when it
+        # differs from the snapshot's, the team he had when the week opened, the players whose game had already started when the week opened, and the
+        # public injury list ({pid: "Out" | "Doubtful" | "Reserve"}). Inert (and out of the digest) while empty.
+        self.real_teams: dict[str, str] = {}
+        self.real_opened: dict[str, str] = {}
+        self.real_locked: list[str] = []
+        self.real_out: dict[str, str] = {}
+        # Players who entered the NFL after the pool was frozen (``real_teams`` events carry their rows), {pid: row}: claimable from the settle that wrote them.
+        self.real_added: dict[str, dict[str, Any]] = {}
+        # The NFL players outside the pool on the first public roster the league read (the baseline: not new signings). None until it is read.
+        self.real_seen: list[str] | None = None
         # Auto-manage lineup: the user's runtime switch (None = follow ``settings.auto_lineup``) and the week of their last
         # hand-set lineup (0 = none). Inert (and out of the digest) at their defaults, so every older save fingerprints as before.
         self.auto_manage: bool | None = None
@@ -136,6 +147,11 @@ class GameState:
                 for pid in pids:
                     out[pid] = tid
         return out
+
+    def no_team(self, pid: str) -> bool:
+        """A real league: the NFL cut him and no team has him now (``real_teams`` holds an empty team). Always False in every other game."""
+
+        return self.real_teams.get(pid) == ""
 
     def holdings(self, tid: str) -> list[str]:
         """Every player ``tid`` owns: active roster, IR and taxi."""
@@ -199,7 +215,7 @@ class GameState:
         for key in ("ir", "taxi"):
             if not any(raw[key].values()):
                 del raw[key]
-        for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "posture"):
+        for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "posture", "real_teams", "real_opened", "real_locked", "real_out", "real_added", "real_seen"):
             if not raw[key]:
                 del raw[key]
         for key in ("awards", "h2h_user", "h2h_since"):  # display history: left out always, so a save keeps its fingerprint whether or not it has any
@@ -767,6 +783,74 @@ def _lock_in(state, snap, week, p):
             seat["mode"] = "autopilot"
 
 
+def _real_teams(state, snap, week, p):
+    """Real NFL leagues: what the public data said at this moment (the event carries it, so a replay reads nothing). ``now`` maps a player to his
+    team today, ``opened`` says this is a week opening (the teams then are the teams the week opened with), ``locked`` lists the players whose game had
+    already started and ``out`` the public injury list. ``locked`` and ``out`` replace the old lists."""
+
+    state.real_teams.update({str(k): str(v) for k, v in (p.get("now") or {}).items()})
+    if p.get("opened"):
+        state.real_opened = dict(state.real_teams)
+        state.real_locked = sorted(str(x) for x in (p.get("locked") or ()))
+    if "out" in p:
+        state.real_out = {str(k): str(v) for k, v in p["out"].items()}
+    if "seen" in p:
+        state.real_seen = sorted(str(x) for x in p["seen"])
+    if p.get("signed"):  # players who entered the NFL since the pool froze: the rows ride in the event, so a replay builds them without a lookup
+        state.real_added.update({str(k): dict(v) for k, v in p["signed"].items()})
+        register_players(snap, p["signed"])
+
+
+def register_players(snap, rows) -> None:
+    """Make the players in ``rows`` (pool-row shape, plus nothing else) exist in ``snap``, only ever by adding, after the ones it has (so no
+    existing player's index moves). Safe to call again: a player who is already there is left alone.
+
+    Snapshots are cached and read by several threads at once, so the maps are never changed: new ones are built and swapped in with one
+    attribute set each, ``players`` and ``index`` before ``pids``. A reader that already holds the old maps keeps a complete, consistent view;
+    one that sees the new ``pids`` always finds every id in ``players`` and ``index``. A copy of the snapshot (a member's view) keeps the maps it
+    was made with until it is made again, which ``league_core.viewer_snapshot`` does whenever the length of ``pids`` differs."""
+
+    fresh = {str(pid): r for pid, r in rows.items() if str(pid) not in snap.players}
+    if not fresh:
+        return
+    added = sorted(fresh)
+    players = {**snap.players, **{pid: GamePlayer.from_dict({**fresh[pid], "pid": pid, "adp": fresh[pid].get("adp") or 999.0, "value": fresh[pid].get("value") or 0.0}) for pid in added}}
+    pids = tuple(snap.pids) + tuple(added)
+    index = {**snap.index, **{p: len(snap.pids) + i for i, p in enumerate(added)}}
+    object.__setattr__(snap, "players", players)
+    object.__setattr__(snap, "index", index)
+    object.__setattr__(snap, "pids", pids)
+
+
+def _real_recap(state, snap, week, p):
+    """Real leagues: the claim results of the waiver run that opened the next week go into the recap of the week that just settled (additive: the
+    recap row keeps every key it had, ``waivers`` and ``transactions`` just stop being empty)."""
+
+    rc = state.recaps.get(str(p["week"]))
+    if isinstance(rc, dict):
+        rc = state.recaps[str(p["week"])] = dict(rc)  # a copy: the recap object is also the payload of the ``week_advanced`` event, which must not change
+        rc["waivers"] = [dict(r) for r in p.get("waivers") or ()]
+        if p.get("transactions") is not None:
+            rc["transactions"] = p["transactions"]
+        for key in ("ties", "notes"):  # a tied playoff game and a postponed game, in plain words
+            if p.get(key):
+                rc[key] = copy.deepcopy(p[key])
+
+
+def real_hold(state, snap, week, p):
+    """Marker only: a claim or trade that could not go through because a player's game had started, and why (``reason`` is plain words)."""
+
+
+def team_of(state, snap, pid: str) -> str:
+    """The NFL team a player is on now: the newest team a real league recorded (empty when he was cut and has none), else the snapshot's."""
+
+    return state.real_teams[pid] if pid in state.real_teams else snap.players[pid].nfl_team
+
+
+def bye_week_of(state, snap, pid: str) -> int:
+    return int(snap.bye_weeks.get(team_of(state, snap, pid), 0))
+
+
 def _clock_shift(state, snap, week, p):
     """Marker only: a shared league's week was extended (the server missed its tick). The wall clock lives in the league row, never in the fold."""
 
@@ -803,7 +887,7 @@ _HANDLERS = {
     "inbox_response": _inbox_response, "injury": _injury, "week_scored": _week_scored,
     "playoff_seeded": _playoff_seeded, "season_complete": _season_complete,
     "week_advanced": _week_advanced, "advance": _advance_requested,
-    "clock_shift": _clock_shift, "seat_join": _seat_join, "seat_set": _seat_set, "lock_in": _lock_in,
+    "clock_shift": _clock_shift, "real_teams": _real_teams, "real_hold": real_hold, "real_recap": _real_recap, "seat_join": _seat_join, "seat_set": _seat_set, "lock_in": _lock_in,
     "slot_move": _slot_move, "block_set": _block_set, "realism_upgrade": _realism_upgrade, "posture": _posture, "rookie_draft_started": _rookie_draft_started, "rookie_pick": _rookie_pick,
     "rookie_draft_complete": _rookie_draft_complete, "season_started": _season_started, "depth_chart": _depth_chart,
 }

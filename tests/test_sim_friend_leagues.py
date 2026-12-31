@@ -43,7 +43,7 @@ def _fresh():
     game_api.clear_pool_cache()
 
 
-def make_app(*, friend=True, pro=("host", "pro2"), lobby_backend=None, league_backend=None):
+def make_app(*, friend=True, ranked=False, pro=("host", "pro2"), lobby_backend=None, league_backend=None):
     env = SimpleNamespace(lobby=lobby_backend or lobby.InMemoryLobbyBackend(), league=league_backend or InMemoryLeagueBackend(),
                           games=InMemoryBackend(), clock=[T0], friend=[friend])
 
@@ -56,7 +56,7 @@ def make_app(*, friend=True, pro=("host", "pro2"), lobby_backend=None, league_ba
     sim_api.mount(app, sim_api.SimApiDeps(
         require_user=require_user, is_pro=lambda u: u["id"] in pro, sleeper_username=lambda u: "", backend_for=lambda u: env.games,
         lobby_backend=lambda: env.lobby, league_backend=lambda: env.league, inputs=PoolInputs(), league_now=lambda: env.clock[0],
-        friend_shared_enabled=lambda: env.friend[0], leagues_enabled=lambda: False,
+        friend_shared_enabled=lambda: env.friend[0], leagues_enabled=lambda: ranked,
     ), environ={"SIM_ENABLED": "1"})
     env.client = TestClient(app)
     env.store = LeagueStore(env.league)

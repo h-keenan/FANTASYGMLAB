@@ -119,14 +119,14 @@ def ai_waiver_claim(
     owned = state.owner_map()
     taken = set(exclude)  # already claimed by someone ahead of this team in the order
     fas = sorted(
-        (p for p in snap.pids if p not in owned and p not in taken and state.out.get(p, 0) == 0),
+        (p for p in snap.pids if p not in owned and p not in taken and state.out.get(p, 0) == 0 and not state.no_team(p)),
         key=lambda p: (-ev.worth(params, p), p),
     )[:8]
     if vacant:
         owned_now = set(owned)
         fill = sorted(
             (p for p in snap.pids if p not in owned_now and p not in taken and snap.players[p].pos in vacant
-             and state.out.get(p, 0) == 0 and not ev.on_bye(p, week)),
+             and state.out.get(p, 0) == 0 and not state.no_team(p) and not ev.on_bye(p, week)),
             key=lambda p: (-ev.worth(params, p), p),
         )[:3]
         fas = fill or fas  # the vacancy is the whole point of this claim

@@ -168,7 +168,7 @@ def ai_waiver_claims(
         base = horizon_value(ev, roster, week, need)
         weights = sum(HORIZON_WEIGHTS[: len(horizon_weeks(ev, week))]) or 1.0
         # free agents worth a look: the best by worth, plus the best at every position that has a hole or no backup
-        free = [p for p in snap.pids if p not in owned and p not in taken and state.out.get(p, 0) == 0 and snap.players[p].pos in (*CORE, "K", "DEF")]
+        free = [p for p in snap.pids if p not in owned and p not in taken and state.out.get(p, 0) == 0 and not state.no_team(p) and snap.players[p].pos in (*CORE, "K", "DEF")]
         want = hole_positions(found) | gaps
         by_worth = sorted(free, key=lambda p: (-ev.worth(params, p), p))[:5]
         by_need = []

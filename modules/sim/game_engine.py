@@ -320,6 +320,8 @@ def _claim_reason(snap: GameSnapshot, state: GameState, tid: str, c: dict[str, A
     limit = snap.settings.roster_limit
     if add in state.owner_map():
         return "taken"
+    if state.no_team(add):
+        return "no_team"  # a real league: he was cut after the claim was put in
     if drop is not None and drop not in roster:
         return "drop_not_owned"
     if len(roster) - (1 if drop else 0) + 1 > limit and not (
@@ -348,7 +350,7 @@ def _settle_claim(em: Emitter, snap: GameSnapshot, state: GameState, week: int, 
     }
 
 
-def _resolve_waivers(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week: int) -> list[dict[str, Any]]:
+def _resolve_waivers(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week: int, ai: bool = True) -> list[dict[str, Any]]:
     ev = Evaluator(snap, state)
     claims: dict[str, list[dict[str, Any]]] = {t: [] for t in snap.tids}
     for c in state.claims:
@@ -359,7 +361,7 @@ def _resolve_waivers(em: Emitter, snap: GameSnapshot, state: GameState, seed: in
     people = managed_tids(snap, state)
     rule = snap.settings.waiver_mode
     for tid in waiver_order(snap, state):
-        if tid in people:
+        if tid in people or not ai:  # ai=False: a real league that opened after a kickoff (real_week.py) lets the AI GMs claim nobody
             continue
         if snap.settings.ai_depth:  # ai_v 1: plan around byes and injuries, several claims when several holes open
             for c in ai_waiver_claims(ev, tid, week, seed, claimed):

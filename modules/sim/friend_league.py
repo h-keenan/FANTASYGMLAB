@@ -276,6 +276,7 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
         "host_user_id": str(row["host_user_id"]), "settings": {k: t[k] for k in fs.HOST_KEYS},
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
+        **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })
     for m in lobbies.members([lid])[lid]:
         leagues.add_member({"league_id": lid, "user_id": str(m["user_id"]), "team_name": str(m["team_name"]), "tid": None, "status": "active",

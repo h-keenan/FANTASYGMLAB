@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
-from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, league_chat, real_data, real_week
+from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, league_chat, real_data, real_pool, real_week
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
 from modules.sim.store import SimStoreError
@@ -44,7 +44,7 @@ def real_store(environ: Mapping[str, str]) -> LeagueStore:
 
 def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = None, store: LeagueStore | None = None,
          pool_loader: core.PoolLoader | None = None, now: Callable[[], datetime] | None = None, out: Any = None,
-         real_source: Any = None) -> int:
+         real_source: Any = None, real_pool_data: Any = None) -> int:
     env = environ if environ is not None else os.environ
     out = out or sys.stdout
     ranked, friends, gauntlet = core.leagues_enabled(env), friend_league.enabled(env), gauntlet_rules.enabled(env)  # any of the flags keeps the clock running
@@ -56,7 +56,11 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         league_store = store or real_store(env)
         league_store.ready()
         moment = (now or (lambda: datetime.now(timezone.utc)))()
+        # a real league's players come from the nflverse tables, never from the sim pool (real_pool.py)
+        # (a caller that hands in its own ``pool_loader`` and no ``real_pool_data`` is a test: the server never does)
         extra = {"real_on": True, "real_source": real_source or real_data.TableSource(league_store.b)} if real else {}
+        if real and (pool_loader is None or real_pool_data is not None):
+            extra["real_pool_loader"] = real_pool.real_pool_loader(real_pool_data or real_pool.TablePoolData(league_store.b), real_week.real_scoring)
         result = core.run_pass(league_store, moment, pool_loader or real_pool_loader(), open_weekly=ranked, gauntlet_on=gauntlet, **extra)
     except SimStoreError:
         print(json.dumps({"enabled": True, "error": "league tables are not available yet"}), file=out)
