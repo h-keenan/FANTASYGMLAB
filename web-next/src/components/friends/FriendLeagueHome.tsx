@@ -12,6 +12,7 @@ import { Icon } from "@/components/ui/Icon";
 import { PhotoCard } from "@/components/ui/PhotoCard";
 import { readFavoriteTeam } from "@/lib/favoriteTeam";
 import { Collapse } from "@/components/ui/Presence";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
 import { LESSONS, exampleForTeam, lessonsDoneLine } from "@/lib/beginnerLessons";
@@ -105,8 +106,8 @@ export function FriendLeagueHome({ code }: { code: string }) {
   }, [code, attempt]);
 
   if (gone) return <FriendLeagueGone code={code} reason={gone} />;
-  if (error && !league) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
-  if (!league) return <main className="page-shell"><SkeletonCard lines={8} /></main>;
+  if (error && !league) return <main className="page-shell page-shell-desk"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
+  if (!league) return <main className="page-shell page-shell-desk"><DeskColumns sideSize="half" main={<SkeletonCard lines={8} />} side={<div className="desk-only"><SkeletonCard lines={8} /></div>} /></main>;
 
   const practice = async () => {
     const existing = league.practice.game_id;
@@ -156,7 +157,11 @@ export function FriendLeagueHome({ code }: { code: string }) {
   const first = league.members.slice(0, 4);
 
   return (
-    <main className="page-shell flex flex-col gap-4">
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-extrabold">{league.name}</h1>
         <Menu label={MANAGE_TITLE} trigger={<Dots />} items={menu} testId="league-menu" />
@@ -190,7 +195,10 @@ export function FriendLeagueHome({ code }: { code: string }) {
         <MemberRows league={league} onLeague={setLeague} onReport={setReport} onError={setError} />
       </Collapse>
       {report ? <ReportPanel code={league.code} target={report} onClose={() => setReport(null)} /> : null}
-
+      </>
+        }
+        side={
+      <>
       <h2 className="text-base font-bold">{HOME_PRACTICE.section}</h2>
       <PhotoCard tall player={practicePlayer} title={HOME_PRACTICE.title} sub={HOME_PRACTICE.kicker} detail={HOME_PRACTICE.body} testId="friends-practice-card">
         <Button loading={busy} onClick={practice} className="self-start" style={{ marginTop: "var(--space-sm)" }}>{league.practice.game_id ? HOME_PRACTICE.again : HOME_PRACTICE.cta}</Button>
@@ -216,6 +224,9 @@ export function FriendLeagueHome({ code }: { code: string }) {
         ))}
       </Surface>
       <PracticeNote />
+      </>
+        }
+      />
     </main>
   );
 }
