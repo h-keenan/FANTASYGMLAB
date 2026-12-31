@@ -558,7 +558,7 @@ export function VetoCalculator({ leagueId, lens }: { leagueId: string; lens: str
   }
 
   return (
-    <section className="flex flex-col gap-3 pt-4 border-t" style={{ borderColor: "var(--color-border)" }} aria-label="Trade veto calculator" data-testid="veto-calculator">
+    <section className="glass-surface flex flex-col gap-3 p-4" aria-label="Trade veto calculator" data-testid="veto-calculator">
       <SectionHeading note="Enter a proposed trade and see how lopsided it reads for each team's whole roster, at that team's own direction. A decision aid: the league's rules decide.">
         Trade veto calculator
       </SectionHeading>
