@@ -61,7 +61,15 @@ import { GUEST_PURCHASE_CTA, GUEST_PURCHASE_HINT } from '../lib/guestConversion'
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { PLAN_RETRY_TEXT, PLAN_UNCONFIRMED_NOTE, paywallBuyState, type PaywallPlanRead } from '../lib/paywallPlan';
+import {
+  PLAN_CHECKING_TEXT,
+  PLAN_CHECK_FAILED_TEXT,
+  PLAN_CHECK_TIMEOUT_MS,
+  PLAN_UNCONFIRMED_NOTE,
+  buyCheckResult,
+  paywallBuyState,
+  type PaywallPlanRead,
+} from '../lib/paywallPlan';
 import { packagePeriodLabel, packagePriceSuffix } from '../lib/paywallPackages';
 import { freeTrialForUser, thenPriceLine, trialCtaLabel, trialStatusFor, type IntroEligibility } from '../lib/freeTrial';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
@@ -133,6 +141,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
   const [comparison, setComparison] = useState<PremiumComparisonRow[]>(FALLBACK_PREMIUM_COMPARISON);
   const [loading, setLoading] = useState(true);
+  // The plans appear as soon as the store has answered; the server's plan read can still be running (Buy checks it).
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [checkingPlan, setCheckingPlan] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -197,31 +208,60 @@ export default function PaywallScreen({ navigation, route }: Props) {
   // Lab API (shared with web's Premium page), not the store, so one failing
   // shouldn't block the other. Any failure — network, auth, empty list —
   // silently keeps FALLBACK_PREMIUM_COMPARISON so the paywall never renders empty.
-  const loadFeatures = useCallback(async () => {
-    try {
-      const me = await api.getMe();
-      if (!mountedRef.current) return;
-      setComparison(normalizePremiumComparison(me.premium_comparison));
-      const plan = planOf(me.user);
-      // The server answered but could not read the plan: that is a failed read, not a Free person.
-      if (plan === 'unknown') throw new Error('plan unreadable');
-      setIsPro(plan === 'pro');
-      setBillingSource(me.user.billing_source);
-      setPlanRead('known');
-      setFailedReads(0);
-    } catch {
-      // Keep the static fallback rows; the plan stays unknown, so no buy button until it is read (or keeps failing).
-      if (mountedRef.current) {
-        setPlanRead('failed');
-        setFailedReads((n) => n + 1);
+  // One plan read at a time: Buy taps while the first read is still running wait for it instead of starting another.
+  // `failedReadsRef` mirrors `failedReads` so the decision at Buy uses the read that just finished, not a stale render.
+  const failedReadsRef = useRef(0);
+  const inflightPlanRead = useRef<Promise<{ read: 'known' | 'failed'; isPro: boolean }> | null>(null);
+  const readPlan = useCallback((): Promise<{ read: 'known' | 'failed'; isPro: boolean }> => {
+    if (inflightPlanRead.current) return inflightPlanRead.current;
+    const run = async (): Promise<{ read: 'known' | 'failed'; isPro: boolean }> => {
+      try {
+        // A read that hangs counts as a failed read, so Buy never waits forever.
+        const me = await Promise.race([
+          api.getMe(),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('plan read timed out')), PLAN_CHECK_TIMEOUT_MS)),
+        ]);
+        if (mountedRef.current) setComparison(normalizePremiumComparison(me.premium_comparison));
+        const plan = planOf(me.user);
+        // The server answered but could not read the plan: that is a failed read, not a Free person.
+        if (plan === 'unknown') throw new Error('plan unreadable');
+        failedReadsRef.current = 0;
+        if (mountedRef.current) {
+          setIsPro(plan === 'pro');
+          setBillingSource(me.user.billing_source);
+          setPlanRead('known');
+          setFailedReads(0);
+        }
+        return { read: 'known', isPro: plan === 'pro' };
+      } catch {
+        // Keep the static fallback rows. The plan stays unread: Buy checks it again (lib/paywallPlan.ts buyCheckResult).
+        failedReadsRef.current += 1;
+        if (mountedRef.current) {
+          setPlanRead('failed');
+          setFailedReads(failedReadsRef.current);
+        }
+        return { read: 'failed', isPro: false };
       }
-    }
+    };
+    const promise = run().finally(() => {
+      inflightPlanRead.current = null;
+    });
+    inflightPlanRead.current = promise;
+    return promise;
   }, []);
+  const loadFeatures = useCallback(async () => {
+    await readPlan();
+  }, [readPlan]);
 
   useEffect(() => {
     mountedRef.current = true;
     (async () => {
-      await Promise.allSettled([loadOffering(), loadFeatures()]);
+      await Promise.allSettled([
+        loadOffering().finally(() => {
+          if (mountedRef.current) setPlansLoading(false);
+        }),
+        loadFeatures(),
+      ]);
       if (mountedRef.current) setLoading(false);
     })();
     return () => {
@@ -247,7 +287,6 @@ export default function PaywallScreen({ navigation, route }: Props) {
   // On iPhone a web subscriber sees plain text, never a link to the web (lib/billingSource.ts).
   const manage = manageBilling(billingSource, Platform.OS === 'ios' ? 'ios' : 'app');
   const buyState = paywallBuyState({ isGuest, read: planRead, failedReads });
-  const canBuy = buyState === 'plans' || buyState === 'plans_unconfirmed';
   const packages = offering?.availablePackages ?? [];
   // Annual first: it is the recommended plan.
   const isAnnualPack = (p: PurchasesPackage) => p.packageType === PACKAGE_TYPE.ANNUAL || p.identifier === 'annual';
@@ -285,6 +324,20 @@ export default function PaywallScreen({ navigation, route }: Props) {
     }
     setPurchaseError(null);
     setWaitingApproval(false);
+    // The plan must be known before any store purchase: a web subscriber who is already Pro must never be charged twice.
+    if (planRead !== 'known' || isPro) {
+      setCheckingPlan(true);
+      const check = await readPlan();
+      if (mountedRef.current) setCheckingPlan(false);
+      if (!mountedRef.current) return;
+      const decision = buyCheckResult({ isGuest: false, read: check.read, isPro: check.isPro, failedReads: failedReadsRef.current });
+      // Already Pro: the plan read has turned this screen into the subscriber view, so there is nothing to buy.
+      if (decision === 'already_pro') return;
+      if (decision === 'ask_again') {
+        setPurchaseError(PLAN_CHECK_FAILED_TEXT);
+        return;
+      }
+    }
     setPurchasing(true);
     trackUse('paywall', 'purchase_started', { tier: 'free' });
     const interval = checkoutIntervalOf(pack.packageType, pack.identifier);
@@ -492,13 +545,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
         )}
       </View>
 
-      {loading ? (
+      {plansLoading ? (
         <SkeletonList label="plans" count={3} tier="card" />
-      ) : buyState === 'retry' && !loadError ? (
-        <View style={styles.loadErrorBlock}>
-          <AppText style={styles.error}>{PLAN_RETRY_TEXT}</AppText>
-          <Button variant="secondary" label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
-        </View>
       ) : loadError ? (
         <View style={styles.loadErrorBlock}>
           <AppText style={styles.error}>{loadError}</AppText>
@@ -663,7 +711,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <Button label={GUEST_PURCHASE_CTA} variant="primary" onPress={() => setCreateAccountOpen(true)} />
           <AppText style={styles.trialTerms}>{GUEST_PURCHASE_HINT}</AppText>
         </View>
-      ) : followUp || !canBuy ? null : (
+      ) : followUp ? null : (
         // Already paid and waiting on the unlock: never offer the trial or a second purchase.
         <>
       {selected ? (
@@ -683,10 +731,12 @@ export default function PaywallScreen({ navigation, route }: Props) {
         label={trial ? trialCtaLabel(trial) : 'Continue'}
         onPress={() => selected && onPurchase(selected)}
         disabled={!selected}
-        loading={purchasing}
+        loading={purchasing || checkingPlan}
         style={styles.ctaGap}
       />
-      {trial && selected ? (
+      {checkingPlan ? (
+        <AppText style={styles.trialTerms} accessibilityLiveRegion="polite">{PLAN_CHECKING_TEXT}</AppText>
+      ) : trial && selected ? (
         <AppText style={styles.trialTerms}>
           {thenPriceLine(selected.product.priceString, packagePriceSuffix(selected.packageType))}
         </AppText>
