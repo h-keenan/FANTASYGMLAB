@@ -42,6 +42,15 @@ OVERTIME_FRACTION_REMAINING = 0.03
 
 _memo: dict[str, Any] = {"at": 0.0, "board": None}
 
+# ESPN's season type: the part of the NFL year the scoreboard is showing.
+PHASE_PRESEASON = "preseason"
+PHASE_REGULAR = "regular"
+PHASE_POSTSEASON = "postseason"
+PHASE_OFFSEASON = "offseason"
+_SEASON_TYPES = {1: PHASE_PRESEASON, 2: PHASE_REGULAR, 3: PHASE_POSTSEASON, 4: PHASE_OFFSEASON}
+# ESPN numbers the postseason 1..5 (Pro Bowl is 4); used when the payload carries no round text of its own.
+_POSTSEASON_ROUNDS = {1: "Wild Card round", 2: "Divisional round", 3: "Conference championships", 4: "Pro Bowl", 5: "Super Bowl"}
+
 
 def enabled() -> bool:
     return os.environ.get(FLAG, "1").strip().lower() not in {"0", "false", "off", "no"}
@@ -84,12 +93,77 @@ def _int(value: Any) -> int | None:
         return None
 
 
+def _season_type(payload: dict[str, Any]) -> str | None:
+    """The scoreboard's part of the season from ESPN's season type (top level, else the first event's, else the
+    league block's); None when the payload carries none we recognise."""
+
+    candidates: list[Any] = [payload.get("season")]
+    events = payload.get("events") or []
+    if events and isinstance(events[0], dict):
+        candidates.append(events[0].get("season"))
+    for league in payload.get("leagues") or []:
+        if isinstance(league, dict):
+            candidates.append(league.get("season"))
+    for season in candidates:
+        raw = season.get("type") if isinstance(season, dict) else None
+        if isinstance(raw, dict):
+            raw = raw.get("type") or raw.get("id")
+        number = _int(raw)
+        if number in _SEASON_TYPES:
+            return _SEASON_TYPES[number]
+    return None
+
+
+def board_phase(board: dict[str, Any] | None) -> str | None:
+    """preseason | regular | postseason | offseason, or None when the board does not say."""
+
+    phase = (board or {}).get("season_type")
+    return phase if phase in _SEASON_TYPES.values() else None
+
+
+def fantasy_week(board: dict[str, Any] | None, *, clock_week: int | None = None) -> int:
+    """The fantasy (regular-season) week a scoreboard stands for; 0 when it is not a regular-season board.
+
+    The ONE place an ESPN week becomes a fantasy week. ESPN restarts its week number in the preseason and the
+    postseason, so a postseason "week 1" is the Wild Card round, never Week 1 of the fantasy season. A board that
+    does not say which part of the season it is falls back to the season clock's own dates (``clock_week``, else
+    ``season_clock.nfl_week()``), never to ESPN's number."""
+
+    if not board:
+        return 0
+    phase = board_phase(board)
+    if phase == PHASE_REGULAR:
+        try:
+            return max(0, int(board.get("week") or 0))
+        except (TypeError, ValueError):
+            return 0
+    if phase is not None:
+        return 0
+    if clock_week is not None:
+        return max(0, int(clock_week))
+    from modules import season_clock
+
+    return int(season_clock.nfl_week())
+
+
+def round_label(board: dict[str, Any] | None) -> str | None:
+    """The playoff round in words ("Divisional round"), only for a postseason board."""
+
+    if board_phase(board) != PHASE_POSTSEASON:
+        return None
+    text = str(board.get("week_text") or "").strip()
+    if text:
+        return text
+    return _POSTSEASON_ROUNDS.get(_int(board.get("week")) or 0)
+
+
 def parse_scoreboard(payload: Any) -> dict[str, Any] | None:
     """``{"week": int|None, "teams": {TEAM: info}}`` from the raw ESPN payload."""
 
     if not isinstance(payload, dict):
         return None
-    week = (payload.get("week") or {}).get("number")
+    week_block = payload.get("week") or {}
+    week = week_block.get("number")
     teams: dict[str, Any] = {}
     for event in payload.get("events") or []:
         try:
@@ -138,7 +212,9 @@ def parse_scoreboard(payload: Any) -> dict[str, Any] | None:
     year = (payload.get("season") or {}).get("year")
     return {
         "week": int(week) if isinstance(week, (int, float)) else None,
+        "week_text": str(week_block.get("text") or "").strip() or None if isinstance(week_block, dict) else None,
         "season": int(year) if isinstance(year, (int, float)) else None,
+        "season_type": _season_type(payload),
         "teams": teams,
     }
 
@@ -190,6 +266,6 @@ def team_info(board: dict[str, Any] | None, team: Any, week: int | None, season:
         return None
     if board.get("season") is not None and season is not None and int(board["season"]) != int(season):
         return None
-    if board.get("week") is not None and week is not None and int(board["week"]) != int(week):
+    if week is not None and fantasy_week(board) != int(week):
         return None
     return (board.get("teams") or {}).get(canonical_team(team))

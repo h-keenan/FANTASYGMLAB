@@ -16923,12 +16923,21 @@ def get_desk_live(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any
         clock_week = int(season_clock.nfl_week())
     except Exception:  # noqa: BLE001
         clock_week = 0
-    week = int((board or {}).get("week") or 0) or clock_week
+    # ESPN's week number restarts in the preseason and the postseason: only a regular-season board is a fantasy week.
+    week = live_scoreboard.fantasy_week(board, clock_week=clock_week)
     season = int((board or {}).get("season") or 0) or int(sleeper.default_player_stats_season())
     updated_at = now_dt.isoformat(timespec="seconds")
     if week <= 0:
-        return {"ok": True, "updated_at": updated_at, "state": "offseason", "message": _DESK_LIVE_MESSAGES["offseason"],
-                "week": None, "games": [], "events": [], "withdrawn_ids": [], "skipped_leagues": [], "poll_hint_seconds": None}
+        phase = live_scoreboard.board_phase(board) or "offseason"
+        round_text = live_scoreboard.round_label(board)
+        message = _DESK_LIVE_MESSAGES["offseason"]
+        if phase == live_scoreboard.PHASE_POSTSEASON:
+            message = f"The NFL playoffs are on ({round_text}). Fantasy weeks are over." if round_text else "The NFL playoffs are on. Fantasy weeks are over."
+        elif phase == live_scoreboard.PHASE_PRESEASON:
+            message = "NFL preseason. Fantasy weeks start with the regular season."
+        return {"ok": True, "updated_at": updated_at, "state": "offseason", "phase": phase, "round": round_text,
+                "message": message, "week": None, "games": [], "events": [], "withdrawn_ids": [], "skipped_leagues": [],
+                "poll_hint_seconds": None}
     teams_info = (board or {}).get("teams") or {}
     live = any(t.get("state") == "in" for t in teams_info.values()) or live_policy.is_live(now_dt)
 

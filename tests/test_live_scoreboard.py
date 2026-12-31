@@ -33,7 +33,7 @@ def _event(state, name, period, clock_s, display, *, home=("HOU", "34", 14), awa
 
 
 def _board(*events, week=11):
-    return sb.parse_scoreboard({"week": {"number": week}, "events": list(events)})
+    return sb.parse_scoreboard({"week": {"number": week}, "season": {"type": 2, "year": 2026}, "events": list(events)})
 
 
 @pytest.mark.parametrize(
@@ -69,7 +69,6 @@ def test_team_info_requires_matching_week_and_normalizes_codes():
     board = _board(_event("in", "STATUS_IN_PROGRESS", 1, 100, "1:40", home=("WSH", "28", 0), away=("LAR", "14", 0)))
     assert sb.team_info(board, "WAS", 11)["opponent"] == "LAR"
     assert sb.team_info(board, "WAS", 12) is None
-    board["season"] = 2026
     assert sb.team_info(board, "WAS", 11, 2026) is not None
     assert sb.team_info(board, "WAS", 11, 2025) is None
     assert sb.team_info(None, "WAS", 11) is None
@@ -82,7 +81,9 @@ def test_flag_off_returns_no_board(monkeypatch):
 
 def test_bad_payload_fails_open():
     assert sb.parse_scoreboard(None) is None
-    assert sb.parse_scoreboard({"events": [{"bogus": 1}]}) == {"week": None, "season": None, "teams": {}}
+    assert sb.parse_scoreboard({"events": [{"bogus": 1}]}) == {
+        "week": None, "week_text": None, "season": None, "season_type": None, "teams": {}
+    }
 
 
 def _starter(actual, *, remaining=None, started=True, final=False, mean=15.0, now_kick=KICKOFF, **extra):
@@ -176,3 +177,47 @@ def test_redis_down_still_shows_so_far(monkeypatch):
                                         "game_started": True, "actual_points": 9.0, "stats": {"pass_td": 1}}])],
                      scoring_settings=SCORING, now=1000.0)
     assert out and out[0]["so_far"]
+
+
+# --- which part of the season the board is (ESPN season type) -------------------
+
+
+def _typed(season_type, week, text=None):
+    week_block = {"number": week}
+    if text:
+        week_block["text"] = text
+    return sb.parse_scoreboard({"week": week_block, "season": {"type": season_type, "year": 2026}, "events": []})
+
+
+def test_postseason_week_one_is_not_fantasy_week_one():
+    board = _typed(3, 1, "Wild Card")
+    assert board["season_type"] == "postseason"
+    assert sb.fantasy_week(board) == 0
+    assert sb.round_label(board) == "Wild Card"
+    assert sb.round_label(_typed(3, 2)) == "Divisional round"
+    assert sb.round_label(_typed(3, 5)) == "Super Bowl"
+    assert sb.team_info(dict(board, teams={"BUF": {"state": "in"}}), "BUF", 1) is None
+
+
+def test_preseason_and_offseason_boards_are_not_a_fantasy_week():
+    assert sb.fantasy_week(_typed(1, 1)) == 0 and sb.round_label(_typed(1, 1)) is None
+    assert sb.fantasy_week(_typed(4, 1)) == 0
+
+
+def test_regular_season_board_gives_its_week():
+    assert sb.fantasy_week(_typed(2, 11)) == 11
+
+
+def test_unknown_season_type_falls_back_to_the_season_clock():
+    board = sb.parse_scoreboard({"week": {"number": 1}, "events": []})
+    assert board["season_type"] is None
+    assert sb.fantasy_week(board, clock_week=0) == 0
+    assert sb.fantasy_week(board, clock_week=7) == 7
+    assert sb.fantasy_week({"week": 3, "season_type": "not-a-type"}, clock_week=0) == 0
+
+
+def test_season_type_read_from_event_or_league_block():
+    from_event = sb.parse_scoreboard({"week": {"number": 2}, "events": [{"season": {"type": 3, "year": 2026}}]})
+    assert from_event["season_type"] == "postseason"
+    from_league = sb.parse_scoreboard({"week": {"number": 2}, "leagues": [{"season": {"type": {"type": 2}}}], "events": []})
+    assert from_league["season_type"] == "regular"
