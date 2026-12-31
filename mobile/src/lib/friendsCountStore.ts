@@ -101,6 +101,13 @@ export async function loadFriendsCount(read: () => Promise<FriendsCountResponse>
   }
 }
 
+/** A chat was just read on its own page: ask for the number again, but only while the icon still counts unread messages. */
+export function chatWasRead(read: () => Promise<FriendsCountResponse>): void {
+  if (state.status !== "on" || state.chatUnread === 0) return;
+  recent = null; // a read from before the chat was opened would bring the old number back
+  void loadFriendsCount(read);
+}
+
 /** Forget everything: the account changed (registered below), and tests. */
 export function resetFriendsCountStore(): void {
   recent = null;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
 import { resetAccountCaches } from './accountCaches.ts';
-import { friendsCountState, loadFriendsCount, publishChatUnread, publishFriendsBadge, resetFriendsCountStore, subscribeFriendsCount } from './friendsCountStore.ts';
+import { chatWasRead, friendsCountState, loadFriendsCount, publishChatUnread, publishFriendsBadge, resetFriendsCountStore, subscribeFriendsCount } from './friendsCountStore.ts';
 import { homeOffers, publishHomeOffers } from './simSignals.ts';
 import { saveSimSetupDraft, takeSimSetupDraft } from './simSetupDraft.ts';
 import { simNoticeStore } from './simMoments.ts';
@@ -59,4 +59,18 @@ test('the count, the Sim signals, a held setup and the banner queue are emptied 
   assert.deepEqual(homeOffers(), {});
   assert.equal(takeSimSetupDraft(), null);
   assert.deepEqual(simNoticeStore.get(), []);
+});
+
+test('reading a chat asks for the number again, only while the icon counts unread messages', async () => {
+  let calls = 0;
+  const read = () => { calls += 1; return Promise.resolve(ok({ chat_unread: 0, total: 3 })); };
+  chatWasRead(read);
+  assert.equal(calls, 0);
+  await loadFriendsCount(() => Promise.resolve(ok()));
+  chatWasRead(read);
+  await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+  assert.equal(friendsCountState().chatUnread, 0);
+  assert.equal(friendsCountState().total, 3);
+  chatWasRead(read);
+  assert.equal(calls, 1);
 });

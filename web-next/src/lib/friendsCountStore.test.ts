@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetAccountCaches } from "./accountCaches";
-import { friendsCountState, loadFriendsCount, publishChatUnread, publishFriendsBadge, resetFriendsCountStore, subscribeFriendsCount } from "./friendsCountStore";
+import { chatWasRead, friendsCountState, loadFriendsCount, publishChatUnread, publishFriendsBadge, resetFriendsCountStore, subscribeFriendsCount } from "./friendsCountStore";
 
 const ok = (over: object = {}) => ({ ok: true, reason: "", count: 3, chat_unread: 1, total: 4, ...over });
 const status = (code: number) => Object.assign(new Error("x"), { status: code });
@@ -47,5 +47,18 @@ describe("the shared friend count", () => {
     await loadFriendsCount(() => Promise.resolve(ok()));
     resetAccountCaches();
     expect(friendsCountState().status).toBe("pending");
+  });
+
+  it("reading a chat asks for the number again, only while the icon counts unread messages", async () => {
+    let calls = 0;
+    const read = () => { calls += 1; return Promise.resolve(ok({ chat_unread: 0, total: 3 })); };
+    chatWasRead(read);
+    expect(calls).toBe(0); // nothing on the icon yet
+    await loadFriendsCount(() => Promise.resolve(ok()));
+    chatWasRead(read); // moments after another read: it still gets its own fresh answer
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    expect(friendsCountState()).toMatchObject({ chatUnread: 0, total: 3 });
+    chatWasRead(read);
+    expect(calls).toBe(1);
   });
 });
