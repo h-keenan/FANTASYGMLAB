@@ -18,7 +18,6 @@ import { NavProMarker } from "@/components/NavProMarker";
 import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { useIsPro } from "@/lib/useIsPro";
 import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations, type NavDestination } from "@/lib/navDestinations";
-import { topicVar } from "@/lib/destinationAccent";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabForSegment } from "@/lib/pageFamilies";
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
@@ -145,7 +144,7 @@ export function DesktopSidebar() {
           label={simGroup.label}
           pathname={pathname}
           activeKey={`place-${litSim}`}
-          destinations={simGroup.items.map((item) => ({ key: `place-${item.key}`, label: item.label, path: menuItemHref(place, item.key), glyph: SIM_MENU_GLYPH[item.key] ?? "fantasySim", color: topicVar("sim"), subtitle: "" }) as NavDestination)}
+          destinations={simGroup.items.map((item) => ({ key: `place-${item.key}`, label: item.label, path: menuItemHref(place, item.key), glyph: SIM_MENU_GLYPH[item.key] ?? "fantasySim", color: "var(--color-accent)", subtitle: "" }) as NavDestination)}
         />
       ) : !session ? (
         <Link href={SAMPLE_PATH} className="px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>

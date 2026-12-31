@@ -14,7 +14,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { FEATURE_GROUPS, FEATURE_ITEMS, featureTarget, type FeatureLeague } from '../lib/featureCatalog';
 import { useLastLeague } from '../lib/useLastLeague';
 import { useOrbClearance } from '../lib/orbLayout';
-import { pageTopicColor } from '../lib/destinationAccent';
+import { accentColor } from '../lib/destinationAccent';
 import { useShowProTags } from '../lib/useShowProTags';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -75,7 +75,7 @@ export default function FeaturesScreen({ navigation, route }: Props) {
                   }}
                   style={[styles.row, index > 0 && styles.rowDivider]}
                 >
-                  <IconCircle name={item.icon as IconName} color={pageTopicColor(colors, item.id)} style={styles.icon} />
+                  <IconCircle name={item.icon as IconName} color={accentColor(colors, item.id)} style={styles.icon} />
                   <View style={styles.rowText}>
                     <View style={styles.titleRow}>
                       <AppText style={styles.name}>{item.name}</AppText>

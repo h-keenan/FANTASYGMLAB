@@ -39,7 +39,7 @@ import { useUnreadAlerts } from '../lib/useUnreadAlerts';
 import { api, type DashboardResponse, type RankedPlayer } from '../lib/api';
 import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
-import { pageTopicColor, topicColor } from '../lib/destinationAccent';
+import { pageTopicColor } from '../lib/destinationAccent';
 import { queryKeys } from '../lib/queryKeys';
 import { TERMS } from '../lib/terms';
 import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
@@ -139,12 +139,12 @@ const MANAGE_SUBSCRIPTION_ROUTE = '__manage_subscription__';
 function generalDestinations(colors: ThemeColors): Destination[] {
   return [
     // Moves across every league and Play (games), with the first-league guide for newcomers.
-    { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: topicColor(colors, 'waivers'), subtitle: 'The best moves across every league' },
-    { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: topicColor(colors, 'team'), subtitle: 'Your players across leagues' },
-    { label: 'Play', route: 'Play', icon: 'football-outline', color: topicColor(colors, 'games'), subtitle: 'Fantasy Sim and games' },
-    { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: topicColor(colors, 'help'), subtitle: 'A short guide to your first league' },
+    { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
+    { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: colors.accent, subtitle: 'Your players across leagues' },
+    { label: 'Play', route: 'Play', icon: 'football-outline', color: colors.accent, subtitle: 'Fantasy Sim and games' },
+    { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: colors.accent, subtitle: 'A short guide to your first league' },
     // The league switcher; Account (below) owns settings.
-    { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: topicColor(colors, 'leagues'), subtitle: HOME_SUBTITLE },
+    { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: colors.accent, subtitle: HOME_SUBTITLE },
     destinationFor(colors, navPage('gm-game')),
     destinationFor(colors, navPage('news')),
     destinationFor(colors, navPage('community')),
@@ -159,21 +159,21 @@ function accountDestinations(colors: ThemeColors, storeSubscriber = false, found
           label: 'Manage subscription',
           route: MANAGE_SUBSCRIPTION_ROUTE,
           icon: 'star-outline',
-          color: topicColor(colors, 'pro'),
+          color: colors.premium,
           subtitle: 'Change or cancel your plan',
         }
       : {
           label: 'Pro',
           route: 'Paywall',
           icon: 'star-outline',
-          color: topicColor(colors, 'pro'),
+          color: colors.premium,
           subtitle: 'Unlock the full FantasyDesk experience',
         },
     {
       label: 'Account',
       route: 'More',
       icon: 'person-circle-outline',
-      color: topicColor(colors, 'account'),
+      color: colors.textSecondary,
       subtitle: 'Settings, legal, and support',
     },
     ...(founder
