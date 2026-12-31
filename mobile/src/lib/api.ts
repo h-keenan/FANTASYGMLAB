@@ -5140,11 +5140,14 @@ export const api = {
   putSimBlock: (gameId: string, body: { asset_id: string; on: boolean; looking_for?: SimGameTypes.SimPos | null }) =>
     authorizedRequest<SimGameTypes.SimBlockResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/block`, { method: "PUT", jsonBody: body }),
   getSimLeagueRosters: (gameId: string) => authorizedRequest<SimGameTypes.SimLeagueRostersResponse>(`${simBase(gameId)}/league/rosters`),
-  getSimGameResult: (gameId: string) => authorizedRequest<SimGameTypes.SimGameResultResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/result`),
+  getSimGameResult: (gameId: string) => authorizedRequest<SimGameTypes.SimGameResultResponse>(`${simBase(gameId)}/result`),
+  // A played week's recap on demand (a shared league's, caps.can_recap): a solo game gets its recaps back from Advance instead.
+  getSimGameRecap: (gameId: string, week?: number) =>
+    authorizedRequest<{ ok?: boolean; reason?: string; recap?: SimGameTypes.SimWeekRecap | null }>(`${simBase(gameId)}/recap${week ? `?week=${week}` : ''}`),
   // Season Wrapped: the card deck (see lib/wrapped.ts normalizeWrappedDeck). Sim: complete or so-far; real league: season end or so-far.
   // Draft & Watch report card (see lib/simWatch.ts normalizeWatchReport).
   getSimWatchReport: (gameId: string) => authorizedRequest<{ report?: unknown; reason?: string; is_premium?: boolean }>(`/v1/sim/games/${encodeURIComponent(gameId)}/watch-report`),
-  getSimGameWrapped: (gameId: string) => authorizedRequest<{ wrapped?: unknown; reason?: string }>(`/v1/sim/games/${encodeURIComponent(gameId)}/wrapped`),
+  getSimGameWrapped: (gameId: string) => authorizedRequest<{ wrapped?: unknown; reason?: string }>(`${simBase(gameId)}/wrapped`),
   getLeagueWrapped: (leagueId: string) => authorizedRequest<{ wrapped?: unknown; reason?: string }>(`/v1/leagues/${encodeURIComponent(leagueId)}/wrapped`),
   // Dynasty mode and IR / taxi squads (game engine 1.2.0).
   getSimPicks: (gameId: string) => authorizedRequest<SimGameTypes.SimPicksResponse>(simDynastyPaths(gameId).picks),

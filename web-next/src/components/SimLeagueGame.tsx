@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ErrorState } from "@/components/ErrorState";
 import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/components/SimGameParts";
 import { SimHomeTab } from "@/components/SimGameHome";
-import { SimPickSheet, SimPlayerSheet, SimLeagueTab, SimPlayersTab, SimTeamSheet, SimTeamTab } from "@/components/simLazy";
+import { SimFinalView, SimPickSheet, SimPlayerSheet, SimLeagueTab, SimPlayersTab, SimTeamSheet, SimTeamTab } from "@/components/simLazy";
+import { SimLeagueRecapEntry } from "@/components/SimLeagueRecap";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/Button";
@@ -37,7 +38,7 @@ import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
  * through lib/simSource.ts to the league's own routes (and commands). What a league cannot do arrives as `caps`, never as a branch in a
  * screen. Mobile twin: mobile/src/components/SimLeagueGame.tsx.
  */
-export type LeagueScreen = "home" | "team" | "players" | "league";
+export type LeagueScreen = "home" | "team" | "players" | "league" | "season";
 
 /** The route of each solo tab inside a league. Tabs a league does not have land on Home. */
 export function leagueTabPath(id: string, tab: SimTab): string {
@@ -156,7 +157,9 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false }:
   if (phase === "unsupported") return <>{fallback}</>;
   if (phase === "error") return frame(<ErrorState compact message="Could not load your league. Try again." onRetry={() => { setPhase("loading"); setAttempt((n) => n + 1); }} />);
   if (phase === "loading" || !game || !ctx) return frame(<SkeletonCard lines={6} />);
-  if (!playing) return <>{fallback}</>;
+  // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
+  const over = game.status === "complete" && caps.can_review;
+  if (screen === "season" ? !over : !playing) return <>{fallback}</>;
 
   const onTab = (tab: SimTab) => router.push(leagueTabPath(id, tab));
   return frame(
@@ -168,7 +171,9 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false }:
           <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
           {screen === "league" && shell ? <h1 className="text-xl font-extrabold">League</h1> : null}
+          {screen === "home" ? <SimLeagueRecapEntry ctx={ctx} onFixLineup={() => onTab("team")} /> : null}
           {screen === "home" ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
+          {screen === "season" ? <SimFinalView ctx={ctx} onNewGame={() => router.push(`/sim-leagues/${encodeURIComponent(id)}`)} onHub={() => router.push(`/sim-leagues/${encodeURIComponent(id)}`)} /> : null}
           {screen === "league" ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === "team" ? <SimTeamTab ctx={ctx} onTrade={() => onTab("trades")} /> : null}
           {screen === "players" ? (
@@ -194,6 +199,23 @@ export function SimLeagueFeedPage({ id }: { id: string }) {
       fallback={
         <main className="page-shell page-shell-desk flex flex-col gap-4">
           <EmptyState title="No league page here" subtitle="This league keeps its standings on the league home." />
+          <ButtonLink href={`/sim-leagues/${encodeURIComponent(id)}`} variant="secondary" fullWidth>Back to the league</ButtonLink>
+        </main>
+      }
+    />
+  );
+}
+
+/** Your season in review for a finished league: the solo final page (grade, decisions that mattered, review, Wrapped) for this seat. The league's own results page keeps the final table and trophy. */
+export function SimLeagueSeasonPage({ id }: { id: string }) {
+  return (
+    <SimLeagueScreens
+      id={id}
+      screen="season"
+      shell
+      fallback={
+        <main className="page-shell page-shell-desk flex flex-col gap-4">
+          <EmptyState title="No season review yet" subtitle="Your season review opens when the league's season is over." />
           <ButtonLink href={`/sim-leagues/${encodeURIComponent(id)}`} variant="secondary" fullWidth>Back to the league</ButtonLink>
         </main>
       }

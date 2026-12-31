@@ -449,3 +449,16 @@ export function SimLeaguePlayersView({ id, go }: { id: string; go: LeagueTabGo }
 export function SimLeagueFeedView({ id, go }: { id: string; go: LeagueTabGo }) {
   return <SimLeagueScreens id={id} screen="league" onTab={leagueTabHandler(go)} page fallback={<EmptyState title="No league page here" subtitle="This league keeps its standings on the league home." actionLabel="Back to the league" onPressAction={go.onHome} />} />;
 }
+
+/** Your season in review for a finished league: the solo final page (grade, decisions that mattered, review, Wrapped) for this seat. The league's own results page keeps the final table and trophy. */
+export function SimLeagueSeasonView({ id, onResults }: { id: string; onResults: () => void }) {
+  return (
+    <SimLeagueScreens
+      id={id}
+      screen="season"
+      onTab={() => onResults()}
+      page
+      fallback={<EmptyState title="No season review yet" subtitle="Your season review opens when the league's season is over." actionLabel="Back to the league" onPressAction={onResults} />}
+    />
+  );
+}

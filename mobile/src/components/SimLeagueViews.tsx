@@ -351,7 +351,7 @@ function LeagueList({ leagues, now, onOpen }: { leagues: LeagueSummary[]; now: n
 
 // ------------------------------------------------------------------------------------------------- one league
 
-export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onLeague, onOpenLeague, onCommissioner, onTrades, onOpenGauntlet, onChat, onOpenDraft }: { onOpenDraft?: () => void; id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onLeague: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void; onChat: () => void }) {
+export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onLeague, onOpenLeague, onCommissioner, onTrades, onOpenGauntlet, onChat, onOpenDraft, onSeason }: { onOpenDraft?: () => void; onSeason?: () => void; id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onLeague: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void; onChat: () => void }) {
   const res = useLeagueLoad(
     useCallback(() => api.getLeagueHome(id), [id]),
     (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? (d.league as { starts_at?: string | null } | undefined)?.starts_at ?? null,
@@ -379,7 +379,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onLeague,
     return (
       <LeagueScroll onRefresh={res.reload}>
         {strip}
-        {screen === 'final' ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} result={res.data.result} reload={res.reload} onChat={onChat} onLeft={onLeft} onOpenLeague={onOpenLeague} onCommissioner={onCommissioner} onTrades={onTrades} onOpenGauntlet={onOpenGauntlet} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} reload={res.reload} onChat={onChat} onLineup={onLineup} onPlayers={onPlayers} onLeague={onLeague} onLeft={onLeft} onCommissioner={onCommissioner} onTrades={onTrades} onOpenGauntlet={onOpenGauntlet} />}
+        {screen === 'final' ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} result={res.data.result} reload={res.reload} onChat={onChat} onLeft={onLeft} onOpenLeague={onOpenLeague} onCommissioner={onCommissioner} onTrades={onTrades} onOpenGauntlet={onOpenGauntlet} onSeason={onSeason} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} chat={res.data.chat} reload={res.reload} onChat={onChat} onLineup={onLineup} onPlayers={onPlayers} onLeague={onLeague} onLeft={onLeft} onCommissioner={onCommissioner} onTrades={onTrades} onOpenGauntlet={onOpenGauntlet} />}
       </LeagueScroll>
     );
   }
@@ -630,7 +630,7 @@ function DayView({ id, day, friend, trades, chat, onChat, reload, onLineup, onPl
   );
 }
 
-function FinalView({ id, day, friend, trades, chat, onChat, result, reload, onLeft, onOpenLeague, onCommissioner, onTrades, onOpenGauntlet }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; chat?: ChatAvailability; onChat: () => void; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void }) {
+function FinalView({ id, day, friend, trades, chat, onChat, result, reload, onLeft, onOpenLeague, onCommissioner, onTrades, onOpenGauntlet, onSeason }: { onSeason?: () => void; id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; chat?: ChatAvailability; onChat: () => void; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void }) {
   const styles = useLeagueStyles();
   const pool = isGauntletPool(day.league);
   const mates = friend !== null || isFriendLeague(day.league) || pool;
@@ -648,6 +648,7 @@ function FinalView({ id, day, friend, trades, chat, onChat, result, reload, onLe
           <AppText style={styles.strong} testID="your-finish">{finishLine(day)}</AppText>
           {day.you.name_hidden ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{LEAGUE_NAME_HIDDEN_NOTE}</AppText> : null}
           {mates && !pool ? <AppText style={styles.body}>{FRIEND_NOT_RANKED}</AppText> : null}
+          {pool || !onSeason ? null : <Button label="Your season in review" onPress={onSeason} />}
           <Button label={pool ? GAUNTLET_TITLE : mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE} variant="secondary" onPress={pool ? onOpenGauntlet : onLeft} />
         </View>
       </Surface>

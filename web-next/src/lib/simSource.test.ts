@@ -19,6 +19,13 @@ describe("capabilities", () => {
     expect(simCapsFrom(undefined)).toEqual(SOLO_CAPS);
     expect(SOLO_CAPS.can_advance && SOLO_CAPS.can_undo && SOLO_CAPS.can_skip && SOLO_CAPS.can_auto_manage).toBe(true);
   });
+  it("a league reads a played week's recap on demand and a solo game is handed its own", () => {
+    expect(SOLO_CAPS.can_recap).toBe(false);
+    expect(SOLO_CAPS.can_review).toBe(true);
+    const caps = simCapsFrom({ kind: "league", can_recap: true, can_review: true });
+    expect(caps.can_recap && caps.can_review).toBe(true);
+    expect(simCapsFrom({ kind: "league" }).can_recap).toBe(false);
+  });
   it("a league keeps what the server said", () => {
     const caps = simCapsFrom({ kind: "league", can_advance: false, can_undo: false, can_skip: false, can_auto_manage: false, waiver_kind: "bidding" });
     expect(caps.kind).toBe("league");

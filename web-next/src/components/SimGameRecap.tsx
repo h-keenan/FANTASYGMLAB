@@ -230,6 +230,7 @@ export function SimWeekRecapView({
 /** Final screen: champion, record, grade and the decisions that mattered. */
 export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame: () => void; onHub: () => void }) {
   const { gameId, game } = ctx;
+  const league = ctx.caps?.kind === "league"; // a shared league: no Play again, and the hub is the league's own results page
   const [result, setResult] = useState<SimGameResult | null>(null);
   const [achievements, setAchievements] = useState<SimAchievementsPayload | null>(null);
   const [failed, setFailed] = useState(false);
@@ -368,8 +369,8 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         {view.summaryText ? <p className="text-sm">{view.summaryText}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
           {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. */}
-          {game.daily ? null : <Button fullWidth onClick={onNewGame}>Play again</Button>}
-          <Button variant="secondary" onClick={onHub}>All games</Button>
+          {game.daily || league ? null : <Button fullWidth onClick={onNewGame}>Play again</Button>}
+          <Button fullWidth={league} variant={league ? "primary" : "secondary"} onClick={onHub}>{league ? "League results" : "All games"}</Button>
           <SimReviewShareButton model={shareModel} sections={sections} gameId={gameId} />
           <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="secondary" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
         </div>
@@ -400,7 +401,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         </>
       )}
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        A game, not a forecast. Season {game.settings.regular_weeks} weeks plus playoffs against AI managers; nothing here touches your real leagues.
+        {league
+          ? `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs with your league; nothing here touches your real leagues.`
+          : `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs against AI managers; nothing here touches your real leagues.`}
       </p>
     </div>
   );
