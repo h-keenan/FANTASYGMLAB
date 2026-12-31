@@ -4,6 +4,7 @@
 // draft order in the lobby's settings, and taking an open team with the league code. Pure, no React. Backend: modules/sim/friend_rules.py
 // and friend_commissioner.take_open_seat (docs/fantasy-sim-api.md). With the server flag off none of it is sent and nothing is drawn.
 
+import type { DraftPlan } from "./simLeagueDraft.ts";
 import type { LeagueWaiver, LobbyWaiver, WaiverBody, WaiverMode } from "./simFriendWaivers.ts";
 import { waiverBody } from "./simFriendWaivers.ts";
 
@@ -19,6 +20,8 @@ export interface LobbyRules {
   trade_deadline?: { current: number | string; text: string; editable: boolean; choices: { id: number | string; text: string }[] };
   trade_review?: { current: string; text: string; editable: boolean; choices: { id: string; text: string }[] };
   waiver?: LobbyWaiver;
+  /** Only when the commissioner chose a live draft. */
+  draft?: DraftPlan;
   locked: boolean;
 }
 
@@ -41,6 +44,7 @@ export interface LobbyRulesBody extends WaiverBody {
   draft_order?: { mode: "lot" } | { mode: "set"; order: string[] };
   trade_deadline?: number | string;
   trade_review?: string;
+  draft?: { type: "auto" } | { type: "live"; seconds: number; start_at: string };
 }
 
 /** What a started lobby's view adds for somebody with the code. */

@@ -286,8 +286,11 @@ export function countdownText(seconds: number): string {
 
 const ZERO_PLAYER = { adp: null, floor: 0, ceiling: 0, out_weeks: 0 } as const;
 
+/** A solo player plus what only the room knows about him: whether the caller's team can take him at its next pick. */
+export type RoomRowPlayer = SimGamePlayer & { fits?: boolean };
+
 /** A room player as the solo player shape (what every solo row, bar and strip draws). Numbers the room does not send stay empty, never invented. */
-export function roomPlayer(p: RoomPlayer): SimGamePlayer {
+export function roomPlayer(p: RoomPlayer): RoomRowPlayer {
   return {
     ...ZERO_PLAYER,
     id: p.id,
@@ -304,7 +307,8 @@ export function roomPlayer(p: RoomPlayer): SimGamePlayer {
     grade: p.grade ?? null,
     grade_range: p.grade_range ?? null,
     grade_uncertain: p.grade_uncertain ?? false,
-  } as SimGamePlayer;
+    ...(p.fits === undefined ? {} : { fits: p.fits }),
+  } as RoomRowPlayer;
 }
 
 /** The full draft order, pick by pick, from the first round's order: a snake. */
@@ -390,9 +394,9 @@ function starterProjection(players: RoomPlayer[], slots: SimSlot[]): number {
     if (i < 0) return 0;
     return left.splice(i, 1)[0].projection ?? 0;
   };
-  const exact = slots.filter((s) => s === "QB" || s === "RB" || s === "WR" || s === "TE" || s === "K" || s === "DEF");
-  const flex = slots.filter((s) => !exact.includes(s));
-  return [...exact, ...flex].reduce((sum, slot) => sum + take(slot), 0);
+  const isExact = (s: SimSlot) => s === "QB" || s === "RB" || s === "WR" || s === "TE" || s === "K" || s === "DEF";
+  const ordered = [...slots.filter(isExact), ...slots.filter((s) => !isExact(s))];
+  return ordered.reduce((sum, slot) => sum + take(slot), 0);
 }
 
 const LETTERS = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-"];

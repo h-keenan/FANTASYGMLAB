@@ -11,6 +11,7 @@ import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, Frien
 import type { CommissionerResponse } from "@/lib/simFriendCommissioner";
 import type { TradeCentre, TradeResponse } from "@/lib/simFriendTrades";
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from "./simLeagues";
+import type { DraftOptions, DraftPickAnswer, DraftPoll, DraftRoom, DraftEnvelope } from "./simLeagueDraft";
 import type { WaiverLog } from "./simFriendWaivers";
 import type { ReactionsResponse } from "./simReactions";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
@@ -5603,6 +5604,20 @@ export const api = {
   listMyLeagues: () => authorizedRequest<LeagueListResponse>("/v1/sim/leagues/mine"),
   listOpenLeagues: () => authorizedRequest<LeagueListResponse>("/v1/sim/leagues"),
   getLeagueHome: (id: string) => authorizedRequest<LeagueHomeResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}`),
+  // The live draft room of a friend or real league (modules/sim/live_draft.py): 120 reads a minute and 30 writes per 10 seconds per person.
+  getLeagueDraftOptions: () => authorizedRequest<DraftOptions>("/v1/sim/leagues/draft/options"),
+  getLeagueDraft: (id: string, query = "", signal?: AbortSignal) =>
+    authorizedRequest<DraftRoom>(`/v1/sim/leagues/${encodeURIComponent(id)}/draft${query ? `?${query}` : ""}`, { signal }),
+  pollLeagueDraft: (id: string, since: number, have: number, signal?: AbortSignal) =>
+    authorizedRequest<DraftPoll>(`/v1/sim/leagues/${encodeURIComponent(id)}/draft/poll?since=${since}&have=${have}`, { signal }),
+  leagueDraftPick: (id: string, pid: string, commandId: string) =>
+    authorizedRequest<DraftPickAnswer>(`/v1/sim/leagues/${encodeURIComponent(id)}/draft/pick`, { method: "POST", jsonBody: { command_id: commandId, pid } }),
+  leagueDraftQueue: (id: string, pids: string[]) =>
+    authorizedRequest<DraftEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/draft/queue`, { method: "POST", jsonBody: { pids } }),
+  leagueDraftAuto: (id: string, on: boolean) =>
+    authorizedRequest<DraftEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/draft/auto`, { method: "POST", jsonBody: { on } }),
+  leagueDraftCommand: (id: string, route: string, body?: Record<string, unknown>) =>
+    authorizedRequest<DraftEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/draft/${route}`, { method: "POST", jsonBody: body ?? {} }),
   // Usernames (lib/simUsername.ts). getMyUsername is null when the feature is off or the service is down: the popup is then never asked.
   getMyUsername: async (): Promise<UsernameMe | null> => {
     try {

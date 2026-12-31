@@ -183,8 +183,17 @@ export function SimDraftBoard({
   onItems,
   week = 0,
   draftedIds,
+  load,
+  hideIds,
+  showSort = true,
 }: {
   gameId: string;
+  /** Where the players come from when it is not a solo game: a league's draft room reads its own best available. Same answer shape. */
+  load?: (query: string, signal: AbortSignal) => Promise<{ items?: SimGamePlayer[]; total?: number }>;
+  /** Players taken since the list was read: left out at once, before the next read. */
+  hideIds?: ReadonlySet<string>;
+  /** A league draft has one order (best first), so it hides the sort. */
+  showSort?: boolean;
   /** Filter segments after "All" (simFilterPositionsFor): positions plus FLEX / SUPERFLEX. */
   positions: { label: string; value: SimPosFilter }[];
   week?: number;
@@ -218,8 +227,9 @@ export function SimDraftBoard({
   const windowKey = [filter.pos, filter.sort, filter.q, filter.status].join('|');
   const [win, setWin] = useState({ key: windowKey, n: SIM_WINDOW_STEP });
   const visible = win.key === windowKey ? win.n : SIM_WINDOW_STEP;
-  const suppressed = simSuppressedBadges(items);
-  const rows = simWindow(items, visible);
+  const shownItems = hideIds && hideIds.size ? items.filter((p) => !hideIds.has(p.id)) : items;
+  const suppressed = simSuppressedBadges(shownItems);
+  const rows = simWindow(shownItems, visible);
 
   useEffect(() => {
     dispatch({ type: 'q', value: debounced });
@@ -244,8 +254,7 @@ export function SimDraftBoard({
     setState((s) => (s === 'error' || changed ? 'loading' : s));
     setRefreshFailed(false);
     setPageBusy(filter.page > 1);
-    api
-      .getSimGamePlayers(gameId, query, controller.signal)
+    (load ? load(query, controller.signal) : api.getSimGamePlayers(gameId, query, controller.signal))
       .then((body) => {
         if (controller.signal.aborted) return;
         setPageBusy(false);
@@ -299,6 +308,7 @@ export function SimDraftBoard({
             onChange={(key) => dispatch({ type: 'pos', value: key as SimPosFilter | '' })}
           />
         </View>
+        {showSort ? (
         <PressableScale
           onPress={() => dispatch({ type: 'sort', value: simCycleSort(filter.sort) })}
           accessibilityRole="button"
@@ -308,6 +318,7 @@ export function SimDraftBoard({
           <AppText style={styles.sortText}>{SIM_DRAFT_SORTS.find((o) => o.value === filter.sort)?.label ?? 'ADP'}</AppText>
           <Ionicons name="swap-vertical" size={14} color={colors.textSecondary} />
         </PressableScale>
+        ) : null}
       </View>
       {state === 'loading' && items.length === 0 ? (
         <SkeletonCard rows={6} />
