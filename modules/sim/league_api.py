@@ -23,7 +23,7 @@ from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
-from modules.sim import real_locks
+from modules.sim import real_locks, real_week
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
 from modules.sim.store import SimStoreError
 
@@ -191,6 +191,7 @@ def add_league_routes(
         row = s.get(league_id)
         if real_locks.is_real(row):  # real leagues: each player's kickoff and whether he is locked now, from one read of the week's games
             real_locks.annotate(out, real_locks.load(s, row, state.week, now(), state=state, pids=state.rosters[str(member["tid"])]), snap)
+            out.update(real_week.claims_note(s, row, state))  # when claims run next (there are no pickups before then)
         return core.reply(**out)
 
     @router.get("/leagues/{league_id}/free-agents")
@@ -209,6 +210,7 @@ def add_league_routes(
         row = s.get(league_id)
         if real_locks.is_real(row):
             real_locks.annotate(out["roster"], real_locks.load(s, row, state.week, now(), state=state, pids=state.rosters[str(member["tid"])]), snap)
+            out.update(real_week.claims_note(s, row, state))
         return core.reply(**out)
 
     @router.get("/leagues/{league_id}/transactions")
@@ -226,7 +228,11 @@ def add_league_routes(
         snap = core.get_snapshot(s, league_id)
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
         names = views.team_names(snap, members, uid, reported)
-        return core.reply(**views.transactions(snap, s.load_state(league_id, snap), str(member["tid"]), names))
+        state = s.load_state(league_id, snap)
+        out = views.transactions(snap, state, str(member["tid"]), names)
+        if real_locks.is_real(row):
+            out.update(real_week.claims_note(s, row, state))
+        return core.reply(**out)
 
     @router.post("/leagues/{league_id}/report-name")
     @guarded

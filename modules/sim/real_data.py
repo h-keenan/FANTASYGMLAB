@@ -9,7 +9,7 @@ week that already settled never reads it again (the settled week carries the fin
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Mapping, Protocol, Sequence
 
@@ -42,17 +42,22 @@ class PublicInfo:
     teams: Mapping[str, str]
     out: Mapping[str, str]
     ok: bool = True
+    rows: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # the roster rows of every active, reserve or inactive player (a team defense is never here)
 
 
 TEAM_STATUSES = ("ACT", "RES", "INA", "DEV")  # roster rows that say which team a player is on
+NO_TEAM_STATUSES = ("CUT", "TRC", "WAI", "W")  # roster rows that say the NFL let him go: he has no team (his fantasy owner keeps him)
+POOL_STATUSES = ("ACT", "RES", "INA")  # a practice squad player is not in the pool
 OUT_STATUSES = ("Out", "Doubtful")  # the injury report words an automatic lineup trusts; "Questionable" is a coin flip and is not used
 
 
 def public_from_rows(rosters: Sequence[Mapping[str, Any]], status_rows: Sequence[Mapping[str, Any]]) -> PublicInfo:
     teams = {str(r["gsis_id"]): str(r["team"]) for r in rosters if r.get("team") and r.get("status") in TEAM_STATUSES}
+    teams.update({str(r["gsis_id"]): "" for r in rosters if r.get("status") in NO_TEAM_STATUSES and str(r["gsis_id"]) not in teams})  # cut: no team
     out = {str(r["gsis_id"]): "Reserve" for r in rosters if r.get("status") == "RES"}
     out.update({str(r["gsis_id"]): str(r["status"]) for r in status_rows if r.get("status") in OUT_STATUSES})
-    return PublicInfo(teams, out)
+    rows = {str(r["gsis_id"]): dict(r) for r in rosters if r.get("team") and r.get("status") in POOL_STATUSES and r.get("gsis_id")}
+    return PublicInfo(teams, out, True, rows)
 
 
 class FileSource:

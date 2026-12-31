@@ -31,6 +31,18 @@ def _utc_text(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+
+def eastern_text(moment: datetime) -> str:
+    """A moment the way a league reads it: ``Wednesday, October 15 at 10:00 AM Eastern`` (the weekday and month are fixed English words, so the
+    text never depends on the machine's language or time zone)."""
+
+    at = moment.astimezone(ZoneInfo(SETTLE_TZ))
+    return f"{DAYS[at.weekday()]}, {MONTHS[at.month - 1]} {at.day} at {at.hour % 12 or 12}:{at.minute:02d} {'AM' if at.hour < 12 else 'PM'} Eastern"
+
+
 def parse_utc(text: Any) -> datetime | None:
     if not text:
         return None

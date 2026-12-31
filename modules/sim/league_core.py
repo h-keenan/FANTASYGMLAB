@@ -124,7 +124,7 @@ def viewer_snapshot(snap: GameSnapshot, league_id: str, tid: str) -> GameSnapsho
 
     key = (league_id, tid)
     hit = _VIEWERS.get(key)
-    if hit is None:
+    if hit is None or len(hit.pids) != len(snap.pids):  # players who signed after the pool froze: the view is made again so it lists them
         hit = dataclasses.replace(snap, teams=tuple(dataclasses.replace(t, is_user=t.tid == tid) for t in snap.teams))
         _VIEWERS.put(key, hit)
     return hit
@@ -631,6 +631,14 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
                 return reply(err.code, message=str(err), **err.detail)
             except SimStoreError:
                 return reply("schedule_unavailable", message=real_locks.SCHEDULE_DOWN)
+        if league.get("real_season") is not None:
+            view = viewer_snapshot(snap, league_id, tid)  # players who signed since the pool froze (state.real_added) are in the view now
+            if kind == "claim":  # a player in a trade somebody accepted (it goes through when the week settles) cannot also be dropped by a claim
+                from modules.sim import friend_trades  # late: it reads this module
+
+                waiting = friend_trades.waiting_players(store, league_id)
+                if body.get("drop") and str(body["drop"]) in waiting:
+                    return reply("player_in_trade", message=f"{view.players[str(body['drop'])].name if str(body['drop']) in view.players else 'That player'} is in a trade that goes through when the week settles, so he cannot be dropped.")
         seat = state.seats.get(tid)
         if seat is None:
             return reply("not_member")
@@ -649,5 +657,9 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
             if store.find_command(league_id, stored_id) is not None:
                 return reply(duplicate=True)
             continue  # another command won the seq gate: validate again against the fresh log
+        if league.get("real_season") is not None and kind in ("claim", "cancel_claim"):  # when claims run next, from the server, in words (real_week.claims_note)
+            from modules.sim import real_week  # late: it reads this module
+
+            result = {**result, **real_week.claims_note(store, league, state)}
         return reply(week=state.week, duplicate=False, **result)
     return reply("busy")

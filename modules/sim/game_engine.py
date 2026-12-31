@@ -320,6 +320,8 @@ def _claim_reason(snap: GameSnapshot, state: GameState, tid: str, c: dict[str, A
     limit = snap.settings.roster_limit
     if add in state.owner_map():
         return "taken"
+    if state.no_team(add):
+        return "no_team"  # a real league: he was cut after the claim was put in
     if drop is not None and drop not in roster:
         return "drop_not_owned"
     if len(roster) - (1 if drop else 0) + 1 > limit and not (

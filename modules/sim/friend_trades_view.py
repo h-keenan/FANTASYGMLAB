@@ -78,13 +78,17 @@ def offer_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, row: Mapping[str, A
     if status == ft.OPEN:
         out["expires_after_week"] = int(row["expires_week"]) - 1
         out["games_left"] = max(0, int(row["expires_week"]) - state.week)
-    if status in (ft.REVIEW, ft.APPLYING):
+    held = status in (ft.REVIEW, ft.APPLYING) and row.get("review_result") == "held"  # a real league: agreed, waiting for the week to settle
+    if held:
+        until, text = ft.held_text(ctx, state, [])
+        out["held"] = {"until": until, "text": text}
+    elif status in (ft.REVIEW, ft.APPLYING):
         out["review"] = {"waiting": True, "auto_at": ft.auto_at(ctx.league, row), "paused": bool(ctx.league.get("paused_at")),
                          "text": "Waiting for the commissioner. It goes through by itself if nobody answers in time."}
     if status == "accepted":
         out["review_result"] = row.get("review_result") or "none"
     deal_open = ft.phase_closed(snap, state, ctx.rules) is None and ctx.league["status"] == "playing"
-    host_may = bool(ctx.host == viewer and status == ft.REVIEW and not me_out and not me_in)
+    host_may = bool(ctx.host == viewer and status == ft.REVIEW and not held and not me_out and not me_in)
     out["can"] = {"accept": bool(me_in and status == ft.OPEN and deal_open), "decline": bool(me_in and status == ft.OPEN),
                   "counter": bool(me_in and status == ft.OPEN and deal_open), "cancel": bool(me_out and status == ft.OPEN),
                   "approve": host_may and deal_open, "veto": host_may}

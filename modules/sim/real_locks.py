@@ -15,12 +15,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Mapping, Sequence
 
-from modules.sim import real_clock
+from modules.sim import real_clock, real_pool
 from modules.sim.real_data import PublicInfo, public_from_rows
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_store import GameConflict
-from modules.sim.game_types import GameError, GameSnapshot, slot_positions
+from modules.sim.game_types import GameError, GamePlayer, GameSnapshot, slot_positions
 from modules.sim.league_store import LEAGUES, NFL_GAMES, NFL_ROSTERS, LeagueStore
 from modules.sim.store import SimStoreError
 
@@ -73,7 +73,7 @@ class Locks:
 
         p = snap.players.get(pid)
         base = p.nfl_team if p is not None else ""
-        now = self.now_team.get(pid) or base
+        now = self.now_team[pid] if pid in self.now_team else base  # a player the NFL cut has an empty team now: he is not judged by the team he left
         return self.opened_team.get(pid) or base, now
 
     def player_locked(self, snap: GameSnapshot, pid: str) -> bool:
@@ -82,7 +82,7 @@ class Locks:
     def kickoff_of(self, snap: GameSnapshot, pid: str) -> str | None:
         """The kickoff of the game he is in now (the lock flag also counts the team he had when the week opened)."""
 
-        return self.kickoffs.get(self.teams_of(snap, pid)[1]) if snap.players.get(pid) is not None else None
+        return self.kickoffs.get(self.teams_of(snap, pid)[1] or "") if snap.players.get(pid) is not None else None
 
 
 def current_teams(store: LeagueStore, season: int, pids: Sequence[str]) -> dict[str, str] | None:
@@ -188,6 +188,32 @@ def trade_locked(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapsh
     return [p for p in dict.fromkeys(pids) if locks.player_locked(snap, p)]
 
 
+REPLACEMENT_SHARE = 0.2  # a player who signed after the pool froze is ranked like the 20th percentile of his position in the pool until he has a record here
+
+
+def new_players(snap: GameSnapshot, state: GameState, public: PublicInfo | None, season: int) -> dict[str, dict[str, Any]]:
+    """Players on an NFL roster today (active, reserve or inactive) whom the pool does not have: the rows they enter the league with. Nothing about
+    them is known but the roster row, so they are valued at the replacement level of their position (never by hype, a draft slot or a result)."""
+
+    if public is None or not public.ok or season < 1:
+        return {}
+    by_pos: dict[str, list[GamePlayer]] = {}
+    for p in snap.players.values():
+        by_pos.setdefault(p.pos, []).append(p)
+    out: dict[str, dict[str, Any]] = {}
+    for pid, r in sorted(public.rows.items()):
+        pos = str(r.get("position") or "")
+        if pid in snap.players or pos not in real_pool.POSITIONS or not str(r.get("name") or "").strip() or pos not in by_pos:
+            continue
+        pool = sorted(by_pos[pos], key=lambda p: (p.mean, p.pid))
+        base = pool[min(len(pool) - 1, int(len(pool) * REPLACEMENT_SHARE))]
+        out[pid] = {"name": str(r["name"]), "pos": pos, "nfl_team": str(r["team"]), "age": real_pool._age(str(r.get("birth_date") or ""), season),
+                    "market": base.market, "mean": base.mean, "sd": base.sd, "injury_weeks": 0,
+                    "extra": {"gsis_id": pid, "birth_date": str(r.get("birth_date") or ""), "draft_pick": None, "years_exp": 0, "is_rookie": False,
+                              "expected": base.mean, "basis": "signed"}}
+    return out
+
+
 def announce(em: Emitter, snap: GameSnapshot, state: GameState, public: PublicInfo | None, games: Sequence[Mapping[str, Any]] | None, now: datetime | None,
              week: int) -> set[str]:
     """Write what is public at a week opening into the log (``real_teams``) and return the players whose game of ``week`` had already started.
@@ -199,7 +225,9 @@ def announce(em: Emitter, snap: GameSnapshot, state: GameState, public: PublicIn
     teams = {p: t for p, t in teams.items() if p in state.real_teams or t != snap.players[p].nfl_team}  # only the players whose team moved
     locks = Locks.from_games(list(games or ()), week, now, teams, teams) if games and now is not None else None
     locked = {p for p in snap.players if locks is not None and locks.player_locked(snap, p)}
-    payload: dict[str, Any] = {"now": teams, "opened": True, "locked": sorted(locked)}
+    signed = new_players(snap, state, public, int(games[0]["season"]) if games else 0)
+    locked |= {p for p, r in signed.items() if locks is not None and r["nfl_team"] in locks.started}
+    payload: dict[str, Any] = {"now": teams, "opened": True, "locked": sorted(locked), **({"signed": signed} if signed else {})}
     if public is not None and public.ok and (public.out or state.real_out):  # an empty list changes nothing, so it is not written (a file source and a table source then write the same log)
         payload["out"] = {p: v for p, v in public.out.items() if p in snap.players}
     em.emit(week, "engine", "real_teams", **payload)

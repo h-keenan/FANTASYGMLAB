@@ -45,7 +45,7 @@ from modules.sim import friend_clock as clock
 from modules.sim import friend_league as fl
 from modules.sim import friend_rules
 from modules.sim import league_core as core
-from modules.sim import real_locks
+from modules.sim import real_clock, real_locks
 from modules.sim.game_eval import USER_PARAMS, Evaluator
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_store import GameConflict
@@ -106,6 +106,7 @@ MESSAGES = {
     "expired": "That offer ran out.",
     "busy": "A game is being played right now. Try again in a minute.",
     "player_locked": "A player in that trade has a game that already started this week, so he cannot be traded until the week settles.",
+    "not_in_review": "That trade is not waiting for the commissioner. It goes through when the week settles.",
     "trade_held": "A player in that trade has a game that already started this week. The trade waits and goes through when the next week opens.",
     "schedule_unavailable": real_locks.SCHEDULE_DOWN,
     "commissioner_unavailable": "Commissioner tools are not set up yet.",
@@ -624,10 +625,14 @@ def auto_at(league: Mapping[str, Any], row: Mapping[str, Any]) -> str | None:
 # ------------------------------------------------------------------ the timer's side
 
 
-def before_week(leagues: LeagueStore, league: Mapping[str, Any], em: Emitter, state: GameState, now: datetime) -> list[dict[str, Any]]:
+def before_week(leagues: LeagueStore, league: Mapping[str, Any], em: Emitter, state: GameState, now: datetime, *, locked: set[str] | None = None,
+                held: set[str] | None = None) -> list[dict[str, Any]]:
     """Called by the league timer right before it plays a week (``league_core.run_tick``): every trade waiting for review goes through now,
     as events in the same write as the week, so the week sees each trade fully or not at all. Returns the rows to finish after the write.
-    Anything that is not possible any more (a player moved, a manager left) is closed instead and says so in the change log."""
+    Anything that is not possible any more (a player moved, a manager left) is closed instead and says so in the change log.
+
+    A real league calls this right after a week settles, with ``locked`` (the players whose game of the new week has already started): a trade that
+    has one of them in it waits for the next settle, and every player in a trade that keeps waiting is added to ``held`` (a claim cannot drop him)."""
 
     try:
         if not table_ready(leagues) or not clock.available(league):
@@ -637,7 +642,7 @@ def before_week(leagues: LeagueStore, league: Mapping[str, Any], em: Emitter, st
     except SimStoreError:
         return []
     out: list[dict[str, Any]] = []
-    locked: set[str] = set()
+    locked_here: set[str] = set()
     for row in waiting:
         if row["status"] == APPLYING and applied_in_log(ctx, row):  # an earlier try of this tick wrote it, then died before closing the row
             _finish(ctx, row, str(row.get("applying_how") or "auto"), state, now, None)
@@ -646,8 +651,15 @@ def before_week(leagues: LeagueStore, league: Mapping[str, Any], em: Emitter, st
         if bad:
             _close(ctx, row, row["status"], bad[0], bad[1], now, line=True)
             continue
+        involved = {str(p) for p in (*row["give"], *row["get"], *(row.get("from_drops") or []), *(row.get("to_drops") or []))}
+        if locked and involved & locked:  # a real league that settled after a kickoff: the trade waits for the next settle, once, with a line that says so
+            if held is not None:
+                held.update(involved)
+            log_once(ctx, "trade_held", row, None, "The trade between {team_a} and {team_b} is held until the next week opens. "
+                     + real_locks._names(ctx.snap, sorted(involved & locked)) + " already played this week.", now)
+            continue
         try:
-            plan = make_plan(ctx, state, row, [str(p) for p in row.get("to_drops") or []], locked)
+            plan = make_plan(ctx, state, row, [str(p) for p in row.get("to_drops") or []], locked_here)
         except GameError as err:
             _close(ctx, row, row["status"], "void", err.code, now, line=True)
             continue
@@ -655,7 +667,7 @@ def before_week(leagues: LeagueStore, league: Mapping[str, Any], em: Emitter, st
         if row["status"] == REVIEW and not _set(leagues, str(row["id"]), {"status": REVIEW},
                                                 {"status": APPLYING, "applying_from": REVIEW, "applying_at": iso(now), "applying_by": "tick", "applying_how": how}):
             continue  # the commissioner answered first
-        locked.update(str(p) for p in (*row["give"], *row["get"]))
+        locked_here.update(str(p) for p in (*row["give"], *row["get"]))
         fair = fair_read(ctx.snap, state, row)
         emit_trade(em, state, row, plan, "engine")
         out.append({**row, "_how": how, "_fair": fair})
@@ -928,7 +940,9 @@ def accept(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, bo
     if err:
         return err
     if (held := lock_refusal(ctx, state, row, drops, now)) is not None:
-        return held
+        if held.get("reason") != "player_locked":
+            return held
+        return _agree_held(ctx, row, state, drops, command, now, user_id, [str(p) for p in held["players"]])  # a real league: agreed now, moves after the settle
     if ctx.rules["trade_review"] == "commissioner" and ctx.host not in (str(row["from_user"]), str(row["to_user"])):
         return _agree_for_review(ctx, row, state, drops, command, now, user_id)
     how = "commissioner_own" if ctx.rules["trade_review"] == "commissioner" else "none"
@@ -962,6 +976,59 @@ def _agree_for_review(ctx: Ctx, row: dict[str, Any], state: GameState, drops: li
              "{team_a} and {team_b} agreed to a trade and it now waits for the commissioner. " + _deal(ctx, row) + _read_words(row["fair"], row)
              + f" The commissioner can approve or veto it. If nobody answers it goes through by itself {REVIEW_HOURS} hours from now, or when the next game is played.", now)
     return reply(week=state.week, trade_id=str(row["id"]), status=REVIEW, duplicate=False, auto_at=auto_at(ctx.league, row))
+
+
+def waiting_players(leagues: LeagueStore, lid: str) -> set[str]:
+    """Every player in a trade two people agreed that has not gone through yet (empty when trades are not set up). A claim cannot drop one of them."""
+
+    try:
+        if not table_ready(leagues):
+            return set()
+        rows = rows_of(leagues, lid, statuses=(REVIEW, APPLYING))
+    except SimStoreError:
+        return set()
+    return {str(p) for r in rows for p in (*r["give"], *r["get"], *(r.get("from_drops") or []), *(r.get("to_drops") or []))}
+
+
+def held_text(ctx: Ctx, state: GameState, pids: Sequence[str]) -> tuple[str | None, str]:
+    """(when the week settles as an ISO time, the sentence) for a trade that was agreed in time but has a player who already played this week.
+    Without names (a view that does not know who) the sentence says "a player in it"."""
+
+    due = ctx.league.get("next_due_at")
+    who = f"{real_locks._names(ctx.snap, list(pids))} already played this week" if pids else "A player in it already played this week"
+    when = f" on {real_clock.eastern_text(parse_time(due))}" if due else ""
+    return (iso(parse_time(due)) if due else None), f"{who}, so this trade goes through when week {state.week} settles{when}."
+
+
+def _agree_held(ctx: Ctx, row: dict[str, Any], state: GameState, drops: list[str], command: str, now: datetime, user_id: str, pids: list[str]) -> dict[str, Any]:
+    """Real leagues: both people agreed in time (before the deadline), but a player in the trade already played this week. Everything else is checked
+    now, the deal is struck, and it waits in the review state for the week to settle: the settle puts it in the log (``before_week``) after the week
+    is scored, so the points of the week never move with him. With the commissioner's review on it is also reviewed as usual; without it the
+    commissioner has nothing to answer (``review_result`` says ``held``)."""
+
+    live = rows_of(ctx.leagues, ctx.lid, statuses=LIVE)
+    bad = invalid_reason(ctx, row, state, expiry=True)
+    if bad:
+        _close(ctx, row, OPEN, bad[0], bad[1], now)
+        return say(bad[1] if bad[1] != "expired" else "offer_closed")
+    closed = phase_closed(ctx.snap, state, ctx.rules)
+    if closed:
+        return say(closed)
+    try:
+        make_plan(ctx, state, row, drops, _others_locked(live, str(row["id"])))
+    except GameError as err:
+        return say(err.code, message=str(err), **err.detail)
+    until, text = held_text(ctx, state, pids)
+    reviewed = ctx.rules["trade_review"] == "commissioner" and ctx.host not in (str(row["from_user"]), str(row["to_user"]))
+    values = {"status": REVIEW, "to_drops": drops, "accepted_at": iso(now), "review_until": until or iso(now + timedelta(hours=REVIEW_HOURS)), "closed_command": command,
+              "pause_used_at_accept": clock.pause_used(ctx.league), "accept_seq": state.seq, "fair": fair_read(ctx.snap, state, row),
+              **({} if reviewed else {"review_result": "held"})}
+    if not _set(ctx.leagues, str(row["id"]), {"status": OPEN}, values):
+        return _lost_claim(ctx, str(row["id"]), command, "none", now)
+    row = {**row, **values}
+    log_once(ctx, "trade_agreed", row, user_id, "{team_a} and {team_b} agreed to a trade. " + _deal(ctx, row) + _read_words(row["fair"], row) + " " + text
+             + (" The commissioner can approve or veto it before then." if reviewed else ""), now)
+    return reply(week=state.week, trade_id=str(row["id"]), status="held", duplicate=False, held_until=until, held_text=text, players=pids)
 
 
 def decline(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -1015,6 +1082,8 @@ def approve(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, b
         if row["status"] in ("accepted",) and row.get("review_result") == "approved":
             return reply(trade_id=trade_id, status="accepted", duplicate=True)
         return closed(row)
+    if row.get("review_result") == "held":
+        return say("not_in_review")
     state, err = _common(ctx, me, now, week)
     if err:
         return err
@@ -1031,6 +1100,8 @@ def veto(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, body
         return reply(trade_id=trade_id, status="vetoed", duplicate=True)
     if row["status"] != REVIEW:
         return closed(row)
+    if row.get("review_result") == "held":
+        return say("not_in_review")
     if not _set(leagues, trade_id, {"status": REVIEW}, {"status": "vetoed", "closed_at": iso(now), "closed_reason": "vetoed", "closed_command": command}):
         return say("offer_closed")
     log_once(ctx, "trade_vetoed", row, user_id, "The commissioner vetoed the trade between {team_a} and {team_b}. Nothing moved. " + _deal(ctx, row), now)
