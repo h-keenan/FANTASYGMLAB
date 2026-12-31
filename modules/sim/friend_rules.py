@@ -94,6 +94,14 @@ def season_weeks(teams: int, playoff_teams: int | None = None) -> int:
     return GameSettings.parse({"teams": teams}).regular_weeks + playoff_rounds(playoff_teams or default_playoff_teams(teams))
 
 
+def trade_deadline_week(row: Mapping[str, Any], regular_weeks: int) -> int:
+    """The last week people may trade in a private league: the commissioner's deadline, or the last regular season week when the
+    commissioner chose none. The one answer every screen, reminder and trade check reads (``friend_trades.phase_closed`` judges the same rule)."""
+
+    deadline = stored(row)["trade_deadline"]
+    return int(regular_weeks) if deadline == NO_DEADLINE else int(deadline)
+
+
 def stored(row: Mapping[str, Any]) -> dict[str, Any]:
     """The rules a lobby or league row plays, completed with the defaults for anything it never stored."""
 
@@ -268,6 +276,6 @@ def options(teams: int) -> dict[str, Any]:
 
 
 __all__ = ["DRAFT_ORDERS", "PLAYOFF_CHOICES", "TEAM_COUNTS", "default_playoff_teams", "playoff_choices", "member_ref", "season_weeks", "stored",
-           "say", "parse_playoff_teams", "parse_draft_order", "options", "default_trade_deadline", "trade_deadline_choices", "parse_trade_deadline",
+           "trade_deadline_week", "say", "parse_playoff_teams", "parse_draft_order", "options", "default_trade_deadline", "trade_deadline_choices", "parse_trade_deadline",
            "parse_trade_review", "TRADE_REVIEWS", "NO_DEADLINE", "waiver_of", "waiver_text", "parse_waiver", "WAIVER_MODES", "WAIVER_BUDGETS",
            "SWITCHES", "REAL_ONLY_SWITCHES", "switches_of", "switch_text", "switch_label", "emit_switches", "switch_view", "parse_switch"]

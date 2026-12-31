@@ -125,16 +125,30 @@ def get_snapshot(store: LeagueStore, league_id: str) -> GameSnapshot:
     return snap
 
 
-def viewer_snapshot(snap: GameSnapshot, league_id: str, tid: str) -> GameSnapshot:
+def viewer_snapshot(snap: GameSnapshot, league_id: str, tid: str, league: Mapping[str, Any] | None = None) -> GameSnapshot:
     """The league's snapshot as one member sees it: only their team is "yours". Every existing command (lineup, claim, trade)
-    reads "the user" from the snapshot, so this is how a member's team id reaches them without changing single-player code."""
+    reads "the user" from the snapshot, so this is how a member's team id reaches them without changing single-player code.
+    Given the league row, a private league's view also carries the commissioner's trade deadline (``with_trade_rule``)."""
 
     key = (league_id, tid)
     hit = _VIEWERS.get(key)
     if hit is None or len(hit.pids) != len(snap.pids):  # players who signed after the pool froze: the view is made again so it lists them
         hit = dataclasses.replace(snap, teams=tuple(dataclasses.replace(t, is_user=t.tid == tid) for t in snap.teams))
         _VIEWERS.put(key, hit)
-    return hit
+    return with_trade_rule(hit, league)
+
+
+def with_trade_rule(snap: GameSnapshot, league: Mapping[str, Any] | None) -> GameSnapshot:
+    """The snapshot as a screen or a member command reads it: in a private league the trade deadline is the commissioner's rule, read from the
+    league row every time, so a league already running (whose frozen snapshot holds the engine's default week) answers like a new one. Only
+    reads go through this: the log is replayed from the stored snapshot, so what a replay produces never changes."""
+
+    if league is None or league.get("variant") != "private":
+        return snap
+    week = friend_rules.trade_deadline_week(league, snap.settings.regular_weeks)
+    if week == snap.settings.trade_deadline_week:
+        return snap
+    return dataclasses.replace(snap, settings=dataclasses.replace(snap.settings, trade_deadline_week=week))
 
 
 # ------------------------------------------------------------- the calendar
@@ -653,6 +667,30 @@ def _cmd_block(em, snap, state, tid, seed, args):
 _COMMAND_FNS = {"block": _cmd_block, "check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
 
 
+REMOVING_COMMANDS = ("cut", "claim", "pickup", "trade_offer")  # the commands that can take a player off the sender's roster
+
+
+def in_agreed_trade(store: LeagueStore, league_id: str, kind: str, body: Mapping[str, Any]) -> list[str]:
+    """The players this command would take off the sender's roster who are in a trade two people already agreed (it goes through when the
+    commissioner answers or the week settles, and only the commissioner can still veto it). Empty for any other command."""
+
+    if kind == "cut":
+        out = [body.get("player")]
+    elif kind in ("claim", "pickup"):
+        out = [body.get("drop")]
+    elif kind == "trade_offer":
+        out = list(body.get("give") or []) if isinstance(body.get("give"), list) else []
+    else:
+        return []
+    mine = [str(p) for p in out if isinstance(p, str) and p]
+    if not mine:
+        return []
+    from modules.sim import friend_trades  # late: it reads this module
+
+    waiting = friend_trades.waiting_players(store, league_id)
+    return [p for p in mine if p in waiting]
+
+
 def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
     """One member's command. The team is the one the membership row says (never read from the client); a command is refused in
     the 5 minutes before the tick, for a stale ``expected_week``, and answers a repeated ``command_id`` without running twice.
@@ -701,7 +739,7 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
         return reply("week_locked", next_due_at=league["next_due_at"])
     tid = str(member["tid"])
     snap = get_snapshot(store, league_id)
-    view = viewer_snapshot(snap, league_id, tid)
+    view = viewer_snapshot(snap, league_id, tid, league)
     locks = None
     for _ in range(MAX_RETRIES):
         state = store.load_state(league_id, snap)
@@ -718,13 +756,12 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
             except SimStoreError:
                 return reply("schedule_unavailable", message=real_locks.SCHEDULE_DOWN)
         if league.get("real_season") is not None:
-            view = viewer_snapshot(snap, league_id, tid)  # players who signed since the pool froze (state.real_added) are in the view now
-            if kind in ("claim", "pickup"):  # a player in a trade somebody accepted (it goes through when the week settles) cannot also be dropped by a claim
-                from modules.sim import friend_trades  # late: it reads this module
-
-                waiting = friend_trades.waiting_players(store, league_id)
-                if body.get("drop") and str(body["drop"]) in waiting:
-                    return reply("player_in_trade", message=f"{view.players[str(body['drop'])].name if str(body['drop']) in view.players else 'That player'} is in a trade that goes through when the week settles, so he cannot be dropped.")
+            view = viewer_snapshot(snap, league_id, tid, league)  # players who signed since the pool froze (state.real_added) are in the view now
+        if league.get("variant") == "private" and kind in REMOVING_COMMANDS:  # a player in a trade two people agreed cannot leave the roster by any other road
+            held = in_agreed_trade(store, league_id, kind, body)
+            if held:
+                name = view.players[held[0]].name if held[0] in view.players else "That player"
+                return reply("player_in_trade", message=f"{name} is in a trade that was already agreed, so he cannot be dropped or traded until it goes through.")
         seat = state.seats.get(tid)
         if seat is None:
             return reply("not_member")

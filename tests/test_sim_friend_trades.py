@@ -12,7 +12,7 @@ from modules.sim import friend_rules
 from modules.sim import friend_trades as ft
 from modules.sim import league_core as core
 from modules.sim import league_views, league_worker
-from modules.sim.game_state import fold
+from modules.sim.game_state import Emitter, fold
 from modules.sim.store import SimStoreError
 from modules.sim.league_store import CHANGES, EVENTS, MEMBERS, TRADES, InMemoryLeagueBackend, LeagueStore, iso, parse_time
 from tests.test_sim_commissioner import home, log, no_dashes, post
@@ -604,18 +604,22 @@ def test_an_accept_and_the_weekly_tick_at_the_same_moment_the_accept_first():
     assert fold(core.get_snapshot(env.store, lid), events).digest() == state.digest() == env.store.ticks(lid)[-1]["digest"]
 
 
-def test_an_accept_and_a_cut_of_one_of_the_players_at_the_same_moment():
+def release_player(env, lid, user, pid):
+    """The player leaves his team by a road no command guards (the log gets his release, as an AI GM's would write it)."""
+
+    snap, state = core.get_snapshot(env.store, lid), state_of(env, lid)
+    em = Emitter(state, snap)
+    em.emit(state.week, "engine", "cut", team=tid_of(env, lid, user), pid=pid, reason="cut")
+    env.store.append_events(lid, em.events)
+
+
+def test_an_accept_and_a_release_of_one_of_the_players_at_the_same_moment():
     backend = RacingBackend(trades=True)
     env, code, lid = league(env=tapp(backend=backend))
     made = offer(env, lid, "ann", "ben")
     mine = people_offers(env, lid)[0]["get"][0]  # ben's player in the deal
 
-    def cut_it():
-        week_now = week(env, lid)
-        out = env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "cut", "command_id": cid(), "expected_week": week_now, "player": mine}, headers=hdr("ben")).json()
-        assert out["ok"], out
-
-    backend.hook = cut_it
+    backend.hook = lambda: release_player(env, lid, "ben", mine)
     out = tpost(env, "ben", lid, f"{made['trade_id']}/accept")
     assert out["reason"] == "players_moved" and status_of(env, lid, made["trade_id"]) == "void"
     assert not people_trades(env, lid)
@@ -845,8 +849,8 @@ def test_a_review_that_waits_locks_its_players_and_checks_them_again_at_approval
     assert tpost(env, "ben", lid, f"{first['trade_id']}/accept")["status"] == "review"
     assert tpost(env, "cat", lid, f"{second['trade_id']}/accept")["reason"] == "already_in_trade"
     assert offer(env, lid, "ann", "cat", star, pids(env, lid, "cat"))["reason"] == "already_in_trade"
-    # the player is cut by his team while the trade waits: approval finds the deal impossible and says so in the log
-    env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "cut", "command_id": cid(), "expected_week": 1, "player": star[0]}, headers=hdr("ann"))
+    # the player leaves his team while the trade waits (by a road no command guards): approval finds the deal impossible and says so in the log
+    release_player(env, lid, "ann", star[0])
     out = tpost(env, "host", lid, f"{first['trade_id']}/approve")
     assert out["reason"] == "offer_closed" and out["closed_reason"] == "players_moved" and status_of(env, lid, first["trade_id"]) == "void"
     assert any(c["kind"] == "trade_fell_through" and "did not happen" in c["summary"] for c in home(env, lid, "ben")["friend"]["changes"])
@@ -1096,3 +1100,157 @@ def test_new_offers_show_however_many_finished_ones_a_league_has():
     ann, ben = centre(env, "ann", lid), centre(env, "ben", lid)
     assert [o["id"] for o in ann["outgoing"]] == [first["id"]] == [o["id"] for o in ben["incoming"]]
     assert [o["id"] for o in ben["recent"]] == [f"00000000-0000-4000-8000-{i:012d}" for i in range(1199, 1184, -1)] == [o["id"] for o in ann["recent"]]
+
+
+# ======================================================== one trade deadline for every screen (the commissioner's rule)
+
+
+def game_of(env, lid, user, route=""):
+    return env.client.get(f"/v1/sim/leagues/{lid}/game{route}", headers=hdr(user)).json()
+
+
+def test_the_screens_read_the_commissioners_deadline_not_the_engines_default_week():
+    env, code, lid = league(deadline=12)  # the engine's default is week 10
+    snap = core.get_snapshot(env.store, lid)
+    assert snap.settings.trade_deadline_week == 10  # the frozen snapshot (what a replay reads) is untouched
+    for _ in range(10):
+        tick(env, lid)
+    assert week(env, lid) == 11
+    seen = game_of(env, lid, "ann")
+    assert seen["game"]["can_trade"] is True and seen["game"]["trade_deadline_week"] == 12
+    assert seen["game"]["settings"]["trade_deadline_week"] == 12
+    assert game_of(env, lid, "ann", "/home")["inbox"]["open"] is True
+    assert centre(env, "ann", lid)["open"] is True  # the Trades page agrees
+    assert core.get_snapshot(env.store, lid).settings.trade_deadline_week == 10
+
+
+def test_a_deadline_before_the_default_week_closes_every_screen_at_once():
+    env, code, lid = league(deadline=6)
+    for _ in range(6):
+        tick(env, lid)
+    assert week(env, lid) == 7
+    seen = game_of(env, lid, "ann")
+    assert seen["game"]["can_trade"] is False and seen["game"]["trade_deadline_week"] == 6
+    assert game_of(env, lid, "ann", "/home")["inbox"]["open"] is False and centre(env, "ann", lid)["open"] is False
+
+
+def test_no_deadline_reads_as_the_last_regular_week_and_a_league_without_a_rule_keeps_the_engines_week():
+    env, code, lid = league(deadline="none")
+    assert game_of(env, lid, "ann")["game"]["trade_deadline_week"] == core.get_snapshot(env.store, lid).settings.regular_weeks
+    env2, code2, lid2 = league()
+    assert game_of(env2, lid2, "ann")["game"]["trade_deadline_week"] == core.get_snapshot(env2.store, lid2).settings.trade_deadline_week
+
+
+def test_a_running_league_whose_snapshot_has_the_default_week_answers_from_its_rules_row():
+    """Leagues started before this change: the frozen snapshot has week 10 and the rule is only on the league row."""
+
+    env, code, lid = league()
+    snap = core.get_snapshot(env.store, lid)
+    row = {**env.store.get(lid), "rules": {**(env.store.get(lid).get("rules") or {}), "trade_deadline": 8}}
+    assert core.with_trade_rule(snap, row).settings.trade_deadline_week == 8 and snap.settings.trade_deadline_week == 10
+    ranked = {**row, "variant": "public"}
+    assert core.with_trade_rule(snap, ranked) is snap  # a ranked league keeps the engine's week
+    assert core.with_trade_rule(snap, None) is snap
+
+
+# ======================================================== a player in a trade both sides agreed to stays on the team
+
+
+def command(env, lid, user, kind, **body):
+    return env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": kind, "command_id": cid(), "expected_week": week(env, lid), **body}, headers=hdr(user)).json()
+
+
+def free_agent(env, lid):
+    snap, state = core.get_snapshot(env.store, lid), state_of(env, lid)
+    owned = state.owner_map()
+    return next(p for p in snap.pids if p not in owned and snap.players[p].pos not in ("K", "DEF"))
+
+
+def test_a_player_in_an_agreed_trade_cannot_be_cut_or_dropped_by_a_claim_or_traded_away():
+    env2, _, lid2 = league(review="commissioner")
+    made2 = offer(env2, lid2, "ann", "ben")
+    row2 = people_offers(env2, lid2)[0]
+    mine2, theirs2 = row2["give"][0], row2["get"][0]
+    assert tpost(env2, "ben", lid2, f"{made2['trade_id']}/accept")["status"] == "review"
+    for user, pid in (("ann", mine2), ("ben", theirs2)):
+        out = command(env2, lid2, user, "cut", player=pid)
+        assert out["ok"] is False and out["reason"] == "player_in_trade" and "already agreed" in out["message"] and no_dashes(out["message"])
+    claim = command(env2, lid2, "ann", "claim", add=free_agent(env2, lid2), drop=mine2)
+    assert claim["reason"] == "player_in_trade"
+    away = command(env2, lid2, "ann", "trade_offer", partner="3", give=[mine2], get=[])
+    assert away["reason"] == "player_in_trade"
+    assert holder(env2, lid2, mine2) == tid_of(env2, lid2, "ann") and holder(env2, lid2, theirs2) == tid_of(env2, lid2, "ben")
+    # the screens know in advance: his own players only, never the other pair's deal
+    assert game_of(env2, lid2, "ann")["capabilities"]["in_trade"] == [mine2] and game_of(env2, lid2, "ben")["capabilities"]["in_trade"] == [theirs2]
+    # somebody else on the roster can still be cut, and after the commissioner's veto the player is free again
+    other = pids(env2, lid2, "ann", 2, skip=[mine2])[0]
+    assert command(env2, lid2, "ann", "cut", player=other)["ok"] is True
+    assert tpost(env2, "host", lid2, f"{made2['trade_id']}/veto")["status"] == "vetoed"
+    assert game_of(env2, lid2, "ann")["capabilities"]["in_trade"] == []
+    assert command(env2, lid2, "ann", "cut", player=mine2)["ok"] is True
+
+
+def test_an_offer_nobody_agreed_to_yet_holds_nobody_and_a_trade_that_went_through_holds_nobody():
+    env, code, lid = league()
+    made = offer(env, lid, "ann", "ben")
+    mine = people_offers(env, lid)[0]["give"][0]
+    assert game_of(env, lid, "ann")["capabilities"]["in_trade"] == []
+    assert tpost(env, "ben", lid, f"{made['trade_id']}/accept")["status"] == "accepted"
+    assert game_of(env, lid, "ben")["capabilities"]["in_trade"] == []
+    other = pids(env, lid, "ben", 2, skip=[mine])[0]
+    assert command(env, lid, "ben", "cut", player=other)["ok"] is True
+
+
+# ======================================================== a timer that lost the race for the week leaves no trade claimed
+
+
+def claimed_by_a_timer_that_then_lost(env, lid, made, monkeypatch):
+    """The deal waits for review. A timer claims it for the week, a second worker plays the week without it (it had read the row before the
+    claim), and the first timer's write is refused: the row is left claimed, the trade is not in the log."""
+
+    assert tpost(env, "ben", lid, f"{made['trade_id']}/accept")["status"] == "review"
+    row = next(r for r in env.league.tables[TRADES] if r["id"] == made["trade_id"])
+    row.update({"status": "applying", "applying_from": "review", "applying_by": "tick", "applying_how": "auto", "applying_at": iso(env.clock[0])})
+    with monkeypatch.context() as m:
+        m.setattr(ft, "before_week", lambda *a, **k: [])
+        tick(env, lid)
+    assert row["status"] == "applying" and not people_trades(env, lid)
+    return row
+
+
+def test_a_review_trade_claimed_by_a_timer_that_lost_the_race_goes_through_at_the_next_pass_not_a_week_later(monkeypatch):
+    env, code, lid = league(review="commissioner")
+    made = offer(env, lid, "ann", "ben")
+    pair = people_offers(env, lid)[0]
+    row = claimed_by_a_timer_that_then_lost(env, lid, made, monkeypatch)
+    assert ft.sweep(env.store, env.clock[0]) == 1
+    assert row["status"] == "accepted" and row["review_result"] == "auto" and len(people_trades(env, lid)) == 1
+    assert holder(env, lid, pair["give"][0]) == tid_of(env, lid, "ben") and holder(env, lid, pair["get"][0]) == tid_of(env, lid, "ann")
+    assert [c["kind"] for c in home(env, lid, "ann")["friend"]["changes"]].count("trade_auto_approved") == 1
+    assert ft.sweep(env.store, env.clock[0]) in (0, 1) and len(people_trades(env, lid)) == 1  # a second pass changes nothing
+
+
+def test_a_claim_is_left_alone_while_a_timer_may_own_it(monkeypatch):
+    env, code, lid = league(review="commissioner")
+    made = offer(env, lid, "ann", "ben")
+    row = claimed_by_a_timer_that_then_lost(env, lid, made, monkeypatch)
+    row["applying_at"] = iso(env.clock[0] - timedelta(seconds=30))  # too recent: the timer may still be writing
+    ft.sweep(env.store, env.clock[0])
+    assert row["status"] == "applying" and not people_trades(env, lid)
+    row["applying_at"] = iso(env.clock[0] - timedelta(minutes=10))
+    env.store.set_league(lid, {"locked_until": iso(env.clock[0] + timedelta(seconds=90))})  # a timer holds the league right now
+    ft.sweep(env.store, env.clock[0])
+    assert row["status"] == "applying" and not people_trades(env, lid)
+    env.store.set_league(lid, {"locked_until": iso(env.clock[0] - timedelta(seconds=1))})  # the lease lapsed: nobody owns it
+    ft.sweep(env.store, env.clock[0])
+    assert row["status"] == "accepted" and len(people_trades(env, lid)) == 1
+    assert parse_time(env.store.get(lid)["locked_until"]) <= env.clock[0]  # the lease was only borrowed while the row changed
+
+
+def test_the_commissioner_can_still_veto_a_claim_that_was_given_back(monkeypatch):
+    env, code, lid = league(review="commissioner")
+    made = offer(env, lid, "ann", "ben")
+    row = claimed_by_a_timer_that_then_lost(env, lid, made, monkeypatch)
+    env.store.set_league(lid, {"locked_until": iso(env.clock[0] - timedelta(seconds=1))})
+    assert ft._heal(ft.load_ctx(env.store, env.store.get(lid)), dict(row), state_of(env, lid), env.clock[0])["status"] == "review"
+    assert tpost(env, "host", lid, f"{made['trade_id']}/veto")["status"] == "vetoed" and not people_trades(env, lid)

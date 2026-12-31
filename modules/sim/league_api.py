@@ -411,9 +411,11 @@ def add_league_routes(
         got = game_seen(league_id, user)
         if isinstance(got, dict):
             return got
-        _, row, _, seen = got
-        caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and row.get("variant") == "private",
-                                  chat=league_chat.availability(row) if league_chat.enabled() else None)
+        store, row, _, seen = got
+        private = row.get("variant") == "private"
+        caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and private,
+                                  chat=league_chat.availability(row) if league_chat.enabled() else None,
+                                  in_trade=trades.waiting_players(store, league_id) if private else None)
         if real_locks.is_real(row):
             caps = real_week.real_capabilities(caps, seen.raw)
         return real_shape(got, "game", game_env(game=gview.game(seen), capabilities=caps))

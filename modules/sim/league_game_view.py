@@ -22,7 +22,7 @@ from __future__ import annotations
 import dataclasses
 from collections import OrderedDict
 from datetime import datetime, timedelta
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from modules.sim import game_dynasty as dyn
 from modules.sim import game_history as hist
@@ -151,10 +151,12 @@ def _game_from_scores(scores: Sequence[Mapping[str, Any]], tid: str) -> dict[str
             "your_pts": a, "opp_pts": b, "result": result, "starters": [], "bench": [], "opp_starters": []}
 
 
-def viewer_snap(snap: GameSnapshot, league_id: str, tid: str, names: Mapping[str, str], state: GameState) -> GameSnapshot:
-    """The snapshot with this member's team as "yours" and each team under the name this member may see."""
+def viewer_snap(snap: GameSnapshot, league_id: str, tid: str, names: Mapping[str, str], state: GameState,
+                league: Mapping[str, Any] | None = None) -> GameSnapshot:
+    """The snapshot with this member's team as "yours" and each team under the name this member may see (and, given the league row, the
+    commissioner's trade deadline)."""
 
-    mine = viewer_snapshot(snap, league_id, tid)
+    mine = viewer_snapshot(snap, league_id, tid, league)
     if any(t.name != names.get(t.tid, t.name) for t in mine.teams):
         mine = dataclasses.replace(mine, teams=tuple(dataclasses.replace(t, name=names.get(t.tid, t.name)) for t in mine.teams))
     return mine.view_for(state)
@@ -166,16 +168,18 @@ def game_row(row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def open_view(league_id: str, row: Mapping[str, Any], snap: GameSnapshot, state: GameState, tid: str, names: Mapping[str, str]) -> Seen:
-    mine = viewer_snap(snap, league_id, tid, names, state)
+    mine = viewer_snap(snap, league_id, tid, names, state, row)
     return Seen(league_id, row, game_row(row), mine, viewer_state(mine, state, tid, names), tid, dyn.season_seed(int(row["seed"]), state.view_no), state, names)
 
 
 # ---------------------------------------------------------------- what the screens may ask the server
 
 
-def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_trades: bool, chat: Mapping[str, Any] | None) -> dict[str, Any]:
+def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_trades: bool, chat: Mapping[str, Any] | None,
+                 in_trade: Iterable[str] | None = None) -> dict[str, Any]:
     """The small flags a screen reads instead of asking which kind of game it is: no advance, undo or skip; the waiver rule; when the next
-    game is and whether commands are closed until then."""
+    game is and whether commands are closed until then. ``in_trade`` is the players in a trade two people agreed that has not gone through yet
+    (a private league only): the server refuses to drop or trade them, so a screen can leave the button out and say why."""
 
     snap, state, tid = seen.snap, seen.state, seen.tid
     due = row.get("next_due_at")
@@ -191,6 +195,8 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
         "people_trades": bool(people_trades), "ai_trades": bool(people_trades), "block": bool(people_trades and snap.settings.block), "chat": dict(chat) if chat else None, "ranked": bool(row.get("ranked")),
         "variant": row.get("variant"), "seat_mode": seat.get("mode"), "paused": bool(row.get("paused_at")),
     }
+    if in_trade is not None:
+        out["in_trade"] = sorted(str(p) for p in in_trade if p in seen.raw.holdings(tid))  # his own players only: nobody learns who is in another pair's deal
     if mode == "bidding":
         out["budget_total"], out["budget_left"] = snap.settings.waiver_budget, game_wire.left(snap, state, tid)
     return out
