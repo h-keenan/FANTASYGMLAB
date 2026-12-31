@@ -24,6 +24,7 @@ import { simErrorText } from '../lib/simErrorText';
 import {
   EMPTY_DRAFT,
   TRADES_ACCEPT_LABEL,
+  TRADES_AI_TAG,
   TRADES_APPROVE_LABEL,
   TRADES_BACK,
   TRADES_CANCEL_LABEL,
@@ -47,6 +48,7 @@ import {
   TRADES_YOU_SEND,
   acceptBody,
   acceptLines,
+  aiAnswerLine,
   approveBody,
   atLimit,
   canMakeOffer,
@@ -98,6 +100,7 @@ import {
   type TradeOffer,
   type TradeOutcome,
   type TradePlayer,
+  type TradeSection,
   type TradeStep,
 } from '../lib/simFriendTrades';
 import { createCommandIds, LEAGUE_REFRESH_ERROR } from '../lib/simLeagues';
@@ -108,13 +111,13 @@ import { listRowDivider } from '../lib/uiPrimitives';
  * league trades and your past offers folded away. One sheet opens an offer; one sheet makes an offer in three steps (who, which players,
  * review). Web twin: web-next/src/components/SimTrades.tsx. Words and rules: lib/simFriendTrades.ts.
  */
-type Runner = {
+export type Runner = {
   busy: boolean;
   run: (action: TradeAction, offerId: string | null, draft: TradeDraft | null, build: (commandId: string) => object, ctx?: OutcomeContext) => Promise<TradeOutcome> | undefined;
 };
 
 /** One write at a time (a double tap sends once) and one command id per thing the person is doing, kept for a retry after a lost connection. */
-function useRunner(id: string, reload: () => void): Runner {
+export function useRunner(id: string, reload: () => void): Runner {
   const [flight] = useState(() => createSingleFlight());
   const [ids] = useState(() => createCommandIds());
   const [busy, setBusy] = useState(false);
@@ -196,7 +199,7 @@ function DropPicker({ pool, drops, need, positions, onChange }: { pool: TradePla
 
 // ------------------------------------------------------------------------------------------------------------ one offer
 
-function OfferSheet({ offer, centre, runner, onClose, onCounter }: { offer: TradeOffer; centre: TradeCentre; runner: Runner; onClose: () => void; onCounter: (offer: TradeOffer) => void }) {
+export function OfferSheet({ offer, centre, runner, onClose, onCounter }: { offer: TradeOffer; centre: TradeCentre; runner: Runner; onClose: () => void; onCounter: (offer: TradeOffer) => void }) {
   const styles = useLeagueStyles();
   const [confirm, setConfirm] = useState<TradeAction | null>(null);
   const [drops, setDrops] = useState<string[]>([]);
@@ -254,6 +257,9 @@ function OfferSheet({ offer, centre, runner, onClose, onCounter }: { offer: Trad
           {review ? <AppText style={styles.caption} testID="trades-review-line">{review}</AppText> : null}
           {offer.status === 'open' ? <AppText style={styles.caption}>{expiresLine(offer)}</AppText> : null}
           {offer.closed_text ? <AppText style={styles.caption}>{offer.closed_text}</AppText> : null}
+          {offer.ai?.side === 'to' && offer.ai.waiting ? <AppText style={styles.caption} testID="trades-ai-wait">{`${offer.to_team.name} is an AI team. ${aiAnswerLine(offer.ai) || 'It answers before the next game.'}`}</AppText> : null}
+          {offer.ai?.side === 'to' && offer.ai.answer?.counter_note ? <AppText style={styles.caption} testID="trades-ai-counter-note">{offer.ai.answer.counter_note}</AppText> : null}
+          {offer.ai?.side === 'from' && offer.ai.note ? <AppText style={styles.caption} testID="trades-ai-note">{offer.ai.note}</AppText> : null}
           {c.accept && note ? <AppText style={styles.caption}>{note}</AppText> : null}
         </View>
         {c.accept && need > 0 ? <DropPicker pool={pool} drops={drops} need={need} positions={asked?.positions ?? offer.needs?.must_drop_positions} onChange={setDrops} /> : null}
@@ -417,16 +423,18 @@ function MakerSheet({ id, centre, runner, start, onClose }: { id: string; centre
 
 // ------------------------------------------------------------------------------------------------------------ the page
 
-/** `showState`: the folded lists mix finished offers, so each row says how it ended; the open sections already say it in their title. */
-function OfferRow({ offer, showState, onOpen, divider }: { offer: TradeOffer; showState: boolean; onOpen: (o: TradeOffer) => void; divider: boolean }) {
+/** `showState`: the folded lists mix finished offers, so each row says how it ended; the open sections already say it in their title. An AI team says so. */
+export function OfferRow({ offer, showState, onOpen, divider }: { offer: TradeOffer; showState: boolean; onOpen: (o: TradeOffer) => void; divider: boolean }) {
+  const styles = useLeagueStyles();
   const tag = showState ? offerTag(offer) : '';
-  const other = offer.direction === 'league' ? offer.from_team.name : offerSides(offer).other.name;
+  const team = offer.direction === 'league' ? offer.from_team : offerSides(offer).other;
+  const ai = offer.direction === 'league' ? offer.from_team.is_ai || offer.to_team.is_ai : team.is_ai;
   return (
     <ListRow
-      avatar={<SimTeamLogo name={other} size="row" />}
+      avatar={<SimTeamLogo name={team.name} size="row" />}
       title={offerTitle(offer)}
       subtitle={offerRowLine(offer)}
-      trailing={tag ? <Tag label={tag} /> : undefined}
+      trailing={tag || ai ? <View style={styles.row}>{ai ? <Tag label={TRADES_AI_TAG} /> : null}{tag ? <Tag label={tag} /> : null}</View> : undefined}
       onPress={() => onOpen(offer)}
       accessibilityLabel={`${offerTitle(offer)}, ${offerRowLine(offer)}`}
       divider={divider}
@@ -437,6 +445,27 @@ function OfferRow({ offer, showState, onOpen, divider }: { offer: TradeOffer; sh
 
 function OfferRows({ offers, showState = false, onOpen }: { offers: TradeOffer[]; showState?: boolean; onOpen: (o: TradeOffer) => void }) {
   return <>{offers.map((o, i) => <OfferRow key={o.id} offer={o} showState={showState} onOpen={onOpen} divider={listRowDivider(i, offers.length)} />)}</>;
+}
+
+/** The folded and open lists of offers, one section each; a tap opens the offer's sheet. */
+export function TradeSectionList({ sections, onOpen }: { sections: TradeSection[]; onOpen: (o: TradeOffer) => void }) {
+  const styles = useLeagueStyles();
+  return (
+    <>
+      {sections.map((s) =>
+        s.collapsed ? (
+          <ExpandRow key={s.key} title={s.title} label={s.title} value={String(s.offers.length)} testID={`trades-section-${s.key}`}>
+            <OfferRows offers={s.offers} showState onOpen={onOpen} />
+          </ExpandRow>
+        ) : (
+          <View key={s.key} style={styles.tight} testID={`trades-section-${s.key}`}>
+            <SectionHeading title={s.title} />
+            <Surface padding="none"><OfferRows offers={s.offers} onOpen={onOpen} /></Surface>
+          </View>
+        ),
+      )}
+    </>
+  );
 }
 
 function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre; reload: () => void }) {
@@ -461,18 +490,7 @@ function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre
       {canMakeOffer(centre) ? <Button label={TRADES_MAKE_LABEL} onPress={() => setMaker(EMPTY_DRAFT)} /> : null}
       {noOffer ? <AppText style={styles.caption} testID="trades-no-offer">{noOffer}</AppText> : null}
       {sections.length === 0 ? <AppText style={styles.body} testID="trades-none">{TRADES_NONE}</AppText> : null}
-      {sections.map((s) =>
-        s.collapsed ? (
-          <ExpandRow key={s.key} title={s.title} label={s.title} value={String(s.offers.length)} testID={`trades-section-${s.key}`}>
-            <OfferRows offers={s.offers} showState onOpen={(x) => setOpen(x.id)} />
-          </ExpandRow>
-        ) : (
-          <View key={s.key} style={styles.tight} testID={`trades-section-${s.key}`}>
-            <SectionHeading title={s.title} />
-            <Surface padding="none"><OfferRows offers={s.offers} onOpen={(x) => setOpen(x.id)} /></Surface>
-          </View>
-        ),
-      )}
+      <TradeSectionList sections={sections} onOpen={(x) => setOpen(x.id)} />
       {offer ? (
         <OfferSheet
           key={offer.id}
@@ -491,7 +509,8 @@ function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre
   );
 }
 
-export function SimLeagueTradesView({ id }: { id: string }) {
+/** The people-only trade page: a league the solo screens cannot show (real NFL players, a Gauntlet pool) keeps it. A league on simulated players uses the solo trades screen (SimGameTrades.tsx, hosted by SimLeagueGame.tsx). */
+export function SimLeagueTradesPeopleView({ id }: { id: string }) {
   const res = useLeagueLoad(
     useCallback(() => api.getLeagueTrades(id), [id]),
     (d) => d.next_due_at,

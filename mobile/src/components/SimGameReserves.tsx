@@ -207,8 +207,11 @@ export function SimMakeRoomSheet({
   onPick,
   title,
   blurb,
+  cutOnly = false,
 }: {
   incoming: SimGamePlayer;
+  /** A shared league makes room with a cut only (no IR or taxi move): the other choices are not drawn. */
+  cutOnly?: boolean;
   /** Override the heading and the line under it (an offer brings several players, not one coming back). */
   title?: string;
   blurb?: string;
@@ -232,7 +235,7 @@ export function SimMakeRoomSheet({
               player={player}
               trailing={
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>
-                  {simMakeRoomOptions(player, moveContext(state)).map((to) => (
+                  {(cutOnly ? (["cut"] as SimMakeRoomTo[]) : simMakeRoomOptions(player, moveContext(state))).map((to) => (
                     <Button key={to} size="sm" variant="secondary" label={MAKE_ROOM_LABEL[to]} onPress={() => void onPick(player, to)} />
                   ))}
                 </View>
