@@ -6,6 +6,7 @@
  */
 
 import type { CompactPart } from "./compactModule";
+import { nflSeason } from "./seasonYear.ts";
 
 export interface DepthChartEntry {
   player_id: string;
@@ -160,7 +161,7 @@ export function depthRowKind(entry: DepthChartEntry, selfPlace: number | null): 
 /** Out now, and the current season's official reports hold no row for him (IR players drop off them): his games missed this year are unknown, not zero. */
 export function injurySeasonUntracked(record: InjuryRecordData | null | undefined): boolean {
   if (!record || !record.ok) return false;
-  const currentSeason = record.current_season ?? new Date().getFullYear();
+  const currentSeason = record.current_season ?? nflSeason();
   const thisSeason = record.seasons.find((s) => s.season === currentSeason)?.games_missed ?? 0;
   return record.current?.unavailable === true && record.current_season_tracked === false && thisSeason === 0;
 }
@@ -171,7 +172,7 @@ export const SEASON_NOT_TRACKED_NOTE = "This season is not tracked yet.";
 /** One line of the injury section's collapsed summary: current injury (or Healthy), this season, career. */
 export function injurySummaryParts(record: InjuryRecordData | null | undefined): CompactPart[] {
   if (!record || !record.ok) return [];
-  const currentSeason = record.current_season ?? new Date().getFullYear();
+  const currentSeason = record.current_season ?? nflSeason();
   const thisSeason = record.seasons.find((s) => s.season === currentSeason)?.games_missed ?? 0;
   const parts: CompactPart[] = [
     record.current

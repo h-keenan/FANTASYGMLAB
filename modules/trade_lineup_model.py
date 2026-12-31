@@ -37,13 +37,12 @@ import math
 import threading
 from bisect import bisect_left
 from dataclasses import dataclass, field
-from datetime import date
 from itertools import count, product
 from typing import Any, Iterable, Mapping, Sequence
 
 import pandas as pd
 
-from modules import age_profile, nfl_schedule, player_projections, posture_model, trade_reason_text, value_scale
+from modules import age_profile, nfl_schedule, player_projections, posture_model, season_clock, trade_reason_text, value_scale
 from modules.frame_records import frame_records
 from modules.injury_status import category as injury_level, is_ruled_out
 from modules.rankings import age_multiplier
@@ -331,7 +330,7 @@ def build_context(
     settings = dict(lineup_settings or {})
     slots = _lineup_slots(settings)
     scoring = scoring_profile(settings)
-    season = int(season or settings.get("season") or date.today().year)
+    season = int(season or settings.get("season") or season_clock.current_season())
     league_size = int(float_finite_or_default(settings.get("league_size"), params.league_size) or params.league_size)
     frame = all_players_df if all_players_df is not None else pd.DataFrame()
 

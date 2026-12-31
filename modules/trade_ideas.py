@@ -713,7 +713,7 @@ def pick_value_components(
     if next_draft_year:
         years_out = max(0, season - int(next_draft_year))
     else:
-        years_out = max(0, season - (season_clock.calendar_year() + 1))
+        years_out = max(0, season - season_clock.upcoming_draft_year())
     projection = _pick_range_projection(
         float_or_default_any(context.get("slot_percentile"), 0.5),
         years_out,
@@ -802,7 +802,7 @@ def _build_roster_pick_assets(
     draft_rounds = max(1, min(draft_rounds, 6))
 
     traded_picks = platform_adapter.get_traded_picks(league_id)
-    league_year = _safe_int(league.get("season"), season_clock.calendar_year()) or season_clock.calendar_year()
+    league_year = _safe_int(league.get("season"), season_clock.current_season()) or season_clock.current_season()
     draft_context = draft_status if isinstance(draft_status, dict) else {}
     current_pick_year = _safe_int(draft_context.get("draft_year"), league_year) or league_year
     # Redraft defaults to post-draft (no invented current-year board) unless
