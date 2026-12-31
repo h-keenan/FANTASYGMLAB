@@ -147,3 +147,16 @@ CLIENT_TWIN_TABLE = [
 @pytest.mark.parametrize("day, season", CLIENT_TWIN_TABLE)
 def test_server_season_matches_the_client_twin_table(day, season):
     assert season_clock.season_from_calendar(day) == season
+
+
+def test_last_springs_picks_stop_being_capital_on_january_1_even_if_the_league_has_not_rolled_over(monkeypatch):
+    """The season flips at kickoff, but a class that was drafted last spring is spent: it never comes back as a tradable pick."""
+    from datetime import date
+
+    from modules import league_format_context, season_clock
+
+    monkeypatch.setattr(season_clock, "_today_utc", lambda: date(2027, 1, 2))
+    assert season_clock.current_season() == 2026
+    ask = dict(current_pick_year=2026, current_year_picks_active=True, settings={"type": 2})
+    assert league_format_context.pick_is_actionable_capital(2026, **ask) is False
+    assert league_format_context.pick_is_actionable_capital(2027, **ask) is True
