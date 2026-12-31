@@ -65,6 +65,19 @@ describe("the create form's draft", () => {
     expect(apiMock.editSimLobbySettings).not.toHaveBeenCalled();  // no second call whose failure could be swallowed
   });
 
+  it("the draft is its own card: glyph, title, and a summary that follows type, start and seconds", async () => {
+    render(<SimLobbyCreate />);
+    const card = await screen.findByTestId("lobby-card-draft");
+    expect(within(card).getByRole("heading", { name: "Draft" })).toBeInTheDocument();
+    expect(within(card).getByTestId("glyph-chip")).toHaveAttribute("aria-hidden", "true");
+    expect(card).toHaveTextContent("Live, you start it, 90 seconds a pick");
+    expect(within(card).queryByText("Draft", { selector: "span" })).toBeNull();  // no second "Draft" label inside the card that already says it
+    fireEvent.click(within(card).getByRole("tab", { name: "At a set time" }));
+    expect(card).toHaveTextContent("Live, pick a time, 90 seconds a pick");
+    fireEvent.click(within(card).getByRole("tab", { name: "Automatic draft" }));
+    expect(card).toHaveTextContent("Automatic, the computer drafts");
+  });
+
   it("an automatic draft is sent in the same call, with the computer's words", async () => {
     apiMock.createSimLobby.mockResolvedValue(answer(LOBBY_AS_HOST));
     render(<SimLobbyCreate />);
@@ -117,8 +130,9 @@ describe("the waiting room's draft card", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     const card = await screen.findByTestId("draft-card");
     expect(card).toHaveTextContent("Live draft");
-    expect(card).toHaveTextContent("Starts when the commissioner starts it.");
-    expect(card).toHaveTextContent("90 seconds a pick.");
+    expect(screen.getByTestId("rule-row-starts")).toHaveTextContent("StartsWhen the commissioner starts it");
+    expect(screen.getByTestId("rule-row-per_pick")).toHaveTextContent("Per pick90 seconds");
+    expect(screen.getByTestId("rule-row-type")).toHaveTextContent("TypeLive");
     expect(within(card).getByRole("button", { name: "Change" })).toBeInTheDocument();
     expect(screen.getByTestId("friend-rules")).not.toHaveTextContent(/Draft/);  // the draft lives in its own card, not in the settings summary
   });
@@ -127,8 +141,8 @@ describe("the waiting room's draft card", () => {
     apiMock.getSimLobby.mockResolvedValue(answer(withDraft(LOBBY_RULES_AS_MEMBER, SET, false)));
     render(<SimLobbyDetail code="K7QX2M" />);
     const card = await screen.findByTestId("draft-card");
-    expect(card).toHaveTextContent("Starts Monday, Jan 4 at 9:00 AM ET.");
-    expect(card).toHaveTextContent("60 seconds a pick.");
+    expect(screen.getByTestId("rule-row-starts")).toHaveTextContent("StartsMonday, Jan 4 at 9:00 AM ET");
+    expect(screen.getByTestId("rule-row-per_pick")).toHaveTextContent("Per pick60 seconds");
     expect(within(card).queryByRole("button", { name: "Change" })).toBeNull();
   });
 

@@ -3340,7 +3340,20 @@ export type SimGlyphName =
   | "check"
   | "alert"
   | "spark"
-  | "trophy";
+  | "trophy"
+  | "clock"
+  | "calendar"
+  | "people"
+  | "shuffle"
+  | "robot"
+  | "shield"
+  | "gavel"
+  | "scoring"
+  | "bench"
+  | "lock"
+  | "link"
+  | "settings"
+  | "draft";
 
 export function simWinChanceLabel(prob: number | null | undefined): string {
   if (prob == null || Number.isNaN(prob)) return "-";

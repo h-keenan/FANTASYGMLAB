@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { LeaguePlayerPhoto } from "@/components/SimLeagueParts";
 import { PositionBadge } from "@/components/PositionBadge";
+import { InfoCard } from "@/components/SimSetupParts";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ListRow } from "@/components/ui/ListRow";
 import { SegmentedControl } from "@/components/ui/kit";
@@ -145,20 +146,14 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
     dispatch({ type: "add", id: p.id });
   };
 
-  const header = (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="text-base font-bold">{FRIEND_DRAFT_LIST_TITLE}</h2>
-      {open && state === "ready" ? <span className="text-caption" style={muted} aria-live="polite">{status === "saving" ? FRIEND_DRAFT_SAVING : status === "failed" ? "Not saved" : FRIEND_DRAFT_SAVED}</span> : null}
-    </div>
-  );
+  const saveStatus = open && state === "ready" ? <span className="text-label" style={muted} aria-live="polite">{status === "saving" ? FRIEND_DRAFT_SAVING : status === "failed" ? "Not saved" : FRIEND_DRAFT_SAVED}</span> : null;
 
   if (locked) {
-    return <Surface><div className="flex flex-col gap-2">{header}<p className="text-sm" style={muted}>{FRIEND_DRAFT_LOCKED}</p></div></Surface>;
+    return <InfoCard glyph="checklist" title={FRIEND_DRAFT_LIST_TITLE} action={saveStatus}><p className="text-sm" style={muted}>{FRIEND_DRAFT_LOCKED}</p></InfoCard>;
   }
   return (
-    <Surface>
-      <div className="flex flex-col gap-3" data-testid="friend-draft-list">
-        {header}
+    <InfoCard glyph="checklist" title={FRIEND_DRAFT_LIST_TITLE} action={saveStatus} testId="friend-draft-list">
+      <div className="flex flex-col gap-3">
         <p className="text-sm" style={muted}>{live ? FRIEND_DRAFT_LIST_NOTE_LIVE : FRIEND_DRAFT_LIST_NOTE}</p>
         {!open ? (
           <Button variant="secondary" onClick={() => setOpen(true)}>{FRIEND_DRAFT_LIST_OPEN}</Button>
@@ -223,6 +218,6 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
           </>
         )}
       </div>
-    </Surface>
+    </InfoCard>
   );
 }

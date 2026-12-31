@@ -6,7 +6,7 @@
 // poller that stays inside the rate limits, the pick gate that never sends a tap twice or loses it, and the commissioner's controls.
 import { clockText } from "./autoDraft.ts";
 import { createCommandIds } from "./simLeagues.ts";
-import { simSlotAccepts, type SimDraftPick, type SimDraftRecap, type SimDraftRecapTeam, type SimDraftState, type SimGamePlayer, type SimSlot } from "./simGame.ts";
+import { simSlotAccepts, type SimGlyphName, type SimDraftPick, type SimDraftRecap, type SimDraftRecapTeam, type SimDraftState, type SimGamePlayer, type SimSlot } from "./simGame.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
 
@@ -953,6 +953,46 @@ export function draftCardLines(plan: DraftPlan | null | undefined): { headline: 
   if (!plan || plan.type !== "live") return { headline: DRAFT_CARD_AUTO, lines: [DRAFT_CHOICE_AUTO_NOTE] };
   const when = plan.when_text ?? (plan.start_text ? `Starts ${plan.start_text}.` : "");
   return { headline: DRAFT_CARD_LIVE, lines: [when, `${plan.seconds} seconds a pick.`].filter(Boolean) };
+}
+
+export const DRAFT_STARTS_MANUAL = "When the commissioner starts it";
+export const DRAFT_TYPE_LIVE_SHORT = "Live";
+export const DRAFT_TYPE_AUTO_SHORT = "Automatic";
+
+/** One line of the draft card: glyph, short name, short value, and the longer words for when the row is opened. */
+export interface DraftRow {
+  key: "type" | "starts" | "per_pick" | "order";
+  glyph: SimGlyphName;
+  label: string;
+  value: string;
+  detail: string;
+}
+
+/**
+ * The draft card as rows: Type, Starts, Per pick, Order. `order` is the short order the caller read from the rules (nothing in a room, where the
+ * header already says it). `inRoom` has no rows: the card's own line says the type, the room's header when it starts and the pick clock.
+ */
+export function draftCardRows(plan: DraftPlan | null | undefined, order?: { value: string; detail: string }, inRoom = false): DraftRow[] {
+  if (inRoom) return [];
+  const live = Boolean(plan && plan.type === "live");
+  const rows: DraftRow[] = [
+    { key: "type", glyph: "draft", label: "Type", value: live ? DRAFT_TYPE_LIVE_SHORT : DRAFT_TYPE_AUTO_SHORT, detail: live ? DRAFT_CHOICE_LIVE_NOTE : DRAFT_CHOICE_AUTO_NOTE },
+  ];
+  if (plan && live) {
+    const manual = plan.when === "manual";
+    const starts = manual ? DRAFT_STARTS_MANUAL : plan.start_text ?? "";
+    if (starts) rows.push({ key: "starts", glyph: "calendar", label: "Starts", value: starts, detail: manual ? (plan.when_text ?? "") : "" });
+    rows.push({ key: "per_pick", glyph: "clock", label: "Per pick", value: `${plan.seconds} seconds`, detail: "" });
+  }
+  if (order?.value) rows.push({ key: "order", glyph: "shuffle", label: "Order", value: order.value, detail: order.detail });
+  return rows;
+}
+
+/** The create form's one-line draft summary, following the choice: "Live, you start it, 90 seconds a pick". */
+export function draftChoiceSummary(choice: DraftChoice, manualAllowed = true): string {
+  if (choice.type !== "live") return "Automatic, the computer drafts";
+  const when = manualAllowed && choice.when === "manual" ? "you start it" : choice.startAt ? draftStartLocalText(choice.startAt) : "pick a time";
+  return `Live, ${when}, ${choice.seconds} seconds a pick`;
 }
 
 /** What the start button asks before it starts the league, by the kind of draft the league has. */

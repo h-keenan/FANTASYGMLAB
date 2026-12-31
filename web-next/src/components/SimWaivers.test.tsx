@@ -53,7 +53,7 @@ describe("the waiver rule on the rules page", () => {
     apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
     apiMock.editSimLobbySettings.mockResolvedValue({ ok: true, reason: "", changed: [], lobby: LOBBY_WAIVER_BIDDING });
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Waiver rule: Worst record first");
+    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("WaiversWorst record first");
     fireEvent.click(await screen.findByRole("button", { name: "Edit settings" }));
     const rule = await screen.findByRole("tablist", { name: "Waiver rule" });
     expect(within(rule).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Worst first", "Rolling", "Bidding (FAAB)"]);
@@ -73,7 +73,9 @@ describe("the waiver rule on the rules page", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_WAIVER_BIDDING));
     apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Waiver rule: Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins");
+    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("WaiversBidding (FAAB)");
+    fireEvent.click(screen.getByTestId("rule-row-waiver-toggle"));
+    expect(screen.getByTestId("rule-detail-waiver")).toHaveTextContent("Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins");
     fireEvent.click(await screen.findByRole("button", { name: "Edit settings" }));
     const rule = await screen.findByRole("tablist", { name: "Waiver rule" });
     expect(within(rule).getByRole("tab", { name: "Bidding (FAAB)" })).toHaveAttribute("aria-selected", "true");
@@ -84,7 +86,9 @@ describe("the waiver rule on the rules page", () => {
   it("a member reads the rule in the summary before joining the draft and cannot edit it", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_WAIVER_AS_MEMBER));
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Waiver rule: Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins");
+    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("WaiversBidding (FAAB)");
+    fireEvent.click(screen.getByTestId("rule-row-waiver-toggle"));
+    expect(screen.getByTestId("rule-detail-waiver")).toHaveTextContent("Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins");
     expect(screen.queryByRole("button", { name: "Edit settings" })).toBeNull();
   });
 
@@ -92,7 +96,7 @@ describe("the waiver rule on the rules page", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_WAIVER_DEFAULT, rules: { ...LOBBY_WAIVER_DEFAULT.rules, waiver: undefined } }));
     apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect(await screen.findByTestId("friend-rules")).not.toHaveTextContent("Waiver rule");
+    expect(await screen.findByTestId("friend-rules")).not.toHaveTextContent("Waivers");
     fireEvent.click(await screen.findByRole("button", { name: "Edit settings" }));
     await screen.findByTestId("friend-settings-editor");
     expect(screen.queryByRole("tablist", { name: "Waiver rule" })).toBeNull();

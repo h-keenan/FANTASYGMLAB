@@ -3,8 +3,9 @@
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/Button";
-import { SectionHeading } from "@/components/SectionHeading";
+import { SimSectionTitle } from "@/components/SimGameParts";
 import { AiSeatMark } from "@/components/SimLeagueParts";
+import { GlyphChip, InfoCard } from "@/components/SimSetupParts";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
@@ -87,9 +88,8 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, 
   const controls = commissionerControls(room);
   if (controls.length === 0) return null;
   return (
-    <Surface>
+    <InfoCard glyph="shield" title="Commissioner" summary="Only you see these controls" testId="draft-commissioner-card">
       <div className="flex flex-col gap-3" data-testid="draft-commissioner">
-        <h2 className="text-base font-bold">Commissioner</h2>
         {missing && missing.length > 0 ? (
           <div className="flex flex-col gap-2" data-testid="draft-start-anyway">
             <p className="m-0 text-sm" role="alert">{draftStartWithoutPrompt(missing)}</p>
@@ -126,7 +126,7 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, 
           </ul>
         ) : null}
       </div>
-    </Surface>
+    </InfoCard>
   );
 }
 
@@ -144,17 +144,23 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
       main={
         <>
           <Surface variant="primary">
-            <div className="flex flex-col gap-2" data-testid="draft-countdown" role="status">
-              <span className="text-label font-semibold" style={muted}>Draft room</span>
-              <h1 className="text-title font-extrabold">{manual ? DRAFT_WAITING : toStart && toStart > 0 ? `${DRAFT_STARTS_IN} ${countdownText(toStart)}` : DRAFT_WAITING}</h1>
-              <p className="m-0 text-sm" style={muted} data-testid="draft-when">{room.draft.when_text ?? room.draft.start_text}</p>
-              {room.draft.start_at ? <p className="m-0 text-sm" style={muted}>{manual ? "By itself, your time" : "Your time"}: {draftStartLocalText(room.draft.start_at)}</p> : null}
-              <p className="m-0 text-sm" style={muted}>{room.draft.seconds} seconds a pick. AI teams pick for empty seats.</p>
+            <div className="flex flex-col gap-3" data-testid="draft-countdown" role="status">
+              <div className="flex min-w-0 items-center gap-3">
+                <GlyphChip glyph="draft" />
+                <div className="flex min-w-0 flex-col">
+                  <span className="text-label font-semibold" style={muted}>Draft room</span>
+                  <h1 className="text-title font-extrabold break-words">{manual ? DRAFT_WAITING : toStart && toStart > 0 ? `${DRAFT_STARTS_IN} ${countdownText(toStart)}` : DRAFT_WAITING}</h1>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <p className="m-0 text-sm font-semibold" data-testid="draft-when">{room.draft.when_text ?? room.draft.start_text}</p>
+                <p className="m-0 text-sm" style={muted}>{room.draft.start_at ? `${manual ? "By itself, your time" : "Your time"}: ${draftStartLocalText(room.draft.start_at)}. ` : ""}{room.draft.seconds} seconds a pick.</p>
+              </div>
             </div>
           </Surface>
           {commissioner}
           <section className="flex flex-col gap-2" aria-label="Draft order">
-            <SectionHeading note="Snake order: the order turns around every round.">Draft order</SectionHeading>
+            <SimSectionTitle glyph="shuffle" note="Snake order: the order turns around every round.">Draft order</SimSectionTitle>
             <Surface padding="none">
               <ol className="m-0 list-none p-0" data-testid="draft-order">
                 {order.map((o) => {

@@ -11,7 +11,7 @@ import SimGlyph from './SimGlyph';
 import { SimTeamLogo } from './SimTeamIdentity';
 import Toggle from './Toggle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { SIM_DIFFICULTY_COPY, type SimDifficulty } from '../lib/simGame';
+import { SIM_DIFFICULTY_COPY, type SimDifficulty, type SimGlyphName } from '../lib/simGame';
 import { SIM_DIFFICULTY_CARDS, SIM_SETUP_CARDS, SIM_SETUP_STEPS, simSetupStepLabel, type SimSetupCardId } from '../lib/simSetupView';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -26,24 +26,60 @@ function useStyles() {
   return { colors, styles: useMemo(() => createStyles(colors), [colors]) };
 }
 
-export function SetupCard({ id, summary, index = 0, count = 1, children }: { id: SimSetupCardId; summary: string; index?: number; count?: number; children: ReactNode }) {
-  const { colors, styles } = useStyles();
-  const card = SIM_SETUP_CARDS[id];
+/** The tinted glyph chip that leads every card and row title (decorative: the text beside it always says the same). */
+export function GlyphChip({ glyph, size = 36 }: { glyph: SimGlyphName; size?: number }) {
+  const { colors } = useThemeMode();
+  return (
+    <View
+      testID="glyph-chip"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: size, height: size, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent }}
+    >
+      <SimGlyph name={glyph} color={colors.accent} size={Math.round(size / 2)} />
+    </View>
+  );
+}
+
+/** A glass section: glyph chip, bold title, a one-line accent summary that follows the choices, an optional action, then the content. */
+export function InfoCard({ glyph, title, summary, testID, summaryTestID, index = 0, count = 1, action, children }: { glyph: SimGlyphName; title: string; summary?: string; testID?: string; summaryTestID?: string; index?: number; count?: number; action?: ReactNode; children?: ReactNode }) {
+  const { styles } = useStyles();
   return (
     <MotionIn index={index} count={count}>
-      <GlassCard open style={styles.card} testID={`sim-setup-card-${id}`}>
+      <GlassCard open style={styles.card} testID={testID}>
         <View style={styles.cardHead}>
-          <View style={styles.iconChip}>
-            <SimGlyph name={card.glyph} color={colors.accent} size={18} />
-          </View>
+          <GlyphChip glyph={glyph} />
           <View style={styles.grow}>
-            <AppText style={styles.cardTitle} accessibilityRole="header">{card.title}</AppText>
-            <AppText style={styles.cardSummary}>{summary}</AppText>
+            <AppText style={styles.cardTitle} accessibilityRole="header">{title}</AppText>
+            {summary ? <AppText style={styles.cardSummary} testID={summaryTestID}>{summary}</AppText> : null}
           </View>
+          {action}
         </View>
         {children}
       </GlassCard>
     </MotionIn>
+  );
+}
+
+/** A solo-setup card: the same InfoCard, its glyph, title and test id from SIM_SETUP_CARDS. */
+export function SetupCard({ id, summary, index = 0, count = 1, children }: { id: SimSetupCardId; summary: string; index?: number; count?: number; children: ReactNode }) {
+  const card = SIM_SETUP_CARDS[id];
+  return (
+    <InfoCard glyph={card.glyph} title={card.title} summary={summary} index={index} count={count} testID={`sim-setup-card-${id}`}>
+      {children}
+    </InfoCard>
+  );
+}
+
+/** Seats as a bar: one segment a seat, people lit, AI dim. Decorative; the count and the legend are text beside it. */
+export function SeatBar({ people, total }: { people: number; total: number }) {
+  const { colors } = useThemeMode();
+  return (
+    <View testID="seat-bar" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: spacing.xs }}>
+      {Array.from({ length: Math.max(total, 0) }, (_, i) => (
+        <View key={i} testID={i < people ? 'seat-filled' : 'seat-open'} style={{ flex: 1, height: 8, borderRadius: radii.pill, backgroundColor: i < people ? colors.accent : colors.glassInset }} />
+      ))}
+    </View>
   );
 }
 
@@ -191,7 +227,6 @@ function createStyles(colors: ThemeColors) {
     grow: { flex: 1, minWidth: 0 },
     card: { gap: spacing.lg },
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    iconChip: { width: 36, height: 36, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
     cardTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     // Setup notes are read in full: they carry the rules the player is choosing between, so they never collapse to one line.
     note: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
