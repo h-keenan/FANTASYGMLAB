@@ -16,6 +16,8 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { placeButton, type Place } from '../lib/headerPlace.ts';
+import { glanceCache } from '../lib/glanceStore';
+import { standingsFromGlance } from '../lib/glanceStandings.ts';
 import { buildSwitcher, type SavedLeagueLite, type SwitcherRow } from '../lib/placeSwitcher.ts';
 import { useSavedLeagues } from '../lib/useSavedLeagues';
 import { useSwitcherSources } from '../lib/useSwitcherSources';
@@ -53,7 +55,9 @@ export default function PlaceSwitcherSheet({ open, onClose, place }: { open: boo
   };
   const lite: SavedLeagueLite[] = savedLeagues.map((r) => ({ league_id: r.league_id, league_name: r.league_name }));
   const currentLine = place.kind === 'league' ? placeButton(place, { lensLabel }).line : null;
-  const model = buildSwitcher({ place, leagues: lite, sources, query, sport, currentLine });
+  // Record and place from the leagues glance already in memory (peek: no read of its own); without it the rows keep their old lines.
+  const standings = useMemo(() => standingsFromGlance(glanceCache.peek()?.data), [open]);
+  const model = buildSwitcher({ place, leagues: lite, sources, query, sport, currentLine, standings });
 
   const row = (r: SwitcherRow) => (
     <ListRow

@@ -157,6 +157,10 @@ export function useNavDestinations(
       // Portfolio became a section of Home (2026-11-16 nav consolidation): your standing across every league.
       tabs: [{ label: "Standing", path: `${HOME_PATH}#standing`, subtitle: HOME_STANDING_SUBTITLE, keywords: ["portfolio", "every league", "all leagues", "exposure"], pro: true }],
     },
+    // The two pages the phone app has that are about every league or the whole NFL, not one league: the ranked Moves list and the
+    // week's games. Plain rows (no tabs), so the menu stays one row per page.
+    { label: "Moves", path: "/moves", subtitle: "Your best moves across every league", glyph: "gmPlan", color: topicVar("today") },
+    { label: "NFL games", path: "/nfl-games", subtitle: "This week's scores and key players", glyph: "games", color: topicVar("games") },
     ...navPagesIn("general").map(build),
   ];
 
@@ -232,6 +236,8 @@ export const PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
   // page, or from a link): see navCatalog.ts for the tab homes.
   "fantasy-sim": "Season Forecast",
   "trade-history": "Trade History",
+  moves: "Moves",
+  "nfl-games": "NFL games",
   // Retired nav rows that now redirect into a tab/section of another page (2026-11-16 consolidation).
   alerts: "Today",
   leagues: "Your leagues",

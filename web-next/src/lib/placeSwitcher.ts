@@ -18,6 +18,21 @@ export interface SavedLeagueLite {
   teams?: number | null;
 }
 
+/**
+ * A league's record and place as a platform already holds them (the site's saved Your leagues snapshot, the app's leagues glance):
+ * `record` "7-3", `place` "2nd of 12". Either may be missing; with neither the row keeps its old line. Never read from the network here.
+ */
+export interface SwitcherStanding {
+  record: string | null;
+  place: string | null;
+}
+
+/** "7-3, 2nd of 12", "7-3" or "2nd of 12"; null when nothing is known (the row then keeps its "12 teams" line). */
+export function switcherStandingLine(s: SwitcherStanding | null | undefined): string | null {
+  if (!s) return null;
+  return [s.record, s.place].filter(Boolean).join(", ") || null;
+}
+
 export type SwitcherCrest = { kind: "league" | "sim" | "all" | "simHome"; seed: string };
 
 export interface SwitcherRow {
@@ -114,6 +129,8 @@ export interface SwitcherInput {
   sport: string | null;
   /** The current real league's second line ("Dynasty, 12 teams"). */
   currentLine?: string | null;
+  /** League id to its record and place, only where that is already loaded or cached: a row with one shows it instead of "12 teams". */
+  standings?: Readonly<Record<string, SwitcherStanding>>;
 }
 
 export function buildSwitcher(input: SwitcherInput): SwitcherModel {
@@ -130,17 +147,18 @@ export function buildSwitcher(input: SwitcherInput): SwitcherModel {
     .map((l) => {
       const name = l.league_name || l.league_id;
       const isCurrent = place.kind === "league" && place.leagueId === l.league_id;
+      const teamsLine = l.teams ? `${l.teams} teams` : null;
       return row({
         key: `league:${l.league_id}`,
         place: { kind: "league", leagueId: l.league_id, leagueName: name },
         title: name,
-        line: isCurrent ? input.currentLine ?? (l.teams ? `${l.teams} teams` : null) : l.teams ? `${l.teams} teams` : null,
+        line: switcherStandingLine(input.standings?.[l.league_id]) ?? (isCurrent ? input.currentLine ?? teamsLine : teamsLine),
         crest: { kind: "league", seed: l.league_id },
       });
     });
   // The league you are in is listed even before the saved list resolves it.
   if (place.kind === "league" && !q && !leagueRows.some((r) => r.place.kind === "league" && r.place.leagueId === place.leagueId)) {
-    leagueRows.unshift(row({ key: `league:${place.leagueId}`, place, title: place.leagueName, line: input.currentLine ?? null, crest: { kind: "league", seed: place.leagueId } }));
+    leagueRows.unshift(row({ key: `league:${place.leagueId}`, place, title: place.leagueName, line: switcherStandingLine(input.standings?.[place.leagueId]) ?? input.currentLine ?? null, crest: { kind: "league", seed: place.leagueId } }));
   }
   const real: SwitcherRow[] = [row({ key: "all", place: { kind: "all" }, title: ALL_LEAGUES_TITLE, line: "Overview of every league", crest: { kind: "all", seed: "all" } }), ...leagueRows];
 

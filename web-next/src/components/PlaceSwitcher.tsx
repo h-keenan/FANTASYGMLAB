@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
 import { ErrorState } from "@/components/ErrorState";
@@ -11,11 +11,14 @@ import { SkeletonBlock } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/Sheet";
+import { useAuth } from "@/context/AuthContext";
 import { VALUATION_LENS_OPTIONS, useValuationLens } from "@/context/ValuationLensContext";
 import { placeButton, type Place } from "@/lib/headerPlace";
 import { buildSwitcher, type SavedLeagueLite, type SwitcherRow } from "@/lib/placeSwitcher";
 import { markOverlayNavigating } from "@/lib/overlayHistory";
 import { pathForSwitch } from "@/lib/placeMemoryStore";
+import { readPortfolioSnapshot } from "@/lib/portfolioSnapshot";
+import { standingsFromSnapshot } from "@/lib/switcherStandings";
 import { useSavedLeagues } from "@/lib/useSavedLeagues";
 import { useSwitcherSources } from "@/lib/useSwitcherSources";
 import { useRouter } from "@/lib/useAppRouter";
@@ -53,7 +56,17 @@ export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: (
   const lensLabel = VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.label ?? "Dynasty";
   const lensHint = VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.hint;
   const currentLine = place.kind === "league" ? placeButton(place, { lensLabel }).line : null;
-  const model = buildSwitcher({ place, leagues: saved.rows as SavedLeagueLite[], sources, query, sport: sport ?? current?.sport ?? null, currentLine });
+  // Record and place come only from the Your leagues snapshot already on this device (no read of their own); no snapshot, the old lines.
+  const userId = useAuth().session?.user?.id ?? "";
+  const [openedAt] = useState(() => Date.now());
+  const standings = useMemo(() => {
+    try {
+      return userId ? standingsFromSnapshot(readPortfolioSnapshot(window.localStorage, userId, "Dynasty", openedAt)) : {};
+    } catch {
+      return {};
+    }
+  }, [userId, openedAt]);
+  const model = buildSwitcher({ place, leagues: saved.rows as SavedLeagueLite[], sources, query, sport: sport ?? current?.sport ?? null, currentLine, standings });
 
   const go = (target: Place, isCurrent: boolean) => {
     if (isCurrent) {
