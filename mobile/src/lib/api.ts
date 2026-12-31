@@ -33,6 +33,7 @@ import type { SimForecastResponse } from './simPresentation';
 import type { CandidateCompare, MoveRange } from './startSitRange';
 import type { OpponentProfileResponse } from './opponentProfile';
 import { previewAnswer } from './friendLeagues';
+import { invitePreviewAnswer, type SimInvitePreview } from './simInvite';
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from './friendLeagues';
 import { env } from './env';
 import { maskShowcaseFields, setShowcaseModeEnabled, unmaskShowcaseFields } from './showcaseMode';
@@ -4995,6 +4996,15 @@ export const api = {
   sendFriendInvites: (code: string, usernames: string[], commandId: string) =>
     authorizedRequest<InviteSendResponse>("/v1/sim/friends/invites", { method: "POST", jsonBody: { code, usernames, command_id: commandId } }),
   declineFriendInvite: (code: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/invites/decline", { method: "POST", jsonBody: { code } }),
+  // The signed-out invite card of a Fantasy Sim league (lib/simInvite.ts): no sign-in, the server limits it per address. Never throws.
+  previewSimInvite: async (code: string): Promise<SimInvitePreview> => {
+    try {
+      const response = await fetch(`${env.apiBaseUrl}/v1/sim/lobbies/preview/${encodeURIComponent(code)}`);
+      return invitePreviewAnswer(response.status, await response.json().catch(() => null));
+    } catch {
+      return { ok: false, reason: 'network' };
+    }
+  },
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),
   getSimLeagueTeams: (leagueId: string) =>
     authorizedRequest<SimGameTypes.SimLeagueTeamsResponse>(`/v1/sim/games/league-teams?league_id=${encodeURIComponent(leagueId)}`),

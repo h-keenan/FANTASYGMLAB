@@ -20,6 +20,7 @@ import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDa
 import type { ChatBlocksResponse, ChatEnvelope, ChatReadResponse, ChatSendResponse, ChatTermsResponse } from "./simChat";
 import type { GauntletEnterResponse, GauntletLeaveResponse, GauntletNightResponse, GauntletResultsResponse, GauntletStateResponse } from "./simGauntlet";
 import { previewAnswer } from "@/lib/friendLeagues";
+import { invitePreviewAnswer, type SimInvitePreview } from "@/lib/simInvite";
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
 import { env } from "./env";
 import { recordServerOutcome } from "./serverReachability";
@@ -5757,6 +5758,19 @@ export const api = {
   sendFriendInvites: (code: string, usernames: string[], commandId: string) =>
     authorizedRequest<InviteSendResponse>("/v1/sim/friends/invites", { method: "POST", jsonBody: { code, usernames, command_id: commandId } }),
   declineFriendInvite: (code: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/invites/decline", { method: "POST", jsonBody: { code } }),
+  // The signed-out invite card of a Fantasy Sim league (lib/simInvite.ts): no sign-in, the server limits it per address. Never throws.
+  previewSimInvite: async (code: string): Promise<SimInvitePreview> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PUBLIC_READ_TIMEOUT_MS);
+    try {
+      const response = await fetch(`${env.apiBaseUrl}/v1/sim/lobbies/preview/${encodeURIComponent(code)}`, { signal: controller.signal });
+      return invitePreviewAnswer(response.status, await response.json().catch(() => null));
+    } catch {
+      return { ok: false, reason: "network" };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  },
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),
   getSimLeagueTeams: (leagueId: string) =>
     authorizedRequest<SimGameTypes.SimLeagueTeamsResponse>(`/v1/sim/games/league-teams?league_id=${encodeURIComponent(leagueId)}`),
