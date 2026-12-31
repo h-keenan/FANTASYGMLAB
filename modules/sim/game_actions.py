@@ -158,6 +158,8 @@ def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None,
         raise ValueError("Unknown player.")
     if add in state.owner_map():
         raise ValueError("That player is not a free agent.")
+    if state.no_team(add):  # a real league: the NFL cut him, so there is nothing to sign
+        raise ValueError("That player is not on an NFL team right now, so he cannot be claimed.")
     if drop is not None and drop not in state.rosters[user]:
         raise ValueError("You can only drop players on your roster.")
     if start_slot is not None and snap.players[add].pos not in slot_positions(start_slot):

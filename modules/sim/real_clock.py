@@ -24,11 +24,24 @@ SETTLE_HOUR = 10
 MIN_GAP_HOURS = 30  # a week never settles sooner than this after its last kickoff
 RETRY_MINUTES = 15  # a complete-looking week that is still missing something is looked at again this often
 STATUSES = ("scheduled", "final", "cancelled")
+WEEK_WINDOW_DAYS = 6  # a game that is not final and kicks off later than this after the week's first kickoff has been moved out of the week (postponed)
 _GAME_TZ = ZoneInfo("America/New_York")  # nflverse publishes gametime on the Eastern clock
 
 
 def _utc_text(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+
+def eastern_text(moment: datetime) -> str:
+    """A moment the way a league reads it: ``Wednesday, October 15 at 10:00 AM Eastern`` (the weekday and month are fixed English words, so the
+    text never depends on the machine's language or time zone)."""
+
+    at = moment.astimezone(ZoneInfo(SETTLE_TZ))
+    return f"{DAYS[at.weekday()]}, {MONTHS[at.month - 1]} {at.day} at {at.hour % 12 or 12}:{at.minute:02d} {'AM' if at.hour < 12 else 'PM'} Eastern"
 
 
 def parse_utc(text: Any) -> datetime | None:
@@ -118,6 +131,18 @@ class WeekCalendar:
     last_kickoff: datetime | None
     settle_at: datetime | None
     cancelled: tuple[Mapping[str, Any], ...]
+    postponed: tuple[Mapping[str, Any], ...] = ()  # games moved past the week's window and not played: the week does not wait for them, their players score 0
+
+    @property
+    def postponed_teams(self) -> dict[str, str]:
+        """NFL team -> the plain note for a game that was moved out of the week (those players score 0 this week)."""
+
+        out: dict[str, str] = {}
+        for g in self.postponed:
+            at = parse_utc(g.get("kickoff_at"))
+            note = "The game was moved to " + (eastern_text(at) if at is not None else "a later date") + " and was not played this week, so these players score 0."
+            out[str(g["home_team"])] = out[str(g["away_team"])] = note
+        return out
 
     @property
     def cancelled_teams(self) -> dict[str, str]:
@@ -141,10 +166,15 @@ def week_calendar(games: Sequence[Mapping[str, Any]], season: int, week: int, ru
     playing = {str(t) for g in this for t in (g["home_team"], g["away_team"])}
     kicks: dict[str, datetime] = {}
     moments: list[datetime] = []
+    firsts = [at for g in this if g.get("status") != "cancelled" and (at := parse_utc(g.get("kickoff_at"))) is not None]
+    edge = min(firsts) + timedelta(days=WEEK_WINDOW_DAYS) if firsts else None
+    moved = tuple(g for g in this if edge is not None and g.get("status") == "scheduled" and (at := parse_utc(g.get("kickoff_at"))) is not None and at > edge)
     for g in this:
         at = parse_utc(g.get("kickoff_at"))
         if at is None:
             continue
+        if g in moved:
+            continue  # moved out of the week: it neither moves the settle moment nor keeps the week waiting
         moments.append(at)
         kicks[str(g["home_team"])] = at
         kicks[str(g["away_team"])] = at
@@ -152,7 +182,7 @@ def week_calendar(games: Sequence[Mapping[str, Any]], season: int, week: int, ru
     return WeekCalendar(
         season, week, tuple(sorted(this, key=lambda g: str(g["game_id"]))), dict(sorted(kicks.items())), tuple(sorted(teams - playing)),
         min(moments) if moments else None, last, settle_moment(last, rule) if last else None,
-        tuple(g for g in this if g.get("status") == "cancelled"),
+        tuple(g for g in this if g.get("status") == "cancelled"), moved,
     )
 
 
@@ -205,7 +235,7 @@ def readiness(cal: WeekCalendar | None, now: datetime, snapshot: Any = None) -> 
     if now < cal.settle_at:
         return Readiness(False, (f"before_settle_time:{_utc_text(cal.settle_at)}",), cal.settle_at)
     retry = now + timedelta(minutes=RETRY_MINUTES)
-    reasons = [f"game_not_final:{g['game_id']}" for g in cal.games if g.get("status") == "scheduled"]
+    reasons = [f"game_not_final:{g['game_id']}" for g in cal.games if g.get("status") == "scheduled" and g not in cal.postponed]
     if reasons:
         return Readiness(False, tuple(reasons), retry)
     if snapshot is None:

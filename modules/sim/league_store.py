@@ -565,6 +565,10 @@ class LeagueStore:
         if events and int(events[0]["seq"]) != from_seq:
             raise SimStoreError("event log has a gap")
         fold(snapshot, events, state)
+        if state.real_added:  # players who signed after the pool froze exist in every snapshot of this league, however it was loaded
+            from modules.sim.game_state import register_players
+
+            register_players(snapshot, state.real_added)
         return state
 
     # ---------------------------------------------------------------- ticks

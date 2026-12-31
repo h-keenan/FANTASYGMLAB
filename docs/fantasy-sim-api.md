@@ -1927,6 +1927,56 @@ yet; a real league is a `sim_leagues` row with `real_season` set (created by a l
 
 Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team league with a fake clock from a small attributed nflverse fixture (`tests/fixtures/real_week/`).
 
+### Real leagues: waivers and mid-week trades (slice 5, server only)
+
+- **Claims.** A manager puts claims in all week with the usual `claim` command (`add`, `drop`, `start_slot`, and `bid` in a bidding league). They run once, right after the week settles,
+  in the Commissioner's waiver rule (`worst`, `rolling` or `bidding`, frozen into the snapshot like every friend league; ties, minimum bid 0, the budget checked again at every claim, a won claim
+  sends a rolling team to the back). Version 1 has no free agent pickups between runs. The answers to `claim` and `cancel_claim`, `GET /leagues/{id}/lineup`, `.../free-agents` and `.../transactions`
+  carry `claims_run_at` (ISO, UTC, the week's settle moment from the schedule) and `claims_run_text` ("Claims run on Wednesday, October 15 at 10:00 AM Eastern, right after week 6 settles. There are no free agent pickups before then.").
+- **Results.** Every claim gets a result row in the recap of the week that just settled (`recaps[week].waivers`, additive: the keys are the ones the sim week writes plus `text`), written by one
+  `real_recap` event. `reason` is one of `taken`, `drop_not_owned`, `roster_full`, `over_budget`, `no_team`, `drop_in_trade`, `held`. `text` is plain: "Outbid: another team got X with a bid of 30."
+  (the winner's paid bid is already public; a loser's own bid is never repeated), "Another team was ahead of you in the claim order...", "Another team with a worse record got X first.",
+  "Tied at 7: the team lower in the standings got X.", "Your roster was full...", "... was no longer on your roster...", "... is in a trade you accepted that goes through when the week settles...",
+  "... already played this week, so this claim waits for the next waiver run." (a late settle). A claim with a result leaves the queue, so a repeated or resumed settle never runs it twice.
+  `GET .../transactions` reads the same rows (`last_night` is the run that opened the current week).
+- **Checked again at the run.** The player is still free and still on an NFL team, the dropped player is still on the roster and not in a trade somebody accepted that is still waiting, the roster
+  stays legal, the budget covers the bid. A claim is also refused when it is put in if its dropped player is in such a trade (`player_in_trade`) or its player has no team.
+- **Players.** Free agents are the pool's players nobody owns. A player the NFL cut (roster status `CUT`, `TRC`, `W`, `WAI`) keeps his fantasy owner and shows `team: ""` and `status: "out"`; if nobody
+  owns him he is not claimable and no AI GM signs him. A player on an NFL roster (active, reserve or inactive) whom the pool does not have becomes claimable when the next week opens, never earlier: the
+  `real_teams` event of the opening carries his row (name, position, team, age, and the replacement level of his position as his number, the 20th percentile of the pool at that position) under `signed`, and
+  every snapshot of the league gets him from the log (`GameState.real_added`, `game_state.register_players`). A player who changes NFL teams is judged by both teams until the week settles.
+  Nobody can drop, trade or lineup a player whose game started, so his points stay with the team that had him; a claim on a player who already played cannot count those points because claims run after the week is frozen.
+- **Trades.** Accepting is allowed any time before the deadline. If a player in the trade already played this week (either side), the trade is agreed and `accept` answers `status: "held"`, `held_until` (ISO) and `held_text`
+  ("A.J. Brown already played this week, so this trade goes through when week 6 settles on Wednesday, October 15 at 10:00 AM Eastern."); the row waits in the review state with `review_result: "held"`
+  (no new column or status), the trade centre shows `held: {until, text}` instead of `review`, and the Commissioner has nothing to approve or veto (`not_in_review`). The settle puts it in the log AFTER the week is
+  scored and BEFORE the claims run (`friend_trades.before_week`, also used for trades the Commissioner had not answered yet, so the review window ends at the settle at the latest, as "when the next game is played" does in the sim).
+  A late settle holds it again if a player in it has a game of the new week that already started. The deadline is an NFL week number: the deadline week takes offers and accepts until it settles, a trade agreed in time
+  goes through at that settle although the next week is past the deadline, and a bye is just a week in which a team's players are never locked. Offers still die when the second week after them has settled.
+- **AI GMs** claim after the settle with the same public numbers as before (the frozen pool, standings, byes, the injury list in the log), never a result of the week that opens or later; on a bye week their lineups
+  have nobody on his bye when a player who can play is on the bench. In a late settle they make no claim or trade.
+- **Replays.** Every fact a decision used is in the log (`real_teams` with `signed`, `waiver_claim`, `waiver_result`, `real_recap`, `trade`), so folding the events with a snapshot that never heard of a new signing gives the
+  same rosters, points, budgets and digest. Digest: a league without signings has the same digest as before (`real_added` is left out while empty).
+
+### Real leagues: playoffs and the end of the season (slice 6, server only)
+
+- **Calendar.** NFL weeks 1 to 14 are the regular season and the playoff rounds follow (weeks 15 to 17 at most, from the league's own `playoff_teams`: 4 teams play 2 rounds and end after week 16, 6 or 8 teams play 3).
+  Week 18 is never used. Seeding, byes for the top seeds and the bracket are the engine's, unchanged. League sizes are the friend sizes (8, 10, 12, 14).
+- **Rules text, before it matters.** `real.layout.rules` (lobby, preview and the commissioner's `options` layouts) is a list of `{key, text}`: `ties`, `postponed`, `byes`, `away`, `corrections`, `season_end`, in plain words.
+- **Ties.** A regular season tie stands as a tie in the standings. A tied playoff game goes to the better seed (the engine's rule). The week's recap has `ties: [{home, away, winner, pts, text}]` for every playoff game it decided
+  ("Tied at 101.50: Team A (seed 2) goes through over Team B (seed 4) because a tied playoff game goes to the better seed."). The `real_recap` event carries it.
+- **Moved games.** Locks follow the schedule row, so a game moved inside the week locks at its new kickoff and the settle moment follows the last kickoff. A game that is not final and kicks off more than 6 days after the week's first
+  kickoff (`real_clock.WEEK_WINDOW_DAYS`) is postponed: the week does not wait for it, its players score 0 (their outcome in `week_scored.real.players` is `postponed`, and a line the stats file may hold is ignored), `real.postponed` has the plain
+  note and the recap has `notes`. A game the schedule moves to another week is in that week only, so it never counts twice. A cancelled game scores 0 and never blocks a settle (unchanged).
+- **Byes.** `GET /leagues/{id}/lineup` and the answer to a `lineup` command carry `bye_warnings: [{slot, player_id, name, text}]` for each starter on a bye. Nothing is changed for a person. An automatic lineup (an AI GM seat, or a lineup nobody set by
+  hand) never starts a player on a bye when another player can start in his place.
+- **People who stop playing.** Two weeks in a row with no command in the regular season hands the seat to an AI GM (labelled), and any command takes it back (the friend league rule, counted in weeks). Nobody is handed over during the playoffs: the settle
+  of a playoff week does not move the count.
+- **Corrections.** A settled week is read once. A later stat correction never changes it (the rules text says so).
+- **Season end.** The final settle writes `season_complete` (champion), the standings, awards and history work as in every friend league, the league row becomes `status: complete` with `next_due_at` empty (the timer never looks at it again). A command
+  answers `reason: "season_over"`, message "The season is over, so claims, lineups and trades are closed."; trades answer `league_complete` ("The season is over."); `claims_run_at` is not sent.
+
+Proof: `tests/test_sim_real_playoffs.py` replays the full 2025 season for 8, 10 and 12 teams to a champion (and again from the log alone to the same digest), plus each rule above and a crash and restart at every playoff settle.
+
 ## League chat (`SIM_CHAT_ENABLED`, default off)
 
 `modules/sim/league_chat.py`, `chat_text.py` (what a message may say), `league_chat_moderation.py` (founders), routes in `league_api.py`,

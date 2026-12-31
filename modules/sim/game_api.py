@@ -1723,7 +1723,7 @@ def add_lobby_routes(
                 ids += [str(m["league_id"]) for m in leagues().memberships(uid) if str(m["league_id"]) not in ids]
             except SimStoreError:
                 pass
-        rows = s.by_ids(ids)
+        rows = [r for r in s.by_ids(ids) if r.get("real_season") is None]  # a real NFL league is listed by its own routes (real_league_api.py), under its own code
         mem = s.members([str(r["id"]) for r in rows])
         loaded = None
         if friend_on() and league_backend_factory is not None:
