@@ -206,6 +206,12 @@ def reset(token: contextvars.Token) -> None:
     _BOUND.reset(token)
 
 
+def bound_lookup() -> Callable[[str], Mapping[str, Any] | None] | None:
+    """The lookup bound in this context, or None."""
+
+    return _BOUND.get()
+
+
 @contextlib.contextmanager
 def bound_answers(by_league: Mapping[str, Mapping[str, Any]] | None) -> Iterator[None]:
     """Bind a fixed ``{league_key: answers}`` map (a sweep working for one user). Nothing bound when it is empty."""

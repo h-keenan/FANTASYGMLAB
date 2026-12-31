@@ -768,3 +768,25 @@ def test_push_sweep_read_collects_each_persons_answers_from_the_same_settings_re
     with patch("modules.push_triggers.supabase_http.get", return_value=response):
         assert push_triggers.fetch_push_settings(config, ["user-a", "user-b"]) is not None
     assert push_triggers.answers_from_last_settings_read() == {"user-a": {"900001": {"league_type": "redraft"}}}
+
+
+def test_a_request_resolves_the_answers_once_for_all_its_league_threads(monkeypatch):
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from services import mobile_api_service as svc
+
+    reads = []
+
+    def slow(token, on_row=None):
+        reads.append(threading.get_ident())
+        time.sleep(0.05)
+        on_row({"user_id": "u1", "settings": {}})
+        return {"1": {"two_qbs": True}}
+
+    monkeypatch.setattr(svc, "_answers_by_league_for_token", slow)
+    lookup = svc._RequestLeagueAnswers("t")
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(lookup, ["1"] * 8)) == [{"two_qbs": True}] * 8
+    assert len(reads) == 1 and lookup.row == {"user_id": "u1", "settings": {}}
