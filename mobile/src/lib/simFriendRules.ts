@@ -18,7 +18,6 @@ export const RULE_SWITCH_KEYS: RuleSwitchKey[] = ["ai_takeover", "best_lineup", 
 /** One switch as the server sends it: its own label and words, so a page never writes them. `editable` and `choices` come only to the commissioner who can change it. */
 export interface RuleSwitch {
   label: string;
-  detail: string;
   current: boolean;
   text: string;
   editable?: boolean;

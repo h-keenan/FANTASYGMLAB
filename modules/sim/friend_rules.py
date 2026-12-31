@@ -146,7 +146,7 @@ def switch_text(key: str, value: bool) -> str:
 
 
 def switch_view(row: Mapping[str, Any], *, editable: bool | None = None, real: bool | None = None, current: Mapping[str, bool] | None = None) -> dict[str, Any]:
-    """What a page reads for the switches: for each one its ``label``, ``detail``, ``current`` and ``text`` (plus ``editable`` and the two ``choices``
+    """What a page reads for the switches: for each one its ``label``, ``current`` and ``text`` (the long ``detail`` is in ``options()``) (plus ``editable`` and the two ``choices``
     for the commissioner). ``free_pickups`` is left out unless the league is real."""
 
     real = bool(row.get("real_season") is not None) if real is None else real
@@ -155,7 +155,7 @@ def switch_view(row: Mapping[str, Any], *, editable: bool | None = None, real: b
     for key in SWITCHES:
         if key in REAL_ONLY_SWITCHES and not real:
             continue
-        item: dict[str, Any] = {"label": _SWITCH_LABEL[key], "detail": _SWITCH_DETAIL[key], "current": cur[key], "text": switch_text(key, cur[key])}
+        item: dict[str, Any] = {"label": _SWITCH_LABEL[key], "current": cur[key], "text": switch_text(key, cur[key])}  # the long ``detail`` is in ``options``
         if editable is not None:
             item["editable"] = editable
             item["choices"] = [{"id": v, "text": switch_text(key, v)} for v in (True, False)]

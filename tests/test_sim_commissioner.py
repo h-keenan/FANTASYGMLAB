@@ -821,7 +821,7 @@ def test_the_friend_block_carries_what_a_page_needs():
     assert c["is_commissioner"] is False and c["available"] is True
     assert len(c["seats"]) == 8 and sum(s["state"] == "person" for s in c["seats"]) == 3 and sum(s["is_you"] for s in c["seats"]) == 1
     assert {s["team_id"] for s in c["seats"]} == set(core.get_snapshot(env.store, lid).tids)
-    assert set(c["seats"][0]) == {"team_id", "team_name", "state", "is_you", "is_host", "ai_running"}
+    assert set(c["seats"][0]) == {"team_id", "team_name", "state", "is_you", "is_host", "ai_running", "untouched"}
     assert c["clock"] == {"week_hours": 48, "week_label": "Standard", "game_time_utc": "12:00", "next_due_at": iso(T0 + 48 * H), "extended_hours": 0}
     assert c["pause"] == {"paused": False, "since": None, "resumes_by": None, "max_hours": 168, "budget_hours": 336, "days_left": 14.0, "remaining_seconds": None}
     assert sum(s["is_host"] for s in c["seats"]) == 1
