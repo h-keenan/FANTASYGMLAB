@@ -80,7 +80,7 @@ def enabled(environ: Mapping[str, str] | None = None) -> bool:
 class Alert:
     user_id: str
     key: str  # one per (person, thing): the exactly-once identity
-    kind: str  # game | offer | joined | draft_soon | on_clock
+    kind: str  # game | final | friend_request | friend_accepted | invite | offer | joined | draft_soon | on_clock
     title: str
     body: str
     league_id: str
@@ -89,10 +89,15 @@ class Alert:
     screen: str  # the app screen it opens
     params: Mapping[str, Any] = field(default_factory=dict)
     result: str = ""  # a game: win | loss | tie
+    claim: str = ""  # the exactly-once identity when it is not the key (an away person hears about games once a day, not once a game)
 
     def data(self) -> dict[str, Any]:
         return {"category": CATEGORY, "type": "sim_league_alert", "kind": self.kind, "league_id": self.league_id, "url": self.path,
                 "screen": self.screen, "params": dict(self.params), "alert_key": alert_key(self.key)}
+
+
+def once_key(a: Alert) -> str:
+    return a.claim or a.key
 
 
 def alert_key(key: str) -> str:
@@ -162,18 +167,18 @@ def game_alerts(store: LeagueStore, league: Mapping[str, Any], now: datetime, *,
     """One alert for each person whose seat played the league's last game night, when that night was inside ``within``."""
 
     lid = str(league["id"])
-    if league.get("status") != "playing" or league.get("variant") != "private":
+    if league.get("status") not in ("playing", "complete") or league.get("variant") != "private":
         return []
     ticks = store.ticks(lid)
     if not ticks:
         return []
     ran = str(ticks[-1].get("ran_at") or "")
     if not ran or now - parse_time(ran) > within:
-        return []
+        return []  # a league that finished before this window stays silent
     members = _active(store.members([lid])[lid])
     if only:
         members = [m for m in members if str(m["user_id"]) == only]
-    members = [m for m in members if m.get("tid")]
+    members = [m for m in members if m.get("tid")]  # a seat nobody ever held, or whose person left or was removed, has nobody to tell
     if not members:
         return []
     snap = core.get_snapshot(store, lid)
@@ -183,22 +188,47 @@ def game_alerts(store: LeagueStore, league: Mapping[str, Any], now: datetime, *,
     week = int(state.history[-1]["week"])
     everyone = _active(store.members([lid])[lid])
     names = {t.tid: _team_name(snap, everyone, t.tid) for t in snap.teams}
+    over = league.get("status") == "complete" or state.status == "complete"
+    champion = str(state.champion or "")
     out: list[Alert] = []
     for m in members:
         tid = str(m["tid"])
         seat = state.seats.get(tid)
-        if seat is None or seat.get("mode") != "human":
-            continue  # a seat an AI GM runs: nobody to tell
+        if seat is None:
+            continue
+        away = seat.get("mode") != "human"
+        if away and (seat.get("mode") != "autopilot" or seat.get("hand")):
+            continue  # an AI GM the commissioner handed the seat to: nobody to tell
+        extra = " The AI GM is running your team and you can take it back." if away else ""
         you = views._last_result(state, tid, names)
         mine = (you or {}).get("you")
+        uid = str(m["user_id"])
+        score = f"{_pts(mine['your_pts'])} to {_pts(mine['opp_pts'])}" if mine else ""
+        if over:
+            if mine and champion == tid:
+                body = f"You won {score} against {mine['opponent']} and you are the champion."
+            elif mine and mine["result"] == "loss" and champion and champion in (mine_game_teams(state, tid)):
+                body = f"You lost {score} to {mine['opponent']} in the final."
+            else:
+                body = f"The season is over. {names.get(champion, 'A team')} won the title." if champion else "The season is over."
+            out.append(Alert(uid, f"simalert:final:{lid}", "final", "The season is over", body + extra, lid, ran, f"/sim-leagues/{lid}/season",
+                             "SimLeagueSeason", {"id": lid}, mine["result"] if mine else ""))
+            continue
         if not mine:
             continue  # a bye
         verb = {"win": "won", "loss": "lost", "tie": "tied"}[mine["result"]]
-        body = (f"You {verb} {_pts(mine['your_pts'])} to {_pts(mine['opp_pts'])} against {mine['opponent']}." if mine["result"] != "tie"
-                else f"You tied {_pts(mine['your_pts'])} to {_pts(mine['opp_pts'])} against {mine['opponent']}.")
-        out.append(Alert(str(m["user_id"]), f"simalert:game:{lid}:{week}", "game", "Your game was played", body, lid, ran,
-                         f"/sim-leagues/{lid}", "SimLeagueDetail", {"id": lid}, mine["result"]))
+        body = f"You {verb} {score} against {mine['opponent']}." + extra
+        day = ran[:10]
+        out.append(Alert(uid, f"simalert:game:{lid}:{week}", "game", "Your game was played", body, lid, ran,
+                         f"/sim-leagues/{lid}", "SimLeagueDetail", {"id": lid}, mine["result"], claim=f"simalert:away:{day}" if away else ""))
     return out
+
+
+def mine_game_teams(state: Any, tid: str) -> tuple[str, ...]:
+    """Both teams of ``tid``'s game in the last night played (empty on a bye)."""
+
+    g = next((g for g in state.history[-1]["games"] if tid in (g["home"], g["away"])), None)
+    return (str(g["home"]), str(g["away"])) if g else ()
 
 
 def _blocked_between(store: LeagueStore, a: str, b: str) -> bool:
@@ -268,6 +298,69 @@ def joined_alert(store: LeagueStore, lobby: Mapping[str, Any], joiner_id: str, t
     code, lid = str(lobby.get("code") or ""), str(lobby["id"])
     return Alert(host, f"simalert:joined:{lid}:{joiner_id}", "joined", "Someone joined your league", f"{shown} joined {lobby.get('name') or 'your league'}.",
                  lid, joined_at, f"/sim-lobby/{code}", "SimLobbyDetail", {"code": code})
+
+
+def seat_taken_alert(store: LeagueStore, league: Mapping[str, Any], joiner_id: str, tid: str, team_name: str, joined_at: str) -> Alert | None:
+    """To the commissioner of a started league: somebody took an open seat (None for their own seat, a blocked person, a host who is not in the league)."""
+
+    host, lid = str(league.get("host_user_id") or ""), str(league["id"])
+    if not _live(league) or not host or host == joiner_id or _blocked_between(store, host, joiner_id):
+        return None
+    if not any(str(m["user_id"]) == host for m in _active(store.members([lid])[lid])):
+        return None
+    from modules.sim.names import name_allowed
+
+    shown = team_name if team_name and name_allowed(team_name) else "A new team"
+    return Alert(host, f"simalert:joined:{lid}:{joiner_id}:{tid}", "joined", "Someone joined your league", f"{shown} joined {league.get('name') or 'your league'}.",
+                 lid, joined_at, f"/sim-leagues/{lid}", "SimLeagueDetail", {"id": lid})
+
+
+def _who(store: LeagueStore, viewer: str, other: str) -> str:
+    """Another person's username as ``viewer`` reads it ("Someone" when they have none, or it is hidden or reported)."""
+
+    from modules.sim import friends
+
+    found = friends.names_of(store, viewer, [other]).get(other)
+    return found.display if found is not None else "Someone"
+
+
+def _friend_ok(store: LeagueStore, receiver: str, other: str, *, respect_off: bool) -> bool:
+    """No alert between a blocked pair (either way), and, for requests, not to somebody who turned "allow requests" off."""
+
+    from modules.sim import friends
+
+    if not receiver or not other or receiver == other or friends.is_blocked(store, receiver, other):
+        return False
+    return not (respect_off and receiver in friends.requests_off(store, [receiver]))
+
+
+def friend_request_alert(store: LeagueStore, sender: str, receiver: str, created_at: str) -> Alert | None:
+    """To the person asked: somebody sent them a friend request."""
+
+    if not _friend_ok(store, receiver, sender, respect_off=True):
+        return None
+    return Alert(receiver, f"simalert:freq:{sender}:{receiver}:{created_at}", "friend_request", "Friend request", f"{_who(store, receiver, sender)} sent you a friend request.",
+                 "", created_at, "/friends?tab=friends", "Friends", {"tab": "friends"})
+
+
+def friend_accepted_alert(store: LeagueStore, acceptor: str, sender: str, created_at: str, now: str) -> Alert | None:
+    """To the person who asked: the other one said yes."""
+
+    if not _friend_ok(store, sender, acceptor, respect_off=True):
+        return None
+    return Alert(sender, f"simalert:facc:{sender}:{acceptor}:{created_at}", "friend_accepted", "Friend request accepted",
+                 f"{_who(store, sender, acceptor)} accepted your friend request.", "", now, "/friends?tab=friends", "Friends", {"tab": "friends"})
+
+
+def invite_alert(store: LeagueStore, lobby: Mapping[str, Any], inviter: str, invitee: str, created_at: str) -> Alert | None:
+    """To a friend: somebody invited them to a lobby that has not started."""
+
+    if lobby.get("started_at") or not _friend_ok(store, invitee, inviter, respect_off=False):
+        return None
+    code, lid = str(lobby.get("code") or ""), str(lobby["id"])
+    return Alert(invitee, f"simalert:invite:{lid}:{inviter}:{invitee}", "invite", "League invite",
+                 f"{_who(store, invitee, inviter)} invited you to {lobby.get('name') or 'a league'}.", lid, created_at, f"/sim-lobby/{code}",
+                 "SimLobbyDetail", {"code": code})
 
 
 # ------------------------------------------------------------------------------------------------------ delivery
@@ -354,7 +447,7 @@ def _message(alerts: Sequence[Alert]) -> tuple[str, str, dict[str, Any]]:
     first = alerts[0]
     if len(alerts) == 1:
         return first.title, first.body, first.data()
-    if all(a.kind == "game" for a in alerts):
+    if all(a.kind == "game" and a.result for a in alerts):
         won, lost = sum(a.result == "win" for a in alerts), sum(a.result == "loss" for a in alerts)
         parts = [f"won {won}" if won else "", f"lost {lost}" if lost else ""]
         text = " and ".join(p for p in parts if p)
@@ -375,7 +468,7 @@ def deliver(store: LeagueStore, alerts: Sequence[Alert], now: datetime, *, send:
     deadline = time.monotonic() + BUDGET_SECONDS
     by_user: dict[str, list[Alert]] = {}
     for a in alerts:
-        if a.user_id and a.key not in {x.key for x in by_user.get(a.user_id, [])}:
+        if a.user_id and once_key(a) not in {once_key(x) for x in by_user.get(a.user_id, [])}:
             by_user.setdefault(a.user_id, []).append(a)
     for uid, mine in list(by_user.items())[:MAX_PUSH_USERS]:
         if time.monotonic() > deadline:
@@ -389,7 +482,7 @@ def deliver(store: LeagueStore, alerts: Sequence[Alert], now: datetime, *, send:
             may_push, tokens = person
             fresh: list[Alert] = []
             for a in mine:
-                got = claim(store, uid, a.key, a.league_id)
+                got = claim(store, uid, once_key(a), a.league_id)
                 if got:
                     fresh.append(a)
                 elif got is None:
@@ -403,7 +496,7 @@ def deliver(store: LeagueStore, alerts: Sequence[Alert], now: datetime, *, send:
             else:
                 out["failed"] += 1
                 for a in fresh:
-                    release(store, uid, a.key)  # not sent: the next pass inside the recovery window tries again
+                    release(store, uid, once_key(a))  # not sent: the next pass inside the recovery window tries again
         except Exception:  # noqa: BLE001 - one person's failure never stops the others or the game
             out["failed"] += 1
             log.exception("sim alert delivery failed")
@@ -425,11 +518,39 @@ def sync_mode():
         _LOCAL.sync = before
 
 
+_POOL_WORKERS = 4  # request paths share a few threads: a burst of requests can never start a thread for each
+_POOL_MAX_WAITING = 200
+_POOL: Any = None
+_POOL_LOCK = threading.Lock()
+_WAITING = {"n": 0}
+
+
 def _background(work: Callable[[], Any]) -> None:
+    """Run delivery after the request is answered. In the worker (``sync_mode``) and in tests it runs at once; in the API process it goes to a small
+    shared pool. When more than 200 are waiting (storage or Expo is slow) the newest is dropped and logged: the request never waits on it."""
+
+    global _POOL
     if not RUN_ASYNC or getattr(_LOCAL, "sync", False):
         work()
         return
-    threading.Thread(target=work, daemon=True, name="sim-alerts").start()
+    with _POOL_LOCK:
+        if _WAITING["n"] >= _POOL_MAX_WAITING:
+            log.warning("sim alert dropped: %s waiting", _WAITING["n"])
+            return
+        if _POOL is None:
+            from concurrent.futures import ThreadPoolExecutor
+
+            _POOL = ThreadPoolExecutor(max_workers=_POOL_WORKERS, thread_name_prefix="sim-alerts")
+        _WAITING["n"] += 1
+
+    def run() -> None:
+        try:
+            work()
+        finally:
+            with _POOL_LOCK:
+                _WAITING["n"] -= 1
+
+    _POOL.submit(run)
 
 
 def _safe(label: str, work: Callable[[], Any]) -> None:
@@ -460,7 +581,7 @@ def after_pass(store: LeagueStore, now: datetime, *, send: Callable[..., bool] |
         pending: list[tuple[str, int]] = []
         for lid in sorted({str(t["league_id"]) for t in ticks}):
             league = store.get(lid)
-            if not _live(league) or league.get("status") != "playing":
+            if league is None or league.get("variant") != "private" or league.get("status") not in ("playing", "complete"):
                 continue
             handled = (lid, int(league.get("tick_no") or 0))
             if handled in _HANDLED:
@@ -520,6 +641,40 @@ def after_join(store: LeagueStore, lobby: Mapping[str, Any], joiner_id: str, tea
     _safe("join", lambda: _background(work))
 
 
+def after_seat_taken(store: LeagueStore, league: Mapping[str, Any], joiner_id: str, tid: str, team_name: str, now: datetime, *,
+                     send: Callable[..., bool] | None = None) -> None:
+    """Somebody just took an open seat in a league that has started."""
+
+    if enabled():
+        _safe("seat taken", lambda: _background(lambda: _deliver_one(store, seat_taken_alert(store, league, joiner_id, tid, team_name, iso(now)), now, send)))
+
+
+def after_friend_request(store: LeagueStore, sender: str, receiver: str, created_at: str, now: datetime, *, send: Callable[..., bool] | None = None) -> None:
+    """A friend request was just stored."""
+
+    if enabled():
+        _safe("friend request", lambda: _background(lambda: _deliver_one(store, friend_request_alert(store, sender, receiver, created_at), now, send)))
+
+
+def after_friend_accepted(store: LeagueStore, acceptor: str, sender: str, created_at: str, now: datetime, *, send: Callable[..., bool] | None = None) -> None:
+    """A friend request was just accepted (also when the other person had asked at the same time)."""
+
+    if enabled():
+        _safe("friend accepted", lambda: _background(lambda: _deliver_one(store, friend_accepted_alert(store, acceptor, sender, created_at, iso(now)), now, send)))
+
+
+def after_invite(store: LeagueStore, lobby: Mapping[str, Any], inviter: str, invitee: str, now: datetime, *, send: Callable[..., bool] | None = None) -> None:
+    """A lobby invite was just stored."""
+
+    if enabled():
+        _safe("invite", lambda: _background(lambda: _deliver_one(store, invite_alert(store, lobby, inviter, invitee, iso(now)), now, send)))
+
+
+def _deliver_one(store: LeagueStore, found: Alert | None, now: datetime, send: Callable[..., bool] | None) -> None:
+    if found is not None:
+        deliver(store, [found], now, send=send)
+
+
 # ------------------------------------------------------------------------------------------------------ the list
 
 
@@ -553,10 +708,11 @@ def feed(store: LeagueStore, user_id: str, now: datetime, *, limit: int = 6) -> 
     found: list[Alert] = []
     try:
         ids = [str(m["league_id"]) for m in store.memberships(user_id)]
-        leagues = sorted([r for r in store.by_ids(ids) if _live(r)], key=lambda r: str(r.get("created_at") or ""), reverse=True)[:8]
+        leagues = sorted([r for r in store.by_ids(ids) if _live(r) or (r.get("variant") == "private" and r.get("status") == "complete")], key=lambda r: str(r.get("created_at") or ""), reverse=True)[:8]
         for league in leagues:
             _safe("feed", lambda league=league: found.extend(_league_feed(store, league, user_id, now)))
         _safe("feed lobbies", lambda: found.extend(_lobby_feed(store, user_id, now)))
+        _safe("feed friends", lambda: found.extend(_friend_feed(store, user_id, now)))
     except SimStoreError:
         return []
     except Exception:  # noqa: BLE001
@@ -565,6 +721,8 @@ def feed(store: LeagueStore, user_id: str, now: datetime, *, limit: int = 6) -> 
     found.sort(key=lambda a: _epoch(a.at), reverse=True)
     items = [item_of(a) for a in found]
     with _FEED_LOCK:
+        if len(_FEED) > 2000:
+            _FEED.clear()  # a bound on memory, not a cache policy: the next reads fill it again
         _FEED[user_id] = (time.monotonic(), items)
     return items[:limit]
 
@@ -572,7 +730,9 @@ def feed(store: LeagueStore, user_id: str, now: datetime, *, limit: int = 6) -> 
 def _league_feed(store: LeagueStore, league: Mapping[str, Any], user_id: str, now: datetime) -> list[Alert]:
     lid = str(league["id"])
     out: list[Alert] = []
-    if league.get("status") == "playing":
+    if league.get("status") == "complete":
+        out.extend(game_alerts(store, league, now, within=FEED_WINDOW, only=user_id))
+    elif league.get("status") == "playing":
         out.extend(game_alerts(store, league, now, within=FEED_WINDOW, only=user_id))
         from modules.sim import friend_trades
 
@@ -603,6 +763,31 @@ def _lobby_feed(store: LeagueStore, user_id: str, now: datetime) -> list[Alert]:
                 found = joined_alert(store, row, str(m["user_id"]), str(m.get("team_name") or ""), str(m.get("joined_at") or ""))
                 if found is not None:
                     out.append(found)
+    return out
+
+
+def _friend_feed(store: LeagueStore, user_id: str, now: datetime) -> list[Alert]:
+    """Friend requests waiting for an answer and lobby invites that still stand (the accepted message is a push only: nothing keeps it)."""
+
+    from modules.sim import friend_invites, friends
+    from modules.sim.league_store import FRIEND_INVITES, FRIEND_REQUESTS
+
+    out: list[Alert] = []
+    if not friends.enabled():
+        return out
+    for row in friends.rows(store, FRIEND_REQUESTS, filters={"to_id": user_id, "status": "open"}, order="id.desc", limit=4):
+        if now.timestamp() - _epoch(str(row.get("created_at") or "")) <= FEED_WINDOW.total_seconds():
+            found = friend_request_alert(store, str(row["from_id"]), user_id, str(row["created_at"]))
+            if found is not None:
+                out.append(found)
+    lobbies = LobbyStore(store.b)
+    invites = friends.rows(store, FRIEND_INVITES, filters={"invitee_id": user_id}, order="id.desc", limit=4)
+    for entry in friend_invites.live(store, lobbies, invites)[:4]:
+        row = entry["row"]
+        lobby = lobbies.by_ids([str(row["lobby_id"])])
+        found = invite_alert(store, lobby[0], str(row["inviter_id"]), user_id, str(row.get("created_at") or "")) if lobby else None
+        if found is not None:
+            out.append(found)
     return out
 
 
@@ -695,5 +880,5 @@ def maybe_catch_up(store: LeagueStore, now: datetime, *, runner: Callable[[], An
     return True
 
 
-__all__ = ["Alert", "enabled", "sync_mode", "deliver", "after_pass", "after_offer", "after_join", "on_draft_change", "feed", "item_of", "read_keys", "maybe_catch_up", "alert_source",
+__all__ = ["Alert", "enabled", "sync_mode", "deliver", "after_pass", "after_offer", "after_join", "after_seat_taken", "after_friend_request", "after_friend_accepted", "after_invite", "on_draft_change", "feed", "item_of", "read_keys", "maybe_catch_up", "alert_source",
            "game_alerts", "offer_alert", "draft_alerts", "joined_alert", "claim", "alert_key", "CATEGORY", "ENV_FLAG", "SOURCE"]

@@ -42,7 +42,7 @@ export type PushTapTarget =
   | null;
 
 /** The only screens a Fantasy Sim league alert may open (a push cannot name any other). */
-const SIM_ALERT_SCREENS = new Set(['SimLeagues', 'SimLeagueDetail', 'SimLeagueTrades', 'SimLeagueDraft', 'SimLobbyDetail']);
+const SIM_ALERT_SCREENS = new Set(['SimLeagues', 'SimLeagueDetail', 'SimLeagueTrades', 'SimLeagueDraft', 'SimLeagueSeason', 'SimLobbyDetail', 'Friends']);
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : '';

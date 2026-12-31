@@ -147,15 +147,136 @@ def test_several_games_for_one_person_are_one_message(phone):
     assert len([r for r in log_rows(env) if r["user_id"] == "ann" and ":game:" in r["recommendation_id"]]) == 2  # one claim for each game, one message
 
 
-def test_an_ai_run_seat_a_person_who_left_and_a_finished_league_hear_nothing(phone):
+def test_a_seat_nobody_holds_hears_nothing_and_an_old_finished_league_stays_silent(phone):
     env, lid = friends_league()
     assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/teams/{tid_of(env, lid, 'ben')}/hand-to-ai", headers=hdr("host")).json()["ok"]
     play_night(env, lid)
     assert len(phone.games()) == 2 and phone.to("ExponentPushToken[ben]") == []
-    env.store.set_league(lid, {"status": "complete"})
-    assert la.game_alerts(env.store, env.store.get(lid), env.clock[0]) == []
     env.store.set_league(lid, {"status": "cancelled"})
     assert la.after_pass(env.store, env.clock[0]) == {"claimed": 0, "sent": 0, "failed": 0, "skipped": 0}
+    env.store.set_league(lid, {"status": "complete"})
+    assert la.game_alerts(env.store, env.store.get(lid), env.clock[0] + timedelta(hours=1)) == []  # finished before this pass: silent
+
+
+def play_to_the_end(env, lid):
+    for _ in range(40):
+        before = len(env.store.ticks(lid))
+        play_night(env, lid)
+        if env.store.get(lid)["status"] == "complete":
+            return before
+    raise AssertionError("the league never finished")
+
+
+def test_the_final_game_tells_everyone_how_the_season_ended_and_opens_the_season_review(phone):
+    env, lid = friends_league()
+    phone.sent.clear()
+    play_to_the_end(env, lid)
+    finals = [m for m in phone.sent if m["title"] == "The season is over"]
+    assert sorted(m["tokens"][0] for m in finals) == sorted(f"ExponentPushToken[{u}]" for u in ("host", "ann", "ben"))
+    for m in finals:
+        assert re.fullmatch(r"(You won \d+\.\d to \d+\.\d against .+ and you are the champion\.|You lost \d+\.\d to \d+\.\d to .+ in the final\.|The season is over\. .+ won the title\.)( The AI GM is running your team and you can take it back\.)?",
+                            m["body"]), m["body"]
+        assert m["data"]["url"] == f"/sim-leagues/{lid}/season" and m["data"]["screen"] == "SimLeagueSeason" and m["data"]["params"] == {"id": lid}
+        assert not EMOJI_OR_DASH.search(m["body"])
+    again = len(phone.sent)
+    la._HANDLED.clear()
+    la.after_pass(env.store, env.clock[0])
+    assert len(phone.sent) == again  # once
+    assert any(i["link"].endswith("/season") for i in la.feed(env.store, "ann", env.clock[0]))
+
+
+def test_a_person_whose_ai_gm_took_over_still_hears_once_a_day_with_a_second_sentence(phone):
+    from modules.sim import friend_commissioner as fc
+
+    env, lid1 = friends_league()
+    env, _code, lid2 = league(env=env, people=(("ann", "Ann Two"), ("ben", "Ben Two")))
+    for lid in (lid1, lid2):
+        assert fc._autopilot(env.store, lid, tid_of(env, lid, "ben"))
+        assert env.store.member(lid, "ben")["status"] == "active"
+    due = max(parse_time(env.store.get(i)["next_due_at"]) for i in (lid1, lid2))
+    env.clock[0] = due + timedelta(seconds=30)
+    run_pass(env, env.clock[0])
+    mine = phone.to("ExponentPushToken[ben]")
+    assert len(mine) == 1 and len([r for r in log_rows(env) if r["user_id"] == "ben" and ":away:" in r["recommendation_id"]]) == 1
+    assert "Your game" in mine[0]["title"]
+    one = la.game_alerts(env.store, env.store.get(lid1), env.clock[0], only="ben")
+    assert one[0].body.endswith(" The AI GM is running your team and you can take it back.") and one[0].user_id == "ben" and not EMOJI_OR_DASH.search(one[0].body)
+
+
+def test_somebody_taking_an_open_seat_after_the_start_tells_the_commissioner(phone):
+    env, lid = friends_league()
+    snap = core.get_snapshot(env.store, lid)
+    held = {str(m["tid"]) for m in env.store.members([lid])[lid]}
+    open_tid = next(t for t in snap.tids if t not in held)
+    assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/teams/{open_tid}/open", headers=hdr("host")).json()["ok"]
+    give_phones(env, "cat")
+    phone.sent.clear()
+    code = env.store.get(lid).get("code") or code_of_league(env, lid)
+    out = env.client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": "Cat FC"}, headers=hdr("cat")).json()
+    assert out["ok"], out
+    (msg,) = phone.to("ExponentPushToken[host]", "Someone joined your league")
+    assert msg["body"].startswith("Cat") or " joined " in msg["body"]
+    assert msg["data"]["url"] == f"/sim-leagues/{lid}" and phone.to("ExponentPushToken[cat]") == []
+
+
+def code_of_league(env, lid):
+    rows, _ = env.lobby.select("sim_lobbies", filters={"id": lid})
+    return rows[0]["code"]
+
+
+# ------------------------------------------------------------------ friends
+
+
+def _friend_rig(monkeypatch, phone):
+    from tests.test_sim_friends import IDS, Rig
+
+    monkeypatch.setenv("FRIENDS_ENABLED", "1")
+    monkeypatch.setenv("USERNAMES_ENABLED", "1")
+    rig = Rig("ann", "ben")
+    for u in ("ann", "ben"):
+        rig.backend.insert("push_tokens", {"expo_push_token": f"ExponentPushToken[{u}]", "user_id": IDS[u], "platform": "ios", "timezone": "America/New_York"})
+        rig.backend.insert("user_settings", {"user_id": IDS[u], "settings": {"notification_prefs": {"quiet_hours_enabled": False}}})
+    return rig, IDS
+
+
+def test_a_friend_request_and_its_acceptance_are_told_once_each_and_a_blocked_or_closed_person_is_not(monkeypatch, phone):
+    from modules.sim import friends
+
+    rig, IDS = _friend_rig(monkeypatch, phone)
+    assert rig.send("ann", "ben")["ok"]
+    (msg,) = phone.to("ExponentPushToken[ben]")
+    assert msg["title"] == "Friend request" and msg["body"].endswith(" sent you a friend request.") and not msg["body"].startswith("Someone")
+    assert msg["data"]["screen"] == "Friends" and msg["data"]["params"] == {"tab": "friends"} and msg["data"]["url"] == "/friends?tab=friends"
+    assert rig.send("ann", "ben")["ok"] and len(phone.sent) == 1  # asking again says and sends nothing more
+    items = la.feed(rig.store, IDS["ben"], datetime.now(timezone.utc))
+    assert any(i["title"] == "Friend request" for i in items)
+    assert friends.accept_request(rig.store, IDS["ben"], {"username": "Foxden"}, datetime.now(timezone.utc))["ok"]
+    (back,) = phone.to("ExponentPushToken[ann]")
+    assert back["title"] == "Friend request accepted" and back["body"].endswith(" accepted your friend request.")
+    rig.add("cy")
+    rig.backend.insert("push_tokens", {"expo_push_token": "ExponentPushToken[cy]", "user_id": IDS["cy"], "platform": "ios", "timezone": "America/New_York"})
+    rig.backend.insert("user_settings", {"user_id": IDS["cy"], "settings": {"notification_prefs": {"quiet_hours_enabled": False}}})
+    rig.backend.insert(CHAT_BLOCKS, {"blocker_id": IDS["cy"], "blocked_id": IDS["ann"], "created_at": "x"})
+    assert la.friend_request_alert(rig.store, IDS["ann"], IDS["cy"], "t") is None  # a blocked pair, either way
+    assert la.friend_request_alert(rig.store, IDS["cy"], IDS["ann"], "t") is None
+    rig.add("dee")
+    assert friends.set_allow_requests(rig.store, IDS["dee"], False, datetime.now(timezone.utc))["ok"]
+    assert la.friend_request_alert(rig.store, IDS["ann"], IDS["dee"], "t") is None  # "requests off"
+
+
+def test_a_league_invite_tells_the_friend_once_and_opens_the_lobby(monkeypatch, phone):
+    rig, IDS = _friend_rig(monkeypatch, phone)
+    rig.befriend("ann", "ben")
+    phone.sent.clear()
+    lobby = rig.lobby("ann")
+    command = "cmd-invite-0001"
+    assert rig.invite("ann", lobby, ["Nightowl"], command)["results"][0]["result"] == "invited"
+    (msg,) = phone.to("ExponentPushToken[ben]")
+    assert msg["title"] == "League invite" and msg["body"] == "Foxden invited you to Thursday Lights."
+    assert msg["data"]["screen"] == "SimLobbyDetail" and msg["data"]["params"] == {"code": lobby["code"]} and not EMOJI_OR_DASH.search(msg["body"])
+    assert rig.invite("ann", lobby, ["Nightowl"], command)["ok"] and len(phone.sent) == 1  # the same command twice: once
+    assert la.invite_alert(rig.store, {**lobby, "started_at": "x"}, IDS["ann"], IDS["ben"], "t") is None
+
 
 
 def test_the_person_can_turn_the_group_off_and_quiet_hours_hold_the_push_but_not_the_list(phone):

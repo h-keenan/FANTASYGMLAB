@@ -139,6 +139,14 @@ test('Fantasy Sim league alerts open the screen they name, and nothing else', ()
     resolvePushTapTarget({ category: 'sim_leagues', screen: 'SimLobbyDetail', params: { code: 'K7QX2M' } }),
     { screen: 'SimLeagueAlert', target: 'SimLobbyDetail', params: { code: 'K7QX2M' } },
   );
+  assert.deepEqual(
+    resolvePushTapTarget({ category: 'sim_leagues', screen: 'SimLeagueSeason', params: { id: 'S1' } }),
+    { screen: 'SimLeagueAlert', target: 'SimLeagueSeason', params: { id: 'S1' } },
+  );
+  assert.deepEqual(
+    resolvePushTapTarget({ category: 'sim_leagues', screen: 'Friends', params: { tab: 'friends' } }),
+    { screen: 'SimLeagueAlert', target: 'Friends', params: { tab: 'friends' } },
+  );
   // an unknown screen, or none, lands on the leagues list
   assert.deepEqual(resolvePushTapTarget({ category: 'sim_leagues', screen: 'Settings', params: { id: 'x' } }), {
     screen: 'SimLeagueAlert',

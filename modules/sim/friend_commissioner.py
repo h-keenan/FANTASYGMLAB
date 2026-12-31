@@ -19,6 +19,7 @@ waiver rule are fixed at the draft: they are set in the lobby (modules/sim/frien
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any, Mapping
 
@@ -645,6 +646,13 @@ def take_open_seat(leagues: LeagueStore, row: Mapping[str, Any], user_id: str, b
     _human(leagues, lid, tid)
     _set_open(leagues, lid, tid, add=False)
     _log(leagues, lid, "seat_filled", user_id, "A new manager took over {team}.", now, tid=tid, team_name=team)
+    try:
+        from modules.sim import league_alerts  # SIM_ALERTS_ENABLED: tell the commissioner (after the write, never raises)
+
+        if league_alerts.enabled():
+            league_alerts.after_seat_taken(leagues, league, user_id, tid, team, now)
+    except Exception:  # noqa: BLE001 - a seat is never undone by an alert
+        logging.getLogger(__name__).exception("seat alert failed")
     return reply(team_id=tid)
 
 

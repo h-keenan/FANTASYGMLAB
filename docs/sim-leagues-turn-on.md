@@ -62,3 +62,5 @@ docker compose exec -T mobile-api python -m modules.sim.league_moderation list
 docker compose exec -T mobile-api python -m modules.sim.league_moderation chat list
 docker compose exec -T mobile-api python -m modules.sim.league_moderation username list
 ```
+
+Alerts also cover the last game of a season (opens the season review), a person whose AI GM took over (once a day), someone taking an open seat after the start, and, when `FRIENDS_ENABLED` is on, friend requests, accepted requests and league invites. Same flag, same settings group, nothing else to switch on.

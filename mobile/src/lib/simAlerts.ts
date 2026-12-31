@@ -8,7 +8,7 @@ export const SIM_LEAGUES_CATEGORY = "sim_leagues";
 export const SIM_LEAGUES_SETTING = {
   value: SIM_LEAGUES_CATEGORY,
   label: "Fantasy Sim leagues",
-  description: "When your game is played, you get a trade offer, someone joins your league, or your draft is about to start",
+  description: "When your game is played or your season ends, you get a trade offer, a friend request or an invite, someone joins your league, or your draft is about to start",
 } as const;
 
 export interface SimAlertFields {

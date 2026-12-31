@@ -21,6 +21,7 @@ See docs/fantasy-sim-api.md and docs/supabase_friends.sql.
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import re
 import secrets
@@ -129,6 +130,18 @@ def crest_seed(folded: str) -> str:
     """A short stable seed for a person's crest, made from the username alone (no id), so the same name always draws the same crest."""
 
     return hashlib.sha256(f"crest:{folded}".encode()).hexdigest()[:10]
+
+
+def _alert(hook: str, *args: Any) -> None:
+    """Tell the person (a push and a list row) when ``SIM_ALERTS_ENABLED``: after the write, never stops it (modules/sim/league_alerts.py)."""
+
+    try:
+        from modules.sim import league_alerts
+
+        if league_alerts.enabled():
+            getattr(league_alerts, hook)(*args)
+    except Exception:  # noqa: BLE001 - an alert never breaks a friend request
+        logging.getLogger(__name__).exception("friend alert %s failed", hook)
 
 
 def pair(a: str, b: str) -> tuple[str, str]:
@@ -327,8 +340,11 @@ def send_request(store: LeagueStore, user_id: str, body: Mapping[str, Any], now:
         return say("user_not_found")
     if friendship(store, user_id, target.user_id) is not None:
         return say("already_friends", state="friends")
-    if request_row(store, target.user_id, user_id) is not None:  # they asked first: asking back makes you friends
+    theirs = request_row(store, target.user_id, user_id)
+    if theirs is not None:  # they asked first: asking back makes you friends
         reason = befriend(store, user_id, target.user_id, now)
+        if not reason:
+            _alert("after_friend_accepted", store, user_id, target.user_id, str(theirs.get("created_at") or ""), now)
         return say(reason) if reason else say(state="friends", person=target.card())
     expire_declined(store, user_id, now)
     mine = request_row(store, user_id, target.user_id)
@@ -355,6 +371,7 @@ def send_request(store: LeagueStore, user_id: str, body: Mapping[str, Any], now:
     if request_row(store, target.user_id, user_id) is not None:  # they asked you at the same moment
         reason = befriend(store, user_id, target.user_id, now)
         return say(reason) if reason else say(state="friends", person=target.card())
+    _alert("after_friend_request", store, user_id, target.user_id, iso(now), now)
     return say(state="requested", person=target.card())
 
 
@@ -368,9 +385,12 @@ def accept_request(store: LeagueStore, user_id: str, body: Mapping[str, Any], no
     if reason:
         return say(reason)
     sender = find_person(store, body.get("username"))
-    if sender is None or _open_from(store, sender.user_id, user_id) is None or sender.user_id in blocked_with(store, user_id):
+    asked = _open_from(store, sender.user_id, user_id) if sender is not None else None
+    if sender is None or asked is None or sender.user_id in blocked_with(store, user_id):
         return say("request_not_found")
     reason = befriend(store, user_id, sender.user_id, now)
+    if not reason:
+        _alert("after_friend_accepted", store, user_id, sender.user_id, str(asked.get("created_at") or ""), now)
     return say(reason) if reason else say(state="friends", person=sender.card())
 
 

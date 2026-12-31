@@ -112,6 +112,8 @@ def invite(store: LeagueStore, lobbies: LobbyStore | None, user_id: str, body: M
                                                       "created_at": iso(now)})
             if not ok and err != CONFLICT:
                 raise SimStoreError(err)
+            if ok:
+                friends._alert("after_invite", store, lobby, user_id, person.user_id, now)
             results.append({"username": person.display, "result": "invited" if ok else "already_invited"})
     return friends.say(results=results, invited=sum(1 for r in results if r["result"] == "invited"), lobby=lobby_view(lobby, seats))
 
