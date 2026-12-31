@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { LEAGUE_PARAM_RULES, leagueSwitchDestination } from './leagueSwitch.ts';
 
@@ -105,7 +106,7 @@ function routeParamKeys(source: string, screen: string): string[] {
 }
 
 test('every param of a league-scoped route is classified keep or drop (a new param must be classified here)', () => {
-  const source = readFileSync(new URL('../navigation/RootNavigator.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(join(import.meta.dirname, '..', 'navigation', 'RootNavigator.tsx'), 'utf8');
   for (const [screen, rule] of Object.entries(LEAGUE_PARAM_RULES)) {
     const keys = routeParamKeys(source, screen).filter((k) => k !== 'leagueId' && k !== 'leagueName');
     const classified = new Set([...rule.keep, ...rule.drop]);

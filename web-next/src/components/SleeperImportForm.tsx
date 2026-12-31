@@ -442,7 +442,7 @@ function SleeperUsernameImport({
         <div role="alert" className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
           {failed.map((f) => (
             <p key={f.leagueId}>
-              <strong>{f.leagueName}</strong> was not saved. {saveFailureMessage(f.reason)}
+              <strong>{f.leagueName}</strong> was not saved. {saveFailureMessage(f.reason ?? undefined)}
             </p>
           ))}
         </div>

@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, back: vi.
 const guest = vi.hoisted(() => vi.fn().mockResolvedValue({ error: null }));
 const auth = vi.hoisted(() => ({ session: null as unknown }));
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: auth.session, signInAsGuest: guest, loading: false }) }));
-const gate = vi.hoisted(() => ({ run: vi.fn(async (action: () => unknown) => ({ ran: true, value: await action() })) }));
+const gate = vi.hoisted(() => ({ run: vi.fn(async (action: () => unknown): Promise<{ ran: boolean; value?: unknown }> => ({ ran: true, value: await action() })) }));
 vi.mock("@/context/UsernameGateContext", () => ({ useRequireUsername: () => gate.run }));
 const mocks = vi.hoisted(() => ({
   getFriendOptions: vi.fn(),

@@ -115,8 +115,7 @@ describe("the session", () => {
 
   it("an answer for the account that was just left is dropped and asked again for the new one", async () => {
     let calls = 0;
-    let s: ReturnType<typeof createUsernameSession>;
-    s = createUsernameSession(async () => {
+    const s: ReturnType<typeof createUsernameSession> = createUsernameSession(async () => {
       calls += 1;
       if (calls === 1) {
         s.reset();
