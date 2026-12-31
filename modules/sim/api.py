@@ -329,7 +329,7 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     real_on = real_week.real_enabled
     if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on() or gauntlet_rules.enabled() or real_on():
         add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend, friend_enabled=lambda: friend_on() or real_on(),
-                          lobby_backend_factory=lobby_backend, **({"now": deps.league_now} if deps.league_now else {}))
+                          lobby_backend_factory=lobby_backend, is_pro=deps.is_pro, **({"now": deps.league_now} if deps.league_now else {}))
 
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):

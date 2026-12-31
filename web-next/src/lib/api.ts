@@ -14,6 +14,7 @@ import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, L
 import type { WaiverLog } from "./simFriendWaivers";
 import type { ReactionsResponse } from "./simReactions";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
+import type { CardStylesResponse } from "./simCardStyles";
 import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDaily";
 import type { GauntletEnterResponse, GauntletLeaveResponse, GauntletNightResponse, GauntletResultsResponse, GauntletStateResponse } from "./simGauntlet";
 import { previewAnswer } from "@/lib/friendLeagues";
@@ -5644,6 +5645,8 @@ export const api = {
   getLeagueLeaderboard: (scope: BoardScope, page = 1, pageSize = 25) =>
     authorizedRequest<LeaderboardResponse>(`/v1/sim/leagues/leaderboard?scope=${scope}&page=${page}&page_size=${pageSize}`),
   getLeagueProfile: (publicId: string) => authorizedRequest<ProfileResponse>(`/v1/sim/leagues/profile/${encodeURIComponent(publicId)}`),
+  getCardStyles: () => authorizedRequest<CardStylesResponse>("/v1/sim/leagues/card-styles"),
+  setCardStyle: (styleId: string) => authorizedRequest<CardStylesResponse>("/v1/sim/leagues/card-styles", { method: "POST", jsonBody: { style_id: styleId } }),
   reportLeagueProfileName: (publicId: string, reason: string) =>
     authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/profile/${encodeURIComponent(publicId)}/report-name`, { method: "POST", jsonBody: { reason } }),
   // Friends leagues (the beginner path): modules/sim/friends.py. Every answer is 200 with `ok` and a `reason`; production answers
