@@ -18,6 +18,7 @@ from modules.platforms.sleeper import get_sleeper_adapter
 logger = logging.getLogger(__name__)
 from modules.league_format_context import (
     future_picks_are_trade_capital,
+    lead_with_franchise_construction,
     pick_is_actionable_capital,
 )
 from modules.record_signal import (
@@ -2513,7 +2514,11 @@ def evaluate_trade_market_realism(
         )
     ):
         score -= 18
-        negatives.append("In 1QB dynasty, quarterback targets should stay low-cost unless the return is a clear value win.")
+        negatives.append(
+            "In 1QB dynasty, quarterback targets should stay low-cost unless the return is a clear value win."
+            if lead_with_franchise_construction(league_settings)
+            else "In a 1QB league, quarterback targets should stay low-cost unless the return is a clear value win."
+        )
         flags.append("one_qb_qb_cost")
         hard_fail_flags.append("one_qb_qb_cost")
 
@@ -2554,7 +2559,13 @@ def evaluate_trade_market_realism(
 
     send_age = _asset_avg_age(send_assets)
     receive_age = _asset_avg_age(receive_assets)
-    if partner_strategy in {"rebuild", "tank"} and send_age and receive_age and send_age + 1.0 < receive_age:
+    if (
+        partner_strategy in {"rebuild", "tank"}
+        and send_age
+        and receive_age
+        and send_age + 1.0 < receive_age
+        and lead_with_franchise_construction(league_settings)  # a younger return is a timeline fit only where there is a next season
+    ):
         score += 5
         positives.append("The return gets younger, which fits the other timeline.")
     elif partner_strategy in {"contender", "fringe_contender"} and partner_need_hits and not any(is_injury_status(asset) for asset in send_players):
@@ -2593,7 +2604,7 @@ def evaluate_trade_market_realism(
             negatives.append(f"{partner_name} usually prefers to consolidate depth into a better asset, not the reverse.")
         elif len(send_players) == 1 and len(receive_players) >= 2:
             score += 4
-    elif asset_behavior == "Prospect Chaser":
+    elif asset_behavior == "Prospect Chaser" and lead_with_franchise_construction(league_settings):
         if any(age_profile.at_most(_asset_age(asset), age_profile.YOUNG_UPSIDE_MAX_AGE) for asset in send_players):
             score += 4
             positives.append(f"{partner_name} typically values younger upside profiles.")

@@ -462,7 +462,7 @@ def waiver_recommendation(row, position_rank: int) -> tuple[str, str, str, str]:
 
     need_fit = bool(row.get("priority_need_fit")) or bool(row.get("injury_replacement_fit"))
     bigger = bool(row.get("priority_bigger_upgrade"))
-    older_rebuild = bool(lean == "rebuild" and age and age_profile.is_aging(pos, age, legacy_min=29))
+    older_rebuild = bool(lean == "rebuild" and age and age_profile.is_aging(pos, age, legacy_min=29)) and not redraft  # one-season: age is not a reason on its own
     stance_note = ""
     if lean == "contend" and (need_fit or bigger):
         stance_note = "helps you now, which fits a contending team"

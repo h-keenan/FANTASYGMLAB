@@ -543,7 +543,7 @@ CATEGORY_KIND = {
 
 
 def now_weight(
-    strategy: str, window: Any, playoff_odds: float | None = None
+    strategy: str, window: Any, playoff_odds: float | None = None, one_season: bool = False
 ) -> tuple[float, str, str]:
     """(weight on this season's lineup points in 0-1, reason code, one-line reason).
 
@@ -555,6 +555,8 @@ def now_weight(
     orient = posture_model.ORIENTATION.get(strategy, 0.0)
     base = (1.0 + orient) / 2.0
     if not getattr(window, "in_season", False):
+        if one_season:
+            return 0.0, "offseason", "The season is over: there is no lineup left to improve."
         return 0.0, "offseason", "The season is over: future value comes first."
     last = max(int(getattr(window, "last_week", 17) or 17), 1)
     week = int(getattr(window, "current_week", 1) or 1)
@@ -576,7 +578,11 @@ def now_weight(
             return weight, "race", "You're in a playoff race: this week's points come first."
         return weight, "contender", "You're built to win now: this week's points come first."
     if weight <= 0.3:
+        if one_season:  # no next year to build for: say where the team stands instead
+            return weight, "future", "Your team is behind in the race: your posture sets the weighting."
         return weight, "future", "You're building for the future: next year's value comes first."
+    if one_season:
+        return weight, "balanced", "You're in the middle of the race: this week's points and the rest of the season both count here."
     return weight, "balanced", "You're balancing this season and the future: both count here."
 
 
@@ -840,7 +846,7 @@ def build_waiver_board(
                 also.setdefault(pid, []).append(cat)
 
     window = rvc.window
-    weight, weight_code, weight_reason = now_weight(rvc.strategy, window, playoff_odds)
+    weight, weight_code, weight_reason = now_weight(rvc.strategy, window, playoff_odds, one_season=not dynasty)
     eff_weeks = float(getattr(window, "effective_weeks", 0.0) or 0.0) if in_season else 0.0
     # A pick that does not help this week's lineup may only cost you a player who is worth less than the add AND outside
     # your startable group (any lineup week, byes and injuries included).

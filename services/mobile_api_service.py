@@ -17142,6 +17142,7 @@ def _gm_plan_outlook_items(
             odds_picks_block=odds_picks_block,
             usage_flags=usage_flags,
             my_player_ids=my_player_ids,
+            one_season=not league_format_context.lead_with_franchise_construction(settings),
         )
     except Exception:
         logger.warning("gm plan outlook unavailable (league=%s)", league_id, exc_info=True)
@@ -17340,6 +17341,7 @@ def get_gm_plan(
         injury_context=injury_context,
         trade_deadline_passed=bool(trade_window["trade_deadline_passed"]),
         outlook_items=outlook_items,
+        one_season=not league_format_context.lead_with_franchise_construction(settings),
     )
 
     return {
