@@ -78,7 +78,7 @@ test('every refusal has words a person can read', () => {
 test('the commissioner rows and the trade lists have no gap', () => {
   for (const name of ['league_home_paused_host']) {
     const rows = commissionerRows(ANSWERS[name].friend.commissioner, Date.parse('2027-01-04T12:00:00Z'), 'en-US', 'UTC');
-    assert.equal(rows.length, 5, name);
+    assert.equal(rows.length, 6, name);
     for (const row of rows) assert.notEqual(row.value, '', `${name} ${row.key}`);
   }
   for (const [name, centre] of Object.entries(ANSWERS)) {
