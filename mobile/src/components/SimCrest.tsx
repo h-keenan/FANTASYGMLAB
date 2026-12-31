@@ -8,10 +8,10 @@ import { simCrestArt, simCrestLabel, simCrestSpec } from '../lib/simCrest';
  * from the team name; lib/simCrest.ts). Original artwork, the same crest on
  * every surface. Mirrors web-next's SimCrest.
  */
-export default function SimCrest({ name, size = 28, label = false }: { name: string; size?: number; label?: boolean }) {
+export default function SimCrest({ name, size = 28, label = false, letter }: { name: string; size?: number; label?: boolean; /** Draws this letter instead of the first letter of `name` (a person: the crest comes from the seed, the letter from the username). */ letter?: string }) {
   const rawId = useId();
   const clipId = `crest${rawId.replace(/[^A-Za-z0-9]/g, '')}`;
-  const spec = useMemo(() => simCrestSpec(name), [name]);
+  const spec = useMemo(() => (letter ? { ...simCrestSpec(name), letter } : simCrestSpec(name)), [name, letter]);
   const art = useMemo(() => simCrestArt(spec), [spec]);
   return (
     <Svg

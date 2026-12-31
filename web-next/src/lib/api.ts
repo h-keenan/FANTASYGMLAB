@@ -6,6 +6,7 @@ import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupEr
 import { normalizeProspectProfile, type ProspectLastSeason, type ProspectProfileResponse } from "./prospectProfile";
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from "./apiDefaults";
 import type { SimNotificationsResponse } from "@/lib/simNotifications";
+import type { FriendsEnvelope, FriendFindResponse, FriendLinkResponse, FriendSendResponse, FriendSuggestionsResponse, FriendsCountResponse, FriendsPageResponse, InviteSendResponse, InviteSheetResponse } from "./simFriends";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from "@/lib/simFriendLeague";
 import type { CommissionerResponse } from "@/lib/simFriendCommissioner";
@@ -5732,6 +5733,30 @@ export const api = {
       clearTimeout(timeoutId);
     }
   },
+  // Friends list (modules/sim/friends*.py, lib/simFriends.ts): a 404 means the feature is off, `friends_unavailable` means its tables are missing.
+  getFriendsPage: (page = 1) => authorizedRequest<FriendsPageResponse>(`/v1/sim/friends?page=${page}&page_size=25`),
+  getFriendsCount: () => authorizedRequest<FriendsCountResponse>("/v1/sim/friends/count"),
+  findFriend: (username: string) => authorizedRequest<FriendFindResponse>(`/v1/sim/friends/find?username=${encodeURIComponent(username)}`),
+  sendFriendRequest: (username: string, commandId: string) =>
+    authorizedRequest<FriendSendResponse>("/v1/sim/friends/requests", { method: "POST", jsonBody: { username, command_id: commandId } }),
+  acceptFriendRequest: (username: string) => authorizedRequest<FriendSendResponse>("/v1/sim/friends/requests/accept", { method: "POST", jsonBody: { username } }),
+  declineFriendRequest: (username: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/requests/decline", { method: "POST", jsonBody: { username } }),
+  cancelFriendRequest: (username: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/requests/cancel", { method: "POST", jsonBody: { username } }),
+  removeFriend: (username: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/remove", { method: "POST", jsonBody: { username } }),
+  blockFriend: (username: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/block", { method: "POST", jsonBody: { username } }),
+  setFriendSettings: (allowRequests: boolean) =>
+    authorizedRequest<FriendsEnvelope & { allow_requests?: boolean }>("/v1/sim/friends/settings", { method: "POST", jsonBody: { allow_requests: allowRequests } }),
+  resetFriendLink: () => authorizedRequest<FriendsEnvelope & { link?: { token: string; path: string } }>("/v1/sim/friends/link/reset", { method: "POST", jsonBody: {} }),
+  getFriendLink: (token: string) => authorizedRequest<FriendLinkResponse>(`/v1/sim/friends/link/${encodeURIComponent(token)}`),
+  addFriendByLink: (token: string, commandId: string) =>
+    authorizedRequest<FriendSendResponse>(`/v1/sim/friends/link/${encodeURIComponent(token)}/add`, { method: "POST", jsonBody: { command_id: commandId } }),
+  getFriendSuggestions: () => authorizedRequest<FriendSuggestionsResponse>("/v1/sim/friends/suggestions"),
+  hideFriendSuggestion: (username: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/suggestions/hide", { method: "POST", jsonBody: { username } }),
+  postFriendsAge: (body: { birth_month: number; birth_year: number }) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/age", { method: "POST", jsonBody: body }),
+  getFriendInviteSheet: (code: string) => authorizedRequest<InviteSheetResponse>(`/v1/sim/friends/invite-sheet/${encodeURIComponent(code)}`),
+  sendFriendInvites: (code: string, usernames: string[], commandId: string) =>
+    authorizedRequest<InviteSendResponse>("/v1/sim/friends/invites", { method: "POST", jsonBody: { code, usernames, command_id: commandId } }),
+  declineFriendInvite: (code: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/invites/decline", { method: "POST", jsonBody: { code } }),
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),
   getSimLeagueTeams: (leagueId: string) =>
     authorizedRequest<SimGameTypes.SimLeagueTeamsResponse>(`/v1/sim/games/league-teams?league_id=${encodeURIComponent(leagueId)}`),
