@@ -5283,6 +5283,11 @@ def _rookie_adp_board_payload(players_df: Any, lens: str, qb_format: Any = None)
     value-vs-ADP. Fail-soft: any problem returns an empty board, never an error."""
 
     empty: dict[str, Any] = {"rows": [], "source": None}
+    # Until the NFL draft the players Sleeper lists as rookies are last season's class: say so instead of ranking them
+    # as the coming class.
+    class_year, class_in = season_clock.coming_rookie_class()
+    if not class_in:
+        return {**empty, "class_pending": True, "class_year": class_year}
     try:
         score_field = league_value_settings.valuation_score_field(lens)
         if players_df is None or players_df.empty or score_field not in players_df.columns or "years_exp" not in players_df.columns:

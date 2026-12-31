@@ -856,6 +856,9 @@ export interface RookieAdpBoard {
   rows: RookieAdpBoardRow[];
   source: AdpSource | null;
   est_sf_note?: string | null;
+  /** True before the NFL draft: the listed rookies would be last season's class, so none are sent. */
+  class_pending?: boolean;
+  class_year?: number | null;
 }
 
 export interface QuickViewAdp {

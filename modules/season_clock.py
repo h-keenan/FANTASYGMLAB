@@ -278,6 +278,19 @@ def upcoming_draft_year(today: date | None = None) -> int:
     return clock.season + 1
 
 
+def coming_rookie_class(today: date | None = None) -> tuple[int, bool]:
+    """``(class year, is_in)``: the rookie class a league's next rookie draft selects from, and whether it is in the NFL yet.
+
+    Until the NFL kickoff the coming class is this calendar year's (it is drafted in late April); after kickoff it is next
+    year's. The class is "in" once the NFL draft has happened (``DRAFT_COMPLETE_MONTH`` of its year). Before that, players
+    Sleeper still lists as rookies are last season's class, not the coming one. Calendar rule only, so it does not depend on
+    which source the season clock is reading."""
+
+    when = today or _clock_today()
+    year = when.year if when < nfl_kickoff(when.year) else when.year + 1
+    return year, when >= date(year, DRAFT_COMPLETE_MONTH, 1)
+
+
 def nfl_week(today: date | None = None) -> int:
     """Current regular-season NFL week, 0 outside the regular season.
 

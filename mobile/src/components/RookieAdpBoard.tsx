@@ -5,19 +5,34 @@ import AdpLine, { AdpCredit } from './AdpLine';
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
 import CompactModule from './CompactModule';
+import Icon from './Icon';
 import { PlayerTap } from './PlayerOpenContext';
+import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { deltaText, ROOKIE_BOARD_NO_ADP_NOTE, ROOKIE_BOARD_TITLE, rookieBoardSummaryParts } from '../lib/adpPresentation';
+import { deltaText, ROOKIE_BOARD_NO_ADP_NOTE, ROOKIE_BOARD_PENDING_ACTION, ROOKIE_BOARD_TITLE, rookieBoardPendingNote, rookieBoardSummaryParts } from '../lib/adpPresentation';
 import type { RookieAdpBoard as RookieAdpBoardData } from '../lib/api';
 import { shortPlayerName } from '../lib/playerNameDisplay';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 const VERDICT_LABEL: Record<string, string> = { value: 'Value', aligned: 'Aligned', reach: 'Reach' };
 
 /** Draft Center rookie board: our rookie rank vs market rookie ADP (mirrors web-next RookieAdpBoard). */
-export default function RookieAdpBoard({ board }: { board: RookieAdpBoardData | undefined }) {
+export default function RookieAdpBoard({ board, onOpenProspects }: { board: RookieAdpBoardData | undefined; onOpenProspects?: () => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  if (board?.class_pending) {
+    return (
+      <CompactModule id="draft.rookie-adp-board" title={ROOKIE_BOARD_TITLE} persist={false} defaultOpen parts={[{ key: 'pending', text: 'New class not in yet', tone: 'muted' }]} testID="rookie-adp-board-pending">
+        <AppText style={styles.credit}>{rookieBoardPendingNote(board.class_year)}</AppText>
+        {onOpenProspects ? (
+          <PressableScale style={styles.action} onPress={onOpenProspects} accessibilityRole="button" accessibilityLabel={ROOKIE_BOARD_PENDING_ACTION}>
+            <AppText style={styles.actionText}>{ROOKIE_BOARD_PENDING_ACTION}</AppText>
+            <Icon name="arrow-right" size="md" color={colors.accent} />
+          </PressableScale>
+        ) : null}
+      </CompactModule>
+    );
+  }
   if (!board || board.rows.length === 0) return null;
   const withAdp = board.rows.filter((row) => row.adp != null);
   return (
@@ -65,5 +80,7 @@ function createStyles(colors: ThemeColors) {
     name: { fontWeight: '700', color: colors.textPrimary },
     muted: { fontSize: FS.label, color: colors.textTertiary },
     credit: { fontSize: FS.caption, color: colors.textTertiary, paddingVertical: spacing.xs },
+    action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border },
+    actionText: { fontSize: FS.body, fontWeight: '700', color: colors.accent },
   });
 }

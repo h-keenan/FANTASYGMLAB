@@ -176,3 +176,56 @@ def test_find_prospect_adp_matches_by_name_and_position_only_when_unambiguous():
     assert rookie_adp.find_prospect_adp("Arch Manning", "WR", snapshot=snap) is None  # wrong position
     assert rookie_adp.find_prospect_adp("Sam Same", "WR", snapshot=snap) is None  # ambiguous: never guessed
     assert rookie_adp.find_prospect_adp("Arch Manning", "QB", snapshot={}) is None  # off-season: "No ADP yet"
+
+
+# --- the board before the new class is in ----------------------------------------------------------------------------
+
+
+def _frozen(monkeypatch, day):
+    from datetime import date as _date  # noqa: F401
+    from modules import season_clock
+
+    monkeypatch.setenv(season_clock.OFFLINE_ENV, "1")
+    monkeypatch.setattr(season_clock, "_clock_today", lambda now=None: day)
+    season_clock.reset_cache()
+
+
+def test_coming_class_is_in_only_after_the_nfl_draft():
+    from datetime import date as _date
+
+    from modules import season_clock
+
+    assert season_clock.coming_rookie_class(_date(2026, 12, 31)) == (2027, False)  # last April's class is not the coming one
+    assert season_clock.coming_rookie_class(_date(2027, 1, 1)) == (2027, False)
+    assert season_clock.coming_rookie_class(_date(2027, 4, 30)) == (2027, False)
+    assert season_clock.coming_rookie_class(_date(2027, 5, 1)) == (2027, True)
+    assert season_clock.coming_rookie_class(_date(2027, 8, 31)) == (2027, True)
+    assert season_clock.coming_rookie_class(_date(2027, 9, 10)) == (2028, False)  # after kickoff the next class is the coming one
+
+
+def test_rookie_board_says_the_class_is_not_in_yet_and_lists_no_old_rookies(monkeypatch):
+    from datetime import date as _date
+
+    import pandas as pd
+
+    from services import mobile_api_service as svc
+
+    _frozen(monkeypatch, _date(2027, 2, 15))
+    frame = pd.DataFrame([{"player_id": "1", "name": "Last Year Rookie", "position": "RB", "team": "KC", "years_exp": 0, "dynasty_score": 900}])
+    monkeypatch.setattr(svc.rookie_adp, "latest_cached", lambda fmt: {"players": {}})
+    board = svc._rookie_adp_board_payload(frame, "Dynasty")
+    assert board["rows"] == [] and board["class_pending"] is True and board["class_year"] == 2027
+
+
+def test_rookie_board_lists_the_class_once_it_is_in(monkeypatch):
+    from datetime import date as _date
+
+    import pandas as pd
+
+    from services import mobile_api_service as svc
+
+    _frozen(monkeypatch, _date(2027, 6, 15))
+    frame = pd.DataFrame([{"player_id": "1", "name": "New Rookie", "position": "RB", "team": "KC", "years_exp": 0, "dynasty_score": 900}])
+    monkeypatch.setattr(svc.rookie_adp, "latest_cached", lambda fmt: {"players": {}})
+    board = svc._rookie_adp_board_payload(frame, "Dynasty")
+    assert [r["name"] for r in board["rows"]] == ["New Rookie"] and not board.get("class_pending")
