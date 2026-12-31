@@ -194,8 +194,7 @@ def test_postseason_week_one_is_not_fantasy_week_one():
     assert board["season_type"] == "postseason"
     assert sb.fantasy_week(board) == 0
     assert sb.round_label(board) == "Wild Card"
-    assert sb.round_label(_typed(3, 2)) == "Divisional round"
-    assert sb.round_label(_typed(3, 5)) == "Super Bowl"
+    assert sb.round_label(_typed(3, 2)) == "Divisional Round"
     assert sb.team_info(dict(board, teams={"BUF": {"state": "in"}}), "BUF", 1) is None
 
 
@@ -221,3 +220,19 @@ def test_season_type_read_from_event_or_league_block():
     assert from_event["season_type"] == "postseason"
     from_league = sb.parse_scoreboard({"week": {"number": 2}, "leagues": [{"season": {"type": {"type": 2}}}], "events": []})
     assert from_league["season_type"] == "regular"
+
+
+def test_the_round_name_is_the_one_espns_own_calendar_gives():
+    """The shape ESPN really sends: no text on the week, the names in the league's calendar, the final numbered 4."""
+
+    entries = [{"label": "Wild Card", "value": "1"}, {"label": "Divisional Round", "value": "2"},
+               {"label": "Conference Championships", "value": "3"}, {"label": "Super Bowl", "value": "4"}]
+    calendar = [{"label": "Regular Season", "value": "2", "entries": [{"label": "Week 4", "value": "4"}]},
+                {"label": "Postseason", "value": "3", "entries": entries}, {"label": "Off Season", "value": "4"}]
+
+    def board(kind, week):
+        return sb.parse_scoreboard({"season": {"type": kind, "year": 2026}, "week": {"number": week},
+                                    "leagues": [{"season": {"type": {"id": str(kind), "type": kind}}, "calendar": calendar}], "events": []})
+
+    assert [sb.round_label(board(3, n)) for n in (1, 2, 3, 4)] == [e["label"] for e in entries]
+    assert sb.round_label(board(2, 4)) is None and sb.fantasy_week(board(2, 4)) == 4

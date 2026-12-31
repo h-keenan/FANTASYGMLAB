@@ -30,6 +30,7 @@ from __future__ import annotations
 import re
 import sqlite3
 import unicodedata
+import weakref
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
@@ -299,17 +300,21 @@ class NamesakeDirectory:
         return [c for c in self.by_canon.get(canon_name(player.name), []) if c.player_id != player.player_id]
 
 
-_DIRECTORY_CACHE: dict[str, Any] = {"key": None, "value": None}
+_DIRECTORY_CACHE: dict[str, Any] = {"frame": None, "value": None}
 
 
 def namesake_directory(players_df: pd.DataFrame | None) -> NamesakeDirectory:
-    """A directory for a frame, remembered for the last frame so one request builds it once."""
+    """A directory for a frame, remembered for the last frame so one request builds it once.
 
-    key = (id(players_df), 0 if players_df is None else len(players_df))
-    if _DIRECTORY_CACHE["key"] == key and _DIRECTORY_CACHE["value"] is not None:
+    The frame is remembered by a weak reference, not by its id: a new day's frame can land on the
+    freed address of the old one, and then an id would hand back yesterday's teams."""
+
+    held = _DIRECTORY_CACHE["frame"]
+    if players_df is not None and held is not None and held() is players_df:
         return _DIRECTORY_CACHE["value"]
     value = NamesakeDirectory(players_df)
-    _DIRECTORY_CACHE.update(key=key, value=value)
+    if players_df is not None:
+        _DIRECTORY_CACHE.update(value=value, frame=weakref.ref(players_df))
     return value
 
 

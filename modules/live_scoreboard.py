@@ -48,8 +48,9 @@ PHASE_REGULAR = "regular"
 PHASE_POSTSEASON = "postseason"
 PHASE_OFFSEASON = "offseason"
 _SEASON_TYPES = {1: PHASE_PRESEASON, 2: PHASE_REGULAR, 3: PHASE_POSTSEASON, 4: PHASE_OFFSEASON}
-# ESPN numbers the postseason 1..5 (Pro Bowl is 4); used when the payload carries no round text of its own.
-_POSTSEASON_ROUNDS = {1: "Wild Card round", 2: "Divisional round", 3: "Conference championships", 4: "Pro Bowl", 5: "Super Bowl"}
+# Used only when the payload has no calendar of its own (``_calendar_label`` reads the real names). The final
+# round is left out on purpose: ESPN has numbered it both 4 and 5.
+_POSTSEASON_ROUNDS = {1: "Wild Card", 2: "Divisional Round", 3: "Conference Championships"}
 
 
 def enabled() -> bool:
@@ -111,6 +112,20 @@ def _season_type(payload: dict[str, Any]) -> str | None:
         number = _int(raw)
         if number in _SEASON_TYPES:
             return _SEASON_TYPES[number]
+    return None
+
+
+def _calendar_label(payload: dict[str, Any], week: Any) -> str | None:
+    """ESPN's own name for the postseason week shown ("Wild Card", "Super Bowl"), from the calendar it sends with every board."""
+
+    number = _int(week)
+    for league in payload.get("leagues") or []:
+        for part in (league.get("calendar") or []) if isinstance(league, dict) else []:
+            if not isinstance(part, dict) or _int(part.get("value")) != 3:
+                continue
+            for entry in part.get("entries") or []:
+                if isinstance(entry, dict) and number is not None and _int(entry.get("value")) == number:
+                    return str(entry.get("label") or "").strip() or None
     return None
 
 
@@ -212,7 +227,7 @@ def parse_scoreboard(payload: Any) -> dict[str, Any] | None:
     year = (payload.get("season") or {}).get("year")
     return {
         "week": int(week) if isinstance(week, (int, float)) else None,
-        "week_text": str(week_block.get("text") or "").strip() or None if isinstance(week_block, dict) else None,
+        "week_text": _calendar_label(payload, week) or (str(week_block.get("text") or "").strip() or None),
         "season": int(year) if isinstance(year, (int, float)) else None,
         "season_type": _season_type(payload),
         "teams": teams,

@@ -100,3 +100,18 @@ def test_news_alert_resolves_a_shared_name_from_evidence_and_not_otherwise():
     assert jag.event.player_id == "2"
     bare = news_intelligence.contextual_news_alert_from_article(_article("Cole Marsh ruled out with a hamstring injury"), **kwargs)
     assert not bare.event.player_id
+
+
+def test_a_new_frame_never_gets_the_old_frames_directory():
+    """Remembered by the frame itself, not its address: tomorrow's teams are tomorrow's."""
+
+    import pandas as pd
+
+    from modules import news_identity
+
+    def frame(team):
+        return pd.DataFrame([{"player_id": "1", "name": "Pat Example", "team": team, "position": "QB"}])
+
+    for team in ("KC", "BUF", "DAL", "KC"):
+        found = news_identity.namesake_directory(frame(team)).by_canon["pat example"]
+        assert [p.team for p in found] == [team]
