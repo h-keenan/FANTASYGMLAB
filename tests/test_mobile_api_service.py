@@ -2174,6 +2174,32 @@ def test_live_draft_trade_evaluator_options_lists_only_remaining_picks(monkeypat
     assert all(option["label"] for option in body["pick_options"])
 
 
+def test_live_draft_trade_evaluator_never_treats_unread_picks_as_open(monkeypatch):
+    """When Sleeper's list of made picks can't be read, every slot would look open: both routes say so instead of offering or scoring them."""
+
+    client = _client(monkeypatch)
+    monkeypatch.setattr("services.mobile_api_service._manager_tendencies_gate", lambda user: True)
+    league, rosters, _users, profiles = _fake_live_draft_trade_eval_context()
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    url, headers = "/v1/leagues/abc/live-draft/draft-live/trade-evaluator", {"Authorization": "Bearer good-token"}
+
+    with patch_http("get", return_value=auth_user_response), \
+            patch("modules.sleeper.get_league", return_value=league), \
+            patch("modules.sleeper.get_draft", return_value=_fake_live_draft()), \
+            patch("modules.live_draft.fetch_sleeper_draft_picks", return_value=([], "sleeper_unavailable")), \
+            patch("modules.sleeper.get_rosters", return_value=rosters), \
+            patch("modules.sleeper.get_league_roster_profiles", return_value=profiles):
+        answers = [
+            client.get(url, headers=headers),
+            client.post(url, json={"send_pick_keys": ["pick:1"], "receive_player_ids": ["wr0"]}, headers=headers),
+        ]
+
+    for response in answers:
+        assert response.status_code == 503
+        assert "Try again" in response.json()["error"]
+
+
 def test_live_draft_trade_evaluator_rejects_empty_sides(monkeypatch):
     client = _client(monkeypatch)
     league, _rosters, _users, _profiles = _fake_live_draft_trade_eval_context()

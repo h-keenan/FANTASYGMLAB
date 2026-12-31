@@ -198,6 +198,36 @@ describe("LiveDraftTradeEvaluator", () => {
     expect(screen.getByRole("button", { name: "Evaluate Trade" })).toBeDisabled();
   });
 
+  it("a failed refresh of the picks keeps the list and the trade on screen", async () => {
+    vi.mocked(api.getLiveDraftTradeEvaluatorOptions).mockReset();
+    vi.mocked(api.getLiveDraftTradeEvaluatorOptions)
+      .mockResolvedValueOnce({
+        ok: true,
+        reason: "",
+        pick_data_stale: false,
+        pick_options: [
+          { pick_key: "pick:2", label: "Pick 1.02 · Rd 1 · Rival Squad" },
+          { pick_key: "pick:3", label: "Pick 2.01 · Rd 2 · My Dynasty" },
+        ],
+      })
+      .mockRejectedValue(new Error("down"));
+    vi.mocked(api.postLiveDraftTradeEvaluator).mockResolvedValue({ ok: true, reason: "stale_picks", stale_pick_keys: ["pick:2"] });
+    renderEvaluator();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Evaluate a trade" }));
+    });
+    await screen.findAllByText("Pick 1.02 · Rd 1 · Rival Squad");
+    fireEvent.click(screen.getAllByText("Pick 1.02 · Rd 1 · Rival Squad")[0]);
+    fireEvent.click(screen.getAllByText("Pick 2.01 · Rd 2 · My Dynasty")[1]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Evaluate Trade" }));
+    });
+    await vi.waitFor(() => expect(api.getLiveDraftTradeEvaluatorOptions).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.queryByText("Could not load the remaining picks.")).toBeNull();
+    expect(screen.getAllByText("Pick 2.01 · Rd 2 · My Dynasty").length).toBeGreaterThan(0);
+  });
+
   it("ignores a slow answer once the selection has changed", async () => {
     vi.mocked(api.getLiveDraftTradeEvaluatorOptions).mockReset();
     vi.mocked(api.getLiveDraftTradeEvaluatorOptions).mockResolvedValue({

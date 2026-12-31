@@ -6446,6 +6446,10 @@ def _load_active_live_draft(league_id: str, draft_id: str) -> tuple[dict[str, An
     return league, draft
 
 
+def _live_draft_picks_unread() -> HTTPException:
+    return HTTPException(status_code=503, detail="We couldn't check which picks are already made. Try again in a moment.")
+
+
 @app.get("/v1/leagues/{league_id}/live-draft/{draft_id}/trade-evaluator")
 def get_live_draft_trade_evaluator_options(
     draft_id: str,
@@ -6475,6 +6479,8 @@ def get_live_draft_trade_evaluator_options(
             "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL,
         }
     picks, pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    if pick_error:  # without the made picks every slot looks open: say so instead of offering picks that are gone
+        raise _live_draft_picks_unread()
     rosters = sleeper.get_rosters(league_id)
     roster_profiles = sleeper.get_league_roster_profiles(league_id)
     rounds = live_draft.draft_round_count(draft)
@@ -6491,7 +6497,7 @@ def get_live_draft_trade_evaluator_options(
     return {
         "ok": True,
         "reason": "",
-        "pick_data_stale": bool(pick_error),
+        "pick_data_stale": False,
         "pick_options": [
             {"pick_key": option.get("pick_key"), "label": option.get("label")}
             for option in pick_options
@@ -6583,7 +6589,9 @@ def post_live_draft_trade_evaluator(
             "ok": True, "reason": "premium_required", "stale_pick_keys": [], "verdict": None,
             "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL,
         }
-    picks, _pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    picks, pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    if pick_error and (body.send_pick_keys or body.receive_pick_keys):  # nobody can tell which of these picks are gone: never score them as open
+        raise _live_draft_picks_unread()
     rosters = sleeper.get_rosters(league_id)
     roster_profiles = sleeper.get_league_roster_profiles(league_id)
     rounds = live_draft.draft_round_count(draft)
