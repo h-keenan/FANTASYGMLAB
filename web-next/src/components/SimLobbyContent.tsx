@@ -610,6 +610,27 @@ export function SimLobbyDetail({ code }: { code: string }) {
   );
   // Someone who opened an invite came to join: in a friend league that is the first card, and the code to pass on waits until they are in.
   const visiting = friendLobby && !lobby.is_member && !drafting;
+  // Who is in comes right after the invite in a real league (the people you are waiting for), and after the seats in any other.
+  const whoIsIn = (
+    <>
+      <SimSectionTitle glyph="people">Who is in</SimSectionTitle>
+      <Surface padding="none">
+        {shown.map((m, index) => (
+          <ListRow
+            key={`${index}-${m.team_name}`}
+            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
+            title={m.team_name}
+            subtitle={friendLobby ? (m.is_you ? "You" : undefined) : m.is_you ? (m.is_host ? "You, commissioner" : "You") : m.is_host ? "Commissioner" : undefined}
+            trailing={m.is_host ? <Tag label={friendLobby ? FRIEND_COMMISSIONER : "Host"} tone="accent" /> : undefined}
+          />
+        ))}
+        {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}
+      </Surface>
+      {hidden > 0 || expanded ? (
+        <Button variant="ghost" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${lobby.members.length}`}</Button>
+      ) : null}
+    </>
+  );
   const errorNode = error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null; // a refused join says why right under its button
   const joinNode = (
     <Surface>
@@ -667,6 +688,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
           </div>
         </InfoCard>
       )}
+      {isRealLobby(lobby) ? whoIsIn : null}
       {isRealLobby(lobby) ? (
         <InfoCard glyph="clock" title={REAL_RULES_TITLE} summary={lobby.real.layout.text} testId="real-rules-card">
           <p className="text-sm" style={muted}>{REAL_NO_LIVE}</p>
@@ -687,22 +709,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
         )}
         {startInSeats ? startNode : null}
       </InfoCard>
-      <SimSectionTitle glyph="people">Who is in</SimSectionTitle>
-      <Surface padding="none">
-        {shown.map((m, index) => (
-          <ListRow
-            key={`${index}-${m.team_name}`}
-            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
-            title={m.team_name}
-            subtitle={friendLobby ? (m.is_you ? "You" : undefined) : m.is_you ? (m.is_host ? "You, commissioner" : "You") : m.is_host ? "Commissioner" : undefined}
-            trailing={m.is_host ? <Tag label={friendLobby ? FRIEND_COMMISSIONER : "Host"} tone="accent" /> : undefined}
-          />
-        ))}
-        {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}
-      </Surface>
-      {hidden > 0 || expanded ? (
-        <Button variant="ghost" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${lobby.members.length}`}</Button>
-      ) : null}
+      {isRealLobby(lobby) ? null : whoIsIn}
       {visiting ? null : errorNode}
       {upsell ? (
         <Surface>

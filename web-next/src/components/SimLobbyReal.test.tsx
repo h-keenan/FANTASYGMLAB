@@ -73,6 +73,14 @@ describe("real lobby page", () => {
     expect(screen.getByText(/every AI GM is labelled/)).toBeInTheDocument();
   });
 
+  it("lists who is in right after the invite, before the long rules", async () => {
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: realLobby({ ...raw, is_member: true, is_host: true, members: [{ team_name: "Host FC", is_you: true, is_host: true }] } as unknown as RealLobbyRaw) });
+    render(<SimLobbyDetail code="0K7QX2MPQRS" />);
+    const who = await screen.findByText("Who is in");
+    const rules = screen.getByTestId("real-rules-card");
+    expect(who.compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("asks for the birth month and year after the server says it needs them, then joins with them", async () => {
     apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: realLobby(raw) });
     apiMock.joinSimLobby.mockResolvedValueOnce({ ok: false, reason: "age_needed", message: "Tell us your birth month and year to go on." });
