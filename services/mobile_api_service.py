@@ -16855,7 +16855,7 @@ def _leagues_glance_core(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any
     }
     # Free accounts keep the upsell (old clients render it) and now also get their own saved league(s), up to the Free
     # cap, with the Pro engines left out. Without a user id there is nothing to look up.
-    base_free = {**base, "upsell": _locked_upsell(_LEAGUE_GLANCE_UPSELL, user)}
+    base_free = base if is_premium else {**base, "upsell": _locked_upsell(_LEAGUE_GLANCE_UPSELL, user)}
     if not user_id:
         return (base_free if not is_premium else base), []
 

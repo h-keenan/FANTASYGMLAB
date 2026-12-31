@@ -47,6 +47,8 @@ describe("pendingChoice", () => {
     // Network back: the next load saves it and unmarks it.
     offline.on = false;
     expect(await reconcileChoice(store, state.server)).toBe("light");
+    // The save is sent without holding up the screen, so let it finish.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(state.server).toBe("light");
     expect(state.pending).toBeNull();
     expect(await reconcileChoice(store, state.server)).toBe("light");

@@ -47,6 +47,8 @@ test("a choice made offline is kept, survives the server's older answer, and is 
   assert.equal(state.server, 'dark');
   offline.on = false;
   assert.equal(await reconcileChoice(store, state.server), 'light');
+  // The save is sent without holding up the screen, so let it finish.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(state.server, 'light');
   assert.equal(state.pending, null);
   assert.equal(await reconcileChoice(store, state.server), 'light');

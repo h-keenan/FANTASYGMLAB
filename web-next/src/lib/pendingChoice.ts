@@ -44,6 +44,7 @@ export async function saveChoice<T extends string>(store: ChoiceStore<T>, value:
 export async function reconcileChoice<T extends string>(store: ChoiceStore<T>, server: T | null | undefined): Promise<T | null> {
   const pending = (await store.readPending()) ?? null;
   const shown = choiceToShow(pending, server);
-  if (pending) await saveChoice(store, pending);
+  // Not waited for: on a slow connection the choice must show now, and the next start sends it again if this fails.
+  if (pending) void saveChoice(store, pending).catch(() => {});
   return shown;
 }
