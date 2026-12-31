@@ -10,6 +10,7 @@ import { CompactModule } from "@/components/ui/CompactModule";
 import { Presence } from "@/components/ui/Presence";
 import type { CompactPart } from "@/lib/compactModule";
 import { simNoticeStore } from "@/lib/simMoments";
+import type { SimCaps } from "@/lib/simSource";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerAccordionRow, usePlayerAccordion } from "@/components/ui/PlayerAccordionRow";
 import { SimMoveButton, SimMoveStrip, type SimMoveHandle } from "@/components/SimMoveStrip";
@@ -95,6 +96,8 @@ export function useSimWide(): boolean {
 export interface SimCtx {
   gameId: string;
   game: SimGame;
+  /** What this game can do (a shared league cannot advance, undo or skip); a solo game can do everything. */
+  caps: SimCaps;
   preview: SimGamePreview | null;
   call: <T extends SimGameEnvelope>(fn: () => Promise<T>) => Promise<T | null>;
   setGame: (game: SimGame) => void;

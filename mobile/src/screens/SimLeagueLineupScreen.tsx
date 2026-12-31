@@ -6,5 +6,10 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 
 export default function SimLeagueLineupScreen({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'SimLeagueLineup'>) {
   const { id } = route.params;
-  return <SimLeagueLineupView id={id} onPlayers={() => navigation.navigate('SimLeaguePlayers', { id })} />;
+  return (
+    <SimLeagueLineupView
+      id={id}
+      go={{ onHome: () => navigation.navigate('SimLeagueDetail', { id }), onTeam: () => undefined, onPlayers: () => navigation.navigate('SimLeaguePlayers', { id }), onTrades: () => navigation.navigate('SimLeagueTrades', { id }), onLeague: () => navigation.navigate('SimLeagueFeed', { id }) }}
+    />
+  );
 }

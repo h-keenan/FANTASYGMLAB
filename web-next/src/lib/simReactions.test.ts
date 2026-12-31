@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MUTED_BLOCK, reactionsBlock } from "./simReactionsFixtures";
-import { choicesFor, currentBlock, myMatchup, reactionOutcome, reactionTags, showsControl } from "./simReactions";
+import { choicesFor, currentBlock, myMatchup, reactionDraws, reactionOutcome, reactionTags, showsControl } from "./simReactions";
 
 describe("reactions words and rules", () => {
   it("finds your game by week and part of the week", () => {
@@ -49,5 +49,22 @@ describe("reactions words and rules", () => {
     expect(currentBlock(page, { base: page, block: sentBlock })).toBe(sentBlock);
     expect(currentBlock(reactionsBlock(), { base: page, block: sentBlock })).not.toBe(sentBlock);
     expect(currentBlock(undefined, null)).toBeUndefined();
+  });
+});
+
+describe("whether a reaction row draws anything", () => {
+  it("draws for a game with a control or a tag, and for a muted person facing a person", () => {
+    expect(reactionDraws(reactionsBlock(), 9, "before", true)).toBe(true);
+    expect(reactionDraws(reactionsBlock(), 8, "after", true)).toBe(true);
+    expect(reactionDraws(MUTED_BLOCK, 9, "before", true)).toBe(true);
+  });
+
+  it("draws nothing for an AI opponent, a quiet game, no block or an unknown week", () => {
+    expect(reactionDraws(MUTED_BLOCK, 9, "before", false)).toBe(false);
+    expect(reactionDraws(MUTED_BLOCK, 8, "after", true)).toBe(false);
+    expect(reactionDraws(reactionsBlock({}, [{ can_react: false }]), 9, "before", true)).toBe(false);
+    expect(reactionDraws(reactionsBlock(), 3, "before", true)).toBe(false);
+    expect(reactionDraws(undefined, 9, "before", true)).toBe(false);
+    expect(reactionDraws(reactionsBlock(), null, "before", true)).toBe(false);
   });
 });

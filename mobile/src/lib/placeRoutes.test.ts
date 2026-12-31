@@ -30,6 +30,7 @@ test('a route is in one place, or in none', () => {
     ['SimGauntlet', undefined, { kind: 'simHome', page: 'gauntlet' }],
     ['SimLeagueDetail', { id: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'home' }],
     ['SimLeagueLineup', { id: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'lineup' }],
+    ['SimLeagueFeed', { id: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'league' }],
     ['SimLeagueChat', { id: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'chat' }],
     ['SimLeagueDetail', undefined, null],
     ['More', undefined, null],
@@ -40,7 +41,7 @@ test('a route is in one place, or in none', () => {
 });
 
 test('every route name that names a Sim page is in the app\'s route table', () => {
-  for (const name of ['GmGame', 'SimLeagues', 'SimLeagueDetail', 'SimLeagueLineup', 'SimLeaguePlayers', 'SimLeagueTrades', 'SimLeagueChat', 'SimLeagueCommissioner', 'Friends', 'Home', 'News']) assert.ok(ALL_ROUTES.includes(name), name);
+  for (const name of ['GmGame', 'SimLeagues', 'SimLeagueDetail', 'SimLeagueLineup', 'SimLeaguePlayers', 'SimLeagueFeed', 'SimLeagueTrades', 'SimLeagueChat', 'SimLeagueCommissioner', 'Friends', 'Home', 'News']) assert.ok(ALL_ROUTES.includes(name), name);
 });
 
 test('only a place\'s own root pages carry the whole header button', () => {

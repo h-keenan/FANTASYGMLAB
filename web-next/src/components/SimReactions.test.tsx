@@ -7,6 +7,7 @@ import { MUTED_BLOCK, reactionsBlock } from "@/lib/simReactionsFixtures";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 const apiMock = vi.hoisted(() => ({
+  getSimGame: () => Promise.resolve({ ok: true, reason: "not_available" }),
   getLeagueHome: vi.fn(),
   getLeagueRank: vi.fn(),
   sendLeagueReaction: vi.fn(),
@@ -38,7 +39,7 @@ describe("quick reactions on the league day", () => {
     apiMock.getLeagueHome.mockResolvedValue(withPerson(reactionsBlock()));
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
-    const after = within(screen.getByTestId("reactions-after"));
+    const after = within(await screen.findByTestId("reactions-after"));
     expect(after.getByText("Pike Street Owls: Nice win")).toBeInTheDocument();
     expect(after.getByText("You: Good game")).toBeInTheDocument();
     expect(after.getByRole("button", { name: "Change reaction" })).toBeInTheDocument(); // one was sent already
@@ -51,7 +52,7 @@ describe("quick reactions on the league day", () => {
     apiMock.sendLeagueReaction.mockReturnValue(new Promise((r) => { release = r; }));
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
-    fireEvent.click(within(screen.getByTestId("reactions-before")).getByRole("button", { name: "React" }));
+    fireEvent.click(within(await screen.findByTestId("reactions-before")).getByRole("button", { name: "React" }));
     const sheet = within(await screen.findByRole("dialog"));
     expect(sheet.getAllByRole("button", { name: /Good luck|Let's go/ })).toHaveLength(2);
     expect(sheet.queryByRole("button", { name: "Nice win" })).toBeNull(); // not for before the game
@@ -71,7 +72,7 @@ describe("quick reactions on the league day", () => {
     apiMock.sendLeagueReaction.mockRejectedValue(new Error("boom"));
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
-    fireEvent.click(within(screen.getByTestId("reactions-before")).getByRole("button", { name: "React" }));
+    fireEvent.click(within(await screen.findByTestId("reactions-before")).getByRole("button", { name: "React" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Let's go" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/Try again/);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -82,7 +83,7 @@ describe("quick reactions on the league day", () => {
     apiMock.sendLeagueReaction.mockResolvedValue({ ok: true, reason: "", reactions: reactionsBlock({}, [{}, { mine: null }]) });
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
-    fireEvent.click(within(screen.getByTestId("reactions-after")).getByRole("button", { name: "Change reaction" }));
+    fireEvent.click(within(await screen.findByTestId("reactions-after")).getByRole("button", { name: "Change reaction" }));
     fireEvent.click(await screen.findByRole("button", { name: "Take it back" }));
     await waitFor(() => expect(apiMock.sendLeagueReaction).toHaveBeenCalledWith(ID, 8, null));
     await waitFor(() => expect(within(screen.getByTestId("reactions-after")).queryByText("You: Good game")).toBeNull());
@@ -93,7 +94,7 @@ describe("quick reactions on the league day", () => {
     apiMock.setLeagueReactionsMuted.mockResolvedValue({ ok: true, reason: "", muted: false });
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
-    expect(screen.getByText("Reactions are hidden for you.")).toBeInTheDocument();
+    expect(await screen.findByText("Reactions are hidden for you.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "React" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show reactions" }));
     await waitFor(() => expect(apiMock.setLeagueReactionsMuted).toHaveBeenCalledWith(false));

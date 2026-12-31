@@ -36,12 +36,15 @@ const ROLE_COLOR: Record<SimRaceSeries["role"], string> = {
 export function SimRaceChart({ model, height = 150, label }: { model: SimRaceModel; height?: number; label?: string }) {
   const W = 340;
   const padX = 18;
-  const padY = 14;
+  const padY = 22; // room for the "Peak #1" label above the top line
   const H = height;
   const n = model.weeks.length;
   const x = (week: number) => padX + (n <= 1 ? 0 : (model.weeks.indexOf(week) / (n - 1)) * (W - 2 * padX));
   const y = (rank: number) => padY + ((rank - 1) / Math.max(1, model.teams - 1)) * (H - 2 * padY);
   const cutY = model.cutAfter ? (y(model.cutAfter) + y(model.cutAfter + 1)) / 2 : null;
+  // The peak's label sits above its dot, or under it where the playoff cut's own label would be in the way.
+  const peakY = model.peak ? y(model.peak.rank) : 0;
+  const peakLabelY = model.peak && cutY != null && x(model.peak.week) < W / 2 && Math.abs(peakY - 9 - (cutY - 4)) < 12 ? peakY + 17 : peakY - 9;
   const order = [...model.series].sort((a, b) => (a.role === "you" ? 1 : 0) - (b.role === "you" ? 1 : 0));
   const you = model.series.find((s) => s.role === "you");
   const last = you?.points[you.points.length - 1];
@@ -67,7 +70,7 @@ export function SimRaceChart({ model, height = 150, label }: { model: SimRaceMod
       {model.peak && you ? (
         <g>
           <circle cx={x(model.peak.week)} cy={y(model.peak.rank)} r={5} fill="var(--color-premium)" />
-          <text x={Math.min(W - 40, Math.max(40, x(model.peak.week)))} y={y(model.peak.rank) - 9} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="var(--color-premium)">{`Peak #${model.peak.rank}`}</text>
+          <text x={Math.min(W - 40, Math.max(40, x(model.peak.week)))} y={peakLabelY} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="var(--color-premium)">{`Peak #${model.peak.rank}`}</text>
         </g>
       ) : null}
       {last && you ? <circle cx={x(last.week)} cy={y(last.rank)} r={6} fill="var(--color-bg)" stroke={ROLE_COLOR.you} strokeWidth={3} /> : null}

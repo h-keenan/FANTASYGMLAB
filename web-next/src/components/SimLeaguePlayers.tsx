@@ -17,6 +17,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
+import { SimLeagueScreens } from "@/components/SimLeagueGame";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
 import { useLatestGate } from "@/lib/useLatestGate";
@@ -42,7 +43,7 @@ import {
 const CLOSED = "Moves are closed until game time passes.";
 
 /** Find free agents (search, position, more as you scroll down) and claim one with an optional drop. Mobile twin: SimLeagueViews.tsx. */
-export function SimLeaguePlayers({ id }: { id: string }) {
+function SimLeaguePlayersClassic({ id }: { id: string }) {
   const now = useNow();
   const toast = useLeagueToast();
   const cmd = useLeagueCommand(id);
@@ -204,4 +205,9 @@ export function SimLeaguePlayers({ id }: { id: string }) {
       {toast.node}
     </main>
   );
+}
+
+/** The solo game's players screen for a shared league; today's page stays for a league the solo screens cannot show (real NFL players, not started). */
+export function SimLeaguePlayers({ id }: { id: string }) {
+  return <SimLeagueScreens id={id} screen="players" fallback={<SimLeaguePlayersClassic id={id} />} shell />;
 }

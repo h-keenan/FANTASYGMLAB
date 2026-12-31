@@ -8,6 +8,8 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 const apiMock = vi.hoisted(() => ({
+  // These tests are about today's league pages: the solo screens answer "not available", so the page draws as it always did.
+  getSimGame: () => Promise.resolve({ ok: true, reason: "not_available" }),
   listMyLeagues: vi.fn(),
   listOpenLeagues: vi.fn(),
   getLeagueHome: vi.fn(),
@@ -136,7 +138,7 @@ describe("one league", () => {
     apiMock.getLeagueHome.mockResolvedValue(day());
     render(<SimLeagueDetail id={ID} />);
     expect(await screen.findByText("Day 9 of 17")).toBeInTheDocument();
-    expect(screen.getByText(/Last night: won 118 to 104/)).toBeInTheDocument();
+    expect(await screen.findByText(/Last night: won 118 to 104/)).toBeInTheDocument();
     expect(screen.getByTestId("tonight-card")).toHaveTextContent("Redwood Badgers");
     expect(screen.getByTestId("tonight-card")).toHaveTextContent(/Game time/);
     expect(screen.getByRole("link", { name: "Review lineup" })).toHaveAttribute("href", `/sim-leagues/${ID}/lineup`);

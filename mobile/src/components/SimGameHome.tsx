@@ -168,6 +168,8 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
   const feed = simFeedPreview(simFeedItems({ league, names, youId: teamId, injuries: home.injuries, week: home.week ?? null }));
   const arc = simArcModel(home, ctx.game.settings.playoff_teams);
   const milestone = simMilestoneModel(home.achievements);
+  // A shared league has no AI trade inbox, no achievements and its own standings: those cards are left out.
+  const inLeague = ctx.caps.kind === 'league';
   return (
     <SimClaimBusyContext.Provider value={claimBusyId}>
     <View style={common.stack} testID="sim-home">
@@ -181,7 +183,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
           }}
         />
       ) : null}
-      <SimRealismBanner ctx={ctx} />
+      {inLeague ? null : <SimRealismBanner ctx={ctx} />}
       <SimHomeHero model={hero} onOpen={() => onTab('team')} />
       {thisWeek ? <SimThisWeekCard model={thisWeek} youName={youName} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab('team')} onMatchup={() => setMatchupOpen(true)} /> : null}
       <HoldWhileClosing>
@@ -204,14 +206,14 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
       <BridgeCard game={{ phase: ctx.game.phase, week: home.week ?? ctx.game.week }} />
       <SimChecklistCard home={home} onTab={onTab} onAuto={home.matchup && !home.matchup.bye ? auto.run : undefined} autoBusy={auto.busy} optimal={auto.optimal} />
       <SimReservesStrip home={home} onTab={onTab} />
-      <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />
+      {inLeague ? null : <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />}
       <SimWaiverCard ctx={ctx} suggestions={home.waiver_suggestions ?? []} onClaim={claim} onTab={onTab} />
       <SimByeCard ctx={ctx} alerts={home.bye_alerts ?? []} onTab={onTab} onClaim={claim} />
       <SimInjuriesCard ctx={ctx} injuries={home.injuries ?? []} />
-      <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />
+      {inLeague ? null : <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />}
       {/* One scroll: the old "This week | League" tabs are gone; the league cards sit in a collapsed section. */}
       <CompactModule id="home.league" title="League" testID="home-league-section" parts={simLeagueParts(home.standings, home.league?.recent.length ?? 0, home.hot_cold ? { hot: home.hot_cold.hot.length, cold: home.hot_cold.cold.length } : undefined)}>
-        <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />
+        {inLeague ? null : <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />}
         <SimHotColdCard ctx={ctx} hotCold={home.hot_cold} onClaim={claim} />
         <SimLeagueMovesCard ctx={ctx} league={home.league} names={names} onTab={onTab} />
       </CompactModule>

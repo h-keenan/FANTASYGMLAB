@@ -23,6 +23,8 @@ import { useNotice } from './NoticeToast';
 import { FriendPausedBanner } from './SimFriendLeagueParts';
 import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } from './SimLeagueViews';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
+import { SimLeagueScreens } from './SimLeagueGame';
+import type { SimTab } from '../lib/simGameFlow';
 import { api } from '../lib/api';
 import { friendLineupTitle } from '../lib/simFriendLeague';
 import { OVER_COMMITTED_NOTE, bidFrom, bidMax, claimSubtitle, claimsStanding, overCommitted, wireLine } from '../lib/simFriendWaivers';
@@ -73,7 +75,7 @@ function NotOpen() {
 }
 
 /** Set your lineup by hand, see your waiver claims and cancel one, and cut a player. Web twin: SimLeagueLineup.tsx. */
-export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: () => void }) {
+function SimLeagueLineupClassic({ id, onPlayers }: { id: string; onPlayers: () => void }) {
   const styles = useLeagueStyles();
   const now = useNow();
   const notify = useNotice();
@@ -259,7 +261,7 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
 }
 
 /** Find free agents (search, position, more below) and claim one with an optional drop. Web twin: SimLeaguePlayers.tsx. */
-export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: () => void }) {
+function SimLeaguePlayersClassic({ id, onLineup }: { id: string; onLineup: () => void }) {
   const styles = useLeagueStyles();
   const now = useNow();
   const notify = useNotice();
@@ -418,4 +420,32 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
       </Sheet>
     </LeagueScroll>
   );
+}
+
+/** The tabs of a league's solo screens: where each one goes (Home for any a league does not have). */
+export interface LeagueTabGo {
+  onHome: () => void;
+  onTeam: () => void;
+  onPlayers: () => void;
+  onTrades: () => void;
+  onLeague: () => void;
+}
+
+export function leagueTabHandler(go: LeagueTabGo): (tab: SimTab) => void {
+  return (tab) => (tab === 'team' ? go.onTeam() : tab === 'players' ? go.onPlayers() : tab === 'trades' ? go.onTrades() : tab === 'league' ? go.onLeague() : go.onHome());
+}
+
+/** The solo game's Team screen for a shared league; today's page stays for a league the solo screens cannot show (real NFL players, not started). */
+export function SimLeagueLineupView({ id, go }: { id: string; go: LeagueTabGo }) {
+  return <SimLeagueScreens id={id} screen="team" onTab={leagueTabHandler(go)} page fallback={<SimLeagueLineupClassic id={id} onPlayers={go.onPlayers} />} />;
+}
+
+/** The solo game's Players screen for a shared league; today's page stays where the solo screens cannot show the league. */
+export function SimLeaguePlayersView({ id, go }: { id: string; go: LeagueTabGo }) {
+  return <SimLeagueScreens id={id} screen="players" onTab={leagueTabHandler(go)} page fallback={<SimLeaguePlayersClassic id={id} onLineup={go.onTeam} />} />;
+}
+
+/** The league page of a shared league (standings, scores, feed, teams, players): the solo league tab on the league's own reads. */
+export function SimLeagueFeedView({ id, go }: { id: string; go: LeagueTabGo }) {
+  return <SimLeagueScreens id={id} screen="league" onTab={leagueTabHandler(go)} page fallback={<EmptyState title="No league page here" subtitle="This league keeps its standings on the league home." actionLabel="Back to the league" onPressAction={go.onHome} />} />;
 }
