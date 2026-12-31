@@ -12,7 +12,7 @@ cd /opt/fantasygmlab
 cat docs/supabase_sim_leagues.sql docs/supabase_sim_daily.sql docs/supabase_sim_lobby.sql \
     docs/supabase_sim_friend_leagues.sql docs/supabase_sim_commissioner.sql docs/supabase_sim_trades.sql \
     docs/supabase_sim_reactions.sql docs/supabase_sim_twists.sql docs/supabase_sim_gauntlet.sql \
-    docs/supabase_sim_card_styles.sql docs/supabase_sim_chat.sql docs/supabase_usernames.sql
+    docs/supabase_sim_card_styles.sql docs/supabase_sim_chat.sql docs/supabase_usernames.sql docs/supabase_friends.sql
 ```
 
 If one stops with an error, stop there and send the error text. The features stay hidden until their tables exist.
@@ -39,6 +39,8 @@ Add the lines of a stage to `.env`, then run `docker compose up -d mobile-api`. 
 | 3. League chat | `SIM_CHAT_ENABLED=1` | Send, report and block a message. Someone must look at reports every day (below) |
 | 4. Ranked leagues | `SIM_LEAGUES_ENABLED=1`, `SIM_CARD_STYLES_ENABLED=1` | This week's league is open to join. Leagues start on Mondays |
 | 5. The Gauntlet | `SIM_GAUNTLET_ENABLED=1` | Turn on when we want the first one |
+
+Not yet: `FRIENDS_ENABLED` (the friends list). Its server part is in, its pages are not. It also needs `USERNAMES_ENABLED`.
 
 Rank season 1 starts on `ANCHOR` in `modules/sim/league_ranks.py` (2027-01-04). If ranked leagues start on a later Monday, change that date
 before stage 4. It cannot move once people have results.
