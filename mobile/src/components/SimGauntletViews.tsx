@@ -486,6 +486,7 @@ export function SimGauntletView(handlers: PageHandlers) {
   return (
     <LeagueScroll onRefresh={res.reload}>
       <AppText style={styles.pageTitle} accessibilityRole="header">{GAUNTLET_TITLE}</AppText>
+      {res.data.prize ? <AppText style={styles.body} testID="gauntlet-prize">{res.data.prize}</AppText> : null}
       {res.refreshFailed ? <RefreshFailedStrip text={GAUNTLET_LOAD_ERROR} onRetry={res.reload} /> : null}
       {g.stage === 'none' ? (
         <>

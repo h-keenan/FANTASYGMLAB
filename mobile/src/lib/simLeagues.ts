@@ -246,7 +246,7 @@ export function isLeaguesOff(error: unknown): boolean {
 
 /** True when an answer says the feature or its tables are not there: the page shows nothing to do and no error. */
 export function leaguesUnavailable(res: { ok?: boolean; reason?: string } | null | undefined): boolean {
-  return !!res && res.ok === false && (res.reason === "sim_storage_unavailable" || res.reason === "gauntlet_unavailable");
+  return !!res && res.ok === false && (res.reason === "sim_storage_unavailable" || res.reason === "gauntlet_unavailable" || res.reason === "card_styles_unavailable");
 }
 
 /** The hub shows the entry point only for a clean options answer. A 404 (flag off), missing tables or any failure hide it. */

@@ -17,7 +17,7 @@ from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
 from modules.sim import friend_trades as trades
 from modules.sim import friend_trades_view as trades_view
-from modules.sim import gauntlet_rules, gauntlet_views
+from modules.sim import card_styles, gauntlet_rules, gauntlet_views
 from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
@@ -34,7 +34,7 @@ def _now() -> datetime:
 def add_league_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], backend_factory: Callable[[], Any] | None = None,
     now: Callable[[], datetime] = _now, friend_enabled: Callable[[], bool] | None = None, lobby_backend_factory: Callable[[], Any] | None = None,
-    gauntlet_enabled: Callable[[], bool] | None = None,
+    gauntlet_enabled: Callable[[], bool] | None = None, is_pro: Callable[[dict[str, Any]], bool] | None = None,
 ) -> None:
     friend_on = friend_enabled or friend_league.enabled
     gauntlet_on = gauntlet_enabled or gauntlet_rules.enabled
@@ -89,6 +89,27 @@ def add_league_routes(
     @guarded
     def my_rank(user: dict[str, Any] = Depends(require_user)):
         return core.reply(**results.my_rank(store(), uid_of(user), now()))
+
+    # Card styles (modules/sim/card_styles.py): 404 unless SIM_CARD_STYLES_ENABLED. A missing table answers a plain "not available" (the
+    # section hides); a failed read says so. Declared before ``/leagues/{league_id}`` so the path is never read as a league id.
+    def card_call(call: Callable[[LeagueStore, results.Board], dict[str, Any]]) -> dict[str, Any]:
+        if not card_styles.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            s = store()
+            return call(s, results.Board(s, now()))
+        except SimStoreError as exc:
+            if card_styles.missing(exc):
+                return card_styles.say("card_styles_unavailable", message=card_styles.UNAVAILABLE)
+            return card_styles.say("card_styles_failed", message=card_styles.FAILED)
+
+    @router.get("/leagues/card-styles")
+    def card_styles_get(user: dict[str, Any] = Depends(require_user)):
+        return card_call(lambda s, board: card_styles.owner_view(s, board, uid_of(user), card_styles.plan(is_pro, user), now()))
+
+    @router.post("/leagues/card-styles")
+    def card_styles_set(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return card_call(lambda s, board: card_styles.choose(s, board, uid_of(user), body.get("style_id"), card_styles.plan(is_pro, user), now()))
 
     @router.get("/leagues/leaderboard")
     @guarded

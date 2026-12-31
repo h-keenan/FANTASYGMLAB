@@ -19,6 +19,7 @@ from typing import Any, Mapping, Sequence
 
 from modules.sim import league_core as core
 from modules.sim import league_ranks as ranks
+from modules.sim import card_styles
 from modules.sim import league_twists
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState, apply_event
@@ -381,13 +382,28 @@ def leaderboard(store: LeagueStore, user_id: str, scope: str, page: int, page_si
     shown = [e for e in chunk if e["user_id"] in profiles]
     you = _entry_view(board, mine, names, profiles, user_id) if mine and mine["user_id"] in profiles else None
     live = board.live
+    cards = _cards(store, board, [e["user_id"] for e in shown] + ([mine["user_id"]] if you else []))  # {} with the flag off or the table missing
     out = {"scope": scope, "season": _season_info(live, closed=board.closed(live), counted=0) if live is not None and scope == "season" else None,
-           "page": page, "page_size": page_size, "pages": pages, "total": len(top), "ranked_people": len(entries),
-           "entries": [_entry_view(board, e, names, profiles, user_id) for e in shown], "you": you}
+            "page": page, "page_size": page_size, "pages": pages, "total": len(top), "ranked_people": len(entries),
+            "entries": [_entry_view(board, e, names, profiles, user_id) for e in shown], "you": you}
+    if cards:  # one batched read for the whole page, only with SIM_CARD_STYLES_ENABLED
+        for entry, uid in zip([*out["entries"], *([you] if you else [])], [e["user_id"] for e in shown] + ([mine["user_id"]] if you else [])):
+            entry["card"] = cards.get(uid)
     if usernames.enabled():  # one read for the whole page; without it (flag off, or the read fails) the answer is exactly as it was
         found = usernames.lookup(store, user_id, wanted)
         usernames.stamp(found, [*((e["user_id"], v) for e, v in zip(shown, out["entries"])), *(((mine["user_id"], you),) if you else ())])
     return out
+
+
+def _cards(store: LeagueStore, board: Board, user_ids: Sequence[str]) -> dict[str, dict[str, str]]:
+    """Card styles for a page of people at once; empty when the flag is off, the table is missing or the read failed (the page keeps working)."""
+
+    if not card_styles.enabled():
+        return {}
+    try:
+        return card_styles.cards_for(store, board, user_ids)
+    except SimStoreError:
+        return {}
 
 
 def _source_name(row: Mapping[str, Any]) -> str:
@@ -456,15 +472,26 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
         latest = _latest_row(board, user_id)
         already = (user_id, str(latest["team_name"])) in load_flags(store, viewer).reported if latest else False
         report = {"already_reported": already}
+    badges = _badges(board, user_id)
+    card = None
+    if card_styles.enabled():  # the Gauntlet title badge and the card style, both from stored results; a missing table only hides them
+        try:
+            champs = card_styles.gauntlet_champions(store, [user_id]).get(user_id, [])
+            badges = sorted([*badges, *card_styles.gauntlet_badges(champs)], key=lambda b: (b["date"], b["kind"]), reverse=True)
+            card = card_styles.cards_for(store, board, [user_id])[user_id]
+        except SimStoreError:
+            card = None
     out = {
         "public_id": public_id, "team_name": name, "name_hidden": hidden, "is_you": user_id == viewer,
         "member_since": min(str(r["joined_at"] or r["finished_at"]) for r in [*rows, *dailies])[:7], "leagues_finished": len(rows),
         "titles": board.titles(user_id), "daily_finished": len(dailies), "daily_titles": board.daily_titles(user_id),
         "best_finish": {"result": str(best["playoff_result"]), "label": _finish_label(str(best["playoff_result"]))} if best else None,
         "best_grade": grade, "rank": ranks.rank_of(fold["points"]),
-        "peak_rank": ranks.rank_of(fold["peak"]), "badges": _badges(board, user_id),
+        "peak_rank": ranks.rank_of(fold["peak"]), "badges": badges,
         "report": report,
     }
+    if card is not None:
+        out["card"] = card
     if usernames.enabled():
         usernames.stamp(usernames.lookup(store, viewer, [user_id]), [(user_id, out)])
     return out

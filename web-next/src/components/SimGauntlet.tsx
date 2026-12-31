@@ -488,6 +488,7 @@ export function SimGauntletPage() {
   return (
     <Shell>
       <h1 className="text-xl font-extrabold">{GAUNTLET_TITLE}</h1>
+      {res.data.prize ? <p className="text-sm" style={muted} data-testid="gauntlet-prize">{res.data.prize}</p> : null}
       {res.refreshFailed ? <RefreshFailedStrip text={GAUNTLET_LOAD_ERROR} onRetry={res.reload} /> : null}
       {g.stage === "none" ? (
         <DeskColumns main={<EmptyState title={GAUNTLET_NONE.title} subtitle={GAUNTLET_NONE.subtitle} centered />} side={<PastGauntlets />} />
