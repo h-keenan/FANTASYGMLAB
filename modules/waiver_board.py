@@ -571,6 +571,8 @@ def now_weight(
     weight = round(max(0.0, min(1.0, weight)), 3)
     if weight >= 0.7:
         if in_playoffs and race <= 0.02:
+            if one_season:
+                return weight, "eliminated", "Your team is out of the playoffs, so this week's points get no late-season boost."
             return weight, "eliminated", "Your team is out of the playoffs: your posture sets the weighting."
         if in_playoffs and race > 0.02:
             return weight, "playoffs", "It's the playoffs: this week's points come first."
@@ -579,7 +581,7 @@ def now_weight(
         return weight, "contender", "You're built to win now: this week's points come first."
     if weight <= 0.3:
         if one_season:  # no next year to build for: say where the team stands instead
-            return weight, "future", "Your team is behind in the race: your posture sets the weighting."
+            return weight, "future", "Your roster and record point away from a title run, so this week's points count for less here."
         return weight, "future", "You're building for the future: next year's value comes first."
     if one_season:
         return weight, "balanced", "You're in the middle of the race: this week's points and the rest of the season both count here."

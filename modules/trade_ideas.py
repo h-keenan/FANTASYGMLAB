@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 from modules.league_format_context import (
     future_picks_are_trade_capital,
     lead_with_franchise_construction,
+    one_season_for_settings,
     pick_is_actionable_capital,
 )
 from modules.record_signal import (
@@ -3300,6 +3301,8 @@ def _build_team_shape(
         if pos not in set(shape["needs"] or [])
     }
     shape["temporary_injury_need_positions"] = temporary_injury_need_positions
+    if one_season_for_settings(league_settings):  # a redraft league: no age, pick or youth terms in the fit scores and words
+        shape["one_season"] = True
     shape.update(_draft_profile(pick_assets or [], league_draft_capitals or []))
     if len(_TEAM_SHAPE_STORE) >= _MAX_TEAM_SHAPES:
         oldest = min(_TEAM_SHAPE_STORE, key=lambda key: _TEAM_SHAPE_USED_AT.get(key, 0.0))
@@ -3594,6 +3597,8 @@ def _player_trade_fit(
         age = float(asset.get("age") or 0)
     except Exception:
         age = 0
+    if my_shape.get("one_season"):  # age is not a reason to sell or keep a player in a one-season league
+        return score
     if age_profile.at_least(age, age_profile.SELL_HIGH_VETERAN_MIN_AGE):
         score += 6
     archetype = _compatible_trade_archetype(
@@ -3632,6 +3637,8 @@ def _target_trade_fit(
     except Exception:
         age = 0
     my_strategy = normalize_team_strategy(my_shape.get("strategy") or my_shape.get("mode"))
+    if my_shape.get("one_season"):  # no target-age taste in a one-season league
+        return score
     if my_strategy in {"rebuild", "tank"} and age_profile.at_most(age, age_profile.REBUILD_TARGET_MAX_AGE):
         score += 12 if my_strategy == "tank" else 8
     if my_strategy == "retool" and age_profile.at_most(age, age_profile.RETOOL_TARGET_MAX_AGE):
@@ -3893,8 +3900,9 @@ def _team_fit_assessment(
             score -= 10
             negatives.append(f"thin {pos} depth")
 
-    incoming_has_pick = any(asset.get("asset_type") == "pick" for asset in incoming_assets)
-    outgoing_has_pick = any(asset.get("asset_type") == "pick" for asset in outgoing_assets)
+    one_season = bool(shape.get("one_season"))  # no future capital or flexibility terms in a redraft league
+    incoming_has_pick = any(asset.get("asset_type") == "pick" for asset in incoming_assets) and not one_season
+    outgoing_has_pick = any(asset.get("asset_type") == "pick" for asset in outgoing_assets) and not one_season
     strategy = normalize_team_strategy(shape.get("strategy") or shape.get("mode"))
     mode = team_strategy_mode(strategy)
     if incoming_has_pick:
@@ -4023,7 +4031,8 @@ def trade_strategy_fit_context(
     receive_assets: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
     strategy = normalize_team_strategy(my_shape.get("strategy") or my_shape.get("mode"))
-    archetype = _compatible_trade_archetype(
+    one_season = bool(my_shape.get("one_season"))
+    archetype = "" if one_season else _compatible_trade_archetype(  # the archetypes (youth, picks, aging) are franchise-building labels
         strategy,
         str(my_shape.get("archetype_label") or my_shape.get("archetype") or ""),
     )
@@ -4060,7 +4069,22 @@ def trade_strategy_fit_context(
     score = 0
     reasons: List[str] = []
     risk_label = ""
-    if strategy in {"rebuild", "tank"}:
+    if one_season:
+        if strategy in {"contender", "fringe_contender"}:
+            if immediate_upgrade:
+                score += 10
+            reasons.append(
+                f"Because this team profiles as {team_strategy_label(strategy).lower()}, this path prioritizes immediate lineup help."
+            )
+        else:
+            if value_gap >= 0:
+                score += 4
+            if immediate_upgrade:
+                score += 4
+            reasons.append(
+                f"Because this team profiles as {team_strategy_label(strategy).lower()}, this path weighs this week's lineup against the rest of the season."
+            )
+    elif strategy in {"rebuild", "tank"}:
         if incoming_picks:
             score += 14 if strategy == "tank" else 11
         if younger_return:
@@ -4099,7 +4123,9 @@ def trade_strategy_fit_context(
             "Because this team profiles as retooling, this path balances present help with age and future value."
         )
 
-    if archetype in {"Juggernaut", "Young Competitive Team", "Asset Consolidator"}:
+    if one_season:
+        pass
+    elif archetype in {"Juggernaut", "Young Competitive Team", "Asset Consolidator"}:
         if consolidation:
             score += 12
         if receive_top >= _vs(7000):
