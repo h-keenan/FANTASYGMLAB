@@ -1,7 +1,8 @@
 "use client";
 
 import { topicVar } from "@/lib/destinationAccent";
-import type { Topic } from "@/lib/topicColors";
+import { TILE_GLYPH, type Topic } from "@/lib/topicColors";
+import { IconTileFrame } from "@/components/ui/ExpandHeader";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { EXPORT_DATA_LABEL } from "@/lib/pageCopy";
 import { planOf, type Plan } from "@/lib/plan";
@@ -244,17 +245,12 @@ const ROW_TOPIC: Record<RowGlyph, Topic> = {
 };
 
 function Glyph({ name, color }: { name: RowGlyph; color?: string }) {
-  color = color ?? topicVar(ROW_TOPIC[name]);
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center"
-      style={{ width: "1.75rem", height: "1.75rem", borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
-    >
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <IconTileFrame color={color ?? topicVar(ROW_TOPIC[name])}>
+      <svg width={TILE_GLYPH} height={TILE_GLYPH} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d={GLYPH_PATHS[name]} />
       </svg>
-    </span>
+    </IconTileFrame>
   );
 }
 

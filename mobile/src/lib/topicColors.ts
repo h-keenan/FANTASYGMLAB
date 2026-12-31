@@ -138,3 +138,20 @@ export const TOPIC_FOR_ICON: Readonly<Record<string, Topic>> = {
 export function topicForIcon(name: string | undefined): Topic | undefined {
   return name ? TOPIC_FOR_ICON[name] : undefined;
 }
+
+/**
+ * The one icon tile every platform draws (docs/ui-patterns.md, "Topic colours"): a rounded square of TILE_SIZE with the glyph at
+ * TILE_GLYPH inside, filled with TILE_TINT percent of the topic colour and edged with a thin TILE_BORDER percent line, so the colour
+ * is what you see first. All on the 4px grid, and no taller than the 32px rows already leave room for.
+ */
+export const TILE_SIZE = 32;
+export const TILE_GLYPH = 20;
+export const TILE_TINT = 24;
+export const TILE_BORDER = 40;
+/** The grey (muted) tone is not a topic: its tile keeps the softer tint so the grey glyph still reaches 3:1 on it. */
+export const TILE_TINT_NEUTRAL = 16;
+
+/** A percentage (0 to 100) as two hex digits of alpha, for the app's `#rrggbbaa` fills. */
+export function alphaHex(percent: number): string {
+  return Math.round((Math.min(100, Math.max(0, percent)) / 100) * 255).toString(16).padStart(2, "0");
+}

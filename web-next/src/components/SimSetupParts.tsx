@@ -6,6 +6,8 @@ import { MotionIn } from "@/components/Motion";
 import { SimMoreNote } from "@/components/SimMoreNote";
 import { SimGlyph } from "@/components/SimGlyph";
 import { topicVar } from "@/lib/destinationAccent";
+import { IconTileFrame } from "@/components/ui/ExpandHeader";
+import { TILE_GLYPH, TILE_SIZE } from "@/lib/topicColors";
 import { Toggle } from "@/components/Toggle";
 import { SIM_DIFFICULTY_COPY, type SimDifficulty, type SimGlyphName } from "@/lib/simGame";
 import { SIM_DIFFICULTY_CARDS, SIM_SETUP_CARDS, SIM_SETUP_STEPS, simSetupStepLabel, type SimSetupCardId } from "@/lib/simSetupView";
@@ -20,23 +22,11 @@ import { SIM_DIFFICULTY_CARDS, SIM_SETUP_CARDS, SIM_SETUP_STEPS, simSetupStepLab
 const HELP_STYLE = { color: "var(--color-text-secondary)" } as const;
 
 /** The tinted glyph chip that leads every card and row title (decorative: the text beside it always says the same). */
-export function GlyphChip({ glyph, size = 36 }: { glyph: SimGlyphName; size?: number }) {
+export function GlyphChip({ glyph, size = TILE_SIZE }: { glyph: SimGlyphName; size?: number }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center"
-      data-testid="glyph-chip"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: "var(--radius-control)",
-        color: topicVar("sim"),
-        background: `color-mix(in srgb, ${topicVar("sim")} 14%, transparent)`,
-        border: `1px solid color-mix(in srgb, ${topicVar("sim")} 30%, transparent)`,
-      }}
-    >
-      <SimGlyph name={glyph} size={Math.round(size / 2)} />
-    </span>
+    <IconTileFrame color={topicVar("sim")} size={size} testId="glyph-chip">
+      <SimGlyph name={glyph} size={size === TILE_SIZE ? TILE_GLYPH : Math.round((size * 0.625) / 4) * 4} />
+    </IconTileFrame>
   );
 }
 
