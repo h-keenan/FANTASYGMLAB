@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonCard } from "@/components/Skeleton";
-import { ChatBlockSheet, ChatBlockedSheet, ChatComposer, ChatGlyph, ChatMessageRow, ChatPendingRow, ChatReportSheet, ChatRulesSheet, ChatTermsSheet } from "@/components/SimChatParts";
+import { ChatActionSheet, ChatBlockSheet, ChatBlockedSheet, ChatComposer, ChatGlyph, ChatMessageRow, ChatPendingRow, ChatReportSheet, ChatRulesSheet, ChatTermsSheet } from "@/components/SimChatParts";
 import { useChatStore } from "@/components/SimChatHooks";
 import { useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { Icon } from "@/components/ui/Icon";
@@ -137,12 +137,15 @@ export function SimLeagueChat({ id }: { id: string }) {
 
   const league = home.data?.league as { name?: string; status?: string } | undefined;
   const commissioner = Boolean(home.data?.friend?.is_host);
+  // The server tells the commissioner (only them) which teams are muted, so the menu shows exactly one of Mute and Let them chat again.
+  const mutedKnown = state.mutedTeams !== null;
+  const mutedTeams = useMemo<ReadonlySet<string>>(() => new Set(state.mutedTeams ?? []), [state.mutedTeams]);
   const finished = league?.status === "complete";
 
   const [draft, setDraft] = useState("");
   const [reason, setReason] = useState("");
   const [calm, setCalm] = useState(false);
-  const [mutedTeams, setMutedTeams] = useState<ReadonlySet<string>>(new Set());
+  const [holding, setHolding] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [blocking, setBlocking] = useState<ChatMessage | null>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
@@ -286,12 +289,7 @@ export function SimLeagueChat({ id }: { id: string }) {
       try {
         const res = await api.muteLeagueChat(id, team, key === "mute");
         if (res.ok) {
-          setMutedTeams((set) => {
-            const next = new Set(set);
-            if (key === "mute") next.add(team);
-            else next.delete(team);
-            return next;
-          });
+          store.dispatch({ type: "teamMuted", teamId: team, muted: key === "mute" });
           toast.say(key === "mute" ? CHAT_MUTE_DONE : CHAT_UNMUTE_DONE, "success");
         } else toast.say(reasonText(res), "error");
       } catch (e) {
@@ -440,7 +438,7 @@ export function SimLeagueChat({ id }: { id: string }) {
               r.kind === "day" ? (
                 <div key={r.key} className="sim-chat-day" role="separator" aria-label={r.label}>{r.label}</div>
               ) : r.kind === "message" ? (
-                <ChatMessageRow key={r.key} row={r} commissioner={commissioner} mutedTeams={mutedTeams} onAction={(k, m) => void act(k, m)} />
+                <ChatMessageRow key={r.key} row={r} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onAction={(k, m) => void act(k, m)} onHold={setHolding} />
               ) : (
                 <ChatPendingRow key={r.key} pending={r.pending} onRetry={() => void store.retry(r.pending.key)} onRemove={() => store.discard(r.pending.key)} />
               ),
@@ -458,6 +456,7 @@ export function SimLeagueChat({ id }: { id: string }) {
         </section>
       )}
       <div className="sim-chat-sr" role="status" aria-live="polite" aria-atomic="true" aria-label={CHAT_LIVE_REGION} data-testid="chat-live">{announce}</div>
+      <ChatActionSheet message={holding} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onClose={() => setHolding(null)} onAction={(k, m) => void act(k, m)} />
       <ChatReportSheet open={reporting !== null} onClose={() => setReporting(null)} onReport={submitReport} />
       <ChatBlockSheet open={blocking !== null} onClose={() => setBlocking(null)} name={blocking?.from?.team_name ?? ""} onBlock={submitBlock} />
       <ChatBlockedSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} onChange={() => toast.say(CHAT_UNBLOCK_DONE, "success")} />

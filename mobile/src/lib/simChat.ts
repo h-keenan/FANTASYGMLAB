@@ -57,6 +57,8 @@ export interface ChatReadResponse extends ChatEnvelope {
   muted?: boolean;
   off?: boolean;
   max_chars?: number;
+  /** Only for the commissioner, on a full read: the team ids they muted. Absent for everyone else (and from an older server). */
+  muted_teams?: string[];
   terms?: ChatTermsBlock;
 }
 
@@ -310,6 +312,8 @@ export interface ChatState {
   muted: boolean;
   off: boolean;
   maxChars: number;
+  /** The team ids the commissioner muted, or null while the server has not said (not the commissioner, or an older server). */
+  mutedTeams: string[] | null;
   unread: number;
   unreadMore: boolean;
   /** Polls in a row that brought nothing new. */
@@ -322,7 +326,7 @@ export interface ChatState {
 }
 
 export function initialChat(): ChatState {
-  return { messages: [], pending: [], hasMore: false, nextBefore: null, latest: 0, canSend: false, muted: false, off: false, maxChars: CHAT_MAX_CHARS, unread: 0, unreadMore: false, quiet: 0, failures: 0, polls: 0, loaded: false };
+  return { messages: [], pending: [], hasMore: false, nextBefore: null, latest: 0, canSend: false, muted: false, off: false, maxChars: CHAT_MAX_CHARS, mutedTeams: null, unread: 0, unreadMore: false, quiet: 0, failures: 0, polls: 0, loaded: false };
 }
 
 export type ChatAction =
@@ -337,7 +341,9 @@ export type ChatAction =
   | { type: "removeId"; id: number }
   | { type: "removeTeam"; teamId: string | null | undefined }
   | { type: "setOff"; off: boolean }
-  | { type: "setMuted"; muted: boolean };
+  | { type: "setMuted"; muted: boolean }
+  /** The commissioner muted (or let chat again) one team: the menu follows at once. */
+  | { type: "teamMuted"; teamId: string; muted: boolean };
 
 function flags(state: ChatState, res: ChatReadResponse): Pick<ChatState, "canSend" | "muted" | "off" | "maxChars"> {
   return {
@@ -355,7 +361,7 @@ export function chatReduce(state: ChatState, action: ChatAction): ChatState {
       const r = action.res;
       const messages = dropIds(mergeMessages([], r.messages), r.gone);
       const latest = typeof r.latest === "number" ? r.latest : messages.reduce((n, m) => Math.max(n, m.id), 0);
-      return { ...state, ...flags(state, r), messages, hasMore: !!r.has_more, nextBefore: r.next_before ?? null, latest, unread: r.unread ?? 0, unreadMore: !!r.unread_more, quiet: 0, failures: 0, loaded: true };
+      return { ...state, ...flags(state, r), messages, hasMore: !!r.has_more, nextBefore: r.next_before ?? null, latest, unread: r.unread ?? 0, unreadMore: !!r.unread_more, mutedTeams: Array.isArray(r.muted_teams) ? r.muted_teams.map(String) : null, quiet: 0, failures: 0, loaded: true };
     }
     case "older": {
       const r = action.res;
@@ -401,6 +407,10 @@ export function chatReduce(state: ChatState, action: ChatAction): ChatState {
       return { ...state, off: action.off, messages: action.off ? [] : state.messages, pending: action.off ? [] : state.pending };
     case "setMuted":
       return { ...state, muted: action.muted, canSend: action.muted ? false : state.canSend };
+    case "teamMuted": {
+      const rest = (state.mutedTeams ?? []).filter((t) => t !== action.teamId);
+      return { ...state, mutedTeams: action.muted ? [...rest, action.teamId] : rest };
+    }
   }
 }
 
@@ -590,7 +600,9 @@ export type SendOutcome =
   /** The terms (or a changed version) have to be agreed first. */
   | { kind: "terms"; reason: string }
   /** The chat is off or the league is gone: nothing can be sent. */
-  | { kind: "closed"; reason: string; code: string };
+  | { kind: "closed"; reason: string; code: string }
+  /** The username step was closed without a name: nothing was sent, and the text goes back into the box. */
+  | { kind: "declined"; reason: string };
 
 /** The reasons that are about pace, not about the text: said calmly. */
 export function isRateReason(code: string | undefined | null): boolean {
@@ -618,6 +630,8 @@ export interface ChatMenuContext {
   commissioner: boolean;
   /** Teams this session knows are muted (the server does not list them). */
   muted?: ReadonlySet<string>;
+  /** True when the server told us which teams are muted (then the menu shows exactly one of Mute and Let them chat again). */
+  mutedKnown?: boolean;
 }
 
 /**
@@ -633,8 +647,9 @@ export function messageActions(m: ChatMessage, ctx: ChatMenuContext): ChatAction
     out.push("delete");
     const team = m.from?.team_id ?? "";
     if (team) {
-      const known = ctx.muted?.has(team);
-      if (known) out.push("unmute");
+      const isMuted = ctx.muted?.has(team);
+      if (isMuted) out.push("unmute");
+      else if (ctx.mutedKnown) out.push("mute");
       else out.push("mute", "unmute");
     }
   }
@@ -785,8 +800,8 @@ export function createChatController(deps: ChatDeps) {
       if (stop) set(stop);
       else if (!res.ok) set({ phase: "error", error: reasonText(res, CHAT_LOAD_ERROR) });
       else {
-        snap = { ...snap, chat: chatReduce(initialChat(), { type: "first", res }), phase: "ready", error: "", older: "idle" };
-        lastRead = 0;
+        snap = { ...snap, chat: chatReduce({ ...initialChat(), pending: snap.chat.pending }, { type: "first", res }), phase: "ready", error: "", older: "idle" };
+        lastRead = 0; // a reload keeps what is waiting to be sent ("Not sent" included): only the messages come again
         set({});
       }
     } catch (e) {
@@ -929,7 +944,7 @@ export function createChatController(deps: ChatDeps) {
     async send(text: string): Promise<SendOutcome | null> {
       const body = text.trim();
       if (!body) return null;
-      if (deps.usernameGate && !(await deps.usernameGate())) return null; // the ONE username gate call
+      if (deps.usernameGate && !(await deps.usernameGate())) return { kind: "declined", reason: "" }; // the ONE username gate call; the text is never dropped
       const key = `send:${++seq}`;
       const p = newPending(body, ids.idFor(key), deps.nowIso(), key);
       dispatch({ type: "addPending", pending: p });

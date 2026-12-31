@@ -392,6 +392,18 @@ describe("message menu", () => {
     assert.deepEqual(messageActions(msg(1), { commissioner: true, muted: new Set(["t1"]) }), ["report", "block", "delete", "unmute"]);
     assert.deepEqual(messageActions(msg(1, { from: { team_id: null, team_name: "A" } }), { commissioner: true }), ["report", "block", "delete"]);
   });
+  it("shows exactly one of Mute and Let them chat again once the server has said who is muted", () => {
+    assert.deepEqual(messageActions(msg(1), { commissioner: true, muted: new Set(), mutedKnown: true }), ["report", "block", "delete", "mute"]);
+    assert.deepEqual(messageActions(msg(1), { commissioner: true, muted: new Set(["t1"]), mutedKnown: true }), ["report", "block", "delete", "unmute"]);
+  });
+  it("keeps the muted teams from a full read and follows a mute or unmute at once", () => {
+    let s = chatReduce(initialChat(), { type: "first", res: { ok: true, messages: [], muted_teams: ["t3"] } });
+    assert.deepEqual(s.mutedTeams, ["t3"]);
+    s = chatReduce(s, { type: "teamMuted", teamId: "t4", muted: true });
+    s = chatReduce(s, { type: "teamMuted", teamId: "t3", muted: false });
+    assert.deepEqual(s.mutedTeams, ["t4"]);
+    assert.equal(chatReduce(initialChat(), { type: "first", res: { ok: true, messages: [] } }).mutedTeams, null);
+  });
   it("offers nothing on a deleted message", () => {
     assert.deepEqual(messageActions(msg(1, { deleted: true }), { commissioner: true }), []);
   });
@@ -686,7 +698,7 @@ describe("the controller", () => {
     const h = harness({ usernameGate: async () => false });
     h.c.start();
     await h.answer(h.page([]));
-    assert.equal(await h.c.send("hello"), null);
+    assert.deepEqual(await h.c.send("hello"), { kind: "declined", reason: "" });
     assert.equal(h.sends.length, 0);
     assert.equal(h.c.getSnapshot().chat.pending.length, 0);
   });
@@ -713,5 +725,43 @@ describe("the controller", () => {
     h.c.dispatch({ type: "setOff", off: true });
     h.c.wake();
     assert.equal(h.timers.length, 0);
+  });
+  it("never drops what was typed: a closed username step sends nothing and says so", async () => {
+    const h = harness({ usernameGate: async () => false });
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    const out = await h.c.send("  hello there ");
+    assert.deepEqual(out, { kind: "declined", reason: "" });
+    assert.equal(h.sends.length, 0);
+    assert.equal(h.c.getSnapshot().chat.pending.length, 0);
+  });
+  it("keeps a Not sent message through a reload and Try again reuses its command_id", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    const sent = h.c.send("one");
+    await h.settle();
+    h.sends[0]!.reject(new Error("offline"));
+    await sent;
+    assert.equal(h.c.getSnapshot().chat.pending[0]!.state, "failed");
+    const id = h.c.getSnapshot().chat.pending[0]!.command_id;
+    void h.c.reload();
+    await h.answer(h.page([msg(1), msg(2)]));
+    assert.equal(h.c.getSnapshot().chat.pending.length, 1);
+    assert.equal(h.c.getSnapshot().chat.pending[0]!.state, "failed");
+    void h.c.retry(h.c.getSnapshot().chat.pending[0]!.key);
+    await h.settle();
+    assert.equal(h.sends[1]!.id, id);
+  });
+  it("a changed-terms answer to a send gives the text back (a terms outcome) and reloads", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    const sent = h.c.send("typed");
+    await h.settle();
+    h.sends[0]!.resolve({ ok: false, reason: "terms_changed" });
+    const out = await sent;
+    assert.equal(out?.kind, "terms");
+    assert.equal(h.c.getSnapshot().chat.pending.length, 0);
   });
 });

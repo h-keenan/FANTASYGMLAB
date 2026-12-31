@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { SimBirthFields } from "@/components/SimBirthFields";
+import { useLongPress } from "@/components/SimChatHooks";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
@@ -94,16 +96,22 @@ export function ChatMessageRow({
   row,
   commissioner,
   mutedTeams,
+  mutedKnown,
   onAction,
+  onHold,
 }: {
   row: ChatRowMessage;
   commissioner: boolean;
   mutedTeams: ReadonlySet<string>;
+  mutedKnown: boolean;
   onAction: (key: ChatActionKey, message: ChatMessage) => void;
+  /** Hold the bubble on a touch screen: the page opens the actions sheet. */
+  onHold: (message: ChatMessage) => void;
 }) {
   const m = row.message;
   const who = authorLine(m);
-  const items: MenuItem[] = messageActions(m, { commissioner, muted: mutedTeams }).map((key) => {
+  const hold = useLongPress(() => onHold(m));
+  const items: MenuItem[] = messageActions(m, { commissioner, muted: mutedTeams, mutedKnown }).map((key) => {
     const path = key === "profile" ? profilePath(m) : null;
     return {
       key,
@@ -128,16 +136,93 @@ export function ChatMessageRow({
           </span>
         ) : null}
         <div className="sim-chat-line">
-          <p className="sim-chat-bubble">{m.text}</p>
-          {items.length > 0 ? (
-            <span className="sim-chat-menu">
-              <Menu label={`${CHAT_MESSAGE_MENU}${who.name && !row.mine ? ` for ${who.name}` : ""}`} trigger={<Icon name="more" size="md" />} items={items} align={row.mine ? "start" : "end"} testId="chat-message-menu" />
-            </span>
-          ) : null}
+          <div className="sim-chat-bubblebox">
+            <p className="sim-chat-bubble" data-testid="chat-bubble" {...(items.length > 0 ? hold : {})}>{m.text}</p>
+            {items.length > 0 ? (
+              <span className="sim-chat-menu">
+                <Menu label={`${CHAT_MESSAGE_MENU}${who.name && !row.mine ? ` for ${who.name}` : ""}`} trigger={<Icon name="more" size="md" />} items={items} align={row.mine ? "start" : "end"} testId="chat-message-menu" />
+              </span>
+            ) : null}
+          </div>
           {row.tail ? <span className="sim-chat-time">{row.time}</span> : null}
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The actions of a held message on a phone (the drawing's bottom sheet): crest, team name, @username, the actions, the block sentence, Cancel.
+ * On a computer the small menu on the message does the same.
+ */
+export function ChatActionSheet({
+  message,
+  commissioner,
+  mutedTeams,
+  mutedKnown,
+  onClose,
+  onAction,
+}: {
+  message: ChatMessage | null;
+  commissioner: boolean;
+  mutedTeams: ReadonlySet<string>;
+  mutedKnown: boolean;
+  onClose: () => void;
+  onAction: (key: ChatActionKey, message: ChatMessage) => void;
+}) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [held, setHeld] = useState<ChatMessage | null>(null);
+  useEffect(() => {
+    if (message) {
+      setHeld(message);
+      setConfirming(false);
+    }
+  }, [message]);
+  const m = message ?? held;
+  const who = m ? authorLine(m) : { name: "", handle: null };
+  const keys = m ? messageActions(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
+  const choose = (key: ChatActionKey) => {
+    if (!m) return;
+    if (key === "delete" && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    onClose();
+    if (key === "profile") {
+      const path = profilePath(m);
+      if (path) router.push(path);
+      return;
+    }
+    onAction(key, m);
+  };
+  return (
+    <Sheet open={message !== null} onClose={onClose} title={who.name || CHAT_MESSAGE_MENU} hideTitle size="sm" testId="chat-action-sheet"
+      footer={<Button fullWidth variant="secondary" onClick={onClose} data-testid="chat-action-cancel">{CHAT_BLOCK_KEEP}</Button>}>
+      {m ? (
+        <div className="flex flex-col gap-3">
+          <div className="sim-chat-sheet-who">
+            <SimTeamLogo name={who.name} size="card" />
+            <span className="min-w-0">
+              <b className="block">{who.name}</b>
+              {who.handle ? <span className="block text-sm" style={muted}>{who.handle}</span> : null}
+            </span>
+          </div>
+          <Surface padding="none">
+            <ul className="sim-chat-actions" role="list">
+              {keys.map((k) => (
+                <li key={k}>
+                  <button type="button" className="sim-chat-action" data-destructive={actionDestructive(k) ? "true" : undefined} onClick={() => choose(k)} data-testid={`chat-action-${k}`}>
+                    {k === "delete" && confirming ? "Delete this message" : actionLabel(k, m)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Surface>
+          {keys.includes("block") ? <p className="m-0 text-sm" style={muted}>{CHAT_BLOCK_NOTE}</p> : null}
+        </div>
+      ) : null}
+    </Sheet>
   );
 }
 

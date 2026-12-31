@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 
 import { api } from "@/lib/api";
 import { createChatController } from "@/lib/simChat";
@@ -29,16 +29,62 @@ export function useChatActive(): boolean {
 }
 
 /**
- * THE place the username gate is called. Another branch (feat/usernames) is building `requireUsername(action, label)`; when it is on main this
- * function becomes `return requireUsername("chat", "Save and chat")` (resolves true when the person has a username and may go on, false when
- * they backed out). Until then everybody passes. Nothing else in the chat calls a username check.
+ * THE place the username gate is called. feat/usernames adds `useRequireUsername()`; when that branch is merged this hook returns
+ * `useRequireUsername()("chat", "Save and chat")` (resolves true when the person has a username and may go on, false when they closed the popup).
+ * Until then everybody passes. Nothing else in the chat calls a username check.
  */
-export async function chatUsernameGate(): Promise<boolean> {
-  return true;
+function useChatUsernameGate(): () => Promise<boolean> {
+  return useCallback(async () => true, []);
+}
+
+export const LONG_PRESS_MS = 400;
+const LONG_PRESS_SLOP = 10;
+
+/**
+ * Hold a message on a touch screen (about 400 ms): opens its actions. Moving, scrolling (the browser cancels the pointer) or letting go
+ * cancels it. A mouse never holds; the long-press menu of the browser (text selection, copy) is suppressed on the held bubble only.
+ */
+export function useLongPress(onHold: () => void) {
+  const timer = useRef<number | null>(null);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const touch = useRef(false);
+  const cancel = useCallback(() => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    origin.current = null;
+  }, []);
+  useEffect(() => cancel, [cancel]);
+  return {
+    onPointerDown: (e: ReactPointerEvent) => {
+      touch.current = e.pointerType !== "mouse";
+      if (!touch.current) return;
+      cancel();
+      origin.current = { x: e.clientX, y: e.clientY };
+      timer.current = window.setTimeout(() => {
+        timer.current = null;
+        onHold();
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      const o = origin.current;
+      if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > LONG_PRESS_SLOP) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onPointerLeave: cancel,
+    onContextMenu: (e: ReactMouseEvent) => {
+      if (touch.current) e.preventDefault();
+    },
+  };
 }
 
 /** The whole chat of one league as a hook: lib/simChat.ts createChatController does the work, this only subscribes and tells it when the page is in front. */
 export function useChatStore(leagueId: string) {
+  const gate = useChatUsernameGate();
+  const gateRef = useRef(gate);
+  useEffect(() => {
+    gateRef.current = gate;
+  }, [gate]);
   const controller = useMemo(
     () =>
       createChatController({
@@ -50,7 +96,7 @@ export function useChatStore(leagueId: string) {
         nowIso: () => new Date().toISOString(),
         isOff: isLeaguesOff,
         errorText: simErrorText,
-        usernameGate: chatUsernameGate,
+        usernameGate: () => gateRef.current(),
       }),
     [leagueId],
   );

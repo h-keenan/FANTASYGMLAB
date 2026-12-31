@@ -551,3 +551,92 @@ describe("older messages", () => {
     expect(screen.queryByTestId("chat-older")).toBeNull();
   });
 });
+
+describe("hold a message (touch) and the commissioner's mute switch", () => {
+  const hold = async (el: HTMLElement, ms = 450) => {
+    fireEvent.pointerDown(el, { pointerType: "touch", clientX: 10, clientY: 10 });
+    await tick(ms);
+  };
+  it("holding a bubble for about 400 ms opens the actions sheet with the name, the actions and the block sentence", async () => {
+    await open(read([m(1, { from: { team_id: "t2", team_name: "Harbor Foxes", username: "foxden", public_id: "pub1" } })]));
+    await hold(screen.getByTestId("chat-bubble"));
+    const sheet = await find(() => screen.getByTestId("chat-action-sheet"));
+    expect(sheet).toHaveTextContent("Harbor Foxes");
+    expect(sheet).toHaveTextContent("@foxden");
+    expect(within(sheet).getByTestId("chat-action-report")).toHaveTextContent("Report message");
+    expect(within(sheet).getByTestId("chat-action-block")).toHaveTextContent("Block @foxden");
+    expect(within(sheet).getByTestId("chat-action-profile")).toBeInTheDocument();
+    expect(sheet).toHaveTextContent("You won't see each other's messages in any league.");
+    expect(within(sheet).getByTestId("chat-action-cancel")).toHaveTextContent("Cancel");
+  });
+  it("a shorter press, a move (scroll) or a mouse does not open it", async () => {
+    await open(read([m(1)]));
+    const bubble = screen.getByTestId("chat-bubble");
+    fireEvent.pointerDown(bubble, { pointerType: "touch", clientX: 10, clientY: 10 });
+    await tick(200);
+    fireEvent.pointerUp(bubble);
+    await tick(400);
+    fireEvent.pointerDown(bubble, { pointerType: "touch", clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(bubble, { pointerType: "touch", clientX: 10, clientY: 40 });
+    await tick(500);
+    fireEvent.pointerDown(bubble, { pointerType: "mouse", clientX: 10, clientY: 10 });
+    await tick(500);
+    expect(screen.queryByTestId("chat-action-sheet")).toBeNull();
+  });
+  it("Report from the sheet opens the reasons, and the touch menu button stays in the page for a screen reader", async () => {
+    await open(read([m(1)]));
+    expect(screen.getByRole("button", { name: /Message options/ })).toBeInTheDocument();
+    await hold(screen.getByTestId("chat-bubble"));
+    fireEvent.click(await find(() => screen.getByTestId("chat-action-report")));
+    await find(() => screen.getByTestId("chat-report-sheet"));
+  });
+  const optionsOf = async (index: number) => {
+    fireEvent.click(within(screen.getAllByTestId("chat-message")[index]!).getByRole("button", { name: /Message options/ }));
+    return (await find(() => screen.getAllByRole("menuitem"))).map((i) => i.textContent);
+  };
+  it("the commissioner sees Mute, not Let them chat again, for a team that is not muted (the server lists the muted ones)", async () => {
+    await open(read([m(1), m(2, { from: { team_id: "t3", team_name: "Owls" } })], { muted_teams: ["t3"] }), true);
+    const items = await optionsOf(0);
+    expect(items).toContain("Mute in chat");
+    expect(items).not.toContain("Let them chat again");
+  });
+  it("the commissioner sees Let them chat again, not Mute, for a team the server lists as muted", async () => {
+    await open(read([m(1), m(2, { from: { team_id: "t3", team_name: "Owls" } })], { muted_teams: ["t3"] }), true);
+    const items = await optionsOf(1);
+    expect(items).toContain("Let them chat again");
+    expect(items).not.toContain("Mute in chat");
+  });
+});
+
+describe("what was typed is never lost", () => {
+  const type = (text: string) => fireEvent.change(screen.getByTestId("chat-input"), { target: { value: text } });
+  it("a changed-terms answer to a send puts the text back in the box", async () => {
+    await open(read([m(1)]));
+    apiMock.getChatTerms.mockResolvedValue({ ok: true, version: "2027-02", points: ["Be kind."], age: { status: "ok", min_age: 13, fields: [] } });
+    apiMock.sendLeagueChat.mockResolvedValueOnce({ ok: false, reason: "terms_changed" });
+    apiMock.getLeagueChat.mockResolvedValueOnce({ ok: false, reason: "terms_changed", terms: { version: "2027-02", points: ["Be kind."] } });
+    type("my plan for tonight");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await flush();
+    await flush();
+    apiMock.acceptChatTerms.mockResolvedValue({ ok: true });
+    apiMock.getLeagueChat.mockResolvedValueOnce(read([m(1)]));
+    fireEvent.click(await find(() => screen.getByTestId("chat-agree")));
+    await flush();
+    await flush();
+    expect((await find(() => screen.getByTestId("chat-input") as HTMLTextAreaElement)).value).toBe("my plan for tonight");
+  });
+  it("a Not sent message survives a reload of the chat", async () => {
+    await open(read([m(1)]));
+    apiMock.sendLeagueChat.mockRejectedValueOnce(new Error("offline"));
+    type("still here");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await flush();
+    await flush();
+    apiMock.getLeagueChat.mockResolvedValueOnce(read([m(1), m(2)]));
+    await tick(30000);
+    await flush();
+    expect(screen.getByTestId("chat-pending")).toHaveTextContent("still here");
+    expect(screen.getByTestId("chat-pending")).toHaveTextContent("Not sent");
+  });
+});
