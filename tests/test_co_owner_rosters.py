@@ -194,6 +194,7 @@ def test_matchup_route_is_the_same_for_a_co_owner_as_for_the_owner(monkeypatch):
         assert response.status_code == 200
         bodies.append(response.json())
     assert bodies[1]["reason"] != "not_a_member_of_league"
+    assert all(body.pop("as_of") for body in bodies)  # when each page was made: two reads can fall in different seconds
     assert bodies[1] == bodies[0]
     assert bodies[1]["my_team"] is not None
 
