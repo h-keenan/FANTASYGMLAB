@@ -288,6 +288,27 @@ def test_preview_rejects_bad_input_and_reports_private_leagues(api, monkeypatch)
     }
 
 
+def test_preview_with_a_refused_saved_login_offers_the_login_form_again(api, monkeypatch, espn_key):
+    from modules import espn_credentials
+    from services import mobile_api_service as svc
+
+    class ESPNAccessDenied(Exception):
+        pass
+
+    def factory(**_kwargs):
+        raise ESPNAccessDenied("espn_s2 and swid are required")
+
+    monkeypatch.setattr(espn_leagues, "league_factory_provider", lambda: factory)
+    monkeypatch.setattr(svc.espn_credentials, "load", lambda *a, **k: espn_credentials.normalize(S2, SWID))
+    body = api.client.post("/v1/espn/leagues/preview", json={"league_id": "1", "season": 2026}).json()
+    assert body == {
+        "ok": False,
+        "reason": "espn_login_rejected",
+        "message": espn_leagues.ERROR_MESSAGES["espn_login_rejected"],
+        "can_connect": True,
+    }
+
+
 def test_save_requires_a_team_and_stores_the_platform_in_the_league_id(api):
     no_team = api.client.post("/v1/leagues/save", json={"league_id": KEY}).json()
     assert no_team["reason"] == "espn_team_not_selected"

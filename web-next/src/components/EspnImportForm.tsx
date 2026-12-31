@@ -19,7 +19,7 @@ import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { EspnLoginPanel, EspnLoginStatus } from "@/components/EspnLoginPanel";
 import { ErrorState } from "@/components/ErrorState";
 import { YahooConnectStep } from "@/components/YahooConnectStep";
-import { yahooReasonMessage } from "@/lib/yahooConnect";
+import { yahooNeedsConnect, yahooReasonMessage } from "@/lib/yahooConnect";
 import { connectPlatformNotice } from "@/lib/connectFlow";
 import { Icon } from "@/components/ui/Icon";
 import { AUTH_OFFLINE_MESSAGE } from "@/lib/emailSignIn";
@@ -132,6 +132,8 @@ export function EspnImportForm({
   const [atCap, setAtCap] = useState(false);
   const [canConnect, setCanConnect] = useState(false);
   const [loginSaved, setLoginSaved] = useState(false);
+  // ESPN refused the saved login on the last lookup (expired, or the wrong account): say so and ask for fresh values, never "connected".
+  const [loginRefused, setLoginRefused] = useState(false);
   // The ID step comes first; the season step runs the lookup; the team step is the preview.
   const [formStep, setFormStep] = useState<"id" | "season">("id");
 
@@ -150,9 +152,10 @@ export function EspnImportForm({
     };
   }, [platform, session]);
 
-  /** Yahoo: the user already picked a league from their own list (no league-ID field). */
-  const pickYahooLeague = async (league: YahooLeagueOption) => {
-    if (status !== "idle") return;
+  /** Yahoo: the user already picked a league from their own list (no league-ID field). Answers the reason when Yahoo wants a new
+   * sign-in, so the step itself goes back to Connect and says it. */
+  const pickYahooLeague = async (league: YahooLeagueOption): Promise<string | null> => {
+    if (status !== "idle") return null;
     setStatus("loading");
     setMessage(null);
     setPreview(null);
@@ -162,9 +165,10 @@ export function EspnImportForm({
       const result = await api.previewYahooLeague(league.league_key);
       setStatus("idle");
       if (!result.league) {
-        setMessage(yahooReasonMessage(result.reason, result.message));
         trackImportFailed(importProviderOf(platform), result.reason || "unavailable");
-        return;
+        if (yahooNeedsConnect(result.reason)) return result.reason || null;
+        setMessage(yahooReasonMessage(result.reason, result.message));
+        return null;
       }
       setPreview(result);
       if (!result.ok) setMessage(result.message);
@@ -173,6 +177,7 @@ export function EspnImportForm({
       setMessage(importErrorText(error, "Something went wrong."));
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
+    return null;
   };
 
   const handleSubmit = async (event?: React.FormEvent) => {
@@ -188,6 +193,7 @@ export function EspnImportForm({
     setMessage(null);
     setIsPrivate(false);
     setCanConnect(false);
+    setLoginRefused(false);
     setPreview(null);
     setRosterId("");
     trackImportStarted(importProviderOf(platform));
@@ -206,9 +212,11 @@ export function EspnImportForm({
       setStatus("idle");
       if (!result.league) {
         const espnPrivate = platform === "espn" && result.reason === "private_league";
+        const refused = platform === "espn" && result.reason === "espn_login_rejected";
+        setLoginRefused(refused);
         setIsPrivate(espnPrivate);
-        setCanConnect(espnPrivate && Boolean(result.can_connect));
-        setMessage(espnPrivate && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
+        setCanConnect((espnPrivate || refused) && Boolean(result.can_connect));
+        setMessage((espnPrivate || refused) && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
         if (platform === "espn") trackUse("league_import", "failed", { props: { result: espnImportFailureResult(result.reason) } });
         trackImportFailed(importProviderOf(platform), result.reason || "unavailable");
         return;
@@ -399,10 +407,12 @@ export function EspnImportForm({
     return (
       <div className="flex flex-col gap-3">
         <EspnLoginPanel
+          refused={loginRefused}
           leagueId={leagueId.trim()}
           season={season}
           onConnected={() => {
             setLoginSaved(true);
+            setLoginRefused(false);
             setCanConnect(false);
             void handleSubmit();
           }}
@@ -422,7 +432,7 @@ export function EspnImportForm({
             {message}
           </p>
         ) : null}
-        <YahooConnectStep onPick={(league) => void pickYahooLeague(league)} disabled={status === "loading"} />
+        <YahooConnectStep onPick={pickYahooLeague} disabled={status === "loading"} />
       </div>
     );
   }
@@ -479,7 +489,16 @@ export function EspnImportForm({
           onSelect={(value) => setSeason(Number(value))}
         />
       </div>
-      {platform === "espn" ? <EspnLoginStatus saved={loginSaved} onRemoved={() => setLoginSaved(false)} /> : null}
+      {platform === "espn" ? (
+        <EspnLoginStatus
+          saved={loginSaved}
+          refused={loginRefused}
+          onRemoved={() => {
+            setLoginSaved(false);
+            setLoginRefused(false);
+          }}
+        />
+      ) : null}
       {message ? (
         <p role="alert" className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>
           {message}

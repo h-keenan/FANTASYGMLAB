@@ -33,7 +33,7 @@ type Phase = 'checking' | 'unavailable' | 'statusFailed' | 'connect' | 'loading'
  * callback, which redirects to fantasygmlab://yahoo?status=...), then picks a league from their own list. `onPick`
  * hands the chosen league to the shared preview -> team -> save flow.
  */
-export default function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooLeagueOption) => void; disabled?: boolean }) {
+export default function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooLeagueOption) => Promise<string | null>; disabled?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [phase, setPhase] = useState<Phase>('checking');
@@ -47,6 +47,7 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
   const loadLeagues = useCallback(async () => {
     setPhase('loading');
     setListFailed(false);
+    setMessage(null); // a new read replaces what the last one said
     try {
       const result = await api.listYahooLeagues();
       if (!result.ok) {
@@ -104,6 +105,15 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
     }
   };
 
+  /** Yahoo can refuse the sign-in after the list loaded: back to Connect with its message, since the list has no Connect button. */
+  const pick = async (league: YahooLeagueOption) => {
+    const reason = await onPick(league);
+    if (!reason) return;
+    setLeagues([]);
+    setMessage(yahooReasonMessage(reason));
+    setPhase('connect');
+  };
+
   const disconnect = async () => {
     setBusy(true);
     try {
@@ -157,7 +167,7 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
           key={league.league_key}
           style={styles.leagueRow}
           disabled={disabled}
-          onPress={() => onPick(league)}
+          onPress={() => void pick(league)}
           accessibilityRole="button"
           accessibilityLabel={league.name}
         >
