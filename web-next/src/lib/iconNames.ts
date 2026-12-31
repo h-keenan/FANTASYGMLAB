@@ -28,6 +28,9 @@ export const ICON_NAMES = [
   "share",
   "bell",
   "lock",
+  "people",
+  "clock",
+  "trophy",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -82,6 +85,9 @@ export const ICON_DEFAULT_LABEL: Record<IconName, string> = {
   lock: "Locked",
   share: "Share",
   bell: "Alerts",
+  people: "People",
+  clock: "Time",
+  trophy: "Trophy",
 };
 
 export type IconA11y = { hidden: true } | { hidden: false; label: string };

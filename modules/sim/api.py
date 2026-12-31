@@ -30,6 +30,8 @@ from modules.sim import backend as sim_backend
 from modules.sim import friend_league
 from modules.sim import friends
 from modules.sim import game_api
+from modules.sim import real_league_api, real_week
+from modules.sim import usernames
 from modules.sim import league_core
 from modules.sim import daily_core
 from modules.sim import daily_play
@@ -322,8 +324,13 @@ def build_router(deps: SimApiDeps) -> APIRouter:
         return {"ok": False, "reason": "friend_leagues_unavailable"}
 
     # The league routes also serve friend leagues (SIM_FRIEND_SHARED_ENABLED): a friend league is only ever shown to its members.
-    if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on() or gauntlet_rules.enabled() or friends.enabled():
-        add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend, friend_enabled=friend_on,
+    # Real NFL leagues (REAL_LEAGUES_ENABLED, modules/sim/real_league_api.py): every route answers 404 while the flag is off.
+    real_league_api.add_real_league_routes(router, require_user=deps.require_user, is_pro=deps.is_pro, free_season_used=lobby_free_season_used,
+                                           backend_factory=lobby_backend, league_backend_factory=league_backend, game_store=game_store_for,
+                                           **({"now": deps.league_now} if deps.league_now else {}))
+    real_on = real_week.real_enabled
+    if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on() or gauntlet_rules.enabled() or friends.enabled() or usernames.enabled() or real_on():
+        add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend, friend_enabled=lambda: friend_on() or real_on(),
                           lobby_backend_factory=lobby_backend, is_pro=deps.is_pro, **({"now": deps.league_now} if deps.league_now else {}))
 
     @router.get("/forecast")

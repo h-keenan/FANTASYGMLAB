@@ -1,5 +1,6 @@
--- Real NFL weeks for shared leagues (REAL_LEAGUES_ENABLED; modules/sim/real_clock.py, real_data.py, real_week.py).
--- NOT RUN ANYWHERE YET: this file has never been applied to any database. Apply it by hand after docs/supabase_sim_leagues.sql. It is additive and safe to re-run.
+-- Real NFL weeks for shared leagues (REAL_LEAGUES_ENABLED; modules/sim/real_clock.py, real_data.py, real_week.py) and the leagues people make and join
+-- with a link (the last section: modules/sim/real_league.py, age_check.py, user_blocks.py).
+-- NOT RUN ANYWHERE YET: this file has never been applied to any database. Apply it by hand after docs/supabase_sim_leagues.sql and docs/supabase_sim_chat.sql (the last section reads sim_age_checks and sim_chat_blocks, which the chat file creates). It is additive and safe to re-run.
 --
 -- Until it is applied, and while REAL_LEAGUES_ENABLED is off, nothing reads any of it: every other league plays exactly as before.
 -- Every table is read and written only by the league timer and the ingest job with the service role. RLS is on with no policy and all client
@@ -49,6 +50,34 @@ create table if not exists public.nfl_player_status (
     primary key (season, week, gsis_id)
 );
 
+-- The real player pool (modules/sim/real_pool.py), filled by scripts/ingest_real_leagues.py from the nflverse players and rosters files.
+-- Only the columns the pool reads are kept: no other provider's ids, no photos.
+create table if not exists public.nfl_players (
+    gsis_id text primary key,
+    name text not null default '',
+    position text not null default '',
+    birth_date text not null default '',       -- 'YYYY-MM-DD' or ''
+    rookie_season smallint,
+    draft_year smallint,
+    draft_pick smallint,                       -- overall pick, null when undrafted
+    years_exp smallint not null default 0,
+    latest_team text not null default '',
+    updated_at text
+);
+
+create table if not exists public.nfl_rosters (
+    season smallint not null,
+    gsis_id text not null,
+    name text not null default '',
+    position text not null default '',
+    team text not null default '',
+    status text not null default '',           -- nflverse roster status: 'ACT', 'RES', 'INA', ...
+    birth_date text not null default '',
+    updated_at text,
+    primary key (season, gsis_id)
+);
+create index if not exists nfl_rosters_season_idx on public.nfl_rosters (season, team);
+
 -- A league that plays on real NFL weeks: the season it follows, and where it is in the week ('open', 'waiting:<why>', 'complete').
 alter table public.sim_leagues add column if not exists real_season smallint;
 alter table public.sim_leagues add column if not exists real_phase text;
@@ -57,9 +86,55 @@ create index if not exists sim_leagues_real_idx on public.sim_leagues (real_seas
 alter table public.nfl_games enable row level security;
 alter table public.nfl_week_stats enable row level security;
 alter table public.nfl_player_status enable row level security;
+alter table public.nfl_players enable row level security;
+alter table public.nfl_rosters enable row level security;
 revoke all on public.nfl_games from anon, authenticated;
 revoke all on public.nfl_week_stats from anon, authenticated;
 revoke all on public.nfl_player_status from anon, authenticated;
+revoke all on public.nfl_players from anon, authenticated;
+revoke all on public.nfl_rosters from anon, authenticated;
 
 -- Account deletion, checked for every column and table above: nothing here names an account and nothing has a foreign key to one.
 -- A real league's seats, lineups and scores live in the existing event log and are handled by the existing delete path.
+
+-- ============================================================================================================================
+-- Making and joining a real league (modules/sim/real_league.py, real_league_api.py, age_check.py, user_blocks.py). Apply after
+-- docs/supabase_sim_lobby.sql and docs/supabase_sim_friend_leagues.sql. Additive and safe to re-run; nothing here is read while REAL_LEAGUES_ENABLED is off.
+-- ============================================================================================================================
+
+-- A real league starts as a lobby row like any friend league. real_season is the NFL season it plays (null on every other lobby).
+alter table public.sim_lobbies add column if not exists real_season smallint;
+create index if not exists sim_lobbies_real_season_idx on public.sim_lobbies (real_season) where real_season is not null;
+
+-- The code people share is link_code: 10 letters and digits, so a guess is not realistic. The lobby's own six character code (the existing column and its
+-- check stay exactly as they are) is then only a key: a real league's starts with a 0, which the old lobby routes never accept, so they can never open it.
+alter table public.sim_lobbies add column if not exists link_code text unique check (link_code is null or link_code ~ '^[A-Z0-9]{10}$');
+
+-- A seat is held once: seat_key is '<lobby id>:<seat number>' and is unique, so when two people take the last seat at the same moment the database lets exactly
+-- one insert through and the other finds the league full. Rows with no seat (every lobby that is not a real league) have a null key, and nulls never clash.
+alter table public.sim_lobby_members add column if not exists seat smallint check (seat is null or seat between 1 and 14);
+alter table public.sim_lobby_members add column if not exists seat_key text unique;
+
+-- People the commissioner took out before the start: they cannot come back with the code until the commissioner invites them back (the row is deleted).
+create table if not exists public.sim_lobby_removed (
+    lobby_id uuid not null references public.sim_lobbies(id) on delete cascade,
+    user_id uuid not null references auth.users(id) on delete cascade,
+    team_name text not null default '' check (char_length(team_name) <= 40),   -- so the commissioner can see who it was; never shown to anyone else
+    removed_at timestamptz not null default now(),
+    primary key (lobby_id, user_id)
+);
+
+-- The age answer and the block list are NOT created here: both live in docs/supabase_sim_chat.sql, which must be applied BEFORE this file's last section.
+
+alter table public.sim_lobby_removed enable row level security;
+revoke all on public.sim_lobby_removed from anon, authenticated;
+
+-- Account deletion, for every column and table added in this section (the same rule as the other sim_* tables):
+--   sim_lobby_members.seat, seat_key  part of the member row, which cascades with the account (docs/supabase_sim_lobby.sql)
+--   sim_lobbies.real_season, link_code  not personal; the row of a deleted commissioner cascades. A STARTED league has already copied its
+--                                     seats into sim_leagues (no foreign key to the lobby), so it goes on for the others and the timer
+--                                     hands the commissioner role to the longest-standing member (docs/supabase_sim_friend_leagues.sql)
+--   sim_lobby_removed.user_id         on delete cascade: the record about a deleted account goes with it
+--   sim_lobby_removed.lobby_id        on delete cascade: it goes with its lobby
+--   sim_age_checks, sim_chat_blocks   created and explained in docs/supabase_sim_chat.sql (apply that file first)
+--   sim_chat_blocks (shared)          cascades as docs/supabase_sim_chat.sql says: a block goes when either account goes

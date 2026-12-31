@@ -5,6 +5,11 @@
 export interface PendingJoin {
   code: string;
   teamName: string;
+  /**
+   * Set when the person pressed "Create free account and join" (or "I already have an account") on the Fantasy Sim invite screen: after
+   * the account they are joined to that lobby once. Never set by a plain sign-in, so a link opened while signed in joins nobody.
+   */
+  lobby?: boolean;
 }
 
 let pending: PendingJoin | null = null;

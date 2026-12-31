@@ -1723,7 +1723,7 @@ def add_lobby_routes(
                 ids += [str(m["league_id"]) for m in leagues().memberships(uid) if str(m["league_id"]) not in ids]
             except SimStoreError:
                 pass
-        rows = s.by_ids(ids)
+        rows = [r for r in s.by_ids(ids) if r.get("real_season") is None]  # a real NFL league is listed by its own routes (real_league_api.py), under its own code
         mem = s.members([str(r["id"]) for r in rows])
         loaded = None
         if friend_on() and league_backend_factory is not None:
@@ -1790,6 +1790,34 @@ def add_lobby_routes(
         clean = lobby.normalize_code(code)
         found = one(store(), clean, str(user.get("id") or "")) if clean else None
         return lobby.reply(lobby=found) if found else lobby.reply("lobby_not_found")
+
+    @router.get("/lobbies/preview/{code}")
+    @guarded
+    def preview_lobby(code: str):
+        """The signed-out invite card: league name, the commissioner's team name, seats and timing, nothing private (lobby.invite_view).
+        No sign-in, no writes, a few reads (the lobby, its seats, and the two lists of hidden names). The server rate limits it per address
+        (services/mobile_api_service.py, scope ``invite``) so codes cannot be guessed at speed; a wrong code and a closed lobby answer alike."""
+
+        clean = lobby.normalize_code(code)
+        s = store()
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return {"ok": False, "reason": "lobby_not_found", "invite": dict(lobby.INVITE_NOT_FOUND)}
+        members = s.members([str(row["id"])])[str(row["id"])]
+        hidden: set[tuple[str, str]] = set()
+        if league_backend_factory is not None:
+            try:
+                from modules.sim.daily_store import DailyStore
+
+                ls = leagues()
+                hidden |= {(str(m["user_id"]), str(m["team_name"])) for m in ls.hidden_members()}
+                hidden |= {(str(a["user_id"]), str(a["team_name"])) for a in DailyStore(ls.b).hidden_attempts()}
+            except SimStoreError:
+                pass  # storage for reports not set up: nothing is flagged
+        invite = lobby.invite_view(row, members, frozenset(hidden))
+        if invite["status"] == "not_found":
+            return {"ok": False, "reason": "lobby_not_found", "invite": invite}
+        return {"ok": True, "reason": "", "invite": invite}
 
     @router.post("/lobbies/{code}/join")
     @guarded

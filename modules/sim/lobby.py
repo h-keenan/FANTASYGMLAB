@@ -75,8 +75,8 @@ class InMemoryLobbyBackend:
         self.fail = fail
         self._lock = threading.RLock()
 
-    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id")}
-    _UNIQUE = {LOBBIES: ("code",)}
+    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id"), "sim_lobby_removed": ("lobby_id", "user_id"), "sim_age_checks": ("user_id",)}
+    _UNIQUE = {LOBBIES: ("code",), MEMBERS: ("seat_key",)}  # a seat is held once; rows with no seat (every lobby but a real league's) never clash
     _DEFAULTS = {LOBBIES: {"settings_rev": 0}}  # a column default, so a row written before the column existed still answers it
 
     def _hits(self, table, filters):
@@ -104,7 +104,7 @@ class InMemoryLobbyBackend:
                     r["id"] == row.get("lobby_id") and r.get("started_at") and r.get("engine") == "shared" for r in self.tables.get(LOBBIES, [])):
                 return False, "lobby_started"
             for keys in (self._KEYS.get(table, ()), self._UNIQUE.get(table, ())):
-                if keys and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
+                if keys and all(row.get(k) is not None for k in keys) and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
                     return False, CONFLICT
             rows.append(copy.deepcopy(dict(row)))
             return True, ""
@@ -136,13 +136,13 @@ def season_days(week_hours: int) -> int:
     return round(SEASON_WEEKS * week_hours / 24)
 
 
-def new_code() -> str:
-    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+def new_code(length: int = CODE_LENGTH) -> str:
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
 
 
-def normalize_code(raw: Any) -> str:
+def normalize_code(raw: Any, length: int = CODE_LENGTH) -> str:
     code = "".join(ch for ch in str(raw or "").upper() if ch.isalnum())
-    if len(code) != CODE_LENGTH or any(ch not in CODE_ALPHABET for ch in code):
+    if len(code) != length or any(ch not in CODE_ALPHABET for ch in code):
         return ""
     return code
 
@@ -274,6 +274,51 @@ def lobby_view(row: Mapping[str, Any], members: list[dict[str, Any]], user_id: s
         "members": [{"team_name": m["team_name"], "is_host": str(m["user_id"]) == host, "is_you": str(m["user_id"]) == user_id}
                     for m in members],
         "created_at": row.get("created_at"),
+    }
+
+
+WEEK_WORDS = {24: "every day", 48: "every 2 days", 72: "every 3 days"}
+INVITE_STARTS = "Starts when the commissioner starts it"
+INVITE_SEASON = "Full season with playoffs"
+INVITE_NOT_FOUND = {"status": "not_found"}
+
+
+def invite_view(row: Mapping[str, Any], members: list[dict[str, Any]], hidden: frozenset[tuple[str, str]] = frozenset()) -> dict[str, Any]:
+    """What a signed-out person sees when they open an invite link: the league, who saved the seat and how full it is. Nothing else.
+
+    Never a user id, an email or a real name: team names only, and a team name that is under review (``hidden`` holds the
+    (user id, team name) pairs a founder or enough reports hid) or no longer passes the name filter reads as ``None``.
+    A lobby whose host seat is gone (it can never start) is answered exactly like a code that does not exist, so "closed"
+    is not a different answer a guesser could tell apart.
+    """
+
+    from modules.sim.names import name_allowed
+
+    host = str(row.get("host_user_id") or "")
+    host_member = next((m for m in members if str(m.get("user_id")) == host), None)
+    teams = int(row["teams"])
+    hours = int(row["week_hours"])
+    started = bool(row.get("started_at"))
+    if host_member is None and not started:
+        return dict(INVITE_NOT_FOUND)
+
+    def shown(m: Mapping[str, Any]) -> str | None:
+        name = str(m.get("team_name") or "")
+        return None if (str(m.get("user_id")), name) in hidden or not name_allowed(name) else name
+
+    name = str(row.get("name") or "")
+    status = "started" if started else "full" if len(members) >= teams else "open"
+    return {
+        "status": status,
+        "league_name": name if name_allowed(name) else None,
+        "host_team": shown(host_member) if host_member else None,
+        "teams": teams,
+        "seats_filled": len(members),
+        "seats": [{"team_name": shown(m)} for m in members],
+        "starts_text": "Already started" if started else INVITE_STARTS,
+        "week_hours": hours,
+        "week_text": f"A new week {WEEK_WORDS.get(hours, f'every {hours} hours')}",
+        "season_text": INVITE_SEASON,
     }
 
 

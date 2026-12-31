@@ -352,7 +352,7 @@ def test_the_sql_file_is_idempotent_sealed_and_has_every_table():
 
 def test_the_real_modules_use_no_sleeper_or_espn_data_and_only_gsis_ids():
     files = sorted((REPO / "modules" / "sim").glob("real_*.py"))
-    assert [f.name for f in files] == ["real_clock.py", "real_data.py", "real_week.py"]
+    assert [f.name for f in files] == ["real_clock.py", "real_data.py", "real_league.py", "real_league_api.py", "real_locks.py", "real_pool.py", "real_week.py"]
     for f in files:
         text = f.read_text().lower()
         assert "sleeper" not in text and "espn" not in text, f.name
