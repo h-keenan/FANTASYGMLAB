@@ -26,7 +26,7 @@ import { cardLook, hasAccent, type CardStyleRef } from "@/lib/simCardStyles";
 import { useLatestGate } from "@/lib/useLatestGate";
 import { LEAGUES_NOT_OPEN, REPORT_DONE, isLeaguesOff, leagueReasonMessage, leaguesUnavailable, type LeagueSummary } from "@/lib/simLeagues";
 import type { SimGradeInput } from "@/lib/simGrade";
-import { USERNAME_COPY, subtitleWith, usernameLabel } from "@/lib/simUsername";
+import { USERNAME_COPY, headedByUsername, subtitleWith, usernameLabel } from "@/lib/simUsername";
 import {
   BADGE_PREVIEW,
   BOARD_EMPTY,
@@ -265,11 +265,12 @@ function NextLeague() {
 // ---------------------------------------------------------------------------------------------------- leaderboard
 
 function BoardRow({ entry, onOpen }: { entry: BoardEntry; onOpen: (e: BoardEntry) => void }) {
+  const byUsername = headedByUsername(entry.team_name, entry.username); // nobody named this team: the username says who it is
   return (
     <ListRow
-      avatar={<CardRing card={entry.card}><SimTeamLogo name={entry.team_name} size="row" /></CardRing>}
-      title={`${entry.place}. ${entry.team_name}`}
-      subtitle={subtitleWith(entry.username, entrySubtitle(entry))}
+      avatar={<CardRing card={entry.card}><SimTeamLogo name={byUsername ? entry.username! : entry.team_name} size="row" /></CardRing>}
+      title={`${entry.place}. ${byUsername ? usernameLabel(entry.username) : entry.team_name}`}
+      subtitle={byUsername ? entrySubtitle(entry) : subtitleWith(entry.username, entrySubtitle(entry))}
       trailing={
         <span className="flex items-center gap-2">
           <RankShield rank={entry.rank} size={22} decorative />
@@ -468,11 +469,11 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
             {hasAccent(card) ? <CardSkin look={cardLook(card!.id)} radius="var(--radius-panel)" /> : null}
             <div className="relative flex flex-col gap-4" data-testid="profile-card" data-card-style={card?.id}>
               <div className="flex items-center gap-3">
-                <SimTeamLogo name={profile.team_name} size="hero" />
+                <SimTeamLogo name={headedByUsername(profile.team_name, profile.username) ? profile.username! : profile.team_name} size="hero" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
-                  <h2 className="text-lg font-extrabold">{profile.team_name}</h2>
-                  {profile.username ? <p className="truncate text-sm font-semibold" style={muted} data-testid="profile-username">{usernameLabel(profile.username)}</p> : null}
+                  <h2 className="text-lg font-extrabold">{headedByUsername(profile.team_name, profile.username) ? usernameLabel(profile.username) : profile.team_name}</h2>
+                  {profile.username && !headedByUsername(profile.team_name, profile.username) ? <p className="truncate text-sm font-semibold" style={muted} data-testid="profile-username">{usernameLabel(profile.username)}</p> : null}
                   <p className="text-sm" style={muted}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(" · ")}</p>
                   <CardNameTag card={card} />
                 </div>

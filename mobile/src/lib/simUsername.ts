@@ -76,6 +76,14 @@ export function subtitleWith(username: string | null | undefined, rest?: string 
   return parts.length ? parts.join(" · ") : undefined;
 }
 
+/** The name a new Fantasy Sim team gets when nobody typed one. It names no one. */
+export const DEFAULT_TEAM_NAME = "Your Team";
+
+/** True when a row should be headed by the username: the team name is the untouched default and there is a username to show instead. */
+export function headedByUsername(teamName: string, username: string | null | undefined): boolean {
+  return teamName === DEFAULT_TEAM_NAME && !!username;
+}
+
 /** What was typed, without a leading @ or spaces around it. */
 export function cleanUsernameInput(raw: string): string {
   return String(raw ?? "").trim().replace(/^@+/, "").trim();

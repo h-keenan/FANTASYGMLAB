@@ -87,7 +87,7 @@ import {
   type PublicProfile,
 } from '../lib/simLeagueRanks';
 import { radii, spacing } from '../theme';
-import { USERNAME_COPY, subtitleWith, usernameLabel } from '../lib/simUsername';
+import { USERNAME_COPY, headedByUsername, subtitleWith, usernameLabel } from '../lib/simUsername';
 
 /**
  * Ranks for the ranked Fantasy Sim leagues, app side: the season-finished card on a finished league, "My rank" on the lobby page, the
@@ -248,11 +248,12 @@ function NextLeague({ onJoin }: { onJoin: (id: string) => void }) {
 function BoardRow({ entry, onOpen }: { entry: BoardEntry; onOpen: (publicId: string) => void }) {
   const styles = useLeagueStyles();
   const id = entry.public_id;
+  const byUsername = headedByUsername(entry.team_name, entry.username); // nobody named this team: the username says who it is
   return (
     <ListRow
-      avatar={<CardRing card={entry.card}><SimTeamLogo name={entry.team_name} size="row" /></CardRing>}
-      title={`${entry.place}. ${entry.team_name}`}
-      subtitle={subtitleWith(entry.username, entrySubtitle(entry))}
+      avatar={<CardRing card={entry.card}><SimTeamLogo name={byUsername ? entry.username! : entry.team_name} size="row" /></CardRing>}
+      title={`${entry.place}. ${byUsername ? usernameLabel(entry.username) : entry.team_name}`}
+      subtitle={byUsername ? entrySubtitle(entry) : subtitleWith(entry.username, entrySubtitle(entry))}
       trailing={
         <View style={styles.row}>
           <RankShield rank={entry.rank} size={22} decorative />
@@ -458,11 +459,11 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
       <StyledCard card={card}>
         <View style={styles.stack} testID="profile-card">
           <View style={styles.row}>
-            <SimTeamLogo name={profile.team_name} size="hero" />
+            <SimTeamLogo name={headedByUsername(profile.team_name, profile.username) ? profile.username! : profile.team_name} size="hero" />
             <View style={styles.flex}>
               {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
-              <AppText style={styles.cardTitle}>{profile.team_name}</AppText>
-              {profile.username ? <AppText style={styles.body} numberOfLines={1} testID="profile-username">{usernameLabel(profile.username)}</AppText> : null}
+              <AppText style={styles.cardTitle}>{headedByUsername(profile.team_name, profile.username) ? usernameLabel(profile.username) : profile.team_name}</AppText>
+              {profile.username && !headedByUsername(profile.team_name, profile.username) ? <AppText style={styles.body} numberOfLines={1} testID="profile-username">{usernameLabel(profile.username)}</AppText> : null}
               <AppText style={styles.body}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(' · ')}</AppText>
               <CardNameTag card={card} />
             </View>

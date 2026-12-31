@@ -261,7 +261,8 @@ def test_equal_bids_go_to_the_worse_record_then_to_the_written_tiebreak():
     pid = free(env, lid, "ann", last=1)["items"][0]["id"]
     for who, tid in (("ann", ann), ("ben", ben)):  # a trade may have filled a roster by now: name a drop then, so only the tie decides who gets him
         swap = {} if room(env, lid, who) > 0 else {"drop": state.rosters[tid][-1]}
-        assert claim(env, lid, who, pid, bid=50, **swap)["ok"]
+        out = claim(env, lid, who, pid, bid=50, **swap)
+        assert out["ok"], out
     expect = ann if order.index(ann) < order.index(ben) else ben
     tick(env, lid)
     got = {r[1]: r for r in claims_of(env, lid, 4, {ann, ben})}

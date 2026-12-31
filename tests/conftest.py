@@ -660,3 +660,21 @@ def _no_real_weather_network(monkeypatch):
     game_weather.clear_cache()
     yield
     game_weather.clear_cache()
+
+
+@pytest.fixture(autouse=True)
+def _same_leagues_every_run(request, monkeypatch):
+    """A Fantasy Sim league is drawn from ``secrets.randbits`` and its id. Left random, a test that needs "an AI team has something to claim" or
+    "the first offer is Ann's" passes for most leagues and fails for a few, so a release was held up by luck and the failing league was gone. Every
+    test in the Sim and real-league files gets its own fixed draws, derived from the test's name: different leagues across tests, the same league
+    each time one test runs. ``FANTASYDESK_RANDOM_LEAGUES=1`` turns the real randomness back on to hunt for rare leagues."""
+
+    if not Path(str(request.node.fspath)).name.startswith(("test_sim_", "test_real_")) or os.environ.get("FANTASYDESK_RANDOM_LEAGUES") == "1":
+        return
+    import random
+    import secrets
+    import uuid
+
+    draws = random.Random(request.node.nodeid)
+    monkeypatch.setattr(secrets, "randbits", draws.getrandbits)
+    monkeypatch.setattr(uuid, "uuid4", lambda: uuid.UUID(int=draws.getrandbits(128), version=4))
