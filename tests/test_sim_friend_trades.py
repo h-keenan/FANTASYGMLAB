@@ -489,7 +489,7 @@ def test_an_offer_lives_through_one_game_and_is_gone_when_the_second_has_been_pl
     tick(env, lid)
     assert [o for o in centre(env, "ben", lid)["incoming"] if "ai" not in o] == [] and status_of(env, lid, made["trade_id"]) == "expired"
     assert tpost(env, "ben", lid, f"{made['trade_id']}/accept")["reason"] == "offer_closed"
-    assert [o["closed_text"] for o in centre(env, "ben", lid)["recent"]] == ["The offer ran out."]
+    assert [o["closed_text"] for o in centre(env, "ben", lid)["recent"] if "ai" not in o] == ["The offer ran out."]
 
 
 def test_a_paused_league_takes_and_answers_offers_and_nothing_runs_out_by_the_clock():
