@@ -190,8 +190,8 @@ def test_the_commissioner_changes_when_seconds_and_order_in_the_room_until_the_f
     out = post(env, "host", lid, "settings", when="manual")
     assert out["ok"] and out["changed"] == ["The commissioner changed the draft to start when the commissioner starts it, 30 seconds a pick."], out
     room = get(env, "host", lid)
-    assert room["draft"]["when"] == "manual" and room["draft"]["start_at"] == "2027-01-04T15:00:00Z"
-    assert room["draft"]["when_text"].startswith("Starts when the commissioner starts it. If nobody does, it starts by itself Monday, Jan 4 at 10:00 AM ET")
+    assert room["draft"]["when"] == "manual" and room["draft"]["start_at"] == "2027-01-05T12:01:00Z"  # a fresh day, never the old set time
+    assert room["draft"]["when_text"].startswith("Starts when the commissioner starts it. If nobody does, it starts by itself Tuesday, Jan 5 at 7:01 AM ET")
     res = env.client.post(f"/v1/sim/leagues/{lid}/draft/settings", json={"when": "set"}, headers=hdr("host"))
     assert res.status_code == 422 and "When I start it" in res.text  # no time was chosen for it
     res = env.client.post(f"/v1/sim/leagues/{lid}/draft/settings", json={"when": "manual", "start_at": "2027-01-04T16:00:00Z"}, headers=hdr("host"))

@@ -182,7 +182,7 @@ describe("the room before the first pick", () => {
     expect(screen.getByTestId("draft-when")).toHaveTextContent(MANUAL_WHEN);
     const card = screen.getByTestId("draft-card");
     expect(card).toHaveTextContent("Live draft");
-    expect(card).toHaveTextContent(MANUAL_WHEN);
+    expect(screen.getAllByText(MANUAL_WHEN)).toHaveLength(1);  // said once, in the room's header
     expect(within(card).queryByRole("button", { name: "Change" })).toBeNull();  // everyone else sees the card without the button
     expect(screen.queryByTestId("draft-commissioner")).toBeNull();
   });

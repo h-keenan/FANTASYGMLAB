@@ -76,7 +76,7 @@ export function DraftOrderList({ order, members, onMove }: { order: string[]; me
 }
 
 /** The card: the current choice in words (and the draft order), with Change for the commissioner only. */
-export function DraftCard({ plan, orderText, canChange, onChange }: { plan: DraftPlan | null | undefined; orderText?: string; canChange: boolean; onChange: () => void }) {
+export function DraftCard({ plan, orderText, inRoom = false, canChange, onChange }: { plan: DraftPlan | null | undefined; orderText?: string; /** The room's own header already says when it starts and the pick clock. */ inRoom?: boolean; canChange: boolean; onChange: () => void }) {
   const { headline, lines } = draftCardLines(plan);
   return (
     <Surface>
@@ -86,7 +86,7 @@ export function DraftCard({ plan, orderText, canChange, onChange }: { plan: Draf
           {canChange ? <Button size="sm" variant="secondary" onClick={onChange}>{DRAFT_CARD_CHANGE}</Button> : null}
         </div>
         <p className="text-sm font-semibold" data-testid="draft-card-headline">{headline}</p>
-        {lines.map((l) => <p key={l} className="text-sm" style={muted}>{l}</p>)}
+        {(inRoom ? [] : lines).map((l) => <p key={l} className="text-sm" style={muted}>{l}</p>)}
         {orderText ? <p className="text-sm" style={muted} data-testid="draft-card-order">Order: {orderText}</p> : null}
       </div>
     </Surface>
@@ -215,7 +215,7 @@ export function RoomDraftCard({ room, leagueId, onSaved }: { room: DraftRoom; le
   };
   return (
     <>
-      <DraftCard plan={plan} canChange={canChange} onChange={() => setOpen(true)} />
+      <DraftCard plan={plan} inRoom canChange={canChange} onChange={() => setOpen(true)} />
       {canChange && open ? (
         <DraftSheet open onClose={() => setOpen(false)} start={draftChoiceOfRoom(room.draft)} plan={plan} canOrder={people.length > 0} orderMode="set" orderMembers={people} orderStart={current}
           liveOnly onSave={save} />
