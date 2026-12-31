@@ -2147,3 +2147,24 @@ requests limits hold under two requests at once: the API inserts, reads the pers
 adds a locked trigger as a second guard. Account deletion: every key to the account is `on delete cascade`, so no row naming the person is left;
 `friends.on_account_deleted` writes the same out for tests. A username hidden by review (or reported by the viewer) never appears here: people with such names are left out of
 every list and are not found.
+
+## The draft choice of a friend or real league (live is the default)
+
+`GET /v1/sim/leagues/draft/options` (and `/v1/sim/real-leagues/draft-options`): `types` (live first, then auto, each with plain text), `default_type` `live`,
+`whens` (`manual` = "When I start it", `set` = "At a set time"), `default_when` `manual`, `seconds` and `default_seconds` (90).
+
+The choice is a `draft` object: `{"type": "auto"}` or `{"type": "live", "when": "manual" | "set", "seconds": 30|60|90|120, "start_local"|"start_at": ...}`.
+It is accepted by the create call itself (`POST /v1/sim/lobbies`, `POST /v1/sim/real-leagues`; a bad choice refuses the whole create, so there is never a
+lobby with the wrong draft) and by the lobby edit route (`POST .../settings`, with `draft_order` beside it), until the lobby starts. A body with no `draft`
+keeps the automatic draft. Only a live draft is stored (`rules.draft`); a live draft with `when: manual` has `start_at: null` in the LOBBY. When the
+lobby starts the league gets a concrete `start_at` (the lobby's `started_at` plus 24 hours, for a real league early enough to finish before kickoff) and
+`manual: true`: the commissioner starts it from the room, and if nobody does it starts by itself then.
+
+Lobby answers always carry `rules.draft` `{type, text, seconds, when, when_text, start_at, start_text, editable}` (`type: auto` when nothing was chosen).
+The room answer's `draft` carries `when` and `when_text` ("Starts when the commissioner starts it. If nobody does, it starts by itself ..."), and
+`commissioner.can` gains `auto_all`.
+
+In the room, until the first pick, the commissioner has: `POST /v1/sim/leagues/{id}/draft/settings` (`seconds`, `when`, `start_at`/`start_local`,
+`draft_order`), `POST .../draft/start` (`{"anyway": true}` starts without the people who are not in the room: their seats go on autopick; without it the
+call refuses with `not_everyone_here` and `waiting_for`) and `POST .../draft/auto-all` (every seat on autopick, the draft starts now). All three answer
+`already_started` once the draft has begun.

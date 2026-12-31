@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
-from modules.sim import age_check, friend_commissioner, friend_league, friend_rules
+from modules.sim import age_check, draft_config, friend_commissioner, friend_league, friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import lobby, real_clock, real_week
 from modules.sim.game_state import AUTOPILOT_AFTER
@@ -366,15 +366,19 @@ class RealLeagues:
             return say("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
         if self.lobbies.hosted_count(user_id) >= (lobby.MAX_HOSTED_PRO if pro else lobby.MAX_HOSTED_FREE):
             return reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST)
-        row = self._insert_lobby(user_id, name, int(teams), team_name, host_settings, int(season), now)
+        start_rules = friend_league.parse_create_draft(raw, int(teams), host_settings, now, sched.first_kickoff)  # the draft choice, in the same call
+        row = self._insert_lobby(user_id, name, int(teams), team_name, host_settings, int(season), now, start_rules)
         return reply(row=row, is_premium=pro)
 
-    def _insert_lobby(self, host: str, name: str, teams: int, team_name: str, settings: Mapping[str, Any], season: int, now: datetime) -> dict[str, Any]:
+    def _insert_lobby(self, host: str, name: str, teams: int, team_name: str, settings: Mapping[str, Any], season: int, now: datetime,
+                      rules: Mapping[str, Any] | None = None) -> dict[str, Any]:
         for _ in range(8):
             # ``code`` is the lobby's own six character key. It starts with a 0, which the old lobby routes never accept, so they can never open a real league;
             # ``link_code`` is the long one people share.
             row = {"id": str(uuid.uuid4()), "code": "0" + lobby.new_code(5), "link_code": lobby.new_code(CODE_LENGTH), "host_user_id": host, "name": name, "visibility": "invite",
                    "week_hours": 24, "teams": teams, "created_at": now.isoformat(), "settings": dict(settings), "settings_rev": 0, "real_season": season}
+            if rules:
+                row["rules"] = dict(rules)
             ok, err = self.b.insert(LOBBIES, row)
             if ok:
                 try:
@@ -443,7 +447,7 @@ class RealLeagues:
             sched = self.schedule(int(row["real_season"]), now)
             if not sched.open:
                 return say(SEASON_STARTED if sched.status == "started" else NOT_PUBLISHED, row=row)
-        kickoff = self.schedule(int(row["real_season"]), now).first_kickoff if not row.get("started_at") else None
+        kickoff = self.schedule(int(row["real_season"]), now).first_kickoff if not row.get("started_at") or draft_config.is_live(row) else None
         out = friend_league.start(self.lobbies, self.leagues, row, user_id, pro=pro, game_store=game_store, now=now, kickoff=kickoff)
         if out.get("reason") == "not_enough_members":
             return say("not_enough_members", row=row)

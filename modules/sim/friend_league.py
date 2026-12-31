@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
 from modules.sim import draft_config, friend_rules
@@ -135,6 +135,16 @@ def parse_create(raw: Mapping[str, Any], teams: int) -> dict[str, Any]:
     return fs.parse_host(sent, teams=teams)
 
 
+def parse_create_draft(raw: Mapping[str, Any], teams: int, host: Mapping[str, Any], now: datetime, kickoff: datetime | None = None) -> dict[str, Any] | None:
+    """The ``draft`` choice sent WITH the create call: the lobby's starting ``rules`` (only a live draft is stored), or None. A body with no ``draft``
+    (an older client) keeps what it always meant: the automatic draft. Raises ValueError with a plain message for a bad choice."""
+
+    if "draft" not in raw:
+        return None
+    new, _ = draft_config.edit({}, raw["draft"], teams=teams, host=host, now=now, kickoff=kickoff)
+    return {"draft": new} if new is not None else None
+
+
 # ----------------------------------------------------------------------- editing
 
 
@@ -231,7 +241,8 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
     if "draft" in body:
         draft_new, draft_changed = draft_config.edit(row, body["draft"], teams=teams, host=host or {}, now=now or datetime.now(timezone.utc), kickoff=kickoff)
     elif draft_old is not None and kickoff is not None:  # the team count or the settings moved under a live draft: it must still be able to finish in time
-        start_at = draft_config.parse_time(draft_old["start_at"])
+        start_at = (now or datetime.now(timezone.utc)) + timedelta(seconds=draft_config.MIN_LEAD_SECONDS) if draft_config.is_manual(draft_old) \
+            else draft_config.parse_time(draft_old["start_at"])
         if draft_config.worst_case_end(start_at, teams, draft_config.rounds_of(host or {}, teams), draft_old["seconds"]) >= kickoff:
             raise ValueError(draft_config.MESSAGES["draft_too_late"])
     if draft_new is not None:
@@ -275,8 +286,10 @@ def start(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], use
         live = draft_config.stored_of(row)
         if live is not None:  # a live draft needs a start time that is still ahead (and, in a real league, before the kickoff) when the league starts
             t = fs.terms(row)
-            why = draft_config.check_start(draft_config.parse_time(live["start_at"]), now=now, teams=t["teams"], rounds=draft_config.rounds_of(t, t["teams"]),
-                                           seconds=live["seconds"], kickoff=kickoff, lead=1)
+            rounds = draft_config.rounds_of(t, t["teams"])
+            at = draft_config.concrete_start(now, teams=t["teams"], rounds=rounds, seconds=live["seconds"], kickoff=kickoff) if draft_config.is_manual(live) \
+                else draft_config.parse_time(live["start_at"])  # no time chosen: the fallback the league will get
+            why = draft_config.check_start(at, now=now, teams=t["teams"], rounds=rounds, seconds=live["seconds"], kickoff=kickoff, lead=1)
             if why:
                 return reply(why, message=draft_config.MESSAGES[why])
         if not pro:
@@ -287,20 +300,26 @@ def start(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], use
                 return reply("premium_required", is_premium=False, upsell=UPSELL_HOST)
             if claim is None and not game_store.claim_free_season(user_id, lid) and not mine(game_store.free_season_claim(user_id)):
                 return reply("premium_required", is_premium=False, upsell=UPSELL_HOST)
-        lobbies.claim_start(lid, secrets.randbits(62), ENGINE)  # False = another call flipped it first: carry on as the repeat
+        lobbies.claim_start(lid, secrets.randbits(62), ENGINE, now)  # False = another call flipped it first: carry on as the repeat
     row = lobbies.by_id(lid) or dict(row)
     if not is_shared(row):
         return reply("lobby_started")  # started by the own-copy start (the flag was off): nothing to do here
-    ensure_league(lobbies, leagues, row, now)
+    ensure_league(lobbies, leagues, row, now, kickoff)
     return reply(row=lobbies.by_id(lid) or row)
 
 
-def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], now: datetime) -> None:
-    """Make the shared league for a started lobby, or finish making it. Idempotent at every step (the league's id is the lobby's)."""
+def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], now: datetime, kickoff: datetime | None = None) -> None:
+    """Make the shared league for a started lobby, or finish making it. Idempotent at every step (the league's id is the lobby's).
+    A live draft with no time gets its concrete start here (the lobby's start plus a day, see ``draft_config.concrete_start``), so the league never has a null one."""
 
     lid = str(row["id"])
     t = fs.terms(row)
     rules = friend_rules.stored(row)
+    live = rules.get("draft")
+    if live is not None and draft_config.is_manual(live):
+        began = draft_config.parse_time(draft_config.iso_z(datetime.fromisoformat(str(row["started_at"]).replace("Z", "+00:00")))) if row.get("started_at") else now
+        at = draft_config.concrete_start(began, teams=t["teams"], rounds=draft_config.rounds_of(t, t["teams"]), seconds=live["seconds"], kickoff=kickoff)
+        rules = {**rules, "draft": {"type": "live", "start_at": draft_config.iso_z(at), "seconds": live["seconds"], "manual": True}}
     leagues.create_league({
         "id": lid, "name": str(row["name"])[:40], "variant": "private", "ranked": False, "status": "open", "cadence_hours": t["week_hours"],
         "teams": t["teams"], "season_days": friend_rules.season_weeks(t["teams"], rules["playoff_teams"]), "opens_at": iso(now), "starts_at": iso(now),
@@ -455,8 +474,7 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
         **friend_rules.switch_view(row, editable=editable),
         "locked": bool(view["started"]),
     }
-    if draft_config.is_live(row):  # only a lobby whose commissioner chose a live draft says so; every other answer is unchanged
-        out["rules"]["draft"] = draft_config.view(row, editable=editable)
+    out["rules"]["draft"] = draft_config.view(row, editable=editable)  # the draft card: the current choice in words (automatic when nothing was chosen)
     if not row.get("started_at"):  # an opaque id per person, so a page can order people before the seats exist
         out["members"] = [{**m, "ref": ref} for m, ref in zip(out["members"], refs)]
     out["season_days"] = round(out["season_weeks"] * t["week_hours"] / 24)

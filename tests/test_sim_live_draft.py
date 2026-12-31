@@ -526,14 +526,16 @@ def test_the_commissioner_chooses_the_draft_in_the_lobby_and_everybody_sees_it()
     env = make_app()
     code = code_of(env, teams=8)
     join(env, code)
-    assert "draft" not in env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("ann")).json()["lobby"]["rules"]  # nothing chosen: the answer is what it always was
+    chosen = env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("ann")).json()["lobby"]["rules"]["draft"]  # nothing chosen: the card says so, nothing is stored
+    assert chosen["type"] == "auto" and chosen["text"] == draft_config.AUTO_TEXT and chosen["editable"] is False and chosen["when"] is None
+    assert "draft" not in (env.lobby.tables["sim_lobbies"][0].get("rules") or {})
     for bad in ({"type": "live"}, {"type": "live", "start_at": "2027-01-04T12:00:30Z"}, {"type": "live", "start_at": "2026-01-01T00:00:00Z"},
                 {"type": "live", "start_at": "2027-01-04T14:00:00Z", "seconds": 45}, {"type": "sometimes"}, {"type": "auto", "seconds": 60},
                 {"type": "live", "start_at": "2029-01-04T14:00:00Z"}, {"type": "live", "start_local": "2027-03-14 02:30"}, {"nonsense": 1}):
         assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json={"draft": bad}, headers=hdr("host")).status_code == 422, bad
     assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json={"draft": {"type": "live", "start_at": "2027-01-04T14:00:00Z"}}, headers=hdr("ann")).json()["reason"] == "not_host"
     out = edit(env, code, draft={"type": "live", "start_local": "2027-01-04 09:00"})
-    assert out["ok"] and out["changed"] == [{"field": "draft", "label": "Draft", "from_text": "Automatic: the whole draft runs at once when the league starts",
+    assert out["ok"] and out["changed"] == [{"field": "draft", "label": "Draft", "from_text": draft_config.AUTO_TEXT,
                                               "to_text": "Live draft, Monday, Jan 4 at 9:00 AM ET, 90 seconds a pick"}], out
     for who in ("host", "ann"):
         d = env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr(who)).json()["lobby"]["rules"]["draft"]
