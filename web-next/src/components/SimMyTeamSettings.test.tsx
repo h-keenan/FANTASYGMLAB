@@ -15,7 +15,7 @@ describe("My team settings card", () => {
   it("flips at once, sends only the changed key and reloads", async () => {
     apiMock.sendLeagueCommand.mockResolvedValue({ ok: true });
     const onChanged = vi.fn().mockResolvedValue(undefined);
-    render(<SimMyTeamSettings id="L1" week={3} settings={SETTINGS} closed={false} onChanged={onChanged} onFail={vi.fn()} />);
+    render(<SimMyTeamSettings aiTrades id="L1" week={3} settings={SETTINGS} closed={false} onChanged={onChanged} onFail={vi.fn()} />);
     expect(screen.getByTestId("my-team-settings-summary")).toHaveTextContent("AI covers for you and can trade");
     fireEvent.click(screen.getByRole("switch", { name: "AI can trade my players while I'm away" }));
     expect(screen.getByTestId("my-team-settings-summary")).toHaveTextContent("AI covers for you, no trades");
@@ -28,14 +28,14 @@ describe("My team settings card", () => {
   it("rolls back and says why when the league refuses", async () => {
     apiMock.sendLeagueCommand.mockResolvedValue({ ok: false, reason: "season_over", message: "The season is over, so these settings can no longer change." });
     const onFail = vi.fn();
-    render(<SimMyTeamSettings id="L1" week={3} settings={SETTINGS} closed={false} onChanged={vi.fn()} onFail={onFail} />);
+    render(<SimMyTeamSettings aiTrades id="L1" week={3} settings={SETTINGS} closed={false} onChanged={vi.fn()} onFail={onFail} />);
     fireEvent.click(screen.getByRole("switch", { name: "Fix my lineup before games" }));
     await waitFor(() => expect(onFail).toHaveBeenCalledWith("The season is over, so these settings can no longer change."));
     expect(screen.getByRole("switch", { name: "Fix my lineup before games" })).toBeChecked();
   });
 
   it("shows trades disabled with a reason when cover is off", () => {
-    render(<SimMyTeamSettings id="L1" week={3} settings={{ ...SETTINGS, ai_cover: { on: false, by_commissioner: true } }} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);
+    render(<SimMyTeamSettings aiTrades id="L1" week={3} settings={{ ...SETTINGS, ai_cover: { on: false, by_commissioner: true } }} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);
     expect(screen.getByRole("switch", { name: "AI runs my team when I'm away" })).toBeDisabled();
     expect(screen.getByText("The Commissioner turned this off for the whole league.")).toBeInTheDocument();
   });
@@ -43,7 +43,7 @@ describe("My team settings card", () => {
 
 describe("Untouchable", () => {
   it("shows how many players are marked", () => {
-    render(<SimMyTeamSettings id="L1" week={3} settings={{ ...SETTINGS, untouchable: ["a", "b", "c"] }} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);
+    render(<SimMyTeamSettings aiTrades id="L1" week={3} settings={{ ...SETTINGS, untouchable: ["a", "b", "c"] }} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);
     expect(screen.getByTestId("untouchable-line")).toHaveTextContent("3 untouchable players");
   });
 
