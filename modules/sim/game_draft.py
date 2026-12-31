@@ -144,7 +144,7 @@ def _need_bonus(slots, counts, pos: str, rnd: int) -> float:
     return 10.0 * frac * damp
 
 
-def _candidates(ctx: DraftContext, tid: str, n: int) -> list[str]:
+def _candidates(ctx: DraftContext, tid: str, n: int, limit: int = WINDOW) -> list[str]:
     snap, state = ctx.snap, ctx.state
     s = snap.settings
     rnd = pick_round(snap, n)
@@ -169,7 +169,7 @@ def _candidates(ctx: DraftContext, tid: str, n: int) -> list[str]:
         if counts[pos] >= cap and (forced is None or pos not in forced):
             continue
         out.append(pid)
-        if len(out) >= WINDOW:
+        if len(out) >= limit:
             break
     return out
 
