@@ -533,7 +533,7 @@ def test_the_commissioner_chooses_the_draft_in_the_lobby_and_everybody_sees_it()
         assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json={"draft": bad}, headers=hdr("host")).status_code == 422, bad
     assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json={"draft": {"type": "live", "start_at": "2027-01-04T14:00:00Z"}}, headers=hdr("ann")).json()["reason"] == "not_host"
     out = edit(env, code, draft={"type": "live", "start_local": "2027-01-04 09:00"})
-    assert out["ok"] and out["changed"] == [{"field": "draft", "label": "Draft", "from_text": "Automatic: the whole draft runs at once when the league starts",
+    assert out["ok"] and out["changed"] == [{"field": "draft", "label": "Draft", "from_text": draft_config.AUTO_TEXT,
                                               "to_text": "Live draft, Monday, Jan 4 at 9:00 AM ET, 90 seconds a pick"}], out
     for who in ("host", "ann"):
         d = env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr(who)).json()["lobby"]["rules"]["draft"]

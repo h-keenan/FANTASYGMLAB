@@ -14,11 +14,16 @@ import { SimTeamLogo } from './SimTeamIdentity';
 import Tag from './Tag';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
+  DRAFT_AUTO_ALL_CONFIRM,
+  DRAFT_AUTO_ALL_PROMPT,
+  DRAFT_START_ANYWAY_CONFIRM,
+  DRAFT_START_ANYWAY_KEEP,
   DRAFT_STARTS_IN,
   DRAFT_WAITING,
   commissionerControls,
   countdownText,
   draftStartLocalText,
+  draftStartWithoutPrompt,
   secondsToStart,
   teamLabel,
   teamTag,
@@ -74,39 +79,49 @@ export function SimLeagueDraftTeams({ room }: { room: DraftRoom }) {
   );
 }
 
-/** The commissioner's controls, and nobody else's. The server says which of them work right now. */
-export function SimLeagueDraftCommissioner({ room, busy, onRun }: { room: DraftRoom; busy: CommissionerKey | null; onRun: (key: CommissionerKey) => void }) {
+/** The commissioner's controls, and nobody else's. The server says which of them work right now. `missing` is set when Start now found people who are not in the room: the commissioner is asked, naming them, before the draft starts without them. */
+export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, onCancelStart }: { room: DraftRoom; busy: CommissionerKey | null; onRun: (key: CommissionerKey) => void; missing?: string[] | null; onCancelStart?: () => void }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
-  const everyoneHere = room.teams ? room.teams.filter((t) => t.is_person).every((t) => t.here !== false) : null;
-  const controls = commissionerControls(room, everyoneHere);
+  const controls = commissionerControls(room);
   if (controls.length === 0) return null;
   const why = controls.filter((c) => !c.enabled && c.why);
   return (
     <Surface>
       <View style={common.stack} testID="draft-commissioner">
         <AppText style={common.bodyStrong}>Commissioner</AppText>
-        <View style={common.wrapRow}>
-          {controls.map((c) =>
-            c.key === 'undo' && c.enabled ? (
-              <ConfirmInPlace key={c.key} label={c.label} mode="ask" prompt="Take back the last pick?" confirmLabel="Take back" keepLabel="Keep it" buttonVariant="danger" onConfirm={() => onRun(c.key)} />
-            ) : (
-              <Button
-                key={c.key}
-                size="sm"
-                label={c.label}
-                variant={c.key === 'start' || c.key === 'resume' ? 'primary' : 'secondary'}
-                loading={busy === c.key}
-                disabled={!c.enabled || (busy !== null && busy !== c.key)}
-                onPress={() => onRun(c.key)}
-              />
-            ),
-          )}
-        </View>
+        {missing && missing.length > 0 ? (
+          <View style={common.stack} testID="draft-start-anyway">
+            <AppText style={common.small} accessibilityRole="alert">{draftStartWithoutPrompt(missing)}</AppText>
+            <View style={common.wrapRow}>
+              <Button size="sm" label={DRAFT_START_ANYWAY_CONFIRM} loading={busy === 'startAnyway'} onPress={() => onRun('startAnyway')} />
+              <Button size="sm" variant="ghost" label={DRAFT_START_ANYWAY_KEEP} disabled={busy === 'startAnyway'} onPress={() => onCancelStart?.()} />
+            </View>
+          </View>
+        ) : (
+          <View style={common.wrapRow}>
+            {controls.map((c) =>
+              c.key === 'undo' && c.enabled ? (
+                <ConfirmInPlace key={c.key} label={c.label} mode="ask" prompt="Take back the last pick?" confirmLabel="Take back" keepLabel="Keep it" buttonVariant="danger" onConfirm={() => onRun(c.key)} />
+              ) : c.key === 'autoAll' ? (
+                <ConfirmInPlace key={c.key} label={c.label} mode="ask" prompt={DRAFT_AUTO_ALL_PROMPT} confirmLabel={DRAFT_AUTO_ALL_CONFIRM} keepLabel="Keep it" buttonVariant="secondary" size="sm" onConfirm={() => onRun(c.key)} />
+              ) : (
+                <Button
+                  key={c.key}
+                  size="sm"
+                  label={c.label}
+                  variant={c.key === 'start' || c.key === 'resume' ? 'primary' : 'secondary'}
+                  loading={busy === c.key}
+                  disabled={!c.enabled || (busy !== null && busy !== c.key)}
+                  onPress={() => onRun(c.key)}
+                />
+              ),
+            )}
+          </View>
+        )}
         {why.map((c) => (
           <AppText key={c.key} style={common.muted}>{c.label}: {c.why}</AppText>
         ))}
-        {room.state === 'scheduled' && everyoneHere === false ? <AppText style={common.muted}>Start now works once everybody is in the room.</AppText> : null}
       </View>
     </Surface>
   );
@@ -117,6 +132,7 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const toStart = secondsToStart(room.draft.start_at, offsetMs, now);
+  const manual = room.draft.when === 'manual';
   const you = room.you?.team_id;
   const order = room.order ?? [];
   const byId = Object.fromEntries((room.teams ?? []).map((t) => [t.team_id, t]));
@@ -125,10 +141,10 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
       <Surface primary>
         <View style={common.tight} testID="draft-countdown" accessibilityRole="header">
           <AppText style={common.muted}>Draft room</AppText>
-          <AppText style={common.title}>{toStart && toStart > 0 ? `${DRAFT_STARTS_IN} ${countdownText(toStart)}` : DRAFT_WAITING}</AppText>
-          <AppText style={common.small}>{room.draft.start_text}</AppText>
-          {room.draft.start_at ? <AppText style={common.small}>Your time: {draftStartLocalText(room.draft.start_at)}</AppText> : null}
-          <AppText style={common.small}>{room.draft.seconds} seconds a pick. AI GMs pick for empty seats.</AppText>
+          <AppText style={common.title}>{manual ? DRAFT_WAITING : toStart && toStart > 0 ? `${DRAFT_STARTS_IN} ${countdownText(toStart)}` : DRAFT_WAITING}</AppText>
+          <AppText style={common.small} testID="draft-when">{room.draft.when_text ?? room.draft.start_text}</AppText>
+          {room.draft.start_at ? <AppText style={common.small}>{manual ? 'By itself, your time' : 'Your time'}: {draftStartLocalText(room.draft.start_at)}</AppText> : null}
+          <AppText style={common.small}>{room.draft.seconds} seconds a pick. AI teams pick for empty seats.</AppText>
         </View>
       </Surface>
       {commissioner}
