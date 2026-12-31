@@ -16,11 +16,11 @@ const person = (id: string, name: string, pos: LeaguePlayer["pos"], team: string
 export const WAIVER_CHOICES: LobbyWaiver["choices"] = [
   { id: "worst", text: "Worst record first", detail: "The team with the worst record settles its claims first, every week." },
   { id: "rolling", text: "Rolling order", detail: "The order starts with the last team to pick in the draft. A team that wins a claim goes to the back." },
-  { id: "bidding", text: "Bidding", detail: "Every team has a season budget and puts a hidden bid on a claim. The highest bid wins and pays its bid." },
+  { id: "bidding", text: "Bidding (FAAB)", detail: "Every team has a season budget and puts a hidden bid on a claim. The highest bid wins and pays its bid." },
 ];
 
 export const WAIVER_DEFAULT: LobbyWaiver = { current: "worst", budget: null, text: "Worst record first", editable: true, choices: WAIVER_CHOICES, budgets: [100, 200] };
-export const WAIVER_BIDDING: LobbyWaiver = { ...WAIVER_DEFAULT, current: "bidding", budget: 100, text: "Bidding: a budget of 100 a season, the highest hidden bid wins" };
+export const WAIVER_BIDDING: LobbyWaiver = { ...WAIVER_DEFAULT, current: "bidding", budget: 100, text: "Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins" };
 export const WAIVER_ROLLING: LobbyWaiver = { ...WAIVER_DEFAULT, current: "rolling", text: "Rolling order: a team that wins a claim goes to the back" };
 
 const rulesWith = (waiver: LobbyWaiver): LobbyRules => ({ ...(LOBBY_RULES_AS_HOST.rules as LobbyRules), waiver });

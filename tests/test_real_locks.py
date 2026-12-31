@@ -199,7 +199,7 @@ def test_the_nightly_cutoff_does_not_apply_but_the_settle_cutoff_does():
     phi_rb, hou_rb = by_team(snap, s, "1", "PHI", "RB"), by_team(snap, s, "1", "HOU", "RB")
     row = store.get(lid)
     due = real_data.real_clock.parse_utc(row["next_due_at"])
-    assert due == datetime(2025, 10, 15, 14, 0, tzinfo=UTC)  # Wednesday 10:00 in New York
+    assert due == datetime(2025, 10, 15, 10, 0, tzinfo=UTC)  # Wednesday 6:00 AM in New York
     # 01:00 UTC is the sim's nightly game time: a real league has none, so a command then is fine
     assert lineup(store, lid, "ann", swap(s, "1", phi_rb, hou_rb), datetime(2025, 10, 9, 0, 56, tzinfo=UTC))["ok"]
     late = core.run_command(store, lid, "ann", {"kind": "claim", "command_id": cid(), "expected_week": 6, "add": next(p for p in snap.pids if p not in state_now(store, lid).owner_map())},

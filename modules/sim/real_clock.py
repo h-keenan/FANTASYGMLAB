@@ -1,7 +1,7 @@
 """The calendar of a real NFL week: when it starts, who plays when, who is on a bye and when it settles.
 
 Everything is a pure function of the schedule rows (``nfl_games`` shape) and the moment ``now`` the caller passes in; nothing here
-reads a wall clock, a database or the network. A week SETTLES on the first Wednesday at 10:00 America/New_York that is at least
+reads a wall clock, a database or the network. A week SETTLES on the first Wednesday at 6:00 AM America/New_York that is at least
 ``MIN_GAP_HOURS`` after its last kickoff (daylight saving is handled by the time zone, not by a fixed UTC offset), and only when every
 game that was not cancelled is final and the week's stats are loaded. A week that is not complete does not settle: it waits and says
 why. There is no argument, flag or role that settles a week early; ``readiness`` is the only gate and it never looks at who asks.
@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 SETTLE_TZ = "America/New_York"
 SETTLE_WEEKDAY = 2  # Wednesday (Monday = 0)
-SETTLE_HOUR = 10
+SETTLE_HOUR = 6
 MIN_GAP_HOURS = 30  # a week never settles sooner than this after its last kickoff
 RETRY_MINUTES = 15  # a complete-looking week that is still missing something is looked at again this often
 STATUSES = ("scheduled", "final", "cancelled")

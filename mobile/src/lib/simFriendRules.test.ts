@@ -9,6 +9,8 @@ import {
 } from './simFriendCommissionerFixtures.ts';
 import { LOBBY_AS_HOST } from './simFriendFixtures.ts';
 
+import type { LobbyRules } from './simFriendRules.ts';
+
 const T = test;
 const EQ = (a: unknown, b: unknown) => assert.deepEqual(a, b);
 const OK = (v: unknown, msg?: string) => {
@@ -69,6 +71,16 @@ T("refused seats are said in plain words", () => {
   for (const r of ["seat_taken", "no_open_seats", "removed_from_league", "lobby_full", "lobby_started"]) OK(seatReasonMessage(r).length > 10, r);
   EQ(seatReasonMessage("seat_taken", "Mine."), "Mine.");
   EQ(seatReasonMessage("weird"), "Could not take that team. Try again.");
+});
+
+T("the switches show as rules lines and only the changed ones are sent", () => {
+  const sw = (label: string, current: boolean) => ({ label, current, text: current ? "On words" : "Off words" });
+  const rules: LobbyRules = { ...(LOBBY_RULES_AS_HOST.rules as LobbyRules), ai_takeover: sw("AI GM takes over for people who are away", true), best_lineup: sw("Best lineup every week", false) };
+  const lines = ruleLines(rules, M).filter((l) => l.key === "ai_takeover" || l.key === "best_lineup");
+  EQ(lines, [{ key: "ai_takeover", label: "AI GM takes over for people who are away", text: "On words" }, { key: "best_lineup", label: "Best lineup every week", text: "Off words" }]);
+  const picked = { playoff: rules.playoff_teams.current, mode: "lot" as const, order: [], switches: { ai_takeover: false, best_lineup: false } };
+  EQ(rulesBody(rules, M, picked, false).ai_takeover, false);
+  EQ("best_lineup" in rulesBody(rules, M, picked, false), false);
 });
 
 T('the lobby rules show the draft line when the draft is live', () => {

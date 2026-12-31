@@ -3,6 +3,7 @@
 // Fantasy Sim friend leagues, the commissioner's page: the response types, the rows, the words and the small rules both pages share.
 // Pure, no React. Backend: modules/sim/friend_commissioner.py (docs/fantasy-sim-api.md, "Commissioner tools for friend leagues"). The
 // `friend.commissioner` block rides on GET /leagues/{id}; with the server flag off it is missing and nothing here draws anything.
+import type { RuleSwitches } from "./simFriendRules.ts";
 import { countdownText, localDayTimeText, localTimeText, parseWhen } from "./simLeagues.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
@@ -16,6 +17,8 @@ export interface CommissionerSeat {
   is_you: boolean;
   is_host: boolean;
   ai_running: boolean;
+  /** True when nobody moves this team: "AI GM takes over" is off and its manager is away or gone. Missing in an older answer. */
+  untouched?: boolean;
 }
 
 export interface CommissionerTool {
@@ -45,6 +48,8 @@ export interface CommissionerTools {
   close_seat: CommissionerTeamTool;
   invite_back: CommissionerTeamTool;
   transfer: CommissionerTeamTool;
+  /** The league's on or off switches (AI GM takes over, best lineup, free pickups). `keys` are the ones this league has. */
+  rules?: CommissionerTool & { keys: string[] };
 }
 
 export interface CommissionerClock {
@@ -84,6 +89,8 @@ export interface FriendCommissioner {
   /** False until the server's commissioner tables exist: then there are no tools to show. */
   available: boolean;
   seats: CommissionerSeat[];
+  /** The league's switches as they are now (the commissioner can change them while the season runs). */
+  switches?: RuleSwitches;
   clock: CommissionerClock;
   pause: CommissionerPause;
   tools: CommissionerTools | null;
@@ -103,7 +110,8 @@ export type CommissionerAction =
   | "open"
   | "close"
   | "invite-back"
-  | "make-commissioner";
+  | "make-commissioner"
+  | "rules";
 
 export interface CommissionerResponse {
   ok: boolean;
@@ -123,6 +131,11 @@ export interface CommissionerResponse {
   team_id?: string;
   barred?: boolean;
   is_host?: boolean;
+  /** `rules`: what each switch is now, and for each one that changed when it counts from. */
+  switches?: Record<string, boolean>;
+  takes_effect?: Record<string, string>;
+  /** `remove` and `hand-to-ai`: true when nobody runs the team now. */
+  untouched?: boolean;
 }
 
 // ------------------------------------------------------------------------------------------------------------ words
@@ -147,6 +160,9 @@ export const COMMISSIONER_RESUME_LABEL = "Resume the league";
 export const COMMISSIONER_REASONS_PAUSED = "The league is paused. Resume it first.";
 export const COMMISSIONER_KEEP = "Keep as it is";
 export const COMMISSIONER_YOUR_TEAM = "This is your team. To step down, make someone else commissioner first.";
+export const COMMISSIONER_RULES_TITLE = "League rules";
+export const COMMISSIONER_RULES_LABEL = "Save rules";
+export const COMMISSIONER_RULES_NOTE = "Changes count from the next game that runs. Games already played never change.";
 export const COMMISSIONER_NO_ACTIONS = "Nothing to do for this team right now.";
 
 const REASON_TEXT: Record<string, string> = {
@@ -262,7 +278,7 @@ export function nextGameText(iso: string | null | undefined, locale?: string, ti
 
 // ------------------------------------------------------------------------------------------------------------- rows
 
-export type ToolKey = "rename" | "week_length" | "game_time" | "extend" | "pause";
+export type ToolKey = "rename" | "week_length" | "game_time" | "extend" | "pause" | "rules";
 
 export interface CommissionerRow {
   key: ToolKey;
@@ -320,6 +336,10 @@ export function commissionerRows(c: FriendCommissioner, nowMs: number, locale?: 
       message: locked(t.extend.message),
     },
   ];
+  const sw = c.switches ? Object.values(c.switches) : [];
+  if (t.rules && sw.length) {
+    rows.push({ key: "rules", title: COMMISSIONER_RULES_TITLE, value: sw.map((x) => x.text).join(". "), available: t.rules.available, message: t.rules.message });
+  }
   return paused ? [pauseRow, ...rows] : [...rows, pauseRow];
 }
 
@@ -368,6 +388,11 @@ export function extendBody(hours: number, expectedNextDueAt: string): { hours: n
   return { hours, expected_next_due_at: expectedNextDueAt };
 }
 
+/** The switches that changed, in the body the rules route takes. */
+export function rulesRouteBody(picked: Record<string, boolean>, current: Record<string, boolean>): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(picked).filter(([k, v]) => v !== current[k]));
+}
+
 export function weekLengthBody(hours: number): { week_hours: number } {
   return { week_hours: hours };
 }
@@ -411,8 +436,10 @@ function doneLines(action: CommissionerAction, res: CommissionerResponse, ctx: O
     }
     case "resume":
       return ["The league is running again.", next].filter(Boolean);
+    case "rules":
+      return res.changed === false ? [COMMISSIONER_NOTHING_CHANGED] : ["Saved.", ...Object.values(res.takes_effect ?? {}).filter((v, i, all) => all.indexOf(v) === i)];
     case "remove":
-      return [`The person who ran ${team} is out of the league. An AI GM runs the team now.`];
+      return [res.untouched ? `The person who ran ${team} is out of the league. The team stays as it is and is open for a new manager, until you hand it to an AI GM.` : `The person who ran ${team} is out of the league. An AI GM runs the team now.`];
     case "hand-to-ai":
       return [`An AI GM runs ${team} now. The person can take an open seat later.`];
     case "open":
@@ -454,7 +481,7 @@ export interface SeatAction {
 
 /** Who runs a team, in a few words. */
 export function seatLine(seat: CommissionerSeat): string {
-  const who = seat.state === "person" ? (seat.is_you ? "You" : "A person") : seat.state === "ai" ? "AI GM" : "Open for a new manager";
+  const who = seat.state === "person" ? (seat.is_you ? "You" : "A person") : seat.state === "ai" ? "AI GM" : seat.untouched ? "Open, nobody runs it until a new manager takes it" : "Open for a new manager";
   return seat.is_host ? `${who}, commissioner` : who;
 }
 
@@ -486,7 +513,9 @@ export function seatActions(seat: CommissionerSeat, tools: CommissionerTools | n
     if (has(tools.open_seat, id)) out.push({ action: "open", label: "Open for a new manager", note: "Anyone with the league code can take this team as it stands.", confirm: false, danger: false });
     if (has(tools.invite_back, id)) out.push({ action: "invite-back", label: "Invite back", note: "Opens the team for the person you removed.", confirm: false, danger: false });
   } else if (has(tools.close_seat, id)) {
-    out.push({ action: "close", label: "Close the seat", note: "An AI GM keeps running the team.", confirm: false, danger: false });
+    out.push(seat.untouched
+      ? { action: "close", label: "Hand to AI GM", note: "An AI GM runs the team from now on, even with the AI GM switch off.", confirm: false, danger: false }
+      : { action: "close", label: "Close the seat", note: "An AI GM keeps running the team.", confirm: false, danger: false });
   }
   return out;
 }

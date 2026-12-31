@@ -296,12 +296,14 @@ def test_a_claim_is_checked_again_at_the_run_the_player_the_dropped_player_the_r
 def test_the_claim_answer_says_when_claims_run_next_in_words_from_the_server():
     lg = League()
     out = lg.cmd("ann", "claim", lg.mid_week(), add=lg.free("RB"), drop=lg.state().rosters[lg.tid("ann")][-1])
-    assert out["ok"] and out["claims_run_at"] == "2025-09-10T14:00:00Z"
-    assert out["claims_run_text"] == "Claims run on Wednesday, September 10 at 10:00 AM Eastern, right after week 1 settles. There are no free agent pickups before then."
+    assert out["ok"] and out["claims_run_at"] == "2025-09-10T10:00:00Z"
+    assert out["claims_run_text"] == ("Claims run on Wednesday, September 10 at 6:00 AM Eastern, right after week 1 settles. "
+                                      "Players nobody owns can be added until their own game kicks off. A player who was just dropped, or whose game has started, "
+                                      "stays on waivers until the next run.")
     assert no_dashes(out["claims_run_text"])
     lg.settle(1)
     after = lg.cmd("ben", "claim", lg.mid_week(), add=lg.free("RB"), drop=lg.state().rosters[lg.tid("ben")][-1])
-    assert after["claims_run_at"] == "2025-09-17T14:00:00Z" and "Wednesday, September 17" in after["claims_run_text"]
+    assert after["claims_run_at"] == "2025-09-17T10:00:00Z" and "Wednesday, September 17" in after["claims_run_text"]
 
 
 # ------------------------------------------------------------------------------- the lock: a player who already played
@@ -470,16 +472,16 @@ def test_a_trade_accepted_on_saturday_with_a_player_who_already_played_moves_aft
     assert made["ok"], made
     seq = lg.state().seq
     got = accept(lg, "ben", made["trade_id"], SATURDAY)  # Brown played on Thursday
-    assert got["ok"] and got["status"] == "held" and got["held_until"] == "2025-10-15T14:00:00Z", got
+    assert got["ok"] and got["status"] == "held" and got["held_until"] == "2025-10-15T10:00:00Z", got
     assert got["players"] == [brown] and "A.J. Brown already played this week" in got["held_text"]
-    assert got["held_text"].endswith("so this trade goes through when week 6 settles on Wednesday, October 15 at 10:00 AM Eastern.") and no_dashes(got["held_text"])
+    assert got["held_text"].endswith("so this trade goes through when week 6 settles on Wednesday, October 15 at 6:00 AM Eastern.") and no_dashes(got["held_text"])
     state = lg.state()
     assert brown in state.rosters[lg.tid("ann")] and swift in state.rosters[lg.tid("ben")] and not trade_events(lg, seq)  # nothing moved on Saturday
     row = ft.rows_of(lg.store, lg.lid)[0]
     assert row["status"] == ft.REVIEW and row["review_result"] == "held"
     centre = ftv.centre(lg.store, lg.lid, "ann", "", SATURDAY)
     shown = next(t for t in centre["waiting"] if t["id"] == made["trade_id"])
-    assert shown["held"]["until"] == "2025-10-15T14:00:00Z" and "review" not in shown and shown["can"]["approve"] is False and shown["can"]["veto"] is False
+    assert shown["held"]["until"] == "2025-10-15T10:00:00Z" and "review" not in shown and shown["can"]["approve"] is False and shown["can"]["veto"] is False
     assert ft.approve(lg.store, lg.lid, "ann", made["trade_id"], {"command_id": cid(), "expected_week": 6}, SATURDAY)["reason"] in ("not_host", "own_trade", "not_in_review")
     lg.settle(6)
     events = lg.events_after(seq)

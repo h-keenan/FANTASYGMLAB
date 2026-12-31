@@ -28,7 +28,7 @@ from modules.sim.game_ai import (
 from modules.sim.game_ai_depth import cut_order
 from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
-from modules.sim.game_state import Emitter, GameState
+from modules.sim.game_state import Emitter, GameState, switch_on
 from modules.sim.types import is_pick_id
 from modules.sim.game_types import NON_TRADABLE, GameError, GameSnapshot, slot_positions
 
@@ -176,6 +176,38 @@ def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None,
     cid = f"c{state.seq}"
     em.emit(state.week, "user", "waiver_claim", id=cid, team=user, add=add, drop=drop, start_slot=start_slot, **({} if offer is None else {"bid": offer}))
     return next(c for c in state.claims if c["id"] == cid)
+
+
+def pickup_player(em: Emitter, add: str, drop: str | None, start_slot: str | None) -> dict[str, Any]:
+    """A real NFL league's free pickup (the commissioner's "Free pickups after waivers" switch): the player nobody owns joins the roster NOW, first come
+    first served. It is the ``waiver_result`` of a claim that settles on the spot (``why`` = "pickup"), so the fold, the transactions and the recap
+    read it like every other add. The log's next number decides two people who add the same player at the same instant: the second write is refused
+    and finds the player taken. Nothing is paid, whatever the league's waiver rule. A player released since the last weekly run is still on waivers
+    and can only be claimed, and the caller has already refused a player whose game started."""
+
+    state, snap = em.state, em.snap
+    _require_season(state)
+    user = snap.user_team.tid
+    if not switch_on(state, "free_pickups"):
+        raise GameError("pickups_off", "This league has free pickups turned off. Put in a claim instead.")
+    if add not in snap.players:
+        raise ValueError("Unknown player.")
+    name = snap.players[add].name
+    if add in state.owner_map():
+        raise GameError("player_taken", f"{name} is on a team now, so he cannot be added.")
+    if add in state.waived:
+        raise GameError("on_waivers", f"{name} was dropped since the last waiver run, so he stays on waivers until the next run and can only be claimed.")
+    if state.no_team(add):
+        raise GameError("no_team", f"{name} is not on an NFL team right now, so he cannot be signed.")
+    if drop is not None and drop not in state.rosters[user]:
+        raise ValueError("You can only drop players on your roster.")
+    if start_slot is not None and (start_slot not in snap.settings.slots or snap.players[add].pos not in slot_positions(start_slot)):
+        raise ValueError(f"{name} cannot play {start_slot}.")
+    roster, limit = state.rosters[user], snap.settings.roster_limit
+    if len(roster) - (1 if drop else 0) + 1 > limit and not (snap.settings.soft_limit and len(roster) - (1 if drop else 0) + 1 <= len(roster)):
+        raise GameError("roster_full", f"Your roster is full, so {name} cannot be added. Name a player to drop.")
+    em.emit(state.week, "user", "waiver_result", team=user, add=add, drop=drop, ok=True, reason="", start_slot=start_slot, claim_id=None, why="pickup")
+    return {"added": add, "dropped": drop}
 
 
 def upgrade_realism(em: Emitter) -> dict[str, int]:

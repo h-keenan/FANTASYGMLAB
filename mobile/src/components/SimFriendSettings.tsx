@@ -56,6 +56,8 @@ import {
   moveRef,
   refName,
   rulesBody,
+  switchList,
+  switchesStart,
   type DraftOrderMode,
   type RefMember,
 } from '../lib/simFriendRules';
@@ -242,6 +244,7 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
   const [deadline, setDeadline] = useState<number | string>(rules?.trade_deadline?.current ?? '');
   const [review, setReview] = useState(rules?.trade_review?.current ?? '');
   const [waiver, setWaiver] = useState(() => waiverStart(rules));
+  const [switches, setSwitches] = useState(() => switchesStart(rules));
   const draftOptions = useDraftOptions();
   const [choice, setChoice] = useState(() => draftChoiceStart(rules?.draft, null));
   const [choiceTouched, setChoiceTouched] = useState(false);
@@ -250,7 +253,7 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
   const deadlineNote = rules?.trade_deadline?.choices.find((c) => c.id === deadline)?.text ?? '';
   const reviewNote = rules?.trade_review?.choices.find((c) => c.id === review)?.text ?? '';
   const playoffNote = rules?.playoff_teams.choices.find((c) => c.id === playoff)?.text ?? '';
-  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review, waiver }, teamsChanged), ...(draftChanged ? draftChoiceBody(choice) : {}) };
+  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review, waiver, switches }, teamsChanged), ...(draftChanged ? draftChoiceBody(choice) : {}) };
   const choiceProblem = draftOptions && choiceTouched ? draftChoiceProblem(choice) : '';
   const nothing = Object.keys(body).length === 0;
 
@@ -334,6 +337,14 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
           </SetupField>
         ) : null}
         {draftOptions ? <DraftChoiceField options={draftOptions} choice={choice} error={choiceProblem || errors.draft} onChange={(next) => { setChoice(next); setChoiceTouched(true); }} /> : null}
+        {switchList(rules).some(({ sw }) => sw.editable) ? (
+          <SetupToggleGroup>
+            {switchList(rules).map(({ key, sw }, i) => (
+              <SetupToggleRow key={key} first={i === 0} label={sw.label} note={sw.choices?.find((c) => c.id === (switches[key] ?? sw.current))?.text ?? sw.text}
+                value={switches[key] ?? sw.current} onChange={(v) => setSwitches((cur) => ({ ...cur, [key]: v }))} />
+            ))}
+          </SetupToggleGroup>
+        ) : null}
         <FriendSettingsFields options={options} values={values} errors={errors} onChange={(k, v) => setValues((cur) => ({ ...cur, [k]: v }))} />
         <Problem text={message} />
         <Button label={FRIEND_SETTINGS_SAVE} loading={busy} disabled={nothing} disabledReason={nothing ? 'Change something to save.' : undefined} onPress={() => void save()} />

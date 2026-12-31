@@ -56,7 +56,7 @@ MIN_START_HUMANS = 1
 REPORT_REASONS = ("offensive", "sexual", "hate", "harassment", "impersonation", "spam", "other")
 REPORTS_TO_HIDE = 3  # this many different people hide a name for everyone until a founder looks at it (league_moderation)
 DISABLED_COMMANDS = ("advance", "sim_to", "undo", "revert", "realism_upgrade")
-COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue")
+COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue", "pickup")
 COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")  # it goes into a storage filter: nothing that could change the query
 
 PoolLoader = Callable[[GameSettings], Any]
@@ -287,7 +287,7 @@ def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], po
     return dataclasses.replace(snap, teams=tuple(teams))
 
 
-def open_season(snap: GameSnapshot, members: list[dict[str, Any]], seed: int):
+def open_season(snap: GameSnapshot, members: list[dict[str, Any]], seed: int, league: Mapping[str, Any] | None = None):
     """The opening state and its events: the seats, then the whole draft (each person's saved queue, the best public pick when it is
     empty or gone, AI GMs on their own taste), then week-1 lineups. Same inputs, same game, every time."""
 
@@ -298,6 +298,7 @@ def open_season(snap: GameSnapshot, members: list[dict[str, Any]], seed: int):
         tid = str(i + 1)
         em.emit(0, "engine", "seat_join", tid=tid)
         queues[tid] = [str(p) for p in (m.get("draft_queue") or [])]
+    friend_rules.emit_switches(em, league)  # the commissioner's switches that are off (none for a league that kept the defaults)
     ctx = draft.DraftContext(snap, state)
     while state.pick_index < ctx.total:
         n = state.pick_index
@@ -347,7 +348,7 @@ def start_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, p
     if store.get_snapshot(lid) is None:
         store.put_snapshot(lid, league_snapshot(league, members, pool_loader))
     snap = get_snapshot(store, lid)  # the stored one, always: a rerun after a crash must draft from the players it froze, not today's
-    _, events = open_season(snap, members, int(league["seed"]))
+    _, events = open_season(snap, members, int(league["seed"]), league)
     for i, m in enumerate(members):
         store.set_member(lid, str(m["user_id"]), {"tid": str(i + 1)})
     try:
@@ -425,10 +426,11 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
         em = Emitter(state, snap)
         start_seq = state.seq
         trades: list[dict[str, Any]] = []
+        healed: list[str] = []
         if league.get("variant") == "private":
             from modules.sim import friend_clock, friend_trades  # late: they read this module
 
-            friend_clock.heal_seats(store, lid, em, state)  # a seat nobody holds any more plays on autopilot before this week
+            healed = friend_clock.heal_seats(store, lid, em, state)  # a seat nobody holds any more plays on autopilot before this week
             trades = friend_trades.before_week(store, league, em, state, now)  # trades waiting for the commissioner go through in this week's own write
         elif league.get("variant") == "gauntlet":
             from modules.sim import friend_clock
@@ -440,6 +442,8 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
             store.append_events(lid, em.events)
         except GameConflict:  # a member's command landed first: replay the tick from the fresh log
             continue
+        if healed:
+            friend_clock.open_untouched(store, lid, state, healed)  # "AI GM takes over" is off: those teams are open for a new manager
         if trades:
             friend_trades.after_week(store, league, trades, state, now)
         _bookkeep(store, league, state, scheduled, now, tick_no + 1, start_seq, 0)
@@ -544,6 +548,13 @@ def _cmd_claim(em, snap, state, tid, seed, args):
     return {"claim_id": claim["id"]}
 
 
+def _cmd_pickup(em, snap, state, tid, seed, args):
+    add = str(args.get("add") or "")
+    drop = str(args["drop"]) if args.get("drop") else None
+    slot = str(args["start_slot"]) if args.get("start_slot") else None
+    return act.pickup_player(em, add, drop, slot)
+
+
 def _cmd_cancel_claim(em, snap, state, tid, seed, args):
     cid = str(args.get("id") or "")
     if not any(c["id"] == cid and c.get("team") == tid for c in state.claims):
@@ -578,7 +589,7 @@ def _cmd_trade_offer(em, snap, state, tid, seed, args):
             "counter": verdict.counter, "traded": trade is not None}
 
 
-_COMMAND_FNS = {"check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
+_COMMAND_FNS = {"check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
 
 
 def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -597,6 +608,8 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
     member = store.member(league_id, user_id)
     if member is None:
         return reply("league_not_found" if league.get("variant") == "private" else "not_member")  # a friend league answers a stranger as if it did not exist
+    if kind == "pickup" and league.get("real_season") is None:  # free pickups are a real NFL league's: a simulated league's waivers run as they always did
+        return reply("not_available", message="Free pickups are only in real NFL leagues. Put in a claim instead.")
     if kind == "draft_queue":
         if signup_closed(league, now):
             return reply("league_started")
@@ -631,7 +644,7 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
         state = store.load_state(league_id, snap)
         if week != state.week:
             return reply("week_mismatch", week=state.week)
-        if league.get("real_season") is not None and kind in ("lineup", "cut", "trade_offer"):  # per-player locks, judged now from the schedule table
+        if league.get("real_season") is not None and kind in ("lineup", "cut", "trade_offer", "pickup"):  # per-player locks, judged now from the schedule table
             from modules.sim import real_locks  # late: it reads this module
 
             try:
@@ -643,7 +656,7 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
                 return reply("schedule_unavailable", message=real_locks.SCHEDULE_DOWN)
         if league.get("real_season") is not None:
             view = viewer_snapshot(snap, league_id, tid)  # players who signed since the pool froze (state.real_added) are in the view now
-            if kind == "claim":  # a player in a trade somebody accepted (it goes through when the week settles) cannot also be dropped by a claim
+            if kind in ("claim", "pickup"):  # a player in a trade somebody accepted (it goes through when the week settles) cannot also be dropped by a claim
                 from modules.sim import friend_trades  # late: it reads this module
 
                 waiting = friend_trades.waiting_players(store, league_id)

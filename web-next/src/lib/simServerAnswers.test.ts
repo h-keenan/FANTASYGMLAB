@@ -82,7 +82,7 @@ describe("real answers, read the way the pages read them", () => {
   it("fill the commissioner rows and the trade lists without a gap", () => {
     for (const name of ["league_home_paused_host"]) {
       const rows = commissionerRows(ANSWERS[name].friend.commissioner, Date.parse("2027-01-04T12:00:00Z"), "en-US", "UTC");
-      expect(rows.length, name).toBe(5);
+      expect(rows.length, name).toBe(6);
       for (const row of rows) expect(row.value, `${name} ${row.key}`).not.toBe("");
     }
     for (const [name, centre] of Object.entries(ANSWERS)) {
