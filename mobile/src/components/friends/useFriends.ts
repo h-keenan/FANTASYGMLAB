@@ -3,8 +3,8 @@ import { AppState } from 'react-native';
 
 import { api } from '../../lib/api';
 import { createFriendsStore } from '../../lib/simFriendsStore';
-import { friendsErrorOff, friendsOff, type FriendsCountResponse } from '../../lib/simFriends';
-import { socialCountsFrom } from '../../lib/simSocial';
+import { subscribeAccountEpoch, accountEpoch } from '../../lib/accountCaches';
+import { friendsCountState, publishFriendsBadge, loadFriendsCount, resetFriendsCountStore, subscribeFriendsCount, type FriendsCountState } from '../../lib/friendsCountStore';
 
 /** The Friends page as a hook: the store from lib/simFriendsStore.ts wired to the API, read once when the screen opens. Web twin: useFriends.ts. */
 export function useFriendsStore() {
@@ -30,63 +30,33 @@ export function useFriendsStore() {
   useEffect(() => {
     void store.load();
   }, [store]);
+  // The header icon follows what the list just learned (an accepted or declined request) without asking again.
+  const badge = snap.data?.badge;
+  useEffect(() => {
+    if (badge !== undefined) publishFriendsBadge(badge);
+  }, [badge]);
   return { store, snap };
 }
 
-export type FriendsCountState = { status: 'pending' | 'off' | 'on'; count: number; /** Unread chat messages. */ chatUnread: number; /** Requests, league invites and unread chat: the one number on the header icon. */ total: number };
+export type { FriendsCountState } from '../../lib/friendsCountStore';
 
-const PENDING: FriendsCountState = { status: 'pending', count: 0, chatUnread: 0, total: 0 };
-const OFF: FriendsCountState = { status: 'off', count: 0, chatUnread: 0, total: 0 };
-
-function onState(res: FriendsCountResponse): FriendsCountState {
-  const c = socialCountsFrom(res);
-  return { status: 'on', count: c.count, chatUnread: c.chat_unread, total: c.total };
-}
-
-// Several places ask at the same moment (the phone header and the wide header both mount the icon): they share one request for a few seconds.
-let recent: { at: number; call: Promise<FriendsCountResponse> } | null = null;
-/** For tests: forget the shared read. */
+/** For tests: forget the shared read and the count. */
 export function resetSharedCount(): void {
-  recent = null;
-}
-
-function sharedCount(): Promise<FriendsCountResponse> {
-  const now = Date.now();
-  if (recent && now - recent.at < 3000) return recent.call;
-  const call = api.getFriendsCount();
-  recent = { at: now, call };
-  call.catch(() => {
-    if (recent?.call === call) recent = null;
-  });
-  return call;
+  resetFriendsCountStore();
 }
 
 /**
- * The number on the people icon (GET /friends/count). Nothing is drawn until it answers; a 404, `friends_unavailable` or any failure means
- * no icon at all, never an error. It reads again when the app comes back to the front.
+ * The number on the people icon (GET /friends/count, kept in lib/friendsCountStore.ts so the Friends and Chats lists can move it). Nothing is
+ * drawn until it answers. `off` (a 404 or `friends_unavailable`) means friends is switched off; `failed` means the read did not go through:
+ * the icon is hidden for both, but only `off` takes the Friends and Chats tabs away. It reads again when the app comes back to the front.
  */
 export function useFriendsCount(enabled = true): FriendsCountState & { reload: () => void } {
-  const [state, setState] = useState<FriendsCountState>(PENDING);
+  const state = useSyncExternalStore(subscribeFriendsCount, friendsCountState, friendsCountState);
+  const epoch = useSyncExternalStore(subscribeAccountEpoch, accountEpoch, accountEpoch);
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    const read = (res: FriendsCountResponse | undefined) => {
-      if (!live) return;
-      if (!res) setState(OFF);
-      else if (res.ok) setState(onState(res));
-      else if (friendsOff(res)) setState(OFF);
-      else setState((s) => (s.status === 'on' ? s : OFF));
-    };
-    Promise.resolve()
-      .then(() => sharedCount())
-      .then(read, (e: unknown) => {
-        if (live) setState((s) => (s.status === 'on' && !friendsErrorOff(e) ? s : OFF));
-      });
-    return () => {
-      live = false;
-    };
-  }, [tick, enabled]);
+    if (enabled) void loadFriendsCount(() => api.getFriendsCount());
+  }, [tick, enabled, epoch]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') setTick((n) => n + 1);
