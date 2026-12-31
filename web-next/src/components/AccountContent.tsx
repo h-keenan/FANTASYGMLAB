@@ -12,7 +12,7 @@ import {
 import { PageTitle } from "@/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
 
-import type { MeResponse, PushCategory, ReferralStatusResponse } from "@/lib/api";
+import type { MeResponse, PushCategories, PushCategory, ReferralStatusResponse } from "@/lib/api";
 import { SkeletonCard } from "@/components/Skeleton";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { ReferralCard } from "@/components/ReferralCard";
@@ -47,6 +47,7 @@ import { basketballData } from "@/lib/basketball";
 import { BB_COPY, BB_PATH } from "@/lib/basketballView";
 import { ReportProblemSheet } from "@/components/ReportProblemSheet";
 import { REPORT_COPY } from "@/lib/reportProblem";
+import { withSimLeaguesSetting } from "@/lib/simAlerts";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /** Mirrors mobile/src/screens/MoreScreen.tsx's PUSH_CATEGORY_LABELS exactly
@@ -490,23 +491,24 @@ function PushSettings({
   pushCategories,
   onTogglePushCategory,
 }: {
-  pushCategories: Record<PushCategory, boolean>;
+  pushCategories: PushCategories;
   onTogglePushCategory: (category: PushCategory, enabled: boolean) => void | Promise<void>;
 }) {
   const [togglingPush, setTogglingPush] = useState<PushCategory | null>(null);
   const [pushNote, setPushNote] = useState<string | null>(null);
-  const onCount = PUSH_CATEGORY_LABELS.filter((item) => pushCategories[item.value]).length;
+  const rows = withSimLeaguesSetting(PUSH_CATEGORY_LABELS, pushCategories);
+  const onCount = rows.filter((item) => pushCategories[item.value]).length;
   return (
-    <ExpandSetting icon="bell" label="Push notifications" value={`${onCount} of ${PUSH_CATEGORY_LABELS.length} on`}>
+    <ExpandSetting icon="bell" label="Push notifications" value={`${onCount} of ${rows.length} on`}>
       <Surface padding="none" className="flex flex-col">
-        {PUSH_CATEGORY_LABELS.map((item) => (
+        {rows.map((item) => (
           <ListRow
             key={item.value}
             title={item.label}
             subtitle={item.description}
             trailing={
               <Toggle
-                checked={pushCategories[item.value]}
+                checked={Boolean(pushCategories[item.value])}
                 disabled={togglingPush === item.value}
                 stateLabel={pushCategories[item.value] ? "On" : "Off"}
                 label={item.label}
@@ -725,7 +727,7 @@ export function AccountContent({
   /** Reject to say the change was not saved: the switch is put back and the row says so. */
   onToggleCommunityOptOut: (next: boolean) => void | Promise<void>;
   /** null while loading; with pushError set the Notifications group shows the failure and a Try again. */
-  pushCategories: Record<PushCategory, boolean> | null;
+  pushCategories: PushCategories | null;
   pushError?: string | null;
   onRetryPush?: () => void;
   onTogglePushCategory: (category: PushCategory, enabled: boolean) => void | Promise<void>;

@@ -156,6 +156,11 @@ function routeNotificationTap(data: unknown): void {
     return;
   }
 
+  if (target.screen === 'SimLeagueAlert') {
+    navigateInOpenTab(target.target, target.params);
+    return;
+  }
+
   if (target.screen === 'GmGame') {
     navigateInOpenTab('GmGame');
     return;

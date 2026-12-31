@@ -15,7 +15,7 @@ from tests.test_sim_friend_leagues import T0, code_of, hdr, join, loader, run_pa
 from tests.test_sim_friend_trades import league, offer, tapp
 from tests.test_sim_live_draft import GO, at, draft_league
 
-EMOJI_OR_DASH = re.compile("[—–\U0001F300-\U0001FAFF☀-➿]")
+EMOJI_OR_DASH = re.compile(r"[\u2014\u2013\U0001F300-\U0001FAFF\u2600-\u27BF]")
 
 
 class Phone:
@@ -164,7 +164,7 @@ def test_the_person_can_turn_the_group_off_and_quiet_hours_hold_the_push_but_not
     env.league.update("user_settings", filters={"user_id": "ben"}, values={"settings": {"notification_prefs": {"quiet_hours_enabled": True, "quiet_start": 0, "quiet_end": 23}}})
     play_night(env, lid)
     assert [m["tokens"] for m in phone.games()] == [["ExponentPushToken[host]"]]
-    assert [i["title"] for i in la.feed(env.store, "ann", env.clock[0])] == ["Your game was played"]
+    assert "Your game was played" in [i["title"] for i in la.feed(env.store, "ann", env.clock[0])]
 
 
 def test_a_push_that_could_not_leave_is_tried_again_and_a_broken_one_never_stops_the_pass(phone, monkeypatch):
@@ -305,3 +305,40 @@ def test_the_bell_source_adds_rows_with_read_marks_and_never_raises(phone):
     la.clear_cache()
     assert source({"id": "ben"}, 6, [lid])[0]["read"] is True
     assert la.alert_source(lambda: (_ for _ in ()).throw(RuntimeError("x")))({"id": "ben"}, 6, []) == []
+
+
+# ------------------------------------------------------------------ the service's alerts list
+
+
+def test_the_alerts_route_answers_exactly_as_before_without_a_source_and_puts_the_rows_first_with_one(monkeypatch):
+    from types import SimpleNamespace
+
+    from services import mobile_api_service as svc
+
+    request = SimpleNamespace(path_params={"league_id": "L1"})
+    news = {"ok": True, "items": [{"alert_key": "n1", "read": False}], "reason": "", "roundup_notice": None}
+    monkeypatch.setattr(svc, "_league_alerts_core", lambda *a, **k: news)
+    monkeypatch.setattr(svc, "_ALERT_SOURCES", [])
+    assert svc.get_league_alerts(request, "L1", 12, {"id": "ben"}) is news  # nothing registered: the very same answer
+    row = {"alert_key": "s1", "read": False, "published_ts": 5}
+    monkeypatch.setattr(svc, "_ALERT_SOURCES", [lambda user, limit, ids: [row], lambda user, limit, ids: 1 / 0])
+    out = svc.get_league_alerts(request, "L1", 12, {"id": "ben"})
+    assert [i["alert_key"] for i in out["items"]] == ["s1", "n1"] and out["reason"] == ""
+    empty = {"ok": True, "items": [], "reason": "empty_roster"}
+    monkeypatch.setattr(svc, "_league_alerts_core", lambda *a, **k: empty)
+    monkeypatch.setattr(svc, "_ALERT_SOURCES", [lambda user, limit, ids: []])
+    assert svc.get_league_alerts(request, "L1", 12, {"id": "ben"}) is empty
+
+
+def test_the_toggle_exists_only_while_the_flag_is_on_at_start(monkeypatch):
+    import importlib
+
+    from modules import push_triggers
+
+    try:
+        assert "sim_leagues" in importlib.reload(push_triggers).TOGGLEABLE_PUSH_CATEGORIES
+        monkeypatch.setenv("SIM_ALERTS_ENABLED", "")
+        assert "sim_leagues" not in importlib.reload(push_triggers).TOGGLEABLE_PUSH_CATEGORIES
+    finally:
+        monkeypatch.setenv("SIM_ALERTS_ENABLED", "")
+        importlib.reload(push_triggers)

@@ -186,6 +186,16 @@ export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: 
 
   const rowStyle = { opacity: alert.read ? 0.65 : 1 } as const;
 
+  if (hasLink && String(alert.link).startsWith("/")) {
+    // A Fantasy Sim league alert: its link is a page of this site, opened in place (never a new tab).
+    return (
+      <AccentCard accent={alert.read ? "var(--color-border-strong)" : accent} compact className="relative" style={rowStyle}>
+        {body}
+        <Link href={alert.link as string} onClick={() => onOpen(alert)} aria-label={alert.title ?? "Open"} className="absolute inset-0" />
+      </AccentCard>
+    );
+  }
+
   if (hasLink) {
     // A <button> (the identity chip) can't nest inside a real <a> — invalid
     // HTML. The link becomes an absolutely-positioned full-cover sibling

@@ -16,6 +16,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { eventBadgeColors } from '../lib/eventBadgeColors';
+import { simAlertTarget } from '../lib/simAlerts';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -128,6 +129,12 @@ export default function AlertsSection({
 
   const openAndMarkRead = (item: AlertItem) => {
     if (!item.read) markRead(item.alert_key);
+    const sim = simAlertTarget(item);
+    if (sim) {
+      // A Fantasy Sim league alert opens its own screen in the app, never a web page.
+      (navigation.navigate as (screen: string, params?: object) => void)(sim.screen, sim.params);
+      return;
+    }
     if (item.link) void Linking.openURL(item.link);
   };
 

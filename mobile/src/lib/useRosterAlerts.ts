@@ -6,6 +6,7 @@ import { api, type AlertItem, type RoundupNotice } from './api';
 import { alertReadSync, currentAlertReadUserId } from './alertReads';
 import { toUserErrorMessage } from './errorMessages';
 import { queryKeys } from './queryKeys';
+import { keepInRosterAlerts } from './simAlerts';
 import { NOT_READY_MESSAGES } from './notReadyPages';
 
 /**
@@ -65,7 +66,7 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
     if (enabled) void load();
   }, [load, enabled]);
 
-  const rostered = useMemo(() => items.filter((item) => item.matched_player_id && item.roster_relationship), [items]);
+  const rostered = useMemo(() => items.filter(keepInRosterAlerts), [items]);
   const unread = useMemo(() => rostered.filter((item) => !item.read).length, [rostered]);
 
   /** Marks one alert read right away; the sync never blocks or errors the tap (retried on the next load if offline). */

@@ -339,7 +339,7 @@ export function NewsContent({
         sections.length === 0 ? emptyCopy : <div className="desk-prose"><FeedSections items={data.items} /></div>
       ) : (
         <NewsDigest
-          alerts={alerts?.items ?? []}
+          alerts={(alerts?.items ?? []).filter((item) => !item.sim_screen)}
           general={data.items}
           reasonNote={alerts && alerts.items.length === 0 ? alertsReasonMessage(alerts.reason) : null}
           alertsFailed={alertsFailed}

@@ -42,6 +42,7 @@ const ALERT_NAME: Record<PushCategory, string> = {
   trade_deadline: "trade deadline alerts",
   weekly_roundup: "weekly roundups",
   sim_week_ready: "Fantasy Sim reminders",
+  sim_leagues: "Fantasy Sim league alerts",
 };
 
 export const KEEP_PROMPT_KEEP_LABEL = "Keep them";

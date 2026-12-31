@@ -22,6 +22,9 @@ export interface PushNotificationData {
   url?: string;
   /** Batch id reported back via POST /v1/notifications/opened. */
   notification_id?: string;
+  /** Fantasy Sim league alerts (modules/sim/league_alerts.py): the app screen and its parameters. */
+  screen?: string;
+  params?: Record<string, string>;
 }
 
 export type PushTapTarget =
@@ -33,9 +36,13 @@ export type PushTapTarget =
   | { screen: 'News'; initialTab: 'league'; leagueId: string; leagueName: string; recapsTab: 'roundup' | 'recap'; week?: number }
   | { screen: 'NewsFeed'; leagueId: string; leagueName: string }
   | { screen: 'TradeHistory' }
+  | { screen: 'SimLeagueAlert'; target: string; params: Record<string, string> }
   | { screen: 'GmGame' }
   | { screen: 'Basketball' }
   | null;
+
+/** The only screens a Fantasy Sim league alert may open (a push cannot name any other). */
+const SIM_ALERT_SCREENS = new Set(['SimLeagues', 'SimLeagueDetail', 'SimLeagueTrades', 'SimLeagueDraft', 'SimLobbyDetail']);
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -51,6 +58,15 @@ export function resolvePushTapTarget(data: unknown): PushTapTarget {
   // the pending outcome prompt lives. league_id is not needed for that.
   if (str(payload.type) === 'trade_outcome_followup' || str(payload.category) === 'trade_followup') {
     return { screen: 'TradeHistory' };
+  }
+
+  // Fantasy Sim friends league alerts (game played, trade offer, draft, someone joined) open the league screen they are about.
+  if (str(payload.category) === 'sim_leagues') {
+    const target = str(payload.screen);
+    if (!SIM_ALERT_SCREENS.has(target)) return { screen: 'SimLeagueAlert', target: 'SimLeagues', params: {} };
+    const params: Record<string, string> = {};
+    for (const [key, value] of Object.entries(payload.params ?? {})) if (typeof value === 'string') params[key] = value;
+    return { screen: 'SimLeagueAlert', target, params };
   }
 
   // Fantasy Sim week-ready is league-free: it opens the Sim hub.

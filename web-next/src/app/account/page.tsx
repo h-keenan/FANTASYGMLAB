@@ -6,7 +6,7 @@ import { loadData } from "@/lib/loadState";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 
 import { useAuth } from "@/context/AuthContext";
-import { api, ApiError, type PushCategory } from "@/lib/api";
+import { api, ApiError, type PushCategories, type PushCategory } from "@/lib/api";
 import { AccountContent } from "@/components/AccountContent";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
@@ -90,7 +90,7 @@ export default function AccountPage() {
     pushNow = {};
   }
   const communityOptedOut = communityNow ?? (communityData ? communityData.opted_out : null);
-  const pushCategories: Record<PushCategory, boolean> | null = pushData ? { ...pushData.categories, ...pushNow } : null;
+  const pushCategories: PushCategories | null = pushData ? { ...pushData.categories, ...pushNow } : null;
   const referral = loadData(referralLoad.state);
 
   // A failed save puts the switch back AND rejects, so the row can say it was set back (never a silent revert).

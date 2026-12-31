@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { AccountContent } from "./AccountContent";
 
 vi.mock("@/components/SavedLeaguesSection", () => ({ SavedLeaguesSection: () => null }));
 vi.mock("@/components/NotificationControls", () => ({ NotificationControls: () => null }));
-import type { MeResponse, PushCategory } from "@/lib/api";
+import type { MeResponse, PushCategories } from "@/lib/api";
 
 function user(overrides: Partial<MeResponse["user"]>): MeResponse["user"] {
   return {
@@ -19,7 +19,7 @@ function user(overrides: Partial<MeResponse["user"]>): MeResponse["user"] {
   };
 }
 
-const ALL_CATEGORIES_ON: Record<PushCategory, boolean> = {
+const ALL_CATEGORIES_ON: PushCategories = {
   top_priority: true,
   watch: true,
   recap: true,
@@ -156,6 +156,17 @@ describe("AccountContent", () => {
 
     fireEvent.click(injuryToggle as Element);
     expect(onTogglePushCategory).toHaveBeenCalledWith("injury", true);
+  });
+
+  it("lists the Fantasy Sim leagues group only when the server sent its key, and toggles it", () => {
+    renderContent({ pushCategories: ALL_CATEGORIES_ON });
+    expect(screen.queryByText("Fantasy Sim leagues")).not.toBeInTheDocument();
+    cleanup();
+    const onTogglePushCategory = vi.fn();
+    renderContent({ pushCategories: { ...ALL_CATEGORIES_ON, sim_leagues: true }, onTogglePushCategory });
+    const row = screen.getByText("Fantasy Sim leagues").closest("[data-testid='list-row']");
+    fireEvent.click(row?.querySelector('[role="switch"]') as Element);
+    expect(onTogglePushCategory).toHaveBeenCalledWith("sim_leagues", false);
   });
 
   it("hides the push notifications block entirely when pushCategories is null", () => {

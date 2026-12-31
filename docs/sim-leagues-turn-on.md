@@ -40,6 +40,12 @@ Add the lines of a stage to `.env`, then run `docker compose up -d mobile-api`. 
 | 4. Ranked leagues | `SIM_LEAGUES_ENABLED=1`, `SIM_CARD_STYLES_ENABLED=1` | This week's league is open to join. Leagues start on Mondays |
 | 5. The Gauntlet | `SIM_GAUNTLET_ENABLED=1` | Turn on when we want the first one |
 
+| 6. Alerts | `SIM_ALERTS_ENABLED=1` (also needs stage 2) | Play a game night: each person gets "Your game was played", and a trade offer or a new member shows in the alerts bell. Settings > Push notifications lists "Fantasy Sim leagues" |
+
+Alerts need no SQL: they use `push_notification_log`, `push_tokens`, `user_settings` and `mobile_alert_reads`, which the site already has. The key is read when the API starts, so run `docker compose up -d mobile-api` after changing it (the league clock service picks it up on its next run). Offers need `docs/supabase_sim_trades.sql`; "someone joined" works from the lobby.
+
+If the clock timer stops, a normal read of the leagues list or the alerts bell plays the late night from the API (only within two minutes of its time; a later one moves on 15 minutes at a time, as for any late clock). Restart the timer: `sudo systemctl restart fantasydesk-sim-leagues.timer`.
+
 Not yet: `FRIENDS_ENABLED` (the friends list). Its server part is in, its pages are not. It also needs `USERNAMES_ENABLED`.
 
 Rank season 1 starts on `ANCHOR` in `modules/sim/league_ranks.py` (2027-01-04). If ranked leagues start on a later Monday, change that date
