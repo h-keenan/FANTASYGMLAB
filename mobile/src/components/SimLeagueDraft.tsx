@@ -27,8 +27,9 @@ import { useNotice } from './NoticeToast';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { clockText } from '../lib/autoDraft';
+import { useBottomPillContext } from '../lib/useBottomPillContext.ts';
 import { createQueueSaver, type QueueSaveStatus, type QueueSaver } from '../lib/draftQueueSaver';
-import { playerSurname } from '../lib/playerNameDisplay';
+import { playerSurname, shortPlayerName } from '../lib/playerNameDisplay';
 import { simDraftBarModel, simDraftNeedPills, simDraftSummaryParts, simRecentPickCards } from '../lib/simDraft';
 import { SIM_QUEUE_FULL_TEXT, SIM_QUEUE_MAX, simPositionsFor, simQueueReducer, simRosterNeeds, simValueOverAdpLabel, simValueOverAdpTone, type SimGamePlayer } from '../lib/simGame';
 import { simGradeOf } from '../lib/simGrade';
@@ -248,6 +249,37 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
   const holder = room.clock ? names[room.clock.team_id] : undefined;
   const autoOn = Boolean(you?.auto);
 
+  // The player the bar offers: the head of your queue, else the best player your team can take.
+  const suggestion: { player: RoomRowPlayer; kicker: string } | null = (() => {
+    const fromQueue = queued.find((p) => !taken.has(p.id));
+    if (fromQueue) return { player: fromQueue, kicker: 'Next in your queue' };
+    const best = (room.best?.items ?? []).find((p) => p.fits !== false) ?? room.best?.items?.[0];
+    return best ? { player: roomPlayer(best), kicker: 'Best available' } : null;
+  })();
+  // The panel tabs live in the bottom bar, as in the solo draft; on the clock its button drafts the suggested player. Web twin: SimLeagueDraft.tsx.
+  const short = suggestion ? shortPlayerName(suggestion.player.name) : '';
+  const inRoom = room.state === 'live' || room.state === 'paused';
+  const tabs = [
+    { key: 'clock' as const, label: 'Clock', glyph: 'history' as const },
+    { key: 'board' as const, label: 'Best', glyph: 'players' as const },
+    { key: 'queue' as const, label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ''}`, glyph: 'queue' as const },
+    { key: 'team' as const, label: 'Team', glyph: 'recaps' as const },
+  ];
+  const pillOwnsTabs = useBottomPillContext(
+    inRoom
+      ? {
+          id: 'league-draft',
+          label: 'Draft panels',
+          tabs,
+          activeKey: panel,
+          onSelect: (key) => setPanel(key as Panel),
+          primary: onClock && suggestion
+            ? { key: 'draft', label: `Draft ${short}`, busy: Boolean(pickBusy), onPress: () => void pick(suggestion.player) }
+            : { key: 'autopick', label: autoOn ? 'Autopick on' : 'Autopick', glyph: 'recommended', disabled: autoBusy, onPress: () => void setAuto(!autoOn) },
+        }
+      : null,
+  );
+
   const loadBest = useCallback(
     async (query: string, signal: AbortSignal) => {
       const q = new URLSearchParams(query);
@@ -273,17 +305,11 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
     );
   }
 
-  // The player the bar offers: the head of your queue, else the best player your team can take.
-  const suggestion: { player: RoomRowPlayer; kicker: string } | null = (() => {
-    const fromQueue = queued.find((p) => !taken.has(p.id));
-    if (fromQueue) return { player: fromQueue, kicker: 'Next in your queue' };
-    const best = (room.best?.items ?? []).find((p) => p.fits !== false) ?? room.best?.items?.[0];
-    return best ? { player: roomPlayer(best), kicker: 'Best available' } : null;
-  })();
-
   const rowActions = (player: SimGamePlayer) => {
     const row = player as RoomRowPlayer;
-    return onClock ? <SimDraftIconButton icon="checkmark" primary filled={queue.ids[0] === player.id} label={`Draft ${player.name}`} disabled={row.fits === false || Boolean(pickBusy)} onPress={() => pick(row)} /> : null;
+    return onClock ? <SimDraftIconButton icon="checkmark" primary filled={queue.ids[0] === player.id} label={`Draft ${player.name}`} disabled={row.fits === false || Boolean(pickBusy)} onPress={() => pick(row)} /> : (
+      <SimDraftIconButton icon={queue.ids.includes(player.id) ? 'bookmark' : 'bookmark-outline'} active={queue.ids.includes(player.id)} label={queue.ids.includes(player.id) ? `Remove ${player.name} from queue` : `Queue ${player.name}`} onPress={() => toggleQueue(row)} />
+    );
   };
   const rowChips = (player: SimGamePlayer) => {
     const row = player as RoomRowPlayer;
@@ -480,7 +506,6 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
           offsetMs={offsetMs}
           now={now}
           commissioner={commissioner}
-          teams={<SimLeagueDraftTeams room={room} defaultOpen />}
           queue={
             <View style={common.stack}>
               {failedStrip}
@@ -499,21 +524,12 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
     <View style={common.stack}>
       {behindStrip}
       {failedStrip}
+      {pillOwnsTabs ? null : <SegmentedTabBar<Panel> options={tabs} active={panel} onChange={setPanel} />}
       {panel === 'clock' ? header : null}
       {panel === 'clock' ? commissioner : null}
       {panel === 'clock' ? <SimLeagueDraftTeams room={room} /> : null}
       {panel === 'clock' ? <SimDraftOverview draft={draft} teams={teamCount} onFullBoard={() => setFullBoard(true)} /> : null}
       <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={teamCount} onOpen={(p) => setSheet(p as RoomRowPlayer)} />
-      <SegmentedTabBar<Panel>
-        options={[
-          { key: 'clock', label: 'Clock', glyph: 'history' },
-          { key: 'board', label: 'Best', glyph: 'players' },
-          { key: 'queue', label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ''}`, glyph: 'queue' },
-          { key: 'team', label: 'Team', glyph: 'recaps' },
-        ]}
-        active={panel}
-        onChange={setPanel}
-      />
       {panel === 'board' ? board : panel === 'queue' ? queuePanel : panel === 'team' ? teamPanel : null}
       <LeaguePlayerSheet player={sheet} onClose={() => setSheet(null)} onClock={onClock} busy={Boolean(pickBusy)} onDraft={(p) => void pick(p)} queued={sheet ? queue.ids.includes(sheet.id) : false} onToggleQueue={toggleQueue} />
     </View>
@@ -579,7 +595,7 @@ function LeaguePlayerSheet({
               <AppText style={common.bodyStrong}>{value}</AppText>
             </View>
           ))}
-          {player.fits === false ? <AppText style={common.small}>Your team cannot take him right now. It still has to be able to fill its starting lineup.</AppText> : null}
+          {player.fits === false ? <AppText style={common.small}>This player does not fit your team right now. You still have starting spots to fill.</AppText> : null}
           {onClock && onDraft ? <Button label={`Draft ${player.name}`} loading={busy} disabled={player.fits === false} onPress={() => onDraft(player)} /> : null}
           {onToggleQueue ? <Button variant="secondary" label={queued ? 'Remove from queue' : 'Add to queue'} onPress={() => onToggleQueue(player)} /> : null}
         </View>

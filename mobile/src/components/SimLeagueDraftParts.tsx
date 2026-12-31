@@ -40,7 +40,7 @@ function hereText(team: RoomTeam): string | undefined {
 }
 
 /** Everyone in the draft: who is in the room, who is an AI GM and who is on autopick. Tap to open. */
-export function SimLeagueDraftTeams({ room, defaultOpen = false }: { room: DraftRoom; defaultOpen?: boolean }) {
+export function SimLeagueDraftTeams({ room }: { room: DraftRoom }) {
   const teams = room.teams ?? [];
   if (teams.length === 0) return null;
   const here = teams.filter((t) => t.here).length;
@@ -53,7 +53,6 @@ export function SimLeagueDraftTeams({ room, defaultOpen = false }: { room: Draft
       testID="draft-teams"
       tone="muted"
       persist={false}
-      defaultOpen={defaultOpen}
       parts={[
         { key: 'here', text: `${here} in the room`, strong: true },
         ...(ai ? [{ key: 'ai', text: `${ai} AI GM${ai === 1 ? '' : 's'}` }] : []),
@@ -96,10 +95,9 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun }: { room: DraftR
                 key={c.key}
                 size="sm"
                 label={c.label}
-                variant={c.key === 'start' || c.key === 'pause' || c.key === 'resume' ? 'primary' : 'secondary'}
+                variant={c.key === 'start' || c.key === 'resume' ? 'primary' : 'secondary'}
                 loading={busy === c.key}
                 disabled={!c.enabled || (busy !== null && busy !== c.key)}
-                disabledReason={!c.enabled ? c.why : undefined}
                 onPress={() => onRun(c.key)}
               />
             ),
@@ -115,7 +113,7 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun }: { room: DraftR
 }
 
 /** Before the draft: when it starts (a countdown by the server's clock), the order, who is here, and your queue. */
-export function SimLeagueScheduled({ room, offsetMs, now, commissioner, teams, queue }: { room: DraftRoom; offsetMs: number; now: number; commissioner: ReactNode; teams: ReactNode; queue: ReactNode }) {
+export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }: { room: DraftRoom; offsetMs: number; now: number; commissioner: ReactNode; queue: ReactNode }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const toStart = secondsToStart(room.draft.start_at, offsetMs, now);
@@ -145,6 +143,7 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, teams, q
                   key={o.team_id}
                   avatar={team?.is_ai ? <AiSeatMark /> : <SimTeamLogo name={o.name} size="row" />}
                   title={`${o.pick}. ${o.name}${o.team_id === you ? ' (you)' : ''}`}
+                  subtitle={team ? hereText(team) : undefined}
                   trailing={team ? <TeamTagChip team={team} /> : undefined}
                 />
               );
@@ -152,7 +151,6 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, teams, q
           </View>
         </Surface>
       </View>
-      {teams}
       {queue}
     </View>
   );
