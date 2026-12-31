@@ -2,10 +2,11 @@
 //
 // The Daily Season: the response types of /v1/sim/daily, /daily/start and /daily/leaderboard, and the words and view helpers the card on
 // the Fantasy Sim start page, the finished result and the daily leaderboard use. Pure, no React. Backend: modules/sim/daily_play.py,
-// daily_core.py, daily_api.py. Nothing here names a person: the answers carry no usernames or emails.
-import { cleanTeamName, isLeaguesOff, localDayTimeText, ordinal, parseWhen, recordText, type LeagueEnvelope } from "./simLeagues.ts";
+// daily_core.py, daily_api.py. A person is shown by username only ("Player" without one), never by a team name or an email.
+import { isLeaguesOff, localDayTimeText, ordinal, parseWhen, recordText, type LeagueEnvelope } from "./simLeagues.ts";
 import { simErrorText } from "./simErrorText.ts";
 import type { RankInfo } from "./simLeagueRanks.ts";
+import { usernameLabel } from "./simUsername.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
 
@@ -96,6 +97,7 @@ export type DailyTodayResponse = LeagueEnvelope & Partial<DailyToday>;
 
 export interface DailyBoardRow {
   place: number;
+  /** The team name. Not shown: the board names people by username (`dailyRowName`). */
   name: string;
   finish: string;
   finish_label: string;
@@ -146,9 +148,11 @@ export const DAILY_START_TITLE_DRAFT = "Today's draft";
 export const DAILY_FREE_LINE_DRAFT = "Free. One try a day. The same pool and the same seat for everyone.";
 export const DAILY_START_NOTE_DRAFT = "One try. Picks cannot be undone, and you can leave and come back. Finish the season within 48 hours of the day's start to be ranked.";
 export const DAILY_START_BUTTON_DRAFT = "Start the draft";
-export const DAILY_NAME_LABEL = "Team name (optional)";
-export const DAILY_NAME_HINT = "Your Team";
-export const DAILY_NAME_MAX = 40;
+export const DAILY_NO_USERNAME = "Player";
+export const DAILY_PICK_USERNAME = "Pick a username";
+export const DAILY_PICK_USERNAME_NOTE = "Other people see you as Player until you pick one.";
+export const DAILY_REPORT_OPEN = "Report a username";
+export const DAILY_REPORT_PICK = "Which username is a problem?";
 export const DAILY_RANK_PENDING_TITLE = "Your rank change is being worked out";
 export const DAILY_RANK_PENDING_NOTE = "It shows here as soon as it is ready. Check back in a moment.";
 export const DAILY_RANK_MOVED_TITLE = "What moved your rank";
@@ -170,7 +174,7 @@ export const DAILY_NOT_OPEN = { title: "The Daily Season is not open yet", subti
 const REASONS: Record<string, string> = {
   sim_busy: "Busy right now. Try again.",
   sim_storage_unavailable: "The Daily Season is not available yet.",
-  not_reportable: "That team name can not be reported.",
+  not_reportable: "That username can not be reported.",
 };
 
 /** The plain message for an answer that was not ok. */
@@ -319,6 +323,17 @@ export function nextDailyPage(res: Pick<DailyBoardResponse, "page" | "pages">): 
   return page < (res.pages ?? 1) ? page + 1 : null;
 }
 
+/** Who a board row is: "@username", or "Player" for somebody without one or whose username is hidden for you. Never the team name. */
+export function dailyRowName(r: Pick<DailyBoardRow, "username">): string {
+  return usernameLabel(r.username) || DAILY_NO_USERNAME;
+}
+
+/** True when your own row is on the board without a username: offer to pick one. */
+export function dailyNeedsUsername(res: Pick<DailyBoardResponse, "rows" | "you">): boolean {
+  const mine = (res.rows ?? []).find((r) => r.is_you) ?? res.you;
+  return !!mine && !mine.username;
+}
+
 const rowKey = (r: DailyBoardRow) => r.public_id ?? `place-${r.place}-${r.name}`;
 
 /** Adds a page to what has loaded: a person already shown is not doubled when a page is asked for twice. */
@@ -340,7 +355,7 @@ export function dailyRowSubtitle(r: Pick<DailyBoardRow, "is_you" | "finish_label
 }
 
 export function dailyRowAria(r: DailyBoardRow): string {
-  return `${r.place}. ${r.name}${r.is_you ? " (you)" : ""}, ${r.finish_label}, ${recordText(r)}, ${pointsScoredText(r.points)} points`;
+  return `${r.place}. ${dailyRowName(r)}${r.is_you ? " (you)" : ""}, ${r.finish_label}, ${recordText(r)}, ${pointsScoredText(r.points)} points`;
 }
 
 export function dailyBoardIsEmpty(res: Pick<DailyBoardResponse, "rows" | "you">): boolean {
@@ -356,7 +371,7 @@ export function boardClosesLine(closesAt: string | null | undefined, nowMs: numb
 
 // -------------------------------------------------------------------------------------------------------------- starting
 
-/** What a tap on the main button does for each card: open the game, ask for a name first, finish setting the game up, or go to the board. */
+/** What a tap on the main button does for each card: open the game, show what one try means first, finish setting the game up, or go to the board. */
 export type DailyAction = "sheet" | "open" | "resume" | "board" | "none";
 
 export function dailyAction(kind: DailyCardKind): DailyAction {
@@ -381,13 +396,12 @@ export async function startDailySeason(deps: {
   shown: Pick<DailyDay, "day_key" | "next_opens_at">;
   /** Defaults to the clock; tests pass one. */
   nowMs?: number;
-  teamName: string;
-  start: (teamName: string) => Promise<DailyTodayResponse>;
+  start: () => Promise<DailyTodayResponse>;
   read: () => Promise<DailyTodayResponse>;
 }): Promise<DailyStartOutcome> {
   try {
     if (dayRolledOver(deps.shown, deps.nowMs ?? Date.now())) return { kind: "moved", today: asDaily(await deps.read()) };
-    const res = await deps.start(cleanTeamName(deps.teamName));
+    const res = await deps.start();
     if (!res.ok) return { kind: "error", message: dailyReasonMessage(res.reason, res.message) };
     const today = asDaily(res);
     if (!today) return { kind: "error", message: DAILY_START_ERROR };
@@ -406,9 +420,9 @@ export function dailyEntryFor(today: DailyToday, gameId: string): { which: Daily
   return null;
 }
 
-/** A name on the board somebody else may report: another person, with an id to name them by, and not one that is already hidden. */
-export function canReportDailyRow(row: Pick<DailyBoardRow, "is_you" | "public_id" | "name_hidden">): boolean {
-  return !row.is_you && !!row.public_id && !row.name_hidden;
+/** A username on the board somebody else may report: another person, with an id to name them by and a username that is not already hidden. */
+export function canReportDailyRow(row: Pick<DailyBoardRow, "is_you" | "public_id" | "username">): boolean {
+  return !row.is_you && !!row.public_id && dailyRowName(row) !== DAILY_NO_USERNAME;
 }
 
 export const DAILY_REPORT_ERROR = "Could not send the report. Try again.";

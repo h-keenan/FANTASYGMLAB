@@ -77,7 +77,7 @@ def test_ci_scopes_full_python_suite_but_never_on_main_pushes():
 
 def test_suite_is_split_so_every_test_runs_on_exactly_one_machine():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    total = 4
+    total = 8
     assert f"shard: [{', '.join(str(i) for i in range(1, total + 1))}]" in workflow
     assert "PYTEST_SHARD: ${{ matrix.shard }}/" + str(total) in workflow
     ids = [f"tests/test_x.py::test_{n}[case-{n % 7}]" for n in range(4000)]
