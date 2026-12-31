@@ -66,6 +66,9 @@ export interface CardLook {
 
 /** The rim is a 3 point metal edge: a gradient from light to dark to light of the metal. */
 export const RIM_WIDTH = 3;
+/** The ring round a team logo: its metal line, and the thin dark line between it and the logo. Line thicknesses, not layout spacing. */
+export const RING_WIDTH = 2;
+export const RING_GAP = 1;
 /** How much of the metal colour is washed over the normal card surface, and the extra under the sheen band. */
 export const WASH_ALPHA = 0.16;
 export const SHEEN_ALPHA: Record<CardSheen, number> = { none: 0, soft: 0.12, strong: 0.22 };

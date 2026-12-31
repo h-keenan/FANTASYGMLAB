@@ -18,7 +18,7 @@ import {
   CARD_STYLE_NOTE,
   CARD_STYLE_SAVE_ERROR,
   CARD_STYLE_TITLE,
-  RIM_WIDTH,
+  RIM_WIDTH, RING_GAP, RING_WIDTH,
   SHEEN_ALPHA,
   WASH_ALPHA,
   cardLook,
@@ -67,7 +67,7 @@ export function CardSkin({ look, radius }: { look: CardLook; radius: string }) {
       <span style={{ ...fill, backgroundImage: wash + sheen }} />
       <span style={{ ...fill, padding: RIM_WIDTH, background: metalGradient(look), ...RING_MASK }} />
       {look.rim === "double" ? (
-        <span style={{ position: "absolute", inset: RIM_WIDTH + 2, borderRadius: `calc(${radius} - ${RIM_WIDTH + 2}px)`, padding: 2, background: metalGradient(look), ...RING_MASK }} />
+        <span style={{ position: "absolute", inset: RIM_WIDTH + RING_WIDTH, borderRadius: `calc(${radius} - ${RIM_WIDTH + RING_WIDTH}px)`, padding: RING_WIDTH, background: metalGradient(look), ...RING_MASK }} />
       ) : null}
     </span>
   );
@@ -85,8 +85,8 @@ export function CardRing({ card, children }: { card: CardStyleRef | null | undef
   let node: ReactNode = children;
   for (let i = 0; i < (look.rim === "double" ? 2 : 1); i += 1) {
     node = (
-      <span className="inline-flex" style={{ padding: 2, borderRadius: "var(--radius-md)", background: metalGradient(look) }}>
-        <span className="inline-flex" style={{ padding: 1, borderRadius: "calc(var(--radius-md) - 2px)", background: "var(--color-surface-primary)" }}>{node}</span>
+      <span className="inline-flex" style={{ padding: RING_WIDTH, borderRadius: "var(--radius-md)", background: metalGradient(look) }}>
+        <span className="inline-flex" style={{ padding: RING_GAP, borderRadius: `calc(var(--radius-md) - ${RING_WIDTH}px)`, background: "var(--color-surface-primary)" }}>{node}</span>
       </span>
     );
   }

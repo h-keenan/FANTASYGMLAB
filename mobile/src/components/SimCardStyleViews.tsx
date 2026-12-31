@@ -21,7 +21,7 @@ import {
   CARD_STYLE_NOTE,
   CARD_STYLE_SAVE_ERROR,
   CARD_STYLE_TITLE,
-  RIM_WIDTH,
+  RIM_WIDTH, RING_GAP, RING_WIDTH,
   SHEEN_ALPHA,
   WASH_ALPHA,
   cardLook,
@@ -113,7 +113,7 @@ export function CardRing({ card, children }: { card: CardStyleRef | null | undef
   let node: React.ReactNode = children;
   for (let i = 0; i < (look.rim === 'double' ? 2 : 1); i += 1) {
     node = (
-      <LinearGradient colors={metalStops(look)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 2, borderRadius: radii.md }}>
+      <LinearGradient colors={metalStops(look)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: RING_WIDTH, borderRadius: radii.md }}>
         <View style={[tileStyles.ringGap, { backgroundColor: colors.surfaceSolid }]}>{node}</View>
       </LinearGradient>
     );
@@ -170,7 +170,7 @@ function Tile({ option, teamName, onPick, busy }: { option: CardStyleOption; tea
 
 const tileStyles = StyleSheet.create({
   tile: { flexBasis: '30%', flexGrow: 1, minWidth: 0, gap: spacing.sm },
-  ringGap: { padding: 1, borderRadius: radii.md - 2 },
+  ringGap: { padding: RING_GAP, borderRadius: radii.md - RING_WIDTH },
   ring: { borderWidth: 2, borderRadius: radii.md + spacing.xs, padding: spacing.xs },
   face: { height: FACE_HEIGHT, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, overflow: 'hidden', borderRadius: radii.md },
   bar: { height: spacing.sm - 2, borderRadius: radii.pill },
