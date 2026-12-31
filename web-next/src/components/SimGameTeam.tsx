@@ -35,7 +35,6 @@ import {
   simBenchSwapTargets,
   simOptimisticClaim,
   simWithout,
-  simFmtPts,
   simProjText,
   simClaimPayload,
   simLineupPayload,
@@ -409,7 +408,7 @@ export function ClaimSheet({
   const eligibleSlots = Array.from(new Set(game.settings.slots)).filter((s) => simSlotAccepts(s, player.pos));
   const draft = { add: player, drop: roster.find((p) => p.id === dropId) ?? null, startSlot: (slot || null) as SimSlot | null };
   const [bidText, setBidText] = useState("0");
-  const bidding = ctx.caps.waiver_kind === "bidding";
+  const bidding = ctx.caps?.waiver_kind === "bidding";
   const bidMax = Math.max(0, ctx.caps.budget_left ?? 0);
   const bid = bidFrom(bidText, bidMax).value;
   const bidOk = !bidding || bid !== null;
@@ -418,7 +417,7 @@ export function ClaimSheet({
 
   // A real NFL league with free pickups on: the player can join right now instead of waiting for Wednesday's run, in either waiver rule (nothing is
   // paid). Exactly what the server refuses stays hidden: a player whose game has started (locked) or who was released since the last run (on_waivers).
-  const canPickup = Boolean(ctx.caps.real && ctx.caps.pickups && player.locked !== true && player.on_waivers !== true);
+  const canPickup = Boolean(ctx.caps?.real && ctx.caps?.pickups && player.locked !== true && player.on_waivers !== true);
   async function pickup() {
     if (!base) return;
     setBusy(true);
@@ -463,7 +462,7 @@ export function ClaimSheet({
             <option value="">{mustDrop ? "Choose a player to drop" : "No drop"}</option>
             {roster.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} ({p.pos}) {ctx.caps.real ? "" : simProjText(p)}
+                {p.name} ({p.pos}) {ctx.caps?.real ? "" : simProjText(p)}
               </option>
             ))}
           </Select>

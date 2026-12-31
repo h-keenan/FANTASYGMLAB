@@ -190,4 +190,4 @@ def test_every_waiting_reason_reads_as_a_plain_sentence_for_a_person():
     }
     for reason, text in words.items():
         assert rc.explain(reason) == text
-        assert "(" not in text and "—" not in text and "–" not in text
+        assert "(" not in text and "\u2014" not in text and "\u2013" not in text

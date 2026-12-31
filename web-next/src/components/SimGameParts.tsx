@@ -673,7 +673,7 @@ export function SimOpenersProvider({ ctx, children }: { ctx: SimCtx; children: R
     <SimTeamOpenContext.Provider value={ctx.openTeam}>
       <SimOpenPlayerContext.Provider value={openPlayer}>
         <PlayerOpenContext.Provider value={refOpener}>
-          <PickOpenContext.Provider value={ctx.openPick}><SimRealContext.Provider value={ctx.caps.real === true}>{children}</SimRealContext.Provider></PickOpenContext.Provider>
+          <PickOpenContext.Provider value={ctx.openPick}><SimRealContext.Provider value={ctx.caps?.real === true}>{children}</SimRealContext.Provider></PickOpenContext.Provider>
         </PlayerOpenContext.Provider>
       </SimOpenPlayerContext.Provider>
     </SimTeamOpenContext.Provider>

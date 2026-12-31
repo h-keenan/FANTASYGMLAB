@@ -224,7 +224,7 @@ export function realWeekLines(state: RealWeekState | null | undefined): string[]
 }
 
 /** The two tiles under a real player's name: this week (kickoff, lock, bye, out) and the season so far. No projection, range or ADP exists. */
-export function realHeroTiles(player: RealPlayerWeek & { status?: string; out_weeks?: number; season_points?: number | null; games?: number | null }): Array<{ label: string; value: string; note: string; percentile: null }> {
+export function realHeroTiles(player: RealPlayerWeek & { status?: string; out_weeks?: number; season_points?: number | null; games?: number | null }): { label: string; value: string; note: string; percentile: null }[] {
   const out = player.status === "out" || player.nfl_status === "Out" || player.nfl_status === "Injured reserve";
   const week = out
     ? { label: "This week", value: "Out", note: player.nfl_status ?? "Not playing", percentile: null }

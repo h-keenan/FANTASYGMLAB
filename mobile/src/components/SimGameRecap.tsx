@@ -415,7 +415,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         <SeasonReviewSections sections={sections} only={sections.filter((sec) => simReviewViewFor(sec.id) === tab).map((sec) => sec.id)} closed={SIM_REVIEW_COLLAPSED_ON_PHONE} />
       )}
       <AppText style={common.muted}>
-        {ctx.caps.real
+        {ctx.caps?.real
           ? realSeasonNote(game.settings.regular_weeks)
           : league
           ? `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs with your league; nothing here touches your real leagues.`

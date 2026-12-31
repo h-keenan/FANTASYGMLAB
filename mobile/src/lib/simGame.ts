@@ -1908,8 +1908,8 @@ export const SIM_SORT_OPTIONS: { value: SimPlayerSort; label: string }[] = [
 ];
 
 /** The sort choices a game offers. A real NFL league has no projection, grade or ADP to sort by: its first choice is the public best-available order, and the rest are real facts. */
-export function simSortOptionsFor(caps: { projections?: boolean; grades?: boolean }): { value: SimPlayerSort; label: string }[] {
-  if (caps.projections !== false && caps.grades !== false) return SIM_SORT_OPTIONS;
+export function simSortOptionsFor(caps?: { projections?: boolean; grades?: boolean } | null): { value: SimPlayerSort; label: string }[] {
+  if (!caps || (caps.projections !== false && caps.grades !== false)) return SIM_SORT_OPTIONS;
   return SIM_SORT_OPTIONS.filter((o) => (o.value !== "overall" || caps.grades !== false) && (o.value !== "adp" || caps.projections !== false)).map((o) =>
     o.value === "projection" && caps.projections === false ? { ...o, label: "Best available" } : o,
   );
