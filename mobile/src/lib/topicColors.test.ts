@@ -7,7 +7,7 @@ import { contrastRatio } from './glass.ts';
 import { TAB_ICONS } from './tabIcons.ts';
 import { ACCENT_BY_DESTINATION } from './destinationAccents.generated.ts';
 import { accentTokenColor, topicColor, type AccentPalette } from './destinationAccent.ts';
-import { TOPICS, TOPIC_FOR_ICON, TOPIC_FOR_PAGE, TOPIC_TOKEN, topicForIcon, topicToken } from './topicColors.ts';
+import { TILE_TINT, TILE_TINT_NEUTRAL, TOPICS, TOPIC_FOR_ICON, TOPIC_FOR_PAGE, TOPIC_TOKEN, topicForIcon, topicToken } from './topicColors.ts';
 
 /**
  * The topic colour map (docs/ui-patterns.md, "Topic colours"): every topic's glyph colour reaches 3:1 against the app's real
@@ -51,7 +51,7 @@ test('page and icon lookups point at real topics and real glyphs', () => {
   assert.equal(topicForIcon('nope'), undefined);
 });
 for (const name of ['darkColors', 'lightColors'] as const) {
-  test(`${name}: every topic glyph reaches 3:1 on every surface, bare and under its own 16% tile tint`, () => {
+  test(`${name}: every topic glyph reaches 3:1 on every surface, bare and under its own tile tint`, () => {
     const c = block(name);
     const palette = c as unknown as AccentPalette;
     for (const topic of TOPICS) {
@@ -61,8 +61,18 @@ for (const name of ['darkColors', 'lightColors'] as const) {
       for (const s of SURFACES) {
         const surface = rgb(c[s]);
         assert.ok(contrastRatio(glyph, surface) >= 3, `${name} ${topic} on ${s}: ${contrastRatio(glyph, surface).toFixed(2)}`);
-        assert.ok(contrastRatio(glyph, mix(glyph, surface, 0.16)) >= 3, `${name} ${topic} on tinted ${s}`);
+        assert.ok(contrastRatio(glyph, mix(glyph, surface, TILE_TINT / 100)) >= 3, `${name} ${topic} on tinted ${s}`);
       }
+    }
+  });
+}
+for (const name of ['darkColors', 'lightColors'] as const) {
+  test(`${name}: the state tones an icon tile can carry reach 3:1 under the tile tint (grey under its softer tint)`, () => {
+    const c = block(name);
+    for (const key of ['success', 'danger', 'warning', 'accent', 'textTertiary']) {
+      const glyph = rgb(c[key]);
+      const pct = key === 'textTertiary' ? TILE_TINT_NEUTRAL : TILE_TINT;
+      for (const s of SURFACES) assert.ok(contrastRatio(glyph, mix(glyph, rgb(c[s]), pct / 100)) >= 3, `${name} ${key} on tinted ${s}`);
     }
   });
 }

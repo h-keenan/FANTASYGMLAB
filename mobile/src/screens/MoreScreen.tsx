@@ -85,6 +85,8 @@ import {
 } from '../lib/accountDeletionCopy';
 import Icon from '../components/Icon';
 import { topicColor } from '../lib/destinationAccent';
+import { TILE_GLYPH } from '../lib/topicColors';
+import { IconTileFrame } from '../components/ExpandHeader';
 import type { Topic } from '../lib/topicColors';
 import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
@@ -1195,6 +1197,15 @@ const ROW_ICON_TOPIC: Record<string, Topic> = {
   'document-text-outline': 'legal',
 };
 
+/** A settings glyph in the shared icon tile (32pt inside the 40pt row slot, so the row does not grow). */
+function MoreGlyph({ name, color }: { name: IconName; color: string }) {
+  return (
+    <IconTileFrame color={color}>
+      <IconCircle name={name} size={TILE_GLYPH} iconSize={TILE_GLYPH} color={color} />
+    </IconTileFrame>
+  );
+}
+
 function SettingsRow({
   icon,
   iconColor,
@@ -1245,7 +1256,7 @@ function SettingsRow({
   // a crest or a photo passed as `leading` replaces it.
   const stateColor = iconColor === colors.danger || iconColor === colors.premium || iconColor === colors.warning || iconColor === colors.success ? iconColor : undefined;
   const glyphTopic = topic ?? (icon ? ROW_ICON_TOPIC[icon] : undefined);
-  const leadingNode = leading ?? (icon && (stateColor || glyphTopic) ? <IconCircle name={icon} size={28} iconSize={20} color={stateColor ?? topicColor(colors, glyphTopic as Topic)} /> : undefined);
+  const leadingNode = leading ?? (icon && (stateColor || glyphTopic) ? <MoreGlyph name={icon} color={stateColor ?? topicColor(colors, glyphTopic as Topic)} /> : undefined);
   return (
     <ListRow
       avatar={leadingNode}

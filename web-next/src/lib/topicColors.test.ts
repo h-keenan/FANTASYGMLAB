@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { TOPICS, TOPIC_FOR_ICON, TOPIC_FOR_PAGE, TOPIC_TOKEN, topicForIcon, topicToken, type TopicToken } from "./topicColors";
+import { TILE_TINT, TILE_TINT_NEUTRAL, TOPICS, TOPIC_FOR_ICON, TOPIC_FOR_PAGE, TOPIC_TOKEN, topicForIcon, topicToken, type TopicToken } from "./topicColors";
 import { TAB_ICONS } from "./tabIcons";
 import { ACCENT_BY_DESTINATION } from "./destinationAccents.generated";
 
@@ -66,16 +66,34 @@ describe("topic colour map", () => {
     expect(topicForIcon("nope")).toBeUndefined();
   });
   for (const mode of ["dark", "light"] as const) {
-    it(`${mode}: every topic glyph reaches 3:1 on every surface, bare and under its own 16% tile tint`, () => {
+    it(`${mode}: every topic glyph reaches 3:1 on every surface, bare and under its own tile tint`, () => {
       const block = BLOCKS[mode];
       for (const topic of TOPICS) {
         const glyph = rgb(token(block, `color-${TOPIC_TOKEN[topic] as TopicToken}`));
         for (const s of SURFACES) {
           const surface = rgb(token(block, s));
           expect(ratio(glyph, surface), `${mode} ${topic} on ${s}`).toBeGreaterThanOrEqual(3);
-          expect(ratio(glyph, mix(glyph, surface, 0.16)), `${mode} ${topic} on tinted ${s}`).toBeGreaterThanOrEqual(3);
+          expect(ratio(glyph, mix(glyph, surface, TILE_TINT / 100)), `${mode} ${topic} on tinted ${s}`).toBeGreaterThanOrEqual(3);
         }
       }
+    });
+  }
+  for (const mode of ["dark", "light"] as const) {
+    it(`${mode}: the state tones an icon tile can carry also reach 3:1 under the tile tint`, () => {
+      const block = BLOCKS[mode];
+      for (const name of ["color-success", "color-danger", "color-warning", "color-accent", "color-action"]) {
+        const glyph = rgb(token(block, name));
+        for (const s of SURFACES) {
+          const surface = rgb(token(block, s));
+          expect(ratio(glyph, mix(glyph, surface, TILE_TINT / 100)), `${mode} ${name} on tinted ${s}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+
+    it(`${mode}: the grey tone reaches 3:1 under its softer tint`, () => {
+      const block = BLOCKS[mode];
+      const glyph = rgb(token(block, "color-text-muted"));
+      for (const s of SURFACES) expect(ratio(glyph, mix(glyph, rgb(token(block, s)), TILE_TINT_NEUTRAL / 100)), `${mode} muted on tinted ${s}`).toBeGreaterThanOrEqual(3);
     });
   }
 });
