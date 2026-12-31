@@ -103,7 +103,12 @@
           "paragraphs": [
             "FantasyDesk may handle or store basic information needed to run the app, including a Sleeper username, selected league and roster identifiers, league or team names, user preferences, roster roles, untouchable-player choices, feedback reports, and app or session state.",
             "Feedback reports may include the page or recommendation being reported, related player or team identifiers, league context, confidence or reason fields, and an optional user comment.",
-            "For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature \u2014 see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a Pro feature), and notification read/dismiss state."
+            "For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature \u2014 see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a Pro feature), and notification read/dismiss state.",
+            "Your account. You can sign in with an email and password, Sign in with Apple, or Google. We keep your email address and your account ID. FantasyDesk asks Apple for your email only, not your name. If you choose a username, it is a public handle that other people can see and look up by typing it exactly; it is never taken from your email.",
+            "Connections you choose to add. To read a private ESPN league you can paste your ESPN login cookies (espn_s2 and SWID), and to read a Yahoo league you sign in at Yahoo and we receive Yahoo's access tokens for your account. These are live logins for those accounts. They are encrypted before they are stored, are never sent back to the app, and are used only to read your leagues. You can remove them at any time in the app (Remove ESPN login, Disconnect Yahoo).",
+            "League chat, friends, reports and blocks. Where league chat is available in a Fantasy Sim league, we store the messages you send (up to 300 characters each), the team name shown with them, when they were sent, that you accepted the chat rules, which messages you have read, and your chat settings. If you use friends, we store your friend list, friend requests and your personal add link. If you report a message or block someone, we store the report (with the reason you pick) or the block, and the blocked person is hidden from you and you from them. A message you or a moderator deletes is hidden at once, and its text is emptied from our records 30 days later.",
+            "Notifications. If you allow notifications, we store your device's push token, the platform it runs on and its time zone, so we can send alerts and respect quiet hours, and a record of which alerts we sent you so the same one is not sent twice. We remove the token when you sign out or delete your account.",
+            "Referrals. Your invite link carries a code made from your account ID. When someone joins through your link and connects a league, their account stores which code brought them in, and your account stores the IDs of the people who joined through you, how many there are, and the free months you earned."
           ],
           "bullets": []
         },
@@ -118,7 +123,7 @@
         {
           "title": "Third-party services and data",
           "paragraphs": [
-            "FantasyDesk uses the following third-party services to operate: Supabase (account sign-in and app data storage), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Apple Sign in with Apple and Google Sign-In (optional sign-in methods), RevenueCat and, on the web app, Stripe (subscription billing), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device).",
+            "FantasyDesk uses the following third-party services to operate: Supabase (account sign-in, app data storage, and the confirmation emails it sends), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Apple Sign in with Apple and Google Sign-In (optional sign-in methods), RevenueCat and, on the web app, Stripe (subscription billing), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device, through Apple's and Google's own push services).",
             "Each provider receives only the information it needs to perform its function \u2014 for example, your email and authentication tokens with Supabase, your league and roster identifiers with Sleeper or ESPN, and purchase or receipt information with RevenueCat or Stripe. FantasyDesk does not use any third-party advertising, analytics, or session-recording service, and does not sell your data. The one exception is optional crash and error monitoring: when enabled, technical error reports (error message, stack trace, app version, and device/OS type, without your name or email) are sent to Sentry solely to find and fix bugs.",
             "Third-party data may be incomplete, delayed, unavailable, or subject to separate terms. FantasyDesk does not control those services."
           ],
@@ -128,7 +133,8 @@
           "title": "First-party product analytics",
           "paragraphs": [
             "Separately from the third-party services above, FantasyDesk also collects a first-party, pseudonymous analytics signal \u2014 for example, which screens or features are used and basic session timing \u2014 to diagnose problems and improve the product. If you arrive from an ad or a campaign link, we also record that link's campaign parameters (such as utm_source and utm_campaign) and any advertising click identifier in the link, so we can tell which campaigns bring people to the product.",
-            "These events are tied to a pseudonymous session identifier and a one-way hashed account identifier, never your name, email, or raw account ID, and are never shared with a third party or advertising network."
+            "These events are tied to a pseudonymous session identifier and a one-way hashed account identifier, never your name, email, or raw account ID, and are never shared with a third party or advertising network.",
+            "In the apps, the session identifier is a random ID created on your device and kept there. When you are signed in, events also carry the hashed account identifier. The league you are looking at is hashed before it is stored."
           ],
           "bullets": []
         },
@@ -140,7 +146,24 @@
           "bullets": [
             "Export My Data \u2014 request a copy of the account data FantasyDesk stores about you.",
             "Delete Account \u2014 permanently delete your account and the data associated with it.",
+            "Remove connections: remove your saved ESPN login or disconnect Yahoo at any time.",
+            "Report and block: report a chat message or block a person, and they are hidden from you.",
             "Manage Subscription \u2014 if you subscribed through the mobile app, view or cancel it in Apple's or Google's own subscription settings; if you subscribed through the web app (billed via Stripe), manage or cancel it from your account settings there."
+          ]
+        },
+        {
+          "title": "What happens when you delete your account",
+          "paragraphs": [
+            "Delete Account removes your account and what is tied to it: your saved leagues, watchlist, scouting reports, decision history, settings, notification settings and push tokens, your saved ESPN and Yahoo connections, your chat messages, reports, blocks and friend links, and your age answer.",
+            "If you subscribed on the web, we cancel that subscription first, so you are not billed again. We cannot cancel a subscription bought through the App Store or Google Play; cancel it in your store account.",
+            "A few records stay, without your name or email:"
+          ],
+          "bullets": [
+            "Payment and subscription records: the payment provider's customer and subscription IDs, plan and status. We also clear your name, email and other details from the payment provider's customer record where we can.",
+            "Analytics events and anonymous feedback: they stay, with the link to your account and the session identifiers removed.",
+            "Referral counts: if you invited friends, the count and any free months already earned stay, under a deleted-account marker instead of your ID.",
+            "Your username: if you had one, it is held back for 90 days with no link to you, so nobody can take it at once.",
+            "Records kept by payment providers: Stripe, and Apple, Google and RevenueCat for app purchases, keep their own records under their own policies, and FantasyDesk cannot delete them."
           ]
         },
         {
@@ -155,6 +178,7 @@
           "title": "Children's privacy",
           "paragraphs": [
             "FantasyDesk is not directed to children and is not intended for use by anyone under 13 years old. Account creation requires confirming a date of birth showing you are at least 13 before an account can be created; that date of birth itself is never stored.",
+            "Features that put you together with other people (league chat, friends and real leagues) also ask for your birth month and year. We turn it into one answer on our server, 13 or older or under 13, and keep only that answer, the date it was given and the version of the rule used. The month and year are not stored or logged. An under-13 answer stays on that account. At sign-up, an under-13 answer is remembered on that device for 24 hours, as a time only and never a date of birth, so the date cannot just be typed again.",
             "FantasyDesk does not knowingly collect personal information from a child under 13. If you believe a child under 13 has provided personal information, contact support@fantasydesk.app and it will be removed."
           ],
           "bullets": []
@@ -304,7 +328,12 @@
             "paragraphs": [
               "FantasyDesk may handle or store basic information needed to run the app, including a Sleeper username, selected league and roster identifiers, league or team names, user preferences, roster roles, untouchable-player choices, feedback reports, and app or session state.",
               "Feedback reports may include the page or recommendation being reported, related player or team identifiers, league context, confidence or reason fields, and an optional user comment.",
-              "For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature \u2014 see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a Pro feature), and notification read/dismiss state."
+              "For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature \u2014 see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a Pro feature), and notification read/dismiss state.",
+              "Your account. You can sign in with an email and password, Sign in with Apple, or Google. We keep your email address and your account ID. FantasyDesk asks Apple for your email only, not your name. If you choose a username, it is a public handle that other people can see and look up by typing it exactly; it is never taken from your email.",
+              "Connections you choose to add. To read a private ESPN league you can paste your ESPN login cookies (espn_s2 and SWID), and to read a Yahoo league you sign in at Yahoo and we receive Yahoo's access tokens for your account. These are live logins for those accounts. They are encrypted before they are stored, are never sent back to the app, and are used only to read your leagues. You can remove them at any time in the app (Remove ESPN login, Disconnect Yahoo).",
+              "League chat, friends, reports and blocks. Where league chat is available in a Fantasy Sim league, we store the messages you send (up to 300 characters each), the team name shown with them, when they were sent, that you accepted the chat rules, which messages you have read, and your chat settings. If you use friends, we store your friend list, friend requests and your personal add link. If you report a message or block someone, we store the report (with the reason you pick) or the block, and the blocked person is hidden from you and you from them. A message you or a moderator deletes is hidden at once, and its text is emptied from our records 30 days later.",
+              "Notifications. If you allow notifications, we store your device's push token, the platform it runs on and its time zone, so we can send alerts and respect quiet hours, and a record of which alerts we sent you so the same one is not sent twice. We remove the token when you sign out or delete your account.",
+              "Referrals. Your invite link carries a code made from your account ID. When someone joins through your link and connects a league, their account stores which code brought them in, and your account stores the IDs of the people who joined through you, how many there are, and the free months you earned."
             ],
             "bullets": []
           },
@@ -319,7 +348,7 @@
           {
             "title": "Third-party services and data",
             "paragraphs": [
-              "FantasyDesk uses the following third-party services to operate: Supabase (account sign-in and app data storage), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Apple Sign in with Apple and Google Sign-In (optional sign-in methods), RevenueCat (subscription billing through the App Store), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device).",
+              "FantasyDesk uses the following third-party services to operate: Supabase (account sign-in, app data storage, and the confirmation emails it sends), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Apple Sign in with Apple and Google Sign-In (optional sign-in methods), RevenueCat (subscription billing through the App Store), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device, through Apple's and Google's own push services).",
               "Each provider receives only the information it needs to perform its function \u2014 for example, your email and authentication tokens with Supabase, your league and roster identifiers with Sleeper or ESPN, and purchase or receipt information with RevenueCat. FantasyDesk does not use any third-party advertising, analytics, or session-recording service, and does not sell your data. The one exception is optional crash and error monitoring: when enabled, technical error reports (error message, stack trace, app version, and device/OS type, without your name or email) are sent to Sentry solely to find and fix bugs.",
               "Third-party data may be incomplete, delayed, unavailable, or subject to separate terms. FantasyDesk does not control those services."
             ],
@@ -329,7 +358,8 @@
             "title": "First-party product analytics",
             "paragraphs": [
               "Separately from the third-party services above, FantasyDesk also collects a first-party, pseudonymous analytics signal \u2014 for example, which screens or features are used and basic session timing \u2014 to diagnose problems and improve the product. If you arrive from an ad or a campaign link, we also record that link's campaign parameters (such as utm_source and utm_campaign) and any advertising click identifier in the link, so we can tell which campaigns bring people to the product.",
-              "These events are tied to a pseudonymous session identifier and a one-way hashed account identifier, never your name, email, or raw account ID, and are never shared with a third party or advertising network."
+              "These events are tied to a pseudonymous session identifier and a one-way hashed account identifier, never your name, email, or raw account ID, and are never shared with a third party or advertising network.",
+              "In the apps, the session identifier is a random ID created on your device and kept there. When you are signed in, events also carry the hashed account identifier. The league you are looking at is hashed before it is stored."
             ],
             "bullets": []
           },
@@ -341,7 +371,24 @@
             "bullets": [
               "Export My Data \u2014 request a copy of the account data FantasyDesk stores about you.",
               "Delete Account \u2014 permanently delete your account and the data associated with it.",
+              "Remove connections: remove your saved ESPN login or disconnect Yahoo at any time.",
+              "Report and block: report a chat message or block a person, and they are hidden from you.",
               "Manage Subscription: view or cancel your subscription in Apple's own subscription settings on your iPhone."
+            ]
+          },
+          {
+            "title": "What happens when you delete your account",
+            "paragraphs": [
+              "Delete Account removes your account and what is tied to it: your saved leagues, watchlist, scouting reports, decision history, settings, notification settings and push tokens, your saved ESPN and Yahoo connections, your chat messages, reports, blocks and friend links, and your age answer.",
+              "We cannot cancel a subscription bought through the App Store. Cancel it in your Apple ID subscription settings, or you will keep being charged.",
+              "A few records stay, without your name or email:"
+            ],
+            "bullets": [
+              "Payment and subscription records: the payment provider's customer and subscription IDs, plan and status. We also clear your name, email and other details from the payment provider's customer record where we can.",
+              "Analytics events and anonymous feedback: they stay, with the link to your account and the session identifiers removed.",
+              "Referral counts: if you invited friends, the count and any free months already earned stay, under a deleted-account marker instead of your ID.",
+              "Your username: if you had one, it is held back for 90 days with no link to you, so nobody can take it at once.",
+              "Records kept by Apple and RevenueCat: they keep their own records of your purchases under their own policies, and FantasyDesk cannot delete them."
             ]
           },
           {
@@ -356,6 +403,7 @@
             "title": "Children's privacy",
             "paragraphs": [
               "FantasyDesk is not directed to children and is not intended for use by anyone under 13 years old. Account creation requires confirming a date of birth showing you are at least 13 before an account can be created; that date of birth itself is never stored.",
+              "Features that put you together with other people (league chat, friends and real leagues) also ask for your birth month and year. We turn it into one answer on our server, 13 or older or under 13, and keep only that answer, the date it was given and the version of the rule used. The month and year are not stored or logged. An under-13 answer stays on that account. At sign-up, an under-13 answer is remembered on that device for 24 hours, as a time only and never a date of birth, so the date cannot just be typed again.",
               "FantasyDesk does not knowingly collect personal information from a child under 13. If you believe a child under 13 has provided personal information, contact support@fantasydesk.app and it will be removed."
             ],
             "bullets": []
@@ -470,7 +518,12 @@
             "paragraphs": [
               "FantasyDesk may handle or store basic information needed to run the app, including a Sleeper username, selected league and roster identifiers, league or team names, user preferences, roster roles, untouchable-player choices, feedback reports, and app or session state.",
               "Feedback reports may include the page or recommendation being reported, related player or team identifiers, league context, confidence or reason fields, and an optional user comment.",
-              "For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature \u2014 see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a Pro feature), and notification read/dismiss state."
+              "For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature \u2014 see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a Pro feature), and notification read/dismiss state.",
+              "Your account. You can sign in with an email and password, Sign in with Apple, or Google. We keep your email address and your account ID. FantasyDesk asks Apple for your email only, not your name. If you choose a username, it is a public handle that other people can see and look up by typing it exactly; it is never taken from your email.",
+              "Connections you choose to add. To read a private ESPN league you can paste your ESPN login cookies (espn_s2 and SWID), and to read a Yahoo league you sign in at Yahoo and we receive Yahoo's access tokens for your account. These are live logins for those accounts. They are encrypted before they are stored, are never sent back to the app, and are used only to read your leagues. You can remove them at any time in the app (Remove ESPN login, Disconnect Yahoo).",
+              "League chat, friends, reports and blocks. Where league chat is available in a Fantasy Sim league, we store the messages you send (up to 300 characters each), the team name shown with them, when they were sent, that you accepted the chat rules, which messages you have read, and your chat settings. If you use friends, we store your friend list, friend requests and your personal add link. If you report a message or block someone, we store the report (with the reason you pick) or the block, and the blocked person is hidden from you and you from them. A message you or a moderator deletes is hidden at once, and its text is emptied from our records 30 days later.",
+              "Notifications. If you allow notifications, we store your device's push token, the platform it runs on and its time zone, so we can send alerts and respect quiet hours, and a record of which alerts we sent you so the same one is not sent twice. We remove the token when you sign out or delete your account.",
+              "Referrals. Your invite link carries a code made from your account ID. When someone joins through your link and connects a league, their account stores which code brought them in, and your account stores the IDs of the people who joined through you, how many there are, and the free months you earned."
             ],
             "bullets": []
           },
@@ -485,7 +538,7 @@
           {
             "title": "Third-party services and data",
             "paragraphs": [
-              "FantasyDesk uses the following third-party services to operate: Supabase (account sign-in and app data storage), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Google Sign-In (an optional sign-in method), RevenueCat (subscription billing through Google Play), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device).",
+              "FantasyDesk uses the following third-party services to operate: Supabase (account sign-in, app data storage, and the confirmation emails it sends), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Google Sign-In (an optional sign-in method), RevenueCat (subscription billing through Google Play), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device, through Apple's and Google's own push services).",
               "Each provider receives only the information it needs to perform its function \u2014 for example, your email and authentication tokens with Supabase, your league and roster identifiers with Sleeper or ESPN, and purchase or receipt information with RevenueCat. FantasyDesk does not use any third-party advertising, analytics, or session-recording service, and does not sell your data. The one exception is optional crash and error monitoring: when enabled, technical error reports (error message, stack trace, app version, and device/OS type, without your name or email) are sent to Sentry solely to find and fix bugs.",
               "Third-party data may be incomplete, delayed, unavailable, or subject to separate terms. FantasyDesk does not control those services."
             ],
@@ -495,7 +548,8 @@
             "title": "First-party product analytics",
             "paragraphs": [
               "Separately from the third-party services above, FantasyDesk also collects a first-party, pseudonymous analytics signal \u2014 for example, which screens or features are used and basic session timing \u2014 to diagnose problems and improve the product. If you arrive from an ad or a campaign link, we also record that link's campaign parameters (such as utm_source and utm_campaign) and any advertising click identifier in the link, so we can tell which campaigns bring people to the product.",
-              "These events are tied to a pseudonymous session identifier and a one-way hashed account identifier, never your name, email, or raw account ID, and are never shared with a third party or advertising network."
+              "These events are tied to a pseudonymous session identifier and a one-way hashed account identifier, never your name, email, or raw account ID, and are never shared with a third party or advertising network.",
+              "In the apps, the session identifier is a random ID created on your device and kept there. When you are signed in, events also carry the hashed account identifier. The league you are looking at is hashed before it is stored."
             ],
             "bullets": []
           },
@@ -507,7 +561,24 @@
             "bullets": [
               "Export My Data \u2014 request a copy of the account data FantasyDesk stores about you.",
               "Delete Account \u2014 permanently delete your account and the data associated with it.",
+              "Remove connections: remove your saved ESPN login or disconnect Yahoo at any time.",
+              "Report and block: report a chat message or block a person, and they are hidden from you.",
               "Manage Subscription: view or cancel your subscription in Google Play's own subscription settings."
+            ]
+          },
+          {
+            "title": "What happens when you delete your account",
+            "paragraphs": [
+              "Delete Account removes your account and what is tied to it: your saved leagues, watchlist, scouting reports, decision history, settings, notification settings and push tokens, your saved ESPN and Yahoo connections, your chat messages, reports, blocks and friend links, and your age answer.",
+              "We cannot cancel a subscription bought through Google Play. Cancel it in your Google Play subscriptions, or you will keep being charged.",
+              "A few records stay, without your name or email:"
+            ],
+            "bullets": [
+              "Payment and subscription records: the payment provider's customer and subscription IDs, plan and status. We also clear your name, email and other details from the payment provider's customer record where we can.",
+              "Analytics events and anonymous feedback: they stay, with the link to your account and the session identifiers removed.",
+              "Referral counts: if you invited friends, the count and any free months already earned stay, under a deleted-account marker instead of your ID.",
+              "Your username: if you had one, it is held back for 90 days with no link to you, so nobody can take it at once.",
+              "Records kept by Google and RevenueCat: they keep their own records of your purchases under their own policies, and FantasyDesk cannot delete them."
             ]
           },
           {
@@ -522,6 +593,7 @@
             "title": "Children's privacy",
             "paragraphs": [
               "FantasyDesk is not directed to children and is not intended for use by anyone under 13 years old. Account creation requires confirming a date of birth showing you are at least 13 before an account can be created; that date of birth itself is never stored.",
+              "Features that put you together with other people (league chat, friends and real leagues) also ask for your birth month and year. We turn it into one answer on our server, 13 or older or under 13, and keep only that answer, the date it was given and the version of the rule used. The month and year are not stored or logged. An under-13 answer stays on that account. At sign-up, an under-13 answer is remembered on that device for 24 hours, as a time only and never a date of birth, so the date cannot just be typed again.",
               "FantasyDesk does not knowingly collect personal information from a child under 13. If you believe a child under 13 has provided personal information, contact support@fantasydesk.app and it will be removed."
             ],
             "bullets": []

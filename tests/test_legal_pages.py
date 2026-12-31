@@ -125,3 +125,57 @@ def test_terms_promises_do_not_change_with_the_surface():
             assert "Pro" in pages[key].kicker
     ios = _text("ios")
     assert "at least 24 hours before renewal" in ios
+
+
+# --- Privacy policy: what the code really does ---------------------------------------------------
+
+
+def _privacy_text(platform: str = "web") -> str:
+    from modules import legal_pages
+
+    page = legal_pages.LEGAL_PAGES_BY_PLATFORM[platform]["privacy"]
+    return "\n".join(x for s in page.sections for x in (s.title, *s.paragraphs, *s.bullets))
+
+
+def test_privacy_policy_names_what_the_app_stores_and_who_processes_it():
+    text = _privacy_text()
+    for needle in (
+        "espn_s2 and SWID",  # ESPN login cookies
+        "Yahoo's access tokens",
+        "are encrypted before they are stored",
+        "League chat, friends, reports and blocks",
+        "emptied from our records 30 days later",
+        "push token",
+        "time zone",
+        "Referrals.",
+        "random ID created on your device",
+        "birth month and year",
+        "What happens when you delete your account",
+        "held back for 90 days",
+        "Supabase",
+        "RevenueCat",
+        "Expo",
+        "Sentry",
+    ):
+        assert needle in text, needle
+
+
+def test_privacy_policy_says_only_email_is_asked_of_apple_and_no_birthday_is_kept():
+    text = _privacy_text()
+    assert "asks Apple for your email only, not your name" in text
+    assert "The month and year are not stored or logged" in text
+
+
+def test_privacy_policy_keeps_each_surface_to_its_own_store():
+    for platform, forbidden in (("ios", ("Stripe", "Google Play", "Android")), ("android", ("Stripe", "Apple ID", "App Store"))):
+        text = _privacy_text(platform)
+        for word in forbidden:
+            assert word not in text, (platform, word)
+    assert "App Store" in _privacy_text("ios")
+    assert "Google Play" in _privacy_text("android")
+
+
+def test_legal_copy_has_no_em_dash_in_new_sections():
+    text = _privacy_text()
+    start = text.index("What happens when you delete your account")
+    assert chr(0x2014) not in text[start : text.index("Retention and security")]
