@@ -14,6 +14,7 @@ import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
+import { USERNAME_COPY, subtitleWith } from "@/lib/simUsername";
 import {
   REPORT_DONE,
   REPORT_OPEN,
@@ -116,7 +117,7 @@ export function LeagueStandings({ rows, onReport, advanceAfter, advanceLabel, hi
             <ListRow
               avatar={<SimTeamLogo name={row.name} size="row" />}
               title={`${row.rank}. ${row.name}`}
-              subtitle={row.is_you ? "You" : undefined}
+              subtitle={subtitleWith(row.username, row.is_you ? "You" : undefined)}
               trailing={<span className="whitespace-nowrap text-sm font-bold tabular-nums">{recordText(row)}</span>}
               chevron={false}
             />
@@ -150,8 +151,10 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [what, setWhat] = useState<"team" | "username">("team");
   const close = () => {
     setRow(null);
+    setWhat("team");
     setReason("");
     setError("");
     setDone(false);
@@ -162,7 +165,7 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
     setBusy(true);
     setError("");
     try {
-      const res = await api.reportLeagueName(leagueId, row.team_id, reason);
+      const res = what === "username" && row.username ? await api.reportUsername({ league_id: leagueId, team_id: row.team_id }, reason) : await api.reportLeagueName(leagueId, row.team_id, reason);
       if (res.ok) {
         setDone(true);
         onSent(row.team_id);
@@ -177,7 +180,7 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
     <Sheet
       open={open}
       onClose={close}
-      title={REPORT_OPEN}
+      title={what === "username" && row?.username ? USERNAME_COPY.reportAction : REPORT_OPEN}
       description={row ? `Why is "${row.name}" a problem?` : REPORT_PICK_TEAM}
       size="sm"
       footer={
@@ -198,10 +201,24 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
         </Surface>
       ) : (
         <div className="flex flex-col gap-3">
+          {row.username && row.username !== "Player" ? <ReportWhat what={what} onPick={setWhat} /> : null}
           <ReportReasonChips reason={reason} onPick={setReason} />
           {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Team name or username: which of the two this report is about (only when the person has a username). */
+export function ReportWhat({ what, onPick }: { what: "team" | "username"; onPick: (next: "team" | "username") => void }) {
+  return (
+    <div className="flex flex-col gap-2" role="group" aria-label={USERNAME_COPY.reportWhat}>
+      <span className="text-sm" style={muted}>{USERNAME_COPY.reportWhat}</span>
+      <div className="flex flex-wrap gap-2">
+        <Chip selected={what === "team"} onPress={() => onPick("team")}>{USERNAME_COPY.reportTeam}</Chip>
+        <Chip selected={what === "username"} onPress={() => onPick("username")}>{USERNAME_COPY.reportUsername}</Chip>
+      </div>
+    </div>
   );
 }

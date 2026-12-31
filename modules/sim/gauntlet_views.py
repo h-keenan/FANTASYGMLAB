@@ -11,7 +11,9 @@ from datetime import datetime, timedelta
 from typing import Any, Mapping
 
 from modules.sim import gauntlet as engine
+from modules.sim import card_styles
 from modules.sim import gauntlet_rules as rules
+from modules.sim import usernames
 from modules.sim.gauntlet import say
 from modules.sim.gauntlet_store import GauntletStore
 from modules.sim.league_store import GONE, LeagueStore, iso, parse_time
@@ -186,6 +188,8 @@ def state(store: LeagueStore, user_id: str, now: datetime) -> dict[str, Any]:
             you["status"] = "champion" if res["finish"] == "champion" else "out"
     out["you"] = you
     elapsed = int((now - parse_time(g["starts_at"])).total_seconds() // 86400) if stage in ("waiting", "pool_stage", "knockout", "finished") else 0
+    if card_styles.enabled():  # one plain line for the prize; absent (and the answer unchanged) with the flag off
+        out["prize"] = card_styles.PRIZE_LINE
     out["schedule"] = {"pool_day": max(0, min(rules.POOL_NIGHTS, elapsed)), "pool_nights": rules.POOL_NIGHTS}  # "Day 10 of 14" on the picture
     if g.get("champion"):
         out["champion"] = {"pool_no": g["champion"]["pool_no"], "name": g["champion"]["name"], "score": g["champion"]["score"]}
@@ -287,7 +291,8 @@ def _display(store: LeagueStore, viewer: str, gid: str, entries: list[Mapping[st
         person = bool(m and m.get("status") not in GONE)
         mine = bool(person and str(m["user_id"]) == viewer)
         hidden = bool(m and not mine and (m.get("name_review") == "hidden" or (lid, tid) in reported))
-        out[(int(e["pool_no"]), tid)] = {"name": f"Team {tid}" if hidden else str(e["name"]), "is_person": person, "is_you": mine, "name_hidden": bool(mine and m.get("name_review") == "hidden")}
+        out[(int(e["pool_no"]), tid)] = {"name": f"Team {tid}" if hidden else str(e["name"]), "is_person": person, "is_you": mine, "name_hidden": bool(mine and m.get("name_review") == "hidden"),
+                                         "account": str(m["user_id"]) if person else ""}  # the account never leaves the server: board() only uses it to read usernames
     return out
 
 
@@ -328,10 +333,19 @@ def board(store: LeagueStore, user_id: str, night: int, page: int, page_size: in
     shown = [{"pool_no": e[0], "tid": e[1], "name": e[5]} for e in window] + ([{"pool_no": order[me_pos][0], "tid": order[me_pos][1], "name": order[me_pos][5]}] if me_pos is not None else [])
     names = _display(store, user_id, gid, shown)
 
-    def row(i: int, e: list[Any]) -> dict[str, Any]:
+    def plain_row(i: int, e: list[Any]) -> dict[str, Any]:
         d = names[(int(e[0]), str(e[1]))]
         return {"rank": i + 1, "pool_no": int(e[0]), "team_id": str(e[1]), "name": d["name"], "is_person": d["is_person"], "is_you": d["is_you"],
                 "score": e[2], "pool_rank": int(e[3]), "advanced": (i < keep) if final else None, "line": "advance" if i < keep else "out"}
+
+    found = usernames.lookup(store, user_id, [d["account"] for d in names.values() if d["account"]]) if usernames.enabled() else {}  # ONE read for the page
+
+    def row(i: int, e: list[Any]) -> dict[str, Any]:
+        out = plain_row(i, e)
+        d = names[(int(e[0]), str(e[1]))]
+        if d["account"] in found:
+            out["username"] = found[d["account"]]
+        return out
 
     return say(night=night, label=f"Knockout night {night}", final=final, played=played, field=len(order), keep=keep,
                cut_line={"after_rank": keep, "score": cut.get("cut_score") if final else None, "next_best_out": cut.get("first_out_score") if final else None},

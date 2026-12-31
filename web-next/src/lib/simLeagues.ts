@@ -4,6 +4,7 @@
 // command ids, the page state mapping and the lineup editing rules. Pure, no React. Backend: modules/sim/league_*.py.
 // Only what the server sends is shown. Ranks, the leaderboard and public profiles live in simLeagueRanks.ts.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
+import type { ChatAvailability } from "./simChat.ts";
 import type { FriendLeagueExtras } from "./simFriendLeague.ts";
 import type { LeagueWire } from "./simFriendWaivers.ts";
 import type { TradeCounters } from "./simFriendTrades.ts";
@@ -77,6 +78,8 @@ export interface LeagueSeat {
   name: string | null;
   is_you: boolean;
   name_hidden: boolean;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
 }
 
 export interface LeagueLobby {
@@ -99,6 +102,8 @@ export interface LeagueStanding {
   playoff_status: string | null;
   is_you: boolean;
   is_person: boolean;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
 }
 
 export interface LeagueDayInfo {
@@ -174,6 +179,8 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
   /** Only on a friend league with trades between people on: offers to answer, offers out, trades waiting for the commissioner. */
   trades?: TradeCounters;
   reactions?: ReactionsBlock;
+  /** Only with league chat switched on: whether this league has a chat. Absent means nothing about chat is shown or asked. */
+  chat?: ChatAvailability;
 }
 
 export interface LeaguePlayer extends SimGradeInput {
@@ -246,7 +253,7 @@ export function isLeaguesOff(error: unknown): boolean {
 
 /** True when an answer says the feature or its tables are not there: the page shows nothing to do and no error. */
 export function leaguesUnavailable(res: { ok?: boolean; reason?: string } | null | undefined): boolean {
-  return !!res && res.ok === false && (res.reason === "sim_storage_unavailable" || res.reason === "gauntlet_unavailable");
+  return !!res && res.ok === false && (res.reason === "sim_storage_unavailable" || res.reason === "gauntlet_unavailable" || res.reason === "card_styles_unavailable");
 }
 
 /** The hub shows the entry point only for a clean options answer. A 404 (flag off), missing tables or any failure hide it. */

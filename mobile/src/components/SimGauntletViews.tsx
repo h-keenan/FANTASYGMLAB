@@ -94,6 +94,8 @@ import {
   type GauntletStateResponse,
 } from '../lib/simGauntlet';
 import { asDay, isLeaguesOff, leagueReasonMessage, type LeagueHomeResponse } from '../lib/simLeagues';
+import { subtitleWith } from '../lib/simUsername';
+import { useRequireUsername } from '../context/UsernameGateContext';
 
 /**
  * The Gauntlet in the app: the entry card (Sim home and ranked leagues), the page for every stage, and the knockout night board. Web twin:
@@ -176,12 +178,13 @@ function Header({ g }: { g: Gauntlet }) {
 // ---------------------------------------------------------------------------------------------------------- doing things
 
 function EnterForm({ g, reload }: { g: Gauntlet; reload: () => void }) {
+  const requireUsername = useRequireUsername();
   const styles = useLeagueStyles();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const flying = useRef(false);
-  const run = async () => {
+  const runNow = async () => {
     if (flying.current) return; // a second tap while one is out does nothing
     flying.current = true;
     setBusy(true);
@@ -203,7 +206,7 @@ function EnterForm({ g, reload }: { g: Gauntlet; reload: () => void }) {
           <Input value={name} maxLength={g.rules.team_name_max || GAUNTLET_NAME_MAX} placeholder={GAUNTLET_NAME_HINT} autoCorrect={false} accessibilityLabel={GAUNTLET_NAME_LABEL} onChangeText={setName} />
         </View>
         {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
-        <Button label={GAUNTLET_ENTER} loading={busy} onPress={() => void run()} />
+        <Button label={GAUNTLET_ENTER} loading={busy} onPress={() => void requireUsername(() => runNow(), 'Save and join')} />
       </View>
     </Surface>
   );
@@ -486,6 +489,7 @@ export function SimGauntletView(handlers: PageHandlers) {
   return (
     <LeagueScroll onRefresh={res.reload}>
       <AppText style={styles.pageTitle} accessibilityRole="header">{GAUNTLET_TITLE}</AppText>
+      {res.data.prize ? <AppText style={styles.body} testID="gauntlet-prize">{res.data.prize}</AppText> : null}
       {res.refreshFailed ? <RefreshFailedStrip text={GAUNTLET_LOAD_ERROR} onRetry={res.reload} /> : null}
       {g.stage === 'none' ? (
         <>
@@ -508,7 +512,7 @@ function NightRow({ row }: { row: GauntletNightRow }) {
       <ListRow
         avatar={<SimTeamLogo name={row.name} size="row" />}
         title={`${row.rank}. ${row.name}`}
-        subtitle={nightRowSubtitle(row)}
+        subtitle={subtitleWith(row.username, nightRowSubtitle(row))}
         trailing={<AppText style={styles.strong}>{nightScoreText(row.score)}</AppText>}
         chevron={false}
         accessibilityLabel={nightRowAria(row)}

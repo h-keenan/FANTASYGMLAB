@@ -106,6 +106,8 @@ export interface DailyBoardRow {
   is_you: boolean;
   public_id: string | null;
   name_hidden: boolean;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
 }
 
 export interface DailyBoardResponse extends LeagueEnvelope {

@@ -33,16 +33,32 @@ TRADES = "sim_league_trades"  # trades between people in friend leagues (friend_
 GONE = ("left", "removed")  # member statuses that no longer count as being in the league
 REACTIONS = "sim_league_reactions"  # quick reactions (league_reactions.py): not in ALL_TABLES, a missing one only hides the feature
 REACTION_PREFS = "sim_reaction_prefs"
+USERNAMES = "sim_usernames"  # usernames (usernames.py, docs/supabase_usernames.sql): not in ALL_TABLES, a missing one only hides the feature
+USERNAME_REPORTS = "sim_username_reports"
+USERNAME_LIMITS = "sim_username_limits"
+CHAT_MESSAGES = "sim_chat_messages"  # league chat (league_chat.py): not in ALL_TABLES, a missing one only hides the feature
+CHAT_REPORTS = "sim_chat_reports"
+CHAT_BLOCKS = "sim_chat_blocks"  # the ONE block list of the whole Sim: real leagues (user_blocks.py) use it too
+CHAT_PREFS = "sim_chat_prefs"
+CHAT_STATE = "sim_chat_state"
+CHAT_MUTES = "sim_chat_mutes"
+CHAT_RATE = "sim_chat_rate"
 GAUNTLETS = "sim_gauntlets"  # The Gauntlet (gauntlet.py): not in ALL_TABLES, a missing one only hides the feature and never stops a ranked tick
 GAUNTLET_ENTRANTS = "sim_gauntlet_entrants"
 GAUNTLET_SCORES = "sim_gauntlet_scores"
 GAUNTLET_CUTS = "sim_gauntlet_cuts"
 GAUNTLET_RESULTS = "sim_gauntlet_results"
 GAUNTLET_TABLES = (GAUNTLETS, GAUNTLET_ENTRANTS, GAUNTLET_SCORES, GAUNTLET_CUTS, GAUNTLET_RESULTS)
+CARD_STYLES = "sim_card_styles"  # earned card styles (card_styles.py): not in ALL_TABLES, a missing one only hides the feature
 RESULTS = "sim_rank_results"
 PROFILES = "sim_rank_profiles"
 RANK_TABLES = (RESULTS, PROFILES)  # kept apart from ALL_TABLES: a worker without them still plays the leagues
 
+NFL_GAMES = "nfl_games"  # real NFL weeks (real_data.py, docs/supabase_real_leagues.sql): not in ALL_TABLES, a missing one only holds real leagues back
+NFL_WEEK_STATS = "nfl_week_stats"
+NFL_PLAYER_STATUS = "nfl_player_status"
+NFL_PLAYERS = "nfl_players"  # the real pool (real_pool.py): players and this season's rosters, from the nflverse files
+NFL_ROSTERS = "nfl_rosters"
 EVENT_PAGE = 1000
 EPOCH = "1970-01-01T00:00:00Z"
 NOT_READY = "Sim leagues are not available yet."
@@ -99,16 +115,21 @@ class InMemoryLeagueBackend:
             CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",),
             REPORTS: ("league_id", "reporter_id", "tid"), CHANGES: ("league_id", "seq"), TRADES: ("id",),
             REACTIONS: ("league_id", "week", "tid"), REACTION_PREFS: ("user_id",),
-            RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",),
+            USERNAMES: ("folded",), USERNAME_REPORTS: ("folded", "reporter_id"), USERNAME_LIMITS: ("user_id", "scope", "bucket", "n"),
+            CHAT_MESSAGES: ("id",), CHAT_REPORTS: ("message_id", "reporter_id"), CHAT_BLOCKS: ("blocker_id", "blocked_id"), CHAT_PREFS: ("user_id",),
+            CHAT_STATE: ("league_id", "user_id"), CHAT_MUTES: ("league_id", "user_id"), CHAT_RATE: ("user_id",),
+            RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",), CARD_STYLES: ("user_id",),
+            NFL_GAMES: ("game_id",), NFL_WEEK_STATS: ("season", "week", "fingerprint"), NFL_PLAYER_STATUS: ("season", "week", "gsis_id"),
             GAUNTLETS: ("id",), GAUNTLET_ENTRANTS: ("gauntlet_id", "user_id"), GAUNTLET_SCORES: ("gauntlet_id", "night", "pool_no", "tid"),
-            GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id")}
-    UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),), GAUNTLETS: (("season",),)}
+            GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id"), "sim_age_checks": ("user_id",)}
+    UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),), USERNAMES: (("user_id",),), GAUNTLETS: (("season",),),
+              CHAT_MESSAGES: (("league_id", "user_id", "command_id"),)}
     # ``create unique index ... where tid is not null and status = 'active'`` (docs/supabase_sim_commissioner.sql): a seat has one ACTIVE
     # holder, while people who left or were removed keep their old seat number on their row until somebody takes the seat over.
     UNIQUE_ACTIVE_TID = {MEMBERS: ("league_id", "tid")}
     # Column defaults, so a row written before a column existed answers the way the database does.
     DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0, "paused_at": None, "pause_remaining_s": None, "pause_used_s": 0, "game_time": None, "open_seats": [], "rules": None}}
-    AUTO_ID = (RESULTS,)  # ``id bigint generated always as identity`` in the SQL
+    AUTO_ID = (RESULTS, CHAT_MESSAGES, CHAT_BLOCKS)  # ``id bigint generated always as identity`` in the SQL
 
     def __init__(self, *, missing: Sequence[str] = (), fail: bool = False, trades: bool = False) -> None:
         self.tables: dict[str, list[dict[str, Any]]] = {}
@@ -556,5 +577,5 @@ class LeagueStore:
 __all__ = [
     "LeagueStore", "InMemoryLeagueBackend", "ServiceRoleLeagueBackend", "iso", "parse_time", "EPOCH", "NOT_READY", "ALL_TABLES",
     "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS", "CHANGES", "TRADES", "GONE",
-    "RESULTS", "PROFILES", "RANK_TABLES", "GAUNTLETS", "GAUNTLET_ENTRANTS", "GAUNTLET_SCORES", "GAUNTLET_CUTS", "GAUNTLET_RESULTS", "GAUNTLET_TABLES",
+    "NFL_GAMES", "NFL_WEEK_STATS", "NFL_PLAYER_STATUS", "RESULTS", "PROFILES", "RANK_TABLES", "GAUNTLETS", "GAUNTLET_ENTRANTS", "GAUNTLET_SCORES", "GAUNTLET_CUTS", "GAUNTLET_RESULTS", "GAUNTLET_TABLES",
 ]

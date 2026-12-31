@@ -130,6 +130,8 @@ export interface GauntletStateResponse extends LeagueEnvelope {
   next_night?: GauntletNext;
   put_off?: { needed: number; entered: number };
   needs_more?: number;
+  /** The prize line, sent only while card styles are switched on. */
+  prize?: string;
 }
 
 export interface Gauntlet {
@@ -173,6 +175,8 @@ export interface GauntletNightRow {
   pool_rank: number;
   advanced: boolean | null;
   line: "advance" | "out" | string;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
 }
 
 export interface GauntletNightResponse extends LeagueEnvelope {

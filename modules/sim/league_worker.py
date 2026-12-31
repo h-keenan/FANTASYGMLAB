@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
-from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules
+from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, league_chat, real_data, real_week
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
 from modules.sim.store import SimStoreError
@@ -43,18 +43,21 @@ def real_store(environ: Mapping[str, str]) -> LeagueStore:
 
 
 def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = None, store: LeagueStore | None = None,
-         pool_loader: core.PoolLoader | None = None, now: Callable[[], datetime] | None = None, out: Any = None) -> int:
+         pool_loader: core.PoolLoader | None = None, now: Callable[[], datetime] | None = None, out: Any = None,
+         real_source: Any = None) -> int:
     env = environ if environ is not None else os.environ
     out = out or sys.stdout
     ranked, friends, gauntlet = core.leagues_enabled(env), friend_league.enabled(env), gauntlet_rules.enabled(env)  # any of the flags keeps the clock running
-    if not (ranked or friends or gauntlet):
+    real = real_week.real_enabled(env)  # REAL_LEAGUES_ENABLED: leagues on real NFL weeks (real_week.py); off, a real league is never touched
+    if not (ranked or friends or gauntlet or real):
         print(json.dumps({"enabled": False}), file=out)
         return 0
     try:
         league_store = store or real_store(env)
         league_store.ready()
         moment = (now or (lambda: datetime.now(timezone.utc)))()
-        result = core.run_pass(league_store, moment, pool_loader or real_pool_loader(), open_weekly=ranked, gauntlet_on=gauntlet)
+        extra = {"real_on": True, "real_source": real_source or real_data.TableSource(league_store.b)} if real else {}
+        result = core.run_pass(league_store, moment, pool_loader or real_pool_loader(), open_weekly=ranked, gauntlet_on=gauntlet, **extra)
     except SimStoreError:
         print(json.dumps({"enabled": True, "error": "league tables are not available yet"}), file=out)
         return 1
@@ -67,6 +70,17 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
             done = 0
         if friends:
             result[key] = done
+    try:  # deleted chat messages lose their text for good after 30 days, also when the flag has since been turned off; a missing table is nothing to do
+        purged = league_chat.purge(league_store, moment)
+    except SimStoreError:
+        purged = 0
+    if purged or league_chat.enabled():
+        result["chat_purged"] = purged
+    if league_chat.enabled():  # one line of counts so reports do not wait unseen: a report is to be handled within 24 hours (docs/fantasy-sim-api.md)
+        try:
+            result["chat_reports"] = league_chat.open_reports(league_store, moment)
+        except SimStoreError:
+            result["chat_reports"] = None  # not read: never "nothing waiting"
     print(json.dumps({"enabled": True, **result}), file=out)
     return 1 if result["errors"] else 0
 

@@ -1382,6 +1382,57 @@ the list. `GET /v1/sim/leagues/{id}/reactions` answers `{ok, reason, reactions}`
 Web and app twins: `lib/simReactions.ts` (byte-identical, in `scripts/check_lib_twins.mjs`), `components/SimReactions.tsx`, drawn by the league
 day page (`SimLeaguesContent.tsx`, `SimLeagueViews.tsx`).
 
+## Usernames (`USERNAMES_ENABLED`, default off; `docs/supabase_usernames.sql`, NOT RUN anywhere yet)
+
+`modules/sim/usernames.py`, `username_rules.py` (routes in `league_api.py`). The website and the app now ask (below); the server still enforces nothing. Off (the default): the routes
+below answer 404 and no existing answer changes by a byte. With the tables missing, the routes answer `unavailable` and every other answer is served
+without the field.
+
+Rules: one per account, unique ignoring case, 3 to 15 characters (ASCII letters, digits, `_`), starts with a letter, no double or trailing `_`.
+Shown with an `@` and in the capitals the person typed (the fields carry the name without the `@`; `handle` in `/usernames/me` has it). Chosen by the
+person, never made from an email, a Sleeper name or a team name. Never in an answer: an email or an account id.
+
+Only multiplayer and social actions should ask for one (joining or creating a league with other people, chat). Call `usernames.needs_username(user, store)`
+there; it is False with the flag off, without storage, or when storage fails, so nothing is ever blocked by an outage. Single-player answers never change.
+This slice blocks nothing yet.
+
+| Route | What |
+| --- | --- |
+| `GET /v1/sim/usernames/me` | `username`, `handle`, `hidden`, `needs_username`, `can_change`, `can_change_at`, `free_correction_until`, `rules` |
+| `GET /v1/sim/usernames/check?name=` | `available` true, or `reason` and a plain `message`. A taken name never says by whom and carries up to 3 free `suggestions` |
+| `GET /v1/sim/usernames/suggestions` | up to 3 free names (two short neutral words joined by `_`, lower case, at most 15 characters), checked in one read |
+| `POST /v1/sim/usernames/me` `{username}` | choose, change, correct or take an old name back; answers like `/me` |
+| `POST /v1/sim/usernames/report` `{public_id}` or `{league_id, team_id}`, `reason` | report a username (reasons as for team names) |
+
+Reasons: `too_short`, `too_long`, `bad_characters`, `bad_start`, `bad_underscore`, `not_allowed` (the name filter or the reserved list, also for look-alikes
+such as `adm1n` or `fantasy_desk`; it never says which), `taken`, `unchanged`, `too_soon` (with `can_change_at`), `rate_limited`, `busy`, `unavailable`.
+
+Changes: once every 30 days (the clock starts at a change, not at the first choice); a first choice can be corrected free for 24 hours (3 times, the clock
+does not start). A hidden name can always be changed. The old name stays reserved 90 days; only its owner can take it back (that is a change like any other).
+Only the capitals of the same name can be changed at any time.
+
+Storage: one row per name (`sim_usernames`, primary key the name without capitals), so two people at once means exactly one insert wins; a reserved name is
+claimed with one conditional update. Rate limits, each its own count (check 60 a minute and 1000 a day, suggestions 20 and 200, saving 10 and 100, reports 10 an hour) are rows with a unique
+slot key, so several API processes share one count. Account deletion: `user_id` is `on delete set null` and a trigger turns the row into a 90 day reservation
+with no `user_id`, no `reserved_for`, no capitals and no dates, so it cannot be linked to the person; nobody can take the name at once.
+
+Reports: one reporter hides the name for themselves (it reads `Player`); 3 different reporters hide it for everybody until a founder decides. Founders:
+`python -m modules.sim.league_moderation username list|hide <name>|keep <name>`. `keep` stops reports from hiding that name again.
+
+Where `username` appears (only with the flag on, and only for people who have one; a hidden or reported name reads `Player`): the public profile, the ranked
+leaderboard (entries and `you`), the lobby seats, the standings and the commissioner seat list of a league, the Daily board rows and the Gauntlet night board
+rows. One read of `sim_usernames` serves a whole answer (plus one small read of the viewer's own reports), whatever the number of people; if it fails the
+answer is served without usernames. Chat can use `usernames.lookup(store, viewer, user_ids)` the same way.
+
+### The popup (web-next and mobile)
+
+Text and logic live in one twin file, `lib/simUsername.ts` (same bytes on both sides). `requireUsername(action, buttonLabel)` (`useRequireUsername()`)
+wraps the buttons that join or create a league with other people (ranked, friend, Gauntlet entry, an open seat, an invite link). With the flag off, or
+when `GET /v1/sim/usernames/me` fails or answers 404, the action runs at once and nothing is shown. When `needs_username` is true the popup "Pick a
+username" opens (a bottom sheet on a phone, a centered dialog on a computer); once a name is saved the same action carries on, exactly once, without a
+second tap. Closing the popup cancels the action quietly. The server does NOT refuse a join without a username: the popup only asks. The profile has a
+row to pick or change it (button "Save"), and `@username` shows under team names wherever the server sends `username`.
+
 ## The Gauntlet (`SIM_GAUNTLET_ENABLED`, default off; `docs/supabase_sim_gauntlet.sql`, NOT RUN anywhere yet)
 
 The pages are built (web `/sim-gauntlet`, `/sim-gauntlet/night/N`; app screens `SimGauntlet`, `SimGauntletNight`; twin lib `lib/simGauntlet.ts`, fixtures `lib/simGauntletFixtures.ts`). One giant FREE tournament per rank season (`league_ranks.season_of`): nothing is sold, there is no cash or prize
@@ -1834,3 +1885,90 @@ next passes (leases lapse and are re-claimed, ticks are idempotent), it never do
 
 Known limit: the cut waits for EVERY pool. A pool that never plays its night (a stuck runner) holds the whole Gauntlet at that night until it does; the worker pass shows it as
 `waiting`. There is deliberately no timeout that would cut without it.
+
+## Earned card styles (`SIM_CARD_STYLES_ENABLED`, default off; `docs/supabase_sim_card_styles.sql`, NOT RUN anywhere yet)
+
+Looks only: a style never changes play, a rank, a result or a price. Nothing is sold, no store, no packs. The card is the person's own Sim team (generated crest and
+team name); AI GMs never have a style. The server alone decides what is unlocked (`modules/sim/card_styles.py`, one `STYLES` table); the client only sends the id it wants.
+
+* Styles: `starter` (everyone), `bronze`, `steel` (Silver), `gold_edge` (Gold), `platinum`, `diamond` (the BEST total ever reached, so the season reset never takes one back),
+  `gold_foil` (Pro, while Pro is active), `daily_champion` (a counted Daily Season result with finish `champion`), `gauntlet_champion` (a stored Gauntlet result with finish `champion`).
+* The card shows the saved choice while it is unlocked, otherwise the best EARNED style. If Pro ends, Gold foil falls back to that and returns with Pro (the choice is kept).
+  Other people's cards use the plan as the server last verified it (`sim_card_styles.pro`, refreshed when the owner reads or sets), because a plan is not readable across accounts.
+* `GET /v1/sim/leagues/card-styles`: `{ok, styles:[{id, name, how, need, state: chosen|unlocked|locked, pro_only}], chosen, saved, looks_only, label, plan_checked}`.
+* `POST /v1/sim/leagues/card-styles {style_id}`: idempotent. `style_locked` (with the plain reason in `message`), `unknown_style`, `plan_unverified` (a plan that cannot be read is never read as Free).
+* Both answer 404 with the flag off, `card_styles_unavailable` when the table is missing (the section hides), `card_styles_failed` when a read fails (say so, Try again).
+* With the flag on: the public profile gains `card: {id, name}` and, for a Gauntlet title, a `gauntlet_champion` badge; leaderboard entries gain `card` (two batched reads per page, never one per
+  row); the Gauntlet state gains `prize`. With the flag off none of these keys exist and every answer is unchanged.
+
+## Real NFL weeks (`REAL_LEAGUES_ENABLED`, default off; `docs/supabase_real_leagues.sql`, NOT RUN anywhere yet)
+
+Slice 1 of leagues with friends on real NFL scores: a shared league whose weeks are the NFL's, scored from real stat lines, server only. There is no route and no screen
+yet; a real league is a `sim_leagues` row with `real_season` set (created by a later slice). With the flag off the worker holds such a row untouched and every other league answers as before.
+
+- **Calendar** (`modules/sim/real_clock.py`): from the `nfl_games` rows it gives each week's first kickoff, every team's kickoff, the byes (read from the schedule) and the settle moment:
+  the first Wednesday 10:00 America/New_York that is at least 30 hours after the last kickoff (daylight saving follows the time zone). A week that is not complete does not settle: a game
+  that is not final (`game_not_final:<id>`), stats not loaded or a team's stats missing (`stats_not_loaded`, `stats_missing:<TEAM>`) keep it waiting, re-checked every 15 minutes, and the
+  league row's `real_phase` says why. Nobody settles a week early: the commissioner's clock tools, a command and a direct call all meet the same check. A game officially cancelled
+  (`status = cancelled` with a reason) does not hold the week; its players score 0 and are marked `cancelled`.
+- **Scoring** (`modules/sim/real_week.py`): `settle_real_week` scores every pool player from one frozen `WeekSnapshot` with `fantasy_scoring_engine` and the league's own scoring settings
+  (its custom blob, or its preset plus the kicker and defense table and tight end premium), never clips a negative score, and writes one `week_scored` event in the existing shape, so
+  standings, the bracket, awards and recaps work unchanged. The event also carries `real`: source, retrieval time, snapshot fingerprint, when it settled, the byes, cancelled games and, per rostered player,
+  `played`, `bye`, `no_line` (his team played and he has no stat line) or `cancelled`. A settled week is the log: a later correction never changes it. Then `open_real_week` opens the next
+  week (waivers, AI trades, lineups) with the same two helpers the nightly sim week uses (`game_engine._week_moves`, `_close_week`), so `run_week` output is unchanged byte for byte.
+- **Data** (`modules/sim/real_data.py`): `FileSource` (nflverse files, tests and backfills) and `TableSource` (`nfl_games`, `nfl_week_stats`, insert-only, a correction is a new row with a new fingerprint,
+  a row that does not hash to its own fingerprint is never scored). Only nflverse data (CC BY 4.0); player identity is the gsis id and a team defense is `DEF:<TEAM>`. The week's stats are read only
+  once the clock allows the week to settle.
+- **AI GMs** use public numbers only: the frozen pool, standings, real scores of weeks already settled and real byes. A real league's snapshot has no scoring model and no simulated defense, injury,
+  depth-chart or usage model.
+- **Worker**: `python -m modules.sim.league_worker` with `REAL_LEAGUES_ENABLED=1` also settles due real leagues. Two workers at once settle a week exactly once (the lease, then the log's seq rule).
+- **Not in slice 1**: per-player lineup locks at kickoff (until then a lineup can change until 5 minutes before the settle moment), real injury and status feeds, the full player pool builder,
+  creating and joining a real league, the live draft room, screens.
+
+Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team league with a fake clock from a small attributed nflverse fixture (`tests/fixtures/real_week/`).
+
+## League chat (`SIM_CHAT_ENABLED`, default off)
+
+`modules/sim/league_chat.py`, `chat_text.py` (what a message may say), `league_chat_moderation.py` (founders), routes in `league_api.py`,
+`docs/supabase_sim_chat.sql` (NOT RUN anywhere yet). Server only: no web or app page uses it yet. Friend leagues first; ranked leagues and
+Gauntlet pools are separate switches (`league_chat.KIND_ON`, both off).
+
+Off (the default): every route below answers 404, `GET /leagues/{id}` has no `chat` field, and no other answer changes. Missing tables answer
+`chat_unavailable`. Every answer is `{ok, reason, message?, ...}`; 422 for a malformed body. A person who is not an active member (a stranger, someone who left or
+was removed, a league that does not exist, an id that is not an id) always gets the same `league_not_found`.
+
+Rules: plain text, at most 300 characters, whitespace tidied; refused with a reason (`empty`, `too_long`, `no_links`, `no_contact`, `not_allowed`; never which word)
+for links, emails, phone numbers and abuse (the team name filter plus real names and places such as "Dick Butkus"). No direct messages, images or links.
+Terms (`GET /chat/terms`, `POST /chat/terms/accept {version, birth_month, birth_year}`) come before the first read or write; the version and time are stored.
+`league_chat.can_chat` is the one check for whether a person may chat. Age is the ONE answer per account in `age_check` (table `sim_age_checks`, the same one real
+leagues use; only the result, the date and the rule version are kept, never a birthday). Under 13 on file: never chat (`reason: "under_13"` on
+terms, read and send). 13 or older on file: no box and no date needed. Nothing on file: `GET /chat/terms` has `age: {status: "needed", fields: ["birth_month",
+"birth_year"], min_age: 13}` and `POST /chat/terms/accept` takes `birth_month` and `birth_year` (checked, stored as the one answer, 422 for an impossible date); a body
+without them, for an account with nothing on file, answers `age_needed` and stores nothing (no tick box any more). `GET /chat/terms` also answers `age: {status: "ok"|"under_13"|"needed", ...}`. Blocks are ONE list for the whole Sim (`sim_chat_blocks`): a block made in chat or in a real league counts in both. Rate limits, shared by every API process through one compare-and-set row per person: 1 message per 2 seconds (`slow_down`), 20 per 10 minutes (`too_many`).
+
+| Route | What |
+|---|---|
+| `GET /leagues/{id}/chat?before=&since=&limit=` | Newest page first (oldest first inside it), `next_before` cursor, `has_more`, `unread` (max 99, `unread_more`), `latest`, `can_send`, `muted`, `off`; for the commissioner only, on a full read, `muted_teams` (the team ids they muted). With `USERNAMES_ENABLED` each message's `from` also has `username` (as `usernames.lookup` reads it for the viewer; hidden names read `Player`) and `public_id` (when the person has a public profile; never for yourself): one username read and one profile read per page. `since=<latest>` answers only what is new, or `{unchanged: true}` with no messages read |
+| `POST /leagues/{id}/chat {text, command_id}` | Send. `command_id` is 8 to 64 of `A-Za-z0-9_-`; the same one again answers the first message with `duplicate: true` |
+| `POST /leagues/{id}/chat/read {up_to}` | Move the read point (forward only, never past the newest) |
+| `POST /leagues/{id}/chat/{message_id}/delete` | Your own message, or any message as the commissioner of a friend league (logged as a change, never the text) |
+| `POST /leagues/{id}/chat/{message_id}/report {reason}` | `offensive, sexual, hate, harassment, threat, spam, other`. Hidden for the reporter at once, for everyone after 3 different people, until a founder keeps or removes it |
+| `POST /leagues/{id}/chat/{message_id}/block` | Block the author, in every league. Their messages and quick reactions are hidden from you and yours from them |
+| `GET /chat/blocks`, `POST /chat/blocks/{id}/remove` | The list (by team name, no account) and unblock |
+| `POST /leagues/{id}/chat/mute {team_id, muted}` | Commissioner of a friend league: a muted person can read but not write (`muted`). A founder mute cannot be lifted by the commissioner |
+| `POST /leagues/{id}/chat/prefs {off}`, `POST /chat/prefs {off}` | Chat off in one league, or everywhere: no messages in any answer, none sent (`chat_off`) |
+
+A message is `{id, deleted, text, at, you, from: {team_id, team_name}}`; a deleted one is `{id, deleted: true, at}` with no text. Team names follow the hidden-name rules ("Team N").
+A deleted message keeps its text in the table for 30 days for moderation, then the worker (`league_chat.purge`, a step of `league_worker`) empties it for good.
+Account deletion removes the person's messages, reports, blocks, terms, read points, switches and rate row (`on delete cascade`, see the SQL file). Founders:
+`python -m modules.sim.league_moderation chat list|keep <id>|remove <id>|mute <league> <team>|unmute <league> <team>`.
+Reads are a constant number whatever the number of members or messages. Message text never appears in a log, an error or an event.
+
+Polling: every read answers `gone`, the ids among the newest 50 messages the viewer must no longer show (deleted, hidden by reports, or by a block), and a poll
+(`since`) also answers `recent`, the newest 10 shown messages again. Clients merge `messages` and `recent` by id and drop every id in `gone`: removed abuse leaves
+the screen without a reload, and a message that committed late with a lower id than one already read is picked up. The calm answer stays `{unchanged: true, messages: []}`.
+In a friend league the commissioner still sees messages from people who blocked them (only their own blocks hide people from them), and can delete and mute them.
+A message that a person sends with a `command_id` another request already stored answers that message with `duplicate: true`, never `slow_down`.
+
+Founders: with chat on, the worker's printed result has `chat_reports: {open, oldest_hours}` (reports on messages nobody has kept or removed, and how long the oldest has
+waited). A report must be handled within 24 hours (`chat list`, then `keep` or `remove`); no outside call is made, so someone has to read that line.

@@ -17,11 +17,13 @@ from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
 from modules.sim import friend_trades as trades
 from modules.sim import friend_trades_view as trades_view
-from modules.sim import gauntlet_rules, gauntlet_views
+from modules.sim import card_styles, gauntlet_rules, gauntlet_views
+from modules.sim import league_chat
 from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
+from modules.sim import usernames
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
 from modules.sim.daily_api import raise_if_busy
 from modules.sim.store import SimStoreError
@@ -34,7 +36,7 @@ def _now() -> datetime:
 def add_league_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], backend_factory: Callable[[], Any] | None = None,
     now: Callable[[], datetime] = _now, friend_enabled: Callable[[], bool] | None = None, lobby_backend_factory: Callable[[], Any] | None = None,
-    gauntlet_enabled: Callable[[], bool] | None = None,
+    gauntlet_enabled: Callable[[], bool] | None = None, is_pro: Callable[[dict[str, Any]], bool] | None = None,
 ) -> None:
     friend_on = friend_enabled or friend_league.enabled
     gauntlet_on = gauntlet_enabled or gauntlet_rules.enabled
@@ -107,6 +109,27 @@ def add_league_routes(
     def my_rank(user: dict[str, Any] = Depends(require_user)):
         return core.reply(**results.my_rank(store(), uid_of(user), now()))
 
+    # Card styles (modules/sim/card_styles.py): 404 unless SIM_CARD_STYLES_ENABLED. A missing table answers a plain "not available" (the
+    # section hides); a failed read says so. Declared before ``/leagues/{league_id}`` so the path is never read as a league id.
+    def card_call(call: Callable[[LeagueStore, results.Board], dict[str, Any]]) -> dict[str, Any]:
+        if not card_styles.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            s = store()
+            return call(s, results.Board(s, now()))
+        except SimStoreError as exc:
+            if card_styles.missing(exc):
+                return card_styles.say("card_styles_unavailable", message=card_styles.UNAVAILABLE)
+            return card_styles.say("card_styles_failed", message=card_styles.FAILED)
+
+    @router.get("/leagues/card-styles")
+    def card_styles_get(user: dict[str, Any] = Depends(require_user)):
+        return card_call(lambda s, board: card_styles.owner_view(s, board, uid_of(user), card_styles.plan(is_pro, user), now()))
+
+    @router.post("/leagues/card-styles")
+    def card_styles_set(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return card_call(lambda s, board: card_styles.choose(s, board, uid_of(user), body.get("style_id"), card_styles.plan(is_pro, user), now()))
+
     @router.get("/leagues/leaderboard")
     @guarded
     def leaderboard(scope: str = "season", page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
@@ -154,7 +177,9 @@ def add_league_routes(
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
             extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
-            return core.reply(league=views.summary(row, members, uid), lobby=views.lobby(row, members, uid), **extras)
+            lobby = views.lobby(row, members, uid)
+            usernames.attach_league(s, uid, members, lobby, teams=int(row["teams"]), friend=extras.get("friend"))  # only with USERNAMES_ENABLED
+            return core.reply(league=views.summary(row, members, uid), lobby=lobby, **extras)
         snap = core.get_snapshot(s, league_id)
         state = s.load_state(league_id, snap)
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
@@ -170,6 +195,9 @@ def add_league_routes(
         except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
             out["result"] = None
         league_reactions.attach(out, s, league_id, members, uid, snap, state)  # only with SIM_REACTIONS_ENABLED; otherwise the answer is untouched
+        usernames.attach_league(s, uid, members, out, friend=extras.get("friend"))  # only with USERNAMES_ENABLED; otherwise the answer is untouched
+        if league_chat.enabled():  # only with SIM_CHAT_ENABLED; no reads
+            out["chat"] = league_chat.availability(row)
         return core.reply(**out, **extras)
 
     @router.get("/leagues/{league_id}/lineup")
@@ -245,6 +273,69 @@ def add_league_routes(
             raise HTTPException(status_code=422, detail="muted must be true or false.")
         return reaction_call(lambda s: league_reactions.mute(s, uid_of(user), muted, now()))
 
+    # League chat (modules/sim/league_chat.py): 404 unless SIM_CHAT_ENABLED; a missing table only hides the feature. Strangers get ``league_not_found``.
+    def chat_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not league_chat.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            return call(store())
+        except SimStoreError:
+            return league_chat.say("chat_unavailable")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @router.get("/chat/terms")
+    def chat_terms(user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.terms(s, uid_of(user)))
+
+    @router.post("/chat/terms/accept")
+    def chat_terms_accept(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.accept_terms(s, uid_of(user), body, now()))
+
+    @router.post("/chat/prefs")
+    def chat_prefs(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.set_off_everywhere(s, uid_of(user), body.get("off"), now()))
+
+    @router.get("/chat/blocks")
+    def chat_blocks(user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.blocks(s, uid_of(user)))
+
+    @router.post("/chat/blocks/{block_id}/remove")
+    def chat_unblock(block_id: int, user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.unblock(s, uid_of(user), block_id))
+
+    @router.get("/leagues/{league_id}/chat")
+    def chat_read(league_id: str, before: int | None = None, since: int | None = None, limit: int | None = None, user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.read(s, league_id, uid_of(user), before=before, since=since, limit=limit))
+
+    @router.post("/leagues/{league_id}/chat")
+    def chat_send(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.send(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/chat/read")
+    def chat_mark_read(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.mark_read(s, league_id, uid_of(user), body.get("up_to"), now()))
+
+    @router.post("/leagues/{league_id}/chat/prefs")
+    def chat_prefs_here(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.set_off_here(s, league_id, uid_of(user), body.get("off"), now()))
+
+    @router.post("/leagues/{league_id}/chat/mute")
+    def chat_mute(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.mute(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/chat/{message_id}/delete")
+    def chat_delete(league_id: str, message_id: int, user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.delete_message(s, league_id, uid_of(user), message_id, now()))
+
+    @router.post("/leagues/{league_id}/chat/{message_id}/report")
+    def chat_report(league_id: str, message_id: int, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.report(s, league_id, uid_of(user), message_id, body.get("reason"), now()))
+
+    @router.post("/leagues/{league_id}/chat/{message_id}/block")
+    def chat_block(league_id: str, message_id: int, user: dict[str, Any] = Depends(require_user)):
+        return chat_call(lambda s: league_chat.block(s, league_id, uid_of(user), message_id, now()))
+
     # The Gauntlet (modules/sim/gauntlet_views.py): 404 unless SIM_GAUNTLET_ENABLED; a missing table only hides the feature.
     def gauntlet_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
         if not gauntlet_on():
@@ -279,6 +370,37 @@ def add_league_routes(
     @router.get("/gauntlet/results")
     def gauntlet_results(user: dict[str, Any] = Depends(require_user)):
         return gauntlet_call(lambda s: gauntlet_views.results(s, uid_of(user), now()))
+
+    # Usernames (modules/sim/usernames.py): 404 unless USERNAMES_ENABLED; a missing table answers "unavailable" and nothing else changes.
+    def username_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not usernames.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            return call(store())
+        except SimStoreError:
+            return usernames.say("unavailable")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @router.get("/usernames/me")
+    def username_me(user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.view_me(s, uid_of(user), now()))
+
+    @router.get("/usernames/check")
+    def username_check(name: str = "", user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.check(s, uid_of(user), name, now()))
+
+    @router.get("/usernames/suggestions")
+    def username_suggestions(user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.suggestions(s, uid_of(user), now()))
+
+    @router.post("/usernames/me")
+    def username_set(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.set_username(s, uid_of(user), body.get("username"), now()))
+
+    @router.post("/usernames/report")
+    def username_report(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return username_call(lambda s: usernames.report(s, uid_of(user), usernames.find_person(s, uid_of(user), body), str(body.get("reason") or ""), now()))
 
     @router.post("/leagues/{league_id}/commands")
     @guarded

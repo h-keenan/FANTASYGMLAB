@@ -82,6 +82,7 @@ import {
   type DailyWhich,
   type DailyYou,
 } from '../lib/simDaily';
+import { subtitleWith } from '../lib/simUsername';
 
 /**
  * The Daily Season in the app: the card on the Fantasy Sim start page, the finished result (also shown on the finished daily game) and
@@ -286,7 +287,7 @@ function DailyRow({ row, onOpen }: { row: DailyBoardRow; onOpen: (publicId: stri
     <ListRow
       avatar={<SimTeamLogo name={row.name} size="row" />}
       title={`${row.place}. ${row.name}`}
-      subtitle={dailyRowSubtitle(row)}
+      subtitle={subtitleWith(row.username, dailyRowSubtitle(row))}
       trailing={<AppText style={styles.strong}>{pointsScoredText(row.points)}</AppText>}
       chevron={false}
       onPress={id ? () => onOpen(id) : undefined}

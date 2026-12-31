@@ -9,9 +9,10 @@ import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
-import { ReportReasonChips, muted } from "@/components/SimLeagueParts";
+import { ReportReasonChips, ReportWhat, muted } from "@/components/SimLeagueParts";
 import { useLeagueLoad, useNow } from "@/components/SimLeagueHooks";
 import { GradeRing, MoveChip, RankBar, RankShield } from "@/components/SimRankParts";
+import { CardNameTag, CardRing, CardSkin, CardStylePicker } from "@/components/SimCardStyles";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { Icon } from "@/components/ui/Icon";
@@ -22,9 +23,11 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
+import { cardLook, hasAccent, type CardStyleRef } from "@/lib/simCardStyles";
 import { useLatestGate } from "@/lib/useLatestGate";
 import { LEAGUES_NOT_OPEN, REPORT_DONE, isLeaguesOff, leagueReasonMessage, leaguesUnavailable, type LeagueSummary } from "@/lib/simLeagues";
 import type { SimGradeInput } from "@/lib/simGrade";
+import { USERNAME_COPY, subtitleWith, usernameLabel } from "@/lib/simUsername";
 import {
   BADGE_PREVIEW,
   BOARD_EMPTY,
@@ -264,9 +267,9 @@ function NextLeague() {
 function BoardRow({ entry, onOpen }: { entry: BoardEntry; onOpen: (e: BoardEntry) => void }) {
   return (
     <ListRow
-      avatar={<SimTeamLogo name={entry.team_name} size="row" />}
+      avatar={<CardRing card={entry.card}><SimTeamLogo name={entry.team_name} size="row" /></CardRing>}
       title={`${entry.place}. ${entry.team_name}`}
-      subtitle={entrySubtitle(entry)}
+      subtitle={subtitleWith(entry.username, entrySubtitle(entry))}
       trailing={
         <span className="flex items-center gap-2">
           <RankShield rank={entry.rank} size={22} decorative />
@@ -384,7 +387,7 @@ export function SimLeagueLeaderboard() {
 
 // ------------------------------------------------------------------------------------------------------ the profile
 
-const BADGE_ICON: Record<string, "star-filled" | "check" | "star"> = { champion: "star-filled", best_draft: "check" };
+const BADGE_ICON: Record<string, "star-filled" | "check" | "star"> = { champion: "star-filled", best_draft: "check", gauntlet_champion: "star-filled" };
 
 function BadgeMark({ badge }: { badge: ProfileBadge }) {
   const rank = rankFromLabel(badge.rank);
@@ -395,12 +398,14 @@ function BadgeMark({ badge }: { badge: ProfileBadge }) {
   );
 }
 
-function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: string; open: boolean; onClose: () => void; onSent: () => void }) {
+function ReportProfileSheet({ publicId, username, open, onClose, onSent }: { publicId: string; username?: string; open: boolean; onClose: () => void; onSent: () => void }) {
+  const [what, setWhat] = useState<"team" | "username">("team");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const close = () => {
+    setWhat("team");
     setReason("");
     setError("");
     setDone(false);
@@ -411,7 +416,7 @@ function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: str
     setBusy(true);
     setError("");
     try {
-      const res = await api.reportLeagueProfileName(publicId, reason);
+      const res = what === "username" && username ? await api.reportUsername({ public_id: publicId }, reason) : await api.reportLeagueProfileName(publicId, reason);
       if (res.ok) {
         setDone(true);
         onSent();
@@ -426,8 +431,8 @@ function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: str
     <Sheet
       open={open}
       onClose={close}
-      title={PROFILE_REPORT_OPEN}
-      description="Why is this name a problem?"
+      title={what === "username" && username ? USERNAME_COPY.reportAction : PROFILE_REPORT_OPEN}
+      description={what === "username" && username ? "Why is this username a problem?" : "Why is this name a problem?"}
       size="sm"
       footer={done ? <Button fullWidth onClick={close}>Done</Button> : <Button fullWidth loading={busy} disabled={!reason} disabledReason="Pick a reason first." onClick={send}>Send report</Button>}
     >
@@ -435,6 +440,7 @@ function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: str
         <p className="text-sm" role="status">{REPORT_DONE}</p>
       ) : (
         <div className="flex flex-col gap-3">
+          {username ? <ReportWhat what={what} onPick={setWhat} /> : null}
           <ReportReasonChips reason={reason} onPick={setReason} />
           {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
         </div>
@@ -446,6 +452,9 @@ function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: str
 function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // A style picked below shows on the card at once. It is tied to this profile answer, so a newer one from the server wins.
+  const [picked, setPicked] = useState<{ from: PublicProfile; card: CardStyleRef } | null>(null);
+  const card = picked?.from === profile ? picked.card : profile.card;
   const shown = visibleBadges(profile.badges, expanded);
   const stats = profileStats(profile);
   const dailyStats = profileDailyStats(profile);
@@ -455,14 +464,17 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
       sideSize="wide"
       main={
         <>
-          <Surface variant="primary">
-            <div className="flex flex-col gap-4" data-testid="profile-card">
+          <Surface variant="primary" style={{ position: "relative" }}>
+            {hasAccent(card) ? <CardSkin look={cardLook(card!.id)} radius="var(--radius-panel)" /> : null}
+            <div className="relative flex flex-col gap-4" data-testid="profile-card" data-card-style={card?.id}>
               <div className="flex items-center gap-3">
                 <SimTeamLogo name={profile.team_name} size="hero" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
                   <h2 className="text-lg font-extrabold">{profile.team_name}</h2>
+                  {profile.username ? <p className="truncate text-sm font-semibold" style={muted} data-testid="profile-username">{usernameLabel(profile.username)}</p> : null}
                   <p className="text-sm" style={muted}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(" · ")}</p>
+                  <CardNameTag card={card} />
                 </div>
                 <RankShield rank={profile.rank} size={44} />
               </div>
@@ -505,10 +517,11 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
           {profile.badges.length > BADGE_PREVIEW ? (
             <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${profile.badges.length}`}</Button>
           ) : null}
+          {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} onWorn={(worn) => setPicked({ from: profile, card: worn })} /> : null}
         </>
       }
     />
-    <ReportProfileSheet publicId={profile.public_id} open={reporting} onClose={() => setReporting(false)} onSent={reload} />
+    <ReportProfileSheet publicId={profile.public_id} username={profile.username && profile.username !== "Player" ? profile.username : undefined} open={reporting} onClose={() => setReporting(false)} onSent={reload} />
     </>
   );
 }
