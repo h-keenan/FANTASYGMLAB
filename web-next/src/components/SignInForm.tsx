@@ -65,7 +65,14 @@ import { AUTH_OFFLINE_MESSAGE, continueWithEmail, plainAuthError, NO_MATCH_MESSA
  * original complaint) because there's nothing to choose at all, and it
  * resolves automatically either way (Zach's ask).
  */
-export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
+export function SignInForm({
+  onSignedIn,
+  embedded = false,
+}: {
+  onSignedIn: () => void;
+  /** Inside a pop-up that already has a frame and a title: no second card and no second heading. */
+  embedded?: boolean;
+}) {
   const { signIn, signUp, signInWithOAuth, upgradeGuestWithEmail, isGuest, callbackNotice, resetPassword, sessionEnded } = useAuth();
   // Guest (anonymous) sessions are upgraded in place so the user id and saved
   // data are kept; the notice explains the rare cases where that is impossible.
@@ -316,10 +323,12 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
       </Button>
     );
     return (
-      <div className="glass-surface flex flex-col gap-3 p-4">
-        <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
-          Get started
-        </h2>
+      <div className={embedded ? "flex flex-col gap-3" : "glass-surface flex flex-col gap-3 p-4"}>
+        {embedded ? null : (
+          <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
+            Get started
+          </h2>
+        )}
         <div className="flex flex-col gap-2">
           {oauthButton("apple", "Apple")}
           {oauthButton("google", "Google")}
@@ -363,7 +372,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   }
 
   return (
-    <div className="glass-surface flex flex-col gap-4 p-6">
+    <div className={embedded ? "flex flex-col gap-4" : "glass-surface flex flex-col gap-4 p-6"}>
       <button
         type="button"
         onClick={() => {

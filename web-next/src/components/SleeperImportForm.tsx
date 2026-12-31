@@ -84,7 +84,6 @@ export function SleeperImportForm({
   sampleCtaBelow = false,
   onStartSession,
   accountSlot,
-  openAccount = false,
   initialPlatform = null,
 }: {
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
@@ -95,8 +94,6 @@ export function SleeperImportForm({
   onStartSession?: () => void;
   /** Rendered under the account row (sign in / create an account). Omitted: no account row. */
   accountSlot?: ReactNode;
-  /** Expand the account row (the landing header's Sign in button asked for it). */
-  openAccount?: boolean;
   /** Open straight on this platform's step (a saved Yahoo / ESPN league whose login ended sends people here). */
   initialPlatform?: ConnectPlatformKey | null;
 }) {
@@ -106,8 +103,7 @@ export function SleeperImportForm({
     typeof window !== "undefined" && parseYahooReturn(window.location.search) ? "yahoo" : initialPlatform,
   );
   const [helpOpen, setHelpOpen] = useState(false);
-  const [accountToggled, setAccountOpen] = useState(false);
-  const accountOpen = accountToggled || openAccount;
+  const [accountOpen, setAccountOpen] = useState(false);
   // A platform's step stays mounted (hidden) once opened, and so do the tiles: Back and switching platforms never throw away a
   // typed username, league id, preview or the open account form.
   const [visited, setVisited] = useState<ConnectPlatformKey[]>(() => (platform ? [platform] : []));
