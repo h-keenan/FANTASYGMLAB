@@ -316,7 +316,9 @@ export function SimPlayerLine({
   const [localOpen, setLocalOpen] = useState(false);
   const open = acc ? acc.isOpen(player.id) : localOpen;
   const toggle = () => (acc ? acc.toggle(player.id) : setLocalOpen((v) => !v));
+  const realGame = useContext(SimRealContext);
   const model = simAccordionRowModel(player, {
+    real: realGame || undefined,
     week,
     stats: stats?.map((x) => ({ key: x.key, label: x.label, value: x.value })),
     tags,
@@ -651,6 +653,8 @@ export function simPlayerFromRef(ref: { id?: string | null; name: string; positi
 }
 
 /** Opens the game's own player sheet; provided once by the game screen so a chip can fall back to it. */
+/** Whether the game under this tree is a real NFL league (set by SimOpenersProvider): its player rows draw no projection. */
+export const SimRealContext = createContext(false);
 export const SimOpenPlayerContext = createContext<((player: SimGamePlayer) => void) | null>(null);
 
 /** Opens the team scouting sheet. Provided once by the game screen; a team link outside it is plain text. */
@@ -669,7 +673,7 @@ export function SimOpenersProvider({ ctx, children }: { ctx: SimCtx; children: R
     <SimTeamOpenContext.Provider value={ctx.openTeam}>
       <SimOpenPlayerContext.Provider value={openPlayer}>
         <PlayerOpenContext.Provider value={refOpener}>
-          <PickOpenContext.Provider value={ctx.openPick}>{children}</PickOpenContext.Provider>
+          <PickOpenContext.Provider value={ctx.openPick}><SimRealContext.Provider value={ctx.caps?.real === true}>{children}</SimRealContext.Provider></PickOpenContext.Provider>
         </PlayerOpenContext.Provider>
       </SimOpenPlayerContext.Provider>
     </SimTeamOpenContext.Provider>

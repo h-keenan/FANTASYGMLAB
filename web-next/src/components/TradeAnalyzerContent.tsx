@@ -725,7 +725,8 @@ export function TradeAnalyzerContent({
   // (rookie backup, etc.) must still be tradeable, so the sheet's search also asks the server.
   // Every match found while the sheet is open stays in the pool, so a player found by search and picked is still there when the
   // search text changes or clears and Apply reads the selection.
-  const sheetSearchState = useAccumulatedPlayerSearch(leagueId, lens, sheetSearch, sheetSide !== null);
+  const [sheetSearchAttempt, setSheetSearchAttempt] = useState(0);
+  const sheetSearchState = useAccumulatedPlayerSearch(leagueId, lens, sheetSearch, sheetSide !== null, sheetSearchAttempt);
   const searchMatches = sheetSearchState.players;
   const pool = useMemo(() => mergeSearchMatches(rankings, searchMatches), [rankings, searchMatches]);
 
@@ -1270,6 +1271,7 @@ export function TradeAnalyzerContent({
           onSearch={setSheetSearch}
           searching={sheetSearchState.pending}
           searchFailed={sheetSearchState.failed}
+          onRetrySearch={() => setSheetSearchAttempt((n) => n + 1)}
           onInfo={(item) => {
             const player = item.ref as RankedPlayer;
             openPlayer({ ...player, leagueId, leagueName, sourceLabel: "Trade Analyzer" });

@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -390,7 +391,8 @@ export function MultiTeamTradeContent({
   const ordered = orderParticipants(participants, myRosterId);
 
   // Matches found while the sheet is open stay available, so a player found by search and picked is not lost when the text clears.
-  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, search, picker !== null);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, search, picker !== null, searchAttempt);
   const pool = useMemo(() => mergeSearchMatches(rankings, pickerSearch.players), [rankings, pickerSearch.players]);
   const playerById = useMemo(() => new Map(pool.map((p) => [p.player_id, p])), [pool]);
   const pickById = useMemo(() => new Map(picks.map((p) => [p.pick_id, p])), [picks]);
@@ -520,19 +522,7 @@ export function MultiTeamTradeContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
-    <main className="page-shell">
-      <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_analyzer" />
-      <header className="flex flex-col gap-2">
-        <PageTitle page="Trade Analyzer" leagueName={leagueName} />
-        {modeToggle}
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          Build a trade between {MULTI_TEAM_MIN} to {MULTI_TEAM_MAX} teams. Add each team, then pick what every team sends and who receives it.
-        </p>
-      </header>
-
-      <div className="flex flex-col gap-2" data-testid="multi-team-builder">
-        {ordered.map((rosterId) => {
+  const teamCards = ordered.map((rosterId) => {
           const sends = assets.filter((a) => a.fromRosterId === rosterId);
           const isMe = rosterId === myRosterId;
           const open = picker?.from === rosterId;
@@ -600,8 +590,26 @@ export function MultiTeamTradeContent({
               )}
             </div>
           );
-        })}
+  });
 
+  return (
+    <main className="page-shell page-shell-desk">
+      <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_analyzer" />
+      <header className="flex flex-col gap-2">
+        <PageTitle page="Trade Analyzer" leagueName={leagueName} />
+        {modeToggle}
+        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          Build a trade between {MULTI_TEAM_MIN} to {MULTI_TEAM_MAX} teams. Add each team, then pick what every team sends and who receives it.
+        </p>
+      </header>
+
+      <div className="flex flex-col gap-2" data-testid="multi-team-builder">
+        <DeskColumns
+          sideSize="half"
+          main={<>{teamCards.slice(0, Math.ceil(teamCards.length / 2))}</>}
+          side={
+            <>
+              {teamCards.slice(Math.ceil(teamCards.length / 2))}
         {participants.length < MULTI_TEAM_MAX ? (
           <div className="flex items-end gap-2">
             <div className="flex flex-col gap-1 flex-1 min-w-0">
@@ -633,6 +641,9 @@ export function MultiTeamTradeContent({
             A trade can include up to {MULTI_TEAM_MAX} teams.
           </p>
         )}
+            </>
+          }
+        />
       </div>
 
       {participants.length >= MULTI_TEAM_MIN ? (
@@ -728,6 +739,7 @@ export function MultiTeamTradeContent({
           onSearch={setSearch}
           searching={pickerSearch.pending}
           searchFailed={pickerSearch.failed}
+          onRetrySearch={() => setSearchAttempt((n) => n + 1)}
           onInfo={(item) => openPlayer({ ...(item.ref as RankedPlayer), leagueId, leagueName, sourceLabel: "Trade Analyzer" })}
         />
       ) : null}

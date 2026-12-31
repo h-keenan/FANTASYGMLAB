@@ -64,7 +64,7 @@ export default function FounderAnalyticsPage() {
   }, [authLoading, session, founderCapable, router, windowKey, retryToken]);
 
   if (authLoading || !session || !founderCapable) {
-    return <LoadingScreen label="Loading" layout="dashboard" />;
+    return <LoadingScreen label="Loading" layout="dashboard" wide />;
   }
 
   if (error) {
@@ -80,7 +80,7 @@ export default function FounderAnalyticsPage() {
   }
 
   if (!data) {
-    return <LoadingScreen label="Founder Analytics" layout="dashboard" />;
+    return <LoadingScreen label="Founder Analytics" layout="dashboard" wide />;
   }
 
   return <FounderAnalyticsContent data={data.report} windowKey={windowKey} onWindowChange={setWindowKey} />;

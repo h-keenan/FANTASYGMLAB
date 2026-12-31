@@ -78,10 +78,10 @@ export interface SimMyRow {
 const BY_COMMISSIONER = "The Commissioner turned this off for the whole league.";
 const NEEDS_COVER = "Needs AI runs my team when I'm away.";
 
-/** The three rows as drawn. `pending` holds a choice the person just flipped and the server has not confirmed (shown at once, rolled back on a failure). */
-export function mySettingsRows(settings: SimMySettings, pending: Partial<Record<SimMyChoice, boolean>> = {}, closed = false): SimMyRow[] {
+/** The rows as drawn; the AI trades row only where AI teams trade at all (`aiTrades`, the league's own `ai_trades`: never in a real NFL league). `pending` holds a choice the person just flipped and the server has not confirmed (shown at once, rolled back on a failure). */
+export function mySettingsRows(settings: SimMySettings, pending: Partial<Record<SimMyChoice, boolean>> = {}, closed = false, aiTrades = true): SimMyRow[] {
   const cover = pending.ai_cover ?? settings.ai_cover.on;
-  return COPY.map((c) => {
+  return COPY.filter((c) => aiTrades || c.key !== "ai_trades").map((c) => {
     const state = settings[c.key];
     const checked = pending[c.key] ?? state.on;
     let reason = "";
@@ -93,11 +93,11 @@ export function mySettingsRows(settings: SimMySettings, pending: Partial<Record<
 }
 
 /** One live line under the title: what the AI does for you now, e.g. "AI covers for you, no trades". */
-export function mySettingsSummary(settings: SimMySettings, pending: Partial<Record<SimMyChoice, boolean>> = {}): string {
+export function mySettingsSummary(settings: SimMySettings, pending: Partial<Record<SimMyChoice, boolean>> = {}, aiTrades = true): string {
   const cover = pending.ai_cover ?? settings.ai_cover.on;
   const trades = pending.ai_trades ?? settings.ai_trades.on;
   const lineup = pending.best_lineup ?? settings.best_lineup.on;
-  const head = !cover ? "Nobody runs your team while you are away" : trades ? "AI covers for you and can trade" : "AI covers for you, no trades";
+  const head = !cover ? "Nobody runs your team while you are away" : !aiTrades ? "AI covers for you" : trades ? "AI covers for you and can trade" : "AI covers for you, no trades";
   return lineup ? head : `${head}, last lineup stays`;
 }
 

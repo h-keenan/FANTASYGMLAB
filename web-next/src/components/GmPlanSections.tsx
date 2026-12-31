@@ -130,10 +130,11 @@ export function TeamSituationCard({
               style={{
                 minHeight: "var(--touch-target-min)",
                 cursor: "pointer",
+                borderRadius: "var(--radius-control)",
                 background: active
                   ? `color-mix(in srgb, ${look.color} 16%, transparent)`
-                  : "var(--color-surface-muted)",
-                border: `var(--border-width-default) solid ${active ? look.color : "var(--color-border)"}`,
+                  : "var(--glass-input-bg)",
+                border: `var(--border-width-default) solid ${active ? look.color : "var(--glass-input-border)"}`,
                 boxShadow: active ? `inset 0 -3px 0 ${look.color}` : "none",
                 color: active ? look.color : "var(--color-text-secondary)",
               }}

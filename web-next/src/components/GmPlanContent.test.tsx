@@ -372,6 +372,17 @@ describe("GmPlanContent", () => {
       expect(screen.getByText("Prioritize youth and future draft capital")).toBeInTheDocument();
     });
 
+    it("draws the stance choices on the shared input surface with its radius, not a square black box", () => {
+      render(
+        <GmPlanContent leagueId="league-1" leagueName="Dynasty Overlords" data={BASE_RESPONSE} teamStance={STANCE} myTeam={MY_TEAM} targets={[]} rankings={{ ok: true, players: [] }} />,
+      );
+      expandAll();
+      const idle = screen.getByRole("tab", { name: /^Competing/ });
+      expect(idle.style.background).toBe("var(--glass-input-bg)");
+      expect(idle.style.borderRadius).toBe("var(--radius-control)");
+      expect(screen.getByRole("tab", { name: /^Rebuilding/ }).style.borderRadius).toBe("var(--radius-control)");
+    });
+
     it("shows posture, window and needs chips in the header", () => {
       render(
         <GmPlanContent

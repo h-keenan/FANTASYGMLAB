@@ -149,7 +149,7 @@ export default function AccountPage() {
   }, [signOut, router]);
 
   if (authLoading || !session) {
-    return <LoadingScreen label="account" layout="detail" />;
+    return <LoadingScreen label="account" layout="detail" wide />;
   }
 
   const meData = loadData(meLoad.state);

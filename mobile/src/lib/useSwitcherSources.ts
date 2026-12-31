@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
+import { accountEpoch, registerAccountCacheReset, subscribeAccountEpoch } from './accountCaches';
 import { api } from './api';
 import { EMPTY_SWITCHER_SOURCES, startSwitcherReads, type SwitcherSources } from './placeSwitcher.ts';
 import { homeOffers } from './simSignals.ts';
@@ -37,9 +38,22 @@ const subscribe = (l: () => void) => {
 
 export function useSwitcherSources(enabled: boolean): { sources: SwitcherSources; reload: () => void } {
   const current = useSyncExternalStore(subscribe, () => sources, () => sources);
+  // A different account starts from nothing and reads again (the registered reset below emptied the old one's lists).
+  const epoch = useSyncExternalStore(subscribeAccountEpoch, accountEpoch, accountEpoch);
   useEffect(() => {
     if (enabled && Date.now() - at > FRESH_MS) begin();
-  }, [enabled]);
+  }, [enabled, epoch]);
   const reload = useCallback(() => begin(), []);
   return { sources: current, reload };
 }
+
+/** Emptied when the signed-in account changes: the lists and dots belong to one account, and a read still on its way for the old one is stopped. */
+export function resetSwitcherSources() {
+  stop?.();
+  stop = null;
+  sources = EMPTY_SWITCHER_SOURCES;
+  at = 0;
+  listeners.forEach((l) => l());
+}
+
+registerAccountCacheReset(resetSwitcherSources);

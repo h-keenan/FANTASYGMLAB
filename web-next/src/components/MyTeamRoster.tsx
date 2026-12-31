@@ -127,7 +127,7 @@ export function RosterSection({
   const expandLabel = seeAllLabel(noun, players.length, shownCount, open);
   return (
     <section className="flex flex-col gap-2" data-testid={testId} aria-label={title}>
-      <SectionTitle right={label ? <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{open && canExpand ? `all ${players.length}` : label}</span> : null}>{title}</SectionTitle>
+      <SectionTitle icon="roster" topic="team" right={label ? <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{open && canExpand ? `all ${players.length}` : label}</span> : null}>{title}</SectionTitle>
       {notes}
       <div className="glass-surface enter-list flex flex-col px-3">
         {head.map((player, i) => renderRow(player, !canExpand && i === head.length - 1))}

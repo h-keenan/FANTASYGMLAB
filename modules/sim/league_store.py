@@ -323,18 +323,33 @@ class LeagueStore:
             raise SimStoreError(err)
         return bool(rows)
 
-    def claim_due(self, now: datetime, lease_seconds: int) -> list[dict[str, Any]]:
-        """Lease every open or playing league whose next step is due and whose lease has lapsed. One atomic update, so a second
-        runner (or an overlapping timer) gets none of the rows the first took; a crashed runner's lease simply expires."""
+    def claim_due(self, now: datetime, lease_seconds: int, *, limit: int = 0, lease_at: datetime | None = None,
+                  skip: Sequence[str] = ()) -> list[dict[str, Any]]:
+        """Lease open or playing leagues whose next step is due at ``now`` and whose lease has lapsed. One atomic update, so a second
+        runner (or an overlapping timer) gets none of the rows the first took; a crashed runner's lease simply expires.
 
-        rows, err = self.b.update(
-            LEAGUES,
-            filters={"status": "in.(open,playing)", "next_due_at": f"lte.{iso(now)}", "locked_until": f"lt.{iso(now)}"},
-            values={"locked_until": iso(now + timedelta(seconds=lease_seconds))},
-        )
+        ``limit`` takes only that many (oldest due first, ``skip`` ids never), so a pass leases a small batch at a time and a slow pass never
+        holds leases on leagues it has not reached. ``lease_at`` is the real moment of the claim: the lease runs from there and only a lease
+        that lapsed before it is taken, while "due" is still judged at the pass's own ``now``."""
+
+        at = lease_at or now
+        filters = {"status": "in.(open,playing)", "next_due_at": f"lte.{iso(now)}", "locked_until": f"lt.{iso(at)}"}
+        if limit:
+            skipped = {str(i) for i in skip}
+            picked = self._rows(LEAGUES, filters=filters, order="next_due_at.asc,id.asc", limit=limit + len(skipped))
+            ids = [str(r["id"]) for r in picked if str(r["id"]) not in skipped][:limit]
+            if not ids:
+                return []
+            filters = {**filters, "id": f"in.({','.join(ids)})"}
+        rows, err = self.b.update(LEAGUES, filters=filters, values={"locked_until": iso(at + timedelta(seconds=lease_seconds))})
         if err:
             raise SimStoreError(err)
         return sorted(rows, key=lambda r: (str(r.get("next_due_at")), str(r["id"])))
+
+    def renew_lease(self, league_id: str, held_until: str, until: datetime) -> bool:
+        """Push a lease this runner holds further out. False when the row's lease is no longer the one it took (another runner has it)."""
+
+        return self.set_league(league_id, {"locked_until": iso(until)}, where={"locked_until": held_until})
 
     # -------------------------------------------------------------- members
 

@@ -8,6 +8,7 @@
 
 import { simAchievementProgressPct, type SimAchievement, type SimAchievementsPayload } from "./simAchievements";
 import { shortPlayerName } from "./playerNameDisplay";
+import { simProjectionText } from "./simProjection";
 import {
   simFmtPts,
   simFmtRecord,
@@ -164,9 +165,20 @@ export interface SimThisWeekModel {
   faces: SimGamePlayer[];
   /** "Rival" when the opponent is the next one in the standings next to you or is above you; else null. */
   tag: string | null;
+  /** The small line under each side's name: "proj 112.4" in a simulated game, the points so far (or "Not played yet") in a real league. */
+  youLine: string;
+  oppLine: string;
+  /** The label next to the faces. */
+  facesLabel: string;
 }
 
-export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standings"> | null | undefined, count = 4): SimThisWeekModel | null {
+/** "Not played yet" until a game is final, then the provisional total (an opponent's side counts only the players whose game has started). */
+export function simPointsSoFar(players: ReadonlyArray<{ points?: number | null } | null>): string {
+  const got = players.map((p) => p?.points).filter((n): n is number => typeof n === "number");
+  return got.length === 0 ? "Not played yet" : `${simFmtPts(got.reduce((a, b) => a + b, 0))} points`;
+}
+
+export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standings"> | null | undefined, count = 4, projections = true): SimThisWeekModel | null {
   const m = home?.matchup;
   if (!m) return null;
   const opp = m.opponent;
@@ -174,7 +186,7 @@ export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standi
   const starters = m.rows
     .map((r) => r.you)
     .filter((p): p is SimGamePlayer => Boolean(p) && p!.status === "healthy" && p!.pos !== "K" && p!.pos !== "DEF")
-    .sort((a, b) => (b.projection ?? 0) - (a.projection ?? 0))
+    .sort((a, b) => (projections ? (b.projection ?? 0) - (a.projection ?? 0) : 0))
     .slice(0, count);
   const mine = home?.standings?.rows.find((r) => r.is_you);
   const oppRow = opp ? home?.standings?.rows.find((r) => r.team_id === opp.team_id) : undefined;
@@ -191,6 +203,9 @@ export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standi
     winLabel: prob == null ? null : `${Math.round(prob * 100)}% win`,
     faces: starters,
     tag: m.kind === "playoff" ? "Playoffs" : close ? "Rivalry" : null,
+    youLine: projections ? `proj ${simProjectionText(m.you_projection)}` : simPointsSoFar(m.rows.map((r) => r.you)),
+    oppLine: projections ? `proj ${simProjectionText(m.opp_projection)}` : simPointsSoFar(m.rows.map((r) => r.opp)),
+    facesLabel: projections ? `Your top ${starters.length} projected starters` : `Your ${starters.length === 1 ? "starter" : "starters"}`,
   };
 }
 

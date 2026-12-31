@@ -147,7 +147,7 @@ export function FriendLeagueGone({ code, reason }: { code: string; reason: Frien
   const router = useRouter();
   const notMember = reason === "not_member";
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <EmptyState
         title={notMember ? "You are not in this league" : reason === "league_not_found" ? "League not found" : "Friends leagues are not here yet"}
         subtitle={

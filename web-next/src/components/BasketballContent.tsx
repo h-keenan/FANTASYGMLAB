@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from "@/lib/loadState";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -183,17 +184,17 @@ export function BasketballContent() {
     [refresh],
   );
 
-  if (load.status === "loading") return <LoadingScreen label="My week" layout="list" />;
+  if (load.status === "loading") return <LoadingScreen label="My week" layout="list" wide />;
   if (load.status === "error") {
     return (
-      <main className="page-shell bb-scope">
+      <main className="page-shell page-shell-desk bb-scope">
         <ErrorState message={load.message} onRetry={() => { setLoad(LOAD_LOADING); void refresh(); }} />
       </main>
     );
   }
   if (!load.data) {
     return (
-      <main className="page-shell bb-scope">
+      <main className="page-shell page-shell-desk bb-scope">
         {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
         <EmptyState title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} centered />
       </main>
@@ -213,7 +214,7 @@ export function BasketballContent() {
           : null;
 
   return (
-    <main className="page-shell bb-scope flex flex-col gap-3" data-testid="basketball-week">
+    <main className="page-shell page-shell-desk bb-scope flex flex-col gap-3" data-testid="basketball-week">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-headline font-bold">{BB_COPY.title}</h1>
         <Button variant="ghost" aria-label={BB_COPY.infoTitle} onClick={() => setInfo(true)}>
@@ -224,6 +225,9 @@ export function BasketballContent() {
       {empty ? (
         <EmptyState title={empty.title} subtitle={empty.body} centered />
       ) : (
+        <DeskColumns
+          sideSize="half"
+          main={
         <>
           <Surface variant="primary" padding="lg">
             <p className="text-label font-bold" style={{ color: "var(--color-text-secondary)" }}>
@@ -257,6 +261,10 @@ export function BasketballContent() {
               />
             ))}
           </Surface>
+        </>
+          }
+          side={
+        <>
           <Surface padding="md" className="flex flex-col gap-2" testId="basketball-rules">
             <h2 className="text-label font-bold" style={{ color: "var(--color-text-secondary)" }}>
               {BB_COPY.rulesTitle}
@@ -272,6 +280,8 @@ export function BasketballContent() {
           </Surface>
           {bbIsAdvanced(level) ? <ShowExplanationsLink /> : null}
         </>
+          }
+        />
       )}
       {firstRun && screen === "list" ? <BasketballFirstRun onDone={finishFirstRun} /> : null}
       {openPick ? (

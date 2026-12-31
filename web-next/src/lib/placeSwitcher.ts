@@ -3,13 +3,13 @@
 // The header switcher's list, pure: one list in two groups. Real leagues ("All your leagues", then each league) and Fantasy Sim ("Fantasy
 // Sim home", then your Sim leagues and unfinished solo games). A check marks where you are, a dot marks a league that needs you, using the
 // same signals the Sim home draws its "Your turn" part from (homeTurn in simHomePage.ts); no read is made per league. If the Fantasy Sim
-// reads fail or are switched off the group is just "Fantasy Sim home", and real leagues work as before.
+// reads are switched off the group is just "Fantasy Sim home"; if the leagues read failed the group says so with Try again (`simFailed`). Real leagues work as before.
 import { SWITCHER_SEARCH_FROM } from "./appHeader.ts";
 import { leagueInSport, simInSport, sportRowFor, type SportRowOption } from "./headerContext.model.ts";
 import { ALL_LEAGUES_TITLE, SIM_HOME_TITLE, placeKey, type Place } from "./headerPlace.ts";
 import { EMPTY_SOURCES, homeRows, homeTurn, readSource, type HomeSources, type SourceState } from "./simHomePage.ts";
 import type { SimGameLite } from "./simGame.ts";
-import type { LeagueSummary } from "./simLeagues.ts";
+import { leaguesUnavailable, type LeagueSummary } from "./simLeagues.ts";
 
 export interface SavedLeagueLite {
   league_id: string;
@@ -40,6 +40,8 @@ export interface SwitcherModel {
   noMatch: boolean;
   /** How many real leagues there are (the search box says "Search 7 leagues"). */
   leagueCount: number;
+  /** Your Fantasy Sim leagues could not be read (not "switched off"): the list says so and offers Try again. */
+  simFailed: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------- the reads
@@ -47,11 +49,13 @@ export interface SwitcherModel {
 export interface SwitcherSources {
   leagues: SourceState<LeagueSummary[]>;
   games: SourceState<SimGameLite[]>;
+  /** The Fantasy Sim leagues read failed (a lost connection or a server error), as opposed to the feature being off or not there. */
+  leaguesFailed: boolean;
   /** League id to the trade offers waiting: only what the Sim home already read (lib/simSignals), never a read of its own. */
   offers: Record<string, number>;
 }
 
-export const EMPTY_SWITCHER_SOURCES: SwitcherSources = { leagues: { status: "pending" }, games: { status: "pending" }, offers: {} };
+export const EMPTY_SWITCHER_SOURCES: SwitcherSources = { leagues: { status: "pending" }, games: { status: "pending" }, leaguesFailed: false, offers: {} };
 
 export interface SwitcherCalls {
   myLeagues: () => Promise<{ ok?: boolean; reason?: string; leagues?: LeagueSummary[] }>;
@@ -67,7 +71,18 @@ export function startSwitcherReads(calls: SwitcherCalls, onChange: (s: SwitcherS
     sources = { ...sources, ...patch, offers: offers() };
     onChange(sources);
   };
-  void readSource(calls.myLeagues, (r) => r.leagues ?? []).then((leagues) => put({ leagues }));
+  let leaguesFailed = false;
+  const readLeagues = async () => {
+    try {
+      const res = await calls.myLeagues();
+      leaguesFailed = !res || (res.ok !== true && !leaguesUnavailable(res));
+      return res;
+    } catch (e) {
+      leaguesFailed = (e as { status?: number } | null)?.status !== 404; // a 404 is the feature being off; anything else is a failed read
+      throw e;
+    }
+  };
+  void readSource(readLeagues, (r) => r.leagues ?? []).then((leagues) => put({ leagues, leaguesFailed }));
   void readSource(calls.games, (r) => r.games ?? []).then((games) => put({ games }));
   return () => {
     cancelled = true;
@@ -135,7 +150,7 @@ export function buildSwitcher(input: SwitcherInput): SwitcherModel {
     sim.push(row({ key: "sim", place: { kind: "simHome", page: "home" }, title: SIM_HOME_TITLE, line: "Daily, friends and solo", crest: { kind: "simHome", seed: "sim" } }));
     const home = homeSourcesOf(sources);
     const games = sources.games.status === "on" ? sources.games.data : [];
-    const needs = new Set(homeTurn(games, home).map((t) => (t.target.type === "game" ? `game:${t.target.id}` : t.target.type === "trades" || t.target.type === "league" ? `league:${t.target.id}` : "")));
+    const needs = new Set(homeTurn(games, home).map((t) => (t.target.type === "game" ? `game:${t.target.id}` : t.target.type === "trades" || t.target.type === "lineup" || t.target.type === "league" ? `league:${t.target.id}` : "")));
     const leagueById = new Map((sources.leagues.status === "on" ? sources.leagues.data : []).map((l) => [l.id, l] as const));
     for (const r of homeRows(games, home)) {
       if (!matches(r.title)) continue;
@@ -165,5 +180,6 @@ export function buildSwitcher(input: SwitcherInput): SwitcherModel {
     showSearch: inSport.length >= SWITCHER_SEARCH_FROM,
     noMatch: q !== "" && searchedRows === 0,
     leagueCount: inSport.length,
+    simFailed: sources.leaguesFailed && simInSport(input.sport),
   };
 }

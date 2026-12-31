@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from modules.sim import game_grades, game_wire
 from modules.sim import league_twists
 from modules.sim.game_engine import standing_rows
-from modules.sim.game_state import GameState
+from modules.sim.game_state import GameState, best_lineup_for
 from modules.sim.game_types import GameSnapshot, headshot_id
 from modules.sim.league_core import CUTOFF_MINUTES, SEASON_DAYS, signup_order
 from modules.sim.league_store import iso, parse_time
@@ -35,6 +35,18 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
         **_friend_summary(row), **_twist_part(row),
     }
+
+
+def _gaps_part(row: Mapping[str, Any], snap: GameSnapshot, state: GameState, tid: str | None, seat: Mapping[str, Any] | None) -> dict[str, Any]:
+    """A person playing a friends league mid-season is told how many starting slots are empty or on a bye or hurt (only when there are some,
+    so every other answer is unchanged). The Fantasy Sim home reads it to say "Set your lineup"."""
+
+    if tid is None or seat is None or seat["mode"] != "human" or row.get("variant") != "private" or state.status not in ("in_season", "playoffs"):
+        return {}
+    if best_lineup_for(state, tid) and seat.get("manual_week") != state.week:  # the best lineup is set for them when the game runs: nothing to do
+        return {}
+    gaps = lineup_gaps(snap, state, tid)
+    return {"lineup_gaps": gaps} if gaps else {}
 
 
 def _twist_part(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -61,12 +73,25 @@ def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
     return {"kind": "friends", "week_label": {24: "Fast", 48: "Standard", 72: "Slow"}.get(hours, ""), "paused": bool(row.get("paused_at"))}
 
 
+def _status(snap: GameSnapshot, state: GameState, pid: str) -> str:
+    """``out``, ``bye`` or ``healthy`` for a player this week, the way every lineup row in a league says it."""
+
+    real = bool(state.real_teams or state.real_out or state.real_opened)  # a real league: today's team and the public injury list, from the log
+    team = state.real_teams[pid] if pid in state.real_teams else snap.players[pid].nfl_team  # empty when the NFL cut him: he shows as without a team
+    return ("out" if pid in state.out or pid in state.real_out or state.no_team(pid) else "bye" if int(snap.bye_weeks.get(team, 0)) == state.week else "healthy") if real \
+        else "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
+
+
+def lineup_gaps(snap: GameSnapshot, state: GameState, tid: str) -> int:
+    """How many of a team's starting slots are empty or hold a hurt player or one on a bye: read from the state a home read already has."""
+
+    return sum(1 for _slot, pid in state.lineups.get(tid, ()) if not pid or _status(snap, state, pid) != "healthy")
+
+
 def _player(snap: GameSnapshot, state: GameState, pid: str) -> dict[str, Any]:
     p = snap.players[pid]
-    real = bool(state.real_teams or state.real_out or state.real_opened)  # a real league: today's team and the public injury list, from the log
-    team = state.real_teams[pid] if pid in state.real_teams else p.nfl_team  # empty when the NFL cut him: he shows as without a team
-    status = ("out" if pid in state.out or pid in state.real_out or state.no_team(pid) else "bye" if int(snap.bye_weeks.get(team, 0)) == state.week else "healthy") if real \
-        else "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
+    team = state.real_teams[pid] if pid in state.real_teams else p.nfl_team
+    status = _status(snap, state, pid)
     return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": team, "status": status,
             **({"weeks_out": state.out[pid]} if pid in state.out else {}), **({"injury": state.real_out[pid]} if pid in state.real_out else {}), **game_grades.grade_fields(snap, pid, state.view_no)}
 
@@ -151,7 +176,8 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
         "you": {"team_id": tid, "team_name": mine["team_name"] if mine else None,
                 "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
                 "mode": seat["mode"] if seat else None, "roster_size": len(state.rosters[tid]) if tid else 0,
-                "record": next((s for s in standings if s["is_you"]), None)},
+                "record": next((s for s in standings if s["is_you"]), None),
+                **_gaps_part(row, snap, state, tid, seat)},
         "tonight": tonight,
         "last_result": _last_result(state, tid, names) if tid else None,
         "standings": standings,

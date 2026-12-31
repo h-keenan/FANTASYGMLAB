@@ -12,6 +12,7 @@ import { SimHomeTab } from './SimGameHome';
 import { SimMyTeamSettings, SimUntouchableToggle } from './SimMyTeamSettings';
 import { SimFinalView } from './SimGameRecap';
 import { SimLeagueRecapEntry } from './SimLeagueRecap';
+import { SimRealWeekNote } from './SimRealWeek';
 import { SimNotice, SimOpenersProvider, SimRowAccordion, createSimStyles, type SimCtx } from './SimGameParts';
 import type { PickTapRef } from './PlayerOpenContext';
 import { SimPlayerSheet } from './SimGamePlayers';
@@ -210,12 +211,14 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
   // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
   const over = game.status === 'complete' && caps.can_review;
   if (screen === 'season' ? !over : !playing) return <>{fallback}</>;
+  if (screen === 'trades' && caps.real) return <>{fallback}</>; // a real league trades with people only: the people-only page
 
   return frame(
     <SimRowAccordion>
       <SimOpenersProvider ctx={ctx}>
         <View style={{ gap: 12 }} testID="league-game">
           <SimLeagueClock caps={caps} />
+          <SimRealWeekNote caps={caps} />
           {screen === 'season' ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} onSettings={() => onTab('team')} />}
           <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
@@ -225,7 +228,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
           {screen === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
           {screen === 'team' && hasMySettings(caps.my_settings) ? (
-            <SimMyTeamSettings id={id} week={game.week} settings={caps.my_settings} closed={caps.closed} onChanged={fetchGame} onFail={(message) => notify(message, 'warning')} />
+            <SimMyTeamSettings id={id} week={game.week} settings={caps.my_settings} closed={caps.closed} aiTrades={caps.ai_trades} onChanged={fetchGame} onFail={(message) => notify(message, 'warning')} />
           ) : null}
           {screen === 'players' ? <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTab('trades', { partner: player.owner?.team_id ?? undefined, get: player.id })} /> : null}
           {screen === 'trades' ? <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} /> : null}
@@ -237,6 +240,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
               startYear={game.settings.start_year}
               seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null}
               player={sheetPlayer}
+              caps={caps}
               onClose={() => setSheetPlayer(null)}
               actions={
                 <>

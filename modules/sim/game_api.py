@@ -104,7 +104,7 @@ from modules.sim.game_types import (
 )
 from modules.sim.personas import PERSONAS
 from modules.sim.rng import WorldRng
-from modules.sim.names import clean_name
+from modules.sim.names import TEAM_NAME_TAKEN, clean_name, free_variant, name_key
 from modules.sim.league_store import LeagueStore
 from modules.sim.daily_api import raise_if_busy
 from modules.sim.store import SimStoreError
@@ -1852,7 +1852,11 @@ def add_lobby_routes(
             return lobby.reply("lobby_started", lobby=view_of(row, existing, uid))
         if len(existing) >= int(row["teams"]):
             return lobby.reply("lobby_full", lobby=view_of(row, existing, uid))
-        team_name = clean_name((body or {}).get("team_name"), lobby.TEAM_NAME_MAX, default="Your Team", field="team_name")
+        asked = clean_name((body or {}).get("team_name"), lobby.TEAM_NAME_MAX, field="team_name")
+        used = {name_key(m["team_name"]) for m in existing}
+        if asked and name_key(asked) in used:  # a name somebody in this lobby already has (capitals and extra spaces do not count)
+            return lobby.reply("team_name_taken", message=TEAM_NAME_TAKEN, lobby=view_of(row, existing, uid))
+        team_name = asked or free_variant("Your Team", used, lobby.TEAM_NAME_MAX)  # the default is never refused: the next free "Your Team 2" is
         try:
             s.add_member(lid, uid, team_name)
         except SimStoreError:
@@ -1864,6 +1868,16 @@ def add_lobby_routes(
         if len(after) > int(row["teams"]):  # lost a race for the last seat: give it back
             s.remove_member(lid, uid)
             return lobby.reply("lobby_full", lobby=view_of(row, [m for m in after if str(m["user_id"]) != uid], uid))
+        same = [m for m in after if name_key(m["team_name"]) == name_key(team_name)]
+        if len(same) > 1 and min(same, key=lambda m: (str(m.get("joined_at") or ""), str(m["user_id"])))["user_id"] != uid:  # two joins with one name at once: the earlier keeps it
+            s.remove_member(lid, uid)
+            others = [m for m in after if str(m["user_id"]) != uid]
+            if asked:
+                return lobby.reply("team_name_taken", message=TEAM_NAME_TAKEN, lobby=view_of(row, others, uid))
+            retry = free_variant("Your Team", {name_key(m["team_name"]) for m in others}, lobby.TEAM_NAME_MAX)
+            s.add_member(lid, uid, retry)
+            team_name = retry
+            after = s.members([lid])[lid]
         if league_backend_factory is not None:
             from modules.sim import league_alerts  # SIM_ALERTS_ENABLED: tell the commissioner (after the write, never raises)
 

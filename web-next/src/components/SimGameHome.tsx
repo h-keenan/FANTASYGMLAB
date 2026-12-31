@@ -27,6 +27,8 @@ import { BridgeCard } from "@/components/BridgeCard";
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from "@/components/SimHomeParts";
 import { Sheet } from "@/components/ui/Sheet";
 import { ListRow, Surface } from "@/components/ui/kit";
+import { simShowsProjections } from "@/lib/simSource";
+import { simSidePoints } from "@/lib/simReal";
 import { simArcModel, simChecklistChipLabel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from "@/lib/simHomeView";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { MatchupHeroCard } from "@/components/ui/MatchupModule";
@@ -175,7 +177,7 @@ export function SimHomeTab({
 
   const youName = ctx.game.you?.name ?? "Your team";
   const hero = simHeroModel({ name: youName, home, week: home.week ?? home.matchup?.week ?? ctx.game.week, regularWeeks: ctx.game.settings.regular_weeks, fallbackRecord: ctx.game.you });
-  const thisWeek = simThisWeekModel(home);
+  const thisWeek = simThisWeekModel(home, 4, simShowsProjections(ctx.caps));
   const feed = simFeedPreview(simFeedItems({ league, names, youId: teamId, injuries: home.injuries, week: home.week ?? null }));
   const arc = simArcModel(home, ctx.game.settings.playoff_teams);
   const milestone = simMilestoneModel(home.achievements);
@@ -303,6 +305,7 @@ function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flag
     youProjection: youProj,
     oppProjection: oppProj,
     winProb: prob,
+    projections: simShowsProjections(ctx.caps),
     rows: matchup.rows,
   });
   return (
@@ -337,23 +340,23 @@ function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flag
                 >
                   <Side player={row.you} win={edge === "you"} lose={edge === "opp"} align="left" ctx={ctx} />
                   <span className="flex w-11 justify-center"><PositionBadge position={row.slot} label={labels[index]} /></span>
-                  <Side player={row.opp} win={edge === "opp"} lose={edge === "you"} align="right" ctx={ctx} />
+                  <Side player={row.opp} win={edge === "opp"} lose={edge === "you"} align="right" ctx={ctx} hidden={row.opp_hidden === true} />
                 </li>
               );
             })}
           </ol>
-          <SimMoreNote className="text-xs">Their lineup is what their manager will start. Projections update when injuries or byes change.</SimMoreNote>
+          <SimMoreNote className="text-xs">{simShowsProjections(ctx.caps) ? "Their lineup is what their manager will start. Projections update when injuries or byes change." : "A player on their side shows once his own game has started. Points are provisional until the week settles."}</SimMoreNote>
         </div>
       ) : null}
     </MatchupHeroCard>
   );
 }
 
-function Side({ player, win, lose, align, ctx }: { player: SimGamePlayer | null; win: boolean; lose: boolean; align: "left" | "right"; ctx: SimCtx }) {
+function Side({ player, win, lose, align, ctx, hidden = false }: { player: SimGamePlayer | null; win: boolean; lose: boolean; align: "left" | "right"; ctx: SimCtx; hidden?: boolean }) {
   const tint = win ? "var(--color-success)" : lose ? "var(--color-text-muted)" : "var(--color-text-secondary)";
   const end = align === "right";
   if (!player) {
-    return <span className={`text-xs ${end ? "text-right" : ""}`} style={{ color: "var(--color-text-muted)" }}>Empty</span>;
+    return <span className={`text-xs ${end ? "text-right" : ""}`} style={{ color: "var(--color-text-muted)" }}>{hidden ? "Shows at kickoff" : "Empty"}</span>;
   }
   // Projection on its own line above the name so the name keeps the full cell width (two lines allowed).
   return (
@@ -361,7 +364,7 @@ function Side({ player, win, lose, align, ctx }: { player: SimGamePlayer | null;
       className={`flex min-w-0 flex-col gap-0.5 px-1.5 py-1 ${end ? "items-end" : "items-start"}`}
       style={{ borderRadius: "var(--radius-card, 12px)", background: win ? "color-mix(in srgb, var(--color-success) 9%, transparent)" : undefined }}
     >
-      <span className="text-sm font-extrabold tabular-nums leading-none" style={{ color: player.status === "healthy" ? tint : "var(--color-text-muted)" }}>{simProjText(player)}</span>
+      <span className="text-sm font-extrabold tabular-nums leading-none" style={{ color: player.status === "healthy" ? tint : "var(--color-text-muted)" }}>{simShowsProjections(ctx.caps) ? simProjText(player) : simSidePoints(player)}</span>
       <div className="w-full min-w-0"><SimMiniPlayer player={player} align={align} onOpen={ctx.openPlayer} size={24} wrap /></div>
     </div>
   );

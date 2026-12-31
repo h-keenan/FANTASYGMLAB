@@ -142,7 +142,7 @@ export default function LineupCheck({ leagueId, leagueName, lens }: { leagueId: 
   if (!data || data.is_premium === false) return null;
   return (
     <View style={styles.stack}>
-      <SectionHeading title="Lineup check" />
+      <SectionHeading title="Lineup check" icon="shield-checkmark-outline" topic="commissioner" />
       <LineupCheckView data={data} leagueId={leagueId} leagueName={leagueName} />
     </View>
   );

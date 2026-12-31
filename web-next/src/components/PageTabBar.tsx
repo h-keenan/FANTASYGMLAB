@@ -1,5 +1,6 @@
 "use client";
 
+import type { Topic } from "@/lib/topicColors";
 import { SkeletonTabs } from "@/components/Skeleton";
 import { PillRow } from "@/components/PillRow";
 import type { PillContextAction } from "@/lib/bottomNav";
@@ -19,6 +20,9 @@ import { useBottomPillContext, usePillState } from "@/lib/useBottomPillContext";
  * route, so they are there before this page renders), and this strip steps aside: one tab row total. The page still
  * registers its context here so the pill gets its counts and primary action.
  */
+/** The topic that colours each family strip's glyphs (lib/topicColors.ts). */
+const FAMILY_TOPIC = { trades: "trades", team: "team", league: "rankings" } as const satisfies Record<PageTabFamilyKey, Topic>;
+
 export function PageTabBar({
   family,
   active,
@@ -43,7 +47,7 @@ export function PageTabBar({
   const { barPresent } = usePillState();
   if (barPresent) return null;
   const options = ctx.tabs.map((tab) => ({ label: tab.label, value: tab.key, glyph: tab.glyph as TabIconName, count: tab.badge, href: tab.href as string }));
-  return <PillRow glass sticky className="lg:hidden" variant="scroll" ariaLabel={def.label} options={options} active={activePageTab(def, active)} />;
+  return <PillRow topic={FAMILY_TOPIC[family]} glass sticky className="lg:hidden" variant="scroll" ariaLabel={def.label} options={options} active={activePageTab(def, active)} />;
 }
 
 /** The loading silhouette of `PageTabBar` (same count of tabs as the family, phone-hidden like the real strip). */

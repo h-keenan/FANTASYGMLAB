@@ -10,6 +10,7 @@ import { SkeletonList } from "@/components/Skeleton";
 import { Tag } from "@/components/ui/Tag";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
+import { publishChatUnread } from "@/lib/friendsCountStore";
 import {
   SOCIAL_CHATS_EMPTY_BODY,
   SOCIAL_CHATS_EMPTY_BUTTON,
@@ -45,6 +46,7 @@ export function SocialChats() {
       })
       .then((res) => {
         if (!live) return;
+        if (res.ok && res.chats) publishChatUnread(res.unread ?? 0);
         if (res.ok && res.chats) setData({ chats: res.chats, unread: res.unread ?? 0, chat_on: res.chat_on !== false, terms_needed: Boolean(res.terms_needed) });
         else setFailed(true);
       })
@@ -71,7 +73,7 @@ export function SocialChats() {
   }
   const now = new Date();
   return (
-    <Surface padding="none" testId="social-chats">
+    <Surface padding="none" className="desk-rows" testId="social-chats">
       {data.chats.map((c) => {
         const unread = chatUnreadLabel(c.unread);
         const time = data.terms_needed || !c.last ? "" : chatTimeLabel(c.at, now);

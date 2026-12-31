@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { SeasonWrapped } from "@/components/SeasonWrapped";
+import { SeasonWrapped, SeasonWrappedLauncher } from "@/components/SeasonWrapped";
 import { overlayStack } from "@/lib/overlayStack";
 import type { WrappedDeck } from "@/lib/wrapped";
 
@@ -49,5 +49,14 @@ describe("SeasonWrapped", () => {
     render(<SeasonWrapped deck={deck} itemId="g1" onClose={again} />);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(again).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SeasonWrappedLauncher", () => {
+  it("is as wide as the other primary buttons when asked, and as wide as its label otherwise", () => {
+    const { rerender } = render(<SeasonWrappedLauncher label="Season Wrapped" itemId="g1" load={async () => null} />);
+    expect(screen.getByRole("button", { name: "Season Wrapped" }).className).not.toContain("w-full");
+    rerender(<SeasonWrappedLauncher label="Season Wrapped" itemId="g1" load={async () => null} fullWidth />);
+    expect(screen.getByRole("button", { name: "Season Wrapped" }).className).toContain("w-full");
   });
 });

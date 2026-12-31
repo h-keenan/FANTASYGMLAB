@@ -114,18 +114,27 @@ export function FriendAddPage({ token }: { token: string }) {
   if (view === "failed" || (!person && view !== "age")) return <main className="page-shell"><PageTitle page={FRIEND_ADD_TITLE} /><ErrorState bare message={loaded.message || FRIENDS_LOAD_ERROR} onRetry={() => { setLoaded(null); setAttempt((n) => n + 1); }} /></main>;
 
   const needAge = view === "age" || ageAsked;
-  const sendAge = async () => {
+  const sendAge = () => {
     const body = birthBody(birth);
     if (!body) return;
-    const res = await api.postFriendsAge(body).catch((e: unknown) => ({ ok: false, reason: "x", message: simErrorText(e, FRIENDS_ACTION_FAILED) }));
-    setBirth(EMPTY_BIRTH);
-    if (res.ok) {
+    void flight.run(async () => {
+      setBusy(true);
       setError("");
-      setAgeAsked(false);
-      setLoaded(null);
-      setAttempt((n) => n + 1);
-    } else if (res.reason === "under_13") setLoaded({ view: "under_13", person: null, message: "" });
-    else setError(friendReasonText(res.reason, res.message));
+      try {
+        const res = await api.postFriendsAge(body).catch((e: unknown) => ({ ok: false, reason: "x", message: simErrorText(e, FRIENDS_ACTION_FAILED) }));
+        if (res.ok) {
+          setBirth(EMPTY_BIRTH);
+          setAgeAsked(false);
+          setLoaded(null);
+          setAttempt((n) => n + 1);
+        } else if (res.reason === "under_13") {
+          setBirth(EMPTY_BIRTH);
+          setLoaded({ view: "under_13", person: null, message: "" });
+        } else setError(friendReasonText(res.reason, res.message)); // what was typed stays, so it can be fixed or sent again
+      } finally {
+        setBusy(false);
+      }
+    });
   };
 
   const add = () => {
@@ -154,9 +163,10 @@ export function FriendAddPage({ token }: { token: string }) {
       <main className="page-shell flex flex-col gap-4">
         <PageTitle page={FRIEND_ADD_TITLE} />
         <Surface testId="friend-add-age">
-          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void sendAge(); }}>
+          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); sendAge(); }}>
             <SimBirthFields value={birth} onChange={setBirth} />
-            <Button type="submit" fullWidth disabled={!birthBody(birth)}>Continue</Button>
+            {error ? <p role="alert" className="m-0 text-sm" style={muted} data-testid="friend-add-age-error">{error}</p> : null}
+            <Button type="submit" fullWidth loading={busy} disabled={!birthBody(birth)}>Continue</Button>
           </form>
         </Surface>
       </main>

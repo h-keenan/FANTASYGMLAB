@@ -208,7 +208,7 @@ export function SimLeagueTab({ ctx }: { ctx: SimCtx }) {
   return (
     <div className="flex flex-col gap-3">
       {leagueLoad.status === "ready" && leagueLoad.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
-      <PillRow
+      <PillRow topic="sim"
         ariaLabel="League view"
         variant="fill"
         options={[
