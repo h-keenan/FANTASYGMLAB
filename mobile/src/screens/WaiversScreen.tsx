@@ -514,6 +514,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
               }, not just raw value. Tap any recommendation for the full breakdown. That's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your ${leaguePlatformName(leagueId)} league once you've decided.`}
             </AppText>
             <DashboardStatRow
+              topic="waivers"
               items={[
                 { label: 'Available', value: stats.available != null ? String(stats.available) : '—' },
                 { label: stats.faabLabel, value: stats.faab, amount: stats.faabAmount },
@@ -657,6 +658,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 {secondaryPriority.length > 0 ? (
                   <View style={styles.sectionBlock}>
                     <SectionTitle
+                      icon="moves"
+                      topic="waivers"
                       right={
                         <View style={styles.listFilterRight}>
                           {topCountLabel(visibleSecondary.length) ? <AppText style={styles.moreCount}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</AppText> : null}
@@ -701,13 +704,13 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 ) : null}
                 {droppable ? (
                   <View style={styles.sectionBlock}>
-                    <SectionTitle right={<InfoMark label="drop suggestions" lines={[DROP_RULES_NOTE]} />}>Players you could drop</SectionTitle>
+                    <SectionTitle icon="roster" topic="waivers" right={<InfoMark label="drop suggestions" lines={[DROP_RULES_NOTE]} />}>Players you could drop</SectionTitle>
                     <DroppablePlayersSection data={droppable} />
                   </View>
                 ) : null}
                 {bestAvailable.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <SectionTitle>{WAIVER_COPY.positionSnapshot}</SectionTitle>
+                    <SectionTitle icon="stats" topic="waivers">{WAIVER_COPY.positionSnapshot}</SectionTitle>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bestAvailableRow} {...swipeLockProps}>
                       {bestAvailable.map(({ position: pos, player, count }) => (
                         <BestAvailableCard
@@ -748,12 +751,12 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 {waiverBoard ? (
                   <ExploreAllHeader board={waiverBoard} count={filtered.length} sort={exploreSort} onSort={setExploreSort} />
                 ) : (
-                  <SectionTitle>{WAIVER_COPY.allFreeAgents}</SectionTitle>
+                  <SectionTitle icon="players" topic="waivers">{WAIVER_COPY.allFreeAgents}</SectionTitle>
                 )}
               </View>
             ) : (
               <View>
-                <SectionTitle>{WAIVER_COPY.watchlist}</SectionTitle>
+                <SectionTitle icon="watchlist" topic="waivers">{WAIVER_COPY.watchlist}</SectionTitle>
                 {targetsFailed ? <AppText style={styles.secondaryCaption}>Couldn't load your Watchlist.</AppText> : null}
                 {!targetsFailed && targetIds === null ? <SkeletonList label={TERMS.watchlist} count={3} /> : null}
               </View>

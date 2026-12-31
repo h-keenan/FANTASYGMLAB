@@ -399,9 +399,7 @@ export function PlayersContent({
       </PageControlsRow>
 
       {tab === "prospects" ? (
-        <div className="desk-prose mx-auto w-full">
-          <ProspectsTab leagueId={leagueId} lens={lens} />
-        </div>
+        <ProspectsTab leagueId={leagueId} lens={lens} />
       ) : (
       <>
           {visible.length === 0 && search.trim() && searchState.pending ? (

@@ -523,7 +523,7 @@ def test_an_open_lobby_from_before_starts_on_the_new_engine_only_when_enabled():
         assert done["ok"], done
         if flag:
             lid = done["lobby"]["league_id"]
-            assert env.store.get(lid)["settings"] == {**fs.defaults(), "oneseason_v": 1} and done["lobby"]["settings"]["current"]["scoring"] == "half"
+            assert env.store.get(lid)["settings"] == {**fs.defaults(), "oneseason_v": 1, "seat_reserve_v": 1} and done["lobby"]["settings"]["current"]["scoring"] == "half"
             assert not env.games.tables.get("sim_games")
             assert edit(env, code)["reason"] == "lobby_started"
         else:

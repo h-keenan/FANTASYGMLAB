@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 
 import { TabGlyph } from "@/components/TabGlyph";
 import type { CompactTone } from "@/lib/compactModule";
+import { topicVar } from "@/lib/destinationAccent";
 import type { TabIconName } from "@/lib/tabIcons";
+import { TILE_BORDER, TILE_GLYPH, TILE_SIZE, TILE_TINT, TILE_TINT_NEUTRAL, topicForIcon, type Topic } from "@/lib/topicColors";
 
 /** Every expandable row on every page is at least this tall (px), so a stack of them has one rhythm. */
 export const EXPAND_ROW_MIN_HEIGHT = 58;
@@ -16,18 +18,31 @@ export const EXPAND_TONE_COLOR: Record<CompactTone, string> = {
   action: "var(--color-action)",
 };
 
-/** The tinted rounded icon tile: a soft disc of the tone behind a real registry glyph (no emoji). */
-export function IconTile({ icon, tone = "accent", size = 34, children }: { icon?: TabIconName; tone?: CompactTone; size?: number; /** A custom glyph (the sim set) in place of a registry icon. */ children?: ReactNode }) {
-  const color = EXPAND_TONE_COLOR[tone];
+/**
+ * THE icon tile frame (docs/ui-patterns.md, "Topic colours"): a rounded square of the shared size, filled with the shared tint of
+ * `color` and edged with a thin line of it, so the colour is what you see first. IconTile, the Account rows and the Sim setup chip all
+ * draw through it. `neutral` is the grey tone, which keeps a softer tint so its glyph still reaches 3:1.
+ */
+export function IconTileFrame({ color, size = TILE_SIZE, neutral = false, testId = "expand-tile", children }: { color: string; size?: number; neutral?: boolean; testId?: string; children: ReactNode }) {
   return (
     <span
       aria-hidden="true"
-      data-testid="expand-tile"
+      data-testid={testId}
       className="inline-flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size, borderRadius: 10, background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}
+      style={{ width: size, height: size, boxSizing: "border-box", borderRadius: 10, background: `color-mix(in srgb, ${color} ${neutral ? TILE_TINT_NEUTRAL : TILE_TINT}%, transparent)`, border: `1px solid color-mix(in srgb, ${color} ${TILE_BORDER}%, transparent)`, color }}
     >
-      {children ?? (icon ? <TabGlyph name={icon} size={Math.round(size * 0.52)} /> : null)}
+      {children}
     </span>
+  );
+}
+
+/** The tinted rounded icon tile: the shared frame around a real registry glyph (no emoji). */
+export function IconTile({ icon, tone, topic, size = TILE_SIZE, children }: { icon?: TabIconName; /** A state colour (success, warning, ...). Wins over the topic, so a warning or success glyph keeps its meaning. */ tone?: CompactTone; /** The page topic (lib/topicColors.ts) that sets the glyph colour. Left out, a registry glyph with a topic of its own (Players, Trades, ...) wears that one. */ topic?: Topic; size?: number; /** A custom glyph (the sim set) in place of a registry icon. */ children?: ReactNode }) {
+  const color = tone ? EXPAND_TONE_COLOR[tone] : topicVar(topic ?? topicForIcon(icon) ?? "today");
+  return (
+    <IconTileFrame color={color} size={size} neutral={tone === "muted"}>
+      {children ?? (icon ? <TabGlyph name={icon} size={size === TILE_SIZE ? TILE_GLYPH : Math.round((size * 0.625) / 4) * 4} /> : null)}
+    </IconTileFrame>
   );
 }
 
@@ -63,7 +78,8 @@ export function ExpandChevron({ open }: { open: boolean }) {
 export function ExpandHeaderFace({
   icon,
   iconNode,
-  tone = "accent",
+  tone,
+  topic,
   title,
   summary,
   value,
@@ -79,6 +95,8 @@ export function ExpandHeaderFace({
   /** A custom glyph drawn inside the tile instead of `icon`. */
   iconNode?: ReactNode;
   tone?: CompactTone;
+  /** The page topic that colours the tile glyph (see IconTile). */
+  topic?: Topic;
   title: ReactNode;
   summary?: ReactNode;
   value?: ReactNode;
@@ -95,7 +113,7 @@ export function ExpandHeaderFace({
 }) {
   return (
     <>
-      {leading ?? <IconTile icon={icon} tone={tone}>{iconNode}</IconTile>}
+      {leading ?? <IconTile icon={icon} tone={tone} topic={topic}>{iconNode}</IconTile>}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className={`min-w-0 ${wrapTitle ? "break-words" : "truncate"} text-body font-semibold leading-tight`} style={{ color: "var(--color-text-primary)" }}>

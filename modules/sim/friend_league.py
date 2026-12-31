@@ -325,7 +325,7 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         "id": lid, "name": str(row["name"])[:40], "variant": "private", "ranked": False, "status": "open", "cadence_hours": t["week_hours"],
         "teams": t["teams"], "season_days": friend_rules.season_weeks(t["teams"], rules["playoff_teams"]), "opens_at": iso(now), "starts_at": iso(now),
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
-        "host_user_id": str(row["host_user_id"]), "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION},  # a NEW league's AI drafts ignore age; older rows replay as they did
+        "host_user_id": str(row["host_user_id"]), "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1},  # a NEW league's AI drafts ignore age; older rows replay as they did
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })

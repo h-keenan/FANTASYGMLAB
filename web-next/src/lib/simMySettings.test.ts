@@ -14,6 +14,11 @@ describe("my team settings rows", () => {
     expect(rows.map((r) => r.glyph)).toEqual(["robot", "shuffle", "bench"]);
   });
 
+  it("leaves AI trades out of a league where AI teams never trade", () => {
+    expect(mySettingsRows(ALL, {}, false, false).map((r) => r.key)).toEqual(["ai_cover", "best_lineup"]);
+    expect(mySettingsSummary(ALL, {}, false)).toBe("AI covers for you");
+  });
+
   it("disables trades with a reason while cover is off, also for a flip not yet confirmed", () => {
     const off = { ...ALL, ai_cover: { on: false, by_commissioner: false } };
     expect(mySettingsRows(off)[1]).toMatchObject({ disabled: true, reason: "Needs AI runs my team when I'm away." });

@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Surface } from "@/components/ui/kit";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { api } from "@/lib/api";
 import { shareInvite } from "@/lib/shareInvite";
 import {
@@ -83,11 +84,15 @@ export function FriendLeagueInvite({ code }: { code: string }) {
   };
 
   if (gone) return <FriendLeagueGone code={code} reason={gone} />;
-  if (error && !league) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
-  if (!league) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
+  if (error && !league) return <main className="page-shell page-shell-desk"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
+  if (!league) return <main className="page-shell page-shell-desk"><DeskColumns sideSize="half" main={<SkeletonCard lines={6} />} side={<div className="desk-only"><SkeletonCard lines={6} /></div>} /></main>;
 
   return (
-    <main className="page-shell flex flex-col gap-4">
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-extrabold">{INVITE_TITLE}</h1>
         <p className="text-sm" style={muted}>{INVITE_BODY}</p>
@@ -107,6 +112,10 @@ export function FriendLeagueInvite({ code }: { code: string }) {
       </div>
       <MemberRows league={league} onLeague={setLeague} onReport={setReport} onError={setError} />
       {report ? <ReportPanel code={league.code} target={report} onClose={() => setReport(null)} /> : null}
+      </>
+        }
+        side={
+      <>
       <PracticeNote />
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
       {canShare ? <Button fullWidth onClick={share}>{INVITE_SHARE_LABEL}</Button> : null}
@@ -114,6 +123,9 @@ export function FriendLeagueInvite({ code }: { code: string }) {
       <Link href={`/friends/${league.code}`} className="min-h-11 py-3 text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>
         {INVITE_HOME_LABEL}
       </Link>
+      </>
+        }
+      />
     </main>
   );
 }

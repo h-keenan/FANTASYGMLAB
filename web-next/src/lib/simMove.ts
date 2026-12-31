@@ -6,6 +6,7 @@
 // screen supplies the handlers.
 
 import { badgeFromTag, type BadgeInput } from "./playerBadges";
+import { realLockLine, realPointsLine, type RealPlayerWeek } from "./simReal";
 import { simBoardProjection, simDraftMeta, simDraftRowChips, simRowBadges } from "./simDraft";
 import { simBlockTag, simUntouchableTag } from "./simGame";
 import { simGradeOf, simGradeText, type SimGradeInput } from "./simGrade";
@@ -64,7 +65,8 @@ function surname(name: string): string {
 export function simMoveSpecs(input: SimMoveInput): SimMoveSpec[] {
   const { player } = input;
   const out: SimMoveSpec[] = [];
-  if (!input.lineupLocked) {
+  const kickedOff = (player as RealPlayerWeek).locked === true; // a real league: his game has started, so he stays where he is until the week settles
+  if (!input.lineupLocked && !kickedOff) {
     if (input.changeSlot) {
       out.push({ kind: "swap", label: `Change ${input.changeSlot}` });
     } else if (input.swapTargets && input.swapTargets.length > 0) {
@@ -91,7 +93,7 @@ export function simMoveSpecs(input: SimMoveInput): SimMoveSpec[] {
   if (first) first.primary = true;
   if (input.block) out.push({ kind: "block", label: input.block.on ? "Off the block" : "Block" });
   if (input.profile) out.push({ kind: "profile", label: "Profile" });
-  if (input.canCut) out.push({ kind: "cut", label: "Cut", danger: true, confirm: `Cut ${surname(player.name)}?` });
+  if (input.canCut && !kickedOff) out.push({ kind: "cut", label: "Cut", danger: true, confirm: `Cut ${surname(player.name)}?` });
   return out;
 }
 
@@ -99,8 +101,9 @@ export function simMoveSpecs(input: SimMoveInput): SimMoveSpec[] {
  * Plain-words reasons for the moves that are NOT offered but that the player would expect (IR is full). Not-eligible reasons stay silent: a healthy player is never offered IR, and nobody asks why.
  */
 export function simMoveNotes(input: SimMoveInput): string[] {
-  if (!input.reserve) return [];
   const notes: string[] = [];
+  if ((input.player as RealPlayerWeek).locked === true) notes.push("His game has started, so he cannot be moved, dropped or traded until the week settles.");
+  if (!input.reserve) return notes;
   for (const action of simReserveActions(input.player, input.reserve)) {
     if (action.check.ok) continue;
     if (action.check.reason === "ir_full" && (input.player.status === "out" || input.player.out_weeks > 0)) notes.push("Your IR slots are full.");
@@ -123,7 +126,8 @@ export interface SimRowStat {
 export interface SimAccordionRowModel {
   /** The one stats line under the name: TEAM · Age · Bye · PROJ (bye-soon in the warning tone); a caller stat rides after PROJ. */
   metaParts: { key: string; text: string; tone?: "warning" | "success" | "danger" | "muted" | "accent" }[];
-  proj: number;
+  /** Null in a real league: there is no projection to show (the open tile draws no PROJ line). */
+  proj: number | null;
   adp: number | null;
   /** The letter grade as text ("A-", "B+?") for the expanded facts, and the object for the tile. */
   gradeText: string | null;
@@ -141,11 +145,19 @@ export interface SimAccordionRowModel {
  */
 export function simAccordionRowModel(
   player: SimGamePlayer,
-  opts: { week?: number | null; stats?: readonly SimRowStat[]; tags?: readonly { key: string; label: string; tone?: string }[] } = {},
+  opts: { week?: number | null; stats?: readonly SimRowStat[]; tags?: readonly { key: string; label: string; tone?: string }[]; /** The game is a real NFL league (its capabilities say so): no projection on any row, even a brief that carries no real week. */ real?: boolean } = {},
 ): SimAccordionRowModel {
   const parts: SimAccordionRowModel["metaParts"] = simDraftMeta(player, opts.week ?? 0).map((m) => ({ key: m.key, text: m.text, tone: m.tone === "warning" ? "warning" : undefined }));
-  const proj = simBoardProjection(player).value;
-  parts.push({ key: "proj", text: `PROJ ${Number.isFinite(proj) ? proj.toFixed(1) : "-"}` });
+  const real = player as SimGamePlayer & RealPlayerWeek;
+  const isReal = opts.real ?? (real.locked !== undefined || real.points_state !== undefined || real.nfl_status !== undefined); // a real NFL league's player: no projection exists, his real week does
+  const proj = isReal ? 0 : simBoardProjection(player).value;
+  if (isReal) {
+    const lock = realLockLine(real);
+    const points = realPointsLine(real);
+    if (lock) parts.push({ key: "lock", text: lock, tone: real.bye ? "warning" : real.locked ? "muted" : undefined });
+    if (points) parts.push({ key: "points", text: points, tone: real.points_state === "provisional" ? "accent" : "muted" });
+    if (real.nfl_status && real.nfl_status !== "Active") parts.push({ key: "nfl", text: real.nfl_status, tone: real.nfl_status === "Doubtful" ? "warning" : "danger" });
+  } else parts.push({ key: "proj", text: `PROJ ${Number.isFinite(proj) ? proj.toFixed(1) : "-"}` });
   for (const stat of opts.stats ?? []) {
     if (stat.key === "proj" || stat.key === "ovr" || stat.key === "grade" || stat.key === "adp") continue;
     if (stat.value) parts.push({ key: stat.key, text: `${stat.label} ${stat.value}` });
@@ -167,7 +179,7 @@ export function simAccordionRowModel(
   const gradeTile = simGradeOf(player);
   return {
     metaParts: parts,
-    proj: Number.isFinite(proj) ? proj : 0,
+    proj: isReal ? null : Number.isFinite(proj) ? proj : 0,
     adp: player.adp != null && Number.isFinite(player.adp) ? player.adp : null,
     gradeText: gradeTile?.grade ? simGradeText(player) : null,
     gradeTile,

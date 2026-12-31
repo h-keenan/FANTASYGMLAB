@@ -29,6 +29,15 @@ describe("SeasonReviewSections", () => {
     expect(screen.getByText("Won the deal")).toBeTruthy();
   });
 
+  it("names a stats section once, however many cards its rows fill", () => {
+    const components = ["Lineups", "Waivers", "Trades", "Draft", "Luck"].map((label) => ({ label, score: 70, weight: 0.2 }));
+    render(<SeasonReviewSections sections={buildSimReviewSections({ components })} />);
+    const cards = screen.getAllByTestId("review-stat");
+    expect(cards).toHaveLength(2);
+    for (const card of cards) expect(card.textContent).not.toMatch(/How your grade was built/);
+    expect(screen.queryByText(/\(2\)/)).toBeNull();
+  });
+
   it("renders the weekly award tally with counts and a crest for team awards", () => {
     const sections = buildSimReviewSections({
       review: {

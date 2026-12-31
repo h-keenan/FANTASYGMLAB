@@ -284,7 +284,7 @@ function Carousel({ children, label }: { children: React.ReactNode[]; label: str
   );
 }
 
-/** The stats as recap cards: three label/value rows per card (mirrors web ReviewStatCards), every stat kept, a player chip under its row. */
+/** The stats as recap cards (the section heading above already names them, so a card has no kicker of its own): three label/value rows per card (mirrors web ReviewStatCards), every stat kept, a player chip under its row. */
 function ReviewStatCards({ section }: { section: Extract<ReviewSection, { kind: 'stats' }> }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
@@ -295,7 +295,7 @@ function ReviewStatCards({ section }: { section: Extract<ReviewSection, { kind: 
       {groups.map((group, g) => {
         const rows = group.map((s, i) => ({ key: `${g}-${i}`, label: s.label, value: s.value, sub: s.sub ?? null, tone: s.tone }));
         const extras = Object.fromEntries(group.map((s, i) => [`${g}-${i}`, s.player ? <SimPlayerChip key={i} player={s.player} size={28} /> : null]));
-        return <RecapCard key={g} model={recapCardModel({ kicker: g === 0 ? section.title : `${section.title} (${g + 1})`, rows })} extras={extras} testID="review-stat" />;
+        return <RecapCard key={g} model={recapCardModel({ kicker: '', rows })} extras={extras} testID="review-stat" />;
       })}
     </View>
   );

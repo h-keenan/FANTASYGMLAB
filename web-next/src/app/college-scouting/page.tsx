@@ -61,7 +61,7 @@ export default function CollegeScoutingPage() {
 
   if (authLoading || defaultLeague === null || defaultLeague.only || (!data && !error)) {
     return (
-      <LoadingScreen label="College Scouting" layout="list" />
+      <LoadingScreen label="College Scouting" layout="list" wide />
     );
   }
 

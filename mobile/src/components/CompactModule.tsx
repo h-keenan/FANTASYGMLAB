@@ -9,6 +9,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { haptic } from '../lib/haptic';
 import { compactAriaLabel, compactParts, moduleIconFor, type CompactPart, type CompactTone } from '../lib/compactModule';
 import type { TabIconName } from '../lib/tabIcons';
+import type { Topic } from '../lib/topicColors';
 import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel, expandToneColor } from './ExpandHeader';
 import { simOpenKey, simParseOpen } from '../lib/simLayout';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -71,7 +72,8 @@ export default function CompactModule({
   label,
   parts,
   summary,
-  tone = 'accent',
+  tone,
+  topic,
   icon,
   iconNode,
   value,
@@ -97,6 +99,8 @@ export default function CompactModule({
   /** Legacy right-aligned node (used when there are no `parts`). Prefer `parts`. */
   summary?: ReactNode;
   tone?: CompactTone;
+  /** The page topic (lib/topicColors.ts) that colours the header glyph; a `tone` (a state) wins over it. */
+  topic?: Topic;
   /** The tile icon (a tab-registry name). Defaults from the module id / title keywords. */
   icon?: TabIconName;
   /** A custom glyph drawn inside the tile instead of `icon` (the Fantasy Sim set). */
@@ -172,7 +176,7 @@ export default function CompactModule({
   }
 
   return (
-    <AccentCard accent={accent ?? toneColor(tone, colors)} compact style={styles.card}>
+    <AccentCard accent={accent ?? toneColor(tone ?? 'accent', colors)} compact style={styles.card}>
       <View style={styles.head}>
         <Pressable
           accessibilityRole="button"
@@ -186,6 +190,7 @@ export default function CompactModule({
             icon={icon ?? (moduleIconFor(id, typeof title === 'string' ? title : name) as TabIconName)}
             iconNode={iconNode}
             tone={tone}
+            topic={topic}
             title={title}
             info={info}
             value={value}
@@ -204,7 +209,7 @@ export default function CompactModule({
       {preview ? <View testID="compact-preview">{preview}</View> : null}
       {expandIn === 'inline' ? (
         <Collapse open={open && hasBody}>
-          <ExpandPanel tone={tone}><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></ExpandPanel>
+          <ExpandPanel tone={tone ?? 'accent'}><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></ExpandPanel>
         </Collapse>
       ) : (
         <Sheet open={open} onClose={() => setOpen(false)} title={name}>

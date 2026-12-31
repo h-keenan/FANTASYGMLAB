@@ -47,3 +47,8 @@ test('the shield badge: label, tag mapping and the builder line', () => {
   assert.equal(untouchableBuilderNote([marked, marked]), '2 players are untouchable');
   assert.equal(untouchableBuilderNote([plain]), '');
 });
+
+test('AI trades is left out of a league where AI teams never trade', () => {
+  assert.deepEqual(mySettingsRows(ALL, {}, false, false).map((r) => r.key), ['ai_cover', 'best_lineup']);
+  assert.equal(mySettingsSummary(ALL, {}, false), 'AI covers for you');
+});

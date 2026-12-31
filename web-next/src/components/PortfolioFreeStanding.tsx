@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -9,13 +10,17 @@ import { ErrorState } from "@/components/ErrorState";
 import { NavProMarker } from "@/components/NavProMarker";
 import { SampleLeagueLink } from "@/components/SampleLeagueBanner";
 import { SectionHeading } from "@/components/SectionHeading";
+import { SkeletonText } from "@/components/Skeleton";
 import { StatStrip, type StatStripItem } from "@/components/StatStrip";
 import { api, type TeamSnapshot } from "@/lib/api";
+import { leagueHomePath } from "@/lib/leaguePlatform";
 import { formatRank } from "@/lib/leagueRankingsPresentation";
 import { PORTFOLIO_FREE_HEADING, PORTFOLIO_LOCKED_HEADING, PORTFOLIO_LOCKED_ROWS, portfolioRecordText } from "@/lib/portfolioFree";
 import { TERMS } from "@/lib/terms";
 import { useValuationLens } from "@/context/ValuationLensContext";
 import { useSavedLeagues } from "@/lib/useSavedLeagues";
+
+const STANDING_GIVE_UP_MS = 15000;
 
 /**
  * Portfolio's Free state: the first (only) saved league's real standing from the same Today snapshot, then the Pro part
@@ -30,12 +35,15 @@ export function PortfolioFreeStanding({ children }: { children?: ReactNode }) {
   const known = saved.status === "ready" || saved.status === "error";
   const none = saved.status === "ready" && saved.rows.length === 0;
   return (
-    <>
-      <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
-        <Standing {...saved} />
-      </div>
-      {known && !none ? children : null}
-    </>
+    <DeskColumns
+      sideSize="half"
+      main={
+        <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
+          <Standing {...saved} />
+        </div>
+      }
+      side={known && !none ? children : null}
+    />
   );
 }
 
@@ -49,18 +57,29 @@ function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) 
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!first || !lensReady) return;
+    if (!first) return;
     let cancelled = false;
-    api
-      .getDashboard(first.league_id, lens)
-      .then((res) => {
-        if (!cancelled) setRead({ key: readKey, snapshot: res.team_snapshot });
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
+    // The standing never stays a skeleton: a read that has not answered (or a lens that never settled) becomes the retry state.
+    const giveUp = setTimeout(() => {
+      if (!cancelled) setFailed(true);
+    }, STANDING_GIVE_UP_MS);
+    if (lensReady) {
+      api
+        .getDashboard(first.league_id, lens)
+        .then((res) => {
+          if (cancelled) return;
+          clearTimeout(giveUp);
+          setRead({ key: readKey, snapshot: res.team_snapshot ?? null });
+        })
+        .catch(() => {
+          if (cancelled) return;
+          clearTimeout(giveUp);
+          setFailed(true);
+        });
+    }
     return () => {
       cancelled = true;
+      clearTimeout(giveUp);
     };
   }, [first, lens, lensReady, readKey, attempt]);
   if (status === "error" && !first) return <ErrorState compact onRetry={reload} message="Could not load your saved leagues" />;
@@ -81,7 +100,17 @@ function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) 
     setAttempt((n) => n + 1);
   };
   if (first && failed && !snapshot) return <ErrorState compact onRetry={retry} message="Could not load your standing" />;
-  if (!first || !snapshot) return null;
+  // The card's place is held while it loads: on a computer it is the left column, which otherwise stays an empty half page.
+  if (!first || !read || read.key !== readKey) return <SkeletonText lines={5} label="your standing" className="glass-surface p-4" />;
+  if (!snapshot) {
+    return (
+      <EmptyState title="No standing yet" subtitle={`We could not find your team in ${(first.league_name ?? "").trim() || "this league"}.`}>
+        <ButtonLink href={leagueHomePath(first.league_id, (first.league_name ?? "").trim() || "League")} size="sm" variant="secondary">
+          Open league
+        </ButtonLink>
+      </EmptyState>
+    );
+  }
   const items: StatStripItem[] = [
     { glyph: "record", label: "Record", value: portfolioRecordText(snapshot) },
     { glyph: "power", label: TERMS.thisSeason, value: formatRank(snapshot.power_rank, snapshot.power_rank_tied) },
@@ -90,7 +119,7 @@ function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) 
   return (
     <AccentCard accent="var(--color-accent)" as="section" data-testid="portfolio-free-standing">
       <SectionHeading note={first.league_name ?? undefined}>{PORTFOLIO_FREE_HEADING}</SectionHeading>
-      <StatStrip items={items} columns={3} />
+      <StatStrip topic="portfolio" items={items} columns={3} />
       <div className="flex flex-col gap-1" data-testid="portfolio-locked-rows">
         <span className="flex items-center gap-2 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {PORTFOLIO_LOCKED_HEADING}

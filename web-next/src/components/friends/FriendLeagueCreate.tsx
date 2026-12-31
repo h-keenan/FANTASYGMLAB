@@ -9,6 +9,7 @@ import { Input } from "@/components/Input";
 import { SkeletonCard } from "@/components/Skeleton";
 import { SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
+import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
 import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { readFavoriteTeam } from "@/lib/favoriteTeam";
@@ -52,11 +53,11 @@ export function FriendLeagueCreate() {
   const [ageOk, setAgeOk] = useState(false);
   const [ageBlocked, setAgeBlocked] = useState(false);
 
-  if (state.status === "loading") return <main className="page-shell"><SkeletonCard lines={6} /></main>;
-  if (state.status === "error") return <main className="page-shell"><ErrorState compact message="Couldn't check friends leagues. Check your connection and try again." onRetry={state.reload} /></main>;
+  if (state.status === "loading") return <main className="page-shell page-shell-desk"><DeskGrid className="gap-4"><SkeletonCard lines={6} /><div className="desk-only"><SkeletonCard lines={6} /></div></DeskGrid></main>;
+  if (state.status === "error") return <main className="page-shell page-shell-desk"><ErrorState compact message="Couldn't check friends leagues. Check your connection and try again." onRetry={state.reload} /></main>;
   if (state.status === "unavailable") {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         <EmptyState title="Friends leagues are not here yet" subtitle={friendReasonMessage("friend_leagues_unavailable")} centered />
       </main>
     );
@@ -122,13 +123,17 @@ export function FriendLeagueCreate() {
   }
 
   return (
-    <main className="page-shell flex flex-col gap-4">
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-extrabold">{CREATE_TITLE}</h1>
         <p className="text-sm" style={muted}>{CREATE_BODY}</p>
       </div>
       {upsell ? <FriendUpsell reason={upsell.reason} upsell={upsell.upsell} /> : null}
       {blockedAge ? <p role="alert" className="text-sm" style={muted}>{friendReasonMessage("age_blocked")}</p> : null}
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       <Surface>
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-2 text-sm font-semibold">
@@ -150,6 +155,10 @@ export function FriendLeagueCreate() {
           <p className="text-sm" style={muted}>{sizeNote(friends)}</p>
         </div>
       </Surface>
+      </>
+        }
+        side={
+      <>
       <Surface>
         <div className="flex flex-col gap-3" role="radiogroup" aria-label={CREATE_RULES_LABEL}>
           <h2 className="text-sm font-semibold">{CREATE_RULES_LABEL}</h2>
@@ -177,9 +186,14 @@ export function FriendLeagueCreate() {
         </div>
       </Surface>
       {error ? <ErrorState compact message={error} /> : null}
+      <div>
       <Button fullWidth loading={busy} disabled={Boolean(block) || blockedAge || Boolean(upsell)} disabledReason={blockedAge ? friendReasonMessage("age_blocked") : (block ?? undefined)} onClick={() => void requireUsername(() => press(), "Save and create")}>
         {CREATE_CTA}
       </Button>
+      </div>
+      </>
+        }
+      />
     </main>
   );
 }

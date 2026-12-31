@@ -39,8 +39,7 @@ import { useUnreadAlerts } from '../lib/useUnreadAlerts';
 import { api, type DashboardResponse, type RankedPlayer } from '../lib/api';
 import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
-import { accentColor } from '../lib/destinationAccent';
-import { ACCENT_BY_DESTINATION } from '../lib/destinationAccents.generated';
+import { pageTopicColor } from '../lib/destinationAccent';
 import { queryKeys } from '../lib/queryKeys';
 import { TERMS } from '../lib/terms';
 import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
@@ -117,8 +116,8 @@ function destinationFor(colors: ThemeColors, page: NavCatalogPage): Destination 
     icon: ICON_BY_PAGE[page.key],
     tab: TAB_BY_PAGE[page.key],
     needsLeague: page.leagueScoped,
-    // The catalog key is the accent table's id where it has one (a renamed label such as Draft Center -> Draft keeps its accent).
-    color: accentColor(colors, ACCENT_BY_DESTINATION[page.key] ? page.key : page.label),
+    // One topic colour per page (lib/topicColors.ts), the same one the side menu and the page's own icons wear.
+    color: pageTopicColor(colors, page.key),
     subtitle: page.subtitle,
     pro: page.pro,
     pageKey: page.key,
@@ -443,6 +442,9 @@ export default function GmOrb() {
   const hasSwitchRow = pageRows.some((r) => r.key === 'switch');
   const league = open ? currentLeagueContext() ?? fallbackLeague : null;
   const currentRouteName = open && navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
+  // The page's own rows ("This league") wear the page's topic colour; a page with no topic keeps them neutral.
+  const currentPageKey = currentRouteName ? Object.keys(ROUTE_BY_PAGE).find((key) => ROUTE_BY_PAGE[key] === currentRouteName) : undefined;
+  const pageRowColor = currentPageKey ? pageTopicColor(colors, currentPageKey) : colors.textSecondary;
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isRestoring = useIsRestoring();
   // Shares its cache entry with Dashboard/Alerts/LeagueDetail/RecapScreen's
@@ -785,7 +787,7 @@ export default function GmOrb() {
                     {pageRows.map((row) => (
                       <NavRow
                         key={row.key}
-                        destination={{ label: row.title, route: row.key, icon: row.iconName as IconName, color: colors.textSecondary, subtitle: row.value ?? '' }}
+                        destination={{ label: row.title, route: row.key, icon: row.iconName as IconName, color: pageRowColor, subtitle: row.value ?? '' }}
                         isCurrent={false}
                         onPress={() => runPageRow(row)}
                       />

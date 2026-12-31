@@ -302,10 +302,10 @@ export type SkeletonLayout = "dashboard" | "list" | "detail" | "cards";
  * then rebuilds. `list`: player rows (Players, Waivers, Roster); `dashboard`: status header + modules (Today, Team);
  * `cards`: trade cards (Trade Hub / Finder / History); `detail`: hero + modules (a player or league page).
  */
-export function SkeletonPage({ label, layout = "dashboard", family, wide = false }: { label: string; layout?: SkeletonLayout; family?: PageTabFamilyKey; wide?: boolean }) {
+export function SkeletonPage({ label, layout = "dashboard", family, wide = false, app = false }: { label: string; layout?: SkeletonLayout; family?: PageTabFamilyKey; wide?: boolean; app?: boolean }) {
   const tabs = family ? pageTabFamily(family).tabs.length : 0;
   return (
-    <main className={wide ? "page-shell page-shell-desk" : "page-shell"} aria-busy="true" data-testid="skeleton-page" data-layout={layout}>
+    <main className={wide ? "page-shell page-shell-desk" : app ? "page-shell page-shell-app" : "page-shell"} aria-busy="true" data-testid="skeleton-page" data-layout={layout}>
       <SkeletonRegion label={label} className="flex flex-col gap-[var(--page-gap,1rem)]">
         <SkeletonHeader />
         {tabs > 0 ? <SkeletonTabs count={tabs} /> : null}

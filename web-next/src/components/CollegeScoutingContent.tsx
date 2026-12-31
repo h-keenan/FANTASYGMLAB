@@ -51,7 +51,7 @@ type FilterKey = "all" | "watchlist";
 
 function Shell({ embedded, children }: { embedded: boolean; children: ReactNode }) {
   if (embedded) return <div className="flex flex-col gap-3">{children}</div>;
-  return <main className="page-shell">{children}</main>;
+  return <main className="page-shell page-shell-desk">{children}</main>;
 }
 
 export function CollegeScoutingContent({
@@ -308,7 +308,7 @@ export function CollegeScoutingContent({
                   subtitle={filter === "watchlist" ? "Follow a prospect from All to track them here." : "Try a different name, school or position."}
                 />
               ) : (
-                <div className="flex flex-col gap-3" style={{ opacity: loadingRows ? 0.6 : 1 }} aria-busy={loadingRows}>
+                <div className="desk-grid flex flex-col gap-3" style={{ opacity: loadingRows ? 0.6 : 1 }} aria-busy={loadingRows}>
                   {visible.map((prospect) => (
                     <ModuleErrorBoundary key={prospect.id} name="prospect_card">
                       <ProspectListRow

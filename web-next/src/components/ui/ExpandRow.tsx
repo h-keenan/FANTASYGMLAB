@@ -6,6 +6,7 @@ import { Collapse } from "@/components/ui/Presence";
 import { EXPAND_CHEVRON_WIDTH, EXPAND_ROW_MIN_HEIGHT, ExpandChevron, ExpandPanel, IconTile, ValueChip } from "@/components/ui/ExpandHeader";
 import type { CompactTone } from "@/lib/compactModule";
 import type { TabIconName } from "@/lib/tabIcons";
+import type { Topic } from "@/lib/topicColors";
 
 /**
  * THE one-line expandable row (docs/ui-patterns.md, "ExpandRow"): a leading mark (usually a player avatar), ONE short
@@ -16,6 +17,7 @@ import type { TabIconName } from "@/lib/tabIcons";
 export function ExpandRow({
   icon,
   tone,
+  topic,
   value,
   valueTone,
   valueWrap = false,
@@ -35,6 +37,8 @@ export function ExpandRow({
   /** Tinted icon tile used as the leading mark when there is no `leading` (an avatar). */
   icon?: TabIconName;
   tone?: CompactTone;
+  /** The page topic that colours the tile glyph (see IconTile). */
+  topic?: Topic;
   /** The ONE value chip before the chevron. */
   value?: ReactNode;
   valueTone?: CompactTone;
@@ -67,7 +71,7 @@ export function ExpandRow({
   const hasBody = children != null && children !== false;
   const line = (
     <>
-      {leading ?? (icon ? <IconTile icon={icon} tone={tone} /> : null)}
+      {leading ?? (icon ? <IconTile icon={icon} tone={tone} topic={topic} /> : null)}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body font-semibold leading-snug">{title}</span>
         {caption ? (
@@ -81,7 +85,7 @@ export function ExpandRow({
   );
   return (
     <li id={id} className={className ? `flex flex-col ${className}` : "flex flex-col"} style={id ? { scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" } : undefined} data-testid={testId}>
-      <div className="flex items-center gap-2" data-press={hasBody ? "card" : undefined} style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
+      <div className="flex items-center gap-2 py-2" data-press={hasBody ? "card" : undefined} style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
         {hasBody ? (
           <button type="button" onClick={() => {
               onToggle?.(!open);

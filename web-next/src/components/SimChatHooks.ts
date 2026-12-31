@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
+import { chatWasRead } from "@/lib/friendsCountStore";
 import { createChatController } from "@/lib/simChat";
 import { isLeaguesOff } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
@@ -88,7 +89,11 @@ export function useChatStore(leagueId: string) {
       createChatController({
         read: (q) => api.getLeagueChat(leagueId, q),
         send: (text, commandId) => api.sendLeagueChat(leagueId, text, commandId),
-        markRead: (upTo) => api.markLeagueChatRead(leagueId, upTo),
+        markRead: async (upTo) => {
+          const res = await api.markLeagueChatRead(leagueId, upTo);
+          if (res.ok) chatWasRead(() => api.getFriendsCount());
+          return res;
+        },
         setTimer: (fn, ms) => window.setTimeout(fn, ms),
         clearTimer: (h) => window.clearTimeout(h as number),
         nowIso: () => new Date().toISOString(),

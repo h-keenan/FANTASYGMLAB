@@ -34,7 +34,8 @@ test('the switcher sheet closes before it navigates, never changes the page by c
   const wrapped = sheet.match(/leaveThen\([\s\S]*?(navigationRef\.dispatch|goToPlace\()/g) ?? [];
   assert.equal(wrapped.length, dispatches.length, 'a navigation in the switcher is not behind leaveThen');
   assert.match(sheet, /onPress=\{\(\) => \(r\.current \? close\(\) : leaveThen/);
-  assert.match(sheet, /onRetry=\{\(\) => void refetch\(\)\}/);
+  assert.match(sheet, /onRetry=\{\(\) => \{ void refetch\(\); if \(model\.simFailed\) reloadSim\(\); \}\}/); // one Try again reloads both lists when both failed
+  assert.match(sheet, /model\.simFailed && !failed \?/);
   assert.doesNotMatch(sheet, /['"`]Retry['"`]/);
   assert.match(sheet, /Real leagues/);
   assert.match(sheet, /Fantasy Sim/);

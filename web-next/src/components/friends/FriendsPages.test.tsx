@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   addFriendByLink: vi.fn(),
   getFriendInviteSheet: vi.fn(),
   sendFriendInvites: vi.fn(),
+  listMySimLobbies: vi.fn(),
 }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -412,6 +413,29 @@ describe("the add by link page", () => {
     expect(await screen.findByRole("button", { name: "Add as friend" })).toBeInTheDocument();
   });
 
+  it("a failed age save keeps what was typed, says why, and sends once", async () => {
+    mocks.getFriendLink.mockResolvedValue({ ...ok, person: { username: "foxden", crest_seed: "s", state: "none" } });
+    mocks.addFriendByLink.mockResolvedValueOnce({ ok: false, reason: "age_needed" });
+    let release: (v: unknown) => void = () => undefined;
+    mocks.postFriendsAge.mockReturnValue(new Promise((r) => { release = r; }));
+    render(<FriendAddPage token={FRIENDS_TOKEN} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add as friend" }));
+    const fields = await screen.findByTestId("birth-fields");
+    const year = String(new Date().getFullYear() - 25);
+    fireEvent.change(within(fields).getByTestId("birth-month"), { target: { value: "5" } });
+    fireEvent.change(within(fields).getByTestId("birth-year"), { target: { value: year } });
+    const go = screen.getByRole("button", { name: /Continue/ });
+    fireEvent.click(go);
+    fireEvent.click(go);
+    await waitFor(() => expect(go).toBeDisabled());
+    expect(mocks.postFriendsAge).toHaveBeenCalledTimes(1);
+    await act(async () => { release({ ok: false, reason: "x", message: "Could not save that." }); });
+    expect(await screen.findByTestId("friend-add-age-error")).toHaveTextContent("Could not save that.");
+    expect(within(screen.getByTestId("birth-fields")).getByTestId("birth-month")).toHaveValue("5");
+    expect(within(screen.getByTestId("birth-fields")).getByTestId("birth-year")).toHaveValue(year);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
   it("friends off shows a plain line", async () => {
     mocks.getFriendLink.mockRejectedValue(err404());
     render(<FriendAddPage token={FRIENDS_TOKEN} />);
@@ -493,5 +517,44 @@ describe("the invite sheet", () => {
     mocks.getFriendInviteSheet.mockResolvedValue(inviteSheet({ friends: [] }));
     render(<InviteFriendsSheet code="SUN123" open onClose={() => undefined} onShareLink={() => undefined} />);
     expect(await screen.findByRole("link", { name: "Find friends" })).toHaveAttribute("href", "/friends");
+  });
+});
+
+describe("the people icon follows what the person just did", () => {
+  it("drops the number when a request is declined, without asking again", async () => {
+    mocks.getFriendsCount.mockResolvedValue(friendsCount({ count: 2, requests: 2, league_invites: 0 }));
+    render(<><SocialIcon style={{}} /><FriendsPage /></>);
+    expect(await screen.findByTestId("social-count")).toHaveTextContent("2");
+    mocks.declineFriendRequest.mockResolvedValue(ok);
+    fireEvent.click(await screen.findByRole("button", { name: "Decline @copperkid" }));
+    await waitFor(() => expect(screen.getByTestId("social-count")).toHaveTextContent("1"));
+    expect(mocks.getFriendsCount).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("inviting a friend to a league", () => {
+  const openInvite = async () => {
+    render(<FriendsPage />);
+    mocks.getFriendPerson.mockResolvedValue({ ok: true, reason: "", person: { username: "foxden", crest_seed: "abc", state: "friends", facts: { leagues_together: 2 }, rank: null, public_id: null, trade_leagues: [] } });
+    fireEvent.click(await screen.findByRole("button", { name: /@foxden/ }));
+    const card = await screen.findByTestId("person-card");
+    fireEvent.click(await within(card).findByRole("button", { name: /Invite to a league/ }));
+    return card;
+  };
+
+  it("a list that did not load says so with Try again, not that there is no league", async () => {
+    mocks.listMySimLobbies.mockRejectedValueOnce(new Error("offline"));
+    await openInvite();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("You have no league open to invite them to.")).toBeNull();
+    mocks.listMySimLobbies.mockResolvedValueOnce({ ok: true, reason: "", lobbies: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("You have no league open to invite them to.")).toBeInTheDocument();
+  });
+
+  it("an answer that is not ok is a failed read too", async () => {
+    mocks.listMySimLobbies.mockResolvedValueOnce({ ok: false, reason: "server_error" });
+    await openInvite();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });

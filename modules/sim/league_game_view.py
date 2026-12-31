@@ -62,9 +62,9 @@ class Seen:
 
 
 def is_supported(row: Mapping[str, Any]) -> bool:
-    """A league on real NFL players keeps its own pages, and so does a Gauntlet pool (its nights and knockout are not a season)."""
+    """A Gauntlet pool keeps its own pages (its nights and knockout are not a season). A league on real NFL players reads the same views."""
 
-    return row.get("real_season") is None and row.get("variant") != "gauntlet"
+    return row.get("variant") != "gauntlet"
 
 
 def viewer_state(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[str, str] | None = None,

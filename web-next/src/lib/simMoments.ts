@@ -1,5 +1,7 @@
 // Fantasy Sim "moments": the small celebrations around a draft pick, a played week and a streak, and the Celebrations setting that
-// turns them off. Pure and import-free: web and the app keep byte-identical copies (scripts/check_lib_twins.mjs).
+// turns them off. Pure (its one import is the account reset registry): web and the app keep byte-identical copies (scripts/check_lib_twins.mjs).
+
+import { registerAccountCacheReset } from "./accountCaches.ts";
 
 /** Per-device storage key of the Celebrations setting. Absent means on: the setting defaults to on. */
 export const SIM_CELEBRATIONS_KEY = "fd.sim.celebrations";
@@ -274,3 +276,6 @@ export function simStreakNumber(a: AchievementLike | null | undefined): number |
   if (a.progress && typeof a.progress.target === "number") return a.progress.target;
   return null;
 }
+
+// Banners say things about one account's leagues: gone when the signed-in account changes.
+registerAccountCacheReset(() => simNoticeStore.clear());
