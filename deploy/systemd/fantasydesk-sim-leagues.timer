@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the FantasyDesk Fantasy Sim league clock every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+Persistent=false
+Unit=fantasydesk-sim-leagues.service
+
+[Install]
+WantedBy=timers.target
