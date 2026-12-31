@@ -321,19 +321,19 @@ def run_github_checks(now: datetime, build: str, get: Callable = http_get) -> li
     else:
         out.append(result("deploy_drift", "skip", f"could not read main (HTTP {status})"))
 
-    status, body, _ = get(
-        f"https://api.github.com/repos/{repo}/actions/runs?status=success&per_page=100&exclude_pull_requests=true",
-        headers,
-    )
-    runs = (json_or_none(body) or {}).get("workflow_runs", []) if status == 200 else []
+    # One small read per workflow: the repo-wide list of recent runs is short enough that a busy day pushes a once-a-day job off it.
     for workflow, max_hours in WORKFLOW_MAX_AGE_HOURS.items():
         name = f"workflow_{workflow.lower().replace(' ', '_')}"
-        times = [r.get("updated_at") for r in runs if r.get("name") == workflow]
-        newest = max(times) if times else None
-        if newest is None:
-            out.append(result(name, "fail", "no recent successful run found"))
+        file = f"{workflow.lower().replace(' ', '-')}.yml"
+        status, body, _ = get(f"https://api.github.com/repos/{repo}/actions/workflows/{file}/runs?status=success&per_page=1", headers)
+        if status not in (200, 404):
+            out.append(result(name, "skip", f"could not read its runs (HTTP {status})"))
+            continue
+        runs = (json_or_none(body) or {}).get("workflow_runs", []) if status == 200 else []
+        if not runs:
+            out.append(result(name, "fail", "no successful run found"))
         else:
-            out.append(check_freshness(name, newest, max_hours, now))
+            out.append(check_freshness(name, runs[0].get("updated_at"), max_hours, now))
     return out
 
 
