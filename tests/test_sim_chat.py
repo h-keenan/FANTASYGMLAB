@@ -63,7 +63,7 @@ def world(**kw):
 
 
 def accept(store, user, now=T0):
-    return chat.accept_terms(store, user, {"version": chat.TERMS_VERSION, "age_confirmed": True}, now)
+    return chat.accept_terms(store, user, {"version": chat.TERMS_VERSION, "birth_month": 1, "birth_year": 1990}, now)
 
 
 def ready(*users, **kw):
@@ -141,9 +141,9 @@ def test_terms_come_first_and_store_the_version_and_the_time():
     assert chat.read(store, LID, "ann")["reason"] == "terms_needed"
     assert chat.read(store, LID, "ann")["terms"]["version"] == chat.TERMS_VERSION
     assert say(store, "ann", "hello")["reason"] == "terms_needed" and not rows_of(backend)
-    with pytest.raises(ValueError):
-        chat.accept_terms(store, "ann", {"version": chat.TERMS_VERSION}, T0)
-    assert chat.accept_terms(store, "ann", {"version": "old", "age_confirmed": True}, T0)["reason"] == "terms_changed"
+    assert chat.accept_terms(store, "ann", {"version": chat.TERMS_VERSION}, T0)["reason"] == "age_needed"
+    assert chat.accept_terms(store, "ann", {"version": chat.TERMS_VERSION, "age_confirmed": True}, T0)["reason"] == "age_needed"  # the tick box alone is nothing
+    assert chat.accept_terms(store, "ann", {"version": "old", "birth_month": 1, "birth_year": 1990}, T0)["reason"] == "terms_changed"
     out = accept(store, "ann", at(5))
     assert out["accepted"] and out["version"] == chat.TERMS_VERSION and out["age_min"] == 13
     row = rows_of(backend, CHAT_PREFS)[0]
@@ -786,7 +786,8 @@ def test_any_time_zone_means_the_same_instants(monkeypatch):
 def test_the_sql_file_is_idempotent_private_and_cleans_up_with_the_account():
     sql = Path(__file__).resolve().parents[1].joinpath("docs", "supabase_sim_chat.sql").read_text()
     tables = re.findall(r"create table if not exists public\.(\w+)", sql)
-    assert set(tables) == {"sim_chat_messages", "sim_chat_reports", "sim_chat_blocks", "sim_chat_prefs", "sim_chat_state", "sim_chat_mutes", "sim_chat_rate"}
+    assert set(tables) == {"sim_chat_messages", "sim_chat_reports", "sim_chat_blocks", "sim_chat_prefs", "sim_chat_state", "sim_chat_mutes", "sim_chat_rate",
+                           "sim_age_checks"}  # the one age answer, shared with real leagues
     assert not re.search(r"create table (?!if not exists)|create index (?!if not exists)|drop |delete from|truncate", sql, re.I)
     for t in tables:
         assert f"alter table public.{t} enable row level security" in sql and f"revoke all on public.{t} from anon, authenticated" in sql, t
@@ -835,9 +836,9 @@ def test_the_whole_conversation_through_the_routes():
     assert call(env, "get", f"/leagues/{lid}/chat", "ann").json()["reason"] == "terms_needed"
     terms = call(env, "get", "/chat/terms", "ann").json()
     assert terms["accepted"] is False and terms["version"] == chat.TERMS_VERSION and len(terms["points"]) >= 5
-    assert call(env, "post", "/chat/terms/accept", "ann", json={"version": terms["version"]}).status_code == 422
+    assert call(env, "post", "/chat/terms/accept", "ann", json={"version": terms["version"]}).json()["reason"] == "age_needed"
     for u in ("ann", "ben", "cy"):
-        assert call(env, "post", "/chat/terms/accept", u, json={"version": terms["version"], "age_confirmed": True}).json()["accepted"]
+        assert call(env, "post", "/chat/terms/accept", u, json={"version": terms["version"], "birth_month": 1, "birth_year": 1990}).json()["accepted"]
     sent = call(env, "post", f"/leagues/{lid}/chat", "ann", json={"text": "  Good   luck \n all ", "command_id": "route-cmd-0001"}).json()
     assert sent["ok"] and sent["message"]["text"] == "Good luck all" and sent["message"]["you"] is True
     assert call(env, "post", f"/leagues/{lid}/chat", "ann", json={"text": "x", "command_id": "bad id"}).status_code == 422
@@ -865,7 +866,7 @@ def test_the_whole_conversation_through_the_routes():
 def test_strangers_through_the_routes_get_the_answer_of_a_league_that_does_not_exist():
     env, lid = started_friends()
     for u in ("ann", "zed"):
-        call(env, "post", "/chat/terms/accept", u, json={"version": chat.TERMS_VERSION, "age_confirmed": True})
+        call(env, "post", "/chat/terms/accept", u, json={"version": chat.TERMS_VERSION, "birth_month": 1, "birth_year": 1990})
     nowhere = "99999999-9999-4999-8999-999999999999"
     for method, tail, body in (("get", "", None), ("post", "", {"text": "x", "command_id": "stranger-cmd-1"}), ("post", "/read", {"up_to": 1}),
                                ("post", "/prefs", {"off": True}), ("post", "/mute", {"team_id": "1"}), ("post", "/1/delete", None),

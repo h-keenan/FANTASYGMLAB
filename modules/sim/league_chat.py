@@ -26,7 +26,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Any, Mapping
 
-from modules.sim import chat_text
+from modules.sim import age_check, chat_text, usernames
 from modules.sim.league_store import (
     CHAT_BLOCKS, CHAT_MESSAGES, CHAT_MUTES, CHAT_PREFS, CHAT_RATE, CHAT_REPORTS, CHAT_STATE, GONE, MEMBERS, LeagueStore, _is_id, iso, parse_time,
 )
@@ -60,6 +60,7 @@ KEEP_DAYS = 30
 REPORT_REASONS = ("offensive", "sexual", "hate", "harassment", "threat", "spam", "other")
 SLOT_TRIES = 6
 
+MAX_MUTES = 200  # the most commissioner mutes one read lists (a league has far fewer teams)
 MESSAGES = {
     **chat_text.REASONS,
     "league_not_found": "League not found.",
@@ -68,6 +69,8 @@ MESSAGES = {
     "terms_needed": "Accept the chat terms first.",
     "terms_changed": "The chat terms changed. Read them again.",
     "chat_off": "Chat is turned off for you.",
+    age_check.UNDER_REASON: age_check.MESSAGES[age_check.UNDER_REASON],
+    age_check.NEEDED: age_check.MESSAGES[age_check.NEEDED],
     "muted": "You can't send messages here right now.",
     "slow_down": "Slow down a little.",
     "too_many": "You have sent a lot of messages. Try again in a few minutes.",
@@ -137,8 +140,10 @@ def _upsert(store: LeagueStore, table: str, filters: Mapping[str, Any], values: 
 
 
 def _prefs(store: LeagueStore, user_id: str) -> dict[str, Any]:
+    """The person's chat settings plus ``age``: what the ONE age answer for the account says (``age_check``): "13_plus", "under_13" or None."""
+
     rows = _rows(store, CHAT_PREFS, filters={"user_id": user_id}, limit=1)
-    return rows[0] if rows else {}
+    return {**(rows[0] if rows else {}), "age": age_check.stored(store.b, user_id)}
 
 
 def _state(store: LeagueStore, league_id: str, user_id: str) -> dict[str, Any]:
@@ -170,20 +175,27 @@ def _in(ids: list[Any]) -> str:
 # ------------------------------------------------------------------ who may chat
 
 
+def _aged(prefs: Mapping[str, Any], kind: str) -> bool:
+    """Old enough: the account's one answer (``age_check``) says 13 or older. Nothing on file, or under 13, is not."""
+
+    return prefs.get("age") == age_check.OK
+
+
 def terms_accepted(prefs: Mapping[str, Any], kind: str) -> bool:
-    return prefs.get("terms_version") == TERMS_VERSION and int(prefs.get("age_confirmed") or 0) >= MIN_AGE.get(kind, 13)
+    return prefs.get("terms_version") == TERMS_VERSION and _aged(prefs, kind)
 
 
 def can_chat(league: Mapping[str, Any], prefs: Mapping[str, Any], state: Mapping[str, Any], *, muted: bool = False, sending: bool = False) -> str:
     """THE check for whether a person may chat in a league: ``""`` or the reason. The league is one they are an active member of.
-    Age lives here: today it is the confirmation they give with the terms (``age_confirmed``); an age on the account can be added to this
-    function and nowhere else."""
+    Age lives here: the account's one answer in ``age_check``."""
 
     kind = kind_of(league)
     if not enabled() or not available(league):
         return "chat_not_available"
+    if prefs.get("age") == age_check.UNDER:
+        return age_check.UNDER_REASON
     if not terms_accepted(prefs, kind):
-        return "terms_changed" if prefs.get("terms_version") and int(prefs.get("age_confirmed") or 0) >= MIN_AGE.get(kind, 13) else "terms_needed"
+        return "terms_changed" if prefs.get("terms_version") and _aged(prefs, kind) else "terms_needed"
     if prefs.get("off_all") or state.get("off"):
         return "chat_off"
     if sending and muted:
@@ -212,13 +224,29 @@ def _is_commissioner(league: Mapping[str, Any], user_id: str) -> bool:
 
 def terms(store: LeagueStore, user_id: str) -> dict[str, Any]:
     prefs = _prefs(store, user_id)
+    have = prefs.get("age")
     return say(version=TERMS_VERSION, points=list(TERMS), age_min=AGE_CONFIRMED, accepted=terms_accepted(prefs, "friend"),
-               off=bool(prefs.get("off_all")))
+               off=bool(prefs.get("off_all")),
+               age={"status": {age_check.OK: "ok", age_check.UNDER: "under_13"}.get(have, "needed"), "min_age": age_check.MIN_AGE,
+                    "fields": [] if have else ["birth_month", "birth_year"], **({"message": age_check.MESSAGES[age_check.UNDER_REASON]} if have == age_check.UNDER else {})})
 
 
 def accept_terms(store: LeagueStore, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
-    if body.get("age_confirmed") is not True:
-        raise ValueError("age_confirmed must be true.")
+    """Accept the terms. The age comes from the account's one answer (``age_check``): under 13 on file never gets in, even with the box ticked; 13 or
+    older on file needs no box and no date; a birth month and year in the body are checked and stored that way (and an impossible date is a 422).
+    With nothing on file and no date it answers ``age_needed`` and stores nothing."""
+
+    have = age_check.stored(store.b, user_id)
+    if have == age_check.UNDER:
+        return say(age_check.UNDER_REASON, version=TERMS_VERSION)
+    month, year = age_check.from_body(body)
+    if month is not None or year is not None:
+        decision = age_check.decide(store.b, user_id, month, year, now)
+        if not decision.allowed:
+            return say(decision.reason, version=TERMS_VERSION)
+        have = age_check.OK
+    if have != age_check.OK:
+        return say(age_check.NEEDED, version=TERMS_VERSION)
     if body.get("version") != TERMS_VERSION:
         return say("terms_changed", version=TERMS_VERSION)
     _upsert(store, CHAT_PREFS, {"user_id": user_id}, {"terms_version": TERMS_VERSION, "terms_at": iso(now), "age_confirmed": AGE_CONFIRMED, "updated_at": iso(now)})
@@ -288,6 +316,33 @@ def _shown(rows: list[dict[str, Any]], viewer: str, blocked: set[str], reports: 
     return out
 
 
+def _with_names(store: LeagueStore, viewer: str, seen: Mapping[int, Mapping[str, Any]], *lists: list[dict[str, Any]] | None) -> None:
+    """Add ``username`` (as ``usernames.lookup`` says this viewer reads it: hidden or reported names read ``Player``) and ``public_id`` (when the
+    person has a public profile) to the ``from`` of every shown message, with ONE username read and ONE profile read for the whole page. Nothing at all
+    (and no read) with usernames off, or when storage fails: the answer is then exactly what it was."""
+
+    if not usernames.enabled():
+        return
+    shown = [m for chunk in lists for m in (chunk or []) if not m.get("deleted") and isinstance(m.get("from"), dict)]
+    people = {int(m["id"]): str(seen[int(m["id"])]["user_id"]) for m in shown if int(m["id"]) in seen}
+    ids = sorted(set(people.values()))
+    if not ids:
+        return
+    found = usernames.lookup(store, viewer, ids)
+    try:
+        profiles = store.profiles_of(ids)
+    except SimStoreError:
+        profiles = {}
+    for m in shown:
+        uid = people.get(int(m["id"]))
+        if uid is None:
+            continue
+        if uid in found:
+            m["from"]["username"] = found[uid]
+        if uid in profiles and uid != viewer:
+            m["from"]["public_id"] = profiles[uid].get("public_id")
+
+
 def _count(value: Any, default: int, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         return default
@@ -341,12 +396,18 @@ def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None,
     live = {int(m["id"]) for m in _shown(window, viewer, blocked, reports, members, reported_tids) if not m["deleted"]}
     gone = sorted(int(r["id"]) for r in window if int(r["id"]) not in live)
     out = dict(gone=gone, has_more=has_more, next_before=cursor, latest=latest, **base)
+    if after is None and _is_commissioner(league, viewer):
+        # Only the commissioner is told who they muted (the teams, never the people), so the menu offers Mute or Let them chat again, not both.
+        by_me = {str(r["user_id"]) for r in _rows(store, CHAT_MUTES, filters={"league_id": league_id, "by_role": "commissioner"}, limit=MAX_MUTES)}
+        out["muted_teams"] = sorted(str(m["tid"]) for m in members if m.get("tid") and str(m["user_id"]) in by_me)
     if after is not None:
         tail = sorted(window, key=lambda r: int(r["id"]))[-RECENT:]
         out["recent"] = [m for m in _shown(tail, viewer, blocked, reports, members, reported_tids) if not m["deleted"]]
         if not raw:
+            _with_names(store, viewer, seen, out["recent"])
             return say(messages=[], unchanged=True, **out)
     shown = _shown(raw, viewer, blocked, reports, members, reported_tids)
+    _with_names(store, viewer, seen, shown, out.get("recent"))
     unread, more = _unread(store, league_id, viewer, state, blocked, members, reported_tids)
     return say(messages=shown, unread=unread, unread_more=more, **out)
 
@@ -572,7 +633,12 @@ def blocks(store: LeagueStore, user_id: str) -> dict[str, Any]:
         m = latest.get(str(r["blocked_id"]))
         name = str((m or {}).get("team_name") or "")
         shown = name if m and m.get("name_review") != "hidden" and name_allowed(name) else HIDDEN_NAME
-        out.append({"id": int(r["id"]), "name": shown, "at": r["created_at"]})
+        out.append({"id": int(r["id"]), "name": shown, "at": r["created_at"], "_user": str(r["blocked_id"])})
+    found = usernames.lookup(store, user_id, [r["_user"] for r in out]) if out and usernames.enabled() else {}  # ONE read for the whole list
+    for r in out:
+        who = r.pop("_user")
+        if who in found:
+            r["username"] = found[who]
     return say(blocks=out)
 
 
