@@ -19,33 +19,46 @@ from modules import legal_pages
 
 
 OUTPUT_PATH = Path(__file__).resolve().parents[1] / "mobile" / "src" / "data" / "legalContent.json"
+WEB_NEXT_OUTPUT_PATH = Path(__file__).resolve().parents[1] / "web-next" / "src" / "data" / "legalContent.json"
+
+
+def _page_json(page: legal_pages.LegalPage) -> dict:
+    return {
+        "title": page.title,
+        "kicker": page.kicker,
+        "note": page.note,
+        "sections": [
+            {
+                "title": section.title,
+                "paragraphs": list(section.paragraphs),
+                "bullets": list(section.bullets),
+            }
+            for section in page.sections
+        ],
+    }
 
 
 def build_export() -> dict:
-    return {
-        "lastUpdated": legal_pages.LAST_UPDATED,
-        "pages": {
-            key: {
-                "title": page.title,
-                "kicker": page.kicker,
-                "note": page.note,
-                "sections": [
-                    {
-                        "title": section.title,
-                        "paragraphs": list(section.paragraphs),
-                        "bullets": list(section.bullets),
-                    }
-                    for section in page.sections
-                ],
-            }
-            for key, page in legal_pages.LEGAL_PAGES.items()
-        },
+    """`pages` is the website's wording. `platformPages` holds, per app platform, only the pages whose wording differs from
+    the web's (the iPhone app shows Apple's wording only, Android Google's only); the app overlays them on `pages`."""
+    pages = {key: _page_json(page) for key, page in legal_pages.LEGAL_PAGES.items()}
+    platform_pages = {
+        platform: {
+            key: _page_json(page)
+            for key, page in legal_pages.LEGAL_PAGES_BY_PLATFORM[platform].items()
+            if _page_json(page) != pages[key]
+        }
+        for platform in ("ios", "android")
     }
+    return {"lastUpdated": legal_pages.LAST_UPDATED, "pages": pages, "platformPages": platform_pages}
 
 
 def main() -> int:
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(json.dumps(build_export(), indent=2) + "\n", encoding="utf-8")
+    text = json.dumps(build_export(), indent=2) + "\n"
+    OUTPUT_PATH.write_text(text, encoding="utf-8")
+    # web-next ships the same file verbatim (tests/test_web_next_legal_content_export.py).
+    WEB_NEXT_OUTPUT_PATH.write_text(text, encoding="utf-8")
     print(f"Wrote {OUTPUT_PATH}")
     return 0
 
