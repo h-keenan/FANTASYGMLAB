@@ -133,8 +133,9 @@ export function OnboardingCards({
     if (key === "level") {
       if (!path) return;
       trackOnboarding("completed", { step: "level", step_index: PRE_LEVEL_STEPS.indexOf("level"), experience: bucketForPath(path) });
-      // Saved through ExperienceLevelContext so the answer applies right away. Best effort: a failed write never blocks.
-      void Promise.resolve(saveExperienceLevel(levelForPath(path))).catch(() => undefined);
+      // Saved through ExperienceLevelContext so the answer applies right away. A failed save never blocks: the choice stays
+      // applied and is kept for this account until it is saved (setup option).
+      void Promise.resolve(saveExperienceLevel(levelForPath(path), { setup: true })).catch(() => undefined);
     }
     if (isLast) {
       finish();
