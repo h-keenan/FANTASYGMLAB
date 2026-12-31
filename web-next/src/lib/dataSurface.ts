@@ -356,3 +356,29 @@ export function adpSignals(row: AdpSignalsInput | null | undefined): AdpSignals 
   };
   return out.verdict || out.riser !== null || out.drafts || out.canonical || out.estSfDelta !== null ? out : null;
 }
+
+/** The live draft's facts on one line: "Drafting · 3 picks logged · 15 rounds · 12 teams · PPR · 1QB · Dynasty · Dynasty Score · You pick 4th". */
+export function liveDraftFacts(state: {
+  status: string;
+  picks_made: number;
+  rounds: number;
+  teams: number;
+  league_settings: { scoring_format?: string | null; qb_format?: string | null; league_format?: string | null };
+  score_label?: string | null;
+  my_slot?: number | null;
+}): string {
+  const status = state.status ? state.status.charAt(0).toUpperCase() + state.status.slice(1).replace(/_/g, " ") : "";
+  return [
+    status,
+    `${state.picks_made} ${state.picks_made === 1 ? "pick" : "picks"} logged`,
+    `${state.rounds} rounds`,
+    `${state.teams} teams`,
+    state.league_settings.scoring_format,
+    state.league_settings.qb_format,
+    state.league_settings.league_format,
+    state.score_label,
+    mySlotLabel(state.my_slot),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}

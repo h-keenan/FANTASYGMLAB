@@ -355,9 +355,14 @@ describe("LiveDraftContent", () => {
     expect(screen.getByTestId("adp-riser")).toHaveAttribute("data-delta", "down");
   });
 
-  it("shows the draft slot chip, and hides it without a slot", () => {
+  it("shows the draft's facts with your slot on one line", () => {
     renderState(STATE);
-    expect(screen.getByText("You pick 4th")).toBeInTheDocument();
+    expect(screen.getByTestId("live-draft-facts")).toHaveTextContent("Drafting · 3 picks logged · 15 rounds · 12 teams · PPR · 1QB · Dynasty · Dynasty Score · You pick 4th");
+  });
+
+  it("leaves your slot out of the facts when it is not known", () => {
+    renderState({ ...STATE, my_slot: 0 });
+    expect(screen.getByTestId("live-draft-facts")).not.toHaveTextContent("You pick");
   });
 
   it("opens a team row to its top player's face and starter / total value; hides both without them", () => {
