@@ -1165,7 +1165,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         store, uid, _, snap, state = load(user, gid)
         events = store.load_events(uid, gid, max(0, int(state.seq) - notif.EVENT_WINDOW))
         items = _ach(store, uid, gid, snap, state).get("items")
-        return {**_env(pro, state), **notif.derive(snap, state, events, max(0, int(since)), achievements=items)}
+        stamps = store.event_stamps(uid, gid, max(0, int(state.seq) - notif.EVENT_WINDOW))
+        return {**_env(pro, state), **notif.derive(snap, state, events, max(0, int(since)), achievements=items, stamps=stamps)}
 
     @router.post("/games/{game_id}/inbox/{item_id}/respond")
     @guarded

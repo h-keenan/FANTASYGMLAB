@@ -532,6 +532,17 @@ class GameStore:
                 return out
             cursor = int(rows[-1]["seq"]) + 1
 
+    def event_stamps(self, user_id: str, game_id: str, from_seq: int = 0) -> dict[int, str]:
+        """When each event from ``from_seq`` on was written (``created_at``), by seq. Empty where the table keeps no stamp (the
+        Daily Season tables) or the read fails: a caller treats that as "no stamps", never as an error."""
+
+        try:
+            rows = self._select(EVENTS, user_id, filters={"game_id": game_id, "seq": f"gte.{from_seq}"}, columns="seq,created_at",
+                                order="seq.asc", limit=EVENT_PAGE)
+        except SimStoreError:
+            return {}
+        return {int(r["seq"]): str(r["created_at"]) for r in rows if r.get("created_at") and r.get("seq") is not None}
+
     def delete_events_from(self, user_id: str, game_id: str, seq: int) -> None:
         """The one place events are deleted. The stored season result and grade describe the log as it was, so they go with
         it (a caller cannot forget): the result is rebuilt from the log the next time it is opened."""
