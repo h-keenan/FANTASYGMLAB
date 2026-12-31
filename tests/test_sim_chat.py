@@ -786,7 +786,8 @@ def test_any_time_zone_means_the_same_instants(monkeypatch):
 def test_the_sql_file_is_idempotent_private_and_cleans_up_with_the_account():
     sql = Path(__file__).resolve().parents[1].joinpath("docs", "supabase_sim_chat.sql").read_text()
     tables = re.findall(r"create table if not exists public\.(\w+)", sql)
-    assert set(tables) == {"sim_chat_messages", "sim_chat_reports", "sim_chat_blocks", "sim_chat_prefs", "sim_chat_state", "sim_chat_mutes", "sim_chat_rate"}
+    assert set(tables) == {"sim_chat_messages", "sim_chat_reports", "sim_chat_blocks", "sim_chat_prefs", "sim_chat_state", "sim_chat_mutes", "sim_chat_rate",
+                           "sim_age_checks"}  # the one age answer, shared with real leagues
     assert not re.search(r"create table (?!if not exists)|create index (?!if not exists)|drop |delete from|truncate", sql, re.I)
     for t in tables:
         assert f"alter table public.{t} enable row level security" in sql and f"revoke all on public.{t} from anon, authenticated" in sql, t
