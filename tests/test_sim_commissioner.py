@@ -442,7 +442,7 @@ def test_the_tools_say_what_works_now_and_why_not():
     env, code, lid = started()
     tools = home(env, lid)["friend"]["commissioner"]["tools"]
     assert set(tools) == {"rename", "week_length", "game_time", "extend", "pause", "resume", "remove_member", "hand_to_ai", "open_seat", "close_seat",
-                          "invite_back", "transfer"}
+                          "invite_back", "transfer", "rules"}
     assert tools["pause"]["available"] and tools["resume"] == {"available": False, "reason": "not_paused", "message": "The league is not paused."}
     assert tools["week_length"]["choices"] == [{"hours": 24, "label": "Fast"}, {"hours": 48, "label": "Standard"}, {"hours": 72, "label": "Slow"}]
     assert tools["week_length"]["current"] == 48 and tools["game_time"]["current"] == "12:00" and len(tools["game_time"]["choices"]) == 24
@@ -821,7 +821,7 @@ def test_the_friend_block_carries_what_a_page_needs():
     assert c["is_commissioner"] is False and c["available"] is True
     assert len(c["seats"]) == 8 and sum(s["state"] == "person" for s in c["seats"]) == 3 and sum(s["is_you"] for s in c["seats"]) == 1
     assert {s["team_id"] for s in c["seats"]} == set(core.get_snapshot(env.store, lid).tids)
-    assert set(c["seats"][0]) == {"team_id", "team_name", "state", "is_you", "is_host", "ai_running"}
+    assert set(c["seats"][0]) == {"team_id", "team_name", "state", "is_you", "is_host", "ai_running", "untouched"}
     assert c["clock"] == {"week_hours": 48, "week_label": "Standard", "game_time_utc": "12:00", "next_due_at": iso(T0 + 48 * H), "extended_hours": 0}
     assert c["pause"] == {"paused": False, "since": None, "resumes_by": None, "max_hours": 168, "budget_hours": 336, "days_left": 14.0, "remaining_seconds": None}
     assert sum(s["is_host"] for s in c["seats"]) == 1

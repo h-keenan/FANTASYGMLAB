@@ -31,7 +31,7 @@ from modules.sim import real_clock, real_locks
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_scoring import PlayerWeek
 from modules.sim.game_setup import build_snapshot
-from modules.sim.game_state import Emitter, GameState, managed_tids, team_of
+from modules.sim.game_state import Emitter, GameState, best_lineup_for, managed_tids, switch_on, team_of
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import GameSettings, GameSnapshot, slot_positions
 from modules.sim.league_store import EPOCH, LeagueStore, iso, parse_time
@@ -253,7 +253,10 @@ def _late_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
     for c in held:
         em.emit(W, "engine", "waiver_claim", **c)
     ev = Evaluator(snap, state)
+    people = managed_tids(snap, state)
     for tid in sorted(snap.tids):
+        if tid in people and not best_lineup_for(state, tid):  # "Best lineup every week" is off: a person's last lineup stays as it was
+            continue
         lineup = [list(r) for r in state.lineups[tid]]
         used = {pid for _, pid in lineup if pid and pid in locked}
         for row in lineup:
@@ -334,9 +337,9 @@ def bye_warnings(snap: GameSnapshot, state: GameState, tid: str) -> list[dict[st
 
 
 def claims_note(store: LeagueStore, league: Mapping[str, Any], state: GameState) -> dict[str, Any]:
-    """When claims run next, from the server, in the league's own words: ``claims_run_at`` (ISO, UTC) and ``claims_run_text``. A real league has no
-    free agent pickups in between, so this is also the answer to "when does my claim happen". The moment is the week's settle moment from the schedule
-    rows (the league row's own due time when the schedule cannot be read). Empty once the season is over."""
+    """When claims run next, from the server, in the league's own words: ``claims_run_at`` (ISO, UTC) and ``claims_run_text``, and whether free pickups
+    are on (``free_pickups``, from the league's log). The moment is the week's settle moment from the schedule rows (the league row's own due time
+    when the schedule cannot be read). Empty once the season is over."""
 
     if state.status not in ("in_season", "playoffs"):
         return {}
@@ -350,8 +353,11 @@ def claims_note(store: LeagueStore, league: Mapping[str, Any], state: GameState)
         due = parse_time(league["next_due_at"])
     if due is None:
         return {}
-    return {"claims_run_at": iso(due), "claims_run_text": f"Claims run on {real_clock.eastern_text(due)}, right after week {state.week} settles. "
-            "There are no free agent pickups before then."}
+    pickups = switch_on(state, "free_pickups")
+    after = ("Players nobody owns can be added until their own game kicks off. A player who was just dropped, or whose game has started, stays on waivers until the next run."
+             if pickups else "This league has no free pickups: players are added by claim only.")
+    return {"claims_run_at": iso(due), "claims_run_text": f"Claims run on {real_clock.eastern_text(due)}, right after week {state.week} settles. {after}",
+            "free_pickups": pickups}
 
 
 # ------------------------------------------------------------------ tick

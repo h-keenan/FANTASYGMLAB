@@ -39,7 +39,7 @@ from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
-from modules.sim.game_state import Emitter, GameState, auto_manage_on, managed_tids
+from modules.sim.game_state import Emitter, GameState, auto_manage_on, best_lineup_for, managed_tids
 from modules.sim import game_watch as watch
 from modules.sim.game_usage import group_factors
 from modules.sim.game_types import GameError, GameSnapshot, headshot_id, slot_positions
@@ -797,7 +797,7 @@ def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
     if shared:  # after waivers and trades, so a claimed player can start and a dropped starter never leaves a hole
         for tid in sorted(people):
-            if state.seats[tid]["manual_week"] == W:
+            if state.seats[tid]["manual_week"] == W or not best_lineup_for(state, tid):  # what a person set for the week wins; with "Best lineup" off the last lineup stays
                 fill_empty_slots(em, ev, tid, W)
             else:
                 em.emit(W, "engine", "lineup_set", team=tid, slots=ev.best_lineup(state.rosters[tid], W)[0], auto=True)
