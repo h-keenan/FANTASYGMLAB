@@ -474,7 +474,7 @@ class GameSettings:
             raise ValueError(f"user_slot must be between 1 and {teams}")
         auto = _flag(raw, "auto_lineup", False)
         watch = _flag(raw, "watch", False)
-        # Opt-in: only a new solo game asks for it (game_api), so ranked / Daily / friend leagues and every older save replay as they did.
+        # Opt-in: new solo games (game_api) and new ranked and friend leagues (their row) ask for it. Daily and every older save or league replay as they did.
         oneseason_v = ONESEASON_VERSION if mode != "dynasty" and raw.get("oneseason_v") == ONESEASON_VERSION else 0
         watch_waivers = raw.get("watch_waivers", DEFAULT_WATCH_WAIVERS)
         if watch_waivers not in WATCH_WAIVERS:
