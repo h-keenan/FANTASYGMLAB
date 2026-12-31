@@ -474,7 +474,8 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
         **friend_rules.switch_view(row, editable=editable),
         "locked": bool(view["started"]),
     }
-    out["rules"]["draft"] = draft_config.view(row, editable=editable)  # the draft card: the current choice in words (automatic when nothing was chosen)
+    if draft_config.is_live(row):  # only a lobby whose commissioner chose a live draft says so; every other answer is unchanged (a page reads a missing draft as automatic)
+        out["rules"]["draft"] = draft_config.view(row, editable=editable)
     if not row.get("started_at"):  # an opaque id per person, so a page can order people before the seats exist
         out["members"] = [{**m, "ref": ref} for m, ref in zip(out["members"], refs)]
     out["season_days"] = round(out["season_weeks"] * t["week_hours"] / 24)

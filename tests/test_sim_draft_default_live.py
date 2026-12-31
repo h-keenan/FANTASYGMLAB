@@ -68,7 +68,7 @@ def test_create_with_a_set_time_and_with_automatic_in_the_same_call():
     assert lobby_rules(env, out["lobby"]["code"])["draft"] == {"type": "live", "start_at": "2027-01-06T01:00:00Z", "seconds": 30}
     assert out["lobby"]["rules"]["draft"]["when"] == "set" and out["lobby"]["rules"]["draft"]["start_text"] == "Tuesday, Jan 5 at 8:00 PM ET"
     auto = create(env, draft={"type": "auto"})
-    assert auto["ok"] and "draft" not in lobby_rules(env, auto["lobby"]["code"]) and auto["lobby"]["rules"]["draft"]["type"] == "auto"
+    assert auto["ok"] and "draft" not in lobby_rules(env, auto["lobby"]["code"]) and "draft" not in auto["lobby"]["rules"]  # automatic is the default: nothing stored, nothing new in the answer
 
 
 def test_a_bad_draft_choice_refuses_the_whole_create_and_leaves_no_lobby():
@@ -83,8 +83,7 @@ def test_an_older_client_that_sends_no_draft_gets_the_automatic_draft_exactly_as
     env = make_app()
     code = code_of(env)
     assert "draft" not in lobby_rules(env, code)
-    card = view(env, code)["lobby"]["rules"]["draft"]
-    assert card["type"] == "auto" and card["text"] == draft_config.AUTO_TEXT and card["editable"] is True
+    assert "draft" not in view(env, code)["lobby"]["rules"]  # the answer is what it always was; a page reads a missing draft as automatic
     join(env, code)
     out = start(env, code)
     lid = out["lobby"]["league_id"]

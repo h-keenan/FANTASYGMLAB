@@ -189,9 +189,8 @@ describe("a lobby before the start: Invite friends", () => {
 
 describe("a lobby before the start", () => {
   it("shows the host the settings, who is in, the draft rule, Edit settings and Start as the main button", async () => {
-    // The server always sends the draft card's choice (the automatic one when nothing was chosen).
-    const auto = { type: "auto" as const, text: "Automatic draft", seconds: 90, start_at: null, start_text: null, when: null, when_text: null, editable: true };
-    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_AS_HOST, rules: { ...LOBBY_RULES, draft: auto } }));
+    // Nothing chosen: the server sends no draft rule at all (the answer is what it always was) and the card reads that as the automatic draft.
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_AS_HOST, rules: LOBBY_RULES }));
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByTestId("friend-settings-summary")).toHaveTextContent("12 teams, 48-hour weeks, PPR");
     expect(screen.getByText("Blitz Bros")).toBeInTheDocument();
