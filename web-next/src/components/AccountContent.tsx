@@ -430,7 +430,7 @@ function PlanRow({
         icon="card"
         iconColor={plan === "pro" ? "var(--color-premium)" : undefined}
         label="Plan"
-        value={plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : "Unavailable"}
+        value={plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : undefined}
         copy={plan === "unknown" ? "We could not confirm your plan. Nothing has changed." : undefined}
       >
         {plan === "pro" && manage.action === "store_settings" ? (
@@ -463,7 +463,7 @@ function PlanRow({
             Upgrade to Pro
           </ButtonLink>
         ) : onRetry ? (
-          <Button variant="secondary" size="sm" type="button" onClick={onRetry}>
+          <Button variant="secondary" size="sm" type="button" onClick={onRetry} className="whitespace-nowrap">
             Try again
           </Button>
         ) : null}
@@ -784,10 +784,6 @@ export function AccountContent({
       <SavedLeaguesSection />
 
       <ReferralCard referral={referral} error={referralError} onRetry={onRetryReferral} />
-      </>
-        }
-        side={
-      <>
       <SettingsGroup id="account-preferences-heading" title="Preferences">
         <RowList>
           {[
@@ -811,6 +807,10 @@ export function AccountContent({
         </SettingsGroup>
       ) : null}
 
+      </>
+        }
+        side={
+      <>
       <SettingsGroup id="account-privacy-heading" title="Privacy & data">
         <RowList>
           {[

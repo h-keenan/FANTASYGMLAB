@@ -126,11 +126,13 @@ export function LineupCheckView({ data, leagueId, leagueName }: { data: Commissi
         </p>
         <InfoMark label="what this can and can't tell you" lines={[LINEUP_CAVEAT, ...(data.limits ?? [])]} />
       </div>
-      <ExpandRowGroup accent={TONE_COLOR.warning} testId="lineup-teams">
-        {data.teams.map((t) => (
-          <TeamRow key={t.roster_id} team={t} leagueId={leagueId} leagueName={leagueName} />
-        ))}
-      </ExpandRowGroup>
+      {data.teams.length ? (
+        <ExpandRowGroup accent={TONE_COLOR.warning} testId="lineup-teams">
+          {data.teams.map((t) => (
+            <TeamRow key={t.roster_id} team={t} leagueId={leagueId} leagueName={leagueName} />
+          ))}
+        </ExpandRowGroup>
+      ) : null}
     </>
   );
 }
@@ -153,7 +155,7 @@ export function LineupCheck({ leagueId, leagueName, lens }: { leagueId: string; 
   if (state.error) return null;
   if (!state.data || state.data.is_premium === false) return null;
   return (
-    <section className="flex flex-col gap-3" aria-label="Lineup check" data-testid="lineup-check">
+    <section className="glass-surface flex flex-col gap-3 p-4" aria-label="Lineup check" data-testid="lineup-check">
       <SectionHeading>Lineup check</SectionHeading>
       <LineupCheckView data={state.data} leagueId={leagueId} leagueName={leagueName} />
     </section>
