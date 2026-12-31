@@ -57,14 +57,6 @@ export function ValuationLensProvider({ children }: { children: React.ReactNode 
   const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const epoch = useRef(0);
 
-  const redetectDefault = useCallback(
-    (leagueId: string) => {
-      attempted.current.delete(leagueId);
-      ensureDetectedDefault(leagueId);
-    },
-    [ensureDetectedDefault],
-  );
-
   const getLens = useCallback(
     (leagueId: string) => lenses[leagueId] ?? detectedDefaults[leagueId] ?? DEFAULT_LENS,
     [lenses, detectedDefaults],
@@ -144,6 +136,14 @@ export function ValuationLensProvider({ children }: { children: React.ReactNode 
   const setLens = useCallback((leagueId: string, lens: ValuationLens) => {
     setLenses((prev) => ({ ...prev, [leagueId]: lens }));
   }, []);
+
+  const redetectDefault = useCallback(
+    (leagueId: string) => {
+      attempted.current.delete(leagueId);
+      ensureDetectedDefault(leagueId);
+    },
+    [ensureDetectedDefault],
+  );
 
   const value = useMemo<ValuationLensContextValue>(() => ({ getLens, isLensReady, setLens, ensureDetectedDefault, redetectDefault }),
     [getLens, isLensReady, setLens, ensureDetectedDefault, redetectDefault],);
