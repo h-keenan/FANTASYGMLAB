@@ -499,7 +499,7 @@ function LobbyView({ id, data, cancelled, reload, onLeft }: { id: string; data: 
 }
 
 /** A seat an AI GM holds: a dashed circle in the crest's place (no team to draw). */
-function AiSeatMark() {
+export function AiSeatMark() {
   const { colors } = useThemeMode();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 28, height: 28, borderRadius: radii.pill, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' }}>

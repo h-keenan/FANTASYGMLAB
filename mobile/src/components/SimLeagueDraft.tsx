@@ -1,0 +1,605 @@
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import AppText from './AppText';
+import Button from './Button';
+import CompactModule from './CompactModule';
+import EmptyState from './EmptyState';
+import ErrorState from './ErrorState';
+import { LetterGrade } from './LetterGrade';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import SectionHeading from './SectionHeading';
+import SegmentedTabBar from './SegmentedTabBar';
+import { Sheet } from './Sheet';
+import { SimDraftBar } from './SimDraftBar';
+import { SimDraftBoard, SimDraftIconButton } from './SimDraftBoard';
+import { SimDraftGrid } from './SimDraftGrid';
+import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip } from './SimDraftOverview';
+import { SimDraftRecapView } from './SimGameDraft';
+import { SimPlayerChip, SimPlayerLine, SimToneBadge, createSimStyles } from './SimGameParts';
+import { LeagueScroll } from './SimLeagueChrome';
+import { useDraftRoom, useTicker } from './SimLeagueDraftHooks';
+import { SimLeagueDraftCommissioner, SimLeagueDraftTeams, SimLeagueScheduled } from './SimLeagueDraftParts';
+import { SimRosterStrip } from './SimRosterStrip';
+import { SkeletonCard } from './Skeleton';
+import Toggle from './Toggle';
+import { useNotice } from './NoticeToast';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { api } from '../lib/api';
+import { clockText } from '../lib/autoDraft';
+import { createQueueSaver, type QueueSaveStatus, type QueueSaver } from '../lib/draftQueueSaver';
+import { playerSurname } from '../lib/playerNameDisplay';
+import { simDraftBarModel, simDraftNeedPills, simDraftSummaryParts, simRecentPickCards } from '../lib/simDraft';
+import { SIM_QUEUE_FULL_TEXT, SIM_QUEUE_MAX, simPositionsFor, simQueueReducer, simRosterNeeds, simValueOverAdpLabel, simValueOverAdpTone, type SimGamePlayer } from '../lib/simGame';
+import { simGradeOf } from '../lib/simGrade';
+import { simErrorText } from '../lib/simErrorText';
+import {
+  DRAFT_AUTO_MISSED,
+  DRAFT_AUTO_NOTE,
+  DRAFT_GONE,
+  DRAFT_GO_TO_LEAGUE,
+  DRAFT_LOAD_ERROR,
+  DRAFT_ON_CLOCK,
+  DRAFT_PAUSED,
+  DRAFT_PAUSED_NOTE,
+  DRAFT_QUEUE_NOT_SAVED,
+  clockSecondsLeft,
+  commissionerRoute,
+  createPickGate,
+  draftReasonMessage,
+  isOnTheClock,
+  roomPlayer,
+  roomRecap,
+  roomToDraftState,
+  teamLabel,
+  teamTag,
+  type CommissionerKey,
+  type DraftRoom,
+  type RoomRowPlayer,
+} from '../lib/simLeagueDraft';
+import { FS, radii, spacing, type ThemeColors } from '../theme';
+
+/**
+ * The live draft room of a friend or real league. It is the SOLO draft's screens (grid, pinned bar, recent strip, board, queue, roster, recap)
+ * fed from the room by ONE adapter (lib/simLeagueDraft.ts roomToDraftState), plus what only a room with other people has: the server clock,
+ * who is here, AI GM and autopick labels, and the commissioner's controls. Web twin: web-next/src/components/SimLeagueDraft.tsx.
+ */
+type Panel = 'clock' | 'board' | 'queue' | 'team';
+
+export function SimLeagueDraft({ id, onOpenLeague }: { id: string; onOpenLeague: () => void }) {
+  const { room, offsetMs, status, feed } = useDraftRoom(id);
+  if (status.phase === 'gone') {
+    return (
+      <LeagueScroll>
+        <EmptyState icon="people-outline" title={DRAFT_GONE} subtitle="Your league plays without a draft room." actionLabel="Open your league" onPressAction={onOpenLeague} />
+      </LeagueScroll>
+    );
+  }
+  if (!room) {
+    if (status.phase === 'error') {
+      return (
+        <LeagueScroll>
+          <ErrorState title={DRAFT_LOAD_ERROR} message="Check your connection and try again." onRetry={() => feed.current?.refresh({ room: true })} />
+        </LeagueScroll>
+      );
+    }
+    return (
+      <LeagueScroll>
+        <SkeletonCard rows={2} />
+        <SkeletonCard rows={4} />
+      </LeagueScroll>
+    );
+  }
+  return (
+    <LeagueScroll>
+      <DraftRoomView id={id} room={room} offsetMs={offsetMs} behind={status.problem ? status.message : ''} onRefresh={(roomToo) => feed.current?.refresh({ room: roomToo })} onOpenLeague={onOpenLeague} />
+    </LeagueScroll>
+  );
+}
+
+function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: { id: string; room: DraftRoom; offsetMs: number; behind: string; onRefresh: (room?: boolean) => void; onOpenLeague: () => void }) {
+  const { colors } = useThemeMode();
+  const common = useMemo(() => createSimStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const notify = useNotice();
+  const now = useTicker(500, room.state !== 'complete');
+  const [panel, setPanel] = useState<Panel>('clock');
+  const [fullBoard, setFullBoard] = useState(false);
+  const [sheet, setSheet] = useState<RoomRowPlayer | null>(null);
+  const [queue, dispatchQueue] = useReducer(simQueueReducer, { ids: [] });
+  const [players, setPlayers] = useState<Record<string, RoomRowPlayer>>({});
+  const [queueStatus, setQueueStatus] = useState<QueueSaveStatus>('saved');
+  const [pickBusy, setPickBusy] = useState<string | null>(null);
+  const [unsent, setUnsent] = useState<{ player: RoomRowPlayer; message: string } | null>(null);
+  const [optimistic, setOptimistic] = useState<string | null>(null);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [command, setCommand] = useState<CommissionerKey | null>(null);
+  const saver = useRef<QueueSaver | null>(null);
+  const queueLoaded = useRef(false);
+
+  const you = room.you ?? null;
+  const slots = useMemo(() => room.draft.slots ?? [], [room.draft.slots]);
+  const teamCount = room.teams?.length ?? 0;
+  const secondsLeft = clockSecondsLeft(room.clock, room.state, offsetMs, now);
+  const onClock = isOnTheClock(room);
+  const draft = useMemo(() => roomToDraftState(room, queue.ids), [room, queue.ids]);
+  const taken = useMemo(() => new Set((room.picks ?? []).map((p) => p.player.id)), [room.picks]);
+
+  // Remember every player the room has shown (the queue, the board and the sheet draw from here).
+  useEffect(() => {
+    setPlayers((prev) => {
+      const next = { ...prev };
+      for (const p of room.my_queue ?? []) next[p.id] = roomPlayer(p);
+      for (const p of room.best?.items ?? []) next[p.id] = roomPlayer(p);
+      for (const p of room.picks ?? []) next[p.player.id] = roomPlayer(p.player);
+      return next;
+    });
+  }, [room.my_queue, room.best, room.picks]);
+
+  // The queue is saved one request at a time (lib/draftQueueSaver.ts); the server's copy only replaces the screen's when nothing is waiting to save.
+  useEffect(() => {
+    const created = createQueueSaver({
+      send: async (ids) => {
+        try {
+          return Boolean((await api.leagueDraftQueue(id, ids)).ok);
+        } catch {
+          return false;
+        }
+      },
+      onStatus: setQueueStatus,
+    });
+    saver.current = created;
+    return () => {
+      created.dispose();
+      if (saver.current === created) saver.current = null;
+    };
+  }, [id]);
+  const serverQueue = useMemo(() => (room.my_queue ?? []).map((p) => p.id), [room.my_queue]);
+  useEffect(() => {
+    if (queueLoaded.current && saver.current?.hasUnsaved()) return;
+    saver.current?.markSaved(serverQueue);
+    dispatchQueue({ type: 'set', ids: serverQueue });
+    queueLoaded.current = true;
+  }, [serverQueue]);
+  useEffect(() => {
+    if (queueLoaded.current) saver.current?.request(queue.ids);
+  }, [queue.ids]);
+  useEffect(() => {
+    if (taken.size) dispatchQueue({ type: 'prune', taken: [...taken] });
+  }, [taken]);
+
+  const gate = useMemo(() => createPickGate((pid, commandId) => api.leagueDraftPick(id, pid, commandId)), [id]);
+
+  const pick = useCallback(
+    async (player: RoomRowPlayer) => {
+      if (gate.pending()) return;
+      setPickBusy(player.id);
+      setOptimistic(player.id);
+      setUnsent(null);
+      const out = await gate.tap(player.id);
+      setPickBusy(null);
+      if (out.kind === 'ignored') return;
+      if (out.kind === 'picked') {
+        notify(`Drafted ${player.name}`, 'success');
+        setSheet(null);
+      } else {
+        setOptimistic(null);
+        if (out.kind === 'unsent' || out.kind === 'limited') setUnsent({ player, message: out.message });
+        else notify(out.message, 'error');
+      }
+      onRefresh(true);
+    },
+    [gate, onRefresh, notify],
+  );
+  // A pick that is on screen as drafted stops being "picking" once the room says so.
+  useEffect(() => {
+    if (optimistic && taken.has(optimistic)) setOptimistic(null);
+  }, [optimistic, taken]);
+
+  const setAuto = useCallback(
+    async (on: boolean) => {
+      if (autoBusy) return;
+      setAutoBusy(true);
+      try {
+        const out = await api.leagueDraftAuto(id, on);
+        if (!out.ok) notify(draftReasonMessage(out.reason, out.message), 'error');
+      } catch (error) {
+        notify(simErrorText(error, 'Could not change autopick. Try again.'), 'error');
+      } finally {
+        setAutoBusy(false);
+        onRefresh(true);
+      }
+    },
+    [autoBusy, id, onRefresh, notify],
+  );
+
+  const runCommand = useCallback(
+    async (key: CommissionerKey) => {
+      if (command) return;
+      setCommand(key);
+      try {
+        const { route, body } = commissionerRoute(key);
+        const out = await api.leagueDraftCommand(id, route, body);
+        if (!out.ok) notify(draftReasonMessage(out.reason, out.message), 'error');
+      } catch (error) {
+        notify(simErrorText(error, 'Could not do that. Try again.'), 'error');
+      } finally {
+        setCommand(null);
+        onRefresh(true);
+      }
+    },
+    [command, id, onRefresh, notify],
+  );
+
+  const toggleQueue = useCallback(
+    (player: RoomRowPlayer) => {
+      const inQueue = queue.ids.includes(player.id);
+      if (!inQueue && queue.ids.length >= SIM_QUEUE_MAX) {
+        notify(SIM_QUEUE_FULL_TEXT, 'info');
+        return;
+      }
+      setPlayers((prev) => ({ ...prev, [player.id]: player }));
+      dispatchQueue({ type: inQueue ? 'remove' : 'add', id: player.id });
+    },
+    [queue.ids, notify],
+  );
+
+  const need = simDraftNeedPills(draft.your_roster, slots);
+  const needs = simRosterNeeds(draft.your_roster, slots);
+  const queued = queue.ids.map((pid) => players[pid]).filter(Boolean);
+  const names = useMemo(() => Object.fromEntries((room.teams ?? []).map((t) => [t.team_id, t])), [room.teams]);
+  const holder = room.clock ? names[room.clock.team_id] : undefined;
+  const autoOn = Boolean(you?.auto);
+
+  const loadBest = useCallback(
+    async (query: string, signal: AbortSignal) => {
+      const q = new URLSearchParams(query);
+      const params = new URLSearchParams({ page: q.get('page') ?? '1', page_size: q.get('page_size') ?? '25' });
+      if (q.get('q')) params.set('q', q.get('q') as string);
+      if (q.get('pos')) params.set('pos', q.get('pos') as string);
+      const body = await api.getLeagueDraft(id, params.toString(), signal);
+      if (!body.ok || !body.best) throw new Error(body.message ?? DRAFT_LOAD_ERROR);
+      return { items: body.best.items.map(roomPlayer), total: body.best.total };
+    },
+    [id],
+  );
+  // The board re-reads when the number of picks changes, at most every few seconds, so a busy draft does not eat the read limit.
+  const boardKey = useThrottledKey(room.picks_made ?? 0, 6000);
+
+  if (room.state === 'complete') {
+    return (
+      <View style={common.stack}>
+        <SimDraftRecapView recap={roomRecap(room)} youTeamId={you?.team_id} onStart={onOpenLeague} startLabel={DRAFT_GO_TO_LEAGUE} heading="Your team is set." />
+        <SimDraftGrid draft={draft} teams={teamCount} onOpen={(p) => setSheet(p as RoomRowPlayer)} />
+        <LeaguePlayerSheet player={sheet} onClose={() => setSheet(null)} />
+      </View>
+    );
+  }
+
+  // The player the bar offers: the head of your queue, else the best player your team can take.
+  const suggestion: { player: RoomRowPlayer; kicker: string } | null = (() => {
+    const fromQueue = queued.find((p) => !taken.has(p.id));
+    if (fromQueue) return { player: fromQueue, kicker: 'Next in your queue' };
+    const best = (room.best?.items ?? []).find((p) => p.fits !== false) ?? room.best?.items?.[0];
+    return best ? { player: roomPlayer(best), kicker: 'Best available' } : null;
+  })();
+
+  const rowActions = (player: SimGamePlayer) => {
+    const row = player as RoomRowPlayer;
+    return onClock ? <SimDraftIconButton icon="checkmark" primary filled={queue.ids[0] === player.id} label={`Draft ${player.name}`} disabled={row.fits === false || Boolean(pickBusy)} onPress={() => pick(row)} /> : null;
+  };
+  const rowChips = (player: SimGamePlayer) => {
+    const row = player as RoomRowPlayer;
+    const inQueue = queue.ids.includes(player.id);
+    const full = !inQueue && queue.ids.length >= SIM_QUEUE_MAX;
+    return (
+      <View style={common.wrapRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: inQueue }}
+          accessibilityLabel={inQueue ? `Remove ${player.name} from queue` : full ? `Queue is full, ${SIM_QUEUE_MAX} players` : `Queue ${player.name}`}
+          hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+          onPress={() => toggleQueue(row)}
+          style={[styles.queueChip, inQueue && { backgroundColor: colors.accentMuted }]}
+        >
+          <AppText style={[styles.queueChipText, inQueue && { color: colors.accent }]}>{inQueue ? 'Queued' : full ? 'Queue full' : '+ Queue'}</AppText>
+        </Pressable>
+        {row.fits === false ? <AppText style={common.muted}>Does not fit your lineup right now</AppText> : null}
+      </View>
+    );
+  };
+
+  const board = (
+    <SimDraftBoard
+      gameId=""
+      load={loadBest}
+      hideIds={taken}
+      showSort={false}
+      positions={simPositionsFor(slots).map((pos) => ({ label: pos, value: pos }))}
+      draftedIds={optimistic ? [optimistic] : undefined}
+      onOpen={(p) => setSheet(p as RoomRowPlayer)}
+      actions={rowActions}
+      chipsExtra={rowChips}
+      refreshKey={boardKey}
+      onItems={(items) => setPlayers((prev) => ({ ...prev, ...Object.fromEntries(items.map((p) => [p.id, p as RoomRowPlayer])) }))}
+    />
+  );
+
+  const queuePanel = (
+    <View style={common.stack}>
+      <SectionHeading title="Queue" caption={`${DRAFT_AUTO_NOTE} ${queue.ids.length}/${SIM_QUEUE_MAX}`} />
+      {queued.length === 0 ? (
+        <EmptyState icon="list-outline" title="Nothing queued" subtitle="Tap Queue on any player to line up your picks." />
+      ) : (
+        queued.map((player, index) => (
+          <SimPlayerLine
+            key={player.id}
+            player={player}
+            onOpen={(p) => setSheet(p as RoomRowPlayer)}
+            trailing={onClock ? <SimDraftIconButton icon="checkmark-circle" primary filled={index === 0} label={`Draft ${player.name}`} disabled={Boolean(pickBusy)} onPress={() => pick(player)} /> : undefined}
+            expandedExtra={
+              <View style={common.wrapRow} testID="queue-controls">
+                <SimDraftIconButton icon="chevron-up" label={`Move ${player.name} up`} disabled={index === 0} onPress={() => dispatchQueue({ type: 'move', id: player.id, delta: -1 })} />
+                <SimDraftIconButton icon="chevron-down" label={`Move ${player.name} down`} disabled={index === queued.length - 1} onPress={() => dispatchQueue({ type: 'move', id: player.id, delta: 1 })} />
+                <SimDraftIconButton icon="close" label={`Remove ${player.name}`} onPress={() => dispatchQueue({ type: 'remove', id: player.id })} />
+              </View>
+            }
+          />
+        ))
+      )}
+    </View>
+  );
+
+  const recent = [...(draft.picks ?? [])].reverse().slice(0, 40);
+  const teamPanel = (
+    <View style={common.stack} testID="draft-team-panel">
+      <SectionHeading title="Your roster" caption={`Starters: ${slots.join(', ')}.`} />
+      {needs.length ? (
+        <View style={styles.needs}>
+          {needs.map((n) => (
+            <View key={n.pos} style={styles.need}>
+              <AppText style={common.bodyStrong}>{n.pos}</AppText>
+              <AppText style={[styles.needValue, { color: n.have >= n.starters ? colors.success : colors.warning }]}>
+                {n.have}/{n.starters}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {draft.your_roster.length === 0 ? (
+        <EmptyState icon="people-outline" title="No picks yet" subtitle="Your drafted players show up here." />
+      ) : (
+        draft.your_roster.map((player) => <SimPlayerLine key={player.id} player={player} onOpen={(p) => setSheet(p as RoomRowPlayer)} />)
+      )}
+      <SectionHeading title="Pick log" caption="Newest first. Steal and reach compare a pick to its ADP." />
+      {recent.length === 0 ? (
+        <EmptyState icon="time-outline" title="No picks yet" subtitle="Picks show up here as the draft moves." />
+      ) : (
+        recent.map((pk) => {
+          const owner = names[pk.team_id];
+          const tag = owner?.is_ai ? ' · AI GM' : pk.auto ? ' · Autopick' : '';
+          return (
+            <SimPlayerLine
+              key={pk.pick_no}
+              player={pk.player}
+              onOpen={(p) => setSheet(p as RoomRowPlayer)}
+              extra={<AppText style={common.muted}>#{pk.pick_no} · {teamLabel(owner)}{tag}</AppText>}
+              trailing={pk.value_over_adp != null && simValueOverAdpLabel(pk.value_over_adp) ? <SimToneBadge label={simValueOverAdpLabel(pk.value_over_adp)} tone={simValueOverAdpTone(pk.value_over_adp)} /> : null}
+            />
+          );
+        })
+      )}
+    </View>
+  );
+
+  const recentCards = simRecentPickCards(draft, 6);
+  const barPlayer = suggestion?.player ?? null;
+  const last = barPlayer ? playerSurname(barPlayer.name) : '';
+  const clockLine = (
+    <View style={common.tight} testID="draft-status">
+      {room.state === 'paused' ? (
+        <>
+          <AppText style={[common.bodyStrong, { color: colors.warning }]} accessibilityRole="alert">{DRAFT_PAUSED}</AppText>
+          <AppText style={common.small}>{DRAFT_PAUSED_NOTE}</AppText>
+        </>
+      ) : null}
+      <View style={common.rowBetween}>
+        {onClock ? (
+          <AppText style={[common.title, { color: colors.accent }]} testID="on-the-clock">{DRAFT_ON_CLOCK}</AppText>
+        ) : (
+          <AppText style={[common.bodyStrong, common.grow]} testID="who-is-up">
+            {holder ? `${teamLabel(holder)}${teamTag(holder) ? ` (${teamTag(holder)})` : ''} is picking` : 'Waiting for the next pick'}
+          </AppText>
+        )}
+        {secondsLeft !== null ? (
+          <AppText style={[common.title, styles.clock, { color: secondsLeft <= 10 && room.state === 'live' ? colors.warning : onClock ? colors.accent : colors.textPrimary }]} testID="pick-clock">
+            {clockText(secondsLeft)}
+          </AppText>
+        ) : null}
+      </View>
+      {room.clock?.time_added ? <AppText style={common.muted}>Time was added to this pick.</AppText> : null}
+    </View>
+  );
+  const header = (
+    <CompactModule
+      id="league.draft.clock"
+      title="Draft clock"
+      testID="draft-clock-module"
+      tone="accent"
+      persist={false}
+      parts={simDraftSummaryParts(draft, teamCount, need, { picking: Boolean(pickBusy) })}
+      preview={
+        <View style={common.stack} testID="draft-pinned">
+          {clockLine}
+          {barPlayer ? (
+            <SimDraftBar
+              model={simDraftBarModel(barPlayer, need)}
+              kicker={suggestion?.kicker}
+              onOpen={() => setSheet(barPlayer)}
+              grade={simGradeOf(barPlayer)}
+              action={onClock ? <Button size="sm" label={`Draft ${last}`} loading={pickBusy === barPlayer.id} disabled={Boolean(pickBusy)} onPress={() => pick(barPlayer)} /> : null}
+            />
+          ) : null}
+          {unsent ? (
+            <View style={common.tight} accessibilityRole="alert" testID="pick-unsent">
+              <AppText style={[common.small, { color: colors.warning }]}>{unsent.message}</AppText>
+              <Button size="sm" variant="secondary" label={`Try again: ${unsent.player.name}`} loading={pickBusy === unsent.player.id} onPress={() => pick(unsent.player)} />
+            </View>
+          ) : null}
+          <View style={styles.autoRow} testID="auto-draft-bar">
+            <AppText style={common.bodyStrong}>Autopick</AppText>
+            <View style={styles.autoRow}>
+              <AppText style={common.small}>{autoOn ? 'On' : 'Off'}</AppText>
+              <Toggle value={autoOn} disabled={autoBusy} onValueChange={(on) => void setAuto(on)} label="Autopick" />
+            </View>
+          </View>
+          {autoOn && (you?.missed_in_a_row ?? 0) >= 2 ? <AppText style={common.muted}>{DRAFT_AUTO_MISSED}</AppText> : null}
+          <SimRecentStrip
+            cards={recentCards}
+            onOpenPlayer={(card) => {
+              const found = players[card.player.id];
+              if (found) setSheet(found);
+            }}
+            onFullBoard={() => setFullBoard(true)}
+          />
+          <SimRosterStrip roster={draft.your_roster} slots={slots} rosterLimit={room.draft.roster_limit ?? slots.length} bench={room.draft.bench} onOpen={(p) => setSheet(p as RoomRowPlayer)} />
+        </View>
+      }
+    >
+      <AppText style={common.muted}>{autoOn ? 'Autopick is on. It takes your queue first, then the best player that fits.' : DRAFT_AUTO_NOTE}</AppText>
+    </CompactModule>
+  );
+
+  const failedStrip = queueStatus === 'failed' ? <RefreshFailedStrip testID="queue-not-saved" text={DRAFT_QUEUE_NOT_SAVED} onRetry={() => saver.current?.retry()} /> : null;
+  const behindStrip = behind ? <AppText style={common.small} accessibilityRole="alert" testID="draft-behind">{behind}</AppText> : null;
+  const commissioner = <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} />;
+
+  if (room.state === 'scheduled') {
+    return (
+      <View style={common.stack}>
+        {behindStrip}
+        <SimLeagueScheduled
+          room={room}
+          offsetMs={offsetMs}
+          now={now}
+          commissioner={commissioner}
+          teams={<SimLeagueDraftTeams room={room} defaultOpen />}
+          queue={
+            <View style={common.stack}>
+              {failedStrip}
+              {queuePanel}
+              <SectionHeading title="Players" caption="Tap Queue to line up your first picks." />
+              {board}
+            </View>
+          }
+        />
+        <LeaguePlayerSheet player={sheet} onClose={() => setSheet(null)} queued={sheet ? queue.ids.includes(sheet.id) : false} onToggleQueue={toggleQueue} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={common.stack}>
+      {behindStrip}
+      {failedStrip}
+      {panel === 'clock' ? header : null}
+      {panel === 'clock' ? commissioner : null}
+      {panel === 'clock' ? <SimLeagueDraftTeams room={room} /> : null}
+      {panel === 'clock' ? <SimDraftOverview draft={draft} teams={teamCount} onFullBoard={() => setFullBoard(true)} /> : null}
+      <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={teamCount} onOpen={(p) => setSheet(p as RoomRowPlayer)} />
+      <SegmentedTabBar<Panel>
+        options={[
+          { key: 'clock', label: 'Clock', glyph: 'history' },
+          { key: 'board', label: 'Best', glyph: 'players' },
+          { key: 'queue', label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ''}`, glyph: 'queue' },
+          { key: 'team', label: 'Team', glyph: 'recaps' },
+        ]}
+        active={panel}
+        onChange={setPanel}
+      />
+      {panel === 'board' ? board : panel === 'queue' ? queuePanel : panel === 'team' ? teamPanel : null}
+      <LeaguePlayerSheet player={sheet} onClose={() => setSheet(null)} onClock={onClock} busy={Boolean(pickBusy)} onDraft={(p) => void pick(p)} queued={sheet ? queue.ids.includes(sheet.id) : false} onToggleQueue={toggleQueue} />
+    </View>
+  );
+}
+
+/** A number that follows `value`, but changes at most once in `ms`: the board's own reads are paced by it. */
+function useThrottledKey(value: number, ms: number): number {
+  const [key, setKey] = useState(0);
+  const last = useRef(0);
+  const seen = useRef(value);
+  useEffect(() => {
+    if (value === seen.current) return undefined;
+    seen.current = value;
+    const wait = Math.max(0, last.current + ms - Date.now());
+    const timer = setTimeout(() => {
+      last.current = Date.now();
+      setKey((k) => k + 1);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return key;
+}
+
+/** Tap a player anywhere in the draft: who he is, what he is worth to your team, and Draft or Queue. */
+function LeaguePlayerSheet({
+  player,
+  onClose,
+  onClock = false,
+  busy = false,
+  onDraft,
+  queued = false,
+  onToggleQueue,
+}: {
+  player: RoomRowPlayer | null;
+  onClose: () => void;
+  onClock?: boolean;
+  busy?: boolean;
+  onDraft?: (player: RoomRowPlayer) => void;
+  queued?: boolean;
+  onToggleQueue?: (player: RoomRowPlayer) => void;
+}) {
+  const { colors } = useThemeMode();
+  const common = useMemo(() => createSimStyles(colors), [colors]);
+  const grade = player ? simGradeOf(player) : null;
+  const facts: [string, string][] = player
+    ? [
+        ['Team', player.team ?? 'Free agent'],
+        ['Age', player.age != null ? String(Math.floor(player.age)) : 'Not listed'],
+        ['Bye week', player.bye_week != null ? `Week ${player.bye_week}` : 'Not listed'],
+        ['Projection', player.projection ? `${player.projection.toFixed(1)} a game` : 'Not listed'],
+        ['Status', player.status === 'out' ? (player.out_weeks > 0 ? `Out ${player.out_weeks} weeks` : 'Out') : 'Healthy'],
+      ]
+    : [];
+  return (
+    <Sheet open={Boolean(player)} onClose={onClose} title={player?.name ?? 'Player'} size="sm">
+      {player ? (
+        <View style={common.stack} testID="league-draft-player">
+          <SimPlayerChip player={player} size={48} nonInteractive="This is the player's own sheet" extra={grade?.grade ? <LetterGrade grade={grade} size="md" /> : undefined} />
+          {facts.map(([label, value]) => (
+            <View key={label} style={common.rowBetween}>
+              <AppText style={common.muted}>{label}</AppText>
+              <AppText style={common.bodyStrong}>{value}</AppText>
+            </View>
+          ))}
+          {player.fits === false ? <AppText style={common.small}>Your team cannot take him right now. It still has to be able to fill its starting lineup.</AppText> : null}
+          {onClock && onDraft ? <Button label={`Draft ${player.name}`} loading={busy} disabled={player.fits === false} onPress={() => onDraft(player)} /> : null}
+          {onToggleQueue ? <Button variant="secondary" label={queued ? 'Remove from queue' : 'Add to queue'} onPress={() => onToggleQueue(player)} /> : null}
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    autoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    clock: { fontVariant: ['tabular-nums'] },
+    queueChip: { minHeight: 24, paddingHorizontal: spacing.sm, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: colors.glassInput },
+    queueChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
+    needs: { flexDirection: 'row', gap: spacing.sm },
+    need: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
+    needValue: { fontSize: FS.bodyLg, fontWeight: '800' },
+  });
+}
+
