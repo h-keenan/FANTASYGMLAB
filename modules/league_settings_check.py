@@ -56,7 +56,7 @@ _LABELS = {
     KEY_LEAGUE_TYPE: "League type",
     KEY_POINTS_PER_CATCH: "Points per catch",
     KEY_TE_BONUS: "Tight end bonus",
-    KEY_TWO_QBS: "Quarterbacks",
+    KEY_TWO_QBS: "Quarterbacks you start",
 }
 _OPTIONS = {
     KEY_LEAGUE_TYPE: [
@@ -464,7 +464,7 @@ def build_check(
         KEY_LEAGUE_TYPE: (type_value, {"redraft": "One season", "keeper": "Keeper", "dynasty": "Dynasty"}[type_value]),
         KEY_POINTS_PER_CATCH: (_plain_number(rec), _step_label(rec, "0")),
         KEY_TE_BONUS: (_plain_number(te_size), _step_label(te_size, "None")),
-        KEY_TWO_QBS: (two_qbs, "Yes" if two_qbs else "No"),
+        KEY_TWO_QBS: (two_qbs, "Up to 2" if two_qbs else "1"),
     }
     rows: list[dict[str, Any]] = []
     for key in ANSWER_KEYS:

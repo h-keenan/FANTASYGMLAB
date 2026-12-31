@@ -105,6 +105,7 @@ export const IDENTICAL = [
   "fantasyTerms.ts",
   "beginnerAnalytics.ts",
   "simAnalyticsCore.ts",
+  "leagueSettingsCheck.ts",
   "simArcView.ts",
   "compactModule.ts",
   "playoffSosView.ts",

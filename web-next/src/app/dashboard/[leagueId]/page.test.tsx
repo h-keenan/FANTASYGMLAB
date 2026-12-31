@@ -11,9 +11,10 @@ import { deferred, mockLeagueType, renderWithLens, signedIn } from "@/lib/pageFe
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
 
 const router = { replace: vi.fn(), push: vi.fn() };
+const params = { leagueId: "league-1" };
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
-  useParams: () => ({ leagueId: "league-1" }),
+  useParams: () => params,
   useSearchParams: () => new URLSearchParams("name=My League"),
 }));
 
@@ -21,7 +22,7 @@ vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return {
     ...actual,
-    api: { ...actual.api, getDashboard: vi.fn(), getTeamRankings: vi.fn(), getLeague: vi.fn() },
+    api: { ...actual.api, getDashboard: vi.fn(), getTeamRankings: vi.fn(), getLeague: vi.fn(), getLeagueSettingsCheck: vi.fn() },
   };
 });
 
@@ -43,9 +44,38 @@ const rankings = { ok: true, teams: [] } as unknown as LeagueTeamRankingsRespons
 
 beforeEach(() => {
   vi.clearAllMocks();
+  params.leagueId = "league-1";
+  vi.mocked(api.getLeagueSettingsCheck).mockResolvedValue(null);
   window.localStorage.clear();
   resetTodaySnapshotPending();
   vi.mocked(useAuth).mockReturnValue(signedIn);
+});
+
+describe("DashboardPage league settings check", () => {
+  beforeEach(() => {
+    mockLeagueType(2);
+    vi.mocked(api.getDashboard).mockResolvedValue(dashboard);
+    vi.mocked(api.getTeamRankings).mockResolvedValue(rankings);
+  });
+
+  it("never asks or waits for a Sleeper league", async () => {
+    vi.mocked(api.getLeagueSettingsCheck).mockReturnValue(deferred<never>().promise);
+    renderWithLens(<DashboardPage />);
+    await screen.findByTestId("dashboard-content");
+    expect(api.getLeagueSettingsCheck).not.toHaveBeenCalled();
+  });
+
+  it("holds an imported league's first paint until the check has landed", async () => {
+    params.leagueId = "mfl:10015:2026";
+    const check = deferred<null>();
+    vi.mocked(api.getLeagueSettingsCheck).mockReturnValue(check.promise);
+    renderWithLens(<DashboardPage />);
+    await waitFor(() => expect(api.getLeagueSettingsCheck).toHaveBeenCalledWith("mfl:10015:2026"));
+    await waitFor(() => expect(api.getDashboard).toHaveBeenCalled());
+    expect(screen.queryByTestId("dashboard-content")).toBeNull();
+    await act(async () => check.resolve(null));
+    expect(await screen.findByTestId("dashboard-content")).toBeInTheDocument();
+  });
 });
 
 describe("DashboardPage fetch order", () => {

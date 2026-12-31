@@ -8,6 +8,7 @@ import type { DraftSignalRow } from './draftSignals';
 import type { PlayoffBracket } from './playoffBracket';
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from './apiDefaults';
 import type { SimNotificationsResponse } from './simNotifications';
+import { usableCheck, type SettingsCheck, type SettingValue } from './leagueSettingsCheck';
 import { AppState } from 'react-native';
 import type { VerdictAssumptions, VerdictFeedbackReason } from './verdictTrust';
 import type { reportBody } from './reportProblem';
@@ -394,6 +395,8 @@ export interface EspnLeaguePreviewResponse {
     unmapped_players?: Array<{ name: string; position: string; team: string; fantasy_team: string; reason: string }>;
   };
   features?: Array<{ feature: string; status: 'available' | 'not_available'; note: string }>;
+  /** Questions the platform could not answer (lib/leagueSettingsCheck.ts). Absent on an older server. */
+  settings_check?: SettingsCheck;
 }
 
 export interface SaveLeagueResponse {
@@ -5505,6 +5508,8 @@ export const api = {
     makeDefault?: boolean;
     /** ESPN leagues only: the team the user picked as theirs. */
     rosterId?: string;
+    /** Imported leagues: the answers to the import step's settings questions (lib/leagueSettingsCheck.ts). */
+    settingsAnswers?: Record<string, SettingValue>;
   }) =>
     authorizedPost<SaveLeagueResponse>('/v1/leagues/save', {
       league_id: input.leagueId,
@@ -5512,7 +5517,28 @@ export const api = {
       league_name: input.leagueName ?? '',
       make_default: input.makeDefault ?? false,
       roster_id: input.rosterId ?? '',
+      ...(input.settingsAnswers ? { settings_answers: input.settingsAnswers } : {}),
     }),
+  /** The league settings check. A 404 or a body without rows (an older server) answers null: show nothing. Other failures throw. */
+  getLeagueSettingsCheck: async (leagueId: string): Promise<SettingsCheck | null> => {
+    try {
+      return usableCheck(await authorizedFetch<unknown>(`/v1/leagues/${encodeURIComponent(leagueId)}/settings-check`));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+  /** Saves answers (a null clears one) or "not now" (`later`), and answers the fresh check. */
+  saveLeagueSettingsCheck: async (
+    leagueId: string,
+    input: { answers: Record<string, SettingValue | null>; later?: boolean },
+  ): Promise<SettingsCheck | null> =>
+    usableCheck(
+      await authorizedPost<unknown>(`/v1/leagues/${encodeURIComponent(leagueId)}/settings-check`, {
+        answers: input.answers,
+        later: input.later === true,
+      }),
+    ),
   getLeagueWarmupStatus: (leagueId: string) =>
     authorizedFetch<import('./leagueWarmup').WarmupStatus>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/warmup-status`,

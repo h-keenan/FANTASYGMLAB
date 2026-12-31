@@ -41,6 +41,7 @@ import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
 import { SAMPLE_NOTIFICATION_FAILED, SAMPLE_NOTIFICATION_LABEL, SAMPLE_NOTIFICATION_SENT } from '../lib/sampleNotificationCopy';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
+import LeagueSettingsList, { settingsCheckAbsent, useLeagueSettingsCheck } from '../components/LeagueSettingsList';
 import { planOf } from '../lib/plan';
 import { THEME_OPTIONS } from '../lib/themeCopy';
 import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
@@ -159,12 +160,16 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
       cancelled = true;
     };
   }, [leagueId, lens, lensReady, nonce]);
-  if (!data?.ok || data.league_type_override === undefined) return null;
+  const showGuillotine = Boolean(data?.ok && data.league_type_override !== undefined);
+  const read = useLeagueSettingsCheck(leagueId);
+  // An older server has no settings check: the place appears only when the league-type override is there, as before.
+  if (settingsCheckAbsent(read) && !showGuillotine) return null;
   return (
     <View style={{ gap: 8, marginBottom: spacing.lg }} testID="league-settings">
       <SectionHeading title={leagueName ? `League settings \u00b7 ${leagueName}` : 'League settings'} topGap={16} />
-      <Surface>
-        <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} />
+      <Surface style={{ gap: spacing.md }}>
+        <LeagueSettingsList leagueId={leagueId} read={read} />
+        {showGuillotine ? <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} /> : null}
       </Surface>
     </View>
   );

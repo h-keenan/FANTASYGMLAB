@@ -8,19 +8,24 @@ import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { useAuth } from "@/context/AuthContext";
 import { api, ApiError, type PushCategory } from "@/lib/api";
 import { AccountContent } from "@/components/AccountContent";
+import { LeagueSettingsList, settingsCheckAbsent, useLeagueSettingsCheck } from "@/components/LeagueSettingsList";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRouter } from "@/lib/useAppRouter";
 
-/** League settings (moved here from My Team): the league-type override for the league My Team linked from. */
+/** League settings for the league My Team linked from: what we read or guessed (changeable), then the league-type override beside it. */
 function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; leagueName: string | null }) {
   const guillotine = useGuillotineState(leagueId);
-  if (!guillotine.data?.ok || guillotine.data.league_type_override === undefined) return null;
+  const showGuillotine = Boolean(guillotine.data?.ok && guillotine.data.league_type_override !== undefined);
+  const read = useLeagueSettingsCheck(leagueId);
+  // An older server has no settings check: the place appears only when the league-type override is there, as before.
+  if (settingsCheckAbsent(read) && !showGuillotine) return null;
   return (
     <section id="league-settings" className="glass-surface flex flex-col gap-2 p-4" aria-label="League settings" data-testid="league-settings">
       <h2 className="text-sm font-bold">League settings{leagueName ? ` · ${leagueName}` : ""}</h2>
-      <LeagueTypeControl leagueId={leagueId} data={guillotine.data} onChanged={guillotine.reload} />
+      <LeagueSettingsList leagueId={leagueId} read={read} />
+      {showGuillotine ? <LeagueTypeControl leagueId={leagueId} data={guillotine.data} onChanged={guillotine.reload} /> : null}
     </section>
   );
 }

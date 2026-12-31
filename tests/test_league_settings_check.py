@@ -458,7 +458,7 @@ def test_the_exact_check_for_an_mfl_league():
     assert body["ok"] is True and body["league_id"] == MFL_KEY and body["platform_label"] == "MFL"
     assert body["ask"] is True and body["needs"] == ["league_type", "points_per_catch", "te_bonus"]
     assert [r["label"] for r in body["rows"]] == [
-        "League type", "Points per catch", "Tight end bonus", "Quarterbacks", "Teams", "Starters",
+        "League type", "Points per catch", "Tight end bonus", "Quarterbacks you start", "Teams", "Starters",
     ]
     by_key = {r["key"]: r for r in body["rows"]}
     assert by_key["league_type"]["options"] == [
