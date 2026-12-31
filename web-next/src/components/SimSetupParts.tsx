@@ -133,14 +133,36 @@ export function SetupToggleGroup({ children }: { children: ReactNode }) {
   );
 }
 
-export function SetupToggleRow({ label, note, checked, onChange, first = false }: { label: string; note: string; checked: boolean; onChange: (next: boolean) => void; first?: boolean }) {
+export function SetupToggleRow({
+  label,
+  note,
+  checked,
+  onChange,
+  first = false,
+  glyph,
+  disabled = false,
+  reason,
+}: {
+  label: string;
+  note: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  first?: boolean;
+  /** A small glyph chip before the label. */
+  glyph?: SimGlyphName;
+  disabled?: boolean;
+  /** Why the switch is disabled, in a few words, under the note. */
+  reason?: string;
+}) {
   return (
     <div className="flex items-center justify-between gap-3 py-2" style={first ? undefined : { borderTop: "1px solid var(--glass-input-border)" }}>
-      <div className="flex flex-col min-w-0">
+      {glyph ? <GlyphChip glyph={glyph} size={32} /> : null}
+      <div className="flex flex-col min-w-0 flex-1">
         <span className="text-sm font-bold">{label}</span>
         <SimMoreNote>{note}</SimMoreNote>
+        {disabled && reason ? <p className="text-label leading-snug" style={HELP_STYLE}>{reason}</p> : null}
       </div>
-      <Toggle checked={checked} onChange={onChange} label={label} />
+      <Toggle checked={checked} onChange={onChange} label={label} disabled={disabled} />
     </div>
   );
 }

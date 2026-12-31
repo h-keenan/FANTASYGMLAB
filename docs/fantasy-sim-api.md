@@ -2238,3 +2238,17 @@ In the room, until the first pick, the commissioner has: `POST /v1/sim/leagues/{
 `draft_order`), `POST .../draft/start` (`{"anyway": true}` starts without the people who are not in the room: their seats go on autopick; without it the
 call refuses with `not_everyone_here` and `waiting_for`) and `POST .../draft/auto-all` (every seat on autopick, the draft starts now). All three answer
 `already_started` once the draft has begun.
+
+## My team settings (friend leagues, simulated and real NFL)
+
+A person's own three choices for their seat. `POST /v1/sim/leagues/{id}/commands` `{kind: "my_settings", command_id, expected_week, ai_cover?, ai_trades?, best_lineup?}` (booleans; only the keys sent change; at least one). Meaning, all on by default:
+
+- `ai_cover` "AI runs my team when I'm away": off = when the person misses weeks the seat goes to autopilot as usual but no AI GM moves it (the league's existing "untouched" behaviour, for this seat only).
+- `ai_trades` "AI can trade my players while I'm away": off = while an AI GM covers the seat it still sets the lineup and makes claims and drops, but no weekly AI trade involves the seat (neither side).
+- `best_lineup` "Fix my lineup before games": off = the person's last lineup stays when they set none.
+
+The league-wide Commissioner switches win: `ai_takeover` off turns `ai_cover` off, `best_lineup` off turns `best_lineup` off, for everyone; those two answer `ok: false, reason: "commissioner_off"` (plain message). A change counts from the next game that runs and, like every command, counts as being here (the seat comes back from autopilot). Idempotent by `command_id`. `season_over` (message "The season is over, so these settings can no longer change.") when the league is finished; `not_available` outside friend leagues (Ranked, Gauntlet, solo); the usual `week_locked` in the five minutes before a game. Answer `{ok, changed: [keys], settings}`.
+
+Read: `GET /leagues/{id}/game` `capabilities.my_settings` (friend leagues only, the viewer's own seat only): `{ai_cover: {on, by_commissioner}, ai_trades: {...}, best_lineup: {...}, ai_running}`; `ai_running` is true while an AI GM runs the seat now. Other people never see these values.
+
+Storage: a `seat_prefs` event (`{tid, set: {key: false|true}}` or `{tid, clear: true}`) folded into the seat as `prefs`, present only while a choice is off, so a league nobody changed has the same log, digest and answers as before. The choices belong to the person: they are cleared in the same write when the person leaves, is removed, the seat is handed to an AI GM, a new manager takes the seat, or the account is deleted (at the next game).

@@ -1,0 +1,89 @@
+// "My team settings" in a friends league: the person's own three choices for their seat (the server keeps them in the league log, only while one is off).
+// Pure and byte-identical web/mobile (scripts/check_lib_twins.mjs). The screens draw `mySettingsRows` and nothing else.
+import type { SimGlyphName } from "./simGame";
+
+export type SimMyChoice = "ai_cover" | "ai_trades" | "best_lineup";
+
+export interface SimMyChoiceState {
+  on: boolean;
+  /** The Commissioner turned this off for the whole league: it is off here too and cannot be changed. */
+  by_commissioner: boolean;
+}
+
+/** What the league's own-seat read says (capabilities.my_settings). `ai_running`: an AI GM is running this seat right now. */
+export interface SimMySettings {
+  ai_cover: SimMyChoiceState;
+  ai_trades: SimMyChoiceState;
+  best_lineup: SimMyChoiceState;
+  ai_running: boolean;
+}
+
+export const MY_SETTINGS_TITLE = "My team settings";
+export const MY_SETTINGS_LINK = "Change what the AI does for you";
+export const MY_SETTINGS_FAILED = "Could not save that. Try again.";
+export const MY_SETTINGS_CLOSED = "Moves are closed until game time passes. Change these after the game.";
+export const MY_SETTINGS_WHEN = "A change counts from the next game that runs.";
+export const MY_SETTINGS_AWAY_NO_AI = "You were away. Your team stays as you left it, because the AI does not run it while you are away. Take back control to make moves.";
+
+const COPY: { key: SimMyChoice; glyph: SimGlyphName; label: string; note: string }[] = [
+  {
+    key: "ai_cover",
+    glyph: "robot",
+    label: "AI runs my team when I'm away",
+    note: "If you miss weeks, an AI GM sets your lineup and makes pickups. Off: your team stays as you left it.",
+  },
+  {
+    key: "ai_trades",
+    glyph: "shuffle",
+    label: "AI can trade my players while I'm away",
+    note: "Off: the AI still sets your lineup and makes pickups, but never makes or accepts a trade for you.",
+  },
+  {
+    key: "best_lineup",
+    glyph: "bench",
+    label: "Fix my lineup before games",
+    note: "If you set no lineup for a week, the best healthy players start. Off: your last lineup stays.",
+  },
+];
+
+export interface SimMyRow {
+  key: SimMyChoice;
+  glyph: SimGlyphName;
+  label: string;
+  note: string;
+  checked: boolean;
+  disabled: boolean;
+  /** Why the switch cannot be changed, in a few words; empty when it can. */
+  reason: string;
+}
+
+const BY_COMMISSIONER = "The Commissioner turned this off for the whole league.";
+const NEEDS_COVER = "Needs AI runs my team when I'm away.";
+
+/** The three rows as drawn. `pending` holds a choice the person just flipped and the server has not confirmed (shown at once, rolled back on a failure). */
+export function mySettingsRows(settings: SimMySettings, pending: Partial<Record<SimMyChoice, boolean>> = {}, closed = false): SimMyRow[] {
+  const cover = pending.ai_cover ?? settings.ai_cover.on;
+  return COPY.map((c) => {
+    const state = settings[c.key];
+    const checked = pending[c.key] ?? state.on;
+    let reason = "";
+    if (state.by_commissioner) reason = BY_COMMISSIONER;
+    else if (c.key === "ai_trades" && !cover) reason = NEEDS_COVER;
+    else if (closed) reason = "Closed until game time passes.";
+    return { ...c, checked, disabled: reason !== "", reason };
+  });
+}
+
+/** One live line under the title: what the AI does for you now, e.g. "AI covers for you, no trades". */
+export function mySettingsSummary(settings: SimMySettings, pending: Partial<Record<SimMyChoice, boolean>> = {}): string {
+  const cover = pending.ai_cover ?? settings.ai_cover.on;
+  const trades = pending.ai_trades ?? settings.ai_trades.on;
+  const lineup = pending.best_lineup ?? settings.best_lineup.on;
+  const head = !cover ? "Nobody runs your team while you are away" : trades ? "AI covers for you and can trade" : "AI covers for you, no trades";
+  return lineup ? head : `${head}, last lineup stays`;
+}
+
+/** Is the card worth showing: only when the league sent the own-seat settings. */
+export function hasMySettings(raw: SimMySettings | null | undefined): raw is SimMySettings {
+  return Boolean(raw && raw.ai_cover && raw.ai_trades && raw.best_lineup);
+}

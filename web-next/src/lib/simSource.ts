@@ -6,6 +6,7 @@
 // server sends (`capabilities`), never a branch on the kind in a screen.
 import type { SimBlockResponse, SimGameEnvelope, SimInboxResponse, SimLineupResponse, SimMakeRoomTo, SimPos, SimQueuedOffer, SimTradeResponse, SimWaiverClaim, SimWaiverResponse, SimCutResponse, SimGamePlayer } from "./simGame";
 import { commandBody, leagueReasonMessage, newCommandId } from "./simLeagues";
+import type { SimMySettings } from "./simMySettings";
 import { tradeReasonMessage, type TradeResponse } from "./simFriendTrades";
 
 export const SIM_LEAGUE_ID_PREFIX = "league:";
@@ -55,6 +56,8 @@ export interface SimCaps {
   paused?: boolean;
   budget_total?: number;
   budget_left?: number;
+  /** A friends league only: this person's own choices for their seat ("My team settings"). Absent in a solo game. */
+  my_settings?: SimMySettings;
 }
 
 export const SOLO_CAPS: SimCaps = {

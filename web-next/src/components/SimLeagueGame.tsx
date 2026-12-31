@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ErrorState } from "@/components/ErrorState";
 import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/components/SimGameParts";
 import { SimHomeTab } from "@/components/SimGameHome";
+import { SimMyTeamSettings } from "@/components/SimMyTeamSettings";
 import { SimBlockToggle, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -31,6 +32,7 @@ import {
 import type { SimTab } from "@/lib/simGameFlow";
 import { tradeLinkFrom, tradesPathWith } from "@/lib/simFriendTrades";
 import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from "@/lib/simLeagues";
+import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings } from "@/lib/simMySettings";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from "@/lib/simSource";
 import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
@@ -64,15 +66,17 @@ export function SimLeagueClock({ caps }: { caps: SimCaps }) {
   );
 }
 
-/** While an AI GM plays this seat: say so, and give the seat back with one tap (any move does the same). */
+/** While an AI GM plays this seat (or nobody does, because this person turned the AI off): say so, and give the seat back with one tap (any move does the same). */
 function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: number; caps: SimCaps; onBack: () => void }) {
   const cmd = useLeagueCommand(id);
   if (caps.seat_mode !== "autopilot") return null;
+  const mine = hasMySettings(caps.my_settings) ? caps.my_settings : null;
   return (
     <Surface variant="primary">
       <div className="flex flex-col gap-2" data-testid="ai-seat">
-        <p className="text-sm" role="status">{LEAGUE_AI_RUNNING}</p>
+        <p className="text-sm" role="status">{mine && !mine.ai_running ? MY_SETTINGS_AWAY_NO_AI : LEAGUE_AI_RUNNING}</p>
         <Button fullWidth loading={cmd.busy} disabled={caps.closed} disabledReason={caps.closed ? "Moves are closed until game time passes." : undefined} onClick={async () => { const out = await cmd.run({ kind: "check_in" }, week); if (out && out.kind !== "retry") onBack(); }}>{LEAGUE_TAKE_BACK}</Button>
+        {mine ? <ButtonLink href={`${leagueTabPath(id, "team")}#my-team-settings`} variant="ghost" size="sm" data-testid="ai-seat-settings">{MY_SETTINGS_LINK}</ButtonLink> : null}
       </div>
     </Surface>
   );
@@ -180,6 +184,9 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
           {screen === "home" ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
           {screen === "league" ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === "team" ? <SimTeamTab ctx={ctx} onTrade={() => onTab("trades")} /> : null}
+          {screen === "team" && hasMySettings(caps.my_settings) ? (
+            <SimMyTeamSettings id={id} week={game.week} settings={caps.my_settings} closed={caps.closed} onChanged={fetchGame} onFail={(message) => notify(message, "warning")} />
+          ) : null}
           {screen === "players" ? (
             <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTradeWith({ partner: player.owner?.team_id ?? undefined, get: player.id })} />
           ) : null}

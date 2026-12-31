@@ -9,6 +9,7 @@ import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { SimHomeTab } from './SimGameHome';
+import { SimMyTeamSettings } from './SimMyTeamSettings';
 import { SimNotice, SimOpenersProvider, SimRowAccordion, createSimStyles, type SimCtx } from './SimGameParts';
 import type { PickTapRef } from './PlayerOpenContext';
 import { SimPlayerSheet } from './SimGamePlayers';
@@ -39,6 +40,7 @@ import {
 import type { SimTab } from '../lib/simGameFlow';
 import type { TradeLink } from '../lib/simFriendTrades';
 import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from '../lib/simLeagues';
+import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings } from '../lib/simMySettings';
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from '../lib/simSource';
 import { useSimGameRequest } from '../lib/useSimGameRequest';
@@ -72,15 +74,16 @@ function useSimStyles() {
   return useMemo(() => createSimStyles(colors), [colors]);
 }
 
-/** While an AI GM plays this seat: say so, and give the seat back with one tap (any move does the same). */
-function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: number; caps: SimCaps; onBack: () => void }) {
+/** While an AI GM plays this seat (or nobody does, because this person turned the AI off): say so, and give the seat back with one tap (any move does the same). */
+function SimLeagueSeatNote({ id, week, caps, onBack, onSettings }: { id: string; week: number; caps: SimCaps; onBack: () => void; onSettings: () => void }) {
   const cmd = useLeagueCommand(id);
   const common = useSimStyles();
   if (caps.seat_mode !== 'autopilot') return null;
+  const mine = hasMySettings(caps.my_settings) ? caps.my_settings : null;
   return (
     <Surface primary>
       <View style={common.stack} testID="ai-seat">
-        <AppText style={common.muted} accessibilityLiveRegion="polite">{LEAGUE_AI_RUNNING}</AppText>
+        <AppText style={common.muted} accessibilityLiveRegion="polite">{mine && !mine.ai_running ? MY_SETTINGS_AWAY_NO_AI : LEAGUE_AI_RUNNING}</AppText>
         <Button
           label={LEAGUE_TAKE_BACK}
           loading={cmd.busy}
@@ -91,6 +94,7 @@ function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: numbe
             if (out && out.kind !== 'retry') onBack();
           }}
         />
+        {mine ? <Button label={MY_SETTINGS_LINK} variant="ghost" size="sm" onPress={onSettings} testID="ai-seat-settings" /> : null}
       </View>
     </Surface>
   );
@@ -208,12 +212,15 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
       <SimOpenersProvider ctx={ctx}>
         <View style={{ gap: 12 }} testID="league-game">
           <SimLeagueClock caps={caps} />
-          <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />
+          <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} onSettings={() => onTab('team')} />
           <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
           {screen === 'home' ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
           {screen === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
+          {screen === 'team' && hasMySettings(caps.my_settings) ? (
+            <SimMyTeamSettings id={id} week={game.week} settings={caps.my_settings} closed={caps.closed} onChanged={fetchGame} onFail={(message) => notify(message, 'warning')} />
+          ) : null}
           {screen === 'players' ? <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTab('trades', { partner: player.owner?.team_id ?? undefined, get: player.id })} /> : null}
           {screen === 'trades' ? <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} /> : null}
         </View>

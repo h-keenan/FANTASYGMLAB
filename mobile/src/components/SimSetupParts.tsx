@@ -104,15 +104,37 @@ export function SetupToggleGroup({ children }: { children: ReactNode }) {
   return <View style={styles.toggleGroup}>{children}</View>;
 }
 
-export function SetupToggleRow({ label, note, value, onChange, first = false }: { label: string; note: string; value: boolean; onChange: (next: boolean) => void; first?: boolean }) {
+export function SetupToggleRow({
+  label,
+  note,
+  value,
+  onChange,
+  first = false,
+  glyph,
+  disabled = false,
+  reason,
+}: {
+  label: string;
+  note: string;
+  value: boolean;
+  onChange: (next: boolean) => void;
+  first?: boolean;
+  /** A small glyph chip before the label. */
+  glyph?: SimGlyphName;
+  disabled?: boolean;
+  /** Why the switch is disabled, in a few words, under the note. */
+  reason?: string;
+}) {
   const { styles } = useStyles();
   return (
     <View style={[styles.toggleRow, first ? null : styles.toggleDivider]}>
+      {glyph ? <GlyphChip glyph={glyph} size={32} /> : null}
       <View style={styles.grow}>
         <AppText style={styles.fieldLabel}>{label}</AppText>
         <AppText style={styles.note}>{note}</AppText>
+        {disabled && reason ? <AppText style={styles.note}>{reason}</AppText> : null}
       </View>
-      <Toggle value={value} onValueChange={onChange} label={label} />
+      <Toggle value={value} onValueChange={onChange} label={label} disabled={disabled} />
     </View>
   );
 }
