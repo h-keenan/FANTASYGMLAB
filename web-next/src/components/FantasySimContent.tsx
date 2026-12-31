@@ -230,8 +230,12 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
     );
   }
   if (phase.kind === "problem") {
-    // A failure or an unresolved team: the shared error state with Try again, no promo under it.
-    return <ErrorState message={phase.message} onRetry={refresh} />;
+    // A failure or an unresolved team: the shared error state with Try again under the page's own title, no promo under it.
+    return (
+      <Shell>
+        <ErrorState bare message={phase.message} onRetry={refresh} />
+      </Shell>
+    );
   }
   if (phase.kind === "notice") {
     // Honest "nothing to forecast yet" (season over, odds not ready): the promo belongs here.
