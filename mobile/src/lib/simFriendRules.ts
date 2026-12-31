@@ -63,6 +63,7 @@ export interface RefMember {
 
 export const RULES_PLAYOFF_LABEL = "Playoff teams";
 export const RULES_ORDER_LABEL = "Draft order";
+export const RULES_DRAFT_LABEL = "Draft";
 export const RULES_DEADLINE_LABEL = "Trade deadline";
 export const RULES_REVIEW_LABEL = "Trade review";
 export const RULES_WAIVER_LABEL = "Waiver rule";
@@ -98,7 +99,7 @@ export function seatReasonMessage(reason: string, message?: string): string {
 // ----------------------------------------------------------------------------------------------------------- reading
 
 /** The two rules as lines, for the settings summary (members see both). Empty when the server sent none. */
-export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review" | "waiver"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
+export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review" | "waiver" | "draft"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
   if (!rules) return [];
   const order = rules.draft_order;
   const names = "order" in order ? orderNames(order.order, members) : [];
@@ -107,6 +108,8 @@ export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order
     { key: "playoff_teams", label: RULES_PLAYOFF_LABEL, text: rules.playoff_teams.text },
     { key: "draft_order", label: RULES_ORDER_LABEL, text: orderText },
   ];
+  const draft = "draft" in rules ? rules.draft : undefined;
+  if (draft && draft.type === "live") lines.push({ key: "draft", label: RULES_DRAFT_LABEL, text: draft.text });
   if (rules.trade_deadline) lines.push({ key: "trade_deadline", label: RULES_DEADLINE_LABEL, text: rules.trade_deadline.text });
   if (rules.trade_review) lines.push({ key: "trade_review", label: RULES_REVIEW_LABEL, text: rules.trade_review.text });
   if (rules.waiver) lines.push({ key: "waiver", label: RULES_WAIVER_LABEL, text: rules.waiver.text });

@@ -2,6 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 
 import AppText from './AppText';
+import Button from './Button';
 import ConfirmInPlace from './ConfirmInPlace';
 import ListRow from './ListRow';
 import { FriendChanges, FriendSettingsSummary, useFriendStyles } from './SimFriendSettings';
@@ -10,6 +11,8 @@ import Tag from './Tag';
 import { api } from '../lib/api';
 import {
   FRIEND_DRAFTING_BODY,
+  FRIEND_DRAFTING_BODY_LIVE,
+  FRIEND_DRAFTING_ROOM,
   FRIEND_DRAFTING_TITLE,
   FRIEND_DRAFT_RULE,
   FRIEND_LEAVE_ERROR,
@@ -27,14 +30,16 @@ import { TRADES_TITLE, tradesEntryBadge, tradesEntryLine, tradesEntryShown, type
  * Friend league extras shared by the lobby and the league pages, app side: the drafting card, the league's host, settings and change
  * list, and leaving after the start. Web twin: web-next/src/components/SimFriendLeagueParts.tsx. Words: lib/simFriendLeague.ts.
  */
-export function FriendDrafting({ detail }: { detail?: string }) {
+export function FriendDrafting({ detail, room }: { detail?: string; room?: { onOpen: () => void; when?: string } }) {
   const styles = useFriendStyles();
   return (
     <Surface primary>
       <View style={styles.stack} testID="friend-drafting" accessibilityRole="summary" accessibilityLiveRegion="polite">
         <AppText style={styles.cardTitle} accessibilityRole="header">{FRIEND_DRAFTING_TITLE}</AppText>
-        <AppText style={styles.body}>{FRIEND_DRAFTING_BODY}</AppText>
-        <AppText style={styles.body}>{FRIEND_DRAFT_RULE}</AppText>
+        <AppText style={styles.body}>{room ? FRIEND_DRAFTING_BODY_LIVE : FRIEND_DRAFTING_BODY}</AppText>
+        {room ? null : <AppText style={styles.body}>{FRIEND_DRAFT_RULE}</AppText>}
+        {room?.when ? <AppText style={styles.text} testID="friend-draft-when">{room.when}</AppText> : null}
+        {room ? <Button label={FRIEND_DRAFTING_ROOM} onPress={room.onOpen} testID="friend-draft-room-link" /> : null}
         {detail ? <AppText style={styles.text}>{detail}</AppText> : null}
       </View>
     </Surface>
