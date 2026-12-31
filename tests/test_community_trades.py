@@ -265,7 +265,7 @@ def test_feed_keeps_a_draft_pick_only_in_the_exact_label_our_code_writes():
             {"name": "2027 Round 1 plus visit example.test"},
             {"name": "Round 3"},
             {"name": "2027 Round 0"},
-            {"name": "2027 Round 2 (a) (b)"},
+            {"name": "2027 Round 2 (a) visit example.test"},
         ],
         [{"name": "x", "player_id": "200"}],
     )
