@@ -363,6 +363,10 @@ def test_a_claim_whose_player_or_dropped_player_has_played_in_the_week_that_open
     rows = [r for r in lg.state().recaps["6"]["waivers"] if r["team_id"] == ann]
     assert rows and rows[0]["reason"] == "held" and "already played this week" in rows[0]["text"] and no_dashes(rows[0]["text"])
     assert [c["add"] for c in lg.state().claims] == [fa]  # still queued for the next run, not lost and not run
+    lg.settle(7)  # nobody in it has played again: the claim runs now and is not held a second time
+    again = [r for r in lg.state().recaps["7"]["waivers"] if r["team_id"] == ann]
+    assert len(again) == 1 and again[0]["reason"] != "held" and not lg.state().claims
+    assert sum(1 for e in log(lg) if e[0] == "real_hold") == 1
 
 
 # ------------------------------------------------------------------------------- AI GMs
@@ -417,9 +421,9 @@ def test_every_ai_lineup_on_a_bye_week_has_nobody_on_his_bye_when_a_player_who_c
                     continue
                 spare = [p for p in s.rosters[tid] if p not in used and lg.snap.players[p].pos in slot_positions(slot) and ev.status(p, week) == "healthy"]
                 assert not spare, (week, tid, lg.snap.players[pid].name, ev.status(pid, week))
-                checked += 1
+            checked += sum(1 for p in s.rosters[tid] if p not in used and ev.on_bye(p, week) and lg.snap.players[p].pos in ("QB", "RB", "WR", "TE"))  # bye players the AI GM left on the bench
         assert any(ev.on_bye(p, week) for t in lg.snap.tids for p in s.rosters[t])  # the week really has byes in these leagues
-    assert checked >= 0
+    assert checked > 0  # the check above really had bye week players to choose around
 
 
 def test_an_ai_gm_makes_no_claim_in_a_late_settle():
@@ -792,3 +796,51 @@ def test_players_on_the_first_roster_the_league_reads_are_the_starting_universe_
     lg.settle(2)
     assert FLACCO not in core.get_snapshot(lg.store, lg.lid).players and not lg.state().real_added
     assert FLACCO in lg.state().real_seen
+
+
+# ------------------------------------------------------------------------------- snapshots are never changed in place
+
+
+def signing_rows():
+    return {"Z-1": {"name": "New Guy", "pos": "WR", "nfl_team": "CLE", "age": 25.0, "market": 1.0, "mean": 3.0, "sd": 2.0, "injury_weeks": 0, "extra": {"signed": 1}}}
+
+
+def test_registering_a_signing_builds_new_maps_so_a_reader_of_the_old_ones_never_sees_them_change():
+    from modules.sim.game_state import register_players
+
+    lg = League()
+    snap = lg.snap
+    old_players, old_index, old_pids = snap.players, snap.index, snap.pids
+    reader = iter(old_players)  # another thread is in the middle of walking the map
+    next(reader)
+    register_players(snap, signing_rows())
+    assert "Z-1" in snap.players and snap.index["Z-1"] == len(old_pids) and snap.pids[-1] == "Z-1" and snap.pids[:len(old_pids)] == old_pids
+    assert "Z-1" not in old_players and "Z-1" not in old_index and len(list(reader)) == len(old_players) - 1  # no "changed size during iteration"
+    assert all(snap.index[p] == i for i, p in enumerate(snap.pids)) and set(snap.pids) == set(snap.players)
+    register_players(snap, signing_rows())  # again: nothing happens
+    assert len(snap.pids) == len(old_pids) + 1
+
+
+def test_a_viewer_snapshot_taken_before_a_signing_is_made_again_and_two_leagues_of_one_season_never_share_one():
+    lg = League(source_factory=with_rows({3: [roster_row(FLACCO, "Joe Flacco", "QB", "CLE")]}))
+    other = League()
+    tid = lg.tid("ann")
+    lg.settle(1)
+    before = core.viewer_snapshot(core.get_snapshot(lg.store, lg.lid), lg.lid, tid)
+    assert FLACCO not in before.players
+    lg.settle(2)  # week 3 opens: he is on a CLE roster
+    snap = core.get_snapshot(lg.store, lg.lid)
+    lg.store.load_state(lg.lid, snap)
+    view = core.viewer_snapshot(snap, lg.lid, tid)
+    assert view is not before and FLACCO in view.players and FLACCO in view.index and FLACCO not in before.players
+    assert FLACCO not in other.snap.players and FLACCO not in other.snap.pids  # the other league's pool never heard of him
+    other.settle(1)
+    other.settle(2)
+    assert FLACCO not in core.get_snapshot(other.store, other.lid).players
+
+
+def test_a_retired_player_is_treated_like_a_cut_one_and_an_unknown_status_changes_nothing():
+    from modules.sim import real_data
+
+    info = real_data.public_from_rows([{"gsis_id": "a", "team": "KC", "status": "RET"}, {"gsis_id": "b", "team": "KC", "status": "ZZZ"}, {"gsis_id": "c", "team": "KC", "status": "ACT"}], [])
+    assert info.teams["a"] == "" and "b" not in info.teams and info.teams["c"] == "KC" and "a" not in info.rows

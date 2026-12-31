@@ -46,7 +46,9 @@ class PublicInfo:
 
 
 TEAM_STATUSES = ("ACT", "RES", "INA", "DEV")  # roster rows that say which team a player is on
-NO_TEAM_STATUSES = ("CUT", "TRC", "WAI", "W")  # roster rows that say the NFL let him go: he has no team (his fantasy owner keeps him)
+# roster rows that say the NFL let him go or he retired (RET): he has no team (his fantasy owner keeps him). No roster status list is in the repo or its fixtures,
+# so only the nflverse codes that mean "no longer on a team" are here; any other status changes nothing.
+NO_TEAM_STATUSES = ("CUT", "TRC", "WAI", "W", "RET")
 POOL_STATUSES = ("ACT", "RES", "INA")  # a practice squad player is not in the pool
 OUT_STATUSES = ("Out", "Doubtful")  # the injury report words an automatic lineup trusts; "Questionable" is a coin flip and is not used
 

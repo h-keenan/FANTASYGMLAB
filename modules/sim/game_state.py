@@ -802,20 +802,24 @@ def _real_teams(state, snap, week, p):
 
 
 def register_players(snap, rows) -> None:
-    """Make the players in ``rows`` (pool-row shape, plus nothing else) exist in ``snap``, in place and only ever by adding, after the ones it
-    has (so no existing player's index moves). Safe to call again: a player who is already there is left alone. Every snapshot of one league
-    shares its ``players`` map, so this is what lets a claim, a lineup and a view all see a player who signed after the pool froze."""
+    """Make the players in ``rows`` (pool-row shape, plus nothing else) exist in ``snap``, only ever by adding, after the ones it has (so no
+    existing player's index moves). Safe to call again: a player who is already there is left alone.
+
+    Snapshots are cached and read by several threads at once, so the maps are never changed: new ones are built and swapped in with one
+    attribute set each, ``players`` and ``index`` before ``pids``. A reader that already holds the old maps keeps a complete, consistent view;
+    one that sees the new ``pids`` always finds every id in ``players`` and ``index``. A copy of the snapshot (a member's view) keeps the maps it
+    was made with until it is made again, which ``league_core.viewer_snapshot`` does whenever the length of ``pids`` differs."""
 
     fresh = {str(pid): r for pid, r in rows.items() if str(pid) not in snap.players}
     if not fresh:
         return
-    if not isinstance(snap.players, dict):
-        object.__setattr__(snap, "players", dict(snap.players))
-    for pid in sorted(fresh):
-        r = fresh[pid]
-        snap.players[pid] = GamePlayer.from_dict({**r, "pid": pid, "adp": r.get("adp") or 999.0, "value": r.get("value") or 0.0})
-    object.__setattr__(snap, "pids", tuple(snap.pids) + tuple(sorted(fresh)))
-    snap.index.update({p: i for i, p in enumerate(snap.pids) if p in fresh})
+    added = sorted(fresh)
+    players = {**snap.players, **{pid: GamePlayer.from_dict({**fresh[pid], "pid": pid, "adp": fresh[pid].get("adp") or 999.0, "value": fresh[pid].get("value") or 0.0}) for pid in added}}
+    pids = tuple(snap.pids) + tuple(added)
+    index = {**snap.index, **{p: len(snap.pids) + i for i, p in enumerate(added)}}
+    object.__setattr__(snap, "players", players)
+    object.__setattr__(snap, "index", index)
+    object.__setattr__(snap, "pids", pids)
 
 
 def _real_recap(state, snap, week, p):
