@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resetSharedCount } from "@/components/friends/useFriends";
 import {
   FRIEND_EXTRAS,
   FRIEND_LOBBY_OPTIONS,
@@ -67,6 +68,7 @@ function lobbyAnswer(l: SimLobby) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetSharedCount(); // the header count is shared for a few seconds: no test reads the one before it
   vi.useRealTimers();
   Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
   apiMock.getSimPoolPlayers.mockResolvedValue({ ok: true, reason: "", players: PLAYERS, total: 2, page: 1, page_size: 20 });

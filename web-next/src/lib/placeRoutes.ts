@@ -1,7 +1,8 @@
 import type { BottomTab } from "@/lib/bottomNav";
 import { tradesHomeSegment } from "@/lib/leaguePlatform";
-import { placeBarActive, placeBarTabs, placeKey, placeHome, samePlace, type BarOptions, type Place, type SimLeagueSection, type SimPage } from "@/lib/headerPlace";
+import { placeBarActive, placeBarTabs, placeKey, placeHome, placeOfSocial, samePlace, socialPlaceParams, type BarOptions, type Place, type SimLeagueSection, type SimPage } from "@/lib/headerPlace";
 import { HOME_PATH } from "@/lib/retiredRoutes";
+import type { SocialTab } from "@/lib/simSocial";
 
 /**
  * Web: the route <-> Place translation (the shared model is lib/headerPlace.ts). A place is read from the path (and `?league=`), and a
@@ -32,7 +33,7 @@ export function placeForRoute(pathname: string | null | undefined, search: Searc
   const segs = parts(pathname);
   const root = segs[0] ?? "";
   if (root === "gm-game") return search.get("game") ? { kind: "solo", gameId: search.get("game") as string } : { kind: "simHome", page: "home" };
-  if (root === "friends") return { kind: "simHome", page: "friends" };
+  if (root === "friends") return placeOfSocial({ leagueId: search.get("league"), leagueName: search.get("name"), sim: search.get("sim") }) ?? { kind: "all" };
   if (root === "sim-daily") return { kind: "simHome", page: "daily" };
   if (root === "sim-gauntlet") return { kind: "simHome", page: "gauntlet" };
   if (root === "sim-lobby") return { kind: "simHome", page: "leagues" };
@@ -48,6 +49,18 @@ export function placeForRoute(pathname: string | null | undefined, search: Searc
 }
 
 const SIM_PAGE_PATH: Record<SimPage, string> = { home: "/gm-game", leagues: "/sim-leagues", friends: "/friends", daily: "/sim-daily/leaderboard", gauntlet: "/sim-gauntlet" };
+
+/** The address of a Social tab that keeps `place` (the page it was opened from): `/friends?tab=chats&league=ID&name=X`. */
+export function socialHref(tab: SocialTab, place: Place | null): string {
+  const { leagueId, leagueName, sim } = socialPlaceParams(place);
+  const q = new URLSearchParams();
+  if (tab !== "friends") q.set("tab", tab);
+  if (leagueId) q.set("league", leagueId);
+  if (leagueName) q.set("name", leagueName);
+  if (sim) q.set("sim", sim);
+  const text = q.toString();
+  return text ? `/friends?${text}` : "/friends";
+}
 
 /** The page a place opens on its own: its home. */
 export function homePathFor(place: Place): string {
@@ -71,6 +84,7 @@ export function rememberedPageApplies(place: Place, page: string): boolean {
   const q = new URLSearchParams(query);
   const there = placeForRoute(path, q);
   if (!samePlace(there, place)) return false;
+  if ((path ?? "").startsWith("/friends")) return false; // Social only passes through a place: switching back goes to the place itself
   // A league's pages need the league's name carried; a page for the wrong platform (ESPN has no trade hub) is dropped.
   if (place.kind === "league") return !(path ?? "").startsWith("/trade-hub/") || tradesHomeSegment(place.leagueId) === "trade-hub";
   return true;

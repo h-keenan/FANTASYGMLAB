@@ -127,7 +127,7 @@ export function useNavDestinations(
     key: page.key,
     label: page.label,
     // News has no [leagueId] segment: inside a league its row opens My League with the league carried (never the bare /news).
-    path: page.leagueScoped ? `/${page.key}/${id}${query}` : page.key === "news" ? newsHref({ leagueId, leagueName }) : page.key === "community" ? SOCIAL_PATH : `/${page.key}`,
+    path: page.leagueScoped ? `/${page.key}/${id}${query}` : page.key === "news" ? newsHref({ leagueId, leagueName }) : page.key === "community" ? (leagueId ? `${SOCIAL_PATH}?league=${id}&name=${encodeURIComponent(leagueName)}` : SOCIAL_PATH) : `/${page.key}`,
     subtitle: page.subtitle,
     glyph: GLYPH_BY_PAGE[page.key],
     // The shared accent map is keyed by catalog id; a page whose label was renamed (Draft Center -> Draft) keeps its id.

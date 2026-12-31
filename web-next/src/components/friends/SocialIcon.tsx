@@ -4,7 +4,9 @@ import Link from "next/link";
 
 import { FriendGlyph } from "@/components/friends/FriendGlyph";
 import { useFriendsCount } from "@/components/friends/useFriends";
-import { socialBadgeLabel, socialIconLabel, socialTabPath } from "@/lib/simSocial";
+import { socialHref } from "@/lib/placeRoutes";
+import { socialBadgeLabel, socialIconLabel } from "@/lib/simSocial";
+import { usePlace } from "@/lib/usePlace";
 
 /**
  * The people icon in the header, left of search, on every signed-in page that shows header actions: ONE count badge (friend requests, league
@@ -13,10 +15,11 @@ import { socialBadgeLabel, socialIconLabel, socialTabPath } from "@/lib/simSocia
  */
 export function SocialIcon({ style }: { style: React.CSSProperties }) {
   const { status, count, total } = useFriendsCount();
+  const { place } = usePlace(false);
   if (status !== "on") return null;
   const label = socialBadgeLabel(total);
   return (
-    <Link href={socialTabPath(count > 0 || total === 0 ? "friends" : "chats")} aria-label={socialIconLabel(total)} className="relative inline-flex items-center justify-center" style={style} data-testid="social-icon">
+    <Link href={socialHref(count > 0 || total === 0 ? "friends" : "chats", place)} aria-label={socialIconLabel(total)} className="relative inline-flex items-center justify-center" style={style} data-testid="social-icon">
       <FriendGlyph name="people" size={20} />
       {label ? (
         <span

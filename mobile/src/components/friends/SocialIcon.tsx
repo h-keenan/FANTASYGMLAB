@@ -8,6 +8,7 @@ import PressableScale from '../PressableScale';
 import { FriendGlyph } from './FriendGlyph';
 import { useFriendsCount } from './useFriends';
 import { useThemeMode } from '../../context/ThemeModeContext';
+import { socialPlaceParams, type Place } from '../../lib/headerPlace';
 import { socialBadgeLabel, socialIconLabel } from '../../lib/simSocial';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { FS, radii, spacing, type ThemeColors } from '../../theme';
@@ -19,7 +20,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
  * and unread chat). Opens Social; with only chat waiting it opens on Chats. Nothing at all while friends is off. Web twin:
  * web-next/src/components/friends/SocialIcon.tsx.
  */
-export function SocialIcon() {
+export function SocialIcon({ place }: { place: Place | null }) {
   const { status, count, total } = useFriendsCount();
   const navigation = useNavigation<Nav>();
   const { colors } = useThemeMode();
@@ -32,7 +33,7 @@ export function SocialIcon() {
       accessibilityRole="button"
       accessibilityLabel={socialIconLabel(total)}
       testID="social-icon"
-      onPress={() => navigation.navigate('Friends', count > 0 || total === 0 ? { tab: 'friends' } : { tab: 'chats' })}
+      onPress={() => navigation.navigate('Friends', { tab: count > 0 || total === 0 ? 'friends' : 'chats', ...socialPlaceParams(place) })}
     >
       <FriendGlyph name="people" size={20} color={colors.textPrimary} />
       {label ? (

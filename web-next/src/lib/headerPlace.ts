@@ -45,6 +45,32 @@ export function samePlace(a: Place | null | undefined, b: Place | null | undefin
   return Boolean(a && b) && placeKey(a as Place) === placeKey(b as Place);
 }
 
+/**
+ * Social (friends, chats, community) belongs to no place: it opens from the header of every page and keeps the place you came from, carried
+ * as params (web: in the address; the app: route params). `sim` is "home" for the Fantasy Sim home and its pages, else a shared league's id.
+ */
+export function socialPlaceParams(place: Place | null | undefined): Record<string, string> {
+  switch (place?.kind) {
+    case "league":
+      return { leagueId: place.leagueId, leagueName: place.leagueName };
+    case "simHome":
+    case "solo":
+      return { sim: "home" };
+    case "simLeague":
+      return { sim: place.id };
+    default:
+      return {};
+  }
+}
+
+/** The place Social was opened from, or null when nothing was carried. */
+export function placeOfSocial(p: { leagueId?: string | null; leagueName?: string | null; sim?: string | null }): Place | null {
+  if (p.leagueId) return { kind: "league", leagueId: p.leagueId, leagueName: p.leagueName || "" };
+  if (p.sim === "home") return { kind: "simHome", page: "friends" };
+  if (p.sim) return { kind: "simLeague", id: p.sim, section: "home" };
+  return null;
+}
+
 /** The home of a place: where switching to it lands when nothing is remembered for it. */
 export function placeHome(place: Place): Place {
   switch (place.kind) {

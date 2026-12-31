@@ -11,7 +11,9 @@ import { useFriendsCount, useFriendsStore } from "@/components/friends/useFriend
 import { PageTitle } from "@/components/PageTitle";
 import { PillRow } from "@/components/PillRow";
 import { FRIENDS_SHARE_LABEL } from "@/lib/simFriends";
-import { NO_SOCIAL_COUNTS, SOCIAL_SHARE_LINK, SOCIAL_TITLE, socialTabFrom, socialTabPath, socialTabs, socialTabText, type SocialTab } from "@/lib/simSocial";
+import { NO_SOCIAL_COUNTS, SOCIAL_SHARE_LINK, SOCIAL_TITLE, socialTabFrom, socialTabs, socialTabText, type SocialTab } from "@/lib/simSocial";
+import { socialHref } from "@/lib/placeRoutes";
+import { usePlace } from "@/lib/usePlace";
 import { useBottomPillContext } from "@/lib/useBottomPillContext";
 import { useSearchParams } from "@/lib/useSearchParams";
 
@@ -30,7 +32,8 @@ export function SocialPage() {
   const live = snap.phase !== "off" && counts.status !== "off";
   const tab = socialTabFrom(params?.get("tab"), live);
   const models = socialTabs(live, { ...NO_SOCIAL_COUNTS, count: snap.data?.badge ?? counts.count, chat_unread: counts.chatUnread });
-  const go = (key: string) => router.replace(socialTabPath(key as SocialTab), { scroll: false });
+  const { place } = usePlace(false);
+  const go = (key: string) => router.replace(socialHref(key as SocialTab, place), { scroll: false });
   const pillOwnsTabs = useBottomPillContext(
     live
       ? { id: "social", label: "Social sections", tabs: models.map((m) => ({ key: m.key, label: m.label, badge: m.badge || undefined })), activeKey: tab, onSelect: go }

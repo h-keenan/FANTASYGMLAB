@@ -64,7 +64,7 @@ export function DesktopSidebar() {
 
   // In a Sim place the Sim group above already has the way home, so "Fantasy Sim" is not listed (and lit) a second time below.
   // Social is its own row under General (not a Sim row): on its page that row is the one lit row and the Sim group lights none.
-  const onSocial = pathname === "/friends" || pathname === "/community";
+  const onSocial = Boolean(pathname?.startsWith("/friends")) || pathname === "/community";
   const litSim = simGroup && !onSocial
     ? (simGroup.items.find((i) => menuItemHref(place, i.key).split(/[?#]/)[0] === pathname) ?? simGroup.items.find((i) => i.key === placeBarActive(place)) ?? simGroup.items.find((i) => i.key === "home"))?.key
     : undefined;
