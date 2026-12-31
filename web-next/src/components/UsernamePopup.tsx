@@ -24,6 +24,10 @@ import {
   type UsernameMe,
 } from "@/lib/simUsername";
 
+export function UsernamePopup({ open, buttonLabel, current, onDone }: { open: boolean; buttonLabel: string; current?: UsernameMe | null; onDone: (saved: boolean, me?: UsernameMe) => void }) {
+  return open ? <PopupBody buttonLabel={buttonLabel} current={current} onDone={onDone} /> : null;
+}
+
 /**
  * "Pick a username": the shared sheet (a bottom sheet on a phone, a centered dialog on a computer) with an @ field, a live check about 400 ms after
  * typing stops (a stale answer is ignored), three ideas while the field is empty, and a Save button named by the caller ("Save and join",
@@ -31,7 +35,7 @@ import {
  *
  * `onDone(saved)`: true once a username is saved (or the service is down, which never blocks), false when it was closed.
  */
-export function UsernamePopup({ open, buttonLabel, current, onDone }: { open: boolean; buttonLabel: string; current?: UsernameMe | null; onDone: (saved: boolean, me?: UsernameMe) => void }) {
+function PopupBody({ buttonLabel, current, onDone }: { buttonLabel: string; current?: UsernameMe | null; onDone: (saved: boolean, me?: UsernameMe) => void }) {
   const [text, setText] = useState("");
   const [view, setView] = useState<CheckView>(localView(""));
   const [ideas, setIdeas] = useState<string[]>([]);
@@ -42,22 +46,17 @@ export function UsernamePopup({ open, buttonLabel, current, onDone }: { open: bo
   const field = useRef<HTMLInputElement>(null);
   const finished = useRef(false);
 
-  // A fresh popup each time it opens: empty field, ideas asked for once.
+  // Ideas are asked for once, when the popup opens (a closed popup is not mounted, so every opening starts empty).
   useEffect(() => {
-    if (!open) return;
-    finished.current = false;
-    setText("");
-    setView(localView(""));
-    setError("");
-    setSaving(false);
+    const pending = latest.current;
     let live = true;
     api.getUsernameSuggestions().then((out) => live && setIdeas(ideaNames(out)), () => live && setIdeas([]));
     return () => {
       live = false;
-      latest.current.cancel();
+      pending.cancel();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [open]);
+  }, []);
 
   const change = (raw: string) => {
     const next = cleanUsernameInput(raw).slice(0, USERNAME_MAX + 4);
@@ -107,7 +106,7 @@ export function UsernamePopup({ open, buttonLabel, current, onDone }: { open: bo
 
   return (
     <Sheet
-      open={open}
+      open
       onClose={() => finish(false)}
       title={USERNAME_COPY.title}
       description={USERNAME_COPY.line}

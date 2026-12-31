@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { UsernamePopup } from "@/components/UsernamePopup";
 import { api } from "@/lib/api";
@@ -19,23 +19,30 @@ const Ctx = createContext<Require>(passthrough);
  */
 export function UsernameGateProvider({ children }: { children: ReactNode }) {
   const [label, setLabel] = useState<string | null>(null);
-  const waiting = useRef<((saved: boolean) => void) | null>(null);
-  const session = useMemo(() => createUsernameSession(() => api.getMyUsername()), []);
-  const ask = useCallback((buttonLabel: string) => new Promise<boolean>((resolve) => {
-    if (waiting.current) return resolve(false); // one popup at a time
-    waiting.current = resolve;
-    setLabel(buttonLabel);
-  }), []);
-  const gate = useMemo(() => createGate({ needsUsername: () => session.needs(), ask }), [session, ask]);
+  // Built once: the session, the waiting action and the gate live together in state, never in a ref read during render.
+  const [core] = useState(() => {
+    const waiting: { resolve: ((saved: boolean) => void) | null } = { resolve: null };
+    const session = createUsernameSession(() => api.getMyUsername());
+    const ask = (buttonLabel: string) => new Promise<boolean>((resolve) => {
+      if (waiting.resolve) return resolve(false); // one popup at a time
+      waiting.resolve = resolve;
+      setLabel(buttonLabel);
+    });
+    const take = () => {
+      const resolve = waiting.resolve;
+      waiting.resolve = null;
+      return resolve;
+    };
+    return { take, session, gate: createGate({ needsUsername: () => session.needs(), ask }) };
+  });
   const done = (saved: boolean) => {
-    if (saved) session.saved();
-    const resolve = waiting.current;
-    waiting.current = null;
+    if (saved) core.session.saved();
+    const resolve = core.take();
     setLabel(null);
     resolve?.(saved);
   };
   return (
-    <Ctx.Provider value={gate as Require}>
+    <Ctx.Provider value={core.gate as Require}>
       {children}
       <UsernamePopup open={label !== null} buttonLabel={label ?? ""} onDone={done} />
     </Ctx.Provider>

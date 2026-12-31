@@ -38,7 +38,7 @@ export const USERNAME_COPY = {
   footer: "You can change it later in your profile.",
   placeholder: "yourname",
   fieldLabel: "Username",
-  checking: "Checking...",
+  checking: "Seeing if it is free",
   saveFailed: "Could not save that username. Try again.",
   takenJustNow: "That name was just taken. Pick another.",
   profileTitle: "Username",
