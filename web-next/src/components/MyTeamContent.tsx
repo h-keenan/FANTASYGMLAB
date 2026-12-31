@@ -364,7 +364,7 @@ export function MyTeamContent({
                       <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
                         Round penalty
                       </span>
-                      <PillRow
+                      <PillRow topic="team"
                         options={[0, 1, 2, 3].map((n) => ({ label: String(n), value: String(n) }))}
                         active={String(keepers.round_penalty ?? 0)}
                         onSelect={(value) => onKeeperRoundPenalty(Number(value))}

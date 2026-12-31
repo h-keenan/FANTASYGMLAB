@@ -599,7 +599,7 @@ function LineupComparison({
         />
       ) : bestBall ? null : (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <PillRow
+          <PillRow topic="matchup"
             options={[
               { label: "Suggested", value: "suggested", glyph: "suggested" },
               { label: "Actual", value: "actual", glyph: "actual" },

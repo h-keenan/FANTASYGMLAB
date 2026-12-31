@@ -342,7 +342,7 @@ export function CommissionerView({
             lines={["Worst record means the worst team picks first; Lottery covers any other order. Sleeper does not publish this, so it changes how a flagged team is described, not the lineup math."]}
           />
         </div>
-        <PillRow
+        <PillRow topic="commissioner"
           options={DRAFT_ORDER_OPTIONS.map((o) => ({ label: o.label, value: o.value }))}
           active={draftOrder}
           onSelect={(value) => onDraftOrder(value as DraftOrderRule)}
