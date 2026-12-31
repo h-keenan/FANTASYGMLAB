@@ -28,6 +28,7 @@ export async function fetchMissingPlayersById(
   lens: ValuationLens,
   ids: readonly string[],
   pool: readonly RankedPlayer[],
+  options?: { /** Reject instead of leaving players out, for a caller that would otherwise say something untrue about them. */ strict?: boolean },
 ): Promise<RankedPlayer[]> {
   const have = new Set(pool.map((p) => p.player_id));
   const missing = [...new Set(ids.filter((id) => id && !have.has(id)))];
@@ -37,7 +38,8 @@ export async function fetchMissingPlayersById(
     try {
       const res = await api.getLeaguePlayersByIds(leagueId, missing.slice(i, i + PLAYER_LOOKUP_MAX_IDS), { lens });
       out.push(...res.players);
-    } catch {
+    } catch (error) {
+      if (options?.strict) throw error;
       // Fail open: the windowed pool still works.
     }
   }

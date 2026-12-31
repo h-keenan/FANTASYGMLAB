@@ -166,6 +166,12 @@ function LobbyScroll({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** The playoff field the commissioner picked (the layout text follows it), or the default when none was picked. */
+function settingsPlayoff(friend: FriendOptions | null, settings: Record<string, FriendValue> | null): number | undefined {
+  const v = settings?.playoff_teams ?? friend?.defaults?.playoff_teams;
+  return typeof v === 'number' ? v : undefined;
+}
+
 export function SimLobbyHubView({ onOpen, onCreate, onOpenLeague }: { onOpen: (code: string) => void; onCreate: () => void; onOpenLeague?: (id: string) => void }) {
   const styles = useLobbyStyles();
   const [tab, setTab] = useState<SimLobbyTab>('all');
@@ -301,7 +307,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
     : lobbyCreateBlock(name) ?? (options.can_create ? null : lobbyReasonMessage('premium_required'));
 
   const friend: FriendOptions | null = real ? realFriendOptions(real) : friendOptionsOn(options) ? options.friend_settings : null;
-  const layout = real ? realLayoutFor(real, seatCount, typeof friend?.defaults?.playoff_teams === 'number' ? friend.defaults.playoff_teams : undefined) : null;
+  const layout = real ? realLayoutFor(real, seatCount, settingsPlayoff(friend, settings)) : null;
   const cardCount = real ? 6 : friend ? 5 : 3;
   const settingValues = friend ? (settings ?? friendInitialValues(friend)) : {};
 

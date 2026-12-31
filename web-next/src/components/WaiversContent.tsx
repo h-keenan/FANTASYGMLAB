@@ -54,6 +54,8 @@ import {
   type WaiverRecFilter,
 } from "@/lib/waiversPresentation";
 import { sharedBidNote, sharedDropCandidate } from "@/lib/waiverGroups";
+import type { ValuationLens } from "@/lib/valuationLens";
+import { useWatchedFreeAgents } from "@/lib/useWatchedFreeAgents";
 import { useLeaguePlayerSearchState } from "@/lib/leaguePlayerSearch";
 import { waiverPoolWithSearch } from "@/lib/waiverSearch";
 import { isIdpPositionFilter, withIdpPositionOptions } from "@/lib/idpPresentation";
@@ -561,7 +563,7 @@ export function WaiversContent({
   /** Needed for the Watchlist tab (Watchlist lookup) and the free-agent search. */
   leagueId?: string;
   /** The league's valuation lens: with `leagueId` it lets a typed search reach free agents beyond the loaded list. */
-  lens?: string;
+  lens?: ValuationLens;
 }) {
   // Sleeper has no documented per-player add link, so "Add now" hands off to the league (same handoff as the claim note).
   const platform = leaguePlatformName(leagueId);
@@ -655,11 +657,9 @@ export function WaiversContent({
     return target ? [target, ...base] : base;
   }, [filteredFreeAgents, highlightPlayerId, shownRows]);
 
-  const watchlistPlayers = useMemo(() => {
-    if (!targetIds) return [];
-    const ids = new Set(targetIds);
-    return data.players.filter((p) => ids.has(p.player_id));
-  }, [data.players, targetIds]);
+  const wire = useMemo(() => [...data.players, ...idpPlayers], [data.players, idpPlayers]);
+  const watched = useWatchedFreeAgents(leagueId ?? "", lens ?? null, wire, targetIds);
+  const watchlistPlayers = watched.players;
 
   const renderSecondary = (rows: WaiverPriorityAdd[], lastIsEnd: boolean) =>
     rows.map((player, i) => {
@@ -979,15 +979,18 @@ export function WaiversContent({
             <RefreshFailedStrip text="Couldn't load your Watchlist." onRetry={watchlistLoad.retry} testId="watchlist-load-failed" />
           ) : targetIds === null ? (
             <SkeletonList label={TERMS.watchlist} count={3} />
-          ) : watchlistPlayers.length === 0 ? (
+          ) : watched.pending && watchlistPlayers.length === 0 ? (
+            <SkeletonList label={TERMS.watchlist} count={3} />
+          ) : watchlistPlayers.length === 0 && !watched.failed ? (
             <EmptyState title="None of your Watchlist players are free agents right now." />
-          ) : (
+          ) : watchlistPlayers.length === 0 ? null : (
             <div className="glass-surface flex flex-col px-3">
               {watchlistPlayers.map((player) => (
                 <FreeAgentRow key={player.player_id} player={player} />
               ))}
             </div>
           )}
+          {watched.failed ? <RefreshFailedStrip text="Couldn't check everyone on your Watchlist." onRetry={watched.retry} testId="watchlist-check-failed" /> : null}
           {leagueId ? (
             <Link
               href={`/gm-targets/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`}
