@@ -59,6 +59,7 @@ import {
 } from '../lib/playersPresentation';
 import { picksSummaryParts } from '../lib/playersModules';
 import { api, type DraftPickAsset, type LeagueIdpValuesResponse, type RankedPlayer, type ValuationLens } from '../lib/api';
+import { leagueServes } from '../lib/leaguePlatform';
 import {
   IDP_CONFIDENCE_LABEL,
   idpMethodNote,
@@ -408,7 +409,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
           loadedAt.current = Date.now();
         }
         // Optional: non-IDP leagues get `idp: false`; a failure leaves offense untouched.
-        const idpResult = await api.getLeagueIdpValues(leagueId).catch(() => null);
+        const idpResult = leagueServes(leagueId, '/idp/values') ? await api.getLeagueIdpValues(leagueId).catch(() => null) : null;
         if (!cancelled) setIdp(idpResult);
       } catch (err) {
         if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load players.'));

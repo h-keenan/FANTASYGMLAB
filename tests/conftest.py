@@ -662,6 +662,32 @@ def _no_real_weather_network(monkeypatch):
     game_weather.clear_cache()
 
 
+def _fixed_leagues(path) -> bool:
+    return Path(str(path)).name.startswith(("test_sim_", "test_real_")) and os.environ.get("FANTASYDESK_RANDOM_LEAGUES") != "1"
+
+
+def _fix_draws(patch, name: str) -> None:
+    import random
+    import secrets
+    import uuid
+
+    draws = random.Random(name)
+    patch.setattr(secrets, "randbits", draws.getrandbits)
+    patch.setattr(uuid, "uuid4", lambda: uuid.UUID(int=draws.getrandbits(128), version=4))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_fixture_setup(fixturedef, request):
+    """A league a whole file shares (a module or session fixture) is built before ``_same_leagues_every_run`` applies, so it gets its own fixed
+    draws here, by the fixture's name: the same league whichever test asks first and whichever worker runs it."""
+
+    if fixturedef.scope == "function" or not fixturedef.baseid or not _fixed_leagues(fixturedef.baseid):
+        return (yield)
+    with pytest.MonkeyPatch.context() as patch:
+        _fix_draws(patch, f"{fixturedef.baseid}::{fixturedef.argname}")
+        return (yield)
+
+
 @pytest.fixture(autouse=True)
 def _same_leagues_every_run(request, monkeypatch):
     """A Fantasy Sim league is drawn from ``secrets.randbits`` and its id. Left random, a test that needs "an AI team has something to claim" or
@@ -669,12 +695,5 @@ def _same_leagues_every_run(request, monkeypatch):
     test in the Sim and real-league files gets its own fixed draws, derived from the test's name: different leagues across tests, the same league
     each time one test runs. ``FANTASYDESK_RANDOM_LEAGUES=1`` turns the real randomness back on to hunt for rare leagues."""
 
-    if not Path(str(request.node.fspath)).name.startswith(("test_sim_", "test_real_")) or os.environ.get("FANTASYDESK_RANDOM_LEAGUES") == "1":
-        return
-    import random
-    import secrets
-    import uuid
-
-    draws = random.Random(request.node.nodeid)
-    monkeypatch.setattr(secrets, "randbits", draws.getrandbits)
-    monkeypatch.setattr(uuid, "uuid4", lambda: uuid.UUID(int=draws.getrandbits(128), version=4))
+    if _fixed_leagues(request.node.fspath):
+        _fix_draws(monkeypatch, request.node.nodeid)

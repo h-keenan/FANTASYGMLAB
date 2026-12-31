@@ -40,7 +40,7 @@ import { LargeTitle } from '../components/TitleKit';
 import InfoMark from '../components/InfoMark';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { myTeamHelpLines } from '../lib/beginnerScreenHelp';
-import { espnRouteSupported, isEspnLeagueId } from '../lib/leaguePlatform';
+import { espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueServes } from '../lib/leaguePlatform';
 import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, heroPrimaryAction, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from '../lib/myTeamView';
 import { ExpandRow, ExpandRowGroup } from '../components/ExpandRow';
 import Button from '../components/Button';
@@ -126,12 +126,12 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const guillotineQuery = useQuery({
     queryKey: queryKeys.guillotine(leagueId, lens),
     queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
-    enabled: !isRestoring,
+    enabled: !isRestoring && leagueServes(leagueId, '/guillotine'),
   });
   const keepersQuery = useQuery({
     queryKey: queryKeys.keepers(leagueId, lens),
     queryFn: () => api.getLeagueKeepers(leagueId, { lens }),
-    enabled: !isRestoring,
+    enabled: !isRestoring && leagueServes(leagueId, '/keepers'),
   });
   const keepers = keepersQuery.data?.is_keeper_league ? keepersQuery.data : null;
 
@@ -185,7 +185,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const starters: LineupPlayer[] = bestBall ? basis.activeBench : basis.starters;
   const activeBench: LineupPlayer[] = bestBall ? [] : basis.activeBench;
   const { irBench, taxiBench } = basis;
-  const notice = myTeamData?.reason ? myTeamReasonMessage(myTeamData.reason) : null;
+  const notice = myTeamData?.reason ? myTeamReasonMessage(myTeamData.reason, importedPlatformLabel(leagueId)) : null;
   const leagueSize = teamRankingsQuery.data?.teams.length ?? 0;
   const myTeam: TeamRanking | null = myTeamData?.roster_id
     ? teamRankingsQuery.data?.teams.find((team) => team.roster_id === myTeamData.roster_id) ?? null

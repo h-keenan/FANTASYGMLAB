@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { optionalFailedText, picksUnread, readOptional } from "./optionalReads";
+import { optionalFailedText, picksUnread, readOptional, readOptionalIfServed } from "./optionalReads";
 
 describe("readOptional", () => {
   it("returns the value, or the fallback and a failed flag", async () => {
@@ -23,5 +23,17 @@ describe("picksUnread", () => {
     expect(picksUnread(false, undefined)).toBe(false);
     expect(picksUnread(false, "espn_not_supported")).toBe(false);
     expect(picksUnread(false, "manual_not_supported")).toBe(false);
+  });
+});
+
+describe("readOptionalIfServed", () => {
+  it("never asks an imported league's platform for a route it cannot answer, and does not call that a failed read", async () => {
+    let asked = 0;
+    const read = () => { asked += 1; return Promise.resolve(5); };
+    expect(await readOptionalIfServed("espn:1:2026", "/idp/values", read, 0)).toEqual({ value: 0, failed: false });
+    expect(asked).toBe(0);
+    expect(await readOptionalIfServed("espn:1:2026", "/rosters", read, 0)).toEqual({ value: 5, failed: false });
+    expect(await readOptionalIfServed("123", "/idp/values", read, 0)).toEqual({ value: 5, failed: false });
+    expect(await readOptionalIfServed("123", "/idp/values", () => Promise.reject(new Error("x")), 0)).toEqual({ value: 0, failed: true });
   });
 });

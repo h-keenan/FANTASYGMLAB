@@ -12,7 +12,7 @@ from datetime import timedelta
 from typing import Any, Mapping
 
 from modules.sim import game_grades, game_wire
-from modules.sim import league_twists
+from modules.sim import league_final, league_twists
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState, best_lineup_for
 from modules.sim.game_types import GameSnapshot, headshot_id
@@ -33,7 +33,7 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "is_member": mine is not None, "team_name": mine["team_name"] if mine else None,
         "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
-        **_friend_summary(row), **_twist_part(row),
+        **_friend_summary(row), **_twist_part(row), **league_final.finish(row, members, user_id),
     }
 
 

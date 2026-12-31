@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { KeyedByLens, useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { api, type KeepersResponse, type MyTeamNeedsResponse, type MyTeamResponse, type TeamRanking } from "@/lib/api";
+import { leagueServes } from "@/lib/leaguePlatform";
 import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
 import { MyTeamContent } from "@/components/MyTeamContent";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
@@ -100,6 +101,7 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
   const [keepers, setKeepers] = useState<KeepersResponse | null>(null);
   const [keeperPenaltyError, setKeeperPenaltyError] = useState<string | null>(null);
   useEffect(() => {
+    if (!leagueServes(leagueId, "/keepers")) return; // an imported league has no keeper settings to read
     let cancelled = false;
     api
       .getKeepers(leagueId, lens)
@@ -148,6 +150,7 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
       leagueSize={leagueSize}
       keepers={keepers}
       onRetrySupplements={supplementsFailed ? retrySupplements : undefined}
+      onRetry={myTeamLoad.retry}
       keeperPenaltyError={keeperPenaltyError}
       onKeeperRoundPenalty={(penalty) => {
         // Optimistic: show the choice, then reload keeper numbers from the server. A save that fails puts the old

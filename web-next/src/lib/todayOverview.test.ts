@@ -344,3 +344,10 @@ test('news tile says why the story matters from roster_relationship, and nothing
   assert.equal(build({ roster_relationship: 'starter', matched_player_position: null }).reason, 'Your starter');
   assert.equal(newsRelevance(null, 'QB'), null);
 });
+
+test('an imported league has no waiver board: the row says so as is, never "unavailable right now" or "No adds worth it"', () => {
+  const o = buildTodayOverview(quiet({ waiver: { decision: null, bid: null, readState: 'unavailable', unavailableReason: 'Not available for ESPN leagues.' } }));
+  const row = o.rows.find((r) => r.key === 'waivers')!;
+  assert.equal(row.state, 'muted');
+  assert.equal(row.status, 'Not available for ESPN leagues.');
+});

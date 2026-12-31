@@ -204,20 +204,27 @@ function DraftingLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) 
 /** ESPN leagues (reason "espn_not_supported", modules/espn_leagues.py) have no
  * Portfolio summary yet. Not a failure, so not in FailedLeaguesNote's
  * "Couldn't load / Not your league? Remove" list. */
-function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
+function EspnLeaguesNote({ leagues, onArchive }: { leagues: PortfolioFailedLeague[]; onArchive: (leagueId: string, leagueName: string) => Promise<ArchiveResult> }) {
   return (
     <Surface padding="none">
       <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {importedLeaguesNote(leagues.map((league) => league.league_id))}
       </p>
       {leagues.map((league) => (
-        <ListRow
-          key={league.league_id}
-          avatar={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={36} />}
-          title={league.league_name}
-          subtitle="Open My Team"
-          href={`/my-team/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
-        />
+        // Archive is the same menu a Sleeper league's card has: it only writes the caller's own saved row, whatever the platform.
+        <div key={league.league_id} className="flex items-center">
+          <div className="min-w-0 flex-1">
+            <ListRow
+              avatar={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={36} />}
+              title={league.league_name}
+              subtitle="Open My Team"
+              href={`/my-team/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
+            />
+          </div>
+          <div className="shrink-0 pr-2">
+            <LeagueArchiveMenu leagueId={league.league_id} leagueName={league.league_name} onArchive={(id) => onArchive(id, league.league_name)} />
+          </div>
+        </div>
       ))}
     </Surface>
   );
@@ -614,7 +621,7 @@ export function PortfolioContent({
   useEffect(() => {
     if (window.location.hash === "#standing") document.getElementById("standing")?.scrollIntoView({ block: "start" });
   }, []);
-  const allFailedLeagues = data.failed_leagues.filter((league) => !removedIds.includes(league.league_id));
+  const allFailedLeagues = data.failed_leagues.filter((league) => !removedIds.includes(league.league_id) && !archivedNowIds.includes(league.league_id));
   const draftingLeagues = allFailedLeagues.filter((league) => league.reason === "empty_roster");
   const espnLeagues = allFailedLeagues.filter((league) => league.reason === "espn_not_supported");
   const failedLeagues = allFailedLeagues.filter(
@@ -715,7 +722,7 @@ export function PortfolioContent({
         <>
       {draftingLeagues.length > 0 ? <DraftingLeaguesNote leagues={draftingLeagues} /> : null}
 
-      {espnLeagues.length > 0 ? <EspnLeaguesNote leagues={espnLeagues} /> : null}
+      {espnLeagues.length > 0 ? <EspnLeaguesNote leagues={espnLeagues} onArchive={archiveOne} /> : null}
 
       {failedLeagues.length > 0 ? (
         <FailedLeaguesNote leagues={failedLeagues} busyLeagueId={busyLeagueId} onRemove={removeFailedLeague} onRetry={onRetryLeague} />

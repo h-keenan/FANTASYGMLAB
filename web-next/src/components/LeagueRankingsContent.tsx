@@ -11,6 +11,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 
 import { useFlipList } from "@/lib/useFlipList";
 import { useIsPro } from "@/lib/useIsPro";
+import { leagueServes } from "@/lib/leaguePlatform";
 
 import { usePageHelp } from "@/components/PageHelpLines";
 import { Button } from "@/components/Button";
@@ -307,7 +308,7 @@ function PlayoffOddsSection({
   );
 }
 
-function RankBoardSection({ board, teams, myRosterId, onOpenManager }: { board: RankBoardKey; teams: TeamRanking[]; myRosterId: string; onOpenManager: OpenManager }) {
+function RankBoardSection({ board, teams, myRosterId, onOpenManager }: { board: RankBoardKey; teams: TeamRanking[]; myRosterId: string; onOpenManager?: OpenManager }) {
   const config = RANK_BOARD_CONFIG[board];
   const ordered = sortByBoard(teams, board);
   const [expanded, setExpanded] = useState(false);
@@ -372,7 +373,7 @@ function RankBoardSection({ board, teams, myRosterId, onOpenManager }: { board: 
               firstPlace={rank === 1}
               secondary={boardSecondaryParts(board, team)}
               badges={badges}
-              onOpen={() => onOpenManager(team.roster_id, team.team_name || "Team", team.owner_name, team.avatar_url)}
+              onOpen={onOpenManager ? () => onOpenManager(team.roster_id, team.team_name || "Team", team.owner_name, team.avatar_url) : undefined}
             />
             </div>
           );
@@ -421,7 +422,10 @@ export function LeagueRankingsContent({
   const notReady = !data.ok || data.teams.length === 0;
   // Power rank, record and standings live in the "Your standing" hero (one owner per fact), not also in the header ribbon.
   const [profile, setProfile] = useState<{ rosterId: string; teamName: string; ownerName: string | null; avatarUrl: string | null } | null>(null);
-  const openManager: OpenManager = (rosterId, teamName, ownerName, avatarUrl) => setProfile({ rosterId, teamName, ownerName, avatarUrl });
+  // An imported league's platform has no team sheet or manager tendencies to open: its rows are not tappable.
+  const openManager: OpenManager | undefined = leagueServes(leagueId, "/teams/0/sheet")
+    ? (rosterId, teamName, ownerName, avatarUrl) => setProfile({ rosterId, teamName, ownerName, avatarUrl })
+    : undefined;
 
   return (
     <main className="page-shell page-shell-desk">
@@ -465,7 +469,7 @@ export function LeagueRankingsContent({
             }
             side={
               <>
-                <PlayoffOddsSection key={`${leagueId}|${lens}`} leagueId={leagueId} leagueName={leagueName} lens={lens} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} />
+                {leagueServes(leagueId, "/playoff-odds") ? <PlayoffOddsSection key={`${leagueId}|${lens}`} leagueId={leagueId} leagueName={leagueName} lens={lens} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} /> : null}
                 <RankBoardSection board="franchise" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
                 <RankBoardSection board="draft_capital" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
                 <RankBoardSection board="starter" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />

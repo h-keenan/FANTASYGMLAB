@@ -6,7 +6,7 @@ import Button from './Button';
 import CompactModule from './CompactModule';
 import ConfirmInPlace from './ConfirmInPlace';
 import EmptyState from './EmptyState';
-import { GlyphWell } from './friends/FriendGlyph';
+import { FriendGlyph, GlyphWell } from './friends/FriendGlyph';
 import SectionHeading from './SectionHeading';
 import { Sheet } from './Sheet';
 import SegmentedTabBar from './SegmentedTabBar';
@@ -151,7 +151,7 @@ export default function SimHub({
                   avatar={<SimTeamLogo name={row.crest} size="card" />}
                   title={row.title}
                   subtitle={row.line}
-                  trailing={<Tag label={homeTagLabel(row.tag)} tone="neutral" />}
+                  trailing={row.won ? <View style={styles.wonTrailing}><FriendGlyph name="trophy" size={18} color={colors.accent} /><Tag label={homeTagLabel(row.tag)} tone="neutral" /></View> : <Tag label={homeTagLabel(row.tag)} tone="neutral" />}
                   chevron={false}
                   divider={i > 0}
                   onPress={() => go(row.target)}
@@ -305,6 +305,7 @@ function createStyles(colors: ThemeColors) {
     body: { fontSize: FS.body, lineHeight: 21, color: colors.textSecondary },
     muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
     grow: { flex: 1, minWidth: 0 },
+    wonTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     rowName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
   });
 }

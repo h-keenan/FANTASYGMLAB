@@ -21,7 +21,7 @@ import { TODAY_COPY, todayAlsoRows, todayPriorityFromSwap } from "@/lib/todayHer
 import { BeginnerWeeklyCard } from "@/components/BeginnerWeeklyCard";
 import { SwitchToFullToolsPrompt } from "@/components/SwitchToFullToolsPrompt";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
-import { availableLeagueHref } from "@/lib/leaguePlatform";
+import { availableLeagueHref, importedPlatformLabel, leagueServes, notAvailableMessage } from "@/lib/leaguePlatform";
 import { TodayTopMovesRail, TodayTopMovesRailSkeleton } from "@/components/TodayTopMovesRail";
 import { buildTopMovesRail } from "@/lib/todayRail";
 import { buildDoThisFirst } from "@/lib/todayFirst";
@@ -135,7 +135,8 @@ export function DashboardContent({
   const [sampleToday] = useState(() => (sample ? sampleTodayModel() : null));
   const settled = sample ? true : teamStatus.settled;
   const matchupLine = sampleToday ? sampleToday.line : buildTeamStatusMatchup(teamStatus.matchup);
-  const waiverRead = useWaiverCut(leagueId, lens, !sample, data.items, belowFold);
+  const waiversServed = leagueServes(leagueId, "/waivers"); // an imported league has no waiver board: not asked for
+  const waiverRead = useWaiverCut(leagueId, lens, !sample && waiversServed, data.items, belowFold);
   const queue = buildDecisionQueue({
     now: new Date(),
     waiverCut: waiverRead.cut,
@@ -182,7 +183,7 @@ export function DashboardContent({
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
   const alerts = useTodayAlerts(leagueId, userId ?? "", belowFold);
-  const notReady = data.reason ? notReadyReasonMessage(data.reason, { linkAccount: "Connect your Sleeper account to see what to do today.", emptyRoster: "Your roster doesn't have any players yet. This is expected if your draft is still in progress." }) || null : null;
+  const notReady = data.reason ? notReadyReasonMessage(data.reason, { linkAccount: "Connect your Sleeper account to see what to do today.", emptyRoster: "Your roster doesn't have any players yet. This is expected if your draft is still in progress." }, importedPlatformLabel(leagueId)) || null : null;
   const lineupDecision = queue.all.find((d) => d.kind === "lineup");
   const waiverDecision = queue.all.find((d) => d.kind === "waiver") ?? null;
   const matchupLoaded = Boolean(matchupLine);
@@ -196,7 +197,7 @@ export function DashboardContent({
       openSlots: teamStatus.matchup?.open_slots?.length ?? 0,
       roster: teamStatus.matchup?.my_team?.starters ?? null,
     },
-    waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiverRead.waivers, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiverRead.waivers), board: boardTile(waiverRead.waivers?.waiver_board), readState: waiverRead.state },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiverRead.waivers, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiverRead.waivers), board: boardTile(waiverRead.waivers?.waiver_board), readState: waiverRead.state, unavailableReason: waiversServed ? null : notAvailableMessage(leagueId) },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: Boolean(data.trade_ideas_deferred), ideasFailed: tradeIdeasFailed && Boolean(data.trade_ideas_deferred), tradeWindow: data.trade_window },
     news: { items: alerts.items, unavailableReason: alerts.unavailable, nowMs: new Date().getTime() },
     nextWeek: { currentWeek: data.this_week?.week ?? data.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },

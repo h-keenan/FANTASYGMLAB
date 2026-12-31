@@ -289,9 +289,12 @@ export interface OverviewWaiverInput {
   board?: BoardTile | null;
   /** The waivers read behind the row: "pending" while it loads, "unavailable" when it failed; absent / "ready" once answered. */
   readState?: "pending" | "ready" | "unavailable";
+  /** Set when the league's platform has no waiver board at all (an imported league): said as is, never as an outage and never asked for. */
+  unavailableReason?: string | null;
 }
 
 function waiverRow(input: OverviewWaiverInput): OverviewRow {
+  if (input.unavailableReason) return row("waivers", "Waiver adds", "muted", input.unavailableReason);
   const adds = (input.decision?.players ?? []).filter((p) => p.name);
   const lead = adds[0] ?? null;
   const steal = input.steal ?? null;

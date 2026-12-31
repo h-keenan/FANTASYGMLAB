@@ -6,7 +6,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import EmptyState from './EmptyState';
 import GridBackground from './GridBackground';
 import { navigationRef } from '../navigation/navigationRef';
-import { importedPlatformLabel, notAvailableMessage } from '../lib/leaguePlatform';
+import { espnRouteSupported, importedPlatformLabel, notAvailableMessage } from '../lib/leaguePlatform';
 import { useThemeMode } from '../context/ThemeModeContext';
 
 /**
@@ -33,9 +33,10 @@ export default function EspnUnavailableScreen({
         icon="construct-outline"
         title={notAvailableMessage(leagueId)}
         subtitle={`${leagueName} is ${importedPlatformLabel(leagueId) === 'ESPN' ? 'an' : 'a'} ${importedPlatformLabel(leagueId) || 'ESPN'} league. This screen needs league data FantasyDesk can only read from Sleeper so far. Today, Matchup, My Team, Trade Analyzer, Players and League Rankings work for it now.`}
-        actionLabel="Open Today"
+        // Only screens the league's platform can open are offered, so a button never lands on this page again.
+        actionLabel={espnRouteSupported('Dashboard') ? 'Open Today' : undefined}
         onPressAction={() => navigationRef.dispatch(StackActions.replace('Dashboard', params))}
-        secondaryLabel="Open Trade Analyzer"
+        secondaryLabel={espnRouteSupported('Trades') ? 'Open Trade Analyzer' : undefined}
         onPressSecondary={() =>
           navigationRef.dispatch(StackActions.replace('Trades', { ...params, initialTab: 'make' }))
         }

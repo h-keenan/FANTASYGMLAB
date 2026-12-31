@@ -84,7 +84,7 @@ const TAB_TARGETS: Readonly<Record<string, Readonly<Record<string, TabTarget>>>>
     Trades: { params: { initialTab: 'trades' } },
     Core: { params: { initialTab: 'core' } },
     Watchlist: { params: { initialTab: 'watching' } },
-    'Season Forecast': { route: 'FantasySim' },
+    'Season Forecast': { route: 'FantasySim', needsLeague: true },
   },
   waivers: {
     Recommended: { params: { tab: 'recommended' } },
