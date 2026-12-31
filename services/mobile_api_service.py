@@ -9779,7 +9779,13 @@ def get_league_alerts(
 
     news_cache.schedule_news_cache_refresh()
     pool = news_cache.load_cached_news_pool()
-    filtered = my_news.filter_news_for_players(pool, player_names, roster_teams)
+    filtered = my_news.filter_news_for_players(
+        pool,
+        player_names,
+        roster_teams,
+        roster_players=mine[["player_id", "name", "team", "position"]].to_dict("records"),
+        players_df=players_df,
+    )
     curated = my_news.curate_player_news(filtered, max_items=limit)
 
     config = auth_supabase.get_supabase_config()
