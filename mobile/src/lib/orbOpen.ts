@@ -21,7 +21,7 @@ export function decideOrbOpen(input: {
   route: string;
   needsLeague: boolean;
   league: OrbLeague | null;
-  savedLeagues: ReadonlyArray<{ league_id: string; league_name: string }>;
+  savedLeagues: readonly { league_id: string; league_name: string }[];
 }): OrbOpenDecision {
   if (!input.needsLeague) return { kind: 'open', league: null };
   if (input.league) return { kind: 'open', league: input.league };
