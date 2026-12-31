@@ -43,6 +43,11 @@ CHAT_PREFS = "sim_chat_prefs"
 CHAT_STATE = "sim_chat_state"
 CHAT_MUTES = "sim_chat_mutes"
 CHAT_RATE = "sim_chat_rate"
+FRIEND_PREFS = "sim_friend_prefs"  # the friends list (friends.py, docs/supabase_friends.sql): not in ALL_TABLES, a missing one only hides the feature
+FRIENDSHIPS = "sim_friendships"
+FRIEND_REQUESTS = "sim_friend_requests"
+FRIEND_INVITES = "sim_friend_invites"
+FRIEND_HIDES = "sim_friend_hides"
 GAUNTLETS = "sim_gauntlets"  # The Gauntlet (gauntlet.py): not in ALL_TABLES, a missing one only hides the feature and never stops a ranked tick
 GAUNTLET_ENTRANTS = "sim_gauntlet_entrants"
 GAUNTLET_SCORES = "sim_gauntlet_scores"
@@ -119,18 +124,20 @@ class InMemoryLeagueBackend:
             USERNAMES: ("folded",), USERNAME_REPORTS: ("folded", "reporter_id"), USERNAME_LIMITS: ("user_id", "scope", "bucket", "n"),
             CHAT_MESSAGES: ("id",), CHAT_REPORTS: ("message_id", "reporter_id"), CHAT_BLOCKS: ("blocker_id", "blocked_id"), CHAT_PREFS: ("user_id",),
             CHAT_STATE: ("league_id", "user_id"), CHAT_MUTES: ("league_id", "user_id"), CHAT_RATE: ("user_id",),
+            FRIEND_PREFS: ("user_id",), FRIENDSHIPS: ("a_id", "b_id"), FRIEND_REQUESTS: ("from_id", "to_id"), FRIEND_INVITES: ("lobby_id", "invitee_id"),
+            FRIEND_HIDES: ("user_id", "hidden_id"),
             RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",), CARD_STYLES: ("user_id",),
             NFL_GAMES: ("game_id",), NFL_WEEK_STATS: ("season", "week", "fingerprint"), NFL_PLAYER_STATUS: ("season", "week", "gsis_id"),
             DRAFT_PRESENCE: ("league_id", "user_id"), GAUNTLETS: ("id",), GAUNTLET_ENTRANTS: ("gauntlet_id", "user_id"), GAUNTLET_SCORES: ("gauntlet_id", "night", "pool_no", "tid"),
             GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id"), "sim_age_checks": ("user_id",)}
     UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),), USERNAMES: (("user_id",),), GAUNTLETS: (("season",),),
-              CHAT_MESSAGES: (("league_id", "user_id", "command_id"),)}
+              CHAT_MESSAGES: (("league_id", "user_id", "command_id"),), FRIEND_PREFS: (("link_token",),)}
     # ``create unique index ... where tid is not null and status = 'active'`` (docs/supabase_sim_commissioner.sql): a seat has one ACTIVE
     # holder, while people who left or were removed keep their old seat number on their row until somebody takes the seat over.
     UNIQUE_ACTIVE_TID = {MEMBERS: ("league_id", "tid")}
     # Column defaults, so a row written before a column existed answers the way the database does.
     DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0, "paused_at": None, "pause_remaining_s": None, "pause_used_s": 0, "game_time": None, "open_seats": [], "rules": None}}
-    AUTO_ID = (RESULTS, CHAT_MESSAGES, CHAT_BLOCKS)  # ``id bigint generated always as identity`` in the SQL
+    AUTO_ID = (RESULTS, CHAT_MESSAGES, CHAT_BLOCKS, FRIENDSHIPS, FRIEND_REQUESTS, FRIEND_INVITES)  # ``id bigint generated always as identity`` in the SQL
 
     def __init__(self, *, missing: Sequence[str] = (), fail: bool = False, trades: bool = False) -> None:
         self.tables: dict[str, list[dict[str, Any]]] = {}
