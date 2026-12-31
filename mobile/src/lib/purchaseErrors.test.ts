@@ -41,7 +41,7 @@ test('cancel is silent and pending is not a failure', () => {
 
 test('copy has no em-dash, no emoji, no Retry', () => {
   for (const text of Object.values(PURCHASE_MESSAGES)) {
-    assert.ok(!text.includes('—'));
+    assert.ok(!text.includes(String.fromCharCode(0x2014)));
     assert.ok(!/retry/i.test(text));
     assert.ok(!/\p{Extended_Pictographic}/u.test(text));
   }
