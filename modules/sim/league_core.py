@@ -19,6 +19,7 @@ import os
 import re
 import secrets
 import threading
+import time
 import uuid
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
@@ -49,6 +50,8 @@ SIGNUP_DAYS = 6  # sign-up opens Monday 00:00 UTC; the league drafts and starts 
 SIGNUP_CUTOFF_MINUTES = 1
 CUTOFF_MINUTES = 5  # commands stop this long before the tick
 LEASE_SECONDS = 120
+CLAIM_BATCH = 10  # leagues leased at a time: a pass never holds leases on leagues it has not reached
+PASS_BUDGET_SECONDS = 50  # no new batch starts after this: the next pass (a timer, every minute) takes what is still due, oldest first
 LATE_GRACE_SECONDS = 120
 SHIFT_STEP_MINUTES = 15
 MAX_RETRIES = 3
@@ -471,8 +474,33 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
     return "busy"
 
 
+def _leased_in_batches(store: LeagueStore, now: datetime, moment: Callable[[], datetime], batch: int, budget: float, handled: set[str], out: dict[str, Any]):
+    """Yield due leagues a small batch at a time, each with a lease taken just before it is played (and renewed if its turn comes late), so a slow
+    pass cannot let a lease lapse on a league it has not reached and two overlapping passes never both play one. A league moves at most one
+    step per pass. When the pass has used its budget it stops claiming: what is still due waits, unleased, for the next pass."""
+
+    while True:
+        if (moment() - now).total_seconds() >= budget:
+            out["deferred"] = True
+            return
+        rows = store.claim_due(now, LEASE_SECONDS, limit=batch, lease_at=moment(), skip=handled)
+        if not rows:
+            return
+        for league in rows:
+            lid = str(league["id"])
+            handled.add(lid)
+            held = league.get("locked_until")
+            if held and parse_time(held) - moment() < timedelta(seconds=LEASE_SECONDS / 2):  # its turn came late in the batch: keep the lease
+                until = moment() + timedelta(seconds=LEASE_SECONDS)
+                if not store.renew_lease(lid, str(held), until):
+                    continue  # another runner holds it now: it is theirs
+                league = {**league, "locked_until": iso(until)}
+            yield league
+
+
 def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True, gauntlet_on: bool = False,
-             real_on: bool = False, real_source: Any = None, real_pool_loader: Callable[[int, GameSettings], Any] | None = None) -> dict[str, Any]:
+             real_on: bool = False, real_source: Any = None, real_pool_loader: Callable[[int, GameSettings], Any] | None = None,
+             clock: Callable[[], datetime] | None = None, batch: int = CLAIM_BATCH, budget_seconds: float = PASS_BUDGET_SECONDS) -> dict[str, Any]:
     """One timer pass (the server runs it every minute): open the week's league, then for every league that is due and not leased
     start it or play one week. A league moves at most one step per pass and a failure in one never stops the others."""
 
@@ -488,7 +516,10 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
             out["errors"].extend(out["real_checks"]["errors"])
         except SimStoreError:
             out["real_checks"] = {"changed": {}, "errors": []}
-    for league in store.claim_due(now, LEASE_SECONDS):
+    t0 = time.monotonic()
+    moment = clock or (lambda: now + timedelta(seconds=time.monotonic() - t0))  # the real time now: leases run from it, "due" stays judged at ``now``
+    handled: set[str] = set()
+    for league in _leased_in_batches(store, now, moment, batch, budget_seconds, handled, out):
         lid = str(league["id"])
         try:
             if league.get("real_season") is not None:  # a real NFL league: held while REAL_LEAGUES_ENABLED is off, otherwise on the NFL's calendar
