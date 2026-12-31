@@ -44,6 +44,7 @@ import {
   lobbyCreateBlock,
   lobbyEmptyCopy,
   lobbyCreateCard,
+  lobbyCreateWhy,
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
@@ -304,7 +305,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
   const needsBirth = Boolean(real && !real.age_known);
   const block = real
     ? lobbyCreateBlock(name) ?? realCreateBlock(real) ?? (needsBirth && !birthComplete(birth) ? REAL_AGE_NEEDED : null)
-    : lobbyCreateBlock(name) ?? (options.can_create ? null : lobbyReasonMessage('premium_required'));
+    : lobbyCreateBlock(name) ?? lobbyCreateWhy(options);
 
   const friend: FriendOptions | null = real ? realFriendOptions(real) : friendOptionsOn(options) ? options.friend_settings : null;
   const layout = real ? realLayoutFor(real, seatCount, settingsPlayoff(friend, settings)) : null;

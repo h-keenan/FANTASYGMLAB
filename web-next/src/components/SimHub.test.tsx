@@ -24,7 +24,7 @@ const league = (over: Partial<LeagueSummary> = {}): LeagueSummary => ({
   opens_at: null, starts_at: null, game_time_utc: "01:00", is_member: true, team_name: "Mine", name_hidden: false, day: 3, next_due_at: null, ...over,
 });
 
-const OFF: HomeSources = { daily: { status: "off" }, gauntlet: { status: "off" }, ranked: { status: "off" }, lobbies: { status: "off" }, leagues: { status: "off" }, myLobbies: { status: "off" }, offers: {}, gaps: {} };
+const OFF: HomeSources = { daily: { status: "off" }, gauntlet: { status: "off" }, ranked: { status: "off" }, lobbies: { status: "off" }, leagues: { status: "off" }, myLobbies: { status: "off" }, offers: {}, gaps: {}, away: {} };
 
 function mount(over: Partial<Parameters<typeof SimHub>[0]> = {}) {
   const props = {

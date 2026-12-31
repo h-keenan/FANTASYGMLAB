@@ -906,6 +906,17 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
     closed = phase_closed(ctx.snap, state, ctx.rules)
     if closed:
         return say(closed)
+    live = rows_of(leagues, ctx.lid, statuses=LIVE)
+    if counter_of is None and (same := _same_open_offer(live, row_deal(mine, partner, give, get, drops))) is not None:
+        # the same offer to the same person is the one already made (a second device, a retry whose first try got through): unless its players
+        # have since moved or been tied up in another deal, which is refused exactly as a new offer would be
+        if not players_ok(state, {**same, "from_drops": []}):
+            return say("players_moved")
+        if (held := lock_refusal(ctx, state, dict(same), (), now)) is not None:
+            return held
+        if any(p in _others_locked([r for r in live if r["id"] != same["id"]], "") for p in (*give, *get)):
+            return say("already_in_trade")
+        return _answer_existing(ctx, same)
     if other is None:  # an AI team: the solo rules, the season cap and "one offer per week", before anything is stored
         from modules.sim import friend_ai_trades as fai  # late: it reads this module
 
@@ -921,7 +932,6 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
         return say("players_moved")
     if (held := lock_refusal(ctx, state, row, (), now)) is not None:
         return held
-    live = rows_of(leagues, ctx.lid, statuses=LIVE)
     if any(p in _others_locked(live, "") for p in (*give, *get)):
         return say("already_in_trade")
     opens = [r for r in live if r["status"] == OPEN and r["id"] != (str(counter_of["id"]) if counter_of else "")]
@@ -939,6 +949,30 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
     return ctx, row
 
 
+def row_deal(from_tid: str, to_tid: str, give: Sequence[str], get: Sequence[str], drops: Sequence[str]) -> tuple[Any, ...]:
+    """What makes two offers the same offer: the same team to the same team, the same players each way and the same drops, in any order."""
+
+    return (from_tid, to_tid, frozenset(give), frozenset(get), frozenset(drops))
+
+
+def _same_open_offer(rows: Sequence[Mapping[str, Any]], deal: tuple[Any, ...]) -> dict[str, Any] | None:
+    """The oldest open offer that is exactly ``deal`` (the earliest wins, so two copies that landed together settle on one)."""
+
+    twins = [dict(r) for r in rows if r["status"] == OPEN and row_deal(str(r["from_tid"]), str(r["to_tid"]), r["give"], r["get"], r.get("from_drops") or []) == deal]
+    return min(twins, key=lambda r: (str(r["created_at"]), str(r["id"]))) if twins else None
+
+
+def _answer_existing(ctx: Ctx, made: Mapping[str, Any]) -> dict[str, Any]:
+    """The answer to an offer that was already made: the same success a double tap gets, with the existing offer's id."""
+
+    extra: dict[str, Any] = {}
+    if ai_side(made) == "to":
+        from modules.sim import friend_ai_trades as fai  # late: it reads this module
+
+        extra = fai.reply_extras(ctx.league, made)
+    return reply(trade_id=made["id"], status=OPEN, duplicate=True, week=int(made["week"]), expires_after_week=int(made["expires_week"]) - 1, **extra)
+
+
 def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
     """Insert the prepared row. The id is a fixed function of (league, team, command id), so a double tap is the same row."""
 
@@ -954,6 +988,21 @@ def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
         raise SimStoreError(err)
     made = row_of(ctx.leagues, ctx.lid, str(row["id"]))
     return reply(trade_id=row["id"], status=made["status"] if made else OPEN, duplicate=True, **extra)
+
+
+def _settle_twins(ctx: Ctx, row: Mapping[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
+    """Two requests with the same deal that arrived together both passed the check before either was stored. Once both are stored the
+    earlier one stays and the later one removes itself and answers with the earlier one's id, so the pair is never used up twice. (Only
+    narrowly missed when the later one was stored and counted before the earlier one was written: the next send says it is already made.)"""
+
+    if answer.get("duplicate") or row.get("counter_of"):
+        return answer
+    deal = row_deal(str(row["from_tid"]), str(row["to_tid"]), row["give"], row["get"], row.get("from_drops") or [])
+    first = _same_open_offer(rows_of(ctx.leagues, ctx.lid, statuses=LIVE), deal)
+    if first is None or first["id"] == row["id"]:
+        return answer
+    ctx.leagues.b.delete(TRADES, filters={"id": str(row["id"]), "status": OPEN})
+    return _answer_existing(ctx, first)
 
 
 def _repeat(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -978,7 +1027,7 @@ def make_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping
     if isinstance(prepared, dict):
         return prepared
     mark_here(prepared[0], prepared[1]["from_tid"], now)  # before the row: an offer never stands on a team an AI GM still runs
-    return _store_offer(*prepared)
+    return _settle_twins(prepared[0], prepared[1], _store_offer(*prepared))
 
 
 def counter(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:

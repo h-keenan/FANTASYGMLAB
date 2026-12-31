@@ -1073,6 +1073,7 @@ def test_export_my_data_returns_every_table(monkeypatch):
         "community_shared_trade_reactions",
     }
     assert body["tables"]["profiles"] == [{"user_id": "user-123"}]
+    assert set(body["fantasy_sim"]) >= {"username", "friends_leagues", "chat_messages", "trade_offers", "daily_results", "age_answer"}
 
 
 def test_export_my_data_reports_a_per_table_error_instead_of_failing_the_whole_request(monkeypatch):

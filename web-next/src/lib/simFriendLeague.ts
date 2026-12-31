@@ -4,7 +4,7 @@
 // share. Pure, no React. Backend: modules/sim/friend_league.py and friend_settings.py (docs/fantasy-sim-api.md, "Friend leagues on the
 // shared engine"). With the server flag off none of this appears: `friend_settings` is missing from the options and a lobby view has
 // no `settings`, so every page falls back to the lobby it always showed.
-import { localDayTimeText, ordinal, type LeagueDayInfo, type LeagueTonight, type LeagueLastResult } from "./simLeagues.ts";
+import { awayTakenText, LEAGUE_AI_RUNNING, localDayTimeText, ordinal, type LeagueAway, type LeagueDayInfo, type LeagueTonight, type LeagueLastResult } from "./simLeagues.ts";
 import { localizeUtcTimes, type FriendCommissioner } from "./simFriendCommissioner.ts";
 import type { LeagueRules, LobbyOpenSeat, LobbyRules, LobbyRulesBody } from "./simFriendRules.ts";
 import type { SimLobby } from "./simLobby.ts";
@@ -499,8 +499,8 @@ export function friendLastText(last: LeagueLastResult | null): { title: string; 
   return { title: `Last week: ${word} ${your_pts} to ${opp_pts}`, note: `vs ${opponent}` };
 }
 
-export function friendLineupStatus(ai: boolean, closed: boolean): string {
-  if (ai) return "An AI GM is running your team because you were away. Take back control to set your own lineup.";
+export function friendLineupStatus(ai: boolean, closed: boolean, away?: LeagueAway | null): string {
+  if (ai) return away ? awayTakenText(away) : LEAGUE_AI_RUNNING;
   if (closed) return "Moves are closed until the games are played.";
   return "Set your lineup before the week locks. It sets itself if you are away.";
 }

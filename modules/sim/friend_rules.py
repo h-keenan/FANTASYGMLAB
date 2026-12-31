@@ -43,6 +43,8 @@ _SWITCH_LABEL = {"ai_takeover": "AI GM takes over for people who are away", "bes
                  "free_pickups": "Free pickups after waivers"}
 _SWITCH_DETAIL = {
     "ai_takeover": "On: an AI GM runs a team after its manager misses two weeks in a row, or when the manager leaves. "
+                   "It sets the lineup, claims and drops players, moves hurt players to the injured list and can trade with AI teams. "
+                   "A manager who is back takes the team back with one tap, and what the AI GM already did stays. "
                    "Off: nobody touches a team whose manager is away or gone, so it makes no pickups, drops or trades until its manager is back, "
                    "a new manager takes it over, or the commissioner hands it to an AI GM.",
     "best_lineup": "On: if a manager sets no lineup for a week, the best available players start (hurt players and players on a bye do not). "

@@ -2249,11 +2249,16 @@ def export_my_data(user: dict[str, Any] = Depends(require_user)) -> dict[str, An
     for table in _EXPORTABLE_USER_TABLES:
         rows, error = account_store.fetch_rows(config, access_token, table, user_id=user_id)
         tables[table] = rows if not error else {"error": error}
+    # Fantasy Sim data lives in service-role-only tables, so it is read here on the server by this person's id (modules.account_store.export_sim_data):
+    # only their own rows, in sections that each say what they hold, how many, and whether the list was cut. A section that cannot be read names itself.
+    service = _sim_lobby_service_role()
+    sim = account_store.export_sim_data(account_store.ServiceRows(service["url"], service["service_role_key"]), user_id=user_id)
     return {
         "ok": True,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "user": {"id": user_id, "email": user.get("email") or ""},
         "tables": tables,
+        "fantasy_sim": sim,
     }
 
 

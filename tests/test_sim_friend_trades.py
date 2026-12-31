@@ -1254,3 +1254,41 @@ def test_the_commissioner_can_still_veto_a_claim_that_was_given_back(monkeypatch
     env.store.set_league(lid, {"locked_until": iso(env.clock[0] - timedelta(seconds=1))})
     assert ft._heal(ft.load_ctx(env.store, env.store.get(lid)), dict(row), state_of(env, lid), env.clock[0])["status"] == "review"
     assert tpost(env, "host", lid, f"{made['trade_id']}/veto")["status"] == "vetoed" and not people_trades(env, lid)
+
+
+def test_the_same_open_offer_to_the_same_person_is_the_one_already_made():
+    env, code, lid = league()
+    ann, ben = pids(env, lid, "ann", 3), pids(env, lid, "ben", 3)
+    first = offer(env, lid, "ann", "ben", [ann[0], ann[1]], [ben[0]])
+    assert first["ok"] and first["duplicate"] is False
+    again = offer(env, lid, "ann", "ben", [ann[1], ann[0]], [ben[0]])  # a retry with a new command id, the players in another order
+    assert again["ok"] and again["duplicate"] is True and again["trade_id"] == first["trade_id"] and again["status"] == "open"
+    assert len([r for r in people_offers(env, lid)]) == 1
+    other = offer(env, lid, "ann", "ben", [ann[2]], [ben[2]])  # a different deal still counts, so the pair keeps both of its places
+    assert other["ok"] and other["duplicate"] is False
+    assert offer(env, lid, "ann", "ben", [ann[0], ann[1]], [ben[0]])["trade_id"] == first["trade_id"]  # not an "at most 2 open offers" answer
+    assert tpost(env, "ann", lid, f"{first['trade_id']}/cancel")["ok"]
+    fresh = offer(env, lid, "ann", "ben", [ann[0], ann[1]], [ben[0]])
+    assert fresh["ok"] and fresh["duplicate"] is False and fresh["trade_id"] != first["trade_id"]  # once it is closed, the same deal can be offered again
+
+
+def test_two_identical_offers_that_arrive_together_leave_one_row():
+    env, code, lid = league()
+    ann, ben = pids(env, lid, "ann", 1), pids(env, lid, "ben", 1)
+    body = lambda: {"command_id": cid(), "expected_week": week(env, lid), "partner": tid_of(env, lid, "ben"), "give": ann, "get": ben, "drops": []}
+    a = ft.prepare_offer(env.store, lid, "ann", body(), env.clock[0])  # both requests pass the check before either is stored
+    b = ft.prepare_offer(env.store, lid, "ann", body(), env.clock[0] + timedelta(seconds=1))
+    assert isinstance(a, tuple) and isinstance(b, tuple)
+    out_a = ft._settle_twins(a[0], a[1], ft._store_offer(*a))
+    out_b = ft._settle_twins(b[0], b[1], ft._store_offer(*b))
+    assert len(people_offers(env, lid)) == 1 and out_a["trade_id"] == out_b["trade_id"] and out_b["duplicate"] is True and out_b["ok"] is True
+
+
+def test_an_identical_offer_whose_players_are_tied_up_in_another_deal_is_refused_not_answered_as_made():
+    env, code, lid = league(review="commissioner", people=(("ann", "Ann FC"), ("ben", "Ben FC"), ("cat", "Cat FC")))
+    star = pids(env, lid, "ann")
+    first = offer(env, lid, "ann", "ben", star, pids(env, lid, "ben"))
+    second = offer(env, lid, "ann", "cat", star, pids(env, lid, "cat"))
+    assert tpost(env, "ben", lid, f"{first['trade_id']}/accept")["status"] == "review"
+    assert offer(env, lid, "ann", "cat", star, pids(env, lid, "cat"))["reason"] == "already_in_trade"  # the same offer as `second`, but its players are held now
+    assert second["ok"]

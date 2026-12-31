@@ -32,7 +32,7 @@ import {
 } from "@/lib/simGame";
 import type { SimTab } from "@/lib/simGameFlow";
 import { tradeLinkFrom, tradesPathWith } from "@/lib/simFriendTrades";
-import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from "@/lib/simLeagues";
+import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel } from "@/lib/simLeagues";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from "@/lib/simSource";
 import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
@@ -66,15 +66,21 @@ export function SimLeagueClock({ caps }: { caps: SimCaps }) {
   );
 }
 
-/** While an AI GM plays this seat: say so, and give the seat back with one tap (any move does the same). */
+/**
+ * Two notes about being away, each with one tap that counts as being here (any move does the same; only looking at the league does not):
+ * after a missed week, a calm warning that an AI GM takes the team after one more; once an AI GM runs the seat, what it does and the way back.
+ */
 function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: number; caps: SimCaps; onBack: () => void }) {
   const cmd = useLeagueCommand(id);
-  if (caps.seat_mode !== "autopilot") return null;
+  const taken = caps.seat_mode === "autopilot";
+  const warn = taken ? null : awayWarning(caps.away);
+  if (!taken && !warn) return null;
   return (
     <Surface variant="primary">
-      <div className="flex flex-col gap-2" data-testid="ai-seat">
-        <p className="text-sm" role="status">{LEAGUE_AI_RUNNING}</p>
-        <Button fullWidth loading={cmd.busy} disabled={caps.closed} disabledReason={caps.closed ? "Moves are closed until game time passes." : undefined} onClick={async () => { const out = await cmd.run({ kind: "check_in" }, week); if (out && out.kind !== "retry") onBack(); }}>{LEAGUE_TAKE_BACK}</Button>
+      <div className="flex flex-col gap-2" data-testid={taken ? "ai-seat" : "away-warning"}>
+        {warn ? <p className="text-base font-semibold">{warn.title}</p> : null}
+        <p className="text-sm" role="status">{warn ? warn.line : awayTakenText(caps.away)}</p>
+        <Button fullWidth loading={cmd.busy} disabled={caps.closed} disabledReason={caps.closed ? "Moves are closed until game time passes." : undefined} onClick={async () => { const out = await cmd.run({ kind: "check_in" }, week); if (out && out.kind !== "retry") onBack(); }}>{warn ? warn.button : LEAGUE_TAKE_BACK}</Button>
       </div>
     </Surface>
   );

@@ -47,6 +47,7 @@ import { SimNotice, SimOpenersProvider, SimPreviewBanner, SimRowAccordion, creat
 import { simNoticeStore } from '../lib/simMoments';
 import SimHub from '../components/SimHub';
 import { SimDailyCard } from '../components/SimDailyViews';
+import { commandBody, commandOutcome, sendOnce } from '../lib/simLeagues';
 import { EMPTY_SOURCES, startHomeReads, type HomeSources } from '../lib/simHomePage';
 import { publishHomeOffers } from '../lib/simSignals';
 import { simMenuHero, simRulesParts } from '../lib/simSummaries';
@@ -232,6 +233,22 @@ export default function GmGameScreen({ navigation, route }: Props) {
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
 
   const notify = useCallback((message: string, tone: SimGameTone = 'warning') => setNotice(message ? { message, tone } : null), []);
+  // "I'm here" on Your turn: the league's check_in, sent once however many times a lost connection makes it go out (lib/simLeagues.ts sendOnce).
+  const checkIn = useCallback(async (leagueId: string, week: number) => {
+    try {
+      const out = commandOutcome(await sendOnce(`${leagueId}:check_in:home`, (commandId) => api.sendLeagueCommand(leagueId, commandBody({ kind: 'check_in' }, week, commandId))));
+      if (out.kind === 'done') {
+        setHomeSources((cur) => {
+          const rest = { ...cur.away };
+          delete rest[leagueId];
+          return { ...cur, away: rest };
+        });
+        notify('Got it. You are here.', 'success');
+      } else notify(out.message, 'warning');
+    } catch {
+      notify('Could not reach the server. Try again.', 'warning');
+    }
+  }, [notify]);
   const goPaywall = useCallback(() => {
     closeOverlaysThen(() => navigation.navigate('Paywall'));
   }, [navigation]);
@@ -910,6 +927,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         onDelete={deleteSaved}
         onStart={(body) => void createGame(body)}
         onCustomize={(seed) => { setSetupSeed(seed); dispatch({ type: 'setup' }); }}
+        onCheckIn={checkIn}
       />
     </>,
   );

@@ -1680,6 +1680,23 @@ def add_lobby_routes(
             raise SimStoreError("Supabase tables are not set up yet.")
         return LeagueStore(league_backend_factory())
 
+    def hosting_leagues() -> LeagueStore | None:
+        """The league store when started leagues can be told from finished ones (the shared engine is on), else None."""
+
+        return leagues() if friend_on() and league_backend_factory is not None else None
+
+    def hosting_left(s: lobby.LobbyStore, uid: str, pro: bool) -> int:
+        try:
+            return s.hosting_left(uid, pro, hosting_leagues())
+        except SimStoreError:  # the league tables are down: count every started lobby, the answer before this rule
+            return s.hosting_left(uid, pro, None)
+
+    def lost_race(s: lobby.LobbyStore, lobby_id: str, uid: str, pro: bool) -> bool:
+        try:
+            return s.lost_hosting_race(lobby_id, uid, pro, hosting_leagues())
+        except SimStoreError:
+            return s.lost_hosting_race(lobby_id, uid, pro, None)
+
     def view_of(row: dict[str, Any], members: list[dict[str, Any]], uid: str, loaded: dict[str, Any] | None = None) -> dict[str, Any]:
         out = lobby.lobby_view(row, members, uid)
         if not friend_on():
@@ -1715,8 +1732,14 @@ def add_lobby_routes(
     def lobby_options(user: dict[str, Any] = Depends(require_user)):
         pro = bool(is_pro(user))
         used = False if pro else bool(free_season_used(user))
+        uid = str(user.get("id") or "")
+        try:
+            left = hosting_left(store(), uid, pro)  # a person at the limit is told here, before they fill in a form
+        except SimStoreError:
+            left = 1  # the options never needed the lobby tables: a create that cannot be counted is not refused here (the create itself says so)
         return {"ok": True, "reason": "", "is_premium": pro, "free_season_used": used,
-                "can_create": pro or not used, "upsell": None if pro or not used else lobby.UPSELL_HOST,
+                "can_create": (pro or not used) and left > 0, "upsell": None if pro or not used else lobby.UPSELL_HOST,
+                **({"why_not": "lobby_limit_reached", "message": lobby.limit_message(pro)} if (pro or not used) and left <= 0 else {}),
                 "week_hours": [{"hours": h, "label": lobby.WEEK_LABELS[h], "season_days": lobby.season_days(h)} for h in lobby.WEEK_HOURS],
                 "default_week_hours": lobby.DEFAULT_WEEK_HOURS, "team_counts": list(TEAM_COUNTS), "default_teams": lobby.DEFAULT_TEAMS,
                 "name_max": lobby.NAME_MAX, "team_name_max": lobby.TEAM_NAME_MAX,
@@ -1791,9 +1814,12 @@ def add_lobby_routes(
         if not pro and free_season_used(user):
             return lobby.reply("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
         s = store()
-        if s.hosted_count(uid) >= (lobby.MAX_HOSTED_PRO if pro else lobby.MAX_HOSTED_FREE):
-            return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST)
+        if hosting_left(s, uid, pro) <= 0:
+            return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         row = s.create(uid, name=name, visibility=visibility, week_hours=hours, teams=teams, team_name=team_name, settings=host_settings, rules=start_rules)
+        if lost_race(s, str(row["id"]), uid, pro):  # two creates at once both passed the count: the later one gives way
+            s.delete_lobby(str(row["id"]))
+            return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         return lobby.reply(lobby=one(s, row["code"], uid), is_premium=pro)
 
     @router.get("/lobbies/{code}")

@@ -164,6 +164,19 @@ export interface LeagueLastResult {
   you: { opponent: string; your_pts: number; opp_pts: number; result: "win" | "loss" | "tie" } | null;
 }
 
+/** What the server says about a person who missed a week in a friends league (modules/sim/league_views.py `away_info`). */
+export interface LeagueAway {
+  /** Weeks missed in a row. Any move of yours (a lineup, a claim, a cut, a trade, or "I'm here") puts it back to 0 at once; only looking does not. */
+  missed: number;
+  /** An AI GM runs the team after this many missed weeks in a row. */
+  after: number;
+  /** The commissioner's "AI GM takes over" switch. */
+  takeover: boolean;
+  /** An AI GM is really moving the team (it is on autopilot and the switch is on, or the commissioner handed it over). */
+  ai_runs: boolean;
+  taken_over: boolean;
+}
+
 export interface LeagueDayResponse extends LeagueEnvelope {
   league: LeagueDayInfo;
   you: {
@@ -175,6 +188,8 @@ export interface LeagueDayResponse extends LeagueEnvelope {
     record: LeagueStanding | null;
     /** A friends league in play: how many of your starting slots are empty, hurt or on a bye. Absent when none. */
     lineup_gaps?: number;
+    /** A friends league: you missed a week, or an AI GM already runs your team. Absent otherwise (and on an older server). */
+    away?: LeagueAway;
   };
   tonight: LeagueTonight | null;
   last_result: LeagueLastResult | null;
@@ -319,7 +334,32 @@ export const LEAGUE_LOBBY_NOTE = "AI GMs fill every open seat when the league st
 export const LEAGUE_REVIEW_LINEUP = "Review lineup";
 export const LEAGUE_FIND_PLAYERS = "Find players";
 export const LEAGUE_TAKE_BACK = "Take back control";
-export const LEAGUE_AI_RUNNING = "An AI GM is running your team because you were away. Take back control to set your own lineup.";
+/** What an AI GM really does with a team (the engine's AI seat: modules/sim/game_engine.py `_week_moves`): the words every banner and the league settings share. */
+export const AI_GM_DOES = "sets your lineup, claims and drops players, moves hurt players to the injured list and can trade with AI teams";
+export const LEAGUE_AI_RUNNING = `An AI GM is running your team because you were away. It ${AI_GM_DOES}. Take back control to run it yourself. What it already did stays.`;
+export const LEAGUE_HELD = "Nobody is running your team because you were away. It makes no pickups, drops or trades until you are back, and its lineup still sets itself. Take back control to run it yourself.";
+export const LEAGUE_IM_HERE = "I'm here";
+
+/** The banner for a team an AI GM (or nobody, with the commissioner's switch off) runs because its manager was away. */
+export function awayTakenText(away: Pick<LeagueAway, "ai_runs"> | null | undefined): string {
+  return away && !away.ai_runs ? LEAGUE_HELD : LEAGUE_AI_RUNNING;
+}
+
+/**
+ * The calm warning after a missed week, before an AI GM takes the team: null when there is nothing to say (no missed week, the team is
+ * already taken, or the commissioner switched "AI GM takes over" off, so nothing is lost by being away).
+ */
+export function awayWarning(away: LeagueAway | null | undefined): { title: string; line: string; short: string; button: string } | null {
+  if (!away || away.taken_over || !away.takeover || away.missed < 1) return null;
+  const left = Math.max(1, away.after - away.missed);
+  const weeks = left === 1 ? "One more missed week" : `${left} more missed weeks`;
+  return {
+    title: away.missed === 1 ? "You missed a week" : `You missed ${away.missed} weeks`,
+    line: `${weeks} and an AI GM runs your team. It ${AI_GM_DOES}. Tap I'm here, or make any move, to stay in charge.`,
+    short: `${weeks} and an AI GM runs your team`,
+    button: LEAGUE_IM_HERE,
+  };
+}
 export const LEAGUE_NAME_HIDDEN_NOTE = "Other people see your team as Team N for now. A founder is looking at the name.";
 export const LEAGUE_LOAD_ERROR = "Could not load this league. Try again.";
 export const LEAGUE_REFRESH_ERROR = "Could not refresh. Showing what we had.";
@@ -477,7 +517,7 @@ export function lastNightText(last: LeagueLastResult | null): { title: string; n
 }
 
 export function lineupStatusLine(day: LeagueDayResponse, closed: boolean): string {
-  if (day.you.mode === "autopilot") return LEAGUE_AI_RUNNING;
+  if (day.you.mode === "autopilot") return awayTakenText(day.you.away);
   if (closed) return "Moves are closed until game time passes.";
   return "Set your lineup before game time. It sets itself if you are away.";
 }
@@ -614,6 +654,29 @@ export function createCommandIds(make: () => string = newCommandId) {
       open.delete(intent);
     },
   };
+}
+
+/** Writes that are not tied to one screen's hook (the solo screens' calls into a shared league): one table for the whole app. */
+const sendingIds = createCommandIds();
+
+/**
+ * Sends one league write under ONE command id per user action. The id is kept until the server answers (done, refused, closed: any
+ * answer, also a 4xx), so a write that got no answer (lost connection, a timeout, a 5xx) goes out again under the same id and the server
+ * recognises it as the same command and does not run it twice. `intent` names the action (the same tap again is the same intent).
+ * A "busy" answer keeps the id too: that is the server asking to be tried again.
+ */
+export async function sendOnce<T>(intent: string, send: (commandId: string) => Promise<T>, ids = sendingIds): Promise<T> {
+  const id = ids.idFor(intent);
+  let out: T;
+  try {
+    out = await send(id);
+  } catch (error) {
+    const status = (typeof error === "object" && error !== null ? (error as { status?: number }).status : undefined) ?? 0;
+    if (status >= 400 && status < 500) ids.settle(intent);
+    throw error;
+  }
+  if ((out as { reason?: string } | null)?.reason !== "busy") ids.settle(intent);
+  return out;
 }
 
 export function commandBody(cmd: LeagueCommand, expectedWeek: number, commandId: string): Record<string, unknown> {
