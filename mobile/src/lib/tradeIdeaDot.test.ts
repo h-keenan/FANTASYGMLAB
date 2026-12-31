@@ -26,7 +26,7 @@ test('opening the menu starts no trade-idea read and no per-open saved-leagues r
 });
 
 test('one saved-leagues read is shared by every league switcher', () => {
-  const sw = readFileSync(join(import.meta.dirname, '../components/LeagueSwitcherHeaderButton.tsx'), 'utf8');
+  const sw = readFileSync(join(import.meta.dirname, '../components/PlaceSwitcherSheet.tsx'), 'utf8');
   assert.doesNotMatch(sw, /from\('saved_leagues'\)/);
   assert.match(sw, /useSavedLeagues\(/);
 });

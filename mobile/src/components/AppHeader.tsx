@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { getHeaderTitle } from '@react-navigation/elements';
 import { useIsFocused } from '@react-navigation/native';
@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppText from './AppText';
 import HeaderBackdrop from './HeaderBackdrop';
 import LeagueHeaderMenu from './LeagueHeaderMenu';
+import PlaceButton from './PlaceButton';
+import PlaceSwitcherSheet from './PlaceSwitcherSheet';
 import Icon from './Icon';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -17,6 +19,7 @@ import { ribbonCollapsed, type HeaderChip, type HeaderChipTone } from '../lib/ap
 import { pageScrollYSV } from '../lib/footerScrollUI';
 import { haptic } from '../lib/haptic';
 import { useHeaderChips } from '../lib/headerChips';
+import { isPlaceRootRoute, placeForRoute } from '../lib/placeRoutes.ts';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
@@ -42,6 +45,17 @@ export default function AppHeader({ options, route, navigation }: NativeStackHea
   const under = navigation.getState().routes.findIndex((r) => r.key === route.key) > 0;
   const tint = options.headerTintColor ?? colors.textPrimary;
   const title = getHeaderTitle(options, route.name);
+  // The header button (lib/headerPlace.ts): a page in a Sim place, or "All your leagues", carries it here. A real league's pages carry it through
+  // their own title (components/ScreenHeaderTitle.tsx), except News, which is named by the page itself.
+  const place = placeForRoute(route.name, route.params);
+  const placeHere = place !== null && (place.kind !== 'league' || route.name === 'News');
+  const placeRoot = placeHere && isPlaceRootRoute(route.name);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [switcherSeen, setSwitcherSeen] = useState(false);
+  const openSwitcher = () => {
+    setSwitcherSeen(true);
+    setSwitcherOpen(true);
+  };
 
   const focused = useIsFocused();
   const reduced = useReducedMotion();
@@ -75,7 +89,9 @@ export default function AppHeader({ options, route, navigation }: NativeStackHea
         <View style={[styles.row, { paddingLeft: Math.max(insets.left, left ? spacing.xs : spacing.lg), paddingRight: Math.max(insets.right, spacing.sm) }]}>
           {left}
           <View style={styles.title}>
-            {typeof options.headerTitle === 'function' ? (
+            {placeHere && placeRoot ? (
+              <PlaceButton place={place} onOpen={openSwitcher} />
+            ) : typeof options.headerTitle === 'function' ? (
               options.headerTitle({ children: title, tintColor: tint })
             ) : title ? (
               <AppText style={styles.titleText} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3}>
@@ -83,8 +99,10 @@ export default function AppHeader({ options, route, navigation }: NativeStackHea
               </AppText>
             ) : null}
           </View>
+          {placeHere && !placeRoot ? <PlaceButton compact place={place} onOpen={openSwitcher} /> : null}
           {options.headerRight ? options.headerRight({ canGoBack: under, tintColor: tint }) : <DefaultHeaderRight params={route.params} />}
         </View>
+        {placeHere && switcherSeen ? <PlaceSwitcherSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} place={place} /> : null}
         {hasRibbon ? (
           <Animated.View style={[styles.ribbon, ribbonStyle]}>
             <Ribbon chips={chips} />

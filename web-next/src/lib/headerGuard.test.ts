@@ -39,10 +39,11 @@ describe("header guard", () => {
   });
 
   it("app switcher: names wrap (no numberOfLines on the league name), crest, search from 6", () => {
-    const app = read(APP, "components/LeagueSwitcherHeaderButton.tsx");
+    const app = read(APP, "components/PlaceSwitcherSheet.tsx");
     expect(app).not.toMatch(/numberOfLines=\{1\}>\s*\{row\.league_name/);
-    expect(app).toContain("LeagueCrest");
-    expect(app).toContain("SWITCHER_SEARCH_FROM");
+    expect(app).toContain("PlaceCrest");
+    // Search from 6 leagues lives in the shared model (lib/placeSwitcher.ts), which the app sheet builds its list from.
+    expect(app).toContain("buildSwitcher");
   });
 
   it("the status-header kickers do not repeat a page label (Today / Team)", () => {

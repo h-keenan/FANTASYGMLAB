@@ -664,9 +664,10 @@ export default function GmGameScreen({ navigation, route }: Props) {
   // The game draws its own orb above the Advance pill, so the global GM orb steps aside while it is up.
   useEffect(() => {
     // Only while the stack (and so SimGameOrb) is really rendered; hasStack alone can be true with no game/ctx yet.
-    simGameChrome.set(hasStack && Boolean(game) && Boolean(ctx));
+    // The new-game setup pins its own bar to the bottom, so the footer and orb step aside there too.
+    simGameChrome.set((hasStack && Boolean(game) && Boolean(ctx)) || flow.view === 'setup');
     return () => simGameChrome.set(false);
-  }, [hasStack, game, ctx]);
+  }, [hasStack, game, ctx, flow.view]);
   // Continue: back to Sim home, scrolled to the top by the page-change key (simTo flag), footer restored.
   const closeSimToResult = () => {
     setSimToResult(null);
