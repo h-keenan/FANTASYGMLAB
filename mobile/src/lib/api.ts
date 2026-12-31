@@ -3241,6 +3241,12 @@ export interface ScheduleResponse {
   ok: true;
   team: string | null;
   season?: number;
+  /** "current" (this or the coming season), "finished" (last season, the next is not out), "not_published". */
+  season_state?: "current" | "finished" | "not_published";
+  /** The season in words, e.g. "2026 season (finished)". */
+  heading?: string;
+  /** Plain line under the heading, e.g. "The 2027 schedule is not out yet." Empty when there is nothing to add. */
+  notice?: string;
   weeks: ScheduleWeek[];
 }
 

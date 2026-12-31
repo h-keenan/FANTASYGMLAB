@@ -649,8 +649,9 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
 function ScheduleSection({ playerId }: { playerId: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { state, retry } = useRefreshableLoad(() => api.getPlayerSchedule(playerId).then((r) => r.weeks), playerId, 0, "Couldn't load this player's schedule.");
-  const weeks = loadData(state);
+  const { state, retry } = useRefreshableLoad(() => api.getPlayerSchedule(playerId), playerId, 0, "Couldn't load this player's schedule.");
+  const schedule = loadData(state);
+  const weeks = schedule ? schedule.weeks : null;
 
   if (state.status === 'error') {
     return <ErrorState title="Couldn't load the schedule" message={state.message} onRetry={retry} compact />;
@@ -667,10 +668,12 @@ function ScheduleSection({ playerId }: { playerId: string }) {
     );
   }
   if (weeks.length === 0) {
-    return <AppText style={styles.notice}>No schedule available for this player's team yet.</AppText>;
+    return <AppText style={styles.notice}>{schedule?.notice || "No schedule available for this player's team yet."}</AppText>;
   }
   return (
     <GlassCard radius="md" padding="lg">
+      {schedule?.heading ? <AppText style={styles.scheduleHeading}>{schedule.heading}</AppText> : null}
+      {schedule?.notice ? <AppText style={styles.scheduleNotice}>{schedule.notice}</AppText> : null}
       <AppText style={styles.scheduleDisclaimer}>
         Real opponent, market lines, and opponent defense strength (from actual points allowed).
         They are never used to adjust this player's value or rankings.
@@ -2016,6 +2019,17 @@ function createStyles(colors: ThemeColors) {
   },
   statsSkeletonWrap: { marginTop: spacing.sm },
   statsSkeletonLabel: { marginBottom: spacing.sm },
+  scheduleHeading: {
+    fontSize: FS.bodySm,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  scheduleNotice: {
+    fontSize: FS.label,
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+  },
   scheduleDisclaimer: {
     fontSize: FS.caption,
     color: colors.textTertiary,

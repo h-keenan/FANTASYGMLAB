@@ -248,6 +248,8 @@ from modules import (
     news_intelligence,
     news_signal,
     nfl_schedule,
+    nflverse_advanced_stats,
+    player_schedule,
     trade_grade,
     player_awards,
     player_background_profile,
@@ -11882,8 +11884,16 @@ def get_player_schedule(
     if not team:
         return {"ok": True, "team": None, "weeks": []}
 
-    season = sleeper.default_player_stats_season()
-    weeks = nfl_schedule.team_schedule(str(team), season)
+    clock = season_clock.season_clock()
+    view = player_schedule.build_player_schedule(
+        team=str(team),
+        clock_season=clock.season,
+        regular_season_now=clock.phase == season_clock.PHASE_REGULAR,
+        schedule_for=nfl_schedule.team_schedule,
+        team_by_week=lambda year: _player_team_by_week(player_id, year),
+    )
+    season = int(view["season"])
+    weeks = view["weeks"]
     # Real points-allowed-based defense strength (see nfl_schedule's own
     # docstring) attached per week for display only — never a scoring
     # input, same "context only" contract as the rest of this schedule.
@@ -11902,6 +11912,9 @@ def get_player_schedule(
     # — see `_weekly_projection_for_player`'s own docstring for why that
     # matters.
     projectable_weeks = [week for week in weeks if not week.get("bye") and not week.get("played")]
+    if season > clock.season:
+        # A season the clock has not started has no stats to project from (and nothing to fetch).
+        projectable_weeks = []
     if not projectable_weeks:
         for week in weeks:
             week["projection"] = None
@@ -11943,7 +11956,28 @@ def get_player_schedule(
             for week in weeks:
                 week.setdefault("projection", None)
 
-    return {"ok": True, "team": str(team), "season": season, "weeks": weeks}
+    return {
+        "ok": True,
+        "team": str(team),
+        "season": season,
+        "season_state": view["season_state"],
+        "heading": view["heading"],
+        "notice": view["notice"],
+        "weeks": weeks,
+    }
+
+
+def _player_team_by_week(player_id: str, season: int) -> dict[int, str] | None:
+    """The team a player played each week of a season for (nflverse weekly rows; RB/WR/TE only), or None."""
+
+    try:
+        data = nflverse_advanced_stats.weekly_for_sleeper_id(player_id, season)
+    except Exception:
+        return None
+    if not data.get("available"):
+        return None
+    out = {int(week): str((row or {}).get("team") or "").strip().upper() for week, row in (data.get("weeks") or {}).items()}
+    return {week: team for week, team in out.items() if team} or None
 
 
 # ---------------------------------------------------------------------------
