@@ -298,5 +298,5 @@ def test_clean_player_id_and_value_score():
 
 
 def test_a_pick_from_a_team_with_brackets_in_its_name_is_kept_without_the_name():
-    shown = community_trades._anonymized_assets([{"name": "2027 Round 2 (The (Other) Guys)", "position": "PICK"}], {})
+    shown = ct._anonymized_assets([{"name": "2027 Round 2 (The (Other) Guys)", "position": "PICK"}], {})
     assert shown == [{"name": "2027 Round 2", "position": "PICK"}]
