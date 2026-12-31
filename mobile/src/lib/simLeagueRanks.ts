@@ -99,6 +99,8 @@ export interface BoardEntry {
   points: number;
   titles: number;
   is_you: boolean;
+  /** The card style this person wears (only while card styles are on). */
+  card?: { id: string; name: string } | null;
 }
 
 export interface LeaderboardResponse extends LeagueEnvelope {
@@ -140,6 +142,8 @@ export interface PublicProfile {
   peak_rank: RankInfo;
   badges: ProfileBadge[];
   report: { already_reported: boolean } | null;
+  /** The card style this team wears (only while card styles are on; absent when the table is not set up). */
+  card?: { id: string; name: string } | null;
 }
 
 export interface ProfileResponse extends LeagueEnvelope {
