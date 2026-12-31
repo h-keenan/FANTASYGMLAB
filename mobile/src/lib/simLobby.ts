@@ -221,6 +221,7 @@ const REASONS: Record<string, string> = {
   lobby_not_found: "That code does not match a league. Check it and try again.",
   lobby_full: "That league is full.",
   already_joined: "You already have a seat in this league.",
+  team_name_taken: "Another team in this league already uses that name. Pick a different one.",
   host_cannot_leave: "You are the commissioner of this league. Delete it instead of leaving.",
   not_host: "Only the commissioner can do that.",
   not_enough_members: `A league needs at least ${LOBBY_MIN_TO_START} teams to start. Share the link to get a friend in.`,

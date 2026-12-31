@@ -406,12 +406,19 @@ def ai_manage_reserves(em: Emitter, ev: Evaluator, tid: str) -> list[dict[str, A
 # ------------------------------------------------------------------ trades
 
 
+def _is_the_user(snap: GameSnapshot, state: GameState, tid: str) -> bool:
+    """The team a person plays. A shared league's stored snapshot marks its first seat as "the user" for the engine, but while an AI GM covers
+    that seat it is an AI team like any other. A single-player game has no seats, so its user is always the user."""
+
+    return snap.team(tid).is_user and not ai_runs(state, tid)
+
+
 def enforce_roster_cap(em: Emitter, ev: Evaluator, tid: str) -> list[str]:
     """AI teams over the limit cut their lowest-value bench players. The user is
     never cut for: they must do it themselves before advancing."""
 
     snap, state = em.snap, em.state
-    if snap.team(tid).is_user:
+    if _is_the_user(snap, state, tid):
         return []
     params = team_params(snap, tid)
     cut: list[str] = []
