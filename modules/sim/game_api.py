@@ -47,7 +47,7 @@ from modules.sim.game_ai import TradeDesk
 from modules.sim.game_rules import rules_info
 from modules.sim.game_engine import advance, ensure_rank_movement, finish_draft, start_from_league
 from modules.sim.game_eval import Evaluator
-from modules.sim.game_result import DECISIONS_VERSION, MAX_DECISIONS, _draft_from_state, all_decisions, build_result
+from modules.sim.game_result import DECISIONS_VERSION, MAX_DECISIONS, _draft_from_state, all_decisions, build_result, result_fits_state
 from modules.sim.game_wrapped import build_wrapped
 from modules.sim.game_watch_report import build_watch_report
 from modules.sim.game_review import build_review
@@ -1473,6 +1473,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         if state.status == "drafting" or snap.settings.dynasty:
             return {**_env(pro, state, "wrong_phase")}
         result = store.get_result(uid, gid) if state.status == "complete" else None
+        if result is not None and not result_fits_state(result, snap, state):
+            result = None
         events = store.load_events(uid, gid, 0)
         return {**_env(pro, state), "wrapped": build_wrapped(snap, state, events, result, is_pro=pro)}
 
@@ -1519,6 +1521,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 return {**_env(pro, state), "result": result, "game": game_json(row, snap, state, pro),
                         "achievements": _ach(store, uid, gid, snap, state)}
             result = store.get_result(uid, gid)
+            if result is not None and not result_fits_state(result, snap, state):
+                result = None  # left from a season that was undone and played again: build it from the log as it is now
             if result is None:
                 with ctx.compute() as ok:
                     if not ok:
