@@ -9,9 +9,7 @@ import { SectionHeading } from "@/components/SectionHeading";
 import { Sheet } from "@/components/ui/Sheet";
 import { ExpandRow } from "@/components/ui/ExpandRow";
 import { Surface } from "@/components/ui/Surface";
-import { DraftChoiceField, useDraftOptions } from "@/components/SimDraftChoice";
 import { api } from "@/lib/api";
-import { draftChoiceBody, draftChoiceChanged, draftChoiceProblem, draftChoiceStart } from "@/lib/simLeagueDraft";
 import { simErrorText } from "@/lib/simErrorText";
 import {
   FRIEND_CHANGES_EMPTY,
@@ -42,23 +40,7 @@ import {
   type FriendSettingsView,
   type FriendValue,
 } from "@/lib/simFriendLeague";
-import {
-  RULES_AFTER_TEAMS,
-  RULES_ORDER_LABEL,
-  RULES_ORDER_LOT,
-  RULES_ORDER_LOT_NOTE,
-  RULES_ORDER_SET,
-  RULES_ORDER_SET_NOTE,
-  RULES_PLAYOFF_LABEL,
-  draftOrderStart,
-  moveRef,
-  refName,
-  rulesBody,
-  switchList,
-  switchesStart,
-  type DraftOrderMode,
-  type RefMember,
-} from "@/lib/simFriendRules";
+import { RULES_AFTER_TEAMS, RULES_PLAYOFF_LABEL, rulesBody, switchList, switchesStart, type RefMember } from "@/lib/simFriendRules";
 import { TRADES_DEADLINE_LABEL, TRADES_REVIEW_LABEL, deadlinePillLabel, reviewPillLabel } from "@/lib/simFriendTrades";
 import { WAIVER_BUDGET_LABEL, WAIVER_BUDGET_NOTE, WAIVER_LABEL, waiverDetail, waiverPillLabel, waiverStart, type WaiverMode } from "@/lib/simFriendWaivers";
 import type { SimLobby } from "@/lib/simLobby";
@@ -243,28 +225,6 @@ export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, act
   );
 }
 
-/** Who picks first: each person with an Up and a Down, the first pick at the top. */
-function DraftOrderList({ order, members, onMove }: { order: string[]; members: RefMember[]; onMove: (index: number, step: -1 | 1) => void }) {
-  return (
-    <Surface padding="none">
-      <ol data-testid="friend-draft-order">
-        {order.map((ref, i) => {
-          const name = refName(ref, members);
-          return (
-            <li key={ref} className="flex items-center justify-between gap-3 p-3" style={i ? { borderTop: "1px solid var(--color-border)" } : undefined}>
-              <span className="text-sm font-semibold">{i + 1}. {name}</span>
-              <span className="flex gap-6">
-                <Button size="sm" variant="ghost" disabled={i === 0} aria-label={`Move ${name} up`} onClick={() => onMove(i, -1)}>Up</Button>
-                <Button size="sm" variant="ghost" disabled={i === order.length - 1} aria-label={`Move ${name} down`} onClick={() => onMove(i, 1)}>Down</Button>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </Surface>
-  );
-}
-
 /** The host's editor, before the start: the same controls, saved to the lobby. Stale or refused answers are said in plain words. */
 export function FriendSettingsEditor({
   options,
@@ -289,32 +249,20 @@ export function FriendSettingsEditor({
   const [busy, setBusy] = useState(false);
   const rules = lobby.rules;
   const refMembers: RefMember[] = lobby.members;
-  const canSetOrder = lobby.members.length > 0 && lobby.members.every((m) => m.ref);
   const [playoff, setPlayoff] = useState(rules?.playoff_teams.current ?? 0);
-  const [mode, setMode] = useState<DraftOrderMode>(rules?.draft_order.current === "set" && canSetOrder ? "set" : "lot");
-  const [order, setOrder] = useState(() => draftOrderStart(rules, refMembers));
   const [deadline, setDeadline] = useState<number | string>(rules?.trade_deadline?.current ?? "");
   const [review, setReview] = useState(rules?.trade_review?.current ?? "");
   const [waiver, setWaiver] = useState(() => waiverStart(rules));
   const [switches, setSwitches] = useState(() => switchesStart(rules));
-  const draftOptions = useDraftOptions();
-  const [choice, setChoice] = useState(() => draftChoiceStart(rules?.draft, null));
-  const [choiceTouched, setChoiceTouched] = useState(false);
-  const draftChanged = Boolean(draftOptions) && draftChoiceChanged(choice, rules?.draft);
   const teamsChanged = teams !== lobby.teams;
   const deadlineNote = rules?.trade_deadline?.choices.find((c) => c.id === deadline)?.text ?? "";
   const reviewNote = rules?.trade_review?.choices.find((c) => c.id === review)?.text ?? "";
   const playoffNote = rules?.playoff_teams.choices.find((c) => c.id === playoff)?.text ?? "";
-  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review, waiver, switches }, teamsChanged), ...(draftChanged ? draftChoiceBody(choice) : {}) };
-  const choiceProblem = draftOptions && choiceTouched ? draftChoiceProblem(choice) : "";
+  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, deadline, review, waiver, switches }, teamsChanged) };
   const nothing = Object.keys(body).length === 0;
 
   const save = async () => {
     if (busy) return;
-    if (draftOptions && draftChoiceProblem(choice)) {
-      setChoiceTouched(true);
-      return;
-    }
     setBusy(true);
     setMessage("");
     setErrors({});
@@ -357,13 +305,6 @@ export function FriendSettingsEditor({
             )}
           </SetupField>
         ) : null}
-        {rules?.draft_order.editable && canSetOrder ? (
-          <SetupField label={RULES_ORDER_LABEL}>
-            <PillRow ariaLabel={RULES_ORDER_LABEL} variant="fill" options={[{ label: RULES_ORDER_LOT, value: "lot" }, { label: RULES_ORDER_SET, value: "set" }]} active={mode} onSelect={(k) => setMode(k === "set" ? "set" : "lot")} />
-            <p className="text-sm" style={muted}>{mode === "set" ? RULES_ORDER_SET_NOTE : RULES_ORDER_LOT_NOTE}</p>
-            {mode === "set" ? <DraftOrderList order={order} members={refMembers} onMove={(i, step) => setOrder((cur) => moveRef(cur, i, step))} /> : null}
-          </SetupField>
-        ) : null}
         {rules?.trade_deadline?.editable ? (
           <SetupField label={TRADES_DEADLINE_LABEL}>
             <PillRow ariaLabel={TRADES_DEADLINE_LABEL} variant="fill" options={rules.trade_deadline.choices.map((c) => ({ label: deadlinePillLabel(c.id), value: String(c.id) }))} active={String(deadline)} onSelect={(k) => setDeadline(rules.trade_deadline?.choices.find((c) => String(c.id) === k)?.id ?? k)} />
@@ -388,7 +329,6 @@ export function FriendSettingsEditor({
             ) : null}
           </SetupField>
         ) : null}
-        {draftOptions ? <DraftChoiceField options={draftOptions} choice={choice} error={choiceProblem || errors.draft} onChange={(next) => { setChoice(next); setChoiceTouched(true); }} /> : null}
         {switchList(rules).some(({ sw }) => sw.editable) ? (
           <SetupToggleGroup>
             {switchList(rules).map(({ key, sw }, i) => (

@@ -15,6 +15,7 @@ import {
   LOBBY_OWN_COPY,
   LOBBY_PLAYING,
 } from "@/lib/simFriendFixtures";
+import { LOBBY_RULES } from "@/lib/simFriendCommissionerFixtures";
 import type { SimLobby } from "@/lib/simLobby";
 
 const push = vi.fn();
@@ -188,15 +189,22 @@ describe("a lobby before the start: Invite friends", () => {
 
 describe("a lobby before the start", () => {
   it("shows the host the settings, who is in, the draft rule, Edit settings and Start as the main button", async () => {
-    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    // The server always sends the draft card's choice (the automatic one when nothing was chosen).
+    const auto = { type: "auto" as const, text: "Automatic draft", seconds: 90, start_at: null, start_text: null, when: null, when_text: null, editable: true };
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_AS_HOST, rules: { ...LOBBY_RULES, draft: auto } }));
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByTestId("friend-settings-summary")).toHaveTextContent("12 teams, 48-hour weeks, PPR");
     expect(screen.getByText("Blitz Bros")).toBeInTheDocument();
-    expect(screen.getByTestId("friend-draft-list")).toHaveTextContent(/by itself/);
-    expect(screen.getByTestId("friend-draft-list")).toHaveTextContent(/random/);
+    expect(screen.getByTestId("friend-draft-list")).toHaveTextContent("Players you want");
+    expect(screen.getByTestId("friend-draft-list")).toHaveTextContent("The computer goes for these first");
+    expect(screen.getByTestId("friend-draft-list")).not.toHaveTextContent(/by itself|random/);
     expect(screen.queryByTestId("friend-draft-rule")).toBeNull(); // said once, in the draft list card
+    // The draft has its own card: the choice in words, with Change for the commissioner. The settings summary no longer lists the draft order.
+    expect(screen.getByTestId("draft-card-headline")).toHaveTextContent("Automatic draft");
+    expect(within(screen.getByTestId("draft-card")).getByRole("button", { name: "Change" })).toBeInTheDocument();
+    expect(screen.getByTestId("friend-rules")).not.toHaveTextContent("Draft order");
     expect(screen.getByRole("button", { name: "Edit settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Set your draft list" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose players" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start league" })).toBeEnabled();
     expect(screen.getByTestId("friend-changes")).toHaveTextContent("The commissioner changed Scoring");
     expect(screen.getByTestId("friend-settings-summary")).toHaveTextContent("48-hour weeks");
@@ -260,7 +268,9 @@ describe("a lobby before the start", () => {
     await screen.findByTestId("friend-settings-summary");
     expect(screen.queryByRole("button", { name: "Edit settings" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Start league" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Set your draft list" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose players" })).toBeInTheDocument();
+    expect(screen.getByTestId("draft-card")).toBeInTheDocument();  // everyone sees the draft card, without the Change button
+    expect(within(screen.getByTestId("draft-card")).queryByRole("button", { name: "Change" })).toBeNull();
     expect(screen.getByTestId("friend-changes")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leave league" })).toBeInTheDocument();
   });
@@ -270,7 +280,7 @@ describe("a lobby before the start", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByTestId("friend-settings-summary")).toHaveTextContent("12 teams, 48-hour weeks, PPR");
     expect(screen.queryByTestId("friend-changes")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Set your draft list" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose players" })).toBeNull();
     expect(screen.getByRole("button", { name: "Join league" })).toBeEnabled();
     // They came to join: the join card is first, and passing the code on waits until they are in.
     expect(screen.queryByRole("button", { name: "Share link" })).toBeNull();
@@ -291,7 +301,7 @@ describe("a lobby before the start", () => {
     await screen.findByTestId("lobby-code");
     expect(screen.queryByTestId("friend-settings-summary")).toBeNull();
     expect(screen.queryByTestId("friend-draft-rule")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Set your draft list" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose players" })).toBeNull();
     expect(screen.getByText("48h: a 17 week season runs about 34 days.")).toBeInTheDocument();
   });
 });
@@ -359,7 +369,7 @@ describe("the draft list", () => {
     apiMock.getSimLobbyDraftQueue.mockResolvedValue({ ok: true, reason: "", pids: ["p2"], locked: false });
     apiMock.getSimPoolPlayers.mockImplementation(async (p: { ids?: string[] }) => (p.ids ? { ok: true, reason: "", players: [PLAYERS[1]], total: 1, page: 1, page_size: 60 } : { ok: true, reason: "", players: PLAYERS, total: 2, page: 1, page_size: 20 }));
     render(<SimLobbyDetail code="K7QX2M" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Set your draft list" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose players" }));
     expect(await screen.findByText("1. Bo Runner")).toBeInTheDocument();
     expect(apiMock.getSimPoolPlayers).toHaveBeenCalledWith(expect.objectContaining({ ids: ["p2"], scoring: "ppr" }));
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -375,7 +385,7 @@ describe("the draft list", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_MEMBER));
     apiMock.getSimLobbyDraftQueue.mockRejectedValueOnce(new Error("offline"));
     render(<SimLobbyDetail code="K7QX2M" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Set your draft list" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose players" }));
     expect(await screen.findByText("Could not load players. Try again.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByText("Your list is empty.")).toBeInTheDocument();
@@ -390,7 +400,7 @@ describe("start and the draft", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
     expect(apiMock.startSimLobby).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("The draft runs by itself from everyone's list");
+    expect(screen.getByRole("alert")).toHaveTextContent("Start now? The computer drafts every team right away, and nobody else can join after this.");
     fireEvent.click(screen.getByRole("button", { name: "Start the league" }));
     expect(await screen.findByTestId("friend-drafting")).toHaveTextContent("The draft is running");
     expect(push).not.toHaveBeenCalled();

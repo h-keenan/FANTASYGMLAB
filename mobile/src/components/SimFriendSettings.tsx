@@ -11,9 +11,7 @@ import { Sheet } from './Sheet';
 import { SetupField, SetupToggleGroup, SetupToggleRow } from './SimSetupParts';
 import Surface from './GlassCard';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { DraftChoiceField, useDraftOptions } from './SimDraftChoice';
 import { api } from '../lib/api';
-import { draftChoiceBody, draftChoiceChanged, draftChoiceProblem, draftChoiceStart } from '../lib/simLeagueDraft';
 import { simErrorText } from '../lib/simErrorText';
 import {
   FRIEND_CHANGES_EMPTY,
@@ -44,23 +42,7 @@ import {
   type FriendSettingsView,
   type FriendValue,
 } from '../lib/simFriendLeague';
-import {
-  RULES_AFTER_TEAMS,
-  RULES_ORDER_LABEL,
-  RULES_ORDER_LOT,
-  RULES_ORDER_LOT_NOTE,
-  RULES_ORDER_SET,
-  RULES_ORDER_SET_NOTE,
-  RULES_PLAYOFF_LABEL,
-  draftOrderStart,
-  moveRef,
-  refName,
-  rulesBody,
-  switchList,
-  switchesStart,
-  type DraftOrderMode,
-  type RefMember,
-} from '../lib/simFriendRules';
+import { RULES_AFTER_TEAMS, RULES_PLAYOFF_LABEL, rulesBody, switchList, switchesStart, type RefMember } from '../lib/simFriendRules';
 import { TRADES_DEADLINE_LABEL, TRADES_REVIEW_LABEL, deadlinePillLabel, reviewPillLabel } from '../lib/simFriendTrades';
 import { WAIVER_BUDGET_NOTE, WAIVER_LABEL, waiverDetail, waiverPillLabel, waiverStart, type WaiverMode } from '../lib/simFriendWaivers';
 import type { SimLobby } from '../lib/simLobby';
@@ -204,29 +186,6 @@ export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, act
   );
 }
 
-/** Who picks first: each person with an Up and a Down, the first pick at the top. */
-function DraftOrderList({ order, members, onMove }: { order: string[]; members: RefMember[]; onMove: (index: number, step: -1 | 1) => void }) {
-  const styles = useFriendStyles();
-  return (
-    <Surface padding="none">
-      <View testID="friend-draft-order">
-        {order.map((ref, i) => {
-          const name = refName(ref, members);
-          return (
-            <View key={ref} style={styles.orderRow}>
-              <AppText style={styles.text}>{i + 1}. {name}</AppText>
-              <View style={styles.orderButtons}>
-                <Button label="Up" size="sm" variant="ghost" disabled={i === 0} accessibilityLabel={`Move ${name} up`} onPress={() => onMove(i, -1)} />
-                <Button label="Down" size="sm" variant="ghost" disabled={i === order.length - 1} accessibilityLabel={`Move ${name} down`} onPress={() => onMove(i, 1)} />
-              </View>
-            </View>
-          );
-        })}
-      </View>
-    </Surface>
-  );
-}
-
 export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onStale, onClose }: { options: FriendOptions; lobby: SimLobby; teamCounts: number[]; onSaved: (lobby: SimLobby | undefined) => void; onStale: (message: string) => void; onClose: () => void }) {
   const styles = useFriendStyles();
   const [values, setValues] = useState(() => friendInitialValues(options, lobby.settings?.current));
@@ -237,32 +196,20 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
   const [busy, setBusy] = useState(false);
   const rules = lobby.rules;
   const refMembers: RefMember[] = lobby.members;
-  const canSetOrder = lobby.members.length > 0 && lobby.members.every((m) => m.ref);
   const [playoff, setPlayoff] = useState(rules?.playoff_teams.current ?? 0);
-  const [mode, setMode] = useState<DraftOrderMode>(rules?.draft_order.current === 'set' && canSetOrder ? 'set' : 'lot');
-  const [order, setOrder] = useState(() => draftOrderStart(rules, refMembers));
   const [deadline, setDeadline] = useState<number | string>(rules?.trade_deadline?.current ?? '');
   const [review, setReview] = useState(rules?.trade_review?.current ?? '');
   const [waiver, setWaiver] = useState(() => waiverStart(rules));
   const [switches, setSwitches] = useState(() => switchesStart(rules));
-  const draftOptions = useDraftOptions();
-  const [choice, setChoice] = useState(() => draftChoiceStart(rules?.draft, null));
-  const [choiceTouched, setChoiceTouched] = useState(false);
-  const draftChanged = Boolean(draftOptions) && draftChoiceChanged(choice, rules?.draft);
   const teamsChanged = teams !== lobby.teams;
   const deadlineNote = rules?.trade_deadline?.choices.find((c) => c.id === deadline)?.text ?? '';
   const reviewNote = rules?.trade_review?.choices.find((c) => c.id === review)?.text ?? '';
   const playoffNote = rules?.playoff_teams.choices.find((c) => c.id === playoff)?.text ?? '';
-  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review, waiver, switches }, teamsChanged), ...(draftChanged ? draftChoiceBody(choice) : {}) };
-  const choiceProblem = draftOptions && choiceTouched ? draftChoiceProblem(choice) : '';
+  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, deadline, review, waiver, switches }, teamsChanged) };
   const nothing = Object.keys(body).length === 0;
 
   const save = async () => {
     if (busy) return;
-    if (draftOptions && draftChoiceProblem(choice)) {
-      setChoiceTouched(true);
-      return;
-    }
     setBusy(true);
     setMessage('');
     setErrors({});
@@ -305,13 +252,6 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
             )}
           </SetupField>
         ) : null}
-        {rules?.draft_order.editable && canSetOrder ? (
-          <SetupField label={RULES_ORDER_LABEL}>
-            <SegmentedTabBar<string> options={[{ key: 'lot', label: RULES_ORDER_LOT }, { key: 'set', label: RULES_ORDER_SET }]} active={mode} onChange={(k) => setMode(k === 'set' ? 'set' : 'lot')} />
-            <AppText style={styles.body}>{mode === 'set' ? RULES_ORDER_SET_NOTE : RULES_ORDER_LOT_NOTE}</AppText>
-            {mode === 'set' ? <DraftOrderList order={order} members={refMembers} onMove={(i, step) => setOrder((cur) => moveRef(cur, i, step))} /> : null}
-          </SetupField>
-        ) : null}
         {rules?.trade_deadline?.editable ? (
           <SetupField label={TRADES_DEADLINE_LABEL}>
             <SegmentedTabBar<string> options={rules.trade_deadline.choices.map((c) => ({ key: String(c.id), label: deadlinePillLabel(c.id) }))} active={String(deadline)} onChange={(k) => setDeadline(rules.trade_deadline?.choices.find((c) => String(c.id) === k)?.id ?? k)} />
@@ -336,7 +276,6 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
             ) : null}
           </SetupField>
         ) : null}
-        {draftOptions ? <DraftChoiceField options={draftOptions} choice={choice} error={choiceProblem || errors.draft} onChange={(next) => { setChoice(next); setChoiceTouched(true); }} /> : null}
         {switchList(rules).some(({ sw }) => sw.editable) ? (
           <SetupToggleGroup>
             {switchList(rules).map(({ key, sw }, i) => (

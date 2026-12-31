@@ -15,6 +15,7 @@ import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip } from "@/component
 import { SimDraftRecapView } from "@/components/SimGameDraft";
 import { SimIconButton, SimPlayerChip, SimPlayerLine, SimToneBadge } from "@/components/SimGameParts";
 import { useLeagueToast } from "@/components/SimLeagueHooks";
+import { RoomDraftCard } from "@/components/SimDraftCard";
 import { SimLeagueDraftCommissioner, SimLeagueDraftTeams, SimLeagueScheduled } from "@/components/SimLeagueDraftParts";
 import { useDeskWide, useDraftRoom, useTicker } from "@/components/SimLeagueDraftHooks";
 import { SimRosterStrip } from "@/components/SimRosterStrip";
@@ -124,6 +125,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
   const [optimisticPick, setOptimistic] = useState<string | null>(null);
   const [autoBusy, setAutoBusy] = useState(false);
   const [command, setCommand] = useState<CommissionerKey | null>(null);
+  const [missing, setMissing] = useState<string[] | null>(null);
   const saver = useRef<QueueSaver | null>(null);
   const queueLoaded = useRef(false);
 
@@ -227,7 +229,9 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
       try {
         const { route, body } = commissionerRoute(key);
         const out = await api.leagueDraftCommand(id, route, body);
-        if (!out.ok) toast.say(draftReasonMessage(out.reason, out.message), "error");
+        if (key === "start" && out.reason === "not_everyone_here" && out.waiting_for?.length) setMissing(out.waiting_for); // ask first, naming them
+        else if (!out.ok) toast.say(draftReasonMessage(out.reason, out.message), "error");
+        else setMissing(null);
       } catch (error) {
         toast.say(simErrorText(error, "Could not do that. Try again."), "error");
       } finally {
@@ -531,7 +535,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
   ) : null;
   const tools = (
     <>
-      <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} />
+      <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} />
       <SimLeagueDraftTeams room={room} />
     </>
   );
@@ -545,7 +549,12 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
           room={room}
           offsetMs={offsetMs}
           now={now}
-          commissioner={<SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} />}
+          commissioner={
+            <>
+              <RoomDraftCard room={room} leagueId={id} onSaved={() => onRefresh(true)} />
+              <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} />
+            </>
+          }
           queue={
             <>
               {failedStrip}

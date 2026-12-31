@@ -4,7 +4,7 @@
 // draft order in the lobby's settings, and taking an open team with the league code. Pure, no React. Backend: modules/sim/friend_rules.py
 // and friend_commissioner.take_open_seat (docs/fantasy-sim-api.md). With the server flag off none of it is sent and nothing is drawn.
 
-import type { DraftPlan } from "./simLeagueDraft.ts";
+import type { DraftChoiceBody, DraftPlan } from "./simLeagueDraft.ts";
 import type { LeagueWaiver, LobbyWaiver, WaiverBody, WaiverMode } from "./simFriendWaivers.ts";
 import { waiverBody } from "./simFriendWaivers.ts";
 
@@ -35,7 +35,7 @@ export type LobbyRules = {
   trade_deadline?: { current: number | string; text: string; editable: boolean; choices: { id: number | string; text: string }[] };
   trade_review?: { current: string; text: string; editable: boolean; choices: { id: string; text: string }[] };
   waiver?: LobbyWaiver;
-  /** Only when the commissioner chose a live draft. */
+  /** The draft choice, always (automatic when none was made). Missing only from a server that does not know it. */
   draft?: DraftPlan;
   locked: boolean;
 } & RuleSwitches;
@@ -59,7 +59,7 @@ export interface LobbyRulesBody extends WaiverBody, Partial<Record<RuleSwitchKey
   draft_order?: { mode: "lot" } | { mode: "set"; order: string[] };
   trade_deadline?: number | string;
   trade_review?: string;
-  draft?: { type: "auto" } | { type: "live"; seconds: number; start_at: string };
+  draft?: DraftChoiceBody;
 }
 
 /** What a started lobby's view adds for somebody with the code. */
@@ -124,7 +124,7 @@ export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order
     { key: "draft_order", label: RULES_ORDER_LABEL, text: orderText },
   ];
   const draft = "draft" in rules ? rules.draft : undefined;
-  if (draft && draft.type === "live") lines.push({ key: "draft", label: RULES_DRAFT_LABEL, text: draft.text });
+  if (draft && draft.type === "live") lines.push({ key: "draft", label: RULES_DRAFT_LABEL, text: draft.text });  // the lobby leaves this and the order line to its draft card
   if (rules.trade_deadline) lines.push({ key: "trade_deadline", label: RULES_DEADLINE_LABEL, text: rules.trade_deadline.text });
   if (rules.trade_review) lines.push({ key: "trade_review", label: RULES_REVIEW_LABEL, text: rules.trade_review.text });
   if (rules.waiver) lines.push({ key: "waiver", label: RULES_WAIVER_LABEL, text: rules.waiver.text });
@@ -180,23 +180,28 @@ export function refName(ref: string, members: RefMember[]): string {
   return members.find((m) => m.ref === ref)?.team_name ?? "A manager";
 }
 
+/** The draft order, only when it changed. */
+export function draftOrderBody(rules: Pick<LobbyRules, "draft_order"> | undefined, members: RefMember[], mode: DraftOrderMode, order: string[]): Pick<LobbyRulesBody, "draft_order"> {
+  if (!rules) return {};
+  const start = draftOrderStart(rules, members);
+  if (mode === "set") {
+    const same = rules.draft_order.current === "set" && order.length === start.length && order.every((r, i) => r === start[i]);
+    return same ? {} : { draft_order: { mode: "set", order } };
+  }
+  return rules.draft_order.current !== "lot" ? { draft_order: { mode: "lot" } } : {};
+}
+
 /** Only what changed. A new team count in the same save means the playoff pick is left alone (the server resets it if it no longer fits). */
 export function rulesBody(
   rules: LobbyRules | undefined,
   members: RefMember[],
-  picked: { playoff: number; mode: DraftOrderMode; order: string[]; deadline?: number | string; review?: string; waiver?: { mode: WaiverMode; budget: number }; switches?: Partial<Record<RuleSwitchKey, boolean>> },
+  picked: { playoff: number; mode?: DraftOrderMode; order?: string[]; deadline?: number | string; review?: string; waiver?: { mode: WaiverMode; budget: number }; switches?: Partial<Record<RuleSwitchKey, boolean>> },
   teamsChanged: boolean,
 ): LobbyRulesBody {
   const body: LobbyRulesBody = {};
   if (!rules) return body;
   if (!teamsChanged && picked.playoff !== rules.playoff_teams.current) body.playoff_teams = picked.playoff;
-  const start = draftOrderStart(rules, members);
-  if (picked.mode === "set") {
-    const same = rules.draft_order.current === "set" && picked.order.length === start.length && picked.order.every((r, i) => r === start[i]);
-    if (!same) body.draft_order = { mode: "set", order: picked.order };
-  } else if (rules.draft_order.current !== "lot") {
-    body.draft_order = { mode: "lot" };
-  }
+  if (picked.mode !== undefined) Object.assign(body, draftOrderBody(rules, members, picked.mode, picked.order ?? []));  // the draft card's sheet sends this, not the settings editor
   if (rules.trade_deadline && picked.deadline !== undefined && picked.deadline !== rules.trade_deadline.current) body.trade_deadline = picked.deadline;
   if (rules.trade_review && picked.review !== undefined && picked.review !== rules.trade_review.current) body.trade_review = picked.review;
   if (picked.waiver) Object.assign(body, waiverBody(rules.waiver, picked.waiver));

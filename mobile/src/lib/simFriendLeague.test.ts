@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  FRIEND_CREATE_NOTE, FRIEND_HOST_YOU, FRIEND_PILL_MAX_EACH, FRIEND_PILL_MAX_TOTAL, friendChangesShown, friendChosenNote, friendMainAction, friendStatusNote, type FriendField, FRIEND_DRAFTING_BODY, FRIEND_DRAFT_LIST_NOTE, FRIEND_DRAFT_LOCKED, FRIEND_DRAFT_RULE, FRIEND_LEAVE_PROMPT, FRIEND_LEFT_BODY, FRIEND_NOT_RANKED, FRIEND_UNAVAILABLE,
+  FRIEND_CREATE_NOTE, FRIEND_HOST_YOU, FRIEND_PILL_MAX_EACH, FRIEND_PILL_MAX_TOTAL, friendChangesShown, friendChosenNote, friendMainAction, friendStatusNote, type FriendField, FRIEND_DRAFTING_BODY, FRIEND_DRAFT_LIST_NOTE, FRIEND_DRAFT_LIST_NOTE_LIVE, FRIEND_DRAFT_LIST_TITLE, FRIEND_DRAFT_LOCKED, FRIEND_DRAFT_RULE, FRIEND_LEAVE_PROMPT, FRIEND_LEFT_BODY, FRIEND_NOT_RANKED, FRIEND_UNAVAILABLE,
   friendChangeLines, friendChangedValues, friendChipLines, friendChoiceText, friendControl, friendEditBody, friendEditOutcome, friendFieldOptions, friendHostLine, friendInitialValues,
   friendIsStale, friendLastText, friendLeaguePath, friendLineupStatus, friendLineupTitle, friendListLine, friendListTag, friendLobbyWeekNote, friendOptionsOn, friendParseValue,
   friendPlayerLine, friendPoolScoring, friendReasonMessage, friendRefusal, friendStage, friendSummaryLine, friendThisWeekTitle, friendTonightText, friendWeekLine, isFriendLeague,
@@ -178,12 +178,15 @@ T("the leave confirmation says an AI GM takes over and it cannot be undone", () 
   OK(/AI GM takes over/.test(FRIEND_LEAVE_PROMPT) && /cannot take it back/.test(FRIEND_LEAVE_PROMPT));
 });
 
-T("the draft rule says it runs by itself from everyone's list and the order is random", () => {
-  OK(/by itself/.test(FRIEND_DRAFT_RULE) && /everyone's draft list/.test(FRIEND_DRAFT_RULE) && /random/.test(FRIEND_DRAFT_RULE));
+T("the draft words never claim the draft always runs by itself, and the list is explained where it lives", () => {
+  OK(!/by itself|random|runs/.test(FRIEND_DRAFT_RULE) && /computer/.test(FRIEND_DRAFT_RULE));  // it is only shown while the computer drafts
+  OK(FRIEND_DRAFT_LIST_TITLE === "Players you want");
+  OK(/^The computer goes for these first/.test(FRIEND_DRAFT_LIST_NOTE) && !/by itself/.test(FRIEND_DRAFT_LIST_NOTE));
+  OK(/miss a pick/.test(FRIEND_DRAFT_LIST_NOTE_LIVE) && /computer/.test(FRIEND_DRAFT_LIST_NOTE_LIVE));
 });
 
 T("no added line has a dash or an emoji", () => {
-  const all = [FRIEND_DRAFT_RULE, FRIEND_DRAFT_LIST_NOTE, FRIEND_DRAFTING_BODY, FRIEND_LEAVE_PROMPT, FRIEND_CREATE_NOTE, FRIEND_NOT_RANKED, FRIEND_UNAVAILABLE, FRIEND_DRAFT_LOCKED, FRIEND_LEFT_BODY].join("\n");
+  const all = [FRIEND_DRAFT_RULE, FRIEND_DRAFT_LIST_TITLE, FRIEND_DRAFT_LIST_NOTE, FRIEND_DRAFT_LIST_NOTE_LIVE, FRIEND_DRAFTING_BODY, FRIEND_LEAVE_PROMPT, FRIEND_CREATE_NOTE, FRIEND_NOT_RANKED, FRIEND_UNAVAILABLE, FRIEND_DRAFT_LOCKED, FRIEND_LEFT_BODY].join("\n");
   OK(!/[–—]/.test(all));
   OK(!/\p{Extended_Pictographic}/u.test(all));
 });
@@ -219,7 +222,7 @@ T("the line under the pills is the chosen choice in the server's words", () => {
 });
 
 T("the commissioner is named as the commissioner in every line a person reads", () => {
-  const all = [FRIEND_DRAFT_RULE, FRIEND_DRAFT_LIST_NOTE, FRIEND_CREATE_NOTE, FRIEND_HOST_YOU, friendHostLine({ is_host: false, host_team: "X" }), friendStatusNote({ is_host: false, can_start: false, ai_seats: 3 }), friendReasonMessage("not_host") ?? "", ...FRIEND_CHANGES.map((c) => c.summary)].join("\n");
+  const all = [FRIEND_DRAFT_RULE, FRIEND_DRAFT_LIST_TITLE, FRIEND_DRAFT_LIST_NOTE, FRIEND_DRAFT_LIST_NOTE_LIVE, FRIEND_CREATE_NOTE, FRIEND_HOST_YOU, friendHostLine({ is_host: false, host_team: "X" }), friendStatusNote({ is_host: false, can_start: false, ai_seats: 3 }), friendReasonMessage("not_host") ?? "", ...FRIEND_CHANGES.map((c) => c.summary)].join("\n");
   OK(!/\bhost\b/i.test(all), all);
   OK(/commissioner/i.test(all));
 });

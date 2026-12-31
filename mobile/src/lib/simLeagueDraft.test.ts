@@ -10,10 +10,20 @@ import {
   countdownText,
   createDraftFeed,
   createPickGate,
+  DRAFT_CHOICE_DEFAULT,
+  draftCardLines,
   draftChoiceBody,
   draftChoiceChanged,
+  draftChoiceEffective,
+  draftChoiceNew,
+  draftChoiceOfRoom,
   draftChoiceProblem,
   draftChoiceStart,
+  draftPlanOfRoom,
+  draftRoomSettingsBody,
+  draftStartPrompt,
+  draftStartWithoutPrompt,
+  draftTypeChoices,
   draftDayChoices,
   draftOptionsUsable,
   draftPartsOf,
@@ -348,23 +358,73 @@ test("only the commissioner is given controls, and the server's word decides whi
   assert.deepEqual(commissionerControls(paused).map((c) => [c.key, c.enabled]), [["resume", true], ["undo", true], ["add30", true], ["add60", true]]);
   const before = room({ state: "scheduled", commissioner: { is_host: true, can: { pause: false, resume: false, undo: false, add_time: false, start_now: true, settings: true } } });
   assert.deepEqual(commissionerControls(before).map((c) => c.key), ["start"]);
+  const withAuto = room({ state: "scheduled", commissioner: { is_host: true, can: { pause: false, resume: false, undo: false, add_time: false, start_now: true, settings: true, auto_all: true } } });
+  assert.deepEqual(commissionerControls(withAuto).map((c) => [c.key, c.label, c.enabled]), [["start", "Start now", true], ["autoAll", "Let the computer draft for everyone", true]]);
   const member = room({ commissioner: { is_host: false, can: { pause: false, resume: false, undo: false, add_time: false, start_now: false, settings: false } } });
   assert.deepEqual(commissionerControls(member), []);
   assert.deepEqual(commissionerControls(room({ commissioner: undefined })), []);
   assert.deepEqual(commissionerRoute("add60"), { route: "add-time", body: { seconds: 60 } });
+  assert.deepEqual(commissionerRoute("start"), { route: "start" });
+  assert.deepEqual(commissionerRoute("startAnyway"), { route: "start", body: { anyway: true } });
+  assert.deepEqual(commissionerRoute("autoAll"), { route: "auto-all" });
 });
 
-test("the lobby choice: an automatic draft sends only its type, a live draft needs a time and sends it in UTC", () => {
-  assert.deepEqual(draftChoiceBody({ type: "auto", seconds: 90, startAt: "" }), { draft: { type: "auto" } });
-  assert.deepEqual(draftChoiceBody({ type: "live", seconds: 60, startAt: "2027-08-29T00:00:00Z" }), { draft: { type: "live", seconds: 60, start_at: "2027-08-29T00:00:00Z" } });
-  assert.equal(draftChoiceProblem({ type: "live", seconds: 60, startAt: "" }), "Pick a day and time for the draft.");
-  assert.equal(draftChoiceProblem({ type: "auto", seconds: 60, startAt: "" }), "");
-  const plan: DraftPlan = { type: "live", text: "x", seconds: 60, start_at: "2027-08-29T00:00:00Z", start_text: "y" };
-  assert.deepEqual(draftChoiceStart(plan), { type: "live", seconds: 60, startAt: "2027-08-29T00:00:00Z" });
-  assert.equal(draftChoiceChanged({ type: "live", seconds: 60, startAt: "2027-08-29T00:00:00Z" }, plan), false);
-  assert.equal(draftChoiceChanged({ type: "live", seconds: 90, startAt: "2027-08-29T00:00:00Z" }, plan), true);
-  assert.equal(draftChoiceChanged({ type: "auto", seconds: 90, startAt: "" }, null), false);
-  assert.equal(draftChoiceChanged({ type: "auto", seconds: 90, startAt: "" }, plan), true);
+test("before starting without people, the commissioner is asked in plain words, naming them", () => {
+  assert.equal(draftStartWithoutPrompt(["Sam"]), "Start without Sam? The computer picks for them until they join.");
+  assert.equal(draftStartWithoutPrompt(["Sam", "Jo"]), "Start without Sam and Jo? The computer picks for them until they join.");
+  assert.equal(draftStartWithoutPrompt(["Sam", "Jo", "Al"]), "Start without Sam, Jo and Al? The computer picks for them until they join.");
+});
+
+const MANUAL_OPTIONS = { ok: true, reason: "", types: [{ id: "live" as const, text: "l" }, { id: "auto" as const, text: "a" }], default_type: "live" as const, whens: [{ id: "manual" as const, text: "m" }, { id: "set" as const, text: "s" }], default_when: "manual" as const, seconds: [], default_seconds: 90 };
+const OLD_OPTIONS = { ok: true, reason: "", types: [{ id: "auto" as const, text: "a" }, { id: "live" as const, text: "l" }], default_type: "auto" as const, seconds: [], default_seconds: 90 };
+
+test("the lobby choice: live and 'when I start it' is the default, an automatic draft sends only its type, a set time is sent in UTC", () => {
+  assert.deepEqual(DRAFT_CHOICE_DEFAULT, { type: "live", when: "manual", seconds: 90, startAt: "" });
+  assert.deepEqual(draftChoiceNew(MANUAL_OPTIONS), { type: "live", when: "manual", seconds: 90, startAt: "" });
+  assert.deepEqual(draftChoiceNew(OLD_OPTIONS), { type: "live", when: "set", seconds: 90, startAt: "" });  // an older server cannot start one without a time
+  assert.deepEqual(draftTypeChoices(OLD_OPTIONS).map((t) => t.id), ["live", "auto"]);  // live is listed first whatever order the server sent
+  assert.deepEqual(draftChoiceBody({ type: "auto", when: "manual", seconds: 90, startAt: "" }), { draft: { type: "auto" } });
+  assert.deepEqual(draftChoiceBody({ type: "live", when: "manual", seconds: 60, startAt: "" }), { draft: { type: "live", when: "manual", seconds: 60 } });
+  assert.deepEqual(draftChoiceBody({ type: "live", when: "set", seconds: 60, startAt: "2027-08-29T00:00:00Z" }), { draft: { type: "live", seconds: 60, start_at: "2027-08-29T00:00:00Z" } });
+  assert.equal(draftChoiceProblem({ type: "live", when: "set", seconds: 60, startAt: "" }), "Pick a day and time for the draft.");
+  assert.equal(draftChoiceProblem({ type: "live", when: "manual", seconds: 60, startAt: "" }), "");  // no time is asked for
+  assert.equal(draftChoiceProblem({ type: "auto", when: "manual", seconds: 60, startAt: "" }), "");
+  assert.deepEqual(draftChoiceEffective(OLD_OPTIONS, DRAFT_CHOICE_DEFAULT), { type: "live", when: "set", seconds: 90, startAt: "" });
+  assert.deepEqual(draftChoiceEffective(MANUAL_OPTIONS, DRAFT_CHOICE_DEFAULT), DRAFT_CHOICE_DEFAULT);
+  const plan: DraftPlan = { type: "live", text: "x", seconds: 60, start_at: "2027-08-29T00:00:00Z", start_text: "y", when: "set" };
+  assert.deepEqual(draftChoiceStart(plan), { type: "live", when: "set", seconds: 60, startAt: "2027-08-29T00:00:00Z" });
+  assert.equal(draftChoiceChanged({ type: "live", when: "set", seconds: 60, startAt: "2027-08-29T00:00:00Z" }, plan), false);
+  assert.equal(draftChoiceChanged({ type: "live", when: "set", seconds: 90, startAt: "2027-08-29T00:00:00Z" }, plan), true);
+  assert.equal(draftChoiceChanged({ type: "live", when: "manual", seconds: 60, startAt: "" }, plan), true);
+  assert.equal(draftChoiceChanged({ type: "auto", when: "manual", seconds: 90, startAt: "" }, null), false);  // no plan from the server: it is the automatic draft
+  assert.equal(draftChoiceChanged({ type: "auto", when: "manual", seconds: 90, startAt: "" }, plan), true);
+  const manual: DraftPlan = { type: "live", text: "x", seconds: 60, start_at: null, start_text: null, when: "manual" };
+  assert.deepEqual(draftChoiceStart(manual), { type: "live", when: "manual", seconds: 60, startAt: "" });
+  assert.equal(draftChoiceChanged({ type: "live", when: "manual", seconds: 60, startAt: "" }, manual), false);
+});
+
+test("the draft card says the current choice in plain words, for each kind", () => {
+  assert.deepEqual(draftCardLines(null), { headline: "Automatic draft", lines: ["The computer drafts every team for you in seconds when the league starts."] });
+  assert.deepEqual(draftCardLines({ type: "auto", text: "t", seconds: 90, start_at: null, start_text: null, when: null }), draftCardLines(null));
+  assert.deepEqual(draftCardLines({ type: "live", text: "t", seconds: 60, start_at: null, start_text: null, when: "manual", when_text: "Starts when the commissioner starts it." }),
+    { headline: "Live draft", lines: ["Starts when the commissioner starts it.", "60 seconds a pick."] });
+  assert.deepEqual(draftCardLines({ type: "live", text: "t", seconds: 90, start_at: "2027-08-29T00:00:00Z", start_text: "Saturday, Aug 28 at 8:00 PM ET" }),
+    { headline: "Live draft", lines: ["Starts Saturday, Aug 28 at 8:00 PM ET.", "90 seconds a pick."] });  // an older server sends no when_text
+  assert.match(draftStartPrompt(null), /computer drafts every team right away/);
+  assert.match(draftStartPrompt({ type: "live", text: "t", seconds: 90, start_at: null, start_text: null }), /draft room/);
+  assert.doesNotMatch(draftStartPrompt({ type: "live", text: "t", seconds: 90, start_at: null, start_text: null }), /by itself/);
+});
+
+test("the room's own choice: only what changed is sent, and a switch to a set time needs one", () => {
+  const set = { seconds: 60, when: "set" as const, start_at: "2027-08-29T00:00:00Z" };
+  const manual = { seconds: 60, when: "manual" as const, start_at: "2027-08-29T00:00:00Z" };
+  assert.deepEqual(draftRoomSettingsBody(draftChoiceOfRoom(set), set), {});
+  assert.deepEqual(draftRoomSettingsBody({ ...draftChoiceOfRoom(set), seconds: 30 }, set), { seconds: 30 });
+  assert.deepEqual(draftRoomSettingsBody({ ...draftChoiceOfRoom(set), when: "manual", startAt: "" }, set), { when: "manual" });
+  assert.deepEqual(draftRoomSettingsBody(draftChoiceOfRoom(manual), manual), {});
+  assert.deepEqual(draftRoomSettingsBody({ type: "live", when: "set", seconds: 60, startAt: "2027-08-30T00:00:00Z" }, manual), { when: "set", start_at: "2027-08-30T00:00:00Z" });
+  assert.deepEqual(draftRoomSettingsBody({ type: "live", when: "set", seconds: 60, startAt: "2027-08-30T00:00:00Z" }, set), { when: "set", start_at: "2027-08-30T00:00:00Z" });
+  assert.equal(draftPlanOfRoom({ ...manual, start_text: "Sat", text: "t", when_text: "Starts when the commissioner starts it. If nobody does, it starts by itself Sat." }).when, "manual");
 });
 
 test("the day and time pickers give the same moment back", () => {

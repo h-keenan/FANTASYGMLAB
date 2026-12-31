@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DraftRoom, RoomPlayer, RoomPick, RoomTeam } from "@/lib/simLeagueDraft";
@@ -13,6 +13,7 @@ const apiMock = vi.hoisted(() => ({
   leagueDraftQueue: vi.fn(),
   leagueDraftAuto: vi.fn(),
   leagueDraftCommand: vi.fn(),
+  getLeagueDraftOptions: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
@@ -52,6 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   apiMock.pollLeagueDraft.mockResolvedValue({ ok: true, reason: "", state: "live", seq: 4, now: NOW, changed: false });
   apiMock.leagueDraftQueue.mockResolvedValue({ ok: true, reason: "" });
+  apiMock.getLeagueDraftOptions.mockResolvedValue({ ok: true, reason: "", types: [{ id: "live", text: "l" }, { id: "auto", text: "a" }], default_type: "live", whens: [{ id: "manual", text: "m" }, { id: "set", text: "s" }], default_when: "manual", seconds: [{ id: 60, text: "60" }, { id: 90, text: "90" }], default_seconds: 90 });
 });
 
 describe("the live draft room", () => {
@@ -157,5 +159,81 @@ describe("the live draft room", () => {
     apiMock.getLeagueDraft.mockResolvedValue({ ok: false, reason: "draft_not_available", message: "This league does not have a live draft." });
     render(<SimLeagueDraft id="lg1" />);
     expect(await screen.findByText("This league does not have a live draft.")).toBeInTheDocument();
+  });
+});
+
+const MANUAL_WHEN = "Starts when the commissioner starts it. If nobody does, it starts by itself Tuesday, Jan 5 at 7:00 AM ET.";
+const hostCan = { pause: false, resume: false, undo: false, add_time: false, start_now: true, settings: true, auto_all: true };
+function manualRoom(over: Partial<DraftRoom> = {}): DraftRoom {
+  return room({
+    state: "scheduled", clock: null, picks: [], picks_made: 0, you: { team_id: "b", auto: false },
+    draft: { ...room().draft, start_at: "2027-01-05T12:00:00Z", when: "manual", when_text: MANUAL_WHEN, text: "Live draft, the commissioner starts it, 90 seconds a pick" },
+    teams: [team("a", "Harbor Hawks", { ref: "ref-a" }), team("b", "Night Owls", { is_you: true, ref: "ref-b" }), team("c", "Empty Seat", { is_ai: true, is_person: false, label: "AI GM", here: null })],
+    ...over,
+  });
+}
+
+describe("the room before the first pick", () => {
+  it("says who starts a draft with no time, and when it starts by itself, with no countdown", async () => {
+    apiMock.getLeagueDraft.mockResolvedValue(manualRoom());
+    render(<SimLeagueDraft id="lg1" />);
+    expect(await screen.findByRole("heading", { name: "Waiting for the commissioner to start" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Draft starts in/ })).toBeNull();
+    expect(screen.getByTestId("draft-when")).toHaveTextContent(MANUAL_WHEN);
+    const card = screen.getByTestId("draft-card");
+    expect(card).toHaveTextContent("Live draft");
+    expect(card).toHaveTextContent(MANUAL_WHEN);
+    expect(within(card).queryByRole("button", { name: "Change" })).toBeNull();  // everyone else sees the card without the button
+    expect(screen.queryByTestId("draft-commissioner")).toBeNull();
+  });
+
+  it("the commissioner changes the clock and when it starts in a sheet, and only what changed is sent", async () => {
+    apiMock.getLeagueDraft.mockResolvedValue(manualRoom({ commissioner: { is_host: true, can: hostCan } }));
+    apiMock.leagueDraftCommand.mockResolvedValue({ ok: true, reason: "", changed: [] });
+    render(<SimLeagueDraft id="lg1" />);
+    fireEvent.click(within(await screen.findByTestId("draft-card")).getByRole("button", { name: "Change" }));
+    expect(screen.queryByRole("tab", { name: "Automatic draft" })).toBeNull();  // the room has its own way to go automatic
+    expect(await screen.findByRole("tab", { name: "When I start it" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(within(screen.getByRole("tablist", { name: "Time per pick" })).getByRole("tab", { name: "60" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(apiMock.leagueDraftCommand).toHaveBeenCalledWith("lg1", "settings", { seconds: 60 }));
+  });
+
+  it("Start now with people missing asks first, naming them, and then starts anyway", async () => {
+    apiMock.getLeagueDraft.mockResolvedValue(manualRoom({ commissioner: { is_host: true, can: hostCan } }));
+    apiMock.leagueDraftCommand
+      .mockResolvedValueOnce({ ok: false, reason: "not_everyone_here", message: "Not everybody is in the room yet.", waiting_for: ["Sam FC", "Jo FC"] })
+      .mockResolvedValueOnce({ ok: true, reason: "" });
+    render(<SimLeagueDraft id="lg1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start now" }));
+    await waitFor(() => expect(apiMock.leagueDraftCommand).toHaveBeenLastCalledWith("lg1", "start", undefined));
+    const ask = await screen.findByTestId("draft-start-anyway");
+    expect(ask).toHaveTextContent("Start without Sam FC and Jo FC? The computer picks for them until they join.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Start anyway" }));
+    await waitFor(() => expect(apiMock.leagueDraftCommand).toHaveBeenLastCalledWith("lg1", "start", { anyway: true }));
+    expect(apiMock.leagueDraftCommand).toHaveBeenCalledTimes(2);
+  });
+
+  it("'Wait' drops the question and nothing starts", async () => {
+    apiMock.getLeagueDraft.mockResolvedValue(manualRoom({ commissioner: { is_host: true, can: hostCan } }));
+    apiMock.leagueDraftCommand.mockResolvedValueOnce({ ok: false, reason: "not_everyone_here", waiting_for: ["Sam FC"] });
+    render(<SimLeagueDraft id="lg1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start now" }));
+    const ask = await screen.findByTestId("draft-start-anyway");
+    expect(ask).toHaveTextContent("Start without Sam FC? The computer picks for them until they join.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Wait" }));
+    await waitFor(() => expect(screen.queryByTestId("draft-start-anyway")).toBeNull());
+    expect(apiMock.leagueDraftCommand).toHaveBeenCalledTimes(1);
+  });
+
+  it("'Let the computer draft for everyone' confirms first, then calls auto-all", async () => {
+    apiMock.getLeagueDraft.mockResolvedValue(manualRoom({ commissioner: { is_host: true, can: hostCan } }));
+    apiMock.leagueDraftCommand.mockResolvedValue({ ok: true, reason: "" });
+    render(<SimLeagueDraft id="lg1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Let the computer draft for everyone" }));
+    expect(apiMock.leagueDraftCommand).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/The computer drafts every team now, using each person's list first/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Start the computer draft" }));
+    await waitFor(() => expect(apiMock.leagueDraftCommand).toHaveBeenCalledWith("lg1", "auto-all", undefined));
   });
 });

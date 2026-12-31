@@ -19,6 +19,7 @@ import {
   FRIEND_DRAFT_LIST_FULL,
   FRIEND_DRAFT_LIST_NOTE,
   FRIEND_DRAFT_LIST_NOTE_LIVE,
+  FRIEND_DRAFT_LIST_OPEN,
   FRIEND_DRAFT_LIST_TITLE,
   FRIEND_DRAFT_LOCKED,
   FRIEND_DRAFT_SAVED,
@@ -157,7 +158,7 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
         {header}
         <AppText style={styles.body}>{live ? FRIEND_DRAFT_LIST_NOTE_LIVE : FRIEND_DRAFT_LIST_NOTE}</AppText>
         {!open ? (
-          <Button label={FRIEND_DRAFT_LIST_TITLE} variant="secondary" onPress={() => setOpen(true)} />
+          <Button label={FRIEND_DRAFT_LIST_OPEN} variant="secondary" onPress={() => setOpen(true)} />
         ) : state === 'loading' ? (
           <SkeletonCard />
         ) : state === 'error' ? (

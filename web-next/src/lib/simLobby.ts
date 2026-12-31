@@ -4,6 +4,7 @@
 // show. Pure, no React. Backend: modules/sim/lobby.py. Only what the backend stores is shown here: a lobby has a name, a
 // visibility, a week length, a seat count and members with team names. Starting locks the lobby and gives every member their own save of one league; empty seats are AI GMs.
 import type { FriendLobbyExtras, FriendOptions, FriendValue } from "./simFriendLeague.ts";
+import type { DraftChoiceBody } from "./simLeagueDraft.ts";
 import { SHARE_SITE_URL } from "./shareLinks.ts";
 
 export type SimLobbyVisibility = "invite" | "public";
@@ -98,6 +99,8 @@ export interface SimLobbyCreateBody {
   team_name?: string;
   /** Only the league settings that differ from the defaults (friend leagues). */
   settings?: Record<string, FriendValue>;
+  /** The draft choice, in the same call (friend leagues). Without it the league has the automatic draft. */
+  draft?: DraftChoiceBody;
 }
 
 export const LOBBY_SEASON_WEEKS = 17;
