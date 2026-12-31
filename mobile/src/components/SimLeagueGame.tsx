@@ -10,6 +10,8 @@ import Surface from './GlassCard';
 import Tag from './Tag';
 import { SimHomeTab } from './SimGameHome';
 import { SimMyTeamSettings, SimUntouchableToggle } from './SimMyTeamSettings';
+import { SimFinalView } from './SimGameRecap';
+import { SimLeagueRecapEntry } from './SimLeagueRecap';
 import { SimNotice, SimOpenersProvider, SimRowAccordion, createSimStyles, type SimCtx } from './SimGameParts';
 import type { PickTapRef } from './PlayerOpenContext';
 import { SimPlayerSheet } from './SimGamePlayers';
@@ -51,7 +53,7 @@ import { useSimGameRequest } from '../lib/useSimGameRequest';
  * through lib/simSource.ts to the league's own routes (and commands). What a league cannot do arrives as `caps`, never as a branch in a
  * screen. Web twin: web-next/src/components/SimLeagueGame.tsx.
  */
-export type LeagueScreen = 'home' | 'team' | 'players' | 'league' | 'trades';
+export type LeagueScreen = 'home' | 'team' | 'players' | 'league' | 'trades' | 'season';
 
 /** The line that replaces Advance and Sim to: when the next game is, and whether moves are closed until then. */
 export function SimLeagueClock({ caps }: { caps: SimCaps }) {
@@ -205,17 +207,21 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
   if (phase === 'unsupported') return <>{fallback}</>;
   if (phase === 'error') return frame(<ErrorState compact message="Could not load your league. Try again." onRetry={() => { setPhase('loading'); setAttempt((n) => n + 1); }} />);
   if (phase === 'loading' || !game || !ctx) return frame(<SkeletonCard />);
-  if (!playing) return <>{fallback}</>;
+  // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
+  const over = game.status === 'complete' && caps.can_review;
+  if (screen === 'season' ? !over : !playing) return <>{fallback}</>;
 
   return frame(
     <SimRowAccordion>
       <SimOpenersProvider ctx={ctx}>
         <View style={{ gap: 12 }} testID="league-game">
           <SimLeagueClock caps={caps} />
-          <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} onSettings={() => onTab('team')} />
+          {screen === 'season' ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} onSettings={() => onTab('team')} />}
           <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
+          {screen === 'home' ? <SimLeagueRecapEntry ctx={ctx} onFixLineup={() => onTab('team')} /> : null}
           {screen === 'home' ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
+          {screen === 'season' ? <SimFinalView ctx={ctx} onNewGame={() => onTab('home')} onHub={() => onTab('home')} /> : null}
           {screen === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
           {screen === 'team' && hasMySettings(caps.my_settings) ? (

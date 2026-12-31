@@ -636,25 +636,44 @@ def _record_games(state: GameState, games: Iterable[Mapping[str, Any]]) -> None:
 from modules.sim.game_awards import MAX_AWARD_WEEKS  # noqa: E402
 
 
-def _record_user_h2h(state: GameState, snap: GameSnapshot, week: int, games: Iterable[Mapping[str, Any]]) -> None:
-    """The user's head-to-head against each team across seasons, playoffs included. Recorded from the first week this runs."""
+def record_h2h(book: dict[str, dict[str, Any]], user: str, season_no: int, week: int, games: Iterable[Mapping[str, Any]]) -> bool:
+    """Fold one week's games into ``user``'s head-to-head ``book`` (against each team, playoffs included). True when ``user`` played in it."""
 
-    user = snap.user_team.tid
+    played = False
     for g in games:
         if user not in (g["home"], g["away"]):
             continue
+        played = True
         mine, theirs = (float(g["home_pts"]), float(g["away_pts"])) if g["home"] == user else (float(g["away_pts"]), float(g["home_pts"]))
         opp = g["away"] if g["home"] == user else g["home"]
-        if state.h2h_since is None:
-            state.h2h_since = {"season_no": state.season_no, "week": week}
-        row = state.h2h_user.setdefault(opp, {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0, "closest": None, "last": None})
+        row = book.setdefault(opp, {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0, "closest": None, "last": None})
         row["wlt"[0 if mine > theirs + 1e-9 else 1 if mine < theirs - 1e-9 else 2]] += 1
         row["pf"] = round(row["pf"] + mine, 2)
         row["pa"] = round(row["pa"] + theirs, 2)
         margin = round(abs(mine - theirs), 1)
         if row["closest"] is None or margin < row["closest"][0]:
-            row["closest"] = [margin, state.season_no, week]
-        row["last"] = [state.season_no, week, round(mine, 1), round(theirs, 1)]
+            row["closest"] = [margin, season_no, week]
+        row["last"] = [season_no, week, round(mine, 1), round(theirs, 1)]
+    return played
+
+
+def _record_user_h2h(state: GameState, snap: GameSnapshot, week: int, games: Iterable[Mapping[str, Any]]) -> None:
+    """The user's head-to-head against each team across seasons, playoffs included. Recorded from the first week this runs."""
+
+    if record_h2h(state.h2h_user, snap.user_team.tid, state.season_no, week, games) and state.h2h_since is None:
+        state.h2h_since = {"season_no": state.season_no, "week": week}
+
+
+def h2h_from_history(history: Iterable[Mapping[str, Any]], user: str, season_no: int) -> tuple[dict[str, dict[str, Any]], dict[str, int] | None]:
+    """``user``'s head-to-head book and its start, read from a season's played weeks (``state.history``): the same numbers ``_record_user_h2h``
+    keeps for the snapshot's own team, for any team. A game of an earlier season is not in ``history``, so this covers one season (a shared league is one)."""
+
+    book: dict[str, dict[str, Any]] = {}
+    since = None
+    for entry in history:
+        if record_h2h(book, user, season_no, int(entry["week"]), entry["games"]) and since is None:
+            since = {"season_no": season_no, "week": int(entry["week"])}
+    return book, since
 
 
 def _result(hs: float, aws: float) -> str:

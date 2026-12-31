@@ -468,7 +468,8 @@ export function seatIsAi(day: Pick<LeagueDayResponse, "you">): boolean {
 export function finishLine(day: LeagueDayResponse): string {
   const rec = day.you.record;
   if (day.league.champion_team_id && day.league.champion_team_id === day.you.team_id) return "You won the title";
-  return rec ? `You finished ${ordinal(rec.rank)} of ${day.standings.length}` : "Season complete";
+  const when = day.league.champion_team_id ? " in the regular season" : ""; // with a champion the table's place is not how the season ended
+  return rec ? `You finished ${ordinal(rec.rank)} of ${day.standings.length}${when}` : "Season complete";
 }
 
 export function championLine(day: LeagueDayResponse): string {

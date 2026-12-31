@@ -545,15 +545,44 @@ def add_league_routes(
     @router.get("/leagues/{league_id}/game/recap")
     @guarded
     def league_game_recap(league_id: str, week: int = 0, user: dict[str, Any] = Depends(require_user)):
-        """The recap of a played week (the last one by default), as this member may see it. Nothing is played to answer it."""
+        """The recap of a played week (the last one by default), as the solo game writes it for this member's team: their game, bench, moves
+        and rival line included, never another person's queued moves. Nothing is played to answer it."""
 
         got = game_seen(league_id, user)
         if isinstance(got, dict):
             return got
-        seen = got[3]
-        want = week or max((int(k) for k in seen.state.recaps), default=0)
-        recap = gview.recap_payload(seen, want)
+        s, seen = got[0], got[3]
+        want = week or max((int(k) for k in seen.raw.recaps), default=0)
+        recap = gview.recap_payload(seen, want, lambda: s.load_events(league_id))
         return game_env(reason="" if recap else "no_recap", recap=recap, also_played=[])
+
+    @router.get("/leagues/{league_id}/game/result")
+    @guarded
+    def league_game_result(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        """The solo "season in review" for this member's team once the league is complete: grade, decisions that mattered (what their own
+        team would have done), the season review and the final table. The league's own results page keeps the league's final standings."""
+
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        s, seen = got[0], got[3]
+        if seen.state.status != "complete":
+            return game_env(reason="not_complete", game=gview.game(seen))
+        result = gview.result_payload(seen, lambda: s.load_events(league_id))
+        return game_env(result=result, game=gview.game(seen, (result.get("grade") or {}).get("letter")), achievements={"items": [], "counts": {}})
+
+    @router.get("/leagues/{league_id}/game/wrapped")
+    @guarded
+    def league_game_wrapped(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        """Season Wrapped for this member's team: the whole season once the league is complete, "so far" while it plays."""
+
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        s, seen = got[0], got[3]
+        if seen.state.status not in ("in_season", "playoffs", "complete"):
+            return game_env(reason="wrong_phase")
+        return game_env(wrapped=gview.wrapped_payload(seen, lambda: s.load_events(league_id)))
 
     @router.post("/leagues/{league_id}/report-name")
     @guarded

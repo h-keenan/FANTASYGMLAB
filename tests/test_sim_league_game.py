@@ -9,6 +9,7 @@ import pytest
 from modules.sim import league_game_view as gview
 from modules.sim import league_core as core
 from modules.sim.game_eval import Evaluator
+from modules.sim.game_state import GameState, apply_event
 from modules.sim.league_store import parse_time
 from tests.test_sim_commissioner import cmd
 from tests.test_sim_friend_leagues import hdr, state_of, tid_of
@@ -108,7 +109,7 @@ def test_another_persons_lost_claim_and_hidden_name_stay_theirs(bidding):
         recap = get(env, lid, user, "/recap")["recap"]
         mine = next(t for t in get(env, lid, user, "/league/rosters")["teams"] if t["is_you"])
         assert all(w["ok"] or w["team_id"] == mine["team_id"] for w in recap["waivers"])
-        assert recap["your_game"]["starters"] == []
+        assert recap["your_game"]["starters"] and recap["your_game"]["opponent_id"] != mine["team_id"]  # their own game, from their own seat
         for h in (get(env, lid, user, f"/teams/{tid_of(env, lid, other)}/history"),):
             assert h["ok"]
     ann_losses = [w for w in get(env, lid, "ann", "/recap")["recap"]["waivers"] if not w["ok"]]
@@ -187,15 +188,24 @@ def test_the_team_sheet_offers_a_trade_by_the_leagues_own_rule(bidding):
     assert other["trade"] == {"open": True, "reason": None}
 
 
-def test_the_head_to_head_book_is_only_kept_for_the_seat_it_was_written_for(bidding):
+def test_every_seat_has_its_own_head_to_head_book_as_the_solo_game_keeps_it(bidding):
+    """Replaced: the book used to be kept for the snapshot's own seat only. Now each seat reads the book the solo fold records when that seat is
+    "yours" (``apply_event`` over the whole log with the seat's own snapshot), for the stored seat and for everybody else."""
+
     env, lid = bidding
+    tick(env, lid)
     snap = core.get_snapshot(env.store, lid)
     state = state_of(env, lid)
-    owner = snap.user_team.tid
-    for user in ("ann", "ben"):
-        tid = tid_of(env, lid, user)
-        seen = gview.viewer_state(gview.viewer_snap(snap, lid, tid, {}, state), state, tid, {}, owner)
-        assert seen.h2h_user == (state.h2h_user if tid == owner else {})
+    events = env.store.load_events(lid, 0)
+    for tid in sorted(snap.tids):
+        mine = core.viewer_snapshot(snap, lid, tid)
+        solo = GameState(mine)
+        for ev in events:
+            apply_event(solo, mine, ev)
+        seen = gview.viewer_state(gview.viewer_snap(snap, lid, tid, {}, state), state, tid, {})
+        assert seen.h2h_user == solo.h2h_user and seen.h2h_since == solo.h2h_since, tid
+        assert seen.h2h_user, tid  # two games played: every seat has met somebody
+    assert gview.viewer_state(gview.viewer_snap(snap, lid, snap.user_team.tid, {}, state), state, snap.user_team.tid, {}).h2h_user == state.h2h_user
 
 
 def test_every_page_shows_the_same_projection_for_this_weeks_game(bidding):

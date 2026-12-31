@@ -103,6 +103,8 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'Players' };
     case 'SimLeagueFeed':
       return { title: 'League' };
+    case 'SimLeagueSeason':
+      return { title: 'Season in review' };
     case 'SimLobby':
       return { title: 'Leagues' };
     case 'SimLobbyCreate':

@@ -193,7 +193,7 @@ function OutgoingOffers({ ctx, items, kit }: { ctx: SimCtx; items: SimOutgoingOf
             <div className="flex items-center gap-3">
               <SimTeamLink teamId={offer.to.team_id} name={offer.to.name} size="card" hideName />
               <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                <span className="flex flex-wrap items-center gap-1.5">
+                <span className="flex flex-wrap items-center gap-2">
                   <span className="break-words text-title-sm font-extrabold">{offer.to.name}</span>
                   {offer.to_ai ? <Tag label={TRADES_AI_TAG} /> : null}
                 </span>

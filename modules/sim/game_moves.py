@@ -91,7 +91,8 @@ def your_moves(snap: Any, state: Any, week: int, pts: Mapping[str, float], your_
         break
 
     g = your_game or {}
-    if state.manual_lineup_week == week and g.get("result") == "loss" and g.get("optimal_pts") is not None:
+    manual = (state.seats.get(user) or {}).get("manual_week") if state.seats else state.manual_lineup_week  # a shared league marks it per seat
+    if manual == week and g.get("result") == "loss" and g.get("optimal_pts") is not None:
         margin = round(g["opp_pts"] - g["your_pts"], 1)
         left = round(g["optimal_pts"] - g["your_pts"], 1)
         if margin > 0 and left > margin:
