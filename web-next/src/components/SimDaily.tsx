@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
-import { Input } from "@/components/Input";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -19,6 +18,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
+import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import {
   DAILY_BOARDS,
@@ -32,10 +32,11 @@ import {
   DAILY_BOARD_BUTTON,
   DAILY_FINISH_YESTERDAY,
   DAILY_LOAD_ERROR,
-  DAILY_NAME_HINT,
-  DAILY_NAME_LABEL,
-  DAILY_NAME_MAX,
   DAILY_NEW_DAY,
+  DAILY_PICK_USERNAME,
+  DAILY_PICK_USERNAME_NOTE,
+  DAILY_REPORT_OPEN,
+  DAILY_REPORT_PICK,
   DAILY_ABANDONED_NOTE,
   DAILY_ABANDONED_TITLE,
   DAILY_RANK_MOVED_TITLE,
@@ -61,7 +62,9 @@ import {
   dailyResultLine,
   dailyResultState,
   dailyRowAria,
+  dailyNeedsUsername,
   dailyRowKey,
+  dailyRowName,
   dailyRowSubtitle,
   mergeDailyRows,
   nextDailyPage,
@@ -79,10 +82,9 @@ import {
   type DailyYou,
 } from "@/lib/simDaily";
 import { moveLine } from "@/lib/simLeagueRanks";
-import { REPORT_DONE, REPORT_OPEN, REPORT_PICK_TEAM, isLeaguesOff } from "@/lib/simLeagues";
+import { REPORT_DONE, isLeaguesOff } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
 import { useLatestGate } from "@/lib/useLatestGate";
-import { subtitleWith } from "@/lib/simUsername";
 import { useRouter } from "@/lib/useAppRouter";
 
 /**
@@ -160,8 +162,7 @@ export function SimDailyFinal({ gameId }: { gameId: string }) {
 
 // -------------------------------------------------------------------------------------------------- the start sheet
 
-function StartSheet({ open, busy, error, mode, onClose, onStart }: { open: boolean; busy: boolean; error: string; mode: DailyMode | undefined; onClose: () => void; onStart: (name: string) => void }) {
-  const [name, setName] = useState("");
+function StartSheet({ open, busy, error, mode, onClose, onStart }: { open: boolean; busy: boolean; error: string; mode: DailyMode | undefined; onClose: () => void; onStart: () => void }) {
   const words = dailyStartWords(mode);
   return (
     <Sheet
@@ -170,13 +171,9 @@ function StartSheet({ open, busy, error, mode, onClose, onStart }: { open: boole
       title={words.title}
       description={words.free}
       size="sm"
-      footer={<Button fullWidth loading={busy} onClick={() => onStart(name)}>{words.button}</Button>}
+      footer={<Button fullWidth loading={busy} onClick={onStart}>{words.button}</Button>}
     >
       <div className="flex flex-col gap-3" data-testid="daily-start-sheet">
-        <label className="flex flex-col gap-2 text-sm font-semibold">
-          {DAILY_NAME_LABEL}
-          <Input value={name} maxLength={DAILY_NAME_MAX} placeholder={DAILY_NAME_HINT} autoComplete="off" onChange={(e) => setName(e.target.value)} />
-        </label>
         <p className="text-sm" style={muted}>{words.note}</p>
         {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
       </div>
@@ -200,13 +197,13 @@ export function SimDailyCard({ onOpenGame }: { onOpenGame: (gameId: string) => v
 
   const today = asDaily(res.data);
   const shownDay = today?.day;
-  const run = async (teamName: string) => {
+  const run = async () => {
     if (flying.current || !shownDay) return; // a second tap while one is out does nothing
     flying.current = true;
     setBusy(true);
     setError("");
     setNote("");
-    const out = await startDailySeason({ shown: shownDay, teamName, start: (n) => api.startDaily(n), read: () => api.getDaily() });
+    const out = await startDailySeason({ shown: shownDay, start: () => api.startDaily(), read: () => api.getDaily() });
     flying.current = false;
     setBusy(false);
     if (out.kind === "open") {
@@ -239,7 +236,7 @@ export function SimDailyCard({ onOpenGame }: { onOpenGame: (gameId: string) => v
     if (action === "sheet") setSheet(true);
     else if (action === "board") router.push(DAILY_BOARD_PATH);
     else if (action === "open" && today.you.game_id) {
-      if (today.you.status === "starting") void run("");
+      if (today.you.status === "starting") void run();
       else onOpenGame(today.you.game_id);
     }
   };
@@ -281,7 +278,7 @@ export function SimDailyCard({ onOpenGame }: { onOpenGame: (gameId: string) => v
           ) : null}
         </div>
       </Surface>
-      <StartSheet open={sheet} busy={busy} error={error} mode={today.mode} onClose={() => setSheet(false)} onStart={(n) => void run(n)} />
+      <StartSheet open={sheet} busy={busy} error={error} mode={today.mode} onClose={() => setSheet(false)} onStart={() => void run()} />
     </>
   );
 }
@@ -291,9 +288,9 @@ export function SimDailyCard({ onOpenGame }: { onOpenGame: (gameId: string) => v
 function DailyRow({ row, onOpen }: { row: DailyBoardRow; onOpen: (publicId: string) => void }) {
   return (
     <ListRow
-      avatar={<SimTeamLogo name={row.name} size="row" />}
-      title={`${row.place}. ${row.name}`}
-      subtitle={subtitleWith(row.username, dailyRowSubtitle(row))}
+      avatar={<SimTeamLogo name={row.username ?? dailyRowName(row)} size="row" />}
+      title={`${row.place}. ${dailyRowName(row)}`}
+      subtitle={dailyRowSubtitle(row)}
       trailing={<span className="text-sm font-bold tabular-nums">{pointsScoredText(row.points)}</span>}
       chevron={false}
       onPress={row.public_id ? () => onOpen(row.public_id!) : undefined}
@@ -303,8 +300,8 @@ function DailyRow({ row, onOpen }: { row: DailyBoardRow; onOpen: (publicId: stri
   );
 }
 
-/** Report another person's team name on the board: pick the name, then a reason. The reporter stops seeing it at once. */
-function DailyReportSheet({ dayKey, rows, open, onClose, onSent }: { dayKey: string; rows: DailyBoardRow[]; open: boolean; onClose: () => void; onSent: () => void }) {
+/** Report another person's username on the board: pick it, then a reason. The reporter stops seeing it at once. */
+function DailyReportSheet({ rows, open, onClose, onSent }: { rows: DailyBoardRow[]; open: boolean; onClose: () => void; onSent: () => void }) {
   const [row, setRow] = useState<DailyBoardRow | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -322,7 +319,7 @@ function DailyReportSheet({ dayKey, rows, open, onClose, onSent }: { dayKey: str
     setBusy(true);
     setError("");
     try {
-      const res = await api.reportDailyName(dayKey, row.public_id, reason);
+      const res = await api.reportUsername({ public_id: row.public_id }, reason);
       if (res.ok) {
         setDone(true);
         onSent();
@@ -337,8 +334,8 @@ function DailyReportSheet({ dayKey, rows, open, onClose, onSent }: { dayKey: str
     <Sheet
       open={open}
       onClose={close}
-      title={REPORT_OPEN}
-      description={row ? `Why is "${row.name}" a problem?` : REPORT_PICK_TEAM}
+      title={DAILY_REPORT_OPEN}
+      description={row ? `Why is ${dailyRowName(row)} a problem?` : DAILY_REPORT_PICK}
       size="sm"
       footer={
         done ? (
@@ -353,7 +350,7 @@ function DailyReportSheet({ dayKey, rows, open, onClose, onSent }: { dayKey: str
       ) : !row ? (
         <Surface padding="none">
           {rows.filter(canReportDailyRow).map((r) => (
-            <ListRow key={r.public_id} avatar={<SimTeamLogo name={r.name} size="row" />} title={r.name} onPress={() => setRow(r)} />
+            <ListRow key={r.public_id} avatar={<SimTeamLogo name={r.username ?? ""} size="row" />} title={dailyRowName(r)} onPress={() => setRow(r)} />
           ))}
         </Surface>
       ) : (
@@ -369,6 +366,7 @@ function DailyReportSheet({ dayKey, rows, open, onClose, onSent }: { dayKey: str
 export function SimDailyLeaderboard() {
   const router = useRouter();
   const gate = useLatestGate();
+  const requireUsername = useRequireUsername();
   const now = useNow(60_000);
   const [which, setWhich] = useState<DailyWhich>("today");
   const [phase, setPhase] = useState<"loading" | "ready" | "error" | "off">("loading");
@@ -456,6 +454,14 @@ export function SimDailyLeaderboard() {
           main={
             <>
               {meta ? <BoardNote note={meta.note} closes={closes} /> : null}
+              {meta && dailyNeedsUsername({ rows: items, you: meta.you }) ? (
+                <Surface>
+                  <div className="flex flex-col gap-3" data-testid="daily-pick-username">
+                    <p className="text-sm" style={muted}>{DAILY_PICK_USERNAME_NOTE}</p>
+                    <Button size="sm" onClick={() => void requireUsername(async () => { await fetchPage(1, true); }, "Save")}>{DAILY_PICK_USERNAME}</Button>
+                  </div>
+                </Surface>
+              ) : null}
               {pinned ? (
                 <>
                   <SectionHeading>Your place</SectionHeading>
@@ -470,13 +476,13 @@ export function SimDailyLeaderboard() {
               ) : (
                 <Button variant="ghost" loading={loadingMore} onClick={() => more(nextPage)}>Show more</Button>
               )}
-              {meta?.day && items.some(canReportDailyRow) ? <Button variant="ghost" size="sm" onClick={() => setReporting(true)}>{REPORT_OPEN}</Button> : null}
+              {meta?.day && items.some(canReportDailyRow) ? <Button variant="ghost" size="sm" onClick={() => setReporting(true)}>{DAILY_REPORT_OPEN}</Button> : null}
               <p className="text-center text-sm" style={muted}>{DAILY_BOARD_PEOPLE_ONLY}</p>
             </>
           }
         />
       )}
-      {meta?.day ? <DailyReportSheet dayKey={meta.day.day_key} rows={items} open={reporting} onClose={() => setReporting(false)} onSent={() => void fetchPage(1, true)} /> : null}
+      {meta?.day ? <DailyReportSheet rows={items} open={reporting} onClose={() => setReporting(false)} onSent={() => void fetchPage(1, true)} /> : null}
     </main>
   );
 }

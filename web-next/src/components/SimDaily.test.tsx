@@ -31,6 +31,8 @@ const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 
 const apiMock = vi.hoisted(() => ({ getDaily: vi.fn(), startDaily: vi.fn(), getDailyBoard: vi.fn() }));
+const gate = vi.hoisted(() => vi.fn(async (run: () => Promise<void> | void) => { await run(); return true; }));
+vi.mock("@/context/UsernameGateContext", () => ({ useRequireUsername: () => gate }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
 import { SimDailyCard, SimDailyFinal, SimDailyLeaderboard } from "./SimDaily";
@@ -107,7 +109,7 @@ describe("the Daily Season card", () => {
     render(<SimDailyCard onOpenGame={open} />);
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await waitFor(() => expect(open).toHaveBeenCalledWith(DAILY_GAME_ID));
-    expect(apiMock.startDaily).toHaveBeenCalledWith("");
+    expect(apiMock.startDaily).toHaveBeenCalledWith();
   });
 
   it("finished: the result, the rank move and See the leaderboard", async () => {
@@ -202,14 +204,14 @@ describe("starting from the card", () => {
   }
   const open = vi.fn();
 
-  it("starts with an optional name and opens the game", async () => {
+  it("starts without asking for a team name and opens the game", async () => {
     apiMock.getDaily.mockResolvedValue(dailyNotStarted);
     apiMock.startDaily.mockResolvedValue(dailyStartedNow);
     const sheet = await openSheet();
-    fireEvent.change(within(sheet).getByPlaceholderText("Your Team"), { target: { value: "  River   Cats " } });
+    expect(within(sheet).queryByRole("textbox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start the season" }));
     await waitFor(() => expect(open).toHaveBeenCalledWith(DAILY_GAME_ID));
-    expect(apiMock.startDaily).toHaveBeenCalledWith("River Cats");
+    expect(apiMock.startDaily).toHaveBeenCalledWith();
   });
 
   it("a double tap starts once and opens one game", async () => {
@@ -225,12 +227,12 @@ describe("starting from the card", () => {
     expect(apiMock.startDaily).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the server's message for a refused name and lets you try again with the same game", async () => {
+  it("shows the server's message for a refused start and lets you try again with the same game", async () => {
     apiMock.getDaily.mockResolvedValue(dailyNotStarted);
-    apiMock.startDaily.mockRejectedValueOnce(Object.assign(new Error("That name is not allowed."), { status: 422 }));
+    apiMock.startDaily.mockRejectedValueOnce(Object.assign(new Error("The day is closed."), { status: 422 }));
     await openSheet();
     fireEvent.click(screen.getByRole("button", { name: "Start the season" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That name is not allowed.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The day is closed.");
     expect(open).not.toHaveBeenCalled();
     apiMock.startDaily.mockResolvedValue(dailyStartedNow);
     fireEvent.click(screen.getByRole("button", { name: "Start the season" }));
@@ -282,12 +284,14 @@ describe("the finished daily game", () => {
 });
 
 describe("the daily leaderboard", () => {
-  it("lists place, logo, name, finish, record and points, with the close time", async () => {
+  it("lists place, logo, username (never a team name), finish, record and points, with the close time", async () => {
     apiMock.getDailyBoard.mockResolvedValue(dailyBoard());
     render(<SimDailyLeaderboard />);
     const rows = await screen.findAllByTestId("daily-row");
     expect(rows).toHaveLength(8);
-    expect(rows[0]).toHaveTextContent("1. Pike Street Owls");
+    expect(rows[0]).toHaveTextContent("1. @pike_owl");
+    expect(rows[0]).not.toHaveTextContent("Pike Street Owls");
+    expect(screen.queryByTestId("daily-pick-username")).toBeNull();
     expect(rows[0]).toHaveTextContent("Champion · 14-3");
     expect(rows[0]).toHaveTextContent("2,268.5");
     expect(rows[2]).toHaveTextContent("You · ");
@@ -301,9 +305,20 @@ describe("the daily leaderboard", () => {
     render(<SimDailyLeaderboard />);
     await screen.findAllByTestId("daily-row");
     const rows = screen.getAllByTestId("daily-row");
-    expect(rows[0]).toHaveTextContent("31. Lakeside Lumberjacks");
+    expect(rows[0]).toHaveTextContent("31. @northwolf_31");
     expect(screen.getByText("Your place")).toBeInTheDocument();
     expect(rows).toHaveLength(26);
+  });
+
+  it("offers you a username when your row has none, and reads the board again once it is saved", async () => {
+    const mine = dailyBoard().rows!.map((r) => (r.is_you ? { ...r, username: undefined } : r));
+    apiMock.getDailyBoard.mockResolvedValueOnce(dailyBoard({ rows: mine, you: mine[2] })).mockResolvedValue(dailyBoard());
+    render(<SimDailyLeaderboard />);
+    expect((await screen.findAllByTestId("daily-row"))[2]).toHaveTextContent("Player");
+    fireEvent.click(screen.getByRole("button", { name: "Pick a username" }));
+    await waitFor(() => expect(screen.queryByTestId("daily-pick-username")).toBeNull());
+    expect(gate).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId("daily-row")[2]).toHaveTextContent("3. @lakeside31");
   });
 
   it("shows more without doubling anyone", async () => {
@@ -330,7 +345,7 @@ describe("the daily leaderboard", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Yesterday" }));
     await waitFor(() => expect(screen.getAllByTestId("daily-row")).toHaveLength(2));
     expect(apiMock.getDailyBoard).toHaveBeenLastCalledWith("yesterday", 1);
-    expect(screen.getByText(/Hidden name/)).toBeInTheDocument();
+    expect(screen.getByText("2. Player")).toBeInTheDocument();
   });
 
   it("opens the public profile of a row with a public id, and not a row without one", async () => {

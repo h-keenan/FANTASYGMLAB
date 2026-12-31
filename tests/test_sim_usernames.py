@@ -751,6 +751,20 @@ def test_the_daily_board_rows_carry_the_username(monkeypatch):
     assert by_name == {"One Team": "One_One", "Two Team": "Two_Two", "Three Team": None} and on["you"]["username"] == "One_One"
 
 
+def test_your_team_in_a_daily_game_is_your_username_and_the_attempt_keeps_the_plain_name():
+    rig = Rig()
+    pick(LeagueStore(rig.daily), "u-one", "One_One")
+
+    def mine(uid):
+        gid = rig.start(uid)["you"]["game_id"]
+        games = rig.store.game_store()
+        snap, _state = games.load_game(uid, gid, games.get_game(uid, gid))
+        return snap.user_team.name
+
+    assert mine("u-one") == "One_One" and mine("u-two") == "Your Team"
+    assert {r["team_name"] for r in rig.daily.tables[ATTEMPTS]} == {"Your Team"}  # a username hidden later never lives on in a result
+
+
 def test_the_gauntlet_night_board_carries_the_username(monkeypatch):
     from modules.sim import gauntlet_rules as grules
     from modules.sim import gauntlet_views as views
