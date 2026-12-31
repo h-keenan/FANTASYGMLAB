@@ -327,11 +327,11 @@ def keys_of(obj):
             yield from keys_of(v)
 
 
-def make_client(backend, now_ref, *, enabled=True):
+def make_client(backend, now_ref, *, enabled=True, user_extra=None):
     def require_user(authorization: str | None = Header(default=None)):
         if not authorization:
             raise HTTPException(status_code=401, detail="no")
-        return {"id": authorization, "_access_token": "tok"}
+        return {"id": authorization, "_access_token": "tok", **(user_extra or {})}
 
     app = FastAPI()
     sim_api.mount(app, sim_api.SimApiDeps(
