@@ -15,6 +15,12 @@ import { HttpError, isObj, Json, st } from "./util.ts";
 
 const STRIPE_API = "https://api.stripe.com/v1";
 
+/** The API version a Checkout Session is created with. Without it Stripe uses the account's default version, which can change under us: from
+ * 2026-03-25 on, `ui_mode: "embedded"` is refused (it is `embedded_page`). It is the release the website's Stripe.js loads
+ * (web-next @stripe/stripe-js, RELEASE_TRAIN "endive"), so move both together. Only this one request is pinned: the webhook and the reads
+ * keep the account's version, whose answers they were written for. */
+export const CHECKOUT_API_VERSION = "2026-12-16.endive";
+
 /** Stripe's bracket-notation form encoding for nested objects/arrays. */
 export function encodeForm(params: Json, prefix = ""): string[] {
   const out: string[] = [];
@@ -46,17 +52,20 @@ export async function stripeRequest(
   path: string,
   params: Json = {},
   idempotencyKey = "",
+  apiVersion = "",
 ): Promise<Json> {
   const body = encodeForm(params).join("&");
   const headers: Record<string, string> = { Authorization: `Bearer ${secretKey}` };
   if (method === "POST") headers["Content-Type"] = "application/x-www-form-urlencoded";
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  if (apiVersion) headers["Stripe-Version"] = apiVersion;
   const url = method !== "POST" && body ? `${STRIPE_API}${path}?${body}` : `${STRIPE_API}${path}`;
   const res = await fetchFn(url, { method, headers, body: method === "POST" ? body : undefined });
   const data = await res.json().catch(() => ({}));
   if (res.status >= 400) {
-    // Log the Stripe error type server-side only; never echo Stripe text to clients.
-    console.error("stripe api error", path, res.status, isObj(data) && isObj(data.error) ? st(data.error.type) : "");
+    // Log Stripe's error type, code and the name of the parameter it refused, server-side only; never its text (it can hold ids), never to clients.
+    const err = isObj(data) && isObj(data.error) ? data.error : {};
+    console.error("stripe api error", path, res.status, st(err.type), st(err.code), st(err.param));
     throw new StripeHttpError(path, res.status, isObj(data) && isObj(data.error) ? st(data.error.code) : "");
   }
   return isObj(data) ? data : {};
@@ -183,7 +192,7 @@ export async function createCheckoutSession(fetchFn: FetchFn, i: CheckoutInput):
   }
   const path = safeReturnPath(i.returnTo);
   const urls: Json = embedded
-    ? { ui_mode: "embedded", return_url: `${config.appBaseUrl}${path}?billing=complete` }
+    ? { ui_mode: "embedded_page", return_url: `${config.appBaseUrl}${path}?billing=complete` }
     : {
       success_url: `${config.appBaseUrl}${path}?billing=success`,
       cancel_url: `${config.appBaseUrl}${path}?billing=cancel`,
@@ -209,7 +218,7 @@ export async function createCheckoutSession(fetchFn: FetchFn, i: CheckoutInput):
   // Same key shape as Python, plus a fingerprint of the full params: Stripe
   // rejects a reused key whose params differ (e.g. different return path).
   const idempotencyKey = `fgl-checkout-${i.userId}-${intervalKey}-${priceId}-${embedded ? "embedded" : "hosted"}-t${trialDays}-${fingerprint(encodeForm(params).join("&"))}`.slice(0, 255);
-  return await stripeRequest(fetchFn, config.secretKey, "POST", "/checkout/sessions", params, idempotencyKey);
+  return await stripeRequest(fetchFn, config.secretKey, "POST", "/checkout/sessions", params, idempotencyKey, CHECKOUT_API_VERSION);
 }
 
 export async function createPortalSession(fetchFn: FetchFn, config: StripeConfig, customerId: string): Promise<Json> {

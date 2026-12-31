@@ -305,7 +305,12 @@ Deno.test("checkout: embedded session for new user: verified email prefill, tria
   const form = formOf(f.calls.find((c) => c.url.endsWith("/checkout/sessions"))!);
   assertEquals(form.get("customer_email"), "real@example.com");
   assertEquals(form.get("customer"), null);
-  assertEquals(form.get("ui_mode"), "embedded");
+  assertEquals(form.get("ui_mode"), "embedded_page"); // the name Stripe takes since 2026-03-25; "embedded" is refused there
+  const sent = f.calls.find((c) => c.url.endsWith("/checkout/sessions"))!.init.headers as Record<string, string>;
+  assertEquals(sent["Stripe-Version"], "2026-12-16.endive"); // never the account's default, which can change under us
+  for (const c of f.calls.filter((c) => c.url.startsWith("https://api.stripe.com/") && !c.url.endsWith("/checkout/sessions"))) {
+    assertEquals((c.init.headers as Record<string, string>)["Stripe-Version"], undefined); // the reads keep the account's version
+  }
   assertEquals(form.get("return_url"), "https://app.example.test/dashboard?billing=complete");
   assertEquals(form.get("success_url"), null);
   assertEquals(form.get("line_items[0][price]"), PRICE_PRO_MONTHLY);
