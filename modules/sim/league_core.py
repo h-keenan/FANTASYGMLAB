@@ -22,6 +22,7 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
@@ -53,7 +54,10 @@ CUTOFF_MINUTES = 5  # commands stop this long before the tick
 LEASE_SECONDS = 120
 CLAIM_BATCH = 10  # leagues leased at a time: a pass never holds leases on leagues it has not reached
 PASS_BUDGET_SECONDS = 50  # no new batch starts after this: the next pass (a timer, every minute) takes what is still due, oldest first
-LATE_GRACE_SECONDS = 120
+PASS_WORKERS = 8  # leagues played side by side in one pass: playing a week is mostly waiting for the database, and every league is its own lease and log
+# How late a week may be played and still count as on time. Changes are closed from CUTOFF_MINUTES before the game until it is played, so a week that waits
+# a few minutes behind many others takes nothing from anybody. Later than this the clock was down, and the week is pushed back instead.
+LATE_GRACE_SECONDS = 15 * 60
 SHIFT_STEP_MINUTES = 15
 MAX_RETRIES = 3
 TEAM_NAME_MAX = 40
@@ -65,6 +69,7 @@ COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer",
 COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")  # it goes into a storage filter: nothing that could change the query
 
 PoolLoader = Callable[[GameSettings], Any]
+_POOL_READ = threading.Lock()
 
 
 def leagues_enabled(environ: Mapping[str, str] | None = None) -> bool:
@@ -518,11 +523,70 @@ def _leased_in_batches(store: LeagueStore, now: datetime, moment: Callable[[], d
             yield league
 
 
+def _one_at_a_time(loader: PoolLoader) -> PoolLoader:
+    """Leagues that start side by side share one read of the player pool instead of each making their own."""
+
+    def load(settings: GameSettings) -> Any:
+        with _POOL_READ:
+            return loader(settings)
+
+    return load
+
+
+def _side_by_side(play: Callable[[Mapping[str, Any]], Any], leagues: Any, workers: int) -> list[Any]:
+    """``play`` for every league, at most ``workers`` at a time, answers in the order the leagues came. The next league is only taken (its lease checked,
+    the budget looked at) when somebody is free to play it, so no lease runs down in a queue."""
+
+    if workers <= 1:
+        return [play(league) for league in leagues]
+    free = threading.Semaphore(workers)
+
+    def one(league: Mapping[str, Any]) -> Any:
+        try:
+            return play(league)
+        finally:
+            free.release()
+
+    jobs = []
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="league") as pool:
+        free.acquire()
+        for league in leagues:
+            jobs.append(pool.submit(one, league))
+            free.acquire()
+    return [job.result() for job in jobs]
+
+
+def _play_due(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool_loader: PoolLoader, *, gauntlet_on: bool, real_on: bool,
+              real_source: Any, real_pool_loader: Callable[[int, GameSettings], Any] | None) -> tuple[str, dict[str, Any]]:
+    """Move one leased league one step. Never raises: ``("started" | "ticked" | "errors", what to report)``."""
+
+    lid = str(league["id"])
+    try:
+        if league.get("real_season") is not None:  # a real NFL league: held while REAL_LEAGUES_ENABLED is off, otherwise on the NFL's calendar
+            if not (real_on and real_source is not None):
+                return "ticked", {"league": lid, "result": "held"}
+            if league["status"] == "open":
+                return "started", {"league": lid, "result": start_league(store, league, now, pool_loader, real_pool_loader)}
+            from modules.sim import real_week  # late: it reads this module
+
+            return "ticked", {"league": lid, **real_week.run_real_tick(store, league, now, real_source)}
+        if league.get("variant") == "gauntlet":  # a Gauntlet pool: held while the feature is off, and held between nights until the cut it needs
+            held = _gauntlet_hold(store, league, gauntlet_on)
+            if held:
+                return "ticked", {"league": lid, "result": held}
+        if league["status"] == "open":
+            return "started", {"league": lid, "result": start_league(store, league, now, pool_loader)}
+        return "ticked", {"league": lid, "result": run_tick(store, league, now)}
+    except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
+        return "errors", {"league": lid, "error": type(exc).__name__}
+
+
 def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True, gauntlet_on: bool = False,
              real_on: bool = False, real_source: Any = None, real_pool_loader: Callable[[int, GameSettings], Any] | None = None,
-             clock: Callable[[], datetime] | None = None, batch: int = CLAIM_BATCH, budget_seconds: float = PASS_BUDGET_SECONDS) -> dict[str, Any]:
+             clock: Callable[[], datetime] | None = None, batch: int = CLAIM_BATCH, budget_seconds: float = PASS_BUDGET_SECONDS, workers: int = PASS_WORKERS) -> dict[str, Any]:
     """One timer pass (the server runs it every minute): open the week's league, then for every league that is due and not leased
-    start it or play one week. A league moves at most one step per pass and a failure in one never stops the others."""
+    start it or play one week, ``workers`` leagues side by side. A league moves at most one step per pass and a failure in one never
+    stops the others."""
 
     out: dict[str, Any] = {"opened": None, "started": [], "ticked": [], "errors": []}
     made = ensure_weekly_league(store, now) if open_weekly else None  # off when only friend leagues are switched on
@@ -539,32 +603,10 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
     t0 = time.monotonic()
     moment = clock or (lambda: now + timedelta(seconds=time.monotonic() - t0))  # the real time now: leases run from it, "due" stays judged at ``now``
     handled: set[str] = set()
-    for league in _leased_in_batches(store, now, moment, batch, budget_seconds, handled, out):
-        lid = str(league["id"])
-        try:
-            if league.get("real_season") is not None:  # a real NFL league: held while REAL_LEAGUES_ENABLED is off, otherwise on the NFL's calendar
-                if not (real_on and real_source is not None):
-                    out["ticked"].append({"league": lid, "result": "held"})
-                    continue
-                if league["status"] == "open":
-                    out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader, real_pool_loader)})
-                else:
-                    from modules.sim import real_week  # late: it reads this module
-
-                    done = real_week.run_real_tick(store, league, now, real_source)
-                    out["ticked"].append({"league": lid, **done})
-                continue
-            if league.get("variant") == "gauntlet":  # a Gauntlet pool: held while the feature is off, and held between nights until the cut it needs
-                held = _gauntlet_hold(store, league, gauntlet_on)
-                if held:
-                    out["ticked"].append({"league": lid, "result": held})
-                    continue
-            if league["status"] == "open":
-                out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader)})
-            else:
-                out["ticked"].append({"league": lid, "result": run_tick(store, league, now)})
-        except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
-            out["errors"].append({"league": lid, "error": type(exc).__name__})
+    due = _leased_in_batches(store, now, moment, batch, budget_seconds, handled, out)
+    play = lambda league: _play_due(store, league, now, _one_at_a_time(pool_loader), gauntlet_on=gauntlet_on, real_on=real_on, real_source=real_source, real_pool_loader=real_pool_loader)  # noqa: E731
+    for kind, entry in _side_by_side(play, due, workers):
+        out[kind].append(entry)
     if gauntlet_on:
         from modules.sim import gauntlet
 

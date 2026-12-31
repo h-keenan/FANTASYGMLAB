@@ -202,6 +202,14 @@ def test_a_late_runner_extends_the_week_instead_of_playing_several():
     assert parse_time(store.get(lid)["next_due_at"]) == night(2) + timedelta(minutes=105)  # every later night moved with it
 
 
+def test_a_week_that_waited_minutes_behind_many_other_leagues_is_played_not_pushed_back():
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    late = night(1) + timedelta(minutes=12)
+    assert cmd(store, lid, "ann", "check_in", late, 1, "too-late-1")["reason"] == "week_locked"  # nobody loses time
+    assert core.run_pass(store, late, loader)["ticked"][0]["result"] == "ran"
+    assert parse_time(store.get(lid)["next_due_at"]) == night(2)  # and the next night keeps its time
+
+
 def test_a_tick_that_is_a_minute_late_runs_normally():
     store, lid = started(("ann", "Ann FC"))
     assert core.run_pass(store, night(1) + timedelta(seconds=90), loader)["ticked"][0]["result"] == "ran"
