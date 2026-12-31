@@ -1,0 +1,219 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View } from 'react-native';
+
+import AppText from './AppText';
+import Button from './Button';
+import ErrorState from './ErrorState';
+import HoldWhileClosing from './HoldWhileClosing';
+import { SkeletonCard } from './Skeleton';
+import Surface from './GlassCard';
+import Tag from './Tag';
+import { SimHomeTab } from './SimGameHome';
+import { SimNotice, SimOpenersProvider, SimRowAccordion, createSimStyles, type SimCtx } from './SimGameParts';
+import type { PickTapRef } from './PlayerOpenContext';
+import { SimPlayerSheet } from './SimGamePlayers';
+import { SimLeagueTab } from './SimGameLeague';
+import { SimPlayersTab, SimTeamTab } from './SimGameTeam';
+import { useLeagueCommand, useNow } from './SimLeagueHooks';
+import { LeagueScroll } from './SimLeagueChrome';
+import { SimPickSheet } from './SimPickSheet';
+import { SimTeamSheet } from './SimGameTeamSheet';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { api } from '../lib/api';
+import {
+  SIM_DELTA_FRESH_MS,
+  SIM_RECONCILE_MS,
+  simActionFailureMessage,
+  simApplyDelta,
+  simSeasonText,
+  type SimGame,
+  type SimGameDelta,
+  type SimGameGate,
+  type SimGamePlayer,
+  type SimGameTone,
+} from '../lib/simGame';
+import type { SimTab } from '../lib/simGameFlow';
+import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from '../lib/simLeagues';
+import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
+import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from '../lib/simSource';
+import { useSimGameRequest } from '../lib/useSimGameRequest';
+
+/**
+ * A shared league's Home, Team and Players pages ARE the solo game's screens (SimHomeTab, SimTeamTab, SimPlayersTab and the player, team and
+ * pick sheets). This host is the one thing they need from the page: a SimCtx whose game id names the league, so every read and write goes
+ * through lib/simSource.ts to the league's own routes (and commands). What a league cannot do arrives as `caps`, never as a branch in a
+ * screen. Web twin: web-next/src/components/SimLeagueGame.tsx.
+ */
+export type LeagueScreen = 'home' | 'team' | 'players' | 'league';
+
+/** The line that replaces Advance and Sim to: when the next game is, and whether moves are closed until then. */
+export function SimLeagueClock({ caps }: { caps: SimCaps }) {
+  const now = useNow();
+  const common = useSimStyles();
+  if (!caps.next_game_at && !caps.paused) return null;
+  const closed = commandsClosed(caps.commands_close_at, now);
+  const when = gameTimeLabel(caps.next_game_at, now).replace(/^Game time /, '');
+  return (
+    <View style={[common.row, { flexWrap: 'wrap' }]} testID="league-clock">
+      {caps.paused ? <Tag label="Paused by the commissioner" tone="caution" /> : null}
+      {when ? <Tag label={`Next game: ${when}`} tone="accent" /> : null}
+      {closed ? <Tag label="Moves closed until game time" tone="caution" /> : null}
+    </View>
+  );
+}
+
+function useSimStyles() {
+  const { colors } = useThemeMode();
+  return useMemo(() => createSimStyles(colors), [colors]);
+}
+
+/** While an AI GM plays this seat: say so, and give the seat back with one tap (any move does the same). */
+function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: number; caps: SimCaps; onBack: () => void }) {
+  const cmd = useLeagueCommand(id);
+  const common = useSimStyles();
+  if (caps.seat_mode !== 'autopilot') return null;
+  return (
+    <Surface primary>
+      <View style={common.stack} testID="ai-seat">
+        <AppText style={common.muted} accessibilityLiveRegion="polite">{LEAGUE_AI_RUNNING}</AppText>
+        <Button
+          label={LEAGUE_TAKE_BACK}
+          loading={cmd.busy}
+          disabled={caps.closed}
+          disabledReason={caps.closed ? 'Moves are closed until game time passes.' : undefined}
+          onPress={async () => {
+            const out = await cmd.run({ kind: 'check_in' }, week);
+            if (out && out.kind !== 'retry') onBack();
+          }}
+        />
+      </View>
+    </Surface>
+  );
+}
+
+interface HostProps {
+  id: string;
+  screen: LeagueScreen;
+  /** Opens another tab of the league (Team, Players, Trades; Home for any other). */
+  onTab: (tab: SimTab) => void;
+  /** Drawn when the league is not one the solo screens can show (real NFL players, not started): today's page. */
+  fallback: React.ReactNode;
+  /** League-only things that sit beside the solo screen (banners, invite, commissioner tools, chat, trades row). */
+  aside?: React.ReactNode;
+  /** Draw our own scrolling page (a whole screen); false when the caller already scrolls. */
+  page?: boolean;
+}
+
+export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = false }: HostProps) {
+  const frame = (node: React.ReactNode) => (page ? <LeagueScroll>{node}</LeagueScroll> : <>{node}</>);
+  const gameId = useMemo(() => simLeagueGameId(id), [id]);
+  const [phase, setPhase] = useState<'loading' | 'unsupported' | 'error' | 'ready'>('loading');
+  const [game, setGame] = useState<SimGame | null>(null);
+  const [caps, setCaps] = useState<SimCaps>(SOLO_CAPS);
+  const [notice, setNotice] = useState<{ message: string; tone: SimGameTone } | null>(null);
+  const [tick, setTick] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [sheetPlayer, setSheetPlayer] = useState<SimGamePlayer | null>(null);
+  const [sheetTeam, setSheetTeam] = useState<string | null>(null);
+  const [sheetPick, setSheetPick] = useState<PickTapRef | null>(null);
+
+  const notify = useCallback((message: string, tone: SimGameTone = 'warning') => setNotice(message ? { message, tone } : null), []);
+  const fetchGame = useCallback(async () => {
+    try {
+      const body = await api.getSimGame(gameId);
+      if (body.game) {
+        setGame(body.game);
+        setCaps(simCapsFrom(body.capabilities));
+        setPhase('ready');
+      } else if (['wrong_phase', 'not_available', 'league_not_playing', 'league_not_found', 'not_member'].includes(body.reason ?? '')) {
+        setPhase('unsupported');
+      } else {
+        setPhase('error');
+      }
+    } catch {
+      setPhase((p) => (p === 'ready' ? p : 'error'));
+      notify("Couldn't refresh your league. What you see may be out of date.", 'danger');
+    }
+  }, [gameId, notify]);
+  useEffect(() => {
+    void fetchGame();
+  }, [fetchGame, attempt]);
+
+  const deltaAt = useRef(0);
+  const reconcileTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (reconcileTimer.current) clearTimeout(reconcileTimer.current);
+    },
+    [],
+  );
+  const onDelta = useCallback((delta: SimGameDelta) => {
+    deltaAt.current = Date.now();
+    setGame((g) => (g ? simApplyDelta(g, delta) : g));
+  }, []);
+  const reloadGame = useCallback(async () => {
+    if (Date.now() - deltaAt.current < SIM_DELTA_FRESH_MS) {
+      if (reconcileTimer.current) clearTimeout(reconcileTimer.current);
+      reconcileTimer.current = setTimeout(() => void fetchGame(), SIM_RECONCILE_MS);
+      return;
+    }
+    await fetchGame();
+  }, [fetchGame]);
+
+  const onGate = useCallback(
+    (gate: SimGameGate) => {
+      if (gate.kind === 'blocked') notify(gate.message, 'warning');
+      else if (gate.kind === 'unavailable') notify(simActionFailureMessage(null, gate), 'warning');
+      else if (gate.kind === 'conflict') notify('The league changed somewhere else. We reloaded it. Try again.', 'warning');
+    },
+    [notify],
+  );
+  const call = useSimGameRequest(
+    onGate,
+    (message) => notify(message, 'danger'),
+    () => {
+      void fetchGame();
+      setTick((n) => n + 1);
+    },
+    onDelta,
+  );
+
+  const playing = game !== null && (game.status === 'in_season' || game.status === 'playoffs');
+  const claimsId = playing ? gameId : '';
+  const [claims, setClaims] = useSimQueuedClaims(useCallback((signal: AbortSignal) => api.getSimGamePlayers(claimsId, SIM_QUEUED_CLAIMS_QUERY, signal), [claimsId]), claimsId, tick);
+
+  const ctx: SimCtx | null = useMemo(
+    () =>
+      game
+        ? { gameId, game, caps, preview: null, call, setGame, reloadGame, notify, tick, bump: () => setTick((n) => n + 1), openPlayer: setSheetPlayer, openTeam: setSheetTeam, openPick: setSheetPick }
+        : null,
+    [game, gameId, caps, call, reloadGame, notify, tick],
+  );
+
+  if (phase === 'unsupported') return <>{fallback}</>;
+  if (phase === 'error') return frame(<ErrorState compact message="Could not load your league. Try again." onRetry={() => { setPhase('loading'); setAttempt((n) => n + 1); }} />);
+  if (phase === 'loading' || !game || !ctx) return frame(<SkeletonCard />);
+  if (!playing) return <>{fallback}</>;
+
+  return frame(
+    <SimRowAccordion>
+      <SimOpenersProvider ctx={ctx}>
+        <View style={{ gap: 12 }} testID="league-game">
+          <SimLeagueClock caps={caps} />
+          <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />
+          <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
+          {aside}
+          {screen === 'home' ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
+          {screen === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
+          {screen === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
+          {screen === 'players' ? <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={() => onTab('trades')} /> : null}
+        </View>
+        <HoldWhileClosing>
+          {sheetPlayer ? <SimPlayerSheet gameId={gameId} startYear={game.settings.start_year} seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null} player={sheetPlayer} onClose={() => setSheetPlayer(null)} /> : null}
+        </HoldWhileClosing>
+        <HoldWhileClosing>{sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}</HoldWhileClosing>
+        <HoldWhileClosing>{sheetTeam ? <SimTeamSheet ctx={ctx} teamId={sheetTeam} onClose={() => setSheetTeam(null)} onTrade={() => { setSheetTeam(null); onTab('trades'); }} /> : null}</HoldWhileClosing>
+      </SimOpenersProvider>
+    </SimRowAccordion>,
+  );
+}

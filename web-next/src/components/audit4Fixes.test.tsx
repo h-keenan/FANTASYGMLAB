@@ -111,15 +111,17 @@ describe("Exposure paging, retry and keys (items 5 and 15)", () => {
   beforeEach(() => vi.mocked(api.getPortfolioExposure).mockReset());
 
   it("draws 60 rows and a Show more button reveals the rest", async () => {
+    // By text: a role query names every button of 130 rows and runs past the time limit on a slow machine.
+    const more = () => screen.queryByText(/Show more/)?.closest("button") ?? null;
     vi.mocked(api.getPortfolioExposure).mockResolvedValue(exposureResponse(130));
     render(<PortfolioExposureView />);
     await screen.findByText("Player 0");
     expect(screen.getAllByLabelText(/is in 1 of 2 leagues/)).toHaveLength(EXPOSURE_PAGE_SIZE);
-    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    fireEvent.click(more()!);
     expect(screen.getAllByLabelText(/is in 1 of 2 leagues/)).toHaveLength(EXPOSURE_PAGE_SIZE * 2);
-    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    fireEvent.click(more()!);
     expect(screen.getAllByLabelText(/is in 1 of 2 leagues/)).toHaveLength(130);
-    expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
+    expect(more()).toBeNull();
   });
 
   it("an error has a Try again button, and a new league type drops the old error", async () => {

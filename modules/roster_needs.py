@@ -93,7 +93,7 @@ NEED_TIER_LABELS: dict[str, str] = {
 }
 
 
-def select_need_headline(assessment: "TeamNeedsAssessment") -> dict[str, str]:
+def select_need_headline(assessment: "TeamNeedsAssessment", one_season: bool = False) -> dict[str, str]:
     """Select an accurate need-category headline without collapsing semantics.
 
     Single source of truth for app.py's ``team_need_display`` and
@@ -129,7 +129,7 @@ def select_need_headline(assessment: "TeamNeedsAssessment") -> dict[str, str]:
             "tone": "risk",
             "tier_label": NEED_TIER_LABELS["injury_pressure"],
         }
-    if assessment.future_risks:
+    if assessment.future_risks and not one_season:  # aging-starter risk is a next-season idea
         return {
             "category": "future_risk",
             "label": "Future Roster Risk",
@@ -211,6 +211,7 @@ def contextual_need_headline(
     strategy: str | None,
     weeks_remaining: int | None,
     in_season: bool = True,
+    one_season: bool = False,
 ) -> dict[str, Any]:
     """Weigh posture and weeks left on top of the model's current-need headline,
     and say why in one line.
@@ -235,6 +236,7 @@ def contextual_need_headline(
     weeks = int(weeks_remaining) if weeks_remaining is not None else None
     look_ahead = (
         in_season
+        and not one_season  # a one-season league has no offseason target to look ahead to
         and str(strategy or "") in REBUILD_STRATEGIES
         and weeks is not None
         and 0 < weeks <= LOOK_AHEAD_MAX_WEEKS_LEFT
@@ -278,12 +280,16 @@ def team_need_headline(
     leg = (league_settings or {}).get("leg")
     base = dict(settings or {})
     window = trade_grade.season_window({**base, "current_week": leg} if leg else base)
+    from modules.league_format_context import one_season_for_settings
+
+    one_season = one_season_for_settings(settings)
     return contextual_need_headline(
-        select_need_headline(assessment),
+        select_need_headline(assessment, True) if one_season else select_need_headline(assessment),
         team_needs,
         strategy=strategy,
         weeks_remaining=window.remaining_weeks,
         in_season=window.in_season,
+        one_season=one_season,
     )
 
 

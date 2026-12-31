@@ -32,6 +32,13 @@ describe("SimPlayerChip", () => {
   });
 });
 
+describe("SimPlayerChip in a row", () => {
+  it("fills the row when it is tappable too, so the value beside it lines up on the right edge", () => {
+    render(<SimPlayerChip player={{ id: "p0004", headshot_id: null, name: "Row Filler", pos: "WR", team: "GB" }} onOpen={() => undefined} className="min-w-0 flex-1" />);
+    expect(screen.getByRole("button").className).toContain("flex-1");
+  });
+});
+
 describe("SimPlayerChip hidePosition", () => {
   const rb = { id: "p0003", headshot_id: null, name: "Ray Back", pos: "RB" as const, team: "CHI" };
   it("keeps the position chip by default and drops it when the slot already says it", () => {

@@ -1414,7 +1414,9 @@ This slice blocks nothing yet.
 | `POST /v1/sim/usernames/me` `{username}` | choose, change, correct or take an old name back; answers like `/me` |
 | `POST /v1/sim/usernames/report` `{public_id}` or `{league_id, team_id}`, `reason` | report a username (reasons as for team names) |
 
-Reasons: `too_short`, `too_long`, `bad_characters`, `bad_start`, `bad_underscore`, `not_allowed` (the name filter or the reserved list, also for look-alikes
+A guest ("Continue as guest", `is_anonymous`) cannot check or choose a name: `account_required`. The pages ask for the account first, then the name.
+
+Reasons: `account_required`, `too_short`, `too_long`, `bad_characters`, `bad_start`, `bad_underscore`, `not_allowed` (the name filter or the reserved list, also for look-alikes
 such as `adm1n` or `fantasy_desk`; it never says which), `taken`, `unchanged`, `too_soon` (with `can_change_at`), `rate_limited`, `busy`, `unavailable`.
 
 Changes: once every 30 days (the clock starts at a change, not at the first choice); a first choice can be corrected free for 24 hours (3 times, the clock

@@ -373,7 +373,7 @@ function RowList({ children }: { children: React.ReactNode[] }) {
   );
 }
 
-function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sleeperUsername: string }) {
+function ProfileHeader({ user, sleeperUsername, guest }: { user: MeResponse["user"]; sleeperUsername: string; guest: boolean }) {
   const plan = planOf(user);
   const name = sleeperUsername || user.email || "Your account";
   return (
@@ -399,7 +399,7 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
         {plan === "pro" ? "Pro" : plan === "free" ? "Free" : "Unavailable"}
       </span>
     </Surface>
-    <UsernameProfileRow />
+    <UsernameProfileRow guest={guest} />
     <FriendsProfileRow />
     </section>
   );
@@ -690,6 +690,7 @@ function HelpAndLegalGroup() {
 
 export function AccountContent({
   user,
+  guest = false,
   userError = null,
   onRetryUser,
   communityOptedOut,
@@ -713,6 +714,8 @@ export function AccountContent({
   leagueSettings?: React.ReactNode;
   /** null while the account details are loading or failed (userError): the rest of the page, Sign out and Delete included, still shows. */
   user: MeResponse["user"] | null;
+  /** "Continue as guest": no username row until they create an account. */
+  guest?: boolean;
   userError?: string | null;
   onRetryUser?: () => void;
   /** null while loading or failed (communityError). */
@@ -751,7 +754,7 @@ export function AccountContent({
 
       {user ? (
         <>
-          <ProfileHeader user={user} sleeperUsername={sleeperUsername} />
+          <ProfileHeader user={user} sleeperUsername={sleeperUsername} guest={guest} />
 
           <SettingsGroup id="account-identity-heading" title="Account">
             <RowList>

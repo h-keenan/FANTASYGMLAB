@@ -25,6 +25,8 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 const apiMock = vi.hoisted(() => ({
+  // These tests are about today's league pages: the solo screens answer "not available", so the page draws as it always did.
+  getSimGame: () => Promise.resolve({ ok: true, reason: "not_available" }),
   getLeagueHome: vi.fn(),
   getLeagueLineup: vi.fn(),
   getLeagueFreeAgents: vi.fn(),
@@ -100,7 +102,7 @@ describe("a paused league, for everyone", () => {
     const banner = await screen.findByTestId("friend-paused");
     expect(banner).toHaveTextContent("The league is paused. Games start again by");
     expect(banner).toHaveTextContent("You can still set your lineup and make claims.");
-    expect(screen.getByTestId("tonight-card").textContent).not.toMatch(/Game time/);
+    expect((await screen.findByTestId("tonight-card")).textContent).not.toMatch(/Game time/);
   });
 
   it("shows the same banner on the lineup page, which copes with no game time", async () => {

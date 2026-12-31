@@ -23,6 +23,7 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 const apiMock = vi.hoisted(() => ({
+  getSimGame: () => Promise.resolve({ ok: true, reason: "not_available" }),
   listSimLobbies: vi.fn(),
   listMySimLobbies: vi.fn(),
   getSimLobbyOptions: vi.fn(),
@@ -513,7 +514,7 @@ describe("the shared league in the league pages", () => {
     const chips = await screen.findByTestId("day-chips");
     expect(chips).toHaveTextContent("Week 3 of 17");
     expect(chips).toHaveTextContent("48-hour weeks, standard");
-    expect(screen.getByTestId("tonight-card")).toHaveTextContent("Week 3");
+    expect((await screen.findByTestId("tonight-card"))).toHaveTextContent("Week 3");
     expect(screen.getByTestId("last-night")).toHaveTextContent("Last week: won 118.6 to 101.2");
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/night|Tonight|Day \d|rank points|Ranked|leaderboard|season grade|sign-up/i);
