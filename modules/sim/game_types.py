@@ -189,6 +189,9 @@ def _flag(raw: Mapping[str, Any], key: str, default: bool) -> bool:
     return value
 
 
+NO_PHOTO = {"headshot_id": None}  # a player row without a photo (real NFL leagues: helmets and initials)
+
+
 def headshot_id(pid: str) -> str | None:
     """The Sleeper player id a photo can be fetched with, or None.
 

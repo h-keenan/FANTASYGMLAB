@@ -20,6 +20,7 @@ import type * as SimGameTypes from './simGame';
 import type { FriendsEnvelope, FriendFindResponse, FriendLinkResponse, FriendSendResponse, FriendSuggestionsResponse, FriendsCountResponse, FriendsPageResponse, InviteSendResponse, InviteSheetResponse } from "./simFriends";
 import type { BlocksResponse, PersonCardResponse, SocialChatsResponse } from './simSocial';
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './simLobby';
+import { isRealCode, realEnvelope, type RealEnvelope, type RealOptions } from './simReal';
 import type { CommissionerResponse } from './simFriendCommissioner';
 import type { TradeCentre, TradeResponse } from './simFriendTrades';
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from './simFriendLeague';
@@ -4732,6 +4733,17 @@ export const FOUNDER_ANALYTICS_WINDOWS: Array<{ value: string; label: string }> 
   { value: "all", label: "All retained data" },
 ];
 
+/** A real NFL league's code starts with 0 (never a sim lobby's): its lobby calls go to /v1/sim/real-leagues and answer in the sim lobby's shape (lib/simReal.ts). */
+function lobbyPath(code: string): string {
+  return `/v1/sim/${isRealCode(code) ? "real-leagues" : "lobbies"}/${encodeURIComponent(code)}`;
+}
+
+async function lobbyCall<T extends { lobby?: unknown }>(code: string, path: string, init?: Parameters<typeof authorizedRequest>[1]): Promise<T> {
+  if (!isRealCode(code)) return authorizedRequest<T>(`${lobbyPath(code)}${path}`, init);
+  const res = await authorizedRequest<RealEnvelope & T>(`${lobbyPath(code)}${path}`, init);
+  return (res && "real_league" in res ? { ...res, ...realEnvelope(res) } : res) as T;
+}
+
 export const api = {
   /** Basketball weekly picks (/v1/basketball/*), behind the server's BASKETBALL_ENABLED flag. */
   basketball: createBasketballClient(authorizedRequest),
@@ -4834,27 +4846,32 @@ export const api = {
   getSimLobbyOptions: () => authorizedRequest<SimLobbyOptions>("/v1/sim/lobbies/options"),
   listSimLobbies: (weekHours = 0) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies${weekHours ? `?week_hours=${weekHours}` : ""}`),
-  getSimLobby: (code: string) => authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`),
+  getSimLobby: (code: string) => lobbyCall<SimLobbyEnvelope>(code, ""),
   createSimLobby: (body: SimLobbyCreateBody) =>
     authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: body }),
   // `seat` takes an open team of a started friend league as it stands (the team name is the team's own, so none is sent).
-  joinSimLobby: (code: string, teamName: string, seat?: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/join`, { method: 'POST', jsonBody: seat ? { seat } : { team_name: teamName } }),
+  joinSimLobby: (code: string, teamName: string, seat?: string, birth?: { birth_month: number; birth_year: number } | null) =>
+    lobbyCall<SimLobbyEnvelope>(code, "/join", { method: 'POST', jsonBody: seat ? { seat, ...(birth ?? {}) } : { team_name: teamName, ...(birth ?? {}) } }),
   leaveSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
+    lobbyCall<SimLobbyEnvelope>(code, "/leave", { method: "POST", jsonBody: {} }),
   startSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/start`, { method: "POST", jsonBody: {} }),
+    lobbyCall<SimLobbyEnvelope>(code, "/start", { method: "POST", jsonBody: {} }),
   enterSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
+    lobbyCall<SimLobbyEnvelope>(code, "", { method: "DELETE" }),
   // Friend leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
+  // Real NFL leagues (REAL_LEAGUES_ENABLED): the options page answers 404 while the flag is off, so the choice never appears.
+  getRealLeagueOptions: () => authorizedRequest<RealOptions>("/v1/sim/real-leagues/options"),
+  createRealLeague: async (body: SimLobbyCreateBody & { birth_month?: number; birth_year?: number }) =>
+    realEnvelope(await authorizedRequest<RealEnvelope>("/v1/sim/real-leagues", { method: "POST", jsonBody: body })),
+  listMyRealLeagues: () => authorizedRequest<RealEnvelope>("/v1/sim/real-leagues/mine"),
   listMySimLobbies: () => authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies/mine"),
   editSimLobbySettings: (code: string, body: FriendSettingsEditBody) =>
-    authorizedRequest<FriendEditResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/settings`, { method: "POST", jsonBody: body }),
-  getSimLobbyDraftQueue: (code: string) => authorizedRequest<FriendQueueResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/draft-queue`),
+    lobbyCall<FriendEditResponse>(code, "/settings", { method: "POST", jsonBody: body }),
+  getSimLobbyDraftQueue: (code: string) => authorizedRequest<FriendQueueResponse>(`${lobbyPath(code)}/draft-queue`),
   putSimLobbyDraftQueue: (code: string, pids: string[]) =>
-    authorizedRequest<FriendQueueResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/draft-queue`, { method: "POST", jsonBody: { pids } }),
+    authorizedRequest<FriendQueueResponse>(`${lobbyPath(code)}/draft-queue`, { method: "POST", jsonBody: { pids } }),
   getSimPoolPlayers: (params: { q?: string; pos?: string; scoring?: string; ids?: string[]; page?: number; pageSize?: number }) => {
     const qs = new URLSearchParams({ sort: "adp", page: String(params.page ?? 1), page_size: String(params.pageSize ?? 25), scoring: params.scoring ?? "ppr" });
     if (params.q) qs.set("q", params.q);
@@ -5100,6 +5117,13 @@ export const api = {
     return league
       ? simLeagueWrites(authorizedRequest, league).claim(body)
       : authorizedRequest<SimGameTypes.SimWaiverResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/waivers`, { method: "POST", jsonBody: body });
+  },
+  // A real league's free pickup (the player joins now). A solo game and a simulated league never call it.
+  pickupSimPlayer: (gameId: string, body: { add: string; drop: string | null; start_slot: SimGameTypes.SimSlot | null }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).pickup(body)
+      : Promise.resolve<SimGameTypes.SimWaiverResponse>({ ok: true, reason: "not_available", message: "Free pickups are only in real NFL leagues.", is_premium: true, upsell: null, preview: null });
   },
   cancelSimWaiver: (gameId: string, claimId: string) => {
     const league = simLeagueIdOf(gameId);

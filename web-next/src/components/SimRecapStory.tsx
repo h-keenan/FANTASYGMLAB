@@ -6,6 +6,7 @@ import { SimAwardsList, SimRivalryCard } from "@/components/SimArcParts";
 import { SimGameDayRows } from "@/components/SimGameDay";
 import { api } from "@/lib/api";
 import type { SimArc } from "@/lib/simGame";
+import { simShowsProjections } from "@/lib/simSource";
 
 import { Button } from "@/components/Button";
 import { CountUp, Confetti, MotionIn } from "@/components/Motion";
@@ -381,7 +382,7 @@ export function SimWeekRecapStory({
                   player={s.player!}
                   stats={[
                     { key: "pts", label: "Pts", value: simFmtPts(s.pts), tone: simRecapProj(s) != null && s.pts >= simRecapProj(s)! ? "success" : undefined },
-                    { key: "proj", label: "Proj", value: simFmtPts(simRecapProj(s)) },
+                    ...(simShowsProjections(ctx.caps) ? [{ key: "proj", label: "Proj", value: simFmtPts(simRecapProj(s)) }] : []),
                     ...gradeStat(s.player),
                   ]}
                   onOpen={ctx.openPlayer}
