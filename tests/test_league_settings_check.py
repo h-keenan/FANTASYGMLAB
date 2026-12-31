@@ -266,8 +266,10 @@ def test_stored_entry_merge_and_clear():
     assert blob["keeper_round_penalty_by_league"] == {"1": 2} and blob["league_type_override_by_league"] == {"1": "guillotine"}
     assert lsc.stored_entry(blob, "1")["answers"] == {"league_type": "redraft", "two_qbs": True}
     entry = lsc.merge_entry(lsc.stored_entry(blob, "1"), {"league_type": None, "two_qbs": None}, later=False)
-    assert entry is None
-    blob = lsc.store_into(blob, "1", entry)
+    assert entry == {"answers": {}, "later": True}  # they have seen the question, so it is not asked again
+    assert lsc.answers_by_league(lsc.store_into(blob, "1", entry)) == {}
+    assert lsc.merge_entry(lsc.stored_entry({}, "1"), {}, later=False) is None
+    blob = lsc.store_into(blob, "1", None)
     assert lsc.STORE_KEY not in blob and lsc.answers_by_league(blob) == {}
     assert lsc.stored_entry({lsc.STORE_KEY: {"1": "junk"}}, "1") == {"answers": {}, "later": False}
 
@@ -591,9 +593,43 @@ def test_post_saves_per_person_returns_the_fresh_body_and_clears_with_null(world
     assert world.call("GET", path(), "tok-b").json()["rows"][0]["source"] == "guess"  # nobody else's answers
 
     cleared = world.call("POST", path(), json={"answers": {"league_type": None, "points_per_catch": None}})
-    assert cleared.status_code == 200 and cleared.json()["ask"] is True
+    assert cleared.status_code == 200 and cleared.json()["ask"] is False  # back to the guess, not asked again
     assert rows(cleared)["league_type"]["source"] == "guess"
-    assert lsc.STORE_KEY not in world.settings["user-a"]
+    assert world.settings["user-a"][lsc.STORE_KEY][MFL_KEY] == {"answers": {}, "later": True}
+
+
+def test_big_play_points_are_kept_apart_per_answers():
+    from modules import live_big_plays
+
+    plain = live_big_plays.state_key("900001", 3, ["1", "2"])
+    with lsc.bound_answers({"900001": {"points_per_catch": 0}}):
+        assert live_big_plays.state_key("900001", 3, ["1", "2"]) != plain
+        assert live_big_plays.state_key("900002", 3, ["1", "2"]) == live_big_plays.state_key("900002", 3, ["2", "1"])
+    assert live_big_plays.state_key("900001", 3, ["1", "2"]) == plain
+
+
+def test_answers_for_many_people_are_read_in_pages(monkeypatch):
+    from modules import supabase_http
+
+    asked = []
+
+    class Response:
+        status_code = 200
+
+        def __init__(self, ids):
+            self._ids = ids
+
+        def json(self):
+            return [{"user_id": i, "settings": {lsc.STORE_KEY: {"1": {"answers": {"two_qbs": True}}}}} for i in self._ids]
+
+    def get(url, headers=None, params=None, timeout=None):
+        ids = params["user_id"][4:-1].split(",")
+        asked.append(len(ids))
+        return Response(ids)
+
+    monkeypatch.setattr(supabase_http, "get", get)
+    found = lsc.fetch_answers_for_users("https://db.example", {}, [f"u{i}" for i in range(250)])
+    assert asked == [100, 100, 50] and len(found) == 250
 
 
 def test_later_puts_the_question_off(world):

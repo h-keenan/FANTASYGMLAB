@@ -1469,7 +1469,8 @@ app.router.dependencies.append(Depends(_bind_manual_login))
 # one worker shows on all of them at once.
 
 _LEAGUE_ANSWERS_MEMO: dict[str, tuple[float, str, dict[str, dict[str, Any]]]] = {}
-_LEAGUE_ANSWERS_SECONDS = 15.0
+_LEAGUE_ANSWERS_SECONDS = 15.0  # without Redis: how long a change made on another worker may take to show here
+_LEAGUE_ANSWERS_MARKED_SECONDS = 300.0  # with Redis the marker says at once when something changed
 
 
 def _answers_by_league_for_token(token: str) -> dict[str, dict[str, Any]]:
@@ -1483,7 +1484,7 @@ def _answers_by_league_for_token(token: str) -> dict[str, dict[str, Any]]:
     marker = league_settings_check.version(user_id)
     now = time.time()
     cached = _LEAGUE_ANSWERS_MEMO.get(user_id)
-    if cached and now - cached[0] < _LEAGUE_ANSWERS_SECONDS and cached[1] == marker:
+    if cached and now - cached[0] < (_LEAGUE_ANSWERS_MARKED_SECONDS if marker else _LEAGUE_ANSWERS_SECONDS) and cached[1] == marker:
         return cached[2]
     try:
         current, error = account_store.fetch_user_settings(auth_supabase.get_supabase_config(), token, user_id=user_id)
@@ -3541,7 +3542,8 @@ def save_league(
     free_tier_ledger.release_league_claims(user_id)
     answers_saved: bool | None = None
     if payload.settings_answers is not None:
-        answers_saved = _store_league_answers(user, league_id, settings_answers, later=False) is not None
+        # The question was on screen: "I'm not sure" (nothing answered) is an answer too, so it does not come back on Today.
+        answers_saved = _store_league_answers(user, league_id, settings_answers, later=True) is not None
     warming = False
     if not is_espn:
         warming = _start_league_warmup(user_id, league_id, roster_id)

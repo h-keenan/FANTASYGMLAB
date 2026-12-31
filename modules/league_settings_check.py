@@ -133,8 +133,11 @@ def stored_entry(blob_settings: Any, league_key: str) -> dict[str, Any]:
 
 
 def merge_entry(current: Mapping[str, Any], answers: Mapping[str, Any], later: bool) -> dict[str, Any] | None:
-    """The entry to store after applying ``answers`` (None clears one) and ``later``. None when nothing is left to keep."""
+    """The entry to store after applying ``answers`` (None clears one) and ``later``. None when nothing is left to keep.
 
+    Anyone who answered, cleared an answer or put it off has seen the question, so it is not asked again (``later`` sticks)."""
+
+    later = bool(later or answers or current.get("later") or current.get("answers"))
     merged = dict(current.get("answers") or {})
     for key, value in answers.items():
         if value is None:
@@ -503,6 +506,9 @@ def build_check(
 # --------------------------------------------------------------------------- sweeps (service role, many users)
 
 
+_USERS_PER_READ = 100
+
+
 def fetch_answers_for_users(base_url: str, headers: Mapping[str, str], user_ids: list[str]) -> dict[str, dict[str, dict[str, Any]]] | None:
     """``{user_id: {league_key: answers}}`` for the users that have answers, in one read of ``user_settings``.
 
@@ -513,20 +519,21 @@ def fetch_answers_for_users(base_url: str, headers: Mapping[str, str], user_ids:
         return {}
     from modules import supabase_http
 
-    try:
-        response = supabase_http.get(
-            f"{base_url}/rest/v1/user_settings",
-            headers=dict(headers),
-            params={"select": "user_id,settings", "user_id": f"in.({','.join(ids)})"},
-            timeout=15,
-        )
-        if response.status_code >= 400:
+    rows: list[Any] = []
+    for start in range(0, len(ids), _USERS_PER_READ):  # the ids travel in the address, which has a length limit
+        try:
+            response = supabase_http.get(
+                f"{base_url}/rest/v1/user_settings",
+                headers=dict(headers),
+                params={"select": "user_id,settings", "user_id": f"in.({','.join(ids[start:start + _USERS_PER_READ])})"},
+                timeout=15,
+            )
+            page = response.json() if response.status_code < 400 else None
+        except Exception:
             return None
-        rows = response.json()
-    except Exception:
-        return None
-    if not isinstance(rows, list):
-        return None
+        if not isinstance(page, list):
+            return None
+        rows.extend(page)
     out: dict[str, dict[str, dict[str, Any]]] = {}
     for row in rows:
         if not isinstance(row, Mapping):
