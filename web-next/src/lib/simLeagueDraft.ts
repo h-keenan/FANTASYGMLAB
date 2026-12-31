@@ -970,14 +970,14 @@ export interface DraftRow {
 
 /**
  * The draft card as rows: Type, Starts, Per pick, Order. `order` is the short order the caller read from the rules (nothing in a room, where the
- * header already says it). `inRoom` keeps only the type: the room's own header already says when it starts and the pick clock.
+ * header already says it). `inRoom` has no rows: the card's own line says the type, the room's header when it starts and the pick clock.
  */
 export function draftCardRows(plan: DraftPlan | null | undefined, order?: { value: string; detail: string }, inRoom = false): DraftRow[] {
+  if (inRoom) return [];
   const live = Boolean(plan && plan.type === "live");
   const rows: DraftRow[] = [
     { key: "type", glyph: "draft", label: "Type", value: live ? DRAFT_TYPE_LIVE_SHORT : DRAFT_TYPE_AUTO_SHORT, detail: live ? DRAFT_CHOICE_LIVE_NOTE : DRAFT_CHOICE_AUTO_NOTE },
   ];
-  if (inRoom) return rows;
   if (plan && live) {
     const manual = plan.when === "manual";
     const starts = manual ? DRAFT_STARTS_MANUAL : plan.start_text ?? "";

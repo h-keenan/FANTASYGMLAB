@@ -45,9 +45,12 @@ export function ValueChip({ children, tone, wrap = false }: { children: ReactNod
   );
 }
 
+/** The chevron's width, kept free by rows that do not open. */
+export const EXPAND_CHEVRON_WIDTH = 14;
+
 export function ExpandChevron({ open }: { open: boolean }) {
   return (
-    <svg aria-hidden="true" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="shrink-0" data-testid="compact-chevron" data-open={open ? "true" : "false"} style={{ color: "var(--color-text-muted)", transform: open ? "rotate(180deg)" : "none", transition: "transform var(--motion-fast, 160ms) ease" }}>
+    <svg aria-hidden="true" width={EXPAND_CHEVRON_WIDTH} height={EXPAND_CHEVRON_WIDTH} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="shrink-0" data-testid="compact-chevron" data-open={open ? "true" : "false"} style={{ color: "var(--color-text-muted)", transform: open ? "rotate(180deg)" : "none", transition: "transform var(--motion-fast, 160ms) ease" }}>
       <path d="m6 9 6 6 6-6" />
     </svg>
   );

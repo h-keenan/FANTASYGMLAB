@@ -105,6 +105,9 @@ export function ExpandPanel({ tone = 'accent', children }: { tone?: CompactTone;
   return <View testID="expand-panel" style={{ gap: spacing.md, padding: spacing.md, borderRadius: radii.md, backgroundColor: fill }}>{children}</View>;
 }
 
+/** The chevron's width (Icon "sm"), kept free by rows that do not open. */
+export const EXPAND_CHEVRON_WIDTH = 16;
+
 /** The row's chevron: it turns as the row opens (web's ExpandChevron), at once under Reduce Motion. */
 export function ExpandChevron({ open }: { open: boolean }) {
   const { colors } = useThemeMode();

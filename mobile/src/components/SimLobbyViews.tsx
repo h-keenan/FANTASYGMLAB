@@ -315,7 +315,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
           <SegmentedControl options={options.team_counts.map((n) => ({ key: String(n), label: String(n) }))} active={String(seatCount)} onChange={(key) => setTeams(Number(key))} />
         </View>
       </InfoCard>
-      <InfoCard glyph="clock" title="Pace" summary={`${weekHours}-hour weeks`} index={2} count={friend ? 5 : 3} testID="lobby-card-pace">
+      <InfoCard glyph="clock" title="Pace" summary={`${week?.pace ? `${week.pace}, ` : ''}${weekHours}-hour weeks`} index={2} count={friend ? 5 : 3} testID="lobby-card-pace">
         <SegmentedControl options={weekOptions.map((w) => ({ key: w.key, label: w.label }))} active={String(weekHours)} onChange={(key) => setHours(Number(key))} />
         {week ? <AppText style={styles.body}>{friend ? FRIEND_WEEK_NOTE(week.hours) : lobbyWeekNote(week.hours, week.days)}</AppText> : null}
       </InfoCard>

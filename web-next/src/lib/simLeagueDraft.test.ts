@@ -480,7 +480,7 @@ test("the draft card as rows: type, start, pick clock and order, and only the ty
   assert.deepEqual(rows.map((r) => r.glyph), ["draft", "calendar", "clock", "shuffle"]);
   const set = { ...manual, when: "set" as const, start_at: "2027-01-04T14:00:00Z", start_text: "Monday, Jan 4 at 9:00 AM ET", seconds: 60 };
   assert.deepEqual(draftCardRows(set).map((r) => [r.key, r.value]), [["type", "Live"], ["starts", "Monday, Jan 4 at 9:00 AM ET"], ["per_pick", "60 seconds"]]);
-  assert.deepEqual(draftCardRows(set, { value: "Drawn by lot", detail: "" }, true).map((r) => r.key), ["type"]);  // the room's header already says the rest
+  assert.deepEqual(draftCardRows(set, { value: "Drawn by lot", detail: "" }, true), []);  // the card's line says the type, the room's header the rest
   assert.deepEqual(draftCardRows(null, { value: "Drawn by lot", detail: "" }).map((r) => [r.key, r.value]), [["type", "Automatic"], ["order", "Drawn by lot"]]);
   assert.equal(draftCardRows(null)[0].detail, "The computer drafts every team for you in seconds when the league starts.");
 });

@@ -133,8 +133,8 @@ export function lobbyWhoNote(visibility: SimLobbyVisibility): string {
     : "Anyone can find this league in the public list and take a seat.";
 }
 
-export function lobbyWeekOptions(options: SimLobbyOptions | null): { key: string; label: string; hours: number; days: number }[] {
-  return (options?.week_hours ?? []).map((w) => ({ key: String(w.hours), label: `${w.hours}h ${w.label}`, hours: w.hours, days: w.season_days }));
+export function lobbyWeekOptions(options: SimLobbyOptions | null): { key: string; label: string; pace: string; hours: number; days: number }[] {
+  return (options?.week_hours ?? []).map((w) => ({ key: String(w.hours), label: `${w.hours} hours`, pace: w.label, hours: w.hours, days: w.season_days }));
 }
 
 export function lobbyWeekNote(hours: number, days: number): string {

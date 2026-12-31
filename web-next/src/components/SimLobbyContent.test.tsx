@@ -78,7 +78,7 @@ describe("create form", () => {
     expect(screen.getByRole("button", { name: "Create league" })).toBeDisabled();
     fireEvent.change(screen.getByPlaceholderText("Sunday Scaries"), { target: { value: "Sunday Scaries" } });
     fireEvent.click(screen.getByRole("tab", { name: "Public lobby" }));
-    fireEvent.click(screen.getByRole("tab", { name: "72h Slow" }));
+    fireEvent.click(screen.getByRole("tab", { name: "72 hours" }));
     fireEvent.click(screen.getByRole("tab", { name: "10" }));
     fireEvent.click(screen.getByRole("button", { name: "Create league" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/sim-lobby/K7QX2M"));

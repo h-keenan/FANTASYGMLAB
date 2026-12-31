@@ -290,7 +290,7 @@ export function SimLobbyCreate() {
           <SegmentedControl ariaLabel="Teams" options={options.team_counts.map((n) => ({ key: String(n), label: String(n) }))} active={String(seatCount)} onChange={(key) => setTeams(Number(key))} />
         </div>
       </InfoCard>
-      <InfoCard glyph="clock" title="Pace" summary={`${weekHours}-hour weeks`} index={2} count={friend ? 5 : 3} testId="lobby-card-pace">
+      <InfoCard glyph="clock" title="Pace" summary={`${week?.pace ? `${week.pace}, ` : ""}${weekHours}-hour weeks`} index={2} count={friend ? 5 : 3} testId="lobby-card-pace">
         <SegmentedControl ariaLabel="Week length" options={weekOptions.map((w) => ({ key: w.key, label: w.label }))} active={String(weekHours)} onChange={(key) => setHours(Number(key))} />
         {week ? <p className="text-sm" style={muted}>{friend ? FRIEND_WEEK_NOTE(week.hours) : lobbyWeekNote(week.hours, week.days)}</p> : null}
       </InfoCard>

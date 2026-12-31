@@ -41,7 +41,7 @@ const member = (i: number): SimLobbyMember => ({ team_name: `Team ${i}`, is_host
 
 describe("simLobby copy", () => {
   it("builds the week options and note from the server's numbers", () => {
-    expect(lobbyWeekOptions(options).map((o) => o.label)).toEqual(["24h Fast", "48h Standard", "72h Slow"]);
+    expect(lobbyWeekOptions(options).map((o) => o.label)).toEqual(["24 hours", "48 hours", "72 hours"]);
     expect(lobbyWeekNote(48, 34)).toBe("48h: a 17 week season runs about 34 days.");
     expect(lobbyWeekOptions(null)).toEqual([]);
   });

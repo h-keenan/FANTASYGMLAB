@@ -205,14 +205,14 @@ describe("the create form is four cards and a settings card", () => {
     order.slice(1).forEach((card, i) => expect(order[i].compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
     expect(who).toHaveTextContent("Invite only");
     expect(mine).toHaveTextContent("No name yet, your team, 12 teams");
-    expect(pace).toHaveTextContent("48-hour weeks");
+    expect(pace).toHaveTextContent("Standard, 48-hour weeks");
     fireEvent.click(within(who).getByRole("tab", { name: "Public lobby" }));
     expect(who).toHaveTextContent("Public lobby");
     fireEvent.change(screen.getByPlaceholderText("Sunday Scaries"), { target: { value: "Sunday Scaries" } });
     fireEvent.change(screen.getByPlaceholderText("Your Team"), { target: { value: "Blitz Bros" } });
     fireEvent.click(within(mine).getByRole("tab", { name: "10" }));
     expect(mine).toHaveTextContent("Sunday Scaries, Blitz Bros, 10 teams");
-    fireEvent.click(within(pace).getByRole("tab", { name: "24h Fast" }));
+    fireEvent.click(within(pace).getByRole("tab", { name: "24 hours" }));
     expect(pace).toHaveTextContent("24-hour weeks");
     // Every control is still there and still sends the same call.
     apiMock.createSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
