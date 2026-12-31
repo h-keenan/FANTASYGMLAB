@@ -3381,7 +3381,7 @@ def save_league(
                 config,
                 access_token,
                 saved_leagues.LEAGUES_TABLE,
-                query=f"user_id=eq.{user_id}&league_id=eq.{league_id}",
+                query=f"user_id=eq.{user_id}&league_id=eq.{account_store.pg_eq(league_id)}",
             )
             if replaced_row.get("is_default"):
                 account_store.upsert_saved_league(
