@@ -582,11 +582,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                       </View>
                     ) : null}
                     <DashboardStatRow
+                      topic="plan"
                       dense
                       items={headerChips.map((c) => ({ label: c.label, icon: HEADER_ICON[c.key], value: c.value, note: c.note }))}
                     />
                     {statTiles.length > 0 ? (
                       <DashboardStatRow
+                        topic="plan"
                         dense
                         items={statTiles.map((t) => ({ label: t.label, icon: TILE_ICON[t.key], value: t.value, note: t.note }))}
                       />

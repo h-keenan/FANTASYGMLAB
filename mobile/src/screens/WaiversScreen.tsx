@@ -514,6 +514,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
               }, not just raw value. Tap any recommendation for the full breakdown. That's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your ${leaguePlatformName(leagueId)} league once you've decided.`}
             </AppText>
             <DashboardStatRow
+              topic="waivers"
               items={[
                 { label: 'Available', value: stats.available != null ? String(stats.available) : '—' },
                 { label: stats.faabLabel, value: stats.faab, amount: stats.faabAmount },

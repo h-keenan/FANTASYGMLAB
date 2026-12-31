@@ -27,6 +27,7 @@ import SegmentedTabBar from '../components/SegmentedTabBar';
 import ToneBadge from '../components/ToneBadge';
 import VetoCalculator from '../components/VetoCalculator';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { topicColor } from '../lib/destinationAccent';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { api } from '../lib/api';
 import {
@@ -293,8 +294,8 @@ function TeamRow({
           </TeamNameLink>
           <Bullets title="Evidence" items={team.evidence.map((e) => e.text)} styles={styles} icon="alert" color={toneColor(team.band)} />
           <EfficiencyBars team={team} colors={colors} styles={styles} />
-          <Bullets title="Injured that week, not counted" items={(team.injury_notes ?? []).map((n) => n.text)} styles={styles} icon="info" color={colors.accent} />
-          <Bullets title="Could be innocent" items={team.innocent_explanations} styles={styles} icon="info" color={colors.accent} />
+          <Bullets title="Injured that week, not counted" items={(team.injury_notes ?? []).map((n) => n.text)} styles={styles} icon="info" color={topicColor(colors, 'commissioner')} />
+          <Bullets title="Could be innocent" items={team.innocent_explanations} styles={styles} icon="info" color={topicColor(colors, 'commissioner')} />
         </>
       ) : null}
     </ExpandRow>
@@ -396,7 +397,7 @@ function IntegrityBody({
           <SectionHeading title="Possibly inactive" />
           <IntegrityRows accent={colors.warning} testID="integrity-inactive">
             {data.inactive.map((m) => (
-              <InactiveRow key={m.roster_id} leagueId={leagueId} leagueName={leagueName} manager={m} teams={data.teams} accent={colors.warning} infoColor={colors.accent} styles={styles} />
+              <InactiveRow key={m.roster_id} leagueId={leagueId} leagueName={leagueName} manager={m} teams={data.teams} accent={colors.warning} infoColor={topicColor(colors, 'commissioner')} styles={styles} />
             ))}
           </IntegrityRows>
         </View>
@@ -524,6 +525,7 @@ function CollusionRow({
   accent: string;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const { colors } = useThemeMode();
   return (
     <ExpandRow
       testID={`integrity-pair-${pair.roster_ids.join('-')}`}
@@ -536,7 +538,7 @@ function CollusionRow({
       defaultOpen
     >
       <Bullets title="Evidence" items={pair.evidence} styles={styles} icon="alert" color={toneColor(pair.band)} />
-      <Bullets title="Could be innocent" items={pair.innocent_explanations} styles={styles} icon="info" color={accent} />
+      <Bullets title="Could be innocent" items={pair.innocent_explanations} styles={styles} icon="info" color={topicColor(colors, 'commissioner')} />
     </ExpandRow>
   );
 }

@@ -123,6 +123,7 @@ export default function PortfolioFreeStanding() {
       <SectionHeading title={PORTFOLIO_FREE_HEADING} caption={league.leagueName} />
       <Button label="Open league" variant="secondary" size="sm" onPress={() => navigation.navigate('Dashboard', { leagueId: league.leagueId, leagueName: league.leagueName })} />
       <DashboardStatRow
+        topic="portfolio"
         items={[
           { label: 'Record', icon: 'flag-outline', value: portfolioRecordText(snapshot) },
           { label: TERMS.thisSeason, icon: 'trophy-outline', value: formatRank(snapshot.power_rank, snapshot.power_rank_tied), why: 'power_rank' },

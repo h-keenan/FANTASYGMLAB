@@ -369,7 +369,7 @@ function TeamsValues({ matchup, leagueId, leagueName = "" }: { matchup: MatchupR
         {/* Win chance, its bar and its label live in the hero (one owner per fact). */}
 
         {/* Symmetric: each team's season value on the outside, the two matchup-level margins inside. */}
-        <StatStrip
+        <StatStrip topic="matchup"
           columns={4}
           items={[
             { glyph: "starter", label: "Your value", value: formatSeasonValue(comparison.my_season_value) },

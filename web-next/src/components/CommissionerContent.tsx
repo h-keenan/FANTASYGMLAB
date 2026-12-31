@@ -13,6 +13,7 @@ import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ModuleErrorBoundary } from "@/components/ModuleErrorBoundary";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PillRow } from "@/components/PillRow";
+import { topicVar } from "@/lib/destinationAccent";
 import { IconRow, type IconRowIcon } from "@/components/IconRow";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -133,7 +134,7 @@ function Bullets({ title, items, icon, color }: { title: string; items: string[]
   );
 }
 
-const INNOCENT_COLOR = "var(--color-information)";
+const INNOCENT_COLOR = topicVar("commissioner");
 
 /** The grouped surface every flagged-item list shares (one glass card, hairline dividers, one row per team or pair). */
 function IntegrityRows({ children, testId }: { children: ReactNode; testId?: string }) {

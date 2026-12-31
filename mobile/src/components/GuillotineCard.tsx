@@ -24,7 +24,7 @@ export default function GuillotineCard({ data }: { data: GuillotineResponse | nu
         </AppText>
         <ToneBadge label={view.badge.label} color={color} />
       </View>
-      <DashboardStatRow items={view.items} style={{ marginBottom: 0 }} />
+      <DashboardStatRow topic="leagues" items={view.items} style={{ marginBottom: 0 }} />
     </AccentCard>
   );
 }

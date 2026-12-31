@@ -166,7 +166,7 @@ function Standing({ rows, status, reload, archived, onRestored }: ReturnType<typ
       <ButtonLink href={leagueHomePath(first.league_id, (first.league_name ?? "").trim() || "League")} size="sm" variant="secondary">
         Open league
       </ButtonLink>
-      <StatStrip items={items} columns={3} />
+      <StatStrip topic="portfolio" items={items} columns={3} />
       <div className="flex flex-col gap-1" data-testid="portfolio-locked-rows">
         <span className="flex items-center gap-2 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {PORTFOLIO_LOCKED_HEADING}

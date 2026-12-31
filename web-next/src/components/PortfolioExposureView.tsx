@@ -190,7 +190,7 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
   return (
     <section className="flex flex-col gap-4">
       {state.status === "ready" && state.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
-      <StatStrip
+      <StatStrip topic="portfolio"
         columns={totalValue ? 4 : 3}
         items={[
           ...(totalValue ? [{ glyph: "power" as const, label: "Total value", value: totalValue }] : []),

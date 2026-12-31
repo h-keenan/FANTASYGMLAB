@@ -51,6 +51,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { ProspectsTab } from "@/components/ProspectsTab";
 import { TopProspectsAtPick } from "@/components/TopProspectsAtPick";
+import { topicVar } from "@/lib/destinationAccent";
 import { needPositionsFrom } from "@/lib/scoutingLens";
 
 // The live room is only ever opened while a draft is live: its own chunk keeps it out of every Draft page visit.
@@ -272,7 +273,7 @@ export function DraftCenterContent({
               <MaybeInsight insight="strategy" league={league} spoken={["Strategy", posture.strategy_display]}>
               <div className="glass-surface flex flex-col gap-1 p-3 min-w-0">
                 <span className="flex items-center gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  <SnapshotTileGlyph name="power" />
+                  <span style={{ color: topicVar("draft") }}><SnapshotTileGlyph name="power" /></span>
                   Strategy
                 </span>
                 <span style={{ font: "var(--type-primary-metric)", color: "var(--color-text-primary)" }}>
@@ -403,7 +404,7 @@ function CapitalCell({
     <div className="glass-surface flex items-center gap-2 p-3 min-w-0" style={rank === 1 ? { borderColor: "var(--color-accent)" } : undefined}>
       <div className="flex flex-col gap-1 min-w-0 flex-1">
         <span className="flex items-center gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-          <SnapshotTileGlyph name={glyph} />
+          <span style={{ color: topicVar("draft") }}><SnapshotTileGlyph name={glyph} /></span>
           {label}
         </span>
         <span style={{ font: "var(--type-primary-metric)", color: rank === 1 ? "var(--color-accent)" : "var(--color-text-primary)" }}>
