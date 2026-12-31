@@ -252,10 +252,16 @@ def test_with_trades_off_a_covered_seat_never_trades_in_either_direction_while_c
                 out += eng._ai_trade_phase(Emitter(state, snap), snap, state, seed, week)
         return out
 
-    base = trades_of(state0)
-    involved = {tid: sum(1 for m in base if tid in (m["team_a"], m["team_b"])) for tid in seats}
-    shy = max(involved, key=involved.get)
-    assert involved[shy] > 0 and len(base) > involved[shy]  # without the choice the AI does trade with covered seats, so the zero below means something
+    # Without the choice the AI does trade with covered seats, so the zero below means something. Leagues differ from run to run and in some of
+    # them a few seeds only ever pair the same two teams, so more seeds are drawn until one team is in some of the trades but not in all of them.
+    shy, base = None, []
+    while shy is None and len(seeds) <= 960:
+        base = trades_of(state0)
+        involved = {tid: sum(1 for m in base if tid in (m["team_a"], m["team_b"])) for tid in seats}
+        shy = max((t for t in seats if 0 < involved[t] < len(base)), key=involved.get, default=None)
+        if shy is None:
+            seeds += [(len(seeds) + i + 1) * 2654435761 * 4093 for i in range(len(seeds))]
+    assert shy is not None
     em = Emitter(state0, snap)
     em.emit(state0.week, shy, "seat_prefs", tid=shy, set={"ai_trades": False})
     assert no_ai_trades(state0) == {shy}
