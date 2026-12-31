@@ -167,4 +167,8 @@ def reset():
 @app.on_event("startup")
 async def _start_probe():
     import asyncio
+    import anyio.to_thread
+    n = int(os.environ.get("STRESS_THREADS", "0") or 0)  # the product sets its own number in services/mobile_api_service.py; the wrapper has its own app
+    if n:
+        anyio.to_thread.current_default_thread_limiter().total_tokens = n
     asyncio.get_event_loop().create_task(_lag_probe())
