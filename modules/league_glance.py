@@ -53,6 +53,7 @@ from modules import (
     league_value_settings,
     model_status,
     my_news,
+    roster_ownership,
     roster_value_model,
     sleeper,
     sleeper_leagues,
@@ -266,7 +267,7 @@ def build_league_glance(
         return {"ok": False, "reason": "league_not_found"}
 
     rosters = sleeper.get_rosters(league_id)
-    my_roster = next((r for r in rosters if str(r.get("owner_id") or "") == sleeper_user_id), None)
+    my_roster = roster_ownership.roster_for_user(rosters, sleeper_user_id)
     if my_roster is None:
         return {"ok": False, "reason": "not_a_member_of_league"}
 

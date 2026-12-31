@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from modules import league_calendar, league_value_settings, live_scoreboard, nfl_schedule, sleeper, sleeper_leagues, this_week
+from modules import league_calendar, league_value_settings, live_scoreboard, nfl_schedule, roster_ownership, sleeper, sleeper_leagues, this_week
 from modules.player_names import short_player_name
 
 _LOCAL_TZ = ZoneInfo("America/New_York")  # the schedule's own "gameday" timezone
@@ -477,7 +477,7 @@ def build_desk_extras(
     if not user_id:
         return {}
     rosters = sleeper.get_rosters(league_id)
-    my_roster = next((r for r in rosters if str(r.get("owner_id") or "") == user_id), None)
+    my_roster = roster_ownership.roster_for_user(rosters, user_id)
     if my_roster is None:
         return {}
     roster_id = str(my_roster.get("roster_id") or "")

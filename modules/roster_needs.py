@@ -274,10 +274,12 @@ def team_need_headline(
     ``select_need_headline`` weighed against the team's posture and the league's own weeks left
     (Sleeper ``leg``; the calendar when the league does not say)."""
 
-    from modules import trade_grade
+    from modules import league_calendar, trade_grade
 
     league_settings = (league or {}).get("settings") if isinstance((league or {}).get("settings"), Mapping) else {}
-    leg = (league_settings or {}).get("leg")
+    # Sleeper keeps `leg` at the last week it reached after the season ends, so a finished league has no week to count
+    # down from: the calendar answers (offseason), the same way Matchup, Waivers and the Desk decide it.
+    leg = None if league_calendar.is_offseason(league) else (league_settings or {}).get("leg")
     base = dict(settings or {})
     window = trade_grade.season_window({**base, "current_week": leg} if leg else base)
     from modules.league_format_context import one_season_for_settings

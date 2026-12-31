@@ -38,6 +38,14 @@ export function adpContext(f: AdpFields): string {
 }
 
 export const ROOKIE_BOARD_TITLE = "Rookie Board vs ADP";
+export const ROOKIE_BOARD_PENDING_ACTION = "See College Prospects";
+
+/** Before the NFL draft the players listed as rookies are last season's class: say the new class is not in yet. */
+export function rookieBoardPendingNote(classYear: number | null | undefined): string {
+  const label = classYear ? `The ${classYear} rookie class` : "The new rookie class";
+  return `${label} is not in yet. Rookies show up here once the NFL draft is done. College Prospects shows who is coming.`;
+}
+
 export const ROOKIE_BOARD_NO_ADP_NOTE = "Rookie ADP is published only during rookie-draft season. Our rookie ranks are shown without a market number.";
 
 export interface RookieBoardRowFields {

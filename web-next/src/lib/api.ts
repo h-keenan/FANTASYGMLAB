@@ -3848,6 +3848,9 @@ export interface RookieAdpBoard {
   rows: RookieAdpBoardRow[];
   source: AdpSource | null;
   est_sf_note?: string | null;
+  /** True before the NFL draft: the listed rookies would be last season's class, so none are sent. */
+  class_pending?: boolean;
+  class_year?: number | null;
 }
 
 export interface QuickViewAdp {
@@ -5037,7 +5040,7 @@ export const api = {
       },
     }),
 
-  previewImportedLeague: (platform: "fleaflicker" | "mfl", leagueId: string, season: number) =>
+  previewImportedLeague: (platform: "fleaflicker" | "mfl", leagueId: string, season: number | null) =>
     authorizedRequest<EspnLeaguePreviewResponse>("/v1/import/preview", {
       method: "POST",
       jsonBody: { platform, league_id: leagueId, season },
@@ -5067,7 +5070,7 @@ export const api = {
 
   deleteEspnCredentials: () => authorizedRequest<EspnCredentialsResponse>("/v1/espn/credentials", { method: "DELETE" }),
 
-  previewEspnLeague: (leagueId: string, season: number) =>
+  previewEspnLeague: (leagueId: string, season: number | null) =>
     authorizedRequest<EspnLeaguePreviewResponse>("/v1/espn/leagues/preview", {
       method: "POST",
       jsonBody: { league_id: leagueId, season },
