@@ -10,8 +10,10 @@ import { ErrorState } from "@/components/ErrorState";
 import { NavProMarker } from "@/components/NavProMarker";
 import { SampleLeagueLink } from "@/components/SampleLeagueBanner";
 import { SectionHeading } from "@/components/SectionHeading";
+import { SkeletonText } from "@/components/Skeleton";
 import { StatStrip, type StatStripItem } from "@/components/StatStrip";
 import { api, type TeamSnapshot } from "@/lib/api";
+import { leagueHomePath } from "@/lib/leaguePlatform";
 import { formatRank } from "@/lib/leagueRankingsPresentation";
 import { PORTFOLIO_FREE_HEADING, PORTFOLIO_LOCKED_HEADING, PORTFOLIO_LOCKED_ROWS, portfolioRecordText } from "@/lib/portfolioFree";
 import { TERMS } from "@/lib/terms";
@@ -67,7 +69,7 @@ function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) 
         .then((res) => {
           if (cancelled) return;
           clearTimeout(giveUp);
-          setRead({ key: readKey, snapshot: res.team_snapshot });
+          setRead({ key: readKey, snapshot: res.team_snapshot ?? null });
         })
         .catch(() => {
           if (cancelled) return;
@@ -98,7 +100,17 @@ function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) 
     setAttempt((n) => n + 1);
   };
   if (first && failed && !snapshot) return <ErrorState compact onRetry={retry} message="Could not load your standing" />;
-  if (!first || !snapshot) return null;
+  // The card's place is held while it loads: on a computer it is the left column, which otherwise stays an empty half page.
+  if (!first || !read || read.key !== readKey) return <SkeletonText lines={5} label="your standing" className="glass-surface p-4" />;
+  if (!snapshot) {
+    return (
+      <EmptyState title="No standing yet" subtitle={`We could not find your team in ${(first.league_name ?? "").trim() || "this league"}.`}>
+        <ButtonLink href={leagueHomePath(first.league_id, (first.league_name ?? "").trim() || "League")} size="sm" variant="secondary">
+          Open league
+        </ButtonLink>
+      </EmptyState>
+    );
+  }
   const items: StatStripItem[] = [
     { glyph: "record", label: "Record", value: portfolioRecordText(snapshot) },
     { glyph: "power", label: TERMS.thisSeason, value: formatRank(snapshot.power_rank, snapshot.power_rank_tied) },
