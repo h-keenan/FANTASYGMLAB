@@ -30,6 +30,11 @@ export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 15;
 export const CHECK_DELAY_MS = 400;
 
+export const ACCOUNT_FIRST_COPY = {
+  title: "Create a free account",
+  line: "You need an account to play or chat with other people. Next you pick your username.",
+};
+
 export const USERNAME_COPY = {
   title: "Pick a username",
   line: "This is what other players will see.",
@@ -160,6 +165,10 @@ export function meNeedsName(me: UsernameMe | null | undefined): boolean {
 }
 
 export type GateDeps = {
+  /** True for a guest or a signed-out visitor: they create an account first, a username always belongs to an account. */
+  needsAccount?: () => boolean;
+  /** Opens the create-account step. Resolves true once this person has an account, false when it was closed. */
+  askAccount?: () => Promise<boolean>;
   /** True when this person should be asked. Must not throw; a failure means "no". */
   needsUsername: () => Promise<boolean>;
   /** Opens the popup with this button label. Resolves true once a username was saved, false when it was closed. */
@@ -183,7 +192,7 @@ function neededInTime(deps: GateDeps, slowMs: number): Promise<boolean> {
 }
 
 /**
- * The one gate for multiplayer and social actions: `requireUsername(action, buttonLabel)`. Runs the action at once when no name is needed;
+ * The one gate for multiplayer and social actions: `requireUsername(action, buttonLabel)`. Somebody without an account creates one first. Runs the action at once when no name is needed;
  * otherwise opens the popup and, once a username is saved, runs the action exactly once without another tap. Closing the popup cancels the
  * action quietly (`ran: false`). If the username service fails or is slow, the action goes ahead. A second tap while the first is still being
  * looked at does nothing, so one press never joins or creates twice.
@@ -194,6 +203,7 @@ export function createGate(deps: GateDeps, slowMs: number = GATE_SLOW_MS) {
     if (deciding) return { ran: false };
     deciding = true;
     try {
+      if (deps.needsAccount?.() && !(await deps.askAccount?.())) return { ran: false };
       if (await neededInTime(deps, slowMs)) {
         let saved = false;
         try {

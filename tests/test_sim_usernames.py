@@ -527,10 +527,10 @@ def test_the_sql_removes_the_link_and_keeps_the_reservation():
 # ------------------------------------------------------------------ routes
 
 
-def route_client(backend=None, flag=True):
+def route_client(backend=None, flag=True, user_extra=None):
     backend = backend or InMemoryLeagueBackend()
     clock = [T0]
-    return backend, clock, make_client(backend, clock)
+    return backend, clock, make_client(backend, clock, user_extra=user_extra)
 
 
 def test_flag_off_means_every_username_route_is_a_404(monkeypatch):
@@ -569,6 +569,17 @@ def test_the_routes_read_check_suggest_set_change_and_never_show_an_id_or_an_ema
         assert "ann@example.test" not in json.dumps(body) and "user_id" not in json.dumps(body)
     assert client.post("/v1/sim/usernames/me", json={"username": "Next_One"}, headers=h).json()["ok"] is True  # inside 24 hours: a free correction
     assert client.post("/v1/sim/usernames/me", json={}, headers=h).json()["reason"] == "bad_type"
+
+
+def test_a_guest_must_create_an_account_before_a_username():
+    backend, clock, client = route_client(user_extra={"is_anonymous": True})
+    h = hdr("ann")
+    assert client.post("/v1/sim/usernames/me", json={"username": "Cool_Cat"}, headers=h).json() == {
+        "ok": False, "reason": "account_required", "message": "Create a free account first, then pick a username."}
+    assert client.get("/v1/sim/usernames/check?name=Cool_Cat", headers=h).json()["reason"] == "account_required"
+    assert client.get("/v1/sim/usernames/suggestions", headers=h).json()["suggestions"] == []
+    assert not backend.tables.get(USERNAMES)
+    assert client.get("/v1/sim/usernames/me", headers=h).json()["needs_username"] is True  # the same person, once they have an account, is asked
 
 
 def test_missing_tables_answer_unavailable_and_everything_else_still_works():

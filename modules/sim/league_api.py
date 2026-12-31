@@ -690,21 +690,26 @@ def add_league_routes(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
 
+    def is_guest(user: dict[str, Any]) -> bool:
+        """"Continue as guest": signed in, but without an account. A username belongs to an account."""
+
+        return user.get("is_anonymous") is True
+
     @router.get("/usernames/me")
     def username_me(user: dict[str, Any] = Depends(require_user)):
         return username_call(lambda s: usernames.view_me(s, uid_of(user), now()))
 
     @router.get("/usernames/check")
     def username_check(name: str = "", user: dict[str, Any] = Depends(require_user)):
-        return username_call(lambda s: usernames.check(s, uid_of(user), name, now()))
+        return username_call(lambda s: usernames.say("account_required", available=False) if is_guest(user) else usernames.check(s, uid_of(user), name, now()))
 
     @router.get("/usernames/suggestions")
     def username_suggestions(user: dict[str, Any] = Depends(require_user)):
-        return username_call(lambda s: usernames.suggestions(s, uid_of(user), now()))
+        return username_call(lambda s: usernames.say("account_required", suggestions=[]) if is_guest(user) else usernames.suggestions(s, uid_of(user), now()))
 
     @router.post("/usernames/me")
     def username_set(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
-        return username_call(lambda s: usernames.set_username(s, uid_of(user), body.get("username"), now()))
+        return username_call(lambda s: usernames.say("account_required") if is_guest(user) else usernames.set_username(s, uid_of(user), body.get("username"), now()))
 
     @router.post("/usernames/report")
     def username_report(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):

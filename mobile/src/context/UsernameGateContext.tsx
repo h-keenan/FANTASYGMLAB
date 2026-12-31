@@ -1,9 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { useAuth } from './AuthContext';
+import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import { UsernamePopup } from '../components/UsernamePopup';
 import { api } from '../lib/api';
-import { createGate, createUsernameSession, type GateResult } from '../lib/simUsername';
+import { ACCOUNT_FIRST_COPY, createGate, createUsernameSession, type GateResult } from '../lib/simUsername';
 
 type Require = <T>(action: () => T | Promise<T>, buttonLabel: string) => Promise<GateResult<T>>;
 
@@ -18,10 +19,13 @@ const Ctx = createContext<Require>(passthrough);
  * Twin: web-next/src/context/UsernameGateContext.tsx.
  */
 export function UsernameGateProvider({ children }: { children: ReactNode }) {
+  const { session, isGuest } = useAuth();
   const [label, setLabel] = useState<string | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
   // Built once: the session, the waiting action and the gate live together in state, never in a ref read during render.
   const [core] = useState(() => {
     const waiting: { resolve: ((saved: boolean) => void) | null } = { resolve: null };
+    const account: { missing: boolean; resolve: ((made: boolean) => void) | null } = { missing: false, resolve: null };
     const session = createUsernameSession(() => api.getMyUsername());
     const ask = (buttonLabel: string) => new Promise<boolean>((resolve) => {
       if (waiting.resolve) return resolve(false); // one popup at a time
@@ -33,11 +37,29 @@ export function UsernameGateProvider({ children }: { children: ReactNode }) {
       waiting.resolve = null;
       return resolve;
     };
-    return { take, session, gate: createGate({ needsUsername: () => session.needs(), ask }) };
+    const askAccount = () => new Promise<boolean>((resolve) => {
+      account.resolve = resolve;
+      setAccountOpen(true);
+    }).then((made) => {
+      setAccountOpen(false);
+      return made;
+    });
+    const settleAccount = (made: boolean) => {
+      const resolve = account.resolve;
+      account.resolve = null;
+      resolve?.(made);
+    };
+    // What the last render knew about this person; the account step ends by itself once they have an account.
+    const know = (missing: boolean) => {
+      account.missing = missing;
+      if (!missing) settleAccount(true);
+    };
+    return { take, session, know, settleAccount, gate: createGate({ needsAccount: () => account.missing, askAccount, needsUsername: () => session.needs(), ask }) };
   });
   // Another person on this device is asked on their own account, never judged by the last one.
-  const userId = useAuth().session?.user?.id ?? null;
+  const userId = session?.user?.id ?? null;
   useEffect(() => core.session.reset(), [core, userId]);
+  useEffect(() => core.know(isGuest), [core, isGuest]);
   const done = (saved: boolean) => {
     if (saved) core.session.saved();
     const resolve = core.take();
@@ -47,6 +69,7 @@ export function UsernameGateProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={core.gate as Require}>
       {children}
+      <GuestCreateAccountModal visible={accountOpen} onClose={() => core.settleAccount(false)} hint={ACCOUNT_FIRST_COPY.line} />
       <UsernamePopup open={label !== null} buttonLabel={label ?? ''} onDone={done} />
     </Ctx.Provider>
   );
