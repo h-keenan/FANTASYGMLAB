@@ -48,6 +48,7 @@ from modules.sim.game_ai import TradeDesk
 from modules.sim.game_rules import rules_info
 from modules.sim.game_engine import advance, ensure_rank_movement, finish_draft, start_from_league
 from modules.sim.game_eval import Evaluator
+from modules.sim.game_lineup_plan import trade_lineup_change
 from modules.sim.game_result import DECISIONS_VERSION, MAX_DECISIONS, _draft_from_state, all_decisions, build_result, result_fits_state
 from modules.sim.game_wrapped import build_wrapped
 from modules.sim.game_watch_report import build_watch_report
@@ -1132,9 +1133,19 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             return _premium(state)  # same gate as every other write: no free what-if engine after the free season
         desk = TradeDesk(Evaluator(snap, state), seedof(row, state))
         verdict = act.preview_trade(desk, body.partner, body.give, body.get)
-        return {**_env(pro, state), "verdict": _verdict_json(snap, state, verdict), "executed": False, "trade": None}
+        return {**_env(pro, state), "verdict": _verdict_json(snap, state, verdict, _your_lineup(snap, state, desk.ev, verdict, body)), "executed": False, "trade": None}
 
-    def _verdict_json(snap, state, verdict):
+    def _your_lineup(snap, state, ev, verdict, body, offer_change=None):
+        """What the offer (and a counter) does to YOUR weekly lineup: your side only, in points a week. An accepted trade has already moved
+        the roster by the time the answer is built, so the send route passes the change it took before sending."""
+
+        change = trade_lineup_change(snap, state, ev, body.give, body.get) if offer_change is None else offer_change
+        out = {"offer": {"change": change}}
+        if verdict.counter:
+            out["counter"] = {"change": trade_lineup_change(snap, state, ev, verdict.counter["give"], verdict.counter["get"])}
+        return out
+
+    def _verdict_json(snap, state, verdict, your_lineup=None):
         out = verdict.to_dict()
         if verdict.counter:
             out["counter"] = {
@@ -1159,7 +1170,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         def resp(snap, state):
             verdict, trade = holder["verdict"], holder["trade"]
             return {
-                "verdict": _verdict_json(snap, state, verdict), "executed": trade is not None, "trade": trade,
+                "verdict": _verdict_json(snap, state, verdict, holder["lineup"]), "executed": trade is not None, "trade": trade,
                 "roster": view.team_roster(snap, state, snap.user_team.tid)["players"],
                 "pending": {"roster_size": len(state.rosters[snap.user_team.tid]),
                             "roster_limit": snap.settings.roster_limit,
@@ -1167,6 +1178,9 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                             "limit_blocks": not snap.settings.soft_limit},
             }
 
+        if your_lineup:  # additive: an old client ignores it
+            out["your_lineup"] = your_lineup["offer"]
+            out["counter_lineup"] = your_lineup.get("counter")
         return _mutate(user, game_id, run, respond=resp)
 
     def _resume_rookie_draft(em, state, seed) -> None:
@@ -1176,8 +1190,10 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         off = state.offseason
         if state.status == "offseason" and off and off.get("stage") == "rookie_draft":
             dyn.run_ai_rookie_picks(em, seed)
+            offer_change = trade_lineup_change(snap, state, desk.ev, body.give, body.get)  # taken on the roster you had when you sent it
 
     # ----------------------------------------------------------------- inbox
+            holder["lineup"] = _your_lineup(snap, state, desk.ev, verdict, body, offer_change)
 
     @router.get("/games/{game_id}/inbox")
     @guarded

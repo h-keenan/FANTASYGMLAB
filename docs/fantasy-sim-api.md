@@ -632,6 +632,8 @@ executes immediately: `executed: true`, `trade: {...}`, plus `roster` and update
 `pending`. A `counter` is a package the AI will accept: send it with `POST
 .../trades` to take it. Anti-exploit: AI never takes a loss beyond its persona's
 tolerance, repeated identical offers are blocked in a week, per-team season
+`verdict.your_lineup` = `{"change": -6.1}` is what the offer does to YOUR weekly lineup projection (points a week, + better, - worse; your side only,
+taken on the roster you had when you sent it) and `verdict.counter_lineup` the same for their counter (null without one). Never a trade value of theirs.
 trade caps, kickers are not tradable. After a roster-size breach you must cut
 before advancing.
 

@@ -13,13 +13,14 @@ Pure: reads the snapshot and the state, never writes and never draws randomness 
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Sequence
 
 from modules.sim import game_autosub
 from modules.sim.game_ai import ai_lineup
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import GameState, apply_swaps, auto_manage_on, best_lineup_for
 from modules.sim.game_types import GameSnapshot
+from modules.sim.types import is_pick_id
 
 
 def auto_sets(snap: GameSnapshot, state: GameState, tid: str, week: int) -> bool:
@@ -46,4 +47,16 @@ def planned_lineup(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str
     return apply_swaps(lineup, swaps)
 
 
-__all__ = ["auto_sets", "planned_lineup"]
+def trade_lineup_change(snap: GameSnapshot, state: GameState, ev: Evaluator, give: Sequence[str], get: Sequence[str]) -> float:
+    """What a trade does to the user's weekly lineup, in points a week (+ better, - worse): the best lineup the roster would field before and after, on
+    the same season-style projection the power rank uses (byes ignored, long injuries out). Picks change nothing on the roster. Reads only the user's
+    own side (public projections), never a trade value."""
+
+    user = snap.user_team.tid
+    roster = state.rosters[user]
+    gone = set(give)
+    after = [p for p in roster if p not in gone] + [p for p in get if not is_pick_id(p) and p in snap.players and p not in gone]
+    return round(ev.lineup_total(after) - ev.lineup_total(roster), 1)
+
+
+__all__ = ["auto_sets", "planned_lineup", "trade_lineup_change"]

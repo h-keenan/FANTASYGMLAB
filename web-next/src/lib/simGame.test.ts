@@ -760,6 +760,7 @@ import {
   simPlayoffOutcomeTone,
   simResultTone,
   simTradeDecisionTone,
+  simLineupChangeLine,
   simPlayoffStatusTone,
   simStreakTone,
   simTransactionGlyph,
@@ -996,5 +997,20 @@ describe("the one Filters button for the Players list", () => {
     const values = simFilterValues(groups, { pos: "WR", status: "available", sort: "overall" });
     expect(values).toEqual({ pos: ["WR"], status: ["available"], sort: ["overall"] });
     expect(simFilterSummary(groups, values)).toBe("WR, Free agents, Sort: Grade");
+  });
+});
+
+describe("a trade's effect on your own lineup", () => {
+  it("says it from your side in plain words, never red", () => {
+    expect(simLineupChangeLine({ change: -6.1 })).toEqual({ text: "Your lineup: 6 points a week worse", tone: "warning" });
+    expect(simLineupChangeLine({ change: 2.6 })).toEqual({ text: "Your lineup: 3 points a week better", tone: "success" });
+    expect(simLineupChangeLine({ change: 0.7 })).toEqual({ text: "Your lineup: 1 point a week better", tone: "success" });
+    expect(simLineupChangeLine({ change: -0.2 })).toEqual({ text: "Your lineup: about the same each week", tone: "muted" });
+    expect(simLineupChangeLine(null)).toBeNull();
+    expect(simLineupChangeLine(undefined)).toBeNull();
+  });
+
+  it("their yes is not praise: the decision tone is neutral, not success", () => {
+    expect(simTradeDecisionTone("accept")).toBe("accent");
   });
 });

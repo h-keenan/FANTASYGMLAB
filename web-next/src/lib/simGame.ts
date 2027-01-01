@@ -1082,6 +1082,15 @@ export interface SimTradeVerdict {
 
 export interface SimCounterDelta {
   /** The user's net trade value (what you get minus what you give, 0-100 trade-value scale) before and after the counter. */
+  /** What the offer does to YOUR weekly lineup projection (points a week, your side only; never their values). */
+  your_lineup?: SimLineupChange | null;
+  /** The same for their counter, when they countered. */
+  counter_lineup?: SimLineupChange | null;
+}
+
+export interface SimLineupChange {
+  /** Points a week your projected lineup gains (+) or loses (-) after the trade. */
+  change: number;
   user_net_before: number;
   user_net_after: number;
   user_net_change: number;
@@ -1103,6 +1112,18 @@ export function simDealWords(change: number): string {
 export function simAutoPickConfirmText(settings: { hint_v?: number } | null | undefined): string {
   return (settings?.hint_v ?? 0) >= 1
     ? "Auto-draft the rest of your picks from your queue, then the best available by ADP for your needs (and bye weeks)?"
+/**
+ * What a trade does to your weekly lineup, in words, from your side ("Your lineup: 6 points a week worse"). Never red: a worse lineup is a
+ * warning, a better one is good news, and "about the same" is quiet. Null when the server sent no read (an older answer).
+ */
+export function simLineupChangeLine(lineup: SimLineupChange | null | undefined): { text: string; tone: SimGameTone } | null {
+  if (!lineup || !Number.isFinite(lineup.change)) return null;
+  const n = Math.round(Math.abs(lineup.change));
+  if (Math.abs(lineup.change) < 0.5) return { text: "Your lineup: about the same each week", tone: "muted" };
+  const amount = `${Math.max(n, 1)} point${Math.max(n, 1) === 1 ? "" : "s"} a week`;
+  return lineup.change > 0 ? { text: `Your lineup: ${amount} better`, tone: "success" } : { text: `Your lineup: ${amount} worse`, tone: "warning" };
+}
+
     : "Auto-draft the rest of your picks from your queue, then best available and need?";
 }
 
@@ -2354,7 +2375,7 @@ export function simTradePayload(draft: SimTradeDraft): { partner: string; give: 
 }
 
 export function simTradeDecisionTone(decision: SimTradeDecision): SimGameTone {
-  if (decision === "accept") return "success";
+  if (decision === "accept") return "accent"; // their yes is not praise for you: your own lineup line says whether the deal helps
   if (decision === "counter") return "warning";
   return "muted";
 }

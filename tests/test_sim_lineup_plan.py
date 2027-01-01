@@ -93,3 +93,19 @@ def test_the_engine_plays_the_lineup_home_showed():
     assert sorted(played) == sorted(r["you"]["id"] for r in shown["rows"] if r["you"])
     assert abs(recap["your_game"]["win_prob"] - shown["win_prob"]) < 0.02  # the same lineups; only the waiver and trade moves of the week can differ
     assert week == recap["week"]
+
+
+def test_a_trade_reports_its_effect_on_your_weekly_lineup_from_your_side():
+    from modules.sim.game_lineup_plan import trade_lineup_change
+
+    snap, state, em = _auto()
+    user = user_of(snap)
+    ev = Evaluator(snap, state)
+    roster = list(state.rosters[user])
+    best_qb = max((p for p in roster if snap.players[p].pos == "QB"), key=lambda p: (ev.ros_mean(p), p))
+    owned = state.owner_map()
+    free_qb = max((p for p in snap.pids if p not in owned and snap.players[p].pos == "QB"), key=lambda p: (ev.ros_mean(p), p))
+    assert trade_lineup_change(snap, state, ev, [best_qb], [free_qb]) < 0  # your best QB for a free agent: the lineup is worse
+    assert trade_lineup_change(snap, state, ev, [], []) == 0.0
+    bench = [p for p in roster if p not in {q for _s, q in state.lineups[user] if q}]
+    assert trade_lineup_change(snap, state, ev, [bench[-1]], []) == 0.0  # giving up a bench player changes nothing on the field
