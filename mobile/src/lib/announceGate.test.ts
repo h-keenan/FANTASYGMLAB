@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { announcesExplicitly, createAnnounceGate } from './announceGate.ts';
+import { SURFACE_SETTLE_MS, announcesExplicitly, appearedLater, createAnnounceGate } from './announceGate.ts';
 
-test('the text already on screen at first render is never spoken', () => {
+test('the gate itself never speaks the first text (useAnnounce decides that one with appearedLater)', () => {
   const gate = createAnnounceGate();
   assert.equal(gate.next('Could not sign in.'), null);
   assert.equal(gate.next('Could not sign in.'), null);
@@ -45,4 +45,13 @@ test('only iOS announces explicitly; Android relies on its live region, never bo
   assert.equal(announcesExplicitly('ios'), true);
   assert.equal(announcesExplicitly('android'), false);
   assert.equal(announcesExplicitly('web'), false);
+});
+
+test('an error that appears on an open page is news; a note the page or pop-up opened with is not', () => {
+  const opened = 10_000;
+  assert.equal(appearedLater(opened + 4000, opened), true);
+  assert.equal(appearedLater(opened + SURFACE_SETTLE_MS, opened), false);
+  assert.equal(appearedLater(opened + 20, opened), false);
+  // The page reports that it opened just after its texts mounted.
+  assert.equal(appearedLater(opened - 30, opened), false);
 });

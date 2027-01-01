@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 import { AccessibilityInfo, Platform, findNodeHandle } from 'react-native';
 
+import { noteSurfaceOpened } from './announceGate';
 import { createOpenerTracker } from './openerFocus';
 
 /**
@@ -29,6 +30,7 @@ function focusNode(node: unknown): void {
 /** Mount a pop-up's header with this: focus its title now, and give focus back to the opener when it unmounts. */
 export function useSheetFocus(titleRef: RefObject<unknown>): void {
   useEffect(() => {
+    noteSurfaceOpened();
     const opener = openers.recent();
     let alive = true;
     const timer = setTimeout(() => {

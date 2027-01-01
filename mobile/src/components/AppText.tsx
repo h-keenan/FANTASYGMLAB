@@ -14,7 +14,7 @@ interface AppTextProps extends TextProps {
   ref?: React.Ref<Text>;
   /**
    * Only read when `accessibilityLiveRegion` is set. Android speaks a live region by itself; iOS has none, so the text is announced
-   * there when it changes (lib/useAnnounce.ts: once, never for what was already on screen). `false` keeps a live region that changes
+   * there when it appears or changes (lib/useAnnounce.ts: once, never for what the page opened with). `false` keeps a live region that changes
    * while someone types or a clock ticks from being spoken; a string speaks that line instead of the text (a stable "Nothing
    * matches your search." rather than one that repeats the query).
    */

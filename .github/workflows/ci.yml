@@ -170,7 +170,9 @@ jobs:
           node scripts/check_first_league_guide.mjs
           node --test scripts/check_first_league_guide.test.mjs
       - name: App icon-only pressables carry an accessibilityLabel
-        run: node scripts/check_app_a11y_labels.mjs
+        run: |
+          node scripts/check_app_a11y_labels.mjs
+          node --test scripts/check_app_a11y_labels.test.mjs
       - name: Tap targets are 44px (warn mode ratchet, the baseline only shrinks)
         run: |
           node --test scripts/check_tap_targets.test.mjs
