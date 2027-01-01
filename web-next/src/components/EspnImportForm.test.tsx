@@ -83,10 +83,22 @@ describe("ESPN import in the Connect League flow", () => {
     expect(screen.getByText(/private league: we'll ask you to connect your espn login/i)).toBeInTheDocument();
   });
 
+  it("has one Back that goes one step back (season to ID, then to the platforms), and Continue moves forward", () => {
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getAllByRole("button", { name: "Back" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /cancel|change league id/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText(/espn league id/i)).toHaveValue("123");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByTestId("connect-tiles")).toBeVisible();
+  });
+
   it("rejects a non-numeric league id without calling the API", () => {
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "my league" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/leagueId=/);
     expect(api.previewEspnLeague).not.toHaveBeenCalled();
   });
@@ -98,14 +110,14 @@ describe("ESPN import in the Connect League flow", () => {
 
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "42654852" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByText("FFLR Test League")).toBeInTheDocument());
     expect(screen.getByText(/28 of 32 rostered players matched/i)).toBeInTheDocument();
     expect(screen.getByText(/not available for espn leagues:/i).parentElement).toHaveTextContent("Waivers");
 
-    const save = screen.getByRole("button", { name: /add this league/i });
+    const save = screen.getByRole("button", { name: /^add league$/i });
     expect(save).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
     fireEvent.click(save);
@@ -124,11 +136,11 @@ describe("ESPN import in the Connect League flow", () => {
     vi.mocked(api.saveLeague).mockResolvedValue({ ok: true, reason: "", cap: 1 });
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "42654852" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByText("FFLR Test League")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
-    const save = screen.getByRole("button", { name: /add this league/i });
+    const save = screen.getByRole("button", { name: /^add league$/i });
     fireEvent.click(save);
     fireEvent.click(save);
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledTimes(1));
@@ -153,15 +165,15 @@ describe("ESPN import in the Connect League flow", () => {
     render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
     fireEvent.click(screen.getByRole("button", { name: /^MFL/ }));
     fireEvent.change(screen.getByLabelText(/mfl league id/i), { target: { value: "10015" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my mfl league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByText("Dynasty Pioneer")).toBeInTheDocument());
     expect(api.previewImportedLeague).toHaveBeenCalledWith("mfl", "10015", null); // no season picked: the server tries the likely ones
     expect(screen.getByText(/9 of 10 rostered players matched/i)).toBeInTheDocument();
     expect(screen.getByText(/zzyzx unmappable \(WR\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
-    fireEvent.click(screen.getByRole("button", { name: /add this league/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^add league$/i }));
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith("mfl:10015:2025", "Dynasty Pioneer"));
   });
 
@@ -173,8 +185,8 @@ describe("ESPN import in the Connect League flow", () => {
     });
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/private/i));
     expect(api.saveLeague).not.toHaveBeenCalled();
@@ -185,8 +197,8 @@ describe("ESPN import in the Connect League flow", () => {
     vi.mocked(api.previewEspnLeague).mockResolvedValue({ ok: false, reason: "private_league", message: "x" });
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "99887766" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Make League Viewable to Public/));
     expect(trackUse).toHaveBeenCalledWith("league_import", "failed", { props: { result: "espn_private" } });
@@ -201,14 +213,14 @@ describe("ESPN import in the Connect League flow", () => {
     vi.mocked(api.previewEspnLeague).mockResolvedValueOnce({ ok: false, reason: "league_not_found", message: "Not found." });
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Not found."));
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(trackUse).toHaveBeenLastCalledWith("league_import", "failed", { props: { result: "espn_not_found" } });
 
     vi.mocked(api.previewEspnLeague).mockResolvedValueOnce({ ok: false, reason: "espn_unavailable", message: "Down." });
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(trackUse).toHaveBeenLastCalledWith("league_import", "failed", { props: { result: "espn_error" } }));
   });
 
@@ -219,11 +231,11 @@ describe("ESPN import in the Connect League flow", () => {
 
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "42654852" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByText("FFLR Test League")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
-    fireEvent.click(screen.getByRole("button", { name: /add this league/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^add league$/i }));
 
     await waitFor(() => expect(screen.getByText("Free includes 1 league. Upgrade to add more.")).toBeInTheDocument());
     expect(screen.getByRole("link", { name: /upgrade/i })).toHaveAttribute("href", "/premium");
@@ -237,11 +249,11 @@ describe("ESPN import in the Connect League flow", () => {
 
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "42654852" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByText("FFLR Test League")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
-    fireEvent.click(screen.getByRole("button", { name: /add this league/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^add league$/i }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/too few of this league/i));
     expect(onLeagueChosen).not.toHaveBeenCalled();
@@ -254,8 +266,8 @@ describe("ESPN import in the Connect League flow", () => {
     vi.mocked(api.saveEspnCredentials).mockResolvedValue({ ok: true, saved: true });
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "42654852" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByText(/connect your espn login to read it/i)).toBeInTheDocument());
     expect(screen.queryByText("How to find espn_s2 and SWID")).toBeNull();
@@ -282,8 +294,8 @@ describe("ESPN import in the Connect League flow", () => {
     vi.mocked(api.saveEspnCredentials).mockResolvedValue({ ok: false, reason: "espn_login_rejected", message: "ESPN didn't accept your saved login." });
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => screen.getByLabelText("espn_s2"));
     fireEvent.change(screen.getByLabelText("espn_s2"), { target: { value: "abc" } });
     fireEvent.change(screen.getByLabelText("SWID"), { target: { value: "{x}" } });
@@ -297,12 +309,12 @@ describe("ESPN import in the Connect League flow", () => {
     vi.mocked(api.previewEspnLeague).mockResolvedValue({ ok: false, reason: "espn_login_rejected", message: "x", can_connect: true });
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByText(/espn login connected/i);
-    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     expect(await screen.findByText(/didn't accept your saved login\. Paste fresh values/i)).toBeInTheDocument();
     expect(screen.getByLabelText("espn_s2")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Use a different league" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByText("ESPN didn't accept your saved login.")).toBeInTheDocument();
     expect(screen.queryByText(/espn login connected/i)).toBeNull();
   });
@@ -312,7 +324,7 @@ describe("ESPN import in the Connect League flow", () => {
     vi.mocked(api.deleteEspnCredentials).mockResolvedValue({ ok: true, saved: false });
     openEspn();
     fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.getByText(/espn login connected/i)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(api.deleteEspnCredentials).not.toHaveBeenCalled(); // asks first, in place

@@ -1,7 +1,7 @@
 "use client";
 
 import { HelpLink } from "@/components/HelpLink";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { api, type SaveLeagueResponse, type SleeperLeagueSummary } from "@/lib/api";
 import { LEAGUE_CAP_UPSELL, isSaveFailure, saveFailureMessage } from "@/lib/leagueSave";
@@ -33,6 +33,7 @@ import {
   CONNECT_PLATFORMS,
   CONNECT_PLACEHOLDER,
   CONNECT_PRIMARY_LABEL,
+  CONNECT_STEP_BACK_LABEL,
   CONNECT_TRUST_LINE,
   CONNECT_FIND_USERNAME,
   CONNECT_WHAT_IS_SLEEPER,
@@ -109,6 +110,11 @@ export function SleeperImportForm({
   // A platform's step stays mounted (hidden) once opened, and so do the tiles: Back and switching platforms never throw away a
   // typed username, league id, preview or the open account form.
   const [visited, setVisited] = useState<ConnectPlatformKey[]>(() => (platform ? [platform] : []));
+  // Each step registers what its Back does (one step back inside it); with none, Back returns to the platforms.
+  const stepBacks = useRef<Partial<Record<ConnectPlatformKey, (() => void) | null>>>({});
+  const stepBackFor = (key: ConnectPlatformKey) => (back: (() => void) | null) => {
+    stepBacks.current[key] = back;
+  };
   const choose = (key: ConnectPlatformKey | null) => {
     setPlatform(key);
     setHelpOpen(false);
@@ -123,12 +129,12 @@ export function SleeperImportForm({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => choose(null)}
-            aria-label={CONNECT_BACK_LABEL}
+            onClick={() => (stepBacks.current[key] ? stepBacks.current[key]?.() : choose(null))}
+            aria-label={CONNECT_STEP_BACK_LABEL}
             className="tap-link flex shrink-0 items-center text-sm font-bold"
             style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
           >
-            <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;Back
+            <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;{CONNECT_STEP_BACK_LABEL}
           </button>
           <span className="flex min-w-0 flex-1 items-center justify-center gap-2">
             <PlatformBadge platform={key} size={28} />
@@ -148,9 +154,9 @@ export function SleeperImportForm({
           </div>
         ) : null}
         {key === "sleeper" ? (
-          <SleeperUsernameImport onLeagueChosen={onLeagueChosen} sampleCtaBelow={sampleCtaBelow} onStartSession={onStartSession} />
+          <SleeperUsernameImport onLeagueChosen={onLeagueChosen} sampleCtaBelow={sampleCtaBelow} onStartSession={onStartSession} onStepBackChange={stepBackFor(key)} />
         ) : (
-          <EspnImportForm platform={key} onLeagueChosen={onLeagueChosen} />
+          <EspnImportForm platform={key} onLeagueChosen={onLeagueChosen} onStepBackChange={stepBackFor(key)} />
         )}
       </div>
     );
@@ -236,10 +242,13 @@ function SleeperUsernameImport({
   onLeagueChosen,
   sampleCtaBelow,
   onStartSession,
+  onStepBackChange,
 }: {
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
   sampleCtaBelow: boolean;
   onStartSession?: () => void;
+  /** What the step header's Back does here: from the list of found leagues back to the username (typed text kept); null on the first step. */
+  onStepBackChange?: (back: (() => void) | null) => void;
 }) {
   const { signInAsGuest, session, isGuest } = useAuth();
   // The plan's spots and what uses them (archived leagues included): said before anything is picked, never only after Connect.
@@ -258,6 +267,22 @@ function SleeperUsernameImport({
   const [selected, setSelected] = useState<string[]>([]);
   // The last lookup answered for only one of the two seasons: offer "Check again" beside the note.
   const [partial, setPartial] = useState(false);
+  const picking = leagues.length > 0;
+  useEffect(() => {
+    if (!onStepBackChange) return;
+    onStepBackChange(
+      picking
+        ? () => {
+            setLeagues([]);
+            setSelected([]);
+            setPartial(false);
+            setMessage(null);
+            setStatus("idle");
+          }
+        : null,
+    );
+    return () => onStepBackChange(null);
+  }, [picking, onStepBackChange]);
   // Set once a save reports the server is warming the league's first-load
   // data; shows real progress until it is ready, then continues.
   const [warming, setWarming] = useState<{ leagueId: string; name: string } | null>(null);
@@ -540,23 +565,6 @@ function SleeperUsernameImport({
             {hint}
           </span>
         ) : null}
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="self-start"
-          disabled={status === "saving"}
-          onClick={() => {
-            // Back to the name field with what was typed still in it.
-            setLeagues([]);
-            setSelected([]);
-            setPartial(false);
-            setMessage(null);
-            setStatus("idle");
-          }}
-        >
-          Not you? Change username
-        </Button>
         {groups.map((group) => (
           <div key={group.season} className="flex flex-col gap-2" role={limit === 1 ? "radiogroup" : undefined} aria-label={limit === 1 ? `${group.season} season` : undefined}>
             <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>

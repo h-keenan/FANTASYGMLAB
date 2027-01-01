@@ -86,7 +86,7 @@ describe("Yahoo import in the Connect League flow", () => {
     await waitFor(() => expect(api.previewYahooLeague).toHaveBeenCalledWith(LEAGUE.league_key));
     expect(await screen.findByText(/Not available for Yahoo leagues:/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /Bye Week Bandits/ }));
-    fireEvent.click(screen.getByRole("button", { name: /add this league/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^add league$/i }));
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith(LEAGUE.league_key, "Sunday Funday"));
     expect(api.saveLeague).toHaveBeenCalledWith(expect.objectContaining({ leagueId: LEAGUE.league_key, rosterId: "2" }));
   });

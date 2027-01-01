@@ -17,7 +17,7 @@ import { LEAGUE_CAP_UPSELL, saveFailureMessage } from "@/lib/leagueSave";
 import { Input } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
 import { TeamAvatar } from "@/components/TeamAvatar";
-import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, type ImportStepKey } from "@/lib/connectFlow";
+import { CONNECT_ADD_LABEL, CONNECT_CONTINUE_LABEL, IMPORT_STEP_ORDER, importStepProgress, importStepTitle, type ImportStepKey } from "@/lib/connectFlow";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { EspnLoginPanel, EspnLoginStatus } from "@/components/EspnLoginPanel";
 import { ErrorState } from "@/components/ErrorState";
@@ -53,7 +53,7 @@ export type ImportPlatform = "espn" | "fleaflicker" | "mfl" | "yahoo";
 /** Per-platform copy. Everything else about the flow is shared. */
 const PLATFORM_COPY: Record<
   ImportPlatform,
-  { label: string; idHelp: React.ReactNode; privateNote: string; notFound: string; placeholder: string; findLabel: string }
+  { label: string; idHelp: React.ReactNode; privateNote: string; notFound: string; placeholder: string }
 > = {
   espn: {
     label: "ESPN",
@@ -66,7 +66,6 @@ const PLATFORM_COPY: Record<
       "Public league: just the ID. Private league: we'll ask you to connect your ESPN login (stored encrypted), only if needed.",
     notFound: "Enter your ESPN league ID. It's the number after leagueId= in your ESPN league's web address.",
     placeholder: "e.g. 12345678",
-    findLabel: "Find my ESPN league",
   },
   fleaflicker: {
     label: "Fleaflicker",
@@ -78,7 +77,6 @@ const PLATFORM_COPY: Record<
     privateNote: "Leagues that aren't viewable to the public can't be read.",
     notFound: "Enter your Fleaflicker league ID. It's the number after /leagues/ in your league's web address.",
     placeholder: "e.g. 206154",
-    findLabel: "Find my Fleaflicker league",
   },
   yahoo: {
     label: "Yahoo",
@@ -86,7 +84,6 @@ const PLATFORM_COPY: Record<
     privateNote: "Read-only. Yahoo leagues are private, so FantasyDesk reads them with your Yahoo sign-in.",
     notFound: "Pick one of your Yahoo leagues.",
     placeholder: "",
-    findLabel: "Find my Yahoo league",
   },
   mfl: {
     label: "MFL",
@@ -98,7 +95,6 @@ const PLATFORM_COPY: Record<
     privateNote: "MFL leagues that need a login aren't supported yet.",
     notFound: "Enter your MFL league ID. It's the number at the end of your league's web address.",
     placeholder: "e.g. 10015",
-    findLabel: "Find my MFL league",
   },
 };
 
@@ -131,9 +127,12 @@ export function PlatformHelp({ platform }: { platform: ImportPlatform }) {
 export function EspnImportForm({
   onLeagueChosen,
   platform = "espn",
+  onStepBackChange,
 }: {
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
   platform?: ImportPlatform;
+  /** Tells the step header what its Back does here: one step back inside this form, or null on the first step (Back then returns to the platforms). */
+  onStepBackChange?: (back: (() => void) | null) => void;
 }) {
   const copy = PLATFORM_COPY[platform];
   const { signInAsGuest, session } = useAuth();
@@ -156,6 +155,29 @@ export function EspnImportForm({
   const [loginRefused, setLoginRefused] = useState(false);
   // The ID step comes first; the season step runs the lookup; the team step is the preview.
   const [formStep, setFormStep] = useState<"id" | "season">("id");
+  // The step header owns the one Back: team step -> season step -> ID step -> the platforms.
+  const backKind = preview ? "team" : canConnect ? "login" : formStep === "season" ? "season" : null;
+  useEffect(() => {
+    if (!onStepBackChange) return;
+    onStepBackChange(
+      backKind === "team"
+        ? () => {
+            setPreview(null);
+            setMessage(null);
+            setRosterId("");
+            setPicks({});
+          }
+        : backKind === "login"
+          ? () => setCanConnect(false)
+          : backKind === "season"
+            ? () => {
+                setFormStep("id");
+                setMessage(null);
+              }
+            : null,
+    );
+    return () => onStepBackChange(null);
+  }, [backKind, onStepBackChange]);
 
   // Whether an ESPN login is already saved, so the user sees (and can remove) it.
   useEffect(() => {
@@ -465,22 +487,9 @@ export function EspnImportForm({
               loading={status === "saving"}
               style={{ alignSelf: "auto" }}
             >
-              {status === "saving" ? "Saving…" : "Add this league"}
+              {status === "saving" ? "Saving…" : CONNECT_ADD_LABEL}
             </Button>
           ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              setPreview(null);
-              setMessage(null);
-              setRosterId("");
-              setPicks({});
-            }}
-            className="text-xs font-bold"
-            style={{ color: "var(--color-text-muted)", minHeight: "var(--touch-target-min)" }}
-          >
-            Use a different league
-          </button>
         </div>
         {preview.ok && rosterId && askedRows.length > 0 && !(slots.kind === "full" && needsReplace(slots, [preview.league.league_key])) ? (
           <button
@@ -511,9 +520,6 @@ export function EspnImportForm({
             void handleSubmit();
           }}
         />
-        <button type="button" onClick={() => setCanConnect(false)} className="text-xs font-bold self-start" style={{ color: "var(--color-text-muted)" }}>
-          Use a different league
-        </button>
       </div>
     );
   }
@@ -565,7 +571,7 @@ export function EspnImportForm({
             {message}
           </p>
         ) : null}
-        <Button type="submit">Next</Button>
+        <Button type="submit">{CONNECT_CONTINUE_LABEL}</Button>
       </form>
     );
   }
@@ -618,19 +624,8 @@ export function EspnImportForm({
         </button>
       ) : null}
       <Button type="submit" disabled={status === "loading"}>
-        {status === "loading" ? `Loading league from ${copy.label}…` : copy.findLabel}
+        {status === "loading" ? `Loading league from ${copy.label}…` : CONNECT_CONTINUE_LABEL}
       </Button>
-      <button
-        type="button"
-        onClick={() => {
-          setFormStep("id");
-          setMessage(null);
-        }}
-        className="text-xs font-bold self-start"
-        style={{ color: "var(--color-text-muted)", minHeight: "var(--touch-target-min)" }}
-      >
-        Change league ID
-      </button>
     </form>
   );
 }

@@ -59,7 +59,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "gm_fan" } });
-    fireEvent.click(screen.getByRole("button", { name: "All platforms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     openSleeper();
     expect(screen.getByRole("textbox")).toHaveValue("gm_fan");
   });
@@ -90,7 +90,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "nobody" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(screen.getByRole("alert")).toHaveTextContent(/couldn't find a sleeper user named "nobody"/i);
@@ -112,7 +112,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "empty" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(screen.getByRole("alert")).toHaveTextContent(/no leagues found on sleeper for "empty"/i);
     expect(screen.getByRole("alert")).toHaveTextContent(/this season and last season/i);
@@ -125,7 +125,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(screen.getByRole("alert")).toHaveTextContent(/couldn't reach sleeper or fantasydesk/i);
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
@@ -143,7 +143,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/limiting requests/i));
     expect(screen.queryByText(/couldn't find a sleeper user/i)).toBeNull();
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
@@ -165,7 +165,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/may be missing leagues/i));
     fireEvent.click(screen.getByTestId("check-again"));
     await waitFor(() => expect(api.lookupSleeperLeagues).toHaveBeenCalledTimes(2));
@@ -185,7 +185,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/sleeper is temporarily unreachable/i));
     expect(onLeagueChosen).not.toHaveBeenCalled();
   });
@@ -195,7 +195,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     const link = await screen.findByRole("link", { name: /try a sample league/i });
     fireEvent.click(link);
     expect(trackFeatureUse).toHaveBeenCalledWith("sample_league_cta_clicked", {
@@ -209,7 +209,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm sampleCtaBelow onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await screen.findByRole("alert");
     expect(screen.queryByRole("link", { name: /try a sample league/i })).toBeNull();
   });
@@ -226,7 +226,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(screen.getByRole("alert")).not.toHaveTextContent(/don't have a sleeper account/i);
@@ -242,7 +242,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     expect(trackFeatureUse).toHaveBeenCalledWith("league_import_started", { dedupe: false, props: { provider: "sleeper" } });
   });
@@ -259,7 +259,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(trackFeatureUse).toHaveBeenCalledWith("sleeper_connected");
@@ -278,7 +278,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "nobody" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(trackFeatureUse).not.toHaveBeenCalledWith("sleeper_connected");
@@ -303,7 +303,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith("league-solo", "Solo League"));
     expect(trackFeatureUse).toHaveBeenCalledWith("league_import_completed", { leagueId: "league-solo", props: { provider: "sleeper" } });
@@ -325,10 +325,10 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    const connect = screen.getByRole("button", { name: /^connect$/i });
+    const connect = screen.getByRole("button", { name: /^continue$/i });
     fireEvent.click(connect);
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalled());
-    expect(screen.getByRole("button", { name: /connect/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /continue/i })).toBeDisabled();
     fireEvent.submit(screen.getByPlaceholderText("e.g. gridiron_gm").closest("form")!);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(api.saveLeague).toHaveBeenCalledTimes(1);
@@ -353,14 +353,14 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByText("League B")).toBeInTheDocument());
     // With several leagues found nothing is ticked: the button waits until one is picked.
     expect(screen.getByRole("checkbox", { name: /League A/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByRole("button", { name: "Pick a league" })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Connect 1 league" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 league" }));
 
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith("league-b", "League B"));
     expect(trackFeatureUse).toHaveBeenCalledWith("league_import_completed", { leagueId: "league-b", props: { provider: "sleeper" } });
@@ -383,8 +383,9 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
-    fireEvent.click(await screen.findByRole("button", { name: "Not you? Change username" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    await screen.findByTestId("league-picker");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByPlaceholderText("e.g. gridiron_gm")).toHaveValue("someone");
     expect(screen.queryByTestId("league-picker")).toBeNull();
     expect(api.saveLeague).not.toHaveBeenCalled();
@@ -410,7 +411,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getAllByText("Dynasty Warriors")).toHaveLength(2));
     const seasonHeaders = [screen.getByText("2026 season"), screen.getByText("2025 season")];
@@ -434,7 +435,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() =>
       expect(trackFeatureUse).toHaveBeenCalledWith("league_import_failed", {
@@ -459,7 +460,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByText("Free includes 1 league. Upgrade to add more.")).toBeInTheDocument());
     expect(screen.getByRole("link", { name: /upgrade/i })).toHaveAttribute("href", "/premium");
@@ -485,10 +486,10 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByText("League B")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Connect 1 league" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 league" }));
 
     await waitFor(() => expect(screen.getByText("Free includes 1 league. Upgrade to add more.")).toBeInTheDocument());
     expect(onLeagueChosen).not.toHaveBeenCalled();
@@ -509,7 +510,7 @@ describe("SleeperImportForm", () => {
     openSleeper();
 
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/didn't load just now/i));
     expect(onLeagueChosen).not.toHaveBeenCalled();
@@ -532,11 +533,11 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("checkbox", { name: /League B/ })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Connect 2 leagues" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 leagues" }));
     // The cap note shows with a Continue to the league that did save.
     await waitFor(() => expect(screen.getByText("Free includes 1 league. Upgrade to add more.")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /continue to league a/i }));
@@ -565,12 +566,12 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("checkbox", { name: /League B/ })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League C/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Connect 3 leagues" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 leagues" }));
     await waitFor(() => expect(screen.getByTestId("partial-save")).toBeInTheDocument());
     expect(screen.getByText("Connected 2 of 3.")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/League B was not saved/);
@@ -605,12 +606,12 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByRole("checkbox", { name: /League B/ })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League C/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Connect 3 leagues" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 leagues" }));
     await waitFor(() => expect(screen.getByText("Connected 1 of 3.")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByText("Free includes 1 league. Upgrade to add more.")).toBeInTheDocument());
@@ -641,7 +642,7 @@ describe("SleeperImportForm", () => {
     expect(screen.getByLabelText(/espn league id/i)).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("e.g. gridiron_gm")).toBeNull();
     expect(screen.queryByRole("link", { name: /try a sample league/i })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /all platforms/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("button", { name: /^Sleeper/ })).toBeInTheDocument();
   });
 
@@ -650,7 +651,7 @@ describe("SleeperImportForm", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
-    fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     expect(await screen.findByTestId("connect-skeleton")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/loading/i);
   });

@@ -22,7 +22,7 @@ const leagues = [L("a25", "2025"), L("b26", "2026"), L("c26", "2026"), L("d24", 
 
 describe("connect flow", () => {
   it("has one primary label and a single-line trust copy", () => {
-    expect(CONNECT_PRIMARY_LABEL).toBe("Connect");
+    expect(CONNECT_PRIMARY_LABEL).toBe("Continue");
     expect(CONNECT_TRUST_LINE).not.toContain("\n");
     expect(CONNECT_TRUST_LINE.length).toBeLessThan(90);
   });
@@ -51,8 +51,8 @@ describe("connect flow", () => {
     expect(toggleLeague(["a"], "b")).toEqual(["a", "b"]);
     expect(toggleLeague(["a", "b"], "a")).toEqual(["b"]);
     expect(connectCtaLabel(0)).toBe("Pick a league");
-    expect(connectCtaLabel(1)).toBe("Connect 1 league");
-    expect(connectCtaLabel(3)).toBe("Connect 3 leagues");
+    expect(connectCtaLabel(1)).toBe("Add 1 league");
+    expect(connectCtaLabel(3)).toBe("Add 3 leagues");
     expect(leagueMeta(L("x", "2026"))).toBe("2026 · 12 teams");
   });
 
