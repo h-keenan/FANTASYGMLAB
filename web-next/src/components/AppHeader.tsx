@@ -8,7 +8,7 @@ import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import Link from "next/link";
 import { usePathname, useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
 
 import { AlertsBell } from "@/components/AlertsDropdown";
 import { Button, ButtonLink } from "@/components/Button";
@@ -38,6 +38,13 @@ import { loadWithRetry, warmChunks, warmNow } from "@/lib/lazyChunk";
 const loadPlaceSwitcher = loadWithRetry(() => import("@/components/PlaceSwitcher"));
 const loadGuestSheet = loadWithRetry(() => import("@/components/GuestSignOutSheet"));
 const PlaceSwitcherPopover = dynamic(() => loadPlaceSwitcher().then((m) => m.PlaceSwitcherPopover), { ssr: false });
+
+/** Mounts the real menu on its first open, so the download starts then at the latest and nothing is fetched for a menu never opened. */
+function LazyPlaceSwitcherPopover(props: ComponentProps<typeof PlaceSwitcherPopover>) {
+  const [seen, setSeen] = useState(props.open);
+  if (props.open && !seen) setSeen(true);
+  return seen ? <PlaceSwitcherPopover {...props} /> : null;
+}
 const GuestSignOutSheet = dynamic(() => loadGuestSheet().then((m) => m.GuestSignOutSheet), { ssr: false });
 
 const LEGAL_LINKS: { pageKey: string; label: string }[] = [
@@ -70,7 +77,7 @@ function WidePlaceControl() {
   return (
     <div ref={anchor} className="wide-place-control relative min-w-0" data-testid="wide-place-control" onPointerEnter={() => warmNow(loadPlaceSwitcher)} onTouchStart={() => warmNow(loadPlaceSwitcher)}>
       <PlaceButton place={place} open={open} onOpen={() => setOpen((v) => !v)} sport={savedSport} />
-      {open ? <PlaceSwitcherPopover open onClose={() => setOpen(false)} place={place} anchorRef={anchor} /> : null}
+      <LazyPlaceSwitcherPopover open={open} onClose={() => setOpen(false)} place={place} anchorRef={anchor} />
     </div>
   );
 }
