@@ -20,7 +20,7 @@ export function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineupRow> })
   if (rows.length === 0) return null;
   return (
     <section className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-lineup">
-      <SectionHeading sentenceCase>Your lineup</SectionHeading>
+      <SectionHeading icon="roster" topic="today">Your lineup</SectionHeading>
       <div className="today-lineup-card glass-surface">
         {rows.map((r) => (
           <ListRow

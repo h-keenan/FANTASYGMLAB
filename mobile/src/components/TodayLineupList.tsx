@@ -25,7 +25,7 @@ export default function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineu
   if (rows.length === 0) return null;
   return (
     <View style={styles.wrap} testID="today-lineup">
-      <SectionHeading title="Your lineup" sentenceCase />
+      <SectionHeading title="Your lineup" icon="clipboard-outline" topic="today" />
       <PlainList>
         {rows.map((r, i) => (
           <PlayerTap key={r.key} player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }}>

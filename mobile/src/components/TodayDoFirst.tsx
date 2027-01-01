@@ -36,7 +36,7 @@ export function TodayAllClear({ rows }: { rows: ReadonlyArray<OverviewRow> }) {
   if (handled.length === 0) return null;
   return (
     <View style={styles.wrap} testID="today-all-clear">
-      <SectionHeading title={TODAY_COPY.allClear} sentenceCase />
+      <SectionHeading title={TODAY_COPY.allClear} icon="checkmark-circle-outline" topic="today" />
       <PlainList>
         {handled.map((r, i) => (
           <ListRow key={r.key} title={r.status} subtitle={todayHandledSub(r)} divider={listRowDivider(i, handled.length)} testID="today-all-clear-row" />

@@ -416,7 +416,7 @@ export function MyTeamContent({
           </div>
 
         <section className="flex flex-col gap-[var(--page-gap)] scroll-mt-4" data-testid="needs-tab" aria-labelledby="needs">
-            <SectionTitle id="needs">{MY_TEAM_COPY.needs}</SectionTitle>
+            <SectionTitle id="needs" icon="stats" topic="team">{MY_TEAM_COPY.needs}</SectionTitle>
             {tiles.length > 0 ? <PositionStrength tiles={tiles} need={null} primary={null} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : onRetrySupplements ? null : (
               <EmptyState title="No position needs to show yet." />
             )}

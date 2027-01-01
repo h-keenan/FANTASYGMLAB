@@ -2,10 +2,14 @@
 
 import type { CSSProperties, ReactNode } from "react";
 
-import { bentoMinHeight, type BentoMode } from "@/lib/todayBento";
+import { BENTO_QUIET_WIDE_MIN_HEIGHT, bentoMinHeight, type BentoMode } from "@/lib/todayBento";
 import type { OverviewState } from "@/lib/todayOverview";
 
 import type { CategoryKey } from "@/lib/colorMeaning";
+import { TILE_GLYPH, TILE_RADIUS, TILE_SIZE, TILE_TINT } from "@/lib/topicColors";
+
+/** A status row is at least this tall (px): the 36px icon tile, a 17px title and a 14px line with room to breathe. */
+export const TILE_ROW_MIN_HEIGHT = BENTO_QUIET_WIDE_MIN_HEIGHT;
 
 const DOT_COLOR: Record<OverviewState, string> = { ok: "var(--color-success)", act: "var(--color-warning)", muted: "var(--color-text-muted)" };
 const DOT_NAME: Record<OverviewState, string> = { ok: "Handled", act: "Needs action", muted: "Unavailable" };
@@ -29,7 +33,7 @@ const CATEGORY_ICON: Record<CategoryKey, ReactNode> = {
   nextWeek: (<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></>),
 };
 
-/** The category icon tile (28px, rounded, tinted). Decorative: the kicker names the module. */
+/** The category icon tile (module 5: 36px, radius 11, tinted fill, no outline). Decorative: the title names the module. */
 export function CategoryTile({ category }: { category: CategoryKey }) {
   const k = CATEGORY_VAR[category];
   return (
@@ -38,9 +42,9 @@ export function CategoryTile({ category }: { category: CategoryKey }) {
       data-testid="tile-category-icon"
       data-category={category}
       className="flex shrink-0 items-center justify-center"
-      style={{ width: 28, height: 28, borderRadius: 10, color: k, background: `color-mix(in srgb, ${k} 16%, transparent)`, border: `1px solid color-mix(in srgb, ${k} 38%, transparent)` }}
+      style={{ width: TILE_SIZE, height: TILE_SIZE, borderRadius: TILE_RADIUS, color: k, background: `color-mix(in srgb, ${k} ${TILE_TINT}%, transparent)` }}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <svg width={TILE_GLYPH} height={TILE_GLYPH} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         {CATEGORY_ICON[category]}
       </svg>
     </span>
@@ -134,7 +138,7 @@ export function Tile({
   const kickerEl = (
     <span className="flex min-w-0 items-center gap-2">
       {category ? <CategoryTile category={category} /> : null}
-      <span className="text-caption font-extrabold  [overflow-wrap:anywhere]" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-body-sm font-semibold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-secondary)" }}>
         {kicker}
       </span>
       {info ? <span className="pointer-events-auto relative shrink-0">{info}</span> : null}
@@ -143,28 +147,32 @@ export function Tile({
   const shell = { id, "data-testid": testId, "data-tile-span": span, "data-tile-mode": mode, "aria-hidden": loading ? true : undefined } as const;
   const minHeight = bentoMinHeight(span, mode);
   if (wideQuiet) {
-    // One compact line: icon, kicker, the status, the dot.
+    // A status row (module 5): icon tile, a 17px title, a 14px line, the help mark and chip. On the phone the rows of a run sit in ONE
+    // glass card (`.tile-group`, TodayOverview) and draw as plain rows at least 64px tall; from 768 each is its own glass tile again.
     return (
-      <div {...shell} className={`glass-surface relative flex min-w-0 flex-col justify-center px-3 py-2 ${className}`} style={{ gridColumn: "1 / -1", minHeight, ...style }}>
+      <div {...shell} className={`tile-row relative flex min-w-0 items-center gap-3 px-4 py-3 ${className}`} style={{ gridColumn: "1 / -1", minHeight: TILE_ROW_MIN_HEIGHT, ...style }}>
         {toggle}
-        <div className={`pointer-events-none relative flex ${category ? "min-h-7" : "min-h-5"} min-w-0 shrink-0 items-center gap-2`}>
-          {category ? null : <QuietIcon state={state} />}
-          <span className="shrink-0">{kickerEl}</span>
-          <span className="min-w-0 flex-1 break-words text-sm font-bold leading-snug" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
+        {category ? <CategoryTile category={category} /> : <QuietIcon state={state} />}
+        <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="text-title-sm font-semibold leading-tight [overflow-wrap:anywhere]" style={{ color: "var(--color-text-primary)" }}>{kicker}</span>
+            {info ? <span className="pointer-events-auto relative shrink-0">{info}</span> : null}
+          </span>
+          <span className="min-w-0 break-words text-body-sm leading-snug" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
             {summary}
           </span>
-          <span className="flex min-w-0 shrink-0 items-center gap-2">
-            {trailing}
-            {state ? <StatusDot state={state} category={category} /> : null}
-          </span>
         </div>
+        <span className="pointer-events-none relative flex min-w-0 shrink-0 items-center gap-2">
+          {trailing}
+          {state ? <StatusDot state={state} category={category} /> : null}
+        </span>
       </div>
     );
   }
   return (
     <div {...shell} data-press={onToggle && !loading ? "card" : undefined} className={`glass-surface relative flex min-w-0 flex-col gap-2 p-3.5 ${className}`} style={{ gridColumn: span === 2 ? "1 / -1" : undefined, minHeight, ...style }}>
       {toggle}
-      <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center justify-between gap-2 leading-none`}>
+      <div className={`pointer-events-none relative flex ${category ? "h-9" : "h-5"} min-w-0 shrink-0 items-center justify-between gap-2 leading-none`}>
         {kickerEl}
         <span className="flex min-w-0 shrink-0 items-center gap-2">
           {trailing}

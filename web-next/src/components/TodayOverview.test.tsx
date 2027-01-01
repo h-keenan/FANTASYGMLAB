@@ -72,7 +72,8 @@ describe("Today bento tiles", () => {
 
   it("draws every tile, in order, with a muted reason (not a made-up figure) when there is no data", () => {
     render(<TodayOverview overview={buildTodayOverview(input({ playoffs: { standing: null }, lineup: { known: false, unavailableReason: "Reading your lineup", swaps: [], openSlots: 0 } }))} {...props} />);
-    const keys = Array.from(screen.getByTestId("overview-rows").children).map((el) => el.getAttribute("data-testid"));
+    // Quiet wide tiles sit together in one glass card (overview-status-rows); read the tiles in DOM order through it.
+    const keys = Array.from(screen.getByTestId("overview-rows").children).flatMap((el) => (el.getAttribute("data-testid") === "overview-status-rows" ? Array.from(el.children) : [el])).map((el) => el.getAttribute("data-testid"));
     expect(keys).toEqual(["overview-lineup", "overview-waivers", "overview-trades", "overview-playoffs", "overview-nextWeek", "overview-news"]);
     expect(screen.getByTestId("overview-lineup")).toHaveTextContent("Reading your lineup");
     expect(screen.getByTestId("overview-playoffs")).toHaveTextContent("Standings not available yet");
@@ -196,8 +197,12 @@ describe("Today tiles never clip and never say a thing twice", () => {
 describe("Today bento alignment", () => {
   it("every tile header has the same fixed height, and the hero's side columns are equal around the score", async () => {
     render(<TodayOverview overview={buildTodayOverview(input())} {...props} />);
-    const heads = BENTO_SLOTS.map((s) => screen.getByTestId(`overview-${s.key}`).firstElementChild as HTMLElement);
-    for (const head of heads) expect(head.className).toContain("h-7");
+    // Module 5: the 36px icon tile makes a tile header h-9; a quiet wide tile is a status row of at least 64px instead.
+    for (const s of BENTO_SLOTS) {
+      const tile = screen.getByTestId(`overview-${s.key}`);
+      if (tile.classList.contains("tile-row")) expect(tile.style.minHeight).toBe("64px");
+      else expect((tile.firstElementChild as HTMLElement).className).toContain("h-9");
+    }
     const { readFileSync } = await import("node:fs");
     const hero = readFileSync(`${__dirname}/TodayMatchupCard.tsx`, "utf8");
     expect(hero).toContain('gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)"');

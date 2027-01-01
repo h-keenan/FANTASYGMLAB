@@ -58,7 +58,6 @@ export default function DashboardStatRow({ items, style, info, dense = false, to
           fill={item.fill}
           note={item.note}
           onPress={item.onPress}
-          centered
           dense={dense}
           style={styles.tile}
           labelAccessory={index === infoIndex ? <InfoMark label="this summary" metrics={whyMetrics} testID={whyMetrics[0] ? `why-${whyMetrics[0]}` : undefined} {...info} /> : undefined}

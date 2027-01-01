@@ -306,8 +306,9 @@ describe("DashboardContent", () => {
     const mk = (over: Record<string, unknown>) => ({ title: "t", link: null, source: "", summary: "", published_ts: Date.now() / 1000 - 3 * 3600, event_type: "injury/status", speculative: false, alert_key: "k", read: false, matched_player: "Jordan Reyes", matched_player_id: "p1", matched_player_position: "RB", matched_player_team: "SF", matched_player_tier: "starter", relevance_reason: "", roster_relationship: "starter", ...over });
     vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({ ok: true, reason: "", items: [mk({ alert_key: "lw", title: "League-wide headline", matched_player_id: null, matched_player: null, roster_relationship: null, published_ts: Date.now() / 1000 - 60 }), mk({ title: "Reyes ruled OUT" })] } as unknown as Awaited<ReturnType<typeof api.getLeagueAlerts>>);
     render(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
-    const row = await screen.findByTestId("overview-news");
-    await within(row).findByText("Reyes ruled OUT");
+    // The News row leaves the quiet status card when its item arrives, so it is a new element: read it again once it has filled in.
+    await waitFor(() => expect(screen.getByTestId("overview-news")).toHaveTextContent("Reyes ruled OUT"));
+    const row = screen.getByTestId("overview-news");
     expect(row).toHaveTextContent("3h ago · 1 new");
     expect(row).not.toHaveTextContent("League-wide headline");
     // Its one action and the full feed (and the watchlist) sit behind the tile's tap.

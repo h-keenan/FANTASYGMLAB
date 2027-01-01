@@ -6,7 +6,7 @@ import type { TabIconName } from "@/lib/tabIcons";
 import { TILE_GLYPH, type Topic } from "@/lib/topicColors";
 
 /**
- * Uppercase page-section title (`--type-section-title`), with an optional
+ * Page-section title (module 5: 20px bold, sentence case, optional icon and count), with an optional
  * accent kicker above it and a muted note below it. Extracted from five
  * identical local copies (MyTeamContent, WaiversContent, MatchupContent,
  * LeagueRankingsContent, PlayerCompareContent's `SectionHeader`) that each
@@ -14,8 +14,6 @@ import { TILE_GLYPH, type Topic } from "@/lib/topicColors";
  * those copies: a bare `<h2>` when there is no kicker/note, otherwise the
  * kicker/title/note column LeagueRankingsContent used.
  *
- * One scale (coridian_ 2026-11-14, UI pass 5 D2): `--type-app-section-title`, 18px / 800, the app's heading size. The old big
- * 21.6px / 900 default is gone; public SEO pages keep `--type-section-title` for their own h2s.
  *
  * See docs/ui-module-inventory.md: sentence-case section titles (Dashboard,
  * Draft Center, Live Draft, GM Plan) are a separate, still-undecided
@@ -29,9 +27,9 @@ export function SectionHeading({
   className = "flex flex-col gap-1",
   action,
   help,
-  sentenceCase = false,
   icon,
   topic,
+  count,
 }: {
   children: ReactNode;
   /** Small accent label above the title (e.g. "Head-to-Head"). */
@@ -45,20 +43,19 @@ export function SectionHeading({
   action?: ReactNode;
   /** Inline help (<InfoMark label=...>) placed directly after the title it explains, never at the far edge. */
   help?: ReactNode;
-  /** Sentence-case, accent-colored label ("Also today") instead of the  title. */
+  /** Legacy flag, kept so callers compile: every heading is now the one sentence-case style. */
   sentenceCase?: boolean;
   /** A registry glyph (lib/tabIcons.ts) before the title, in the topic colour. Only for a title that stands alone or heads a card; never beside a player photo, never on a small field label. */
   icon?: TabIconName;
   /** The page topic (lib/topicColors.ts) that colours `icon`. */
   topic?: Topic;
+  /** Optional count on the right of the title row (15px muted). */
+  count?: ReactNode;
 }) {
-  const font = "var(--type-app-section-title)";
+  // Module 5: ONE section-title style (the same as ui/TitleKit SectionTitle): 20px bold, primary ink, the icon in the page colour.
+  const titleStyle = { fontSize: "var(--text-title)", lineHeight: "var(--text-title--line-height)", fontWeight: 700, letterSpacing: "-0.01em", color: "var(--color-text-primary)" } as const;
   const title = (
-    <h2
-      id={id}
-      className={sentenceCase ? undefined : ""}
-      style={sentenceCase ? { font, letterSpacing: 0, color: "var(--color-accent)" } : { font, letterSpacing: "0.02em" }}
-    >
+    <h2 id={id} style={titleStyle}>
       {icon ? (
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="inline-flex shrink-0" style={{ color: topicVar(topic ?? "today") }}>
@@ -79,13 +76,16 @@ export function SectionHeading({
   ) : (
     title
   );
-  if (action) {
+  if (action || count != null) {
     return (
       <div className="flex items-center justify-between gap-3">
         {titled}
-        {/* .section-heading-action gives a bare link/button here the 44px
-            touch target (globals.css) without each caller adding padding. */}
-        <div className="section-heading-action shrink-0">{action}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          {count != null ? <span data-testid="section-count" className="text-body font-normal tabular-nums" style={{ color: "var(--color-text-muted)" }}>{count}</span> : null}
+          {/* .section-heading-action gives a bare link/button here the 44px
+              touch target (globals.css) without each caller adding padding. */}
+          {action ? <div className="section-heading-action shrink-0">{action}</div> : null}
+        </div>
       </div>
     );
   }

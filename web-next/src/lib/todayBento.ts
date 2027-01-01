@@ -39,9 +39,9 @@ export const BENTO_HERO_PHONE_HEIGHT = 184;
  */
 export const BENTO_HALF_MIN_HEIGHT = 132;
 export const BENTO_WIDE_MIN_HEIGHT = 112;
-/** A quiet half tile's minimum height; a quiet wide tile is one compact line. */
+/** A quiet half tile's minimum height; a quiet wide tile is a status row (64: 36px icon tile, 17px title, 14px line). */
 export const BENTO_QUIET_HALF_MIN_HEIGHT = 96;
-export const BENTO_QUIET_WIDE_MIN_HEIGHT = 52;
+export const BENTO_QUIET_WIDE_MIN_HEIGHT = 64;
 
 export type BentoMode = "full" | "quiet" | "loading";
 

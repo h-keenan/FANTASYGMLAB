@@ -10,7 +10,7 @@ import type { CompactTone } from '../lib/compactModule';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { topicColor } from '../lib/destinationAccent';
 import type { TabIconName } from '../lib/tabIcons';
-import { TILE_BORDER, TILE_GLYPH, TILE_SIZE, TILE_TINT, TILE_TINT_NEUTRAL, alphaHex, topicForIcon, type Topic } from '../lib/topicColors';
+import { TILE_GLYPH, TILE_RADIUS, TILE_SIZE, TILE_TINT, TILE_TINT_NEUTRAL, alphaHex, topicForIcon, type Topic } from '../lib/topicColors';
 import type { ThemeColors } from '../theme';
 
 import { FS, radii, spacing } from '../theme';
@@ -31,14 +31,14 @@ export function expandToneColor(tone: CompactTone | undefined, colors: ThemeColo
 
 /**
  * THE icon tile frame (web IconTileFrame, docs/ui-patterns.md "Topic colours"): a rounded square of the shared size, filled with the
- * shared tint of `color` and edged with a thin line of it. IconTile, the More rows and the Sim setup chip all draw through it.
+ * shared tint of `color`, 36 with radius 11 and no outline. IconTile, the More rows and the Sim setup chip all draw through it.
  * `neutral` is the grey tone, which keeps a softer tint so its glyph still reaches 3:1.
  */
 export function IconTileFrame({ color, size = TILE_SIZE, neutral = false, testID = 'expand-tile', children }: { color: string; size?: number; neutral?: boolean; testID?: string; children?: ReactNode }) {
   const { colors } = useThemeMode();
   const hex = /^#[0-9a-fA-F]{6}$/.test(color);
   return (
-    <View testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: hex ? `${color}${alphaHex(neutral ? TILE_TINT_NEUTRAL : TILE_TINT)}` : colors.glassInset, borderWidth: 1, borderColor: hex ? `${color}${alphaHex(TILE_BORDER)}` : colors.glassBorder }}>
+    <View testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: TILE_RADIUS, alignItems: 'center', justifyContent: 'center', backgroundColor: hex ? `${color}${alphaHex(neutral ? TILE_TINT_NEUTRAL : TILE_TINT)}` : colors.glassInset }}>
       {children}
     </View>
   );
@@ -147,7 +147,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     text: { flex: 1, minWidth: 0 },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    title: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
-    summary: { fontSize: FS.caption, color: colors.textTertiary },
+    title: { fontSize: FS.titleSm, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
+    summary: { fontSize: FS.bodySm, color: colors.textSecondary },
   });
 }

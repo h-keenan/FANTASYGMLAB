@@ -36,7 +36,6 @@ export function DeadlineCard({
     <div
       className={`glass-surface px-4 py-3 flex flex-col gap-0.5${copy.urgent ? " premium-glow-card" : ""}`}
       data-testid="deadline-card"
-      style={{ borderLeft: `4px solid ${copy.urgent ? "var(--color-danger)" : "var(--color-accent)"}` }}
     >
       {state.weeksLeft !== null ? (
         <div className="flex items-center gap-2" data-testid="deadline-pips">

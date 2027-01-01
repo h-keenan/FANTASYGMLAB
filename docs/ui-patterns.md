@@ -117,6 +117,15 @@ Rules:
 - **Still the old look.** The Account "OLED black" switch has no effect (the page is already black in Night). Screens and modules that
   hard-code their own gradients, glows or gold are the allowlist; later screen jobs convert them.
 
+### Cards and number tiles (module 5, web + app)
+
+One look, made in the shared components so every page follows:
+
+- **Cards.** `AccentCard`, `Surface` / `GlassCard`, `CompactModule` and `ExpandHeader` are plain frosted glass, radius 20, the same rim on every side. There is NO coloured left bar any more (`AccentCard`'s `accent` is kept for old callers and only written as `data-accent`). A state the bar used to carry lives in the icon tile tint (`CompactModule` `tone`), a tag or words: the Veto calculator's hurt side now has a "Hurt most" tag, the trade verdict and the deadline card keep their coloured chip and the unread alert keeps its dot. The icon tile is 36px, radius 11 (`TILE_SIZE`, `TILE_RADIUS` in the `topicColors` twin), a tinted fill and no outline (`TILE_BORDER` is gone). Title 17px semibold (`text-title-sm`), the line under it 14px secondary at normal weight (`text-body-sm`), the chevron on the right. The one glow card per page is unchanged.
+- **Number tiles.** `SnapshotTile` / `StatStrip` (web) and `MetricCard` / `DashboardStatRow` / `StatTiles` (app): the number first, 22px bold (`TILE_NUMBER_SIZE`, tight tracking, tabular figures), the 13px muted label under it in normal case, left aligned, a nested tint with no outline. A 4px bar under the number only where the caller already passes an honest `fill`. A long value shrinks (`compactValueFontSize` on web, `adjustsFontSizeToFit` in the app) and is never cut with "...". The tile glyph is no longer drawn; a risk or positive tone still colours the value.
+- **Status rows on Today.** A run of quiet wide overview tiles (Waiver add, Trades, News, Lineup when it has nothing to draw) is ONE glass card (`.tile-group` web, `tileGroup` app) of rows at least 64px tall (`TILE_ROW_MIN_HEIGHT`): 36px icon tile, 17px title with its help mark, 14px line. From 768 on web the wrapper is `display: contents` and each row is its own glass tile on the bento grid again.
+- **Section titles.** One style on both platforms: 20px bold, primary ink, the registry icon in the page colour on the left, an optional `count` (15px muted) on the right. `SectionHeading` and `SectionTitle` (web), `SectionHeading` and `SectionTitle` (app) all draw it; the `sentenceCase` flag is ignored. Siblings on a page share the icon rule: "Needs" on My Team, and "Your lineup", "Also today" and "More" on Today have one.
+
 ### Shared pop-ups and lists (Apple dark)
 
 One component per job, web and app twins with the same props. Do not hand-build a second one.

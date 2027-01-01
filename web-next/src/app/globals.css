@@ -803,6 +803,10 @@ body {
   box-shadow: var(--glass-glow-shadow), inset 0 -1px 0 var(--glass-shade);
 }
 /* A row/chip nested inside glass: lighter tint + catch-light, NO backdrop-filter of its own (one blur per stack). */
+.nested-tile {
+  background: var(--glass-nested-bg);
+  border-radius: var(--radius-control);
+}
 .glass-nested {
   background: var(--glass-nested-bg);
   border: 1px solid var(--glass-nested-border);
@@ -1627,16 +1631,13 @@ a {
    on this page already uses for a tinted-not-solid fill), so the tone
    reads at a glance without having to find the left edge first. */
 .tone-strength {
-  border-left: var(--border-width-semantic) solid var(--color-success);
   background: var(--color-success-soft);
 }
 .tone-power,
 .tone-strategy {
-  border-left: var(--border-width-semantic) solid var(--color-information);
   background: var(--color-information-soft);
 }
 .tone-franchise {
-  border-left: var(--border-width-semantic) solid var(--color-premium);
   background: var(--color-action-soft);
 }
 .tone-need,
@@ -1644,15 +1645,10 @@ a {
 .tone-risk,
 .tone-warning,
 .tone-weakness {
-  border-left: var(--border-width-semantic) solid var(--color-warning);
   background: var(--color-warning-soft);
 }
 .tone-opportunity {
-  border-left: var(--border-width-semantic) solid var(--color-opportunity);
   background: var(--color-opportunity-soft);
-}
-.tone-neutral {
-  border-left: var(--border-width-semantic) solid var(--color-border);
 }
 
 /* Same tone vocabulary applied to a title/value's text color — ports
@@ -4186,7 +4182,6 @@ select optgroup {
   flex-direction: column;
   gap: var(--space-xs);
   padding: var(--space-lg);
-  border-left: var(--border-width-semantic) solid var(--color-accent);
 }
 .lp-screens {
   display: flex;
@@ -4489,11 +4484,10 @@ select optgroup {
   margin-top: var(--space-sm);
   padding: var(--space-sm);
   border: var(--border-width-default) solid var(--color-border);
-  border-left-width: 3px;
   background: var(--color-surface-muted);
 }
-.pqv-availability--danger { border-left-color: var(--color-danger); }
-.pqv-availability--warning { border-left-color: var(--color-warning); }
+.pqv-availability--danger { background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface-muted)); }
+.pqv-availability--warning { background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface-muted)); }
 .pqv-availability-label { font-weight: 800; font-size: var(--text-body-sm); color: var(--color-text-primary); }
 .pqv-availability-detail { font-size: var(--text-caption); color: var(--color-text-muted); }
 .pqv-news {
@@ -5800,7 +5794,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .today-shell [data-tile-span] { height: auto !important; min-height: 176px; }
   .today-shell [data-tile-span="2"] { grid-column: span 2 !important; }
   .today-shell [data-tile-mode="quiet"][data-tile-span="1"] { min-height: 96px; }
-  .today-shell [data-tile-mode="quiet"][data-tile-span="2"] { min-height: 52px; }
+  .today-shell [data-tile-mode="quiet"][data-tile-span="2"] { min-height: 64px; }
 }
 /* Every row is full at every width. 2 columns (768 to 1023): the phone's own slots (1+1, 2, 2, 1+1). From 1024 the Today page is the
    desktop cockpit on a 12-column grid: the hero spans 8 beside the Top-moves rail on 4 (the hero's row; both stretch to the taller),
@@ -6417,4 +6411,22 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .fd-landing-dark .onboarding-sweep {
     animation: none;
   }
+}
+
+/* Module 5: the status rows of Today ("Waiver add", "Trades", "News") are rows of ONE glass card on the phone; from 768 the tiles are
+   separate glass tiles on the bento grid again (the group wrapper is display: contents). */
+.tile-group { display: flex; flex-direction: column; overflow: hidden; }
+.tile-group:not(:has(> :not(.today-phone-folded))) { display: none; }
+.tile-group > .tile-row + .tile-row { border-top: 1px solid var(--color-border); }
+@media (min-width: 768px) {
+  .tile-group { display: contents; }
+  .tile-group:not(:has(> :not(.today-phone-folded))) { display: contents; }
+  .tile-row {
+    background: var(--glass-bg);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--glass-shadow), inset 0 -1px 0 var(--glass-shade);
+  }
+  .tile-group > .tile-row + .tile-row { border-top: 1px solid var(--glass-border); }
 }

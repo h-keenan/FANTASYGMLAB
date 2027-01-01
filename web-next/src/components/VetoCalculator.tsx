@@ -126,7 +126,10 @@ function VetoSideCard({ side, hurt, otherName, leagueId }: { side: VetoSide; hur
             </span>
           ) : null}
         </div>
-        {posture ? <ToneBadge label={posture} color="var(--color-text-muted)" /> : null}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+          {hurt ? <ToneBadge label="Hurt most" color="var(--color-warning)" /> : null}
+          {posture ? <ToneBadge label={posture} color="var(--color-text-muted)" /> : null}
+        </div>
       </div>
       <AssetChips label="Gives" items={side.sends} fromTeam={side.team_name} />
       <AssetChips label="Gets" items={side.receives} fromTeam={otherName} />
