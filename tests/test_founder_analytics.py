@@ -557,3 +557,56 @@ def test_data_freshness_has_no_identifiers_or_env_values(tmp_path):
     blob = json.dumps(fresh)
     assert "SECRET" not in blob and str(path) not in blob
     assert set(fresh) == {"scope", "window_key", "as_of", "event_saving_enabled", "read_source", "overall", "groups"}
+
+
+def test_popup_events_are_accepted_and_events_nothing_sends_read_not_tracked(tmp_path):
+    for name in ("pqv_find_trades", "pqv_build_offer", "pqv_add_to_trade", "pqv_view_waivers"):
+        assert name in la.TRACKED_EVENTS
+    path = tmp_path / "p.jsonl"
+    rows = [
+        {"event": "pqv_find_trades", "ts": 10, "anon_id": "a", "environment": "production", "props": {}},
+        {"event": "page_view", "ts": 11, "anon_id": "b", "environment": "production", "props": {"route": "/x"}},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    report = founder_analytics.build_report(window_key="all", path=path, now=20.0)
+    decision = {r["event"]: r for r in report["decision_engagement"]}
+    assert decision["pqv_find_trades"]["count"] == 1
+    assert decision["pqv_build_offer"]["count"] == 0  # tracked, simply nobody did it
+    assert decision["first_game_plan_seen"]["count"] is None and decision["first_game_plan_seen"]["status"] == "not_tracked"
+    premium = {r["event"]: r for r in report["premium"]}
+    assert premium["portal_opened"]["status"] == "not_tracked"
+    assert premium["premium_viewed"]["count"] == 0 and "status" not in premium["premium_viewed"]
+
+
+def test_audience_and_bot_rule_do_not_change_with_the_report_window(tmp_path):
+    now = 1_800_000_000.0
+    path = tmp_path / "w.jsonl"
+    rows = [
+        # a real person: one SEO page view in the last day, but real activity ten days ago
+        {"event": "page_view", "ts": now - 10 * 86400, "anon_id": "real", "environment": "production", "props": {"route": "/my-team/:id"}},
+        {"event": "page_view", "ts": now - 3600, "anon_id": "real", "environment": "production", "props": {"route": "/"}},
+        # a crawler: a single SEO page view, nothing else
+        {"event": "page_view", "ts": now - 3000, "anon_id": "bot", "environment": "production", "props": {"route": "/"}},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    day = founder_analytics.build_report(window_key="24h", path=path, now=now)
+    month = founder_analytics.build_report(window_key="30d", path=path, now=now)
+    assert day["audience"]["dau"] == month["audience"]["dau"] == 1
+    assert day["audience"]["mau"] == month["audience"]["mau"] == 1
+    assert day["bot_filtered_sessions"] == month["bot_filtered_sessions"] == 1
+    assert day["event_count"] == 1 and month["event_count"] == 2  # the event count is still cut to the asked window
+
+
+def test_retention_uses_the_same_bot_rule_and_reports_a_failed_read(tmp_path, monkeypatch):
+    now = 1_800_000_000.0
+    path = tmp_path / "r.jsonl"
+    rows = [
+        {"event": "page_view", "ts": now - 60, "anon_id": "bot", "environment": "production", "props": {"route": "/"}},
+        {"event": "page_view", "ts": now - 60, "anon_id": "p", "environment": "production", "props": {"route": "/my-team/:id"}},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    assert la.retention_summary(path=path, now=now)["dau"] == 1
+    monkeypatch.setattr(la, "load_analytics_supabase_config", lambda: la.AnalyticsSupabaseConfig(url="https://x.supabase.co", service_role_key="k"))
+    monkeypatch.setattr(la, "_fetch_events_supabase_meta", lambda *a, **k: ([], False, False))
+    out = la.retention_summary(now=now)
+    assert out["available"] is False and "dau" not in out

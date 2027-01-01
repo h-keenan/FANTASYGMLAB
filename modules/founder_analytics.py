@@ -5,6 +5,7 @@ Does not write events. Does not call providers. Does not invent conversion rates
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -31,6 +32,10 @@ DECISION_EVENTS: dict[str, str] = {
     "first_game_plan_seen": "Game Plan seen",
     "game_plan_item_opened": "Game Plan item opened",
     "pqv_opened": "PQV opened",
+    "pqv_find_trades": "Pop-up: find trades",
+    "pqv_build_offer": "Pop-up: build offer",
+    "pqv_add_to_trade": "Pop-up: add to trade",
+    "pqv_view_waivers": "Pop-up: view waivers",
     "trade_hub_opened": "Trade Hub opened",
     "trade_review_opened": "Trade review opened",
     "trade_analyzer_opened": "Trade Analyzer opened",
@@ -94,6 +99,31 @@ def window_label(window_key: str) -> str:
     return "Last 24 hours"
 
 
+# Events no shipped web or app build sends (checked by grep of web-next/src and mobile/src on 2026-12-31). A 0 next to one
+# would read as "nobody does this", so while the count is 0 the row says "not tracked". If a client starts sending one, the
+# real count shows with no code change here.
+NOT_TRACKED_EVENTS = frozenset(
+    {
+        "first_game_plan_seen",
+        "game_plan_item_opened",
+        "trade_review_opened",
+        "waiver_candidate_opened",
+        "gm_targets_viewed",
+        "notification_item_opened",
+        "share_card_opened",
+        "portal_opened",
+    }
+)
+
+
+def _mark_not_tracked(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    for item in items:
+        if item.get("event") in NOT_TRACKED_EVENTS and not item.get("count"):
+            item["count"] = None
+            item["status"] = "not_tracked"
+    return items
+
+
 def _count_named(rows: list[dict[str, Any]], names: Mapping[str, str]) -> list[dict[str, Any]]:
     counts = Counter()
     for row in rows:
@@ -104,6 +134,17 @@ def _count_named(rows: list[dict[str, Any]], names: Mapping[str, str]) -> list[d
         {"event": event, "label": names[event], "count": int(counts.get(event) or 0)}
         for event in names
     ]
+
+
+def _premium_rows(rows: list[dict[str, Any]], billing_unavailable: bool) -> list[dict[str, Any]]:
+    out = _count_named(rows, PREMIUM_EVENTS)
+    if billing_unavailable:
+        for item in out:
+            if item["event"] in WEBHOOK_DERIVED_EVENTS:
+                item["count"] = None
+                item["available"] = False
+                item["reason"] = "The billing webhook table could not be read."
+    return _mark_not_tracked(out)
 
 
 def _decision_engagement(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -137,7 +178,7 @@ def _decision_engagement(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         }
         by_label[label] = new_row
         named.append(new_row)
-    return named
+    return _mark_not_tracked(named)
 
 
 def _interval_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
@@ -658,6 +699,18 @@ def _filter_bot_like_sessions(
     return kept, len(bot_ids)
 
 
+# Premium rows that exist only because they are derived from the billing_webhook_events table. When that read fails they are
+# "not available", never 0 (audit 2026-12-31, finding 11).
+WEBHOOK_DERIVED_EVENTS = frozenset(
+    {"trial_started", "subscribed", "churned", "checkout_completed", "premium_entitlement_activated"}
+)
+_BILLING_STATE = threading.local()
+
+
+def billing_read_failed() -> bool:
+    return bool(getattr(_BILLING_STATE, "failed", False))
+
+
 BILLING_WEBHOOK_TABLE = "billing_webhook_events"
 _BILLING_DEDUPE_WINDOW_S = 300.0
 _PAID_ENTITLEMENTS = frozenset({"premium", "front_office"})
@@ -668,7 +721,10 @@ def _fetch_billing_webhook_events(
     *, since_ts: float | None, limit: int = 20_000
 ) -> list[dict[str, Any]]:
     """Processed Stripe/RevenueCat webhooks (service_role read). Fail-soft: any
-    problem (table not migrated, network, auth) returns []."""
+    problem (table not migrated, network, auth) returns [] and sets ``billing_read_failed()`` so the report can say
+    "not available" instead of showing 0."""
+
+    _BILLING_STATE.failed = False
 
     try:
         config = la.load_analytics_supabase_config()
@@ -695,11 +751,14 @@ def _fetch_billing_webhook_events(
                 timeout=15,
             )
             if response.status_code >= 400:
+                _BILLING_STATE.failed = True
                 return []
             parsed = response.json()
         except Exception:
+            _BILLING_STATE.failed = True
             return []
         if not isinstance(parsed, list):
+            _BILLING_STATE.failed = True
             return []
         out.extend(dict(r) for r in parsed if isinstance(r, Mapping))
         if len(parsed) < page_size:
@@ -943,6 +1002,58 @@ def _data_freshness(
     }
 
 
+def _row_ts(row: Mapping[str, Any]) -> float:
+    try:
+        return float(row.get("ts") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _unavailable_report(
+    *, window_key: str, error: str, enabled: bool, local_path: Path
+) -> dict[str, Any]:
+    """Report for a failed durable read. Every number is absent or ``available: False``, never 0: the host-local file is a
+    different and much smaller dataset and must not be shown as the all-user count."""
+
+    reason = f"The durable event log could not be read ({error or 'unknown error'}). Numbers are not available, not zero."
+    block = {"available": False, "reason": reason}
+    return {
+        "window_key": window_key,
+        "window_label": window_label(window_key),
+        "measured": False,
+        "available": False,
+        "read_failed": True,
+        "read_source": "unavailable",
+        "read_error": error or "unknown",
+        "event_count": None,
+        "current_build": build_identity.resolve_build_identity().revision,
+        "audience": dict(block),
+        "sample_league_funnel": dict(block),
+        "try_link_funnel": dict(block),
+        "signup_reconciliation": dict(block),
+        "onboarding_conversion": dict(block),
+        "data_freshness": {**block, "window_key": window_key, "read_source": "unavailable", "event_saving_enabled": bool(enabled)},
+        "platforms": {},
+        "errors": {},
+        "error_sessions": 0,
+        "performance": {},
+        "checkout_intervals": {},
+        "startup_latency_buckets": {},
+        "read_truncated": False,
+        "bot_filtered_sessions": None,
+        "sessions": None,
+        "anonymous_users": None,
+        "hashed_accounts": None,
+        "product_modules": [],
+        "decision_engagement": [],
+        "premium": [],
+        "feature_use": [],
+        "storage": {"kind": "unavailable", "scope_label": reason, "writes_enabled": bool(enabled)},
+        "unavailable": [reason],
+        "partial_notes": [f"Not available: {reason}"],
+    }
+
+
 def build_report(
     *,
     window_key: str = "7d",
@@ -953,13 +1064,22 @@ def build_report(
     local_path = path or la.analytics_path()
     enabled = la.analytics_enabled() if writes_enabled is None else bool(writes_enabled)
     since = window_since_ts(window_key, now=now)
+    # The bot rule and the DAU/WAU/MAU windows are decided over at least the last 30 days whatever window was asked for,
+    # so the same person is never a bot in the 24h report and a visitor in the 30d report, and MAU in a 7d report is a
+    # real 30-day MAU. Every other count below is then cut back to the asked window (audit 2026-12-31, finding 14).
+    audience_now_ts = float(now if now is not None else time.time())
+    read_since = since if since is None else min(since, audience_now_ts - 30 * 86400.0)
     # Supabase-first, local-JSONL-fallback — see
     # modules.launch_analytics.read_events_with_source. Fetch once and reuse
     # the same rows for adoption/health below rather than issuing a second
     # (and third) Supabase round trip for the same report.
     la.reset_last_read_meta()
-    rows, source = la.read_events_with_source(path=path, since_ts=since)
+    rows, source = la.read_events_with_source(path=path, since_ts=read_since)
     read_meta = la.last_read_meta()
+    if read_meta.get("durable_read_failed") and path is None:
+        return _unavailable_report(
+            window_key=window_key, error=str(read_meta.get("read_error") or ""), enabled=enabled, local_path=local_path
+        )
     # Drop pytest/CI rows if a test run ever shared the durable table; legacy
     # rows with no environment stamp are kept.
     rows_read = len(rows)
@@ -967,12 +1087,18 @@ def build_report(
     rows = [r for r in rows if str(r.get("environment") or "").strip().casefold() != "test"]
     test_rows_excluded = rows_read - len(rows)
     rows, bot_filtered_sessions = _filter_bot_like_sessions(rows)
+    rows, repeats_collapsed = analytics_metrics.collapse_daily_repeats(rows)
+    audience_rows = rows
+    if since is not None:
+        rows = [r for r in rows if _row_ts(r) >= since]
     lifecycle_rows: list[dict[str, Any]] = []
     billing_lifecycle: dict[str, Any] | None = None
+    billing_unavailable = False
     if path is None and source == "supabase":
         lifecycle_rows, billing_lifecycle = _billing_lifecycle_rows(
             _fetch_billing_webhook_events(since_ts=since), rows
         )
+        billing_unavailable = billing_read_failed()
     event_counts: dict[str, int] = {}
     for row in rows:
         event = la.normalize_event_name(str(row.get("event") or ""))
@@ -986,11 +1112,11 @@ def build_report(
     audience_now = float(now if now is not None else time.time())
     # history: only for the full-retention window, where every historical MAU day has its 30 days of rows.
     audience = analytics_metrics.compute_audience_metrics(
-        rows, now=audience_now, history_days=60 if window_key == "all" else 0
+        audience_rows, now=audience_now, history_days=60 if window_key == "all" else 0
     )
     audience["window_note"] = (
-        "DAU/WAU/MAU are trailing calendar windows over the rows in THIS report window; use window_key=30d or all "
-        "for a full MAU."
+        "DAU/WAU/MAU are trailing UTC calendar windows over at least the last 30 days of rows whatever report window was "
+        "asked for; the bot rule is decided over the same rows, so the numbers do not change with the window."
     )
     sample_funnel = analytics_metrics.sample_league_funnel(rows)
     try_funnel = analytics_metrics.try_link_funnel(rows)
@@ -1012,6 +1138,7 @@ def build_report(
             "rows_read": rows_read,
             "test_environment_rows": test_rows_excluded,
             "bot_like_sessions": bot_filtered_sessions,
+            "daily_repeats_collapsed": repeats_collapsed,
             "internal_traffic": "dropped at write time (modules.launch_analytics.is_internal_analytics_traffic); not countable",
         },
         accounts_available=accounts is not None,
@@ -1049,6 +1176,9 @@ def build_report(
         "window_key": window_key,
         "window_label": window_label(window_key),
         "measured": True,
+        "available": True,
+        "read_failed": False,
+        "read_source": source,
         "event_count": len(rows),
         "fix_release": dict(FIX_RELEASE),
         "current_build": build_identity.resolve_build_identity().revision,
@@ -1069,7 +1199,7 @@ def build_report(
         or _unique_ids(rows, field="account_hash"),
         "product_modules": modules,
         "decision_engagement": _decision_engagement(rows),
-        "premium": _count_named(rows + lifecycle_rows, PREMIUM_EVENTS),
+        "premium": _premium_rows(rows + lifecycle_rows, billing_unavailable),
         "billing_lifecycle": billing_lifecycle,
         "bot_filtered_sessions": bot_filtered_sessions,
         "checkout_intervals": _interval_counts(rows),

@@ -167,6 +167,7 @@ from typing import Any, Callable
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from modules import action_counts
 from modules import api_request_timing
 from modules import locked_words
 from modules import push_delivery
@@ -783,6 +784,17 @@ app = FastAPI(
 # entirely over mobile networks, where that's real latency, not just bytes.
 # 1KB minimum so tiny responses (health checks, single-player lookups)
 # aren't paying gzip's per-request CPU cost for no bandwidth benefit.
+def _action_count_user_id(token: str) -> str:
+    """Background thread only: the verified user id for a bearer token (cached lookup the route just made)."""
+
+    user, _error = auth_supabase.fetch_auth_user_cached(auth_supabase.get_supabase_config(), token)
+    return str((user or {}).get("id") or "")
+
+
+# Added BEFORE GZip so it sits inside it. Main-action counts (lineup set, draft started, league created/joined, chat message, web alert opt-in). The
+# body it looks at is not compressed; it only ever reads the response of the few matched paths.
+app.add_middleware(action_counts.ActionCountMiddleware, user_id_for=_action_count_user_id)
+
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
@@ -1918,7 +1930,14 @@ _FOUNDER_EXPORT_SAFE_KEYS = (
     "bot_filtered_sessions",
     "read_truncated",
     "partial_notes",
+    "available",
+    "read_failed",
+    "read_source",
+    "read_error",
 )
+# Bumped to 2 on 2026-12-31: the funnel chain no longer contains the sign-up step (its `persons` is now the distinct
+# sign-up persons, in_chain false), `first_league_view` counts the app, and every row carries `read_source`/`available`.
+_FOUNDER_EXPORT_SCHEMA_VERSION = 2
 # Count tables for the exporter's Feature Adoption and premium funnel tabs. Rows are rebuilt from these fields only, so a
 # new field on the internal report never reaches the export by itself. Names come from fixed server maps, not clients.
 _FOUNDER_EXPORT_COUNT_TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -1952,6 +1971,10 @@ def _founder_export_count_tables(report: dict[str, Any]) -> dict[str, Any]:
             if isinstance(item.get("label"), str):
                 row["label"] = item["label"]
             row.update({k: item[k] for k in count_keys if isinstance(item.get(k), int)})
+            if item.get("available") is False:
+                row["available"] = False  # the count could not be read: "not available", never 0
+            if item.get("status") == "not_tracked":
+                row["status"] = "not_tracked"
             rows.append(row)
         if rows:
             out[table] = rows
@@ -2005,7 +2028,10 @@ def get_founder_export_analytics(
         logger.warning("founder_export denied reason=bad_key ip=%s", ip_ref)
         raise HTTPException(status_code=401, detail="Not authorized.")
     valid_windows = {key for key, _label, _seconds in founder_analytics.WINDOWS}
-    window_key = window if window in valid_windows else "30d"
+    if window not in valid_windows:
+        # An unknown window used to be answered as 30d, so a typo in the sheet ("24H", "7") silently showed the wrong period.
+        raise HTTPException(status_code=400, detail="Unknown window. Use one of: " + ", ".join(sorted(valid_windows)) + ".")
+    window_key = window
     logger.info("founder_export served window=%s ip=%s", window_key, ip_ref)
     cached = _FOUNDER_EXPORT_CACHE.get(window_key)
     if cached and time.time() - cached[0] < _FOUNDER_EXPORT_CACHE_SECONDS:
@@ -2013,14 +2039,19 @@ def get_founder_export_analytics(
     report = founder_analytics.build_report(window_key=window_key)
     payload: dict[str, Any] = {
         "ok": True,
-        "export_schema_version": 1,
+        "export_schema_version": _FOUNDER_EXPORT_SCHEMA_VERSION,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "window_key": window_key,
+        "available": bool(report.get("available", True)),
+        "read_source": report.get("read_source") or "unknown",
         "report": {
             **_founder_export_scrub({k: report.get(k) for k in _FOUNDER_EXPORT_SAFE_KEYS if k in report}),
             **_founder_export_count_tables(report),
         },
     }
-    _FOUNDER_EXPORT_CACHE[window_key] = (time.time(), payload)
+    if payload["available"]:
+        # A failed read is never cached: the next request must try the durable log again.
+        _FOUNDER_EXPORT_CACHE[window_key] = (time.time(), payload)
     return payload
 
 

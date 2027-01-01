@@ -169,6 +169,12 @@ TRACKED_EVENTS: frozenset[str] = frozenset(
         "seo_cta_clicked",
         "trade_offer_built",
         "trade_offer_opened_in_analyzer",
+        # Player pop-up actions (web-next PlayerLeagueActions.tsx). Sent by name since the pop-up shipped, but missing here,
+        # so the server dropped every one of them (audit 2026-12-31, finding 8).
+        "pqv_find_trades",
+        "pqv_build_offer",
+        "pqv_add_to_trade",
+        "pqv_view_waivers",
     }
 )
 
@@ -442,10 +448,20 @@ WEB_ROUTE_SEGMENT_ALIASES: dict[str, str] = {
 }
 
 
+# The app sends `mobile/<Screen>` page views (mobile/src/lib/analyticsCore.ts trackScreen; screen names are navigator route
+# names, see mobile/src/navigation/routeTable.ts). Dashboard is the league home (the Today tab root). Mapping it here, on the
+# server, also covers app versions that are already installed.
+MOBILE_ROUTE_ALIASES: dict[str, str] = {
+    "mobile/Dashboard": "dashboard",
+}
+
+
 def canonical_route_slug(route: str) -> str:
-    """Backend route slug for a web pathname, or the input unchanged."""
+    """Backend route slug for a web pathname or an app screen, or the input unchanged."""
 
     text = str(route or "").strip()
+    if text in MOBILE_ROUTE_ALIASES:
+        return MOBILE_ROUTE_ALIASES[text]
     if not text.startswith("/"):
         return text
     seg = text.strip("/").split("/", 1)[0].casefold()
@@ -471,6 +487,32 @@ ROUTE_EVENT_MAP: dict[str, str] = {
 
 _LOCK = threading.Lock()
 _SESSION_EMITTED: set[str] = set()
+# Write-time dedupe markers carry the UTC day, so a repeat is decided by person, event and UTC day (and league where the
+# caller knows it), not by how long this process has been up. The set is only an optimisation that avoids storing obvious
+# repeats: each of the API processes has its own, and a restart empties it, so the report ALSO collapses repeats at read
+# time (analytics_metrics.collapse_daily_repeats). Bounded: cleared when the UTC day changes or past the size cap.
+_EMITTED_DAY = ""
+_EMITTED_MAX = 200_000
+
+
+def _utc_day(ts: float | None = None) -> str:
+    return datetime.fromtimestamp(time.time() if ts is None else ts, tz=timezone.utc).strftime("%Y-%m-%d")
+
+
+def _claim_daily_marker(marker: str) -> bool:
+    """True when ``marker`` has not been seen on this UTC day in this process (and records it)."""
+
+    global _EMITTED_DAY
+    day = _utc_day()
+    with _LOCK:
+        if day != _EMITTED_DAY or len(_SESSION_EMITTED) >= _EMITTED_MAX:
+            _SESSION_EMITTED.clear()
+            _EMITTED_DAY = day
+        full = f"{day}:{marker}"
+        if full in _SESSION_EMITTED:
+            return False
+        _SESSION_EMITTED.add(full)
+        return True
 
 ENABLED = str(os.environ.get(ANALYTICS_ENV_KEY, "")).strip().casefold() in {
     "1",
@@ -632,6 +674,15 @@ def max_read_rows() -> int:
     return max(1_000, min(value, MAX_READ_ROWS_CEILING))
 
 
+_FETCH_STATE = threading.local()
+
+
+def last_fetch_error() -> str:
+    """Why the most recent durable read on this thread failed (``""`` when it succeeded). A short code, never a URL or key."""
+
+    return str(getattr(_FETCH_STATE, "error", "") or "")
+
+
 def _fetch_events_supabase_meta(
     config: AnalyticsSupabaseConfig,
     *,
@@ -640,24 +691,26 @@ def _fetch_events_supabase_meta(
 ) -> tuple[list[dict[str, Any]], bool, bool]:
     """Cross-instance read of the durable event log.
 
-    Returns ``(rows, ok)`` — ``ok`` is False on any failure (network, HTTP,
-    parse) so the caller can fall back to the local JSONL file; never raises.
+    Returns ``(rows, ok, truncated)``. ``ok`` is False on any failure (network, HTTP, parse, or a page that fails
+    half way, in which case NO partial rows are returned); the reason is in ``last_fetch_error()``. Never raises.
     ``limit`` bounds one Founder Analytics page load the same way the
     existing JSONL path is only viable up to ~10k DAU (see VOLUME_MODEL) —
     beyond that scale this needs a warehouse, not a bigger limit.
 
     Paginated in ``SUPABASE_PAGE_SIZE`` rows: PostgREST silently caps a single
-    response at the project's "Max rows" setting (1000 by default), so one
-    request with ``limit=20000`` returned only the OLDEST 1000 rows of the
-    window and every report count (and funnel) was quietly truncated.
+    response at the project's "Max rows" setting (1000 by default). Pages are KEYSET pages, not offsets: the log is
+    read newest first while new events keep landing at the head, so an offset page shifts by every insert and repeats
+    rows. Each next page asks for rows strictly older than the last row seen, ordered by ``(ts, id)``, so an insert
+    can never move a page boundary. Rows are also de-duplicated by ``id`` as a second guard.
     """
 
+    _FETCH_STATE.error = ""
     if not config.configured:
+        _FETCH_STATE.error = "not_configured"
         return [], False, False
     cap = max(1, int(limit if limit is not None else max_read_rows()))
     base_params: dict[str, str] = {
-        "select": "event,event_version,ts,build,environment,session_key,anon_id,user_key,account_hash,props",
-        # id breaks ts ties so offset pages never skip/duplicate rows.
+        "select": "id,event,event_version,ts,build,environment,session_key,anon_id,user_key,account_hash,props",
         # Newest first: when the window holds more than ``limit`` rows it is the
         # OLDEST rows that get dropped (never the live edge). Reversed below so
         # callers still receive ascending order.
@@ -669,10 +722,19 @@ def _fetch_events_supabase_meta(
         except (TypeError, ValueError):
             pass
     out: list[dict[str, Any]] = []
-    offset = 0
+    seen_ids: set[Any] = set()
+    cursor: tuple[Any, Any] | None = None
+    parsed: list[Any] = []
+    page_size = SUPABASE_PAGE_SIZE
     while len(out) < cap:
         page_size = min(SUPABASE_PAGE_SIZE, cap - len(out))
-        params = {**base_params, "limit": str(page_size), "offset": str(offset)}
+        params = {**base_params, "limit": str(page_size)}
+        if cursor is not None:
+            last_ts, last_id = cursor
+            if last_id is None:
+                params["and"] = f"(ts.lt.{last_ts})"
+            else:
+                params["or"] = f"(ts.lt.{last_ts},and(ts.eq.{last_ts},id.lt.{last_id}))"
         try:
             response = supabase_http.get(
                 f"{config.url}/rest/v1/{ANALYTICS_SUPABASE_TABLE}",
@@ -680,25 +742,37 @@ def _fetch_events_supabase_meta(
                 params=params,
                 timeout=15,
             )
-        except Exception:
+        except Exception as exc:
+            _FETCH_STATE.error = "timeout" if "timeout" in type(exc).__name__.casefold() else "network"
             return [], False, False
         if response.status_code >= 400:
+            _FETCH_STATE.error = f"http_{int(response.status_code)}"
             return [], False, False
         try:
             parsed = response.json()
         except Exception:
+            _FETCH_STATE.error = "invalid_response"
             return [], False, False
         if not isinstance(parsed, list):
+            _FETCH_STATE.error = "invalid_response"
             return [], False, False
-        page = [dict(row) for row in parsed if isinstance(row, Mapping)]
-        out.extend(page)
+        for raw in parsed:
+            if not isinstance(raw, Mapping):
+                continue
+            row = dict(raw)
+            row_id = row.pop("id", None)
+            if row_id is not None:
+                if row_id in seen_ids:
+                    continue
+                seen_ids.add(row_id)
+            out.append(row)
+            cursor = (row.get("ts"), row_id)
         if len(parsed) < page_size:
             break
-        offset += len(parsed)
     # Truncated = we stopped because of the cap while the source still had
     # (or may have) more rows. Surfaced to reports so a capped window is never
     # silently presented as complete (it used to drop the oldest rows quietly).
-    truncated = len(out) >= cap and offset > 0 and len(parsed) >= page_size
+    truncated = len(out) >= cap and len(parsed) >= page_size
     out.reverse()
     return out, True, truncated
 
@@ -931,7 +1005,7 @@ def clear_emitted(*, prefix: str = "") -> None:
         if not marker:
             _SESSION_EMITTED.clear()
             return
-        doomed = [item for item in _SESSION_EMITTED if item.startswith(marker)]
+        doomed = [item for item in _SESSION_EMITTED if item.split(":", 1)[-1].startswith(marker)]
         for item in doomed:
             _SESSION_EMITTED.discard(item)
 
@@ -1159,12 +1233,8 @@ def track_event(
     if not _writes_enabled():
         return False
 
-    if once_key:
-        marker = f"{name}:{once_key}"
-        with _LOCK:
-            if marker in _SESSION_EMITTED:
-                return False
-            _SESSION_EMITTED.add(marker)
+    if once_key and not _claim_daily_marker(f"{name}:{once_key}"):
+        return False
 
     anon = anonymous_id(state)
     account_hash = ""
@@ -1197,6 +1267,9 @@ def track_event(
         "account_hash": account_hash,
         "props": _safe_props(props),
     }
+    if once_key:
+        # Tells the report this row was a once-per-day event, so stored repeats from other processes collapse.
+        payload["props"]["daily_once"] = True
     wrote_local = False
     try:
         target = analytics_path()
@@ -1251,7 +1324,7 @@ def track_page_view(
     # Prefer specific surface milestones when mapped — do not also emit page_view.
     if route_key in ROUTE_EVENT_MAP:
         return track_route_opened(
-            route_key, state=state, source_surface=source_surface, changed=True
+            route_key, state=state, source_surface=source_surface, changed=True, extra=extra
         )
     scope = anonymous_id(state)
     league = ""
@@ -1426,8 +1499,9 @@ def track_route_opened(
     state: MutableMapping[str, Any] | None = None,
     source_surface: str = "destination_navigation",
     changed: bool = True,
+    extra: Mapping[str, Any] | None = None,
 ) -> bool:
-    """Emit a route milestone once per meaningful navigation (not per rerun)."""
+    """Emit a route milestone once per person per UTC day (not per rerun, not per process)."""
 
     if not changed:
         return False
@@ -1446,9 +1520,9 @@ def track_route_opened(
     return track_event(
         event,
         props=build_context_props(
-            state, route=route_key, source_surface=source_surface, league_id=league
+            state, route=route_key, source_surface=source_surface, league_id=league, extra=extra
         ),
-        once_key=f"{scope}:{hash_league_id(league)}:{route_key}",
+        once_key=f"{scope}:{hash_league_id(league)}:{route_key}:{(extra or {}).get('platform', '')}",
         state=state,
     )
 
@@ -1498,12 +1572,16 @@ def read_events_with_meta(
     since_ts: float | None = None,
     environment: str | None = None,
 ) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
-    """Like read_events_with_source plus ``meta`` = ``{"truncated": bool, "row_cap": int | None}``.
+    """Like read_events_with_source plus ``meta`` = ``{"truncated": bool, "row_cap": int | None, "durable_read_failed": bool,
+    "read_error": str}``. When the durable log is configured but the read failed, the rows are the host-local file and
+    ``durable_read_failed`` is True: that file must never be presented as the all-user count.
 
     ``truncated`` is True only when the durable-log read hit the row cap (oldest rows dropped).
     The JSONL fallback is never capped.
     """
 
+    failed = False
+    error = ""
     if path is None:
         try:
             config = load_analytics_supabase_config()
@@ -1513,10 +1591,14 @@ def read_events_with_meta(
             rows, ok, truncated = _fetch_events_supabase_meta(config, since_ts=since_ts)
             if ok:
                 return rows, "supabase", {"truncated": truncated, "row_cap": max_read_rows()}
+            failed = True
+            error = last_fetch_error() or "unknown"
+    # The host-local file is a different, much smaller dataset. A caller that wants the all-user numbers must check
+    # ``durable_read_failed`` and report "not available" (founder_analytics.build_report does) instead of showing it.
     return (
         _iter_events(path=path, since_ts=since_ts, environment=environment),
         "local_jsonl",
-        {"truncated": False, "row_cap": None},
+        {"truncated": False, "row_cap": None, "durable_read_failed": failed, "read_error": error},
     )
 
 
@@ -1524,13 +1606,16 @@ _READ_META = threading.local()
 
 
 def reset_last_read_meta() -> None:
-    _READ_META.value = {"truncated": False, "row_cap": None}
+    _READ_META.value = {"truncated": False, "row_cap": None, "durable_read_failed": False, "read_error": ""}
 
 
 def last_read_meta() -> dict[str, Any]:
     """Meta of the most recent read_events_with_source on this thread (``truncated``, ``row_cap``)."""
 
-    return dict(getattr(_READ_META, "value", None) or {"truncated": False, "row_cap": None})
+    return dict(
+        getattr(_READ_META, "value", None)
+        or {"truncated": False, "row_cap": None, "durable_read_failed": False, "read_error": ""}
+    )
 
 
 def read_events_with_source(
@@ -1637,10 +1722,20 @@ def retention_summary(
 
     now_ts = float(now if now is not None else time.time())
     day = 86400.0
+    reset_last_read_meta()
     rows = read_events(path=path)
+    if last_read_meta().get("durable_read_failed"):
+        # The host-local fallback is a different dataset: say so instead of returning small numbers that look real.
+        return {
+            "available": False,
+            "reason": "The durable event log could not be read; retention is not available.",
+            "definition": {},
+        }
     from modules import analytics_metrics  # lazy: analytics_metrics imports this module
 
-    rows = [r for r in rows if _safe_text(r.get("environment")).casefold() != "test"]
+    # Same cleaning as the audience numbers: test rows, then the single-page bot rule, then once-per-day repeats.
+    rows, _bots = analytics_metrics.clean_rows(rows)
+    rows, _repeats = analytics_metrics.collapse_daily_repeats(rows)
     links = analytics_metrics.build_identity_links(rows)
     by_day: dict[str, set[str]] = defaultdict(set)
     meaningful_day: dict[str, set[str]] = defaultdict(set)
@@ -1702,6 +1797,7 @@ def retention_summary(
 
     sessions = sum(len(items) for items in sessions_by_id.values())
     return {
+        "available": True,
         "dau": len(dau),
         "wau": len(wau),
         "mau": len(mau),

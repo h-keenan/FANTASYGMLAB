@@ -218,3 +218,17 @@ test('sim week prop survives sanitizeProps', () => {
     week: 3,
   });
 });
+
+test('reset forgets the device id and drops queued events in memory and on disk (account deletion)', async () => {
+  const storage = memoryStorage();
+  const { a, sent } = make({ storage, failSend: true });
+  a.track('page_view', { route: 'mobile/Dashboard' });
+  await a.flush();
+  assert.equal(a.queueSize(), 1);
+  assert.ok(storage.data.get(ANON_ID_KEY));
+  await a.reset();
+  assert.equal(a.queueSize(), 0);
+  assert.equal(storage.data.get(ANON_ID_KEY), '');
+  assert.equal(storage.data.get(QUEUE_KEY), '[]');
+  assert.equal(sent.length, 0);
+});

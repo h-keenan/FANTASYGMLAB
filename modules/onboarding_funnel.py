@@ -7,9 +7,12 @@ event/step names, provider and reason codes, sanitized routes, and attribution t
 Definitions (also in docs/analytics-metric-definitions.md):
   * person       the stitched person id of ``analytics_metrics`` (account key, else anon id resolved through the anon ->
                  account map). A guest who later registers is ONE person.
-  * sequential   a person counts at step k only if they also reached step k-1 and the step-k event happened at or after the
-                 step-(k-1) event. ``ever_reached`` ignores order and is shown beside it, because guests often import first
-                 and register later, and some users register first.
+  * sequential   the MAIN CHAIN is visit, import started, import completed, viewed a league. A person counts at a chain step
+                 only if they also reached the previous chain step and the event happened at or after it.
+                 ``ever_reached_any_order`` ignores order and is shown beside it.
+  * sign-up      measured on its own beside the chain (``in_chain`` false), as distinct persons with a ``signup_completed``
+                 event in any order: people register before or after connecting a league, so it cannot sit in the middle of a
+                 chain without zeroing everything after it (audit 2026-12-31, findings 1 and 2).
   * import       outcomes are per person per provider: ``completed`` if any completed, else ``failed`` if any failed, else
                  ``abandoned`` (started, nothing else). ``stranded`` = failed and never completed anywhere in the window.
 """
@@ -35,6 +38,8 @@ EXPECTED_EVENTS = (
     "guest_session_started",
     "session_started",
 )
+# Step keys and their list order are unchanged (an exporter may read them by key or by position). Only the chain
+# membership changed: sign-up is listed in its old slot but is not part of the chain (see CHAIN_STEPS).
 STEP_LABELS: tuple[tuple[str, str], ...] = (
     ("visit", "Visited (any event)"),
     ("import_started", "Started a league import"),
@@ -42,6 +47,8 @@ STEP_LABELS: tuple[tuple[str, str], ...] = (
     ("signup_completed", "Completed sign-up"),
     ("first_league_view", "Viewed a league (Today / Game Plan)"),
 )
+STANDALONE_STEPS = frozenset({"signup_completed"})
+CHAIN_STEPS: tuple[tuple[str, str], ...] = tuple(s for s in STEP_LABELS if s[0] not in STANDALONE_STEPS)
 # Onboarding is optional (the connect flow is reachable without it), so it is its own sequential branch rather than a
 # mandatory step of the main funnel.
 ONBOARDING_BRANCH: tuple[tuple[str, str], ...] = (
@@ -240,6 +247,7 @@ def build_onboarding_conversion(
     first_pv: dict[str, tuple[float, str]] = {}
     last_pv: dict[str, tuple[float, str]] = {}
     person_platforms: dict[str, set[str]] = defaultdict(set)
+    view_platforms: dict[str, set[str]] = defaultdict(set)
     # import facts per person per provider
     imp: dict[str, dict[str, dict[str, Any]]] = defaultdict(lambda: defaultdict(lambda: {"s": 0, "c": 0, "f": 0}))
     fail_reasons: Counter = Counter()
@@ -280,6 +288,8 @@ def build_onboarding_conversion(
 
         for key in _step_keys(row):
             times[person][key].append(ts)
+            if key == "first_league_view":
+                view_platforms[person].add(platform)
         if event == "feature_use" and _text(props.get("feature")) == "onboarding" and _text(props.get("action")) == "step_viewed":
             step = _token(props.get("step"), 30)
             if step:
@@ -312,28 +322,67 @@ def build_onboarding_conversion(
                     fail_error_classes[(provider, ec)] += 1
 
     persons = set(first_row)
-    # ---- sequential funnel
-    seq_counts = [0] * len(STEP_LABELS)
-    ever_counts = [0] * len(STEP_LABELS)
+    # ---- main chain (visit, import started, import completed, viewed a league) + sign-up on its own
+    chain_index = {key: i for i, (key, _label) in enumerate(CHAIN_STEPS)}
+    seq_counts = [0] * len(CHAIN_STEPS)
+    ever_counts: dict[str, int] = {key: 0 for key, _label in STEP_LABELS}
     for person in persons:
-        seq, ever = _sequential(times.get(person, {}))
-        for i, (s, e) in enumerate(zip(seq, ever)):
-            seq_counts[i] += int(s)
-            ever_counts[i] += int(e)
+        ptimes = times.get(person, {})
+        seq, ever = _sequential(ptimes, CHAIN_STEPS)
+        for i, (s_ok, e_ok) in enumerate(zip(seq, ever)):
+            seq_counts[i] += int(s_ok)
+            ever_counts[CHAIN_STEPS[i][0]] += int(e_ok)
+        if ptimes.get("signup_completed"):
+            ever_counts["signup_completed"] += 1
+    visitors = seq_counts[0]
     steps = []
-    for i, (key, label) in enumerate(STEP_LABELS):
+    for key, label in STEP_LABELS:
+        if key in STANDALONE_STEPS:
+            n = ever_counts[key]
+            steps.append(
+                {
+                    "step": key,
+                    "label": label,
+                    "in_chain": False,
+                    "persons": n,
+                    "ever_reached_any_order": n,
+                    "pct_of_previous": None,
+                    "pct_of_visitors": _pct(n, visitors),
+                    "dropped_vs_previous": None,
+                }
+            )
+            continue
+        i = chain_index[key]
         prev = seq_counts[i - 1] if i else None
         steps.append(
             {
                 "step": key,
                 "label": label,
+                "in_chain": True,
                 "persons": seq_counts[i],
-                "ever_reached_any_order": ever_counts[i],
+                "ever_reached_any_order": ever_counts[key],
                 "pct_of_previous": _pct(seq_counts[i], prev) if prev else None,
-                "pct_of_visitors": _pct(seq_counts[i], seq_counts[0]),
+                "pct_of_visitors": _pct(seq_counts[i], visitors),
                 "dropped_vs_previous": (prev - seq_counts[i]) if prev is not None else None,
             }
         )
+    # ---- "viewed a league" beside the chain: anyone who viewed one (a returning user may have imported before this
+    # window, so the chain alone would hide them), per platform. The chain number is the strict one above.
+    view_persons: dict[str, set[str]] = {p: set() for p in sorted(la.CLIENT_PLATFORMS)}
+    for person, platform_map in view_platforms.items():
+        for pf in platform_map:
+            view_persons[pf].add(person)
+    viewed_any = {p for p in persons if times.get(p, {}).get("first_league_view")}
+    league_views = {
+        "definition": (
+            "Distinct stitched persons who viewed a league home (web Today route, the app's Dashboard screen, Game Plan "
+            "seen) in the window, whether or not they imported in the window. Once per person per UTC day per platform."
+        ),
+        "persons": len(viewed_any),
+        "persons_in_chain": seq_counts[chain_index["first_league_view"]],
+        "returning_without_import_in_window": len({p for p in viewed_any if not times[p].get("import_completed")}),
+        "by_platform": {pf: len(v) for pf, v in view_persons.items()},
+    }
 
     # ---- sign-ups in any order, relative to the first completed import (additive; `persons` above stays strict)
     before = after = never = 0
@@ -504,6 +553,7 @@ def build_onboarding_conversion(
                 {"platform": pf, "provider": pv, "failed_events": c} for (pf, pv), c in sorted(fail_by_platform.items())
             ],
         },
+        "league_views": league_views,
         "auth_signups": auth_signups,
         "signups_any_order": signups_any_order,
         "signups": {"events": sum(signup_methods.values()), "by_method_events": dict(sorted(signup_methods.items()))},

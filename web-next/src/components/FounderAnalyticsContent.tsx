@@ -5,6 +5,7 @@ import {
 } from "@/lib/api";
 import { SnapshotTile } from "@/components/SnapshotTile";
 import { PrivacyModeToggle } from "@/components/PrivacyMode";
+import { countText, founderBlocks, isReportAvailable, unavailableNote } from "@/lib/founderAnalyticsBlocks";
 
 /**
  * Founder-only internal product analytics (coridian_, 2026-10-19: "just put
@@ -52,7 +53,7 @@ function NamedCountList({ items }: { items: FounderAnalyticsNamedCount[] }) {
             {item.label}
           </span>
           <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-            {item.count.toLocaleString()}
+            {countText(item)}
           </span>
         </div>
       ))}
@@ -148,14 +149,46 @@ export function FounderAnalyticsContent({
         </div>
       ) : null}
 
-      <div className="desk-span flex flex-wrap gap-3">
-        <SnapshotTile label="Events" value={data.event_count.toLocaleString()} />
-        <SnapshotTile label="Sessions" value={data.sessions.toLocaleString()} />
-        <SnapshotTile label="Likely bots (excluded)" value={(data.bot_filtered_sessions ?? 0).toLocaleString()} />
-        <SnapshotTile label="Anonymous users" value={data.anonymous_users.toLocaleString()} />
-        <SnapshotTile label="Accounts" value={data.hashed_accounts.toLocaleString()} />
-      </div>
+      {!isReportAvailable(data) ? (
+        <div
+          className="desk-span flex flex-col gap-1 px-3 py-2 text-sm"
+          style={{ background: "var(--color-warning-soft)", border: "var(--border-width-default) solid var(--color-warning)" }}
+          data-testid="report-unavailable"
+        >
+          <span className="font-bold">Not available</span>
+          <span>{unavailableNote(data)}</span>
+        </div>
+      ) : null}
 
+      {founderBlocks(data).map((block) => (
+        <section key={block.key} className="flex flex-col gap-2" data-testid={`block-${block.key}`}>
+          {sectionLabel(block.title)}
+          {block.note ? (
+            <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+              {block.note}
+            </p>
+          ) : null}
+          <div className="glass-surface flex flex-col">
+            {block.rows.map((row, index) => (
+              <div
+                key={row.key}
+                className="flex items-center justify-between gap-3 px-3 py-2"
+                style={index > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}
+              >
+                <span className="text-sm" style={{ color: "var(--color-text-primary)" }}>
+                  {row.label}
+                </span>
+                <span className="text-sm font-bold text-right" style={{ color: "var(--color-text-primary)" }}>
+                  {row.value}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      {isReportAvailable(data) ? (
+      <>
       {data.account_census?.available && data.account_census.windows ? (
         <section className="flex flex-col gap-2" data-testid="account-census">
           {sectionLabel("Accounts (Supabase Auth)")}
@@ -482,6 +515,9 @@ export function FounderAnalyticsContent({
             ))}
           </div>
         </section>
+      ) : null}
+
+      </>
       ) : null}
 
       {data.partial_notes.length > 0 ? (

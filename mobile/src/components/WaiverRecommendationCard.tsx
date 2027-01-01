@@ -30,6 +30,7 @@ import Money from './Money';
 import { toneColor } from '../lib/verdictToneTheme';
 import { SurfaceChipRow } from './SurfaceChips';
 import { faabConfidenceHint, waiverContextChips } from '../lib/computedSurface';
+import { trackUse } from '../lib/analytics';
 
 
 /** Same risk-vs-watch split WaiversScreen has always used, just relocated
@@ -235,7 +236,10 @@ export default function WaiverRecommendationCard({
     <Button
       label="Add now in Sleeper"
       trailingIcon="arrow-up-right"
-      onPress={() => void Linking.openURL(addNow)}
+      onPress={() => {
+        trackUse('waivers', 'sleeper_add_tapped');
+        void Linking.openURL(addNow);
+      }}
     />
   ) : null;
 

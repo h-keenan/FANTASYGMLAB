@@ -63,7 +63,7 @@ def test_serves_allowlisted_aggregates_only_and_scrubs_identifiers(client, monke
         resp = _get(client, params={"window": "30d"})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["ok"] is True and body["export_schema_version"] == 1
+    assert body["ok"] is True and body["export_schema_version"] == 2
     report = body["report"]
     assert set(report) <= set(__import__("services.mobile_api_service", fromlist=["x"])._FOUNDER_EXPORT_SAFE_KEYS)
     assert "premium" not in report and "storage" not in report
@@ -72,12 +72,33 @@ def test_serves_allowlisted_aggregates_only_and_scrubs_identifiers(client, monke
     build.assert_called_once_with(window_key="30d")
 
 
-def test_unknown_window_falls_back_and_result_is_cached(client, monkeypatch):
+def test_unknown_window_is_a_400_and_a_valid_one_is_cached(client, monkeypatch):
+    # Changed 2026-12-31: an unknown window used to be answered as 30d, so a typo in the sheet showed the wrong period.
     monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
     with patch("services.mobile_api_service.founder_analytics.build_report", return_value=REPORT) as build:
-        assert _get(client, params={"window": "banana"}).status_code == 200
-        assert _get(client, params={"window": "banana"}).status_code == 200
+        for bad in ("banana", "24H", "7"):
+            assert _get(client, params={"window": bad}).status_code == 400
+        assert _get(client, params={"window": "30d"}).status_code == 200
+        assert _get(client, params={"window": "30d"}).status_code == 200
     build.assert_called_once_with(window_key="30d")
+
+
+def test_export_carries_read_source_and_a_failed_read_is_not_available_and_not_cached(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    failed = {"window_key": "30d", "available": False, "read_failed": True, "read_source": "unavailable", "event_count": None,
+              "audience": {"available": False, "reason": "x"}, "onboarding_conversion": {"available": False, "reason": "x"},
+              "premium": [{"event": "subscribed", "label": "Subscribed", "count": None, "available": False}]}
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=failed) as build:
+        body = _get(client, params={"window": "30d"}).json()
+        _get(client, params={"window": "30d"})
+    assert body["available"] is False and body["read_source"] == "unavailable"
+    assert body["report"]["event_count"] is None and body["report"]["audience"]["available"] is False
+    assert body["report"]["premium"] == [{"event": "subscribed", "label": "Subscribed", "available": False}]
+    assert build.call_count == 2  # a failed read is retried, not cached
+    good = {**REPORT, "available": True, "read_source": "supabase"}
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=good):
+        ok = _get(client, params={"window": "7d"}).json()
+    assert ok["available"] is True and ok["read_source"] == "supabase" and ok["window_key"] == "7d"
 
 
 def test_bad_key_attempts_are_throttled(client, monkeypatch):
@@ -148,7 +169,7 @@ def test_export_allowlist_includes_data_freshness_and_auth_signups(client, monke
     }
     with patch("services.mobile_api_service.founder_analytics.build_report", return_value=report):
         body = _get(client).json()
-    assert body["export_schema_version"] == 1
+    assert body["export_schema_version"] == 2
     assert body["report"]["data_freshness"]["event_saving_enabled"] is True
     assert body["report"]["onboarding_conversion"]["auth_signups"]["new_permanent_accounts"] is None
 

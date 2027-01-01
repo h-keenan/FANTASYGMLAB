@@ -33,6 +33,7 @@ export interface AnalyticsEvent {
 export interface AnalyticsStorage {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
+  removeItem?(key: string): Promise<void>;
 }
 
 export interface AnalyticsDeps {
@@ -132,6 +133,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
   let anonId: string | null = null;
   let hydrated: Promise<void> | null = null;
   let flushing: Promise<void> | null = null;
+  let resetGeneration = 0;
 
   const isEnabled = (): boolean => {
     try {
@@ -239,12 +241,14 @@ export function createAnalytics(deps: AnalyticsDeps) {
     flushing = (async () => {
       try {
         await hydrate();
+        const generation = resetGeneration;
         if (!isEnabled() || queue.length === 0) return;
         const cutoff = now() - maxAgeMs;
         queue = queue.filter((e) => e.ts > cutoff);
         const batch = queue.slice(0, batchSize);
         let sent = 0;
         for (const evt of batch) {
+          if (generation !== resetGeneration) return;
           try {
             await deps.send({ ...evt, anon_id: evt.anon_id || (anonId as string) });
             sent += 1;
@@ -252,7 +256,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
             break; // offline or server trouble: keep the rest for later
           }
         }
-        if (sent > 0) {
+        if (sent > 0 && generation === resetGeneration) {
           queue = queue.slice(sent);
           await persist();
         }
@@ -265,7 +269,27 @@ export function createAnalytics(deps: AnalyticsDeps) {
     return flushing;
   }
 
+  /**
+   * Account deletion: forget the device id and drop every queued event (in memory and on disk) so nothing recorded before the
+   * deletion is sent afterwards. The next event mints a fresh anonymous id. Never throws.
+   */
+  async function reset(): Promise<void> {
+    queue = [];
+    anonId = null;
+    hydrated = null;
+    resetGeneration += 1;
+    for (const key of [QUEUE_KEY, ANON_ID_KEY]) {
+      try {
+        if (deps.storage.removeItem) await deps.storage.removeItem(key);
+        else await deps.storage.setItem(key, key === QUEUE_KEY ? '[]' : '');
+      } catch {
+        // best effort
+      }
+    }
+  }
+
   return {
+    reset,
     track,
     trackUse,
     trackScreen,

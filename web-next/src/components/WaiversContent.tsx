@@ -74,6 +74,7 @@ import { Collapse } from "@/components/ui/Presence";
 import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
 import { faabConfidenceHint, rosterRoomChip, waiverContextChips } from "@/lib/computedSurface";
 import { Icon } from "@/components/ui/Icon";
+import { trackUse } from "@/lib/analytics";
 
 /**
  * Waivers page, laid out as: compact header + 3-stat strip, a
@@ -316,6 +317,7 @@ function AddNowLink({ href, steal }: { href: string; steal: boolean }) {
       target="_blank"
       rel="noopener noreferrer"
       data-testid="waiver-add-now"
+      onClick={() => trackUse("waivers", "sleeper_add_tapped")}
       aria-label={steal ? "Add now in Sleeper, steal available" : "Add now in Sleeper"}
     >
       Add now in Sleeper <Icon name="arrow-up-right" size="sm" />
@@ -401,7 +403,7 @@ function RecommendedRow({
         footer={
           <div className="flex flex-col gap-2">
             {showAddNow ? (
-              <ButtonLink fullWidth href={addNowHref!} target="_blank" rel="noopener noreferrer" data-testid="waiver-add-now">
+              <ButtonLink fullWidth href={addNowHref!} target="_blank" rel="noopener noreferrer" data-testid="waiver-add-now" onClick={() => trackUse("waivers", "sleeper_add_tapped")}>
                 {WAIVER_ROW_COPY.addNow} <Icon name="arrow-up-right" size="sm" />
               </ButtonLink>
             ) : null}
