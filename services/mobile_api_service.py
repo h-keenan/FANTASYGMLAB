@@ -11753,6 +11753,7 @@ def _project_player_model(
 @app.get("/v1/players/{player_id}/quick-view")
 def get_player_quick_view(
     player_id: str,
+    league_id: str | None = None,
     user: dict[str, Any] = Depends(require_user),
 ) -> dict[str, Any]:
     """Player Quick View: season stats + bio + model breakdown for the
@@ -11763,6 +11764,9 @@ def get_player_quick_view(
     pop-up (see that module's docstring). League-independent: the client
     already has valuation/rank context from /v1/leagues/{id}/rankings and
     combines both client-side.
+
+    ``league_id`` is optional and only adds ``league_ppg``: points per game in that
+    league's own scoring (Sleeper leagues; null for any other).
     """
 
     players_df = rankings.load_players(PLAYERS_DB_PATH)
@@ -11796,6 +11800,7 @@ def get_player_quick_view(
         "ok": True,
         "stats": _quick_view_stats_dict(stats),
         "bio": dataclasses.asdict(bio),
+        "league_ppg": _quick_view_league_ppg(row, league_id),
         "adp": _quick_view_adp(row, players_df, is_rookie=bool(bio.is_rookie)),
         "model": _project_player_model(row, players_df, pro=_is_pro_caller(user)),
         "identity": _quick_view_identity(player_id, row),
@@ -11857,6 +11862,19 @@ def _quick_view_defender(player_id: str, position: Any) -> tuple[dict[str, Any] 
         ),
         bio,
     )
+
+
+def _quick_view_league_ppg(row: Any, league_id: str | None) -> float | None:
+    """Points per game in the caller's league, or None (the client then shows the PPR number, labelled PPR)."""
+
+    if not league_id or external_leagues.is_external_league_key(league_id):
+        return None
+    try:
+        value = position_season_stats.league_points_per_game(row, sleeper.get_league(league_id))
+    except Exception:
+        logger.warning("quick_view_league_ppg_unavailable")
+        return None
+    return None if value is None else round(value, 1)
 
 
 def _quick_view_adp(row: Any, players_df: Any, *, is_rookie: bool) -> dict[str, Any] | None:

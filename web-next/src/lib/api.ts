@@ -3094,6 +3094,8 @@ export interface QuickViewBio {
 export interface QuickViewResponse {
   ok: boolean;
   adp?: QuickViewAdp | null;
+  /** Points per game in the league the pop-up was opened from; null or missing = show the PPR number. */
+  league_ppg?: number | null;
   stats: QuickViewStats | null;
   bio: QuickViewBio | null;
   model: QuickViewModel | null;
@@ -5565,8 +5567,8 @@ export const api = {
 
   // Player Compare (Revision 12) — league-independent, same endpoint mobile's
   // PlayerCompareScreen calls twice (once per side) via getPlayerQuickView.
-  getPlayerQuickView: (playerId: string) =>
-    authorizedRequest<QuickViewResponse>(`/v1/players/${encodeURIComponent(playerId)}/quick-view`),
+  getPlayerQuickView: (playerId: string, leagueId?: string | null) =>
+    authorizedRequest<QuickViewResponse>(`/v1/players/${encodeURIComponent(playerId)}/quick-view${leagueId ? `?league_id=${encodeURIComponent(leagueId)}` : ""}`),
 
   // Percentile Explorer: distribution + nearby real players behind one stat tile.
   getPercentileExplorer: (playerId: string, stat: string, pool: "position" | "all", full = false) =>

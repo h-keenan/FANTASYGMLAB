@@ -3263,6 +3263,8 @@ export interface ScheduleResponse {
 export interface QuickViewResponse {
   ok: true;
   adp?: QuickViewAdp | null;
+  /** Points per game in the league the pop-up was opened from; null or missing = show the PPR number. */
+  league_ppg?: number | null;
   stats: QuickViewStats | null;
   bio: QuickViewBio | null;
   model: QuickViewModel | null;
@@ -5475,8 +5477,8 @@ export const api = {
   },
   getLeagueAlerts: (leagueId: string, limit = 12) =>
     authorizedFetch<AlertsResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/alerts?limit=${limit}`),
-  getPlayerQuickView: (playerId: string) =>
-    authorizedFetch<QuickViewResponse>(`/v1/players/${encodeURIComponent(playerId)}/quick-view`),
+  getPlayerQuickView: (playerId: string, leagueId?: string | null) =>
+    authorizedFetch<QuickViewResponse>(`/v1/players/${encodeURIComponent(playerId)}/quick-view${leagueId ? `?league_id=${encodeURIComponent(leagueId)}` : ''}`),
   getPercentileExplorer: (playerId: string, stat: string, pool: 'position' | 'all', full = false) =>
     authorizedFetch<PercentileExplorerResponse>(
       `/v1/players/${encodeURIComponent(playerId)}/percentile-explorer?stat=${encodeURIComponent(stat)}&pool=${pool}${full ? '&full=true' : ''}`,

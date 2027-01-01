@@ -204,7 +204,7 @@ export function PlayerProfileContent({
         if (!cancelled) setSchedule({ id: player.player_id, data: null });
       });
     api
-      .getPlayerQuickView(player.player_id)
+      .getPlayerQuickView(player.player_id, leagueId)
       .then((quickView) => {
         if (cancelled) return;
         setDetail(quickView);
@@ -221,7 +221,7 @@ export function PlayerProfileContent({
     return () => {
       cancelled = true;
     };
-  }, [player.player_id, attempt]);
+  }, [player.player_id, leagueId, attempt]);
 
   const loading = loadedFor !== player.player_id;
   const stats = detail?.stats ?? null;
@@ -233,9 +233,9 @@ export function PlayerProfileContent({
 
   const identity = detail?.identity ?? null;
   const position = player.position || identity?.position || null;
-  const headline = headlineRows(stats, model?.usage_profile);
-  const ppgRow = headline.find((row) => row.label === "PPR PPG");
-  const usageRow = headline.find((row) => row.label !== "PPR PPG");
+  const headline = headlineRows(stats, model?.usage_profile, detail?.league_ppg);
+  const ppgRow = headline.find((row) => row.key === "ppg");
+  const usageRow = headline.find((row) => row.key !== "ppg");
   const season = stats?.seasons[0] ?? null;
   const weeks = schedule?.id === player.player_id ? (schedule.data?.weeks ?? null) : null;
   // The strip under the hero: value, workload, peak (this view has no trade price; the public page does). The season row follows.
@@ -246,7 +246,7 @@ export function PlayerProfileContent({
     peakRatingTile(trendHistory?.points ?? []),
   ].filter((tile): tile is PlayerTile => tile !== null);
   const tiles: PlayerTile[] = [
-    ppgTile({ value: ppgRow?.value, percentile: ppgRow?.percentile, position: stats?.position ?? position, season: season?.season ?? null }),
+    ppgTile({ label: ppgRow?.label, value: ppgRow?.value, percentile: ppgRow?.percentile, position: stats?.position ?? position, season: season?.season ?? null }),
     usageTile(usageRow ? { label: usageRow.label, value: usageRow.value, percentile: usageRow.percentile, position: stats?.position ?? position } : null),
     last4Tile(model?.usage_trend ?? null),
     nextGameTile(weeks, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),

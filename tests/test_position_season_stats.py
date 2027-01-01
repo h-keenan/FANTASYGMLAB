@@ -57,3 +57,20 @@ def test_only_team_rows_keep_team_defense_fields():
     row = sleeper._extract_week_observation(1, {"gp": 1, "pass_att": 30, "int": 2, "sack": 4, "pts_ppr": 10})
     assert not any(key.startswith("team_def_") for key in row)
     assert position_season_stats.team_defense_season({"weekly": [row]}, 2026) is None
+
+
+def test_points_per_game_follow_the_leagues_scoring():
+    row = {"position": "TE", "games_played": 2, "fantasy_points_ppr": 30.0, "receptions": 10, "passing_tds": 0}
+    half = {"scoring_settings": {"rec": 0.5, "pass_td": 4}}
+    assert position_season_stats.league_points_per_game(row, half) == 12.5
+    premium = {"scoring_settings": {"rec": 1.0, "bonus_rec_te": 0.5, "pass_td": 4}}
+    assert position_season_stats.league_points_per_game(row, premium) == 17.5
+    passer = {"position": "QB", "games_played": 2, "fantasy_points_ppr": 40.0, "passing_tds": 5}
+    assert position_season_stats.league_points_per_game(passer, {"scoring_settings": {"rec": 0.5, "pass_td": 6}}) == 25.0
+
+
+def test_no_league_points_when_they_would_be_a_guess():
+    row = {"position": "WR", "games_played": 2, "fantasy_points_ppr": 30.0, "receptions": 10}
+    assert position_season_stats.league_points_per_game(row, None) is None
+    assert position_season_stats.league_points_per_game({**row, "position": "K"}, {"scoring_settings": {"rec": 1}}) is None
+    assert position_season_stats.league_points_per_game({**row, "games_played": 0}, {"scoring_settings": {"rec": 1}}) is None

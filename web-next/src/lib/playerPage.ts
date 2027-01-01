@@ -191,12 +191,12 @@ function topPercent(percentile: number | null | undefined, position: string | nu
 }
 
 /** This season's points per game with where it sits among his position. */
-export function ppgTile(input: { value: string | null | undefined; percentile?: number | null; position?: string | null; season?: number | null }): PlayerTile | null {
+export function ppgTile(input: { label?: string; value: string | null | undefined; percentile?: number | null; position?: string | null; season?: number | null }): PlayerTile | null {
   if (!input.value) return null;
   const rank = topPercent(input.percentile, input.position);
   return {
     key: "ppg",
-    label: "PPR PPG",
+    label: input.label ?? "PPR PPG",
     value: input.value,
     sub: rank ?? (input.season ? `${input.season} season` : null),
     tone: input.percentile != null && input.percentile >= 75 ? "good" : "neutral",

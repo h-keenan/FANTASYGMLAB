@@ -93,8 +93,11 @@ export const queryKeys = {
   // includes user-specific fields (e.g. premium-entitlement gating), so a
   // free account must never read back a premium account's cached payload
   // for the same player, or vice versa, on a shared device.
+  // The league is a second part, because points per game follow its scoring; the player alone stays the prefix of every extra.
   playerQuickView: (playerId: string) =>
     [...userScopeKey(), 'player-quick-view', playerId] as const,
+  playerQuickViewInLeague: (playerId: string, leagueId: string | null | undefined) =>
+    [...userScopeKey(), 'player-quick-view', playerId, 'in-league', leagueId ?? 'none'] as const,
   // Daily rating snapshots (PQV value chart) and the Trade Hub buy-low / sell-high list.
   playerRatingHistory: (playerId: string) =>
     [...userScopeKey(), 'player-rating-history', playerId] as const,

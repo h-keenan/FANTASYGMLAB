@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
-from modules import idp_scoring
+from modules import idp_scoring, weekly_roundup
+from modules.coerce import float_finite_or_default
 from modules.player_quick_view import SeasonStatView, StatItem
 
 # label, weekly field, note, always shown (a real 0 still tells you something); the others only appear once there is one.
@@ -26,6 +27,31 @@ _DEFENDER_STATS = (
     ("Fumbles Recovered", "idp_fum_rec", "Opponent fumbles recovered.", False),
     ("Touchdowns", "idp_def_td", "Defensive touchdowns.", False),
 )
+
+
+# What Sleeper's own PPR totals already count for a passing touchdown.
+_PPR_PASS_TD = 4.0
+
+
+def league_points_per_game(row: Mapping[str, Any], league: Mapping[str, Any] | None) -> float | None:
+    """His PPR points per game turned into this league's scoring (receptions, TE bonus, passing touchdowns), from season
+    totals. None when the league has no scoring to read, for kickers and defenders, and when he has not played."""
+
+    scoring = league.get("scoring_settings") if isinstance(league, Mapping) else None
+    position = str(row.get("position") or "").upper()
+    if not isinstance(scoring, Mapping) or not scoring or position not in {"QB", "RB", "WR", "TE"}:
+        return None
+    games = float_finite_or_default(row.get("games_played"), 0.0)
+    points = row.get("fantasy_points_ppr")
+    if games <= 0 or points is None or float_finite_or_default(points, -1e9) == -1e9:
+        return None
+    total = weekly_roundup.to_league_points(
+        float(points), position=position, receptions=float_finite_or_default(row.get("receptions"), 0.0),
+        scoring=weekly_roundup.league_scoring_profile(league),
+    )
+    pass_td = float_finite_or_default(scoring.get("pass_td"), _PPR_PASS_TD)
+    total += (pass_td - _PPR_PASS_TD) * float_finite_or_default(row.get("passing_tds"), 0.0)
+    return total / games
 
 
 def _number(value: float) -> str:

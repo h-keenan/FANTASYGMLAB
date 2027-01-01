@@ -108,7 +108,7 @@ export function HeadlineTiles({ rows, playerId }: { rows: StatRowModel[]; player
   const { openPlayer } = usePlayerQuickView();
   if (rows.length === 0) return null;
   return (
-    <div className="hl-strip" data-testid="headline-tiles">
+    <div className={`hl-strip${rows.length > 3 ? " hl-strip--four" : ""}`} data-testid="headline-tiles">
       {rows.map((row) => {
         const band = row.percentile != null ? statPercentileBand(row.percentile) : null;
         const inner = (
@@ -117,6 +117,8 @@ export function HeadlineTiles({ rows, playerId }: { rows: StatRowModel[]; player
             <span className="hl-value">{row.value}</span>
             {row.percentile != null ? (
               <span className={`hl-pct sr-pct--${band}`}>{ordinal(Math.round(row.percentile))} pct</span>
+            ) : row.caption ? (
+              <span className="hl-sub">{row.caption}</span>
             ) : null}
           </>
         );

@@ -952,14 +952,14 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const isRestoring = useIsRestoring();
   // Stats tab's main payload — the only one of this screen's many fetches
   // ported to `useQuery` so far (see queryKeys.ts's doc comment). Keyed by
-  // player id only: getPlayerQuickView takes no other params that affect the
-  // response, so revisiting the same player (even from a different league)
-  // paints instantly from cache while a background refetch updates in place.
+  // player and league (points per game follow the league's scoring), the same
+  // key the quick view uses, so opening this page from it paints instantly
+  // from cache while a background refetch updates in place.
   // Every other per-tab/enrichment fetch below (news, rank, awards, roster
   // rec, GM targets) stays on its existing plain fetch-on-mount pattern.
   const quickViewQuery = useQuery({
-    queryKey: queryKeys.playerQuickView(player.player_id),
-    queryFn: () => api.getPlayerQuickView(player.player_id),
+    queryKey: queryKeys.playerQuickViewInLeague(player.player_id, leagueId),
+    queryFn: () => api.getPlayerQuickView(player.player_id, leagueId),
     enabled: !isRestoring,
   });
   // Value trend (stored daily rating snapshots, 365 days; the card slices 30 / 90 / 1Y) and the schedule behind the
@@ -1520,13 +1520,13 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         peakRatingTile(trend?.points ?? []),
       ].filter((tile): tile is PlayerTile => tile !== null);
       overview.push(<PlayerStatTiles key="strip" tiles={strip} />);
-      const headline = headlineRows(stats ?? null, model?.usage_profile);
-      const ppgRow = headline.find((row) => row.label === 'PPR PPG');
-      const usageRow = headline.find((row) => row.label !== 'PPR PPG');
+      const headline = headlineRows(stats ?? null, model?.usage_profile, quickViewQuery.data?.league_ppg);
+      const ppgRow = headline.find((row) => row.key === 'ppg');
+      const usageRow = headline.find((row) => row.key !== 'ppg');
       const identity = quickViewQuery.data?.identity ?? null;
       const posForTiles = stats?.position ?? player.position ?? identity?.position ?? null;
       const tiles = [
-        ppgTile({ value: ppgRow?.value, percentile: ppgRow?.percentile, position: posForTiles, season: season?.season ?? null }),
+        ppgTile({ label: ppgRow?.label, value: ppgRow?.value, percentile: ppgRow?.percentile, position: posForTiles, season: season?.season ?? null }),
         usageTile(usageRow ? { label: usageRow.label, value: usageRow.value, percentile: usageRow.percentile, position: posForTiles } : null),
         last4Tile(model?.usage_trend ?? null),
         nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
