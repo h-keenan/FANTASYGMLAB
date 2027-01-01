@@ -7,8 +7,11 @@ describe("glueFacts", () => {
     const out = glueFacts("Rank 2 · W3 · 700.0 PF · 650.5 PA");
     expect(out.split(" · ")).toEqual(["Rank 2", "W3", "700.0 PF", "650.5 PA"]);
   });
+  it("leaves hyphens alone unless asked", () => {
+    expect(glueFacts("Owner 1 · 7-1")).toBe("Owner\u00a01 · 7-1");
+  });
   it("joins a record's hyphens", () => {
-    expect(glueFacts("Owner 1 · 7-1")).toBe("Owner 1 · 7-⁠1");
+    expect(glueFacts("Owner 1 · 7-1", true)).toBe("Owner 1 · 7-⁠1");
   });
   it("leaves a long piece able to wrap", () => {
     const long = "A very long owner name that is long";

@@ -1,11 +1,17 @@
 /**
- * Keeps a short fact such as "650.5 PA", "7-1" or "Rank 2" on one line. A line is cut at " · " only; a piece of up to
- * `maxLen` characters has its spaces made non-breaking and its hyphens joined to the next character, so a row that is
- * too narrow wraps between facts and never inside one. Longer pieces (names) still wrap as before. Mobile twin: same file.
+ * Keeps a short fact such as "650.5 PA" or "Rank 2" on one line. A line is cut at " · " only; a piece of up to
+ * `maxLen` characters has its spaces made non-breaking (and, with `joinHyphens`, its hyphens joined to the next
+ * character, so a record such as 7-1 never splits), so a row that is too narrow wraps between facts and never inside
+ * one. Longer pieces (names) still wrap as before. Mobile twin: same file.
  */
-export function glueFacts(text: string, maxLen = 16): string {
+function glue(piece: string, joinHyphens: boolean): string {
+  const spaced = piece.replace(/ /g, " ");
+  return joinHyphens ? spaced.replace(/-/g, "-⁠") : spaced;
+}
+
+export function glueFacts(text: string, joinHyphens = false, maxLen = 16): string {
   return text
     .split(" · ")
-    .map((piece) => (piece.length <= maxLen ? piece.replace(/ /g, " ").replace(/-/g, "-⁠") : piece))
+    .map((piece) => (piece.length <= maxLen ? glue(piece, joinHyphens) : piece))
     .join(" · ");
 }

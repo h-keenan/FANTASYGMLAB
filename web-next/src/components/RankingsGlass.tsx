@@ -105,7 +105,7 @@ function TeamRow({ team, view, total, myRosterId, onOpen, divider }: { team: Tea
           <span className="text-body font-bold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-primary)" }}>{row.name}</span>
           {row.mine ? <Tag label={RANKINGS_COPY.you} tone="positive" /> : null}
         </span>
-        <span className="text-body-sm [overflow-wrap:anywhere]" style={{ color: "var(--color-text-secondary)" }}>{glueFacts(row.sub)}</span>
+        <span className="text-body-sm [overflow-wrap:anywhere]" style={{ color: "var(--color-text-secondary)" }}>{glueFacts(row.sub, true)}</span>
       </span>
       <span className="flex shrink-0 flex-col items-end text-right">
         <span className="text-title font-bold tabular-nums" style={{ color: green ? GREEN : "var(--color-text-primary)" }}>{row.metric}</span>
