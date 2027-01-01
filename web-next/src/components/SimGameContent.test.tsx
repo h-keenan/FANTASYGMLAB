@@ -378,7 +378,8 @@ describe("SimGameContent", () => {
     expect(await screen.findByTestId("new-game-block")).toHaveTextContent("You have 2 of 2 saved games");
     expect(screen.getByRole("button", { name: "Manage games / delete one" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Solo game/ })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: /Delete game: Finished/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Game options: Finished/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete game" }));
     expect(screen.getByRole("group", { name: /Delete this game\?.*can't be undone/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
@@ -386,14 +387,15 @@ describe("SimGameContent", () => {
     await waitFor(() => expect(mocked.deleteSimGame).toHaveBeenCalledWith("g2"));
     await waitFor(() => expect(screen.queryByTestId("new-game-block")).toBeNull());
     expect(screen.getByRole("button", { name: /Solo game/ })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: /Delete game: Finished/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Game options: Finished/ })).toBeNull();
   });
 
   it("a 503 on hub delete keeps the game and shows a busy notice", async () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
     mocked.deleteSimGame.mockRejectedValue(Object.assign(new Error("busy"), { status: 503 }));
     render(<SimGameContent />);
-    fireEvent.click(await screen.findByRole("button", { name: /Delete game: Week/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Game options: Week/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete game" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText(/simulator is busy/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Open game/ })).toBeInTheDocument();
@@ -403,7 +405,8 @@ describe("SimGameContent", () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
     mocked.deleteSimGame.mockRejectedValue(Object.assign(new Error("nf"), { status: 404 }));
     render(<SimGameContent />);
-    fireEvent.click(await screen.findByRole("button", { name: /Delete game: Week/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Game options: Week/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete game" }));
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [] });
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("No games yet")).toBeInTheDocument();

@@ -46,6 +46,11 @@ export type ConfirmInPlaceProps = {
    * (web-next uses `overlay="parent"` for the same effect).
    */
   rowContent?: ReactNode;
+  /**
+   * Replace the whole idle trigger with the caller's own control, for a destructive action that lives inside something else (a row
+   * menu's Delete item). The caller gets `arm`, which opens the same confirm step; the panel, busy and error behaviour are unchanged.
+   */
+  renderTrigger?: (arm: () => void) => ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -74,6 +79,7 @@ export default function ConfirmInPlace({
   size = 'md',
   icon,
   rowContent,
+  renderTrigger,
   style,
   testID,
 }: ConfirmInPlaceProps) {
@@ -117,7 +123,7 @@ export default function ConfirmInPlace({
   const showPanel = (resolvedMode === 'ask' && phase !== 'idle') || phase === 'error';
   const armedTapAgain = resolvedMode === 'tap-again' && phase === 'armed';
 
-  const trigger =
+  const defaultTrigger =
     variant === 'icon' ? (
       <PressableScale
         accessibilityRole="button"
@@ -162,6 +168,8 @@ export default function ConfirmInPlace({
     ) : (
       <Button label={label} variant={buttonVariant} size={size} disabled={disabled} onPress={onTrigger} />
     );
+
+  const trigger = renderTrigger ? renderTrigger(() => dispatch('arm')) : defaultTrigger;
 
   const panel = (
     <View style={[styles.panel, rowHeight ? { height: rowHeight } : null]} accessibilityLiveRegion={phase === 'error' ? 'assertive' : 'polite'} testID={testID ? `${testID}-panel` : undefined}>

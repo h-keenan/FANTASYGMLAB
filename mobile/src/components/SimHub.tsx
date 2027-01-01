@@ -5,6 +5,8 @@ import AppText from './AppText';
 import Button from './Button';
 import CompactModule from './CompactModule';
 import ConfirmInPlace from './ConfirmInPlace';
+import Icon from './Icon';
+import Menu from './Menu';
 import EmptyState from './EmptyState';
 import { FriendGlyph, GlyphWell } from './friends/FriendGlyph';
 import SectionHeading from './SectionHeading';
@@ -153,7 +155,7 @@ export default function SimHub({
         <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(presetNames)} />
       ) : (
         <>
-          {managing ? <AppText style={styles.muted}>Tap the trash can on a game to delete it.</AppText> : null}
+          {managing ? <AppText style={styles.muted}>Open the menu on a game to delete it.</AppText> : null}
           <Surface padding="none">
             {model.shown.map((row, i) => {
               const content = (
@@ -174,6 +176,15 @@ export default function SimHub({
                 <ConfirmInPlace
                   key={row.key}
                   variant="icon"
+                  // Delete lives in the row's menu (no red box at the row's edge); its Delete item opens the same confirm step in place.
+                  renderTrigger={(arm) => (
+                    <Menu
+                      label={`Game options: ${simGameLiteLine(game)}`}
+                      testID="sim-game-menu"
+                      trigger={<View style={styles.menuTrigger}><Icon name="more" size="md" color={colors.textSecondary} /></View>}
+                      items={[{ key: 'delete', label: 'Delete game', destructive: true, disabled: deletingId !== null, onSelect: arm }]}
+                    />
+                  )}
                   label={`Delete game: ${simGameLiteLine(game)}`}
                   prompt={simGameDeletePrompt(isPremium, options?.free_season_used)}
                   confirmLabel="Delete"
@@ -315,6 +326,7 @@ function createStyles(colors: ThemeColors) {
     body: { fontSize: FS.body, lineHeight: 21, color: colors.textSecondary },
     muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
     grow: { flex: 1, minWidth: 0 },
+    menuTrigger: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     wonTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     rowName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
   });
