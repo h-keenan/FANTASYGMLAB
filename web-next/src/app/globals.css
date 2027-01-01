@@ -4865,6 +4865,9 @@ main > header:has(> h1.sr-only:only-child) {
 .page-controls--wrap {
   flex-wrap: wrap;
 }
+.page-controls--panel {
+  margin-bottom: 0;
+}
 /* On a phone the tabs take the first line whole; what follows (the league's name, the week) shares the second. */
 @media (max-width: 639.98px) {
   .page-controls--wrap > :first-child { flex: 1 0 100%; }
