@@ -11,6 +11,7 @@
  */
 
 import type { PositionNeedGroup } from "./api";
+import { injuryShortCode } from "./injuryLabels.generated";
 import { notReadyReasonMessage } from "./notReadyMessages";
 
 export type ObservationTone = "strength" | "need" | "health" | "opportunity";
@@ -210,30 +211,10 @@ export { injuryTone } from "./injuryTone.generated";
  * show the code and keep the full word for title text and screen readers.
  * Unknown statuses fall back to their own text when it is already short,
  * or to its first three letters, so a status never disappears. */
-const INJURY_ABBREVIATIONS: Record<string, string> = {
-  questionable: "Q",
-  doubtful: "D",
-  out: "OUT",
-  ir: "IR",
-  "injured reserve": "IR",
-  suspended: "SUS",
-  sus: "SUS",
-  pup: "PUP",
-  probable: "P",
-  "day-to-day": "DTD",
-  "day to day": "DTD",
-  dtd: "DTD",
-  "non-football injury": "NFI",
-  nfi: "NFI",
-  covid: "COV",
-  "covid-19": "COV",
-  na: "NA",
-};
-
 export function injuryAbbreviation(label: string | null | undefined): string {
   const trimmed = (label || "").trim();
   if (!trimmed) return "";
-  const known = INJURY_ABBREVIATIONS[trimmed.toLowerCase()];
+  const known = injuryShortCode(trimmed);
   if (known) return known;
   if (trimmed.length <= 4) return trimmed.toUpperCase();
   return trimmed.slice(0, 3).toUpperCase();

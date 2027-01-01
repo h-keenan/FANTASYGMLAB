@@ -71,6 +71,8 @@ class StatusRow:
     tone_keys: tuple[str, ...] = ()
     calibrated: bool = True
     designation: bool = True  # a real Sleeper designation worth showing
+    # The short code for a compact pill ("OUT", "IR", "Q"); "" = none, clients fall back to the first letters.
+    short: str = ""
 
 
 # Game-time designations, calibrated 2026-11 on nflverse's final weekly injury report vs who actually
@@ -93,22 +95,22 @@ ROWS: tuple[StatusRow, ...] = (
     StatusRow(
         "ir", "Injured Reserve", "major", "reserve", True, 0.0, 4.0, tone="danger",
         terms=("injured reserve", "ir", "reserve"),
-        tone_keys=("ir", "injured reserve"),
+        tone_keys=("ir", "injured reserve"), short="IR",
     ),
     StatusRow(
         "pup", "Physically Unable to Perform", "major", "reserve", True, 0.0, 4.0, tone="danger",
         terms=("pup", "physically unable to perform"),
-        tone_keys=("pup",),
+        tone_keys=("pup",), short="PUP",
     ),
     StatusRow(
         "nfi", "Non-Football Injury", "major", "reserve", True, 0.0, 4.0, tone="danger",
         terms=("nfi", "non-football injury", "non football injury"),
-        tone_keys=("nfi", "non-football injury"),
+        tone_keys=("nfi", "non-football injury"), short="NFI",
     ),
     StatusRow(
         "suspended", "Suspended", "major", "suspended", True, 0.0, 3.0, tone="danger",
         aliases=("sus", "suspended", "suspension", "susp"),
-        tone_keys=("sus", "susp", "suspended"),
+        tone_keys=("sus", "susp", "suspended"), short="SUS",
     ),
     StatusRow(
         "inactive", "Inactive", "major", "inactive", True, 0.0, None, tone="danger",
@@ -120,7 +122,7 @@ ROWS: tuple[StatusRow, ...] = (
     ),
     StatusRow(
         "out", "Out", "moderate", "out", True, 0.0, 2.0, tone="danger",
-        terms=("out",), aliases=("o",), tone_keys=("out", "o"),
+        terms=("out",), aliases=("o",), tone_keys=("out", "o"), short="OUT",
     ),
     StatusRow(
         "dnr", "Did Not Report", "moderate", "out", True, 0.0, 2.0,
@@ -128,20 +130,20 @@ ROWS: tuple[StatusRow, ...] = (
     ),
     StatusRow(
         "cov", "COVID-19 list", "moderate", "out", True, 0.0, 2.0, tone="danger",
-        terms=("cov", "covid", "covid-19", "covid 19"), tone_keys=("covid", "covid-19"),
+        terms=("cov", "covid", "covid-19", "covid 19"), tone_keys=("covid", "covid-19"), short="COV",
     ),
     StatusRow(
         "doubtful", "Doubtful", "moderate", "game_time", False, _DOUBTFUL_P, round(1 - _DOUBTFUL_P, 2),
-        tone="danger", terms=("doubtful",), aliases=("d",), tone_keys=("doubtful", "d"), calibrated=True,
+        tone="danger", terms=("doubtful",), aliases=("d",), tone_keys=("doubtful", "d"), calibrated=True, short="D",
     ),
     StatusRow(
         "questionable", "Questionable", "minor", "game_time", False, _QUESTIONABLE_P, round(1 - _QUESTIONABLE_P, 2),
-        tone="warning", terms=("questionable",), aliases=("q",), tone_keys=("questionable", "q"), calibrated=True,
+        tone="warning", terms=("questionable",), aliases=("q",), tone_keys=("questionable", "q"), calibrated=True, short="Q",
     ),
     StatusRow(
         "day_to_day", "Day-to-day", "minor", "game_time", False, _DAY_TO_DAY_P, round(1 - _DAY_TO_DAY_P, 2),
         tone="warning", terms=("day-to-day", "day to day"), aliases=("dtd",),
-        tone_keys=("day-to-day", "day to day", "dtd"), calibrated=False,
+        tone_keys=("day-to-day", "day to day", "dtd"), calibrated=False, short="DTD",
     ),
     StatusRow(
         "limited", "Limited", "minor", "game_time", False, _DAY_TO_DAY_P, round(1 - _DAY_TO_DAY_P, 2),
@@ -149,11 +151,11 @@ ROWS: tuple[StatusRow, ...] = (
     ),
     StatusRow(
         "probable", "Probable", "minor", "game_time", False, _PROBABLE_P, round(1 - _PROBABLE_P, 2),
-        tone="warning", terms=("probable",), aliases=("p",), tone_keys=("probable", "p"), calibrated=False,
+        tone="warning", terms=("probable",), aliases=("p",), tone_keys=("probable", "p"), calibrated=False, short="P",
     ),
     StatusRow(
         "na", "Not Active", "healthy", "not_active", False, 1.0, 0.0,
-        aliases=("na", "n/a"),
+        aliases=("na", "n/a"), short="NA",
     ),
     StatusRow(
         "healthy", "Healthy", "healthy", "healthy", False, 1.0, 0.0, tone="success",
@@ -360,6 +362,20 @@ TONE_BY_STATUS: dict[str, str] = {}
 for _row in ROWS:
     for _key in _row.tone_keys:
         TONE_BY_STATUS[_key] = _row.tone
+
+
+def label_table() -> dict[str, dict[str, str]]:
+    """Whole-string spellings -> the row's long label and short pill code, for the TypeScript copy both clients use."""
+
+    labels: dict[str, str] = {}
+    shorts: dict[str, str] = {}
+    for row in ROWS:
+        spellings = {row.key.replace("_", " "), row.label.lower(), *row.aliases, *row.terms, *row.tone_keys}
+        for spelling in sorted(spellings):
+            labels.setdefault(spelling, row.label)
+            if row.short:
+                shorts.setdefault(spelling, row.short)
+    return {"labels": labels, "shorts": shorts}
 
 
 def tone_keys() -> Iterable[str]:

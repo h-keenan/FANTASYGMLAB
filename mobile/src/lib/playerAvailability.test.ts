@@ -33,3 +33,9 @@ test('news age label', () => {
   assert.equal(newsAgeLabel(1_000_000 - 7200, now), '2h ago');
   assert.equal(newsAgeLabel(null, now), '');
 });
+
+test('the long label comes from the injury table, not a hand-kept list', () => {
+  assert.equal(cleanInjuryLabel('NFI'), 'Non-Football Injury');
+  assert.equal(cleanInjuryLabel('COVID-19'), 'COVID-19 list');
+  assert.equal(cleanInjuryLabel('Hamstring'), 'Hamstring');
+});

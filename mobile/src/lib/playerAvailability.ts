@@ -1,26 +1,14 @@
 import type { PlayerAvailability } from './api.ts';
+import { injuryLongLabel } from './injuryLabels.generated.ts';
 
 /** Pure helpers for the quick view's availability + news blocks. Mirrors
  * web-next/src/lib/playerAvailabilityPresentation.ts (web/app parity). */
-
-const INJURY_LABELS: Record<string, string> = {
-  ir: 'Injured Reserve',
-  'injured reserve': 'Injured Reserve',
-  out: 'Out',
-  pup: 'Physically Unable to Perform',
-  sus: 'Suspended',
-  suspended: 'Suspended',
-  doubtful: 'Doubtful',
-  questionable: 'Questionable',
-  dnr: 'Did Not Report',
-  cov: 'COVID-19 list',
-};
 
 /** "IR" -> "Injured Reserve" (never "Ir"). */
 export function cleanInjuryLabel(status: string | null | undefined): string | null {
   const trimmed = (status ?? '').trim();
   if (!trimmed) return null;
-  const mapped = INJURY_LABELS[trimmed.toLowerCase()];
+  const mapped = injuryLongLabel(trimmed);
   if (mapped) return mapped;
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
 }

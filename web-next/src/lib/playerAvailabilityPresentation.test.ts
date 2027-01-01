@@ -44,3 +44,11 @@ describe("playerProfileNewsHref", () => {
     expect(playerProfileNewsHref("L 1", "12", "My League")).toBe("/players/L%201/12?name=My%20League&tab=news");
   });
 });
+
+describe("cleanInjuryLabel from the injury table", () => {
+  it("uses the table's long labels, not a hand-kept list", () => {
+    expect(cleanInjuryLabel("NFI")).toBe("Non-Football Injury");
+    expect(cleanInjuryLabel("COVID-19")).toBe("COVID-19 list");
+    expect(cleanInjuryLabel("Hamstring")).toBe("Hamstring");
+  });
+});
