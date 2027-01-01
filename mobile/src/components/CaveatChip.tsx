@@ -11,7 +11,7 @@ import { FS, radii, spacing } from '../theme';
 import Icon from './Icon';
 
 /**
- * An honesty caveat as a chip ("Win % assumes 2 projected starters"). Amber, never red. With a `note` the chip is a button that opens
+ * An honesty caveat as a chip ("Win % assumes 2 projected starters"). Amber dot, readable secondary text, never red. With a `note` the chip is a button that opens
  * the server's plain-words explanation under it. Web twin: components/ui/CaveatChip.tsx.
  */
 export function CaveatChip({ label, note, testID = 'caveat-chip' }: { label: string; note?: string | null; testID?: string }) {
@@ -20,7 +20,9 @@ export function CaveatChip({ label, note, testID = 'caveat-chip' }: { label: str
   const color = colors.warning;
   const pill = (
     <View style={[styles.pill, { backgroundColor: `${color}1F` }]}>
-      <AppText style={[styles.text, { color }]}>{label}{note ? <>{' '}<Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={color} /></> : null}</AppText>
+      {/* Amber is the mark (a small dot), the words are the readable secondary text colour (amber text on a pale card was low contrast). */}
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <AppText style={[styles.text, { color: colors.textSecondary }]}>{label}{note ? <>{' '}<Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textSecondary} /></> : null}</AppText>
     </View>
   );
   if (!note) return <View testID={testID} style={styles.wrap}>{pill}</View>;
@@ -54,7 +56,8 @@ export function WeatherNoteLine({ note, testID = 'weather-note' }: { note: Weath
 const styles = StyleSheet.create({
   wrap: { alignItems: 'flex-start', gap: spacing.xs },
   press: { minHeight: 44, justifyContent: 'center' },
-  pill: { borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 1 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 1 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
   text: { fontSize: FS.caption, fontWeight: '700' },
   note: { fontSize: FS.label, lineHeight: 18 },
   weatherRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
