@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
@@ -134,13 +135,37 @@ def say(reason: str = "", **extra: Any) -> dict[str, Any]:
 # ------------------------------------------------------------------ availability
 
 
-def table_ready(leagues: LeagueStore) -> bool:
-    """True when the trades table exists. Without it every trade route answers ``not_available`` and nothing else changes."""
+_READY_AT: set[str] = set()  # databases (by address) where the table was seen to exist: a table that exists keeps existing
+_READY_HERE: "weakref.WeakSet[Any]" = weakref.WeakSet()  # the same for a backend with no address (a test one)
 
+
+def _known_ready(backend: Any) -> bool:
+    base = getattr(backend, "base", None)
+    return base in _READY_AT if isinstance(base, str) else backend in _READY_HERE
+
+
+def _remember_ready(backend: Any) -> None:
+    base = getattr(backend, "base", None)
+    if isinstance(base, str):
+        _READY_AT.add(base)
+        return
+    try:
+        _READY_HERE.add(backend)
+    except TypeError:  # a backend that cannot be weakly held is simply asked each time
+        pass
+
+
+def table_ready(leagues: LeagueStore) -> bool:
+    """True when the trades table exists. Without it every trade route answers ``not_available`` and nothing else changes. A table seen to exist
+    is remembered for the process; a missing one is asked again every time, so creating it needs no restart."""
+
+    if _known_ready(leagues.b):
+        return True
     try:
         leagues._rows(TRADES, limit=1)
     except SimStoreError:
         return False
+    _remember_ready(leagues.b)
     return True
 
 
@@ -623,17 +648,21 @@ def _lost_claim(ctx: Ctx, trade_id: str, command: str, how: str, now: datetime) 
 # ----------------------------------------------------------------------- settle
 
 
-def settle(ctx: Ctx, now: datetime, *, apply: bool) -> None:
+def settle(ctx: Ctx, now: datetime, *, apply: bool) -> list[dict[str, Any]] | None:
     """Close what stopped being true and finish what a crash left half done. With ``apply`` also release the trades that wait for review and are
-    due (24 hours, with the pause time added back), or whose party is the commissioner. Every route calls this first; the timer calls it too."""
+    due (24 hours, with the pause time added back), or whose party is the commissioner. Every route calls this first; the timer calls it too.
+
+    Answers the live rows it read when it looked at every one and changed nothing (so a caller may use them instead of reading again), else None."""
 
     live = rows_of(ctx.leagues, ctx.lid, statuses=LIVE)
     if not live:
-        return
+        return live
+    untouched = True  # turns False on every path that can write
     state = ctx.leagues.load_state(ctx.lid, ctx.snap)
     for row in live:
         status = row["status"]
         if status == APPLYING:
+            untouched = False
             row = _heal(ctx, row, state, now)
             if row is None:
                 continue
@@ -641,8 +670,10 @@ def settle(ctx: Ctx, now: datetime, *, apply: bool) -> None:
         if status == OPEN:
             bad = invalid_reason(ctx, row, state, expiry=True)
             if bad:
+                untouched = False
                 _close(ctx, row, OPEN, bad[0], bad[1], now)
-            elif ai_side(row) == "to":  # an offer to an AI team whose answer is due: the AI answers now (modules/sim/friend_ai_trades.py)
+            elif ai_side(row) == "to":
+                untouched = False  # an offer to an AI team whose answer is due: the AI answers now (modules/sim/friend_ai_trades.py)
                 try:
                     from modules.sim import friend_ai_trades as fai  # late: it reads this module
 
@@ -655,11 +686,14 @@ def settle(ctx: Ctx, now: datetime, *, apply: bool) -> None:
         elif status == REVIEW:
             bad = invalid_reason(ctx, row, state, expiry=False)
             if bad:
+                untouched = False
                 _close(ctx, row, REVIEW, bad[0], bad[1], now, line=True)
             elif apply:
                 how = review_release(ctx, row, now)
                 if how:
+                    untouched = False
                     apply_row(ctx, row, from_status=REVIEW, how=how, now=now, actor_tid=None, actor_user=None)
+    return live if untouched else None
 
 
 def _heal(ctx: Ctx, row: dict[str, Any], state: GameState, now: datetime) -> dict[str, Any] | None:

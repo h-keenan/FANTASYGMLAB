@@ -81,6 +81,70 @@ def parse_time(text: Any) -> datetime:
     return datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+_WIDTH = 16 # the most reads in flight for the whole process at once
+_POOL: Any = None
+_POOL_LOCK = threading.Lock()
+_INSIDE = threading.local()
+
+
+def _pool() -> Any:
+    global _POOL
+    if _POOL is None:
+        with _POOL_LOCK:
+            if _POOL is None:
+                from concurrent.futures import ThreadPoolExecutor
+
+                _POOL = ThreadPoolExecutor(max_workers=_WIDTH, thread_name_prefix="league-reads")
+    return _POOL
+
+
+def _attempt(read: Any) -> tuple[Any, BaseException | None]:
+    try:
+        return read(), None
+    except BaseException as exc:  # noqa: BLE001 - held until every read is done, then raised in order
+        return None, exc
+
+
+def together(*reads: Any) -> list[Any]:
+    """Run independent READS side by side and answer their results in the order given. Each read is a function with no arguments.
+
+    The first read runs on the calling thread and the rest on one shared, bounded pool, so a request never starts a pool of its own. When
+    one read fails, the others still finish and then the failure of the FIRST one in the given order is raised, as a plain run one after
+    another would have raised it. One read (or a call made from inside a read already running here) is just run, with no thread at all.
+    Only for reads: the others are not stopped when one fails."""
+
+    if len(reads) <= 1 or getattr(_INSIDE, "busy", False):
+        return [read() for read in reads]
+    import contextvars
+
+    def run(read: Any) -> tuple[Any, BaseException | None]:
+        _INSIDE.busy = True
+        try:
+            return _attempt(read)
+        finally:
+            _INSIDE.busy = False
+
+    pool = _pool()
+    started = [pool.submit(contextvars.copy_context().run, run, read) for read in reads[1:]]
+    _INSIDE.busy = True
+    try:
+        first = _attempt(reads[0])
+    finally:
+        _INSIDE.busy = False
+    done = [first, *(f.result() for f in started)]
+    for _, exc in done:
+        if exc is not None:
+            raise exc
+    return [value for value, _ in done]
+
+
+def seat_in(members: Sequence[Mapping[str, Any]], user_id: str) -> dict[str, Any] | None:
+    """What ``LeagueStore.member`` answers, read from a member list already loaded: the person's seat, or None when they left or were removed."""
+
+    row = next((m for m in members if str(m["user_id"]) == user_id), None)
+    return row if row is not None and row.get("status") not in GONE else None
+
+
 def _is_id(text: str) -> bool:
     """League ids arrive in the address and go into a storage filter: anything but a real id is simply not a league."""
 

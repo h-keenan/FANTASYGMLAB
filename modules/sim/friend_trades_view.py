@@ -19,7 +19,7 @@ from modules.sim.friend_ai_trades import ANSWER_TEXT, MAX_HOURS, MIN_HOURS
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import GameState
 from modules.sim.game_types import headshot_id
-from modules.sim.league_store import GONE, LeagueStore
+from modules.sim.league_store import GONE, LeagueStore, together
 from modules.sim.store import SimStoreError
 
 CLOSED_TEXT = {
@@ -159,15 +159,30 @@ def counters(rows: list[Mapping[str, Any]], league: Mapping[str, Any], viewer: s
     return {"incoming": incoming, "outgoing": outgoing, "waiting": waiting}
 
 
-def home_counters(leagues: LeagueStore, league: Mapping[str, Any], members: list[dict[str, Any]], viewer: str, snap: Any, state: GameState) -> dict[str, Any] | None:
-    """The league home's ``trades`` block, or None when trades are not on (table missing, not a friend league). Reads only: an offer that has
-    stopped being possible (it ran out, a seat changed) is not counted, and is closed by the next trade route or timer pass."""
+def home_rows(leagues: LeagueStore, league: Mapping[str, Any]) -> list[dict[str, Any]] | None:
+    """The live offers ``home_counters`` counts, or None when trades are not on (not a friend league, table missing). It needs no game state, so
+    a page can ask for it with its other reads."""
 
     if league.get("variant") != "private" or "host_rev" not in league:
         return None
     try:
-        rows = ft.rows_of(leagues, str(league["id"]), statuses=(ft.OPEN, ft.REVIEW, ft.APPLYING))
+        return ft.rows_of(leagues, str(league["id"]), statuses=(ft.OPEN, ft.REVIEW, ft.APPLYING))
     except SimStoreError:
+        return None
+
+
+_ASK = object()
+
+
+def home_counters(leagues: LeagueStore, league: Mapping[str, Any], members: list[dict[str, Any]], viewer: str, snap: Any, state: GameState,
+                  rows: Any = _ASK) -> dict[str, Any] | None:
+    """The league home's ``trades`` block, or None when trades are not on (table missing, not a friend league). Reads only: an offer that has
+    stopped being possible (it ran out, a seat changed) is not counted, and is closed by the next trade route or timer pass. ``rows`` is what
+    ``home_rows`` answered, when the page already asked."""
+
+    if rows is _ASK:
+        rows = home_rows(leagues, league)
+    if rows is None:
         return None
     active = [m for m in members if m.get("status", "active") not in GONE]
     ctx = ft.Ctx(leagues, league, list(members), snap, ft.rules_of(league), {str(m["user_id"]): m for m in active},
@@ -180,21 +195,51 @@ def friend_text(rules: Mapping[str, Any]) -> str:
     return friend_rules.say("trade_deadline", rules["trade_deadline"])
 
 
-def centre(leagues: LeagueStore, league_id: str, viewer: str, partner: str, now: datetime) -> dict[str, Any]:
+def _soft(read: Any) -> Any:
+    """A read that hands back its failure instead of raising it, so the page raises it only where it would have read it."""
+
+    def run() -> Any:
+        try:
+            return read()
+        except Exception as exc:  # noqa: BLE001
+            return exc
+
+    return run
+
+
+def _got(value: Any) -> Any:
+    if isinstance(value, Exception):
+        raise value
+    return value
+
+
+def centre(leagues: LeagueStore, league_id: str, viewer: str, partner: str, now: datetime, keep: dict[str, Any] | None = None) -> dict[str, Any]:
     """The whole trade centre for one manager: the rules, their roster, who they can trade with (and that team's roster when ``partner`` is
-    given), their incoming, outgoing and waiting trades, the recent ones, and every trade the league agreed."""
+    given), their incoming, outgoing and waiting trades, the recent ones, and every trade the league agreed. ``keep``, when given, is filled with
+    what the page loaded (``ctx``, ``me``, ``state``, ``reported``) so a caller that needs the same things does not read them again."""
 
     ctx, me, err = ft.gate(leagues, league_id, viewer, playing=False)
     if err:
         return err
-    ft.settle(ctx, now, apply=False)
+    fresh = ft.settle(ctx, now, apply=False)  # the live rows it read, when it changed nothing; else None and they are read again
     snap = ctx.snap
-    state = leagues.load_state(ctx.lid, snap)
+    lid = ctx.lid
+    reads = [lambda: leagues.load_state(lid, snap), lambda: leagues.reports(lid, reporter_id=viewer)]
+    reads += [] if fresh is not None else [lambda: ft.rows_of(leagues, lid, statuses=ft.LIVE)]
+    # the lists the page ends with do not depend on anything above: asked with the rest, and a failure is raised only where it was read before
+    reads += [_soft(lambda: ft.rows_of(leagues, lid, statuses=ft.DONE, user=viewer, newest=RECENT)),
+              _soft(lambda: ft.rows_of(leagues, lid, statuses=ft.DONE, to_user=viewer, newest=RECENT)),
+              _soft(lambda: ft.rows_of(leagues, lid, statuses=("accepted",), newest=LEAGUE_FEED))]
+    got = together(*reads)
+    state, reports = got[0], got[1]
+    live = fresh if fresh is not None else got[2]
+    done_out, done_in, accepted = got[-3:]
     ev = Evaluator(snap, state)
-    reported = {str(r["tid"]) for r in leagues.reports(ctx.lid, reporter_id=viewer)}
+    reported = {str(r["tid"]) for r in reports}
     names = league_views.team_names(snap, ctx.members, viewer, reported)
     mine = str(me["tid"]) if me.get("tid") else ""
-    live = ft.rows_of(leagues, ctx.lid, statuses=ft.LIVE)
+    if keep is not None:
+        keep.update(ctx=ctx, me=me, state=state, reported=reported)
     closed = ft.phase_closed(snap, state, ctx.rules) if ctx.league["status"] == "playing" else ("league_complete" if ctx.league["status"] == "complete" else "league_not_playing")
     out: dict[str, Any] = {
         "week": state.week, "open": closed is None, "closed": closed, "closed_text": ft.MESSAGES.get(closed or "", "") if closed else "",
@@ -235,12 +280,12 @@ def centre(leagues: LeagueStore, league_id: str, viewer: str, partner: str, now:
     def newest_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return sorted(rows, key=lambda r: (str(r["created_at"]), str(r["id"])), reverse=True)
 
-    done = [*ft.rows_of(leagues, ctx.lid, statuses=ft.DONE, user=viewer, newest=RECENT), *ft.rows_of(leagues, ctx.lid, statuses=ft.DONE, to_user=viewer, newest=RECENT)]
+    done = [*_got(done_out), *_got(done_in)]
     out["recent"] = [view(r) for r in newest_first(done)[:RECENT]]
-    agreed = [*(r for r in live if r["status"] in (ft.REVIEW, ft.APPLYING)), *ft.rows_of(leagues, ctx.lid, statuses=("accepted",), newest=LEAGUE_FEED)]
+    agreed = [*(r for r in live if r["status"] in (ft.REVIEW, ft.APPLYING)), *_got(accepted)]
     out["league"] = [view(r) for r in newest_first(agreed)[:LEAGUE_FEED]]
     out["counters"] = counters(live, ctx.league, viewer, ctx.host)
     return ft.say(**out)
 
 
-__all__ = ["centre", "home_counters", "counters", "offer_view", "roster_view", "player_row"]
+__all__ = ["centre", "home_counters", "home_rows", "counters", "offer_view", "roster_view", "player_row"]

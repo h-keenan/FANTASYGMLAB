@@ -10,7 +10,7 @@ from __future__ import annotations
 import functools
 import secrets
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -33,7 +33,7 @@ from modules.sim import real_locks, real_week
 from modules.sim import friend_invites, friends, friends_views, social_chats
 from modules.sim import usernames
 from modules.sim.lobby import LobbyStore
-from modules.sim.league_store import GONE, NOT_READY, LeagueStore
+from modules.sim.league_store import GONE, NOT_READY, LeagueStore, seat_in, together
 from modules.sim.daily_api import raise_if_busy
 from modules.sim.store import SimStoreError
 from modules.sim.types import FLEX_SLOTS, GAME_POSITIONS
@@ -291,15 +291,17 @@ def add_league_routes(
             usernames.attach_league(s, uid, members, lobby, teams=int(row["teams"]), friend=extras.get("friend"))  # only with USERNAMES_ENABLED
             return core.reply(league=views.summary(row, members, uid), lobby=lobby, **extras)
         snap = core.get_snapshot(s, league_id)
-        state = s.load_state(league_id, snap)
+        counting = private and friend_on()
+        state, reports, *counted = together(lambda: s.load_state(league_id, snap), lambda: s.reports(league_id, reporter_id=uid),
+                                            *([lambda: trades_view.home_rows(s, row)] if counting else []))
         if private and row["status"] == "complete" and "final" in row and not row["final"]:
             league_final.fill(s, row, snap, state)  # a league that finished before the column existed: written once, here
-        reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
+        reported = {str(r["tid"]) for r in reports}
         extras = ({"friend": friend_league.league_extras(row, members, uid, s, snap=snap, state=state, now=now(),
                                                          names=views.team_names(snap, members, uid, reported))} if private else {})
         out = views.home(row, members, uid, snap, state, reported)
-        if private and friend_on():  # additive, friend leagues only, and only once the trades table exists
-            counters = trades_view.home_counters(s, row, members, uid, snap, state)
+        if counting:  # additive, friend leagues only, and only once the trades table exists
+            counters = trades_view.home_counters(s, row, members, uid, snap, state, counted[0])
             if counters is not None:
                 out["trades"] = counters
         try:
@@ -398,12 +400,18 @@ def add_league_routes(
                                  "detail": f"{waiting} offer{'s' if waiting != 1 else ''} waiting for you." if waiting else "No offers waiting."})
         return shaped
 
-    def game_seen(league_id: str, user: dict[str, Any]):
-        """``(store, row, members, Seen)`` or the reply to send instead."""
+    def game_seen(league_id: str, user: dict[str, Any], have: Mapping[str, Any] | None = None, also: dict[str, Any] | None = None):
+        """``(store, row, members, Seen)`` or the reply to send instead. ``have`` is what a page that already read this league gives (``ctx``,
+        ``me``, ``state`` and ``reported``, as ``friend_trades_view.centre`` keeps them) so none of it is read twice. ``also`` is ``{"read": fn}``
+        for one more read of a friends league that the same round can carry; its answer is left in ``also["out"]``."""
 
         uid, s = uid_of(user), store()
-        row, members = loaded(s, league_id)
-        member = s.member(league_id, uid)
+        if have is not None:
+            ctx = have["ctx"]
+            row, members, member = ctx.league, ctx.members, have["me"]
+        else:
+            row, members = loaded(s, league_id)
+            member = seat_in(members, uid) if row is not None else None  # what ``s.member`` reads, from the list just loaded
         if row is None or member is None:
             return core.reply("not_member" if row is not None and row.get("variant") != "private" else "league_not_found")
         if not member.get("tid"):
@@ -413,22 +421,28 @@ def add_league_routes(
         if row["status"] not in ("playing", "complete"):
             return core.reply("league_not_playing")
         snap = core.get_snapshot(s, league_id)
-        state = s.load_state(league_id, snap)
-        reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
+        if have is not None:
+            state, reported = have["state"], have["reported"]
+        else:
+            extra = [also["read"]] if also is not None and row.get("variant") == "private" else []
+            state, reported, *rest = together(lambda: s.load_state(league_id, snap), lambda: {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}, *extra)
+            if rest:
+                also["out"] = rest[0]
         names = views.team_names(snap, members, uid, reported)
         return s, row, members, gview.open_view(league_id, row, snap, state, str(member["tid"]), names)
 
     @router.get("/leagues/{league_id}/game")
     @guarded
     def league_game(league_id: str, user: dict[str, Any] = Depends(require_user)):
-        got = game_seen(league_id, user)
+        also: dict[str, Any] = {"read": lambda: trades.waiting_players(store(), league_id)}
+        got = game_seen(league_id, user, also=also)
         if isinstance(got, dict):
             return got
-        store, row, _, seen = got
+        _, row, _, seen = got
         private = row.get("variant") == "private"
         caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and private,
                                   chat=league_chat.availability(row) if league_chat.enabled() else None,
-                                  in_trade=trades.waiting_players(store, league_id) if private else None)
+                                  in_trade=also["out"] if private else None)
         if real_locks.is_real(row):
             caps = real_week.real_capabilities(caps, seen.raw)
         return real_shape(got, "game", game_env(game=gview.game(seen), capabilities=caps))
@@ -989,10 +1003,11 @@ def add_league_routes(
     @router.get("/leagues/{league_id}/trades")
     @guarded
     def trade_centre(league_id: str, partner: str = "", user: dict[str, Any] = Depends(require_user)):
-        out = trade_call(lambda s: trades_view.centre(s, league_id, uid_of(user), partner, now()))
+        kept: dict[str, Any] = {}
+        out = trade_call(lambda s: trades_view.centre(s, league_id, uid_of(user), partner, now(), kept))
         if not out.get("ok"):
             return out
-        got = game_seen(league_id, user)  # a real NFL league's trade page reads the same real week as its other pages (no projection or grade of the model)
+        got = game_seen(league_id, user, kept or None)  # a real NFL league's trade page reads the same real week as its other pages (no projection or grade of the model)
         return out if isinstance(got, dict) else real_shape(got, "trades", out)
 
     @router.post("/leagues/{league_id}/trades/offer")
