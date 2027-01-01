@@ -137,6 +137,16 @@ describe("AppHeader signed-out landing Log in", () => {
     }
   });
 
+  it("names the page in the header on every public text page, not only some", () => {
+    const expected: Record<string, string> = { "/contact": "Contact", "/support": "Support", "/methodology": "Methodology", "/terms": "Terms", "/privacy": "Privacy", "/refund": "Refunds" };
+    for (const [path, name] of Object.entries(expected)) {
+      nav.pathname = path;
+      const { unmount } = render(<AppHeader />);
+      expect(screen.getByTestId("header-public-title")).toHaveTextContent(name);
+      unmount();
+    }
+  });
+
   it("the account menu opens with focus inside, moves with arrow keys, closes on Escape and gives focus back", () => {
     nav.pathname = "/methodology";
     render(<AppHeader />);

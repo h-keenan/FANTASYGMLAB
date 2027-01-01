@@ -93,6 +93,12 @@ function WidePlaceControl() {
 const PUBLIC_PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
   "sample-league": "Sample league",
   methodology: "Methodology",
+  contact: "Contact",
+  support: "Support",
+  terms: "Terms",
+  privacy: "Privacy",
+  refund: "Refunds",
+  "start-your-first-league": "First league",
   "dynasty-tools": "Dynasty tools",
   "dynasty-rankings": "Rankings",
   "dynasty-trade-value-chart": "Trade values",
