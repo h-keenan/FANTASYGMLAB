@@ -39,6 +39,7 @@ import {
   type LeagueFreeAgent,
   type LeagueFreeAgentsResponse,
 } from "@/lib/simLeagues";
+import { LargeTitle } from "@/components/ui/TitleKit";
 
 const CLOSED = "Moves are closed until game time passes.";
 
@@ -145,7 +146,7 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
 
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
-      <h1 className="text-xl font-extrabold">Players</h1>
+      <LargeTitle>Players</LargeTitle>
       {home.data?.ok ? <FriendPausedBanner league={home.data.league as { paused?: boolean }} friend={home.data.friend} /> : null}
       {standing ? <p className="text-sm font-semibold" data-testid="league-wire">{standing}</p> : null}
       <Input value={text} type="search" placeholder="Search by name or team" aria-label="Search free agents" autoComplete="off" onChange={(e) => setText(e.target.value)} />

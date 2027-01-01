@@ -43,10 +43,12 @@ export function SocialPage() {
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
       <PageTitle page={SOCIAL_TITLE} hideHeading />
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold">{SOCIAL_TITLE}</h1>
-        {canShare ? <Button variant="secondary" size="sm" onClick={() => setLinkOpen(true)} aria-label={FRIENDS_SHARE_LABEL} data-testid="friends-share">{SOCIAL_SHARE_LINK}</Button> : null}
-      </div>
+      {/* The header carries the page's one title (its h1); the body only keeps the share action. */}
+      {canShare ? (
+        <div className="flex items-center justify-end gap-3">
+          <Button variant="secondary" size="sm" onClick={() => setLinkOpen(true)} aria-label={FRIENDS_SHARE_LABEL} data-testid="friends-share">{SOCIAL_SHARE_LINK}</Button>
+        </div>
+      ) : null}
       {live && !pillOwnsTabs ? (
         <PillRow glass variant="scroll" ariaLabel="Social sections" active={tab} onSelect={go} options={models.map((m) => ({ label: socialTabText(m), value: m.key }))} />
       ) : null}

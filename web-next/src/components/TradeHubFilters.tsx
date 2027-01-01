@@ -6,9 +6,9 @@ import { DeskColumns } from "@/components/ui/DeskColumns";
 
 function chipStyle(active: boolean) {
   return {
-    color: active ? "var(--pill-active-fg, var(--color-accent))" : "var(--color-text-secondary)",
-    border: `1px solid ${active ? "var(--color-accent)" : "var(--color-border)"}`,
-    background: active ? "var(--pill-active-bg, color-mix(in srgb, var(--color-accent) 12%, transparent))" : "var(--color-surface-muted)",
+    color: active ? "var(--color-accent)" : "var(--color-text-secondary)",
+    border: 0,
+    background: active ? "color-mix(in srgb, var(--color-accent) 16%, transparent)" : "var(--glass-input-bg, var(--color-surface-muted))",
     borderRadius: "var(--radius-pill)",
     minHeight: "var(--touch-target-min)",
   } as const;

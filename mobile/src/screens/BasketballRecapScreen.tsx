@@ -23,6 +23,7 @@ import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
+import { LargeTitle } from '../components/TitleKit';
 
 /** `null` data is the "not available" answer; a failed refresh keeps the recap on screen (lib/loadState.ts). */
 type Load = LoadState<BasketballWeek | null>;
@@ -91,7 +92,7 @@ export default function BasketballRecapScreen() {
       {shell(
         <>
           {/* The page name once (the header carries no title) and no Back button: the header's back already goes there. */}
-          <AppText style={styles.title} accessibilityRole="header">{BB_RECAP_COPY.title}</AppText>
+          <LargeTitle>{BB_RECAP_COPY.title}</LargeTitle>
           {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
           {!recap ? (
             <EmptyState icon="basketball-outline" title={BB_RECAP_COPY.emptyTitle} subtitle={BB_RECAP_COPY.emptyBody} />

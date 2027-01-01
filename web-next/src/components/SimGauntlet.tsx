@@ -83,6 +83,7 @@ import {
 } from "@/lib/simGauntlet";
 import { asDay, leagueReasonMessage, type LeagueHomeResponse } from "@/lib/simLeagues";
 import { useRouter } from "@/lib/useAppRouter";
+import { LargeTitle } from "@/components/ui/TitleKit";
 
 /**
  * The Gauntlet on the web: the entry card (Sim home and ranked leagues), and the page for every stage. Mobile twin:
@@ -490,7 +491,7 @@ export function SimGauntletPage() {
   if (!g) return <Shell><ErrorState compact message={gauntletReasonMessage(res.data.reason, res.data.message)} onRetry={res.reload} /></Shell>;
   return (
     <Shell>
-      <h1 className="text-xl font-extrabold">{GAUNTLET_TITLE}</h1>
+      <LargeTitle>{GAUNTLET_TITLE}</LargeTitle>
       {res.data.prize ? <p className="text-sm" style={muted} data-testid="gauntlet-prize">{res.data.prize}</p> : null}
       {res.refreshFailed ? <RefreshFailedStrip text={GAUNTLET_LOAD_ERROR} onRetry={res.reload} /> : null}
       {g.stage === "none" ? (

@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 
+import { RoundLink } from "@/components/ui/RoundButton";
 import { headerTemplateFor } from "@/lib/appHeader";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { SIM_TITLE } from "@/lib/headerPlace";
@@ -23,20 +23,12 @@ export function headerParentFor(pathname: string | null, place: Place, ctx: Shel
 }
 
 /**
- * THE Back control (phone header and wide header): a real link to the parent that steps back to the page the person came from when there
- * is one. `pageTitle` is the title shown right beside it: the same word twice ("Players Players") shows the arrow alone.
+ * THE Back control (phone header and wide header): the round Back button (the shared RoundLink, 44px), arrow only. It is a real link to the
+ * parent that steps back to the page the person came from when there is one; its accessible name still says where it goes ("Back to Leagues").
  */
-export function HeaderBack({ parent, className = "", pageTitle }: { parent: Parent; className?: string; pageTitle?: string }) {
+export function HeaderBack({ parent, className = "" }: { parent: Parent; className?: string }) {
   const back = useBackLink(parent);
-  const sameWord = back.label === pageTitle;
-  return (
-    <Link href={back.href} onClick={back.onClick} className={`shell-header-back${sameWord ? " shell-header-back--arrow" : ""}${className ? ` ${className}` : ""}`} aria-label={back.label === "Back" ? "Back" : `Back to ${back.label}`} data-testid="header-back">
-      <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="m15 18-6-6 6-6" />
-      </svg>
-      {sameWord ? null : <span className="shell-header-back-label truncate text-xs font-bold">{back.label}</span>}
-    </Link>
-  );
+  return <RoundLink href={back.href} onClick={back.onClick} icon="chevron-left" label={back.label === "Back" ? "Back" : `Back to ${back.label}`} className={`shell-header-back${className ? ` ${className}` : ""}`} testId="header-back" />;
 }
 
 /** Wide screens (768px and up): the same Back control at the far left of the header, on every page where the phone header shows one. */

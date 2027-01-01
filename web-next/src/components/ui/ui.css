@@ -609,6 +609,10 @@
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
+/* The narrowest phones: the button keeps its icon and count (its spoken name says "Filters"), so the page's one control row fits at 320. */
+@media (max-width: 359.98px) {
+  .ui-fs-trigger-label { display: none; }
+}
 .ui-fs-badge {
   display: inline-grid;
   place-items: center;
@@ -680,15 +684,14 @@
   min-height: var(--touch-target-min);
   padding: 0 var(--space-lg);
   border-radius: var(--radius-pill);
-  border: var(--border-width-default) solid var(--color-border-strong);
-  background: transparent;
+  border: 0; /* Module 2: soft pills, no hard border */
+  background: var(--glass-input-bg);
   color: var(--color-text-primary);
   font-size: var(--text-body-sm);
   font-weight: 700;
   cursor: pointer;
 }
 .ui-fs-option-on {
-  border-color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   color: var(--color-accent);
 }
@@ -1598,7 +1601,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   min-height: var(--touch-target-min);
   padding: 0 var(--space-lg);
   border-radius: var(--radius-pill);
-  border: var(--border-width-default) solid var(--color-border-strong);
+  border: 0; /* Module 2: filters are soft pills, no hard border */
   background: var(--glass-input-bg);
   color: var(--color-text-primary);
   font-size: var(--text-body-sm);
@@ -1606,7 +1609,6 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   white-space: nowrap;
 }
 .kit-chip[aria-pressed="true"] {
-  border-color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   color: var(--color-accent);
   font-weight: var(--font-weight-bold);
@@ -1641,9 +1643,17 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 }
 .kit-row-title {
   display: block;
+  overflow-wrap: anywhere; /* one long name wraps instead of running under the buttons */
   font-size: var(--text-body-lg);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
+}
+/* Narrow phones: a tighter row; two buttons go on their own line under the name, so they never cover it. */
+@media (max-width: 359.98px) {
+  .kit-row { gap: var(--space-sm); padding-inline: var(--space-md); }
+  .kit-row:has(.kit-row-trailing :is(a, button) + button) { flex-wrap: wrap; }
+  .kit-row:has(.kit-row-trailing :is(a, button) + button) .kit-row-main { flex-basis: 60%; }
+  .kit-row:has(.kit-row-trailing :is(a, button) + button) .kit-row-trailing { margin-left: auto; }
 }
 .kit-row-subtitle {
   display: block;

@@ -63,7 +63,7 @@ function createStyles(colors: ThemeColors) {
     crest: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, maxWidth: '100%' },
     text: { flexShrink: 1, minWidth: 0 },
-    name: { fontSize: FS.body, lineHeight: 19, fontWeight: '700', color: colors.textPrimary },
+    name: { fontSize: FS.titleSm, lineHeight: 22, fontWeight: '700', color: colors.textPrimary },
     lineRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     line: { fontSize: FS.caption, lineHeight: 15, fontWeight: '600', color: colors.textSecondary },
   });

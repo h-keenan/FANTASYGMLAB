@@ -94,6 +94,7 @@ import { SimChatEntry } from "@/components/SimChat";
 import { SimLeagueScreens } from "@/components/SimLeagueGame";
 import { subtitleWith } from "@/lib/simUsername";
 import { useRouter } from "@/lib/useAppRouter";
+import { LargeTitle } from "@/components/ui/TitleKit";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
@@ -159,7 +160,7 @@ export function SimLeaguesHome() {
 
   return (
     <Shell>
-      <h1 className="text-xl font-extrabold">{res.data.ranked ? LEAGUES_TITLE : MY_LEAGUES_TITLE}</h1>
+      <LargeTitle>{res.data.ranked ? LEAGUES_TITLE : MY_LEAGUES_TITLE}</LargeTitle>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
       <DeskColumns
         main={

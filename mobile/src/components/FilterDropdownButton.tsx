@@ -73,14 +73,12 @@ function createStyles(colors: ThemeColors) {
       gap: 4,
       // The shared control surface (same as a stat tile and a segmented track): never solid black.
       backgroundColor: colors.glassInset,
-      borderRadius: radii.md,
-      borderWidth: StyleSheet.hairlineWidth * 1.5,
-      borderColor: colors.glassBorder,
-      paddingHorizontal: spacing.sm,
+      borderRadius: radii.pill,
+      paddingHorizontal: spacing.md,
       minHeight: 44,
       flexShrink: 1,
     },
-    buttonActive: { backgroundColor: colors.accentMuted, borderColor: colors.accent, borderWidth: 1.5 },
+    buttonActive: { backgroundColor: colors.accentMuted },
     buttonText: { fontSize: FS.label, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary, flexShrink: 1 },
     buttonTextActive: { color: colors.accentOnTint, fontWeight: '700' },
   });

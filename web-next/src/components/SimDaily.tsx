@@ -86,6 +86,7 @@ import { REPORT_DONE, isLeaguesOff } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
 import { useLatestGate } from "@/lib/useLatestGate";
 import { useRouter } from "@/lib/useAppRouter";
+import { LargeTitle } from "@/components/ui/TitleKit";
 
 /**
  * The Daily Season on the web: the card on the Fantasy Sim start page, the finished result (also shown on the finished daily game) and the
@@ -437,7 +438,7 @@ export function SimDailyLeaderboard() {
 
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
-      <h1 className="text-xl font-extrabold">{DAILY_BOARD_TITLE}</h1>
+      <LargeTitle>{DAILY_BOARD_TITLE}</LargeTitle>
       <SegmentedControl options={DAILY_BOARDS} active={which} onChange={setWhich} ariaLabel="Which day" />
       {phase === "loading" ? (
         <SkeletonCard lines={6} />

@@ -10,6 +10,8 @@ import TabIcon from './TabIcon';
 import ToneBadge from './ToneBadge';
 import { SkeletonTabs } from './Skeleton';
 import { slimTabInset } from '../lib/sheetTabs';
+import { KIT_MIN_TARGET } from '../lib/uiPrimitives';
+import { tabFontSize, tabsOverflow } from '../lib/tabFit';
 import { pageTabFamily, type PageTabFamilyKey } from '../lib/pageFamilies';
 import type { TabIconName } from '../lib/tabIcons';
 import { topicColor } from '../lib/destinationAccent';
@@ -115,9 +117,15 @@ export default function SegmentedTabBar<T extends string>({
   const sliderStyle = useAnimatedStyle(() => ({ left: 0, width: slideW.value, transform: [{ translateX: slideX.value }] }));
   const scrollRef = useRef<ScrollView>(null);
   const [viewport, setViewport] = useState(0);
+  // A row that is not told to scroll still measures itself: the labels shrink (15 down to 13) to fit, and past that the row scrolls.
+  const [flatWidth, setFlatWidth] = useState(0);
+  const labels = Array.from(options, (o) => o.label);
+  const rowWidth = scrollable ? viewport : flatWidth;
+  const labelSize = tabFontSize(rowWidth, labels);
+  const scrolls = scrollable || tabsOverflow(flatWidth, labels);
   const scrollX = useRef(0);
   useEffect(() => {
-    if (!scrollable || !target || !viewport) return;
+    if (!scrolls || !target || !viewport) return;
     if (snap) {
       scrollRef.current?.scrollTo({ x: Math.max(0, target.x - (viewport - target.width) / 2), animated: !reduceMotion });
       return;
@@ -127,15 +135,15 @@ export default function SegmentedTabBar<T extends string>({
     const right = target.x + target.width;
     if (left < scrollX.current) scrollRef.current?.scrollTo({ x: left, animated: !reduceMotion });
     else if (right > scrollX.current + viewport) scrollRef.current?.scrollTo({ x: right - viewport, animated: !reduceMotion });
-  }, [snap, scrollable, target, viewport, reduceMotion]);
+  }, [snap, scrolls, target, viewport, reduceMotion]);
   const onSegmentLayout = (key: string) => (event: LayoutChangeEvent) => {
     const { x, width } = event.nativeEvent.layout;
     setLayouts((prev) => (prev[key] && prev[key].x === x && prev[key].width === width ? prev : { ...prev, [key]: { x, width } }));
   };
-  // Five or more tabs: tighter label + padding so the last one is never clipped at 390px.
-  const dense = !scrollable && options.length >= 5;
+  // Five or more tabs that fit: no side padding, the label size alone makes the room.
+  const dense = !scrolls && options.length >= 5;
   const body = (
-    <View style={[styles.track, scrollable && styles.trackScroll, slim && styles.trackSlim]} accessibilityRole="tablist">
+    <View style={[styles.track, scrolls && styles.trackScroll, slim && styles.trackSlim]} accessibilityRole="tablist">
       {target ? (
         <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, dragStyle]}>
           <Reanimated.View pointerEvents="none" style={[styles.slider, slim && styles.sliderSlim, sliderStyle]} />
@@ -149,7 +157,7 @@ export default function SegmentedTabBar<T extends string>({
         return (
           <PressableScale
             key={option.key}
-            style={[styles.segment, scrollable && styles.segmentScroll, dense && styles.segmentDense, slim && scrollable && options.length >= 5 && { paddingHorizontal: slimTabInset(options.length) }, isActive && !target && (slim ? styles.segmentActiveSlim : styles.segmentActive)]}
+            style={[styles.segment, Boolean(option.glyph || option.icon) && styles.segmentIcon, scrolls && styles.segmentScroll, dense && styles.segmentDense, slim && scrollable && options.length >= 5 && { paddingHorizontal: slimTabInset(options.length) }, isActive && !target && (slim ? styles.segmentActiveSlim : styles.segmentActive)]}
             onPress={() => onChange(option.key)}
             onLayout={onSegmentLayout(option.key)}
             accessibilityRole="tab"
@@ -164,7 +172,7 @@ export default function SegmentedTabBar<T extends string>({
               <View style={styles.icon}>{option.icon}</View>
             ) : null}
             <View style={styles.labelRow}>
-              <AppText style={[styles.label, dense && styles.labelDense, isActive && styles.labelActive]} numberOfLines={1}>
+              <AppText style={[styles.label, { fontSize: labelSize }, isActive && styles.labelActive]} numberOfLines={1}>
                 {option.label}
               </AppText>
               {showPro && option.pro ? <ToneBadge label="Pro" color={colors.premium} size="xs" /> : null}
@@ -179,21 +187,24 @@ export default function SegmentedTabBar<T extends string>({
       })}
     </View>
   );
-  return scrollable ? (
+  return scrolls ? (
     <ScrollView
       ref={scrollRef}
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ flexGrow: 1 }}
       decelerationRate={snap ? 'fast' : undefined}
-      onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
+      onLayout={(event) => {
+        setViewport(event.nativeEvent.layout.width);
+        setFlatWidth(event.nativeEvent.layout.width);
+      }}
       onScroll={(event) => { scrollX.current = event.nativeEvent.contentOffset.x; }}
       scrollEventThrottle={32}
     >
       {body}
     </ScrollView>
   ) : (
-    body
+    <View onLayout={(event) => setFlatWidth(event.nativeEvent.layout.width)}>{body}</View>
   );
 }
 
@@ -214,6 +225,8 @@ function createStyles(colors: ThemeColors) {
       minHeight: 44,
       borderRadius: radii.segmentInner,
     },
+    // A stacked icon and label need a little more height, so neither touches the pill's edge (web: --segmented-height-icon).
+    segmentIcon: { minHeight: KIT_MIN_TARGET + spacing.sm },
     trackScroll: { alignSelf: 'stretch', flexGrow: 1 },
     trackSlim: { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 0, padding: 0, gap: 0 },
     sliderSlim: { top: undefined, bottom: 0, height: 2, borderRadius: 0, borderWidth: 0, backgroundColor: colors.accent },
@@ -240,8 +253,7 @@ function createStyles(colors: ThemeColors) {
     countPill: { minWidth: 16, height: 16, paddingHorizontal: spacing.xs, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     countPillOverlay: { position: 'absolute', top: -4, right: -12 },
     countText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
-    labelDense: { fontSize: FS.caption, letterSpacing: -0.2 },
-    label: { fontSize: FS.label, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary },
+    label: { fontSize: FS.body, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary },
     // The website's selected tab: accent outline, accent text.
     labelActive: { color: colors.accent, fontWeight: '700' },
   });

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { forwardRef, type ButtonHTMLAttributes } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type MouseEventHandler } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 import type { IconName } from "@/lib/iconNames";
@@ -22,9 +22,9 @@ export const RoundButton = forwardRef<HTMLButtonElement, Base & Omit<ButtonHTMLA
 );
 
 /** The round icon button as a navigation link. */
-export function RoundLink({ icon, label, href, className = "", testId }: Base & { href: string; className?: string; testId?: string }) {
+export function RoundLink({ icon, label, href, className = "", testId, onClick }: Base & { href: string; className?: string; testId?: string; onClick?: MouseEventHandler<HTMLAnchorElement> }) {
   return (
-    <Link href={href} aria-label={label} className={`round-btn ${className}`.trim()} data-testid={testId}>
+    <Link href={href} aria-label={label} className={`round-btn ${className}`.trim()} data-testid={testId} onClick={onClick}>
       <Icon name={icon} size="md" />
     </Link>
   );
