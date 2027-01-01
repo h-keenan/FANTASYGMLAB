@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
@@ -81,30 +81,62 @@ export default function InsightRow({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const Wrapper = onPress ? PressableScale : View;
+  const [leadWidth, setLeadWidth] = useState(16);
+
+  const lead = leading ?? <Ionicons name={icon} size={16} color={color} style={styles.icon} />;
+  const texts = (
+    <>
+      {label ? (
+        <View style={styles.labelRow}>
+          <AppText style={[styles.label, { color }]}>
+            {sentenceCase(label)}
+          </AppText>
+          {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: spacing.xs }} /> : null}
+        </View>
+      ) : null}
+      {/* Shown in full: it wraps, it is never clamped (a clamp cut "only #99 WR on the wire, ..." mid-sentence). */}
+      <AppText style={styles.headline}>{headline}</AppText>
+      {detail ? (
+        <AppText style={styles.detail}>{detail}</AppText>
+      ) : null}
+    </>
+  );
+  const action = actionLabel && onActionPress;
+
+  // A row with a second control in it (the action chip, or player links under the text) must not be ONE button around that control:
+  // on iOS an accessible parent hides what is inside it, so the chip and the links could not be focused. The main area (icon and
+  // text) is the button and opens the row with one tap and reads as one sentence; the chip sits beside it and the links below it.
+  if (onPress && (action || children)) {
+    return (
+      <View style={!last && styles.rowDivider}>
+        <View style={styles.splitTop}>
+          <PressableScale style={[styles.splitMain, !children && styles.splitMainPad]} onPress={onPress}>
+            <View onLayout={(e) => setLeadWidth(e.nativeEvent.layout.width)}>{lead}</View>
+            <View style={styles.textGroup}>{texts}</View>
+            {action ? null : <Icon name="chevron-right" size="sm" color={colors.textTertiary} />}
+          </PressableScale>
+          {action ? (
+            <PressableScale style={styles.actionChip} onPress={onActionPress} hitSlop={6}>
+              <AppText style={styles.actionChipText}>{sentenceCase(actionLabel)}</AppText>
+            </PressableScale>
+          ) : null}
+        </View>
+        {children ? <View style={[styles.splitBelow, { paddingLeft: leadWidth + spacing.sm }]}>{children}</View> : null}
+      </View>
+    );
+  }
 
   return (
     <Wrapper
       style={[styles.row, !last && styles.rowDivider]}
       {...(onPress ? { onPress, activeOpacity: 0.7 } : null)}
     >
-      {leading ?? <Ionicons name={icon} size={16} color={color} style={styles.icon} />}
+      {lead}
       <View style={styles.textGroup}>
-        {label ? (
-          <View style={styles.labelRow}>
-            <AppText style={[styles.label, { color }]}>
-              {sentenceCase(label)}
-            </AppText>
-            {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: spacing.xs }} /> : null}
-          </View>
-        ) : null}
-        {/* Shown in full: it wraps, it is never clamped (a clamp cut "only #99 WR on the wire, ..." mid-sentence). */}
-        <AppText style={styles.headline}>{headline}</AppText>
-        {detail ? (
-          <AppText style={styles.detail}>{detail}</AppText>
-        ) : null}
+        {texts}
         {children}
       </View>
-      {actionLabel && onActionPress ? (
+      {action ? (
         <PressableScale style={styles.actionChip} onPress={onActionPress} hitSlop={6}>
           <AppText style={styles.actionChipText}>{sentenceCase(actionLabel)}</AppText>
         </PressableScale>
@@ -127,6 +159,10 @@ function createStyles(colors: ThemeColors) {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.hairline,
     },
+    splitTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+    splitMain: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', paddingTop: spacing.md, gap: spacing.sm },
+    splitMainPad: { paddingBottom: spacing.md },
+    splitBelow: { paddingTop: 2, paddingBottom: spacing.md },
     icon: { marginTop: 2 },
     textGroup: { flex: 1, gap: 2 },
     labelRow: { flexDirection: 'row', alignItems: 'center' },

@@ -392,8 +392,8 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
             <CardBody card={card} colors={colors} styles={styles} onUnlock={onUnlock} />
           </View>
         </ScrollView>
-        <Pressable style={[styles.tap, { left: 0, top: insets.top + 56, bottom: footerH }]} onPress={() => go(-1)} accessibilityLabel="Previous card" />
-        <Pressable style={[styles.tap, { right: 0, top: insets.top + 56, bottom: footerH }]} onPress={() => go(1)} accessibilityLabel="Next card" />
+        <Pressable style={[styles.tap, { left: 0, top: insets.top + 56, bottom: footerH }]} onPress={() => go(-1)} accessibilityRole="button" accessibilityLabel="Previous card" />
+        <Pressable style={[styles.tap, { right: 0, top: insets.top + 56, bottom: footerH }]} onPress={() => go(1)} accessibilityRole="button" accessibilityLabel="Next card" />
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]} onLayout={(e) => setFooterH(e.nativeEvent.layout.height)}>
           {index === last && lastFooter ? <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>{lastFooter}</View> : null}
           {locked ? null : <Button label="Share this card" variant="secondary" onPress={onShare} loading={sharing} />}

@@ -995,28 +995,35 @@ export default function HomeScreen({ navigation, route }: Props) {
           const isLast = index === (leagues?.length ?? 0) - 1;
           return (
             <RowEnter index={index} scope="leagues">
-            <PressableScale accessibilityRole="button"
+            {/* The row is a View, and the league's main area is the button with Rename and the archive menu beside it: an accessible
+                parent would hide both from VoiceOver on iOS. The chevron keeps its tap through an element screen readers skip. */}
+            <View
               style={[
                 styles.leagueRow,
                 isFirst && styles.leagueRowFirst,
                 isLast && styles.leagueRowLast,
                 !isLast && styles.leagueRowDivider,
               ]}
-              onPress={() => openLeague(item.league_id, item.league_name || 'League')}
             >
-              <LeagueCrest leagueId={item.league_id} name={item.league_name} size={36} />
-              <View style={styles.leagueTextGroup}>
-                <View style={styles.leagueNameRow}>
-                  <AppText style={styles.leagueName}>
-                    {item.league_name || item.league_id}
-                  </AppText>
-                  {item.is_default ? (
-                    <ToneBadge label="Default" color={colors.accent} textColor={colors.onAccent} solid />
-                  ) : null}
+              <PressableScale
+                accessibilityRole="button"
+                style={styles.leagueMain}
+                onPress={() => openLeague(item.league_id, item.league_name || 'League')}
+              >
+                <LeagueCrest leagueId={item.league_id} name={item.league_name} size={36} />
+                <View style={styles.leagueTextGroup}>
+                  <View style={styles.leagueNameRow}>
+                    <AppText style={styles.leagueName}>
+                      {item.league_name || item.league_id}
+                    </AppText>
+                    {item.is_default ? (
+                      <ToneBadge label="Default" color={colors.accent} textColor={colors.onAccent} solid />
+                    ) : null}
+                  </View>
+                  {/* Record and standing from the leagues glance (the same read the hero uses); left out until it has loaded. */}
+                  {rowLine(item.league_id) ? <AppText style={styles.leagueLine}>{rowLine(item.league_id)}</AppText> : null}
                 </View>
-                {/* Record and standing from the leagues glance (the same read the hero uses); left out until it has loaded. */}
-                {rowLine(item.league_id) ? <AppText style={styles.leagueLine}>{rowLine(item.league_id)}</AppText> : null}
-              </View>
+              </PressableScale>
               {/* Hidden while showcase mode is on: the name shown here is a
                   stand-in, and rename prefills from it — saving would write
                   the fake name back into saved_leagues for real. */}
@@ -1034,8 +1041,10 @@ export default function HomeScreen({ navigation, route }: Props) {
                 </PressableScale>
               )}
               <LeagueArchiveMenu leagueId={item.league_id} leagueName={item.league_name || 'League'} onArchive={archiveLeague} />
-              <Icon name="chevron-right" size="md" color={colors.textTertiary} />
-            </PressableScale>
+              <PressableScale accessible={false} onPress={() => openLeague(item.league_id, item.league_name || 'League')} style={styles.leagueChevron}>
+                <Icon name="chevron-right" size="md" color={colors.textTertiary} />
+              </PressableScale>
+            </View>
             </RowEnter>
           );
         }}
@@ -1422,8 +1431,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.glass,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
+    paddingRight: spacing.md,
     borderLeftWidth: StyleSheet.hairlineWidth * 1.5,
     borderRightWidth: StyleSheet.hairlineWidth * 1.5,
     borderColor: colors.glassBorder,
@@ -1439,6 +1447,9 @@ function createStyles(colors: ThemeColors) {
     borderBottomRightRadius: radii.md,
   },
   leagueRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  // The tap area of the row's main part keeps the row's old padding (the padding moved in from the row).
+  leagueMain: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.md, paddingVertical: spacing.md },
+  leagueChevron: { alignSelf: 'stretch', justifyContent: 'center' },
   leagueTextGroup: { flex: 1, marginRight: spacing.sm },
   leagueNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   leagueName: { flexShrink: 1, fontSize: FS.titleSm, fontWeight: '500', color: colors.textPrimary },

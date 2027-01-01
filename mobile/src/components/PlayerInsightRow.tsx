@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
@@ -83,43 +83,75 @@ export default function PlayerInsightRow({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const Wrapper = onPress ? PressableScale : View;
+  const [leadWidth, setLeadWidth] = useState(16);
+
+  const lead = <Ionicons name={icon} size={16} color={color} style={styles.icon} />;
+  const texts = (
+    <>
+      {label ? (
+        <View style={styles.labelRow}>
+          <AppText style={[styles.label, { color }]} numberOfLines={1}>
+            {label.toUpperCase()}
+          </AppText>
+          {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: spacing.xs }} /> : null}
+        </View>
+      ) : null}
+      {headline ? (
+        <AppText style={styles.headline}>
+          {headline}
+        </AppText>
+      ) : null}
+      <CompactPlayerModule
+        playerId={playerId}
+        name={playerName}
+        position={position}
+        team={team}
+        tier={tier}
+        value={value}
+        valueLabel={valueLabel}
+        contextLine={detail}
+        contextLines={detailLines}
+        nonInteractive={onPress ? 'The whole insight row is a button that already opens its detail' : undefined}
+      />
+    </>
+  );
+  const action = actionLabel && onActionPress;
+
+  // Same split as InsightRow: the main area (icon, text, player) is the button, the action chip sits beside it and the other
+  // players' links below it, so none of them is hidden inside an accessible parent on iOS.
+  if (onPress && (action || children)) {
+    return (
+      <View style={!last && styles.rowDivider}>
+        <View style={styles.splitTop}>
+          <PressableScale style={[styles.splitMain, !children && styles.splitMainPad]} onPress={onPress}>
+            <View onLayout={(e) => setLeadWidth(e.nativeEvent.layout.width)} style={styles.leadSlot}>{lead}</View>
+            <View style={styles.contentGroup}>{texts}</View>
+            {trailing}
+            {action ? null : <Icon name="chevron-right" size="sm" color={colors.textTertiary} />}
+          </PressableScale>
+          {action ? (
+            <PressableScale style={styles.actionChip} onPress={onActionPress} hitSlop={6}>
+              <AppText style={styles.actionChipText}>{actionLabel.toUpperCase()}</AppText>
+            </PressableScale>
+          ) : null}
+        </View>
+        {children ? <View style={[styles.splitBelow, { paddingLeft: leadWidth + spacing.sm }]}>{children}</View> : null}
+      </View>
+    );
+  }
 
   return (
     <Wrapper
       style={[styles.row, !last && styles.rowDivider]}
       {...(onPress ? { onPress, activeOpacity: 0.7 } : null)}
     >
-      <Ionicons name={icon} size={16} color={color} style={styles.icon} />
+      {lead}
       <View style={styles.contentGroup}>
-        {label ? (
-          <View style={styles.labelRow}>
-            <AppText style={[styles.label, { color }]} numberOfLines={1}>
-              {label.toUpperCase()}
-            </AppText>
-            {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: spacing.xs }} /> : null}
-          </View>
-        ) : null}
-        {headline ? (
-          <AppText style={styles.headline}>
-            {headline}
-          </AppText>
-        ) : null}
-        <CompactPlayerModule
-          playerId={playerId}
-          name={playerName}
-          position={position}
-          team={team}
-          tier={tier}
-          value={value}
-          valueLabel={valueLabel}
-          contextLine={detail}
-          contextLines={detailLines}
-          nonInteractive={onPress ? 'The whole insight row is a button that already opens its detail' : undefined}
-        />
+        {texts}
         {children}
       </View>
       {trailing}
-      {actionLabel && onActionPress ? (
+      {action ? (
         <PressableScale style={styles.actionChip} onPress={onActionPress} hitSlop={6}>
           <AppText style={styles.actionChipText}>{actionLabel.toUpperCase()}</AppText>
         </PressableScale>
@@ -142,6 +174,11 @@ function createStyles(colors: ThemeColors) {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.hairline,
     },
+    splitTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    splitMain: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingTop: spacing.md, gap: spacing.sm },
+    splitMainPad: { paddingBottom: spacing.md },
+    splitBelow: { paddingTop: 3, paddingBottom: spacing.md },
+    leadSlot: { alignSelf: 'flex-start' },
     icon: { alignSelf: 'flex-start', marginTop: 2 },
     contentGroup: { flex: 1, gap: 3 },
     labelRow: { flexDirection: 'row', alignItems: 'center' },
