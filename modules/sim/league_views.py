@@ -12,7 +12,7 @@ from datetime import timedelta
 from typing import Any, Mapping
 
 from modules.sim import game_grades, game_wire
-from modules.sim import league_final, league_twists
+from modules.sim import friend_clock, league_final, league_twists
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import AUTOPILOT_AFTER, GameState, ai_runs, best_lineup_for, seat_pref, switch_on
 from modules.sim.game_types import GameSnapshot, headshot_id
@@ -79,7 +79,7 @@ def _twist_part(row: Mapping[str, Any]) -> dict[str, Any]:
 def _game_time(row: Mapping[str, Any]) -> str:
     """The time of day games run: the hour the league started, unless its commissioner moved it (``game_time`` is only ever set on a friend league)."""
 
-    return str(row.get("game_time") or parse_time(row["starts_at"]).strftime("%H:%M"))
+    return friend_clock.game_time(row)
 
 
 def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
