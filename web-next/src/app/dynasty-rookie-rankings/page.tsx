@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
+import { AppCta, NothingToRank, SeoPageShell } from "@/components/seo/SeoChrome";
 import { ValueTable, type ValueRow } from "@/components/seo/ValueTable";
 import { indexablePlayerSlugs } from "@/lib/seo/content";
 import { itemListLd, webPageLd } from "@/lib/seo/jsonld";
 import { fetchBoard, formatUpdated } from "@/lib/seo/publicValues";
-import { absoluteUrl, OG_IMAGE, PLAYER_PATH } from "@/lib/seo/site";
+import { absoluteUrl, CHART_PATH, OG_IMAGE, PLAYER_PATH, RANKINGS_PATH } from "@/lib/seo/site";
 import { MIN_ROOKIES, rookieRows } from "@/lib/seo/rookies";
 import { ROOKIE_RANKINGS_PATH, rookieContentInSeason, seasonMoment } from "@/lib/seasonalLanding";
 
@@ -61,14 +61,14 @@ export default async function DynastyRookieRankingsPage() {
         intro="Rookie rankings open after the NFL draft, once the class has teams and values."
         jsonLd={[]}
       >
-        <section className="glass-surface p-4 flex flex-col gap-2">
-          <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            Nothing to rank yet. In the meantime, see the current dynasty rankings.
-          </p>
-          <Link href="/dynasty-rankings/qb" className="text-sm font-bold underline" style={{ color: "var(--color-accent)" }}>
-            Dynasty QB rankings
-          </Link>
-        </section>
+        <NothingToRank
+          text="Nothing to rank yet. Until the draft, look at the players who are ranked now."
+          links={[
+            { href: RANKINGS_PATH("rb"), label: "Dynasty RB rankings" },
+            { href: RANKINGS_PATH("wr"), label: "Dynasty WR rankings" },
+            { href: CHART_PATH, label: "Dynasty trade value chart" },
+          ]}
+        />
         <AppCta title="Scout the class in the app" body="College scouting and Draft Center help you plan your rookie draft." campaign="rookie_rankings_page" />
       </SeoPageShell>
     );
@@ -90,6 +90,7 @@ export default async function DynastyRookieRankingsPage() {
       title={title}
       intro={`The ${rows.length} highest-valued first-year players on our public dynasty board, ranked by value in a 12-team PPR 1QB league, with the Superflex value alongside.`}
       updated={formatUpdated(oneQb.source_updated_at)}
+      nudge={{ text: "Plan your rookie draft around your own picks", campaign: "rookie_rankings_page" }}
       jsonLd={[
         webPageLd({ name: title, description, path: ROOKIE_RANKINGS_PATH, dateModified: oneQb.source_updated_at }),
         itemListLd({ name: title, path: ROOKIE_RANKINGS_PATH, items: rows.map((r) => ({ name: r.player.name, path: r.slug ? PLAYER_PATH(r.slug) : undefined })) }),

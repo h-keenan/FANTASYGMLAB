@@ -14,7 +14,8 @@ import { SimSimSeasons } from './SimSimSeasons';
 import SimScoutingSections from './SimScoutingSections';
 import WeeklyPointsChart from './WeeklyPointsChart';
 import { ReviewGlyphChip } from './SeasonReviewSections';
-import SegmentedTabBar from './SegmentedTabBar';
+import FilterSheet from './FilterSheet';
+import { singleValue } from '../lib/filterSheet';
 import { SkeletonCard } from './Skeleton';
 import { SimDraftRow } from './SimDraftBoard';
 import { subscribeSimPlayerSearchFocus, takeSimPlayerSearchFocus } from '../lib/simSearchFocus';
@@ -34,6 +35,9 @@ import {
   SIM_SORT_OPTIONS,
   simStatusOptions,
   simDefaultFilter,
+  simFilterGroups,
+  simFilterSummary,
+  simFilterValues,
   simFilterQuery,
   simFilterReducer,
   simFmtPts,
@@ -124,6 +128,12 @@ export function SimPlayerBrowser({
   const windowKey = [filter.pos, filter.sort, filter.q, filter.status].join('|');
   const [win, setWin] = useState({ key: windowKey, n: SIM_WINDOW_STEP });
   const visible = win.key === windowKey ? win.n : SIM_WINDOW_STEP;
+  const filterGroups = useMemo(
+    () => simFilterGroups({ positions, sorts, statuses: !fixedStatus ? simStatusOptions(blockEnabled) : null, defaultSort: initial?.sort ?? 'projection' }),
+    [positions, sorts, fixedStatus, blockEnabled, initial?.sort],
+  );
+  const filterValues = useMemo(() => simFilterValues(filterGroups, filter), [filterGroups, filter]);
+  const filterSummary = simFilterSummary(filterGroups, filterValues);
   const state: 'loading' | 'ready' | 'error' = answer.key !== windowKey ? 'loading' : answer.status;
   const suppressed = simSuppressedBadges(items);
   const rows = simWindow(items, visible);
@@ -176,39 +186,33 @@ export function SimPlayerBrowser({
 
   return (
     <View style={common.stack}>
-      <Input
-        key={`search-${focusNonce}`}
-        autoFocus={focusNonce > 0}
-        value={text}
-        onChangeText={setText}
-        placeholder="Search players or NFL teams"
-        accessibilityLabel="Search players"
-        returnKeyType="search"
-        autoCorrect={false}
-        autoCapitalize="none"
-        clearButtonMode="while-editing"
-      />
-      <SegmentedTabBar<string>
-        scrollable
-        options={[{ key: '', label: 'All' }, ...positions.map((p) => ({ key: p.value as string, label: p.label }))]}
-        active={filter.pos}
-        onChange={(key) => dispatch({ type: 'pos', value: key as SimPosFilter | '' })}
-      />
-      {!fixedStatus ? (
-        <SegmentedTabBar<string>
-          scrollable
-          options={simStatusOptions(blockEnabled).map((o) => ({ key: o.value as string, label: o.label }))}
-          active={filter.status}
-          onChange={(key) => dispatch({ type: 'status', value: key as SimPlayerStatusFilter })}
+      {/* One control row: search and one Filters button (position, show and sort live in the sheet, like the Players screen). */}
+      <View style={controlRow} testID="sim-players-controls">
+        <Input
+          key={`search-${focusNonce}`}
+          autoFocus={focusNonce > 0}
+          value={text}
+          onChangeText={setText}
+          placeholder="Search players or NFL teams"
+          accessibilityLabel="Search players"
+          returnKeyType="search"
+          autoCorrect={false}
+          autoCapitalize="none"
+          clearButtonMode="while-editing"
+          style={{ flex: 1 }}
         />
-      ) : null}
-      <View style={common.tight}>
-        <AppText style={common.muted}>Sort by</AppText>
-        <SegmentedTabBar<string>
-          scrollable
-          options={sorts.map((o) => ({ key: o.value as string, label: o.label }))}
-          active={filter.sort}
-          onChange={(key) => dispatch({ type: 'sort', value: key as SimPlayerSort })}
+        <FilterSheet
+          groups={filterGroups}
+          values={filterValues}
+          showChips={false}
+          testID="sim-players-filters"
+          onApply={(next) => {
+            dispatch({ type: 'pos', value: singleValue(filterGroups[0], next) as SimPosFilter | '' });
+            const status = filterGroups.find((g) => g.id === 'status');
+            if (status) dispatch({ type: 'status', value: singleValue(status, next) as SimPlayerStatusFilter });
+            const sort = filterGroups.find((g) => g.id === 'sort');
+            if (sort) dispatch({ type: 'sort', value: singleValue(sort, next) as SimPlayerSort });
+          }}
         />
       </View>
       {state === 'loading' && items.length === 0 ? (
@@ -231,6 +235,7 @@ export function SimPlayerBrowser({
           {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
           <AppText style={common.muted} accessibilityLiveRegion="polite" announce={false}>
             {total} player{total === 1 ? '' : 's'}
+            {filterSummary ? `, ${filterSummary}` : ''}
           </AppText>
           {rows.shown.map((player) => (
             <SimDraftRow
@@ -472,6 +477,8 @@ function SimOutlookSection({ player, detail, seasonLabel, model = true }: { play
     </View>
   );
 }
+
+const controlRow = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: spacing.md };
 
 function createStyles() {
   return StyleSheet.create({

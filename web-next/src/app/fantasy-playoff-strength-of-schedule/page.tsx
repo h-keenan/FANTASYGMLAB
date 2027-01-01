@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { PlayoffSosTables } from "@/components/seo/PlayoffSosTables";
-import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
+import { AppCta, NothingToRank, SeoPageShell } from "@/components/seo/SeoChrome";
 import { itemListLd, webPageLd } from "@/lib/seo/jsonld";
 import { fetchPlayoffSos, hasUsableSos, rankedAt, SOS_POSITIONS, type PlayoffSos } from "@/lib/seo/playoffSos";
 import { formatUpdated } from "@/lib/seo/publicValues";
-import { absoluteUrl, OG_IMAGE, RANKINGS_PATH } from "@/lib/seo/site";
+import { absoluteUrl, CHART_PATH, OG_IMAGE, RANKINGS_PATH, TRADE_ANALYZER_PUBLIC_PATH } from "@/lib/seo/site";
 import { playoffSosInSeason, PLAYOFF_SOS_PATH, seasonMoment } from "@/lib/seasonalLanding";
 
 // Season-gated: indexable only while fantasy playoffs are the live question (weeks 9-17) AND the API returned
@@ -62,14 +61,14 @@ export default async function PlayoffSosPage() {
         intro="Playoff schedule rankings appear here once the fantasy playoffs are close and enough games have been played to rate every defense."
         jsonLd={[]}
       >
-        <section className="glass-surface p-4 flex flex-col gap-2">
-          <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            There is nothing to rank right now. Until then, dynasty rankings and the free trade analyzer work year round.
-          </p>
-          <Link href={RANKINGS_PATH("qb")} className="text-sm font-bold underline" style={{ color: "var(--color-accent)" }}>
-            Dynasty QB rankings
-          </Link>
-        </section>
+        <NothingToRank
+          text="There is nothing to rank right now. Until the fantasy playoffs are close, these work all year."
+          links={[
+            { href: RANKINGS_PATH("qb"), label: "Dynasty QB rankings" },
+            { href: TRADE_ANALYZER_PUBLIC_PATH, label: "Free trade analyzer" },
+            { href: CHART_PATH, label: "Dynasty trade value chart" },
+          ]}
+        />
         <AppCta title="See your own team's schedule" body="Connect a league to see your players' matchups week by week." campaign="playoff_sos_page" />
       </SeoPageShell>
     );
@@ -86,6 +85,7 @@ export default async function PlayoffSosPage() {
       title={title}
       intro={`${weeksLabel(sos)} are the usual fantasy playoff weeks. Here is which offenses face the softest and toughest defenses at each position, ranked from the opponents' points allowed this season.`}
       updated={updated}
+      nudge={{ text: "See these matchups for your own players", campaign: "playoff_sos_page" }}
       jsonLd={[
         webPageLd({ name: title, description, path: PLAYOFF_SOS_PATH, dateModified: sos.generated_at }),
         ...lists.slice(0, 1).map((l) =>

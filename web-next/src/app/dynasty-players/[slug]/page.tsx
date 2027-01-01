@@ -11,7 +11,7 @@ import { PositionBadge } from "@/components/PositionBadge";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { Delta } from "@/components/ui/Delta";
 import { posAccentStyle } from "@/lib/playerPresentation";
-import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
+import { AppCta, ConnectNudge, SeoPageShell } from "@/components/seo/SeoChrome";
 import { heroSubline, peakRatingTile, playerSections, valueTile, vsTradeTile, workloadTile, type PlayerTile } from "@/lib/playerPage";
 import { tierTextLabel } from "@/lib/playerTier";
 import { indexablePlayerSlugs, isPlayerPageIndexable, neighbors, playerDescription, playerFactEntries, trendLabel } from "@/lib/seo/content";
@@ -191,6 +191,8 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
         </div>
         <div className="pp-rail">
           <PlayerStatTiles tiles={tiles} label="Dynasty value summary" />
+          {/* Phones only: from 1024px the full pitch below is already in the rail beside the hero. */}
+          <ConnectNudge className="pp-order-2 lg:hidden" text={`See what ${player.name} is worth in your league`} campaign="player_page" content={slug} />
           <div className="pp-order-5">
             <AppCta
               title={`What is ${player.name} worth to your team?`}

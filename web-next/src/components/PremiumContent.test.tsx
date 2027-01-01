@@ -78,12 +78,12 @@ describe("PremiumContent", () => {
     expect(screen.queryByText("Manage Billing")).not.toBeInTheDocument();
   });
 
-  it("sells the outcome: one glass card with the weekly rows (Free against Pro) from the real rows, the rest behind Show more", () => {
+  it("sells the outcome: one glass card with the weekly rows (Free against Pro) from the real rows, and the short rest open, no tap needed", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
 
     const preview = screen.getByTestId("pro-preview");
     expect(screen.getByRole("heading", { level: 1, name: "Make the right call every week" })).toBeInTheDocument();
-    expect(preview.querySelectorAll("li")).toHaveLength(3);
+    expect(preview.querySelectorAll("li")).toHaveLength(6); // the three weekly rows, then the three more-with-Pro rows, all open
     expect(within(preview).getByText("Free: top 4")).toBeInTheDocument();
     expect(within(preview).getByText("Every idea")).toBeInTheDocument();
     expect(within(preview).getByText("Free: priority adds")).toBeInTheDocument();
@@ -92,8 +92,7 @@ describe("PremiumContent", () => {
     expect(screen.queryByText("Compare plans")).not.toBeInTheDocument();
     expect(screen.queryByText("Priority support")).not.toBeInTheDocument();
     const more = screen.getByTestId("pro-comparison");
-    expect(within(more).getByRole("button", { name: /Show more/ })).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(within(more).getByRole("button", { name: /Show more/ }));
+    expect(within(more).queryByRole("button")).toBeNull(); // nothing to tap: the short list is just listed
     expect(within(more).getByText("Saved leagues")).toBeInTheDocument();
     expect(within(more).getByText("Free: 1 league")).toBeInTheDocument();
     expect(within(more).getByText("Unlimited")).toBeInTheDocument();
@@ -209,11 +208,11 @@ describe("PremiumContent", () => {
     expect(screen.getByText(/^Trial ends /)).toBeInTheDocument();
   });
 
-  it("lists every gated row once Show more is opened, with the server's Free and Pro text", () => {
+  it("lists every gated row without a tap, with the server's Free and Pro text", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
-    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
     expect(screen.getByTestId("pro-comparison").tagName).toBe("DIV");
     expect(screen.getByText("Free: first 2")).toBeTruthy();
     expect(screen.getByText("Every idea")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Show (more|less)/ })).toBeNull();
   });
 });

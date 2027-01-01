@@ -296,6 +296,14 @@ export function lobbyStatusNote(lobby: Pick<SimLobby, "started" | "ai_seats" | "
 export const LOBBY_START_LABEL = "Start league";
 export const LOBBY_OPEN_LABEL = "Open draft";
 
+/**
+ * Whether the week-length filter row is worth showing. Hidden when the whole public list is empty (nothing to filter); a narrowed
+ * tab keeps the row so the person can always go back to All, and it stays through a reload of the list.
+ */
+export function showLobbyTabs(tab: SimLobbyTab, lobbies: readonly unknown[] | null): boolean {
+  return tab !== "all" || (lobbies !== null && lobbies.length > 0);
+}
+
 export function lobbyEmptyCopy(tab: SimLobbyTab): { title: string; subtitle: string } {
   return tab === "all"
     ? { title: "No public leagues yet", subtitle: "Start one and others can take a seat." }

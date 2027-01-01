@@ -172,7 +172,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
   await check(env, "2 landing (signed out, first visit)", { expectSel: ['[data-testid="landing-create"]'] });
   if (await env.page.locator('[data-testid="connect-hero"]').count()) { console.log("FAIL 2 connect block stacked under the hero before it was asked for"); results.push({ name: "2 collapsed", fails: ["connect-hero visible before asked"] }); }
   await env.page.getByTestId("landing-create").click();
-  // The first screen has no Skip (nothing at the top): Get started opens the steps, where a plain Skip jumps to the connect step.
+  // Get started opens the steps, where a plain Skip jumps to the connect step (the first screen has its own floating Skip too).
   await env.page.getByRole("button", { name: "Get started", exact: true }).click();
   await env.page.locator(".onboarding-skip").first().click();
   await env.page.locator('[data-testid="connect-hero"] [data-testid="connect-tiles"]').waitFor({ timeout: T });

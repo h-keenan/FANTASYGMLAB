@@ -54,13 +54,15 @@ export function LandingHero() {
           Or look around a sample league
         </Link>
         <p className="lv2-fine lv3-fine">No card needed. We never change your lineup.</p>
-        <ul className="lv3-platforms" aria-label="Works with" data-testid="landing-platform-status">
-          {LANDING_PLATFORMS.map((name) => (
-            <li key={name}>
-              <LandingConnectLink className="lv2-chip lv3-platform">{name}</LandingConnectLink>
-            </li>
+        <p className="lv3-works" data-testid="landing-platform-status">
+          Works with{" "}
+          {LANDING_PLATFORMS.map((name, index) => (
+            <span key={name}>
+              <LandingConnectLink className="lv3-works-link">{name}</LandingConnectLink>
+              {index < LANDING_PLATFORMS.length - 2 ? ", " : index === LANDING_PLATFORMS.length - 2 ? " and " : "."}
+            </span>
           ))}
-        </ul>
+        </p>
         <p className="lv2-fine lv3-fine">{LANDING_PLATFORM_NOTE}</p>
       </div>
       <figure className="lv3-example" aria-label="Example of the advice FantasyDesk gives">

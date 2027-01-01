@@ -18,6 +18,7 @@ import {
   lobbyStatusChip,
   lobbyStatusNote,
   lobbyTabHours,
+  showLobbyTabs,
   lobbyWeekNote,
   type SimLobbyMember,
 } from './simLobby.ts';
@@ -103,4 +104,12 @@ test('the seat legend says how many people and how many AI hold the seats', () =
   assert.equal(lobbySeatsLegend({ seats_filled: 3, ai_seats: 9 }), '3 people, 9 AI');
   assert.equal(lobbySeatsLegend({ seats_filled: 1, ai_seats: 11 }), '1 person, 11 AI');
   assert.equal(lobbySeatsLegend({ seats_filled: 12, ai_seats: 0 }), '12 people, 0 AI');
+});
+
+test('hides the week-length row only when the whole public list is empty', () => {
+  assert.equal(showLobbyTabs('all', []), false);
+  assert.equal(showLobbyTabs('all', null), false);
+  assert.equal(showLobbyTabs('all', [{}]), true);
+  assert.equal(showLobbyTabs('48', []), true);
+  assert.equal(showLobbyTabs('48', null), true);
 });

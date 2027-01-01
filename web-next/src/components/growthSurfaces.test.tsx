@@ -1,11 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import manifest from "@/app/manifest";
 import { GET as llms } from "@/app/llms.txt/route";
 import { AppStoreModules } from "@/components/AppStoreModules";
 import { LandingSeasonal } from "@/components/LandingSeasonal";
-import { AppCta } from "@/components/seo/SeoChrome";
+import { AppCta, ConnectNudge } from "@/components/seo/SeoChrome";
+import { trackFeatureUse } from "@/lib/analytics";
 import { APP_STORE_LINKS } from "@/lib/appStoreLinks";
 
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackUse: vi.fn() }));
@@ -27,10 +28,12 @@ describe("LandingSeasonal", () => {
 });
 
 describe("AppCta on public SEO pages", () => {
-  it("offers sample league first, then Fantasy Sim and the app, each UTM-tagged with the page campaign", () => {
+  it("has ONE primary (connect your league), then the sample league and Fantasy Sim as quiet text links, each UTM-tagged with the page campaign", () => {
     render(<AppCta title="t" body="b" campaign="player_page" content="bijan-robinson" />);
     const links = screen.getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Try a sample league", "Play a quick Fantasy Sim game", "Open FantasyDesk"]);
+    expect(links.map((l) => l.textContent)).toEqual(["Connect my league, free", "Try a sample league", "Play a quick Fantasy Sim game"]);
+    expect(links.filter((l) => l.className.includes("btn-primary"))).toHaveLength(1);
+    expect(links[0].getAttribute("href")).toMatch(/^\/\?.*utm_campaign=player_page.*#get-started$/);
     for (const l of links) {
       const href = l.getAttribute("href")!;
       expect(href).toContain("utm_source=seo");
@@ -38,6 +41,32 @@ describe("AppCta on public SEO pages", () => {
       expect(href).toContain("utm_campaign=player_page");
       expect(href).toContain("utm_content=bijan-robinson");
     }
+    // Open FantasyDesk went to "/", the page the visitor came from: gone.
+    expect(screen.queryByRole("link", { name: "Open FantasyDesk" })).toBeNull();
+  });
+
+  it("counts a click on each way in with its own destination", () => {
+    render(<AppCta title="t" body="b" campaign="rankings_page" />);
+    for (const name of ["Connect my league, free", "Try a sample league", "Play a quick Fantasy Sim game"]) {
+      fireEvent.click(screen.getByRole("link", { name }));
+    }
+    expect(vi.mocked(trackFeatureUse).mock.calls.map((c) => (c[1] as { props: { destination: string } }).props.destination)).toEqual([
+      "connect_league",
+      "sample_league",
+      "fantasy_sim_quickstart",
+    ]);
+  });
+});
+
+describe("ConnectNudge", () => {
+  it("is one line and one Connect free button into the landing's connect entry, tagged and counted", () => {
+    render(<ConnectNudge text="See these values for your own league" campaign="rankings_page" content="qb" />);
+    const nudge = screen.getByTestId("seo-connect-nudge");
+    expect(nudge).toHaveTextContent("See these values for your own league");
+    const link = within(nudge).getByRole("link", { name: "Connect free" });
+    expect(link.getAttribute("href")).toMatch(/^\/\?.*utm_campaign=rankings_page.*utm_content=qb.*#get-started$/);
+    fireEvent.click(link);
+    expect(vi.mocked(trackFeatureUse)).toHaveBeenLastCalledWith("seo_cta_clicked", { dedupe: false, props: { source_surface: "rankings_page_top", destination: "connect_league" } });
   });
 });
 

@@ -230,4 +230,57 @@ describe("PublicTradeAnalyzer", () => {
     expect(screen.getByTestId("public-trade-analyzer")).not.toHaveTextContent("Ja'Marr Chase");
     window.history.pushState({}, "", "/");
   });
+
+  describe("example trade", () => {
+    const EXAMPLE = { send: ["Josh Allen"], get: ["Ja'Marr Chase"] };
+
+    it("opens with a labelled example and its verdict, keeps the address clean, and offers no share link or roster teaser", async () => {
+      mockFetch();
+      render(<PublicTradeAnalyzer example={EXAMPLE} />);
+      const note = await screen.findByTestId("trade-example-note");
+      expect(note).toHaveTextContent(/Example trade: .+\. Add a player/);
+      expect(screen.getByTestId("trade-result")).toHaveTextContent("Example verdict, value only");
+      expect(screen.getByTestId("public-trade-analyzer")).toHaveTextContent("Josh Allen");
+      expect(screen.queryByRole("button", { name: "Copy share link" })).toBeNull();
+      expect(screen.queryByTestId("roster-teaser")).toBeNull();
+      expect(screen.getByTestId("trade-gate")).toBeInTheDocument();
+      expect(window.location.search).toBe("");
+    });
+
+    it("Clear empties both sides and drops the label", async () => {
+      mockFetch();
+      render(<PublicTradeAnalyzer example={EXAMPLE} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
+      expect(screen.queryByTestId("trade-example-note")).toBeNull();
+      expect(screen.getAllByText("No players added yet.")).toHaveLength(2);
+    });
+
+    it("a player typed into the example starts the visitor's own trade on the side they chose", async () => {
+      mockFetch();
+      render(<PublicTradeAnalyzer example={EXAMPLE} />);
+      await screen.findByTestId("trade-example-note");
+      addPlayer("You get", "bowers", "Brock Bowers");
+      expect(screen.queryByTestId("trade-example-note")).toBeNull();
+      expect(screen.getByRole("button", { name: "Remove Brock Bowers from You get" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Remove Josh Allen/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Remove Ja'Marr Chase/ })).toBeNull();
+      await waitFor(() => expect(window.location.search).toContain("b=3"));
+    });
+
+    it("a shared link with a trade opens that trade, not the example", async () => {
+      mockFetch();
+      window.history.pushState({}, "", "/trade-analyzer?a=3&b=4");
+      render(<PublicTradeAnalyzer example={EXAMPLE} />);
+      await waitFor(() => expect(screen.getByTestId("public-trade-analyzer")).toHaveTextContent("Brock Bowers"));
+      expect(screen.queryByTestId("trade-example-note")).toBeNull();
+      expect(screen.getByTestId("public-trade-analyzer")).not.toHaveTextContent("Josh Allen");
+    });
+
+    it("shows the error card, not the example, when the values did not load", async () => {
+      mockFetch(false);
+      render(<PublicTradeAnalyzer example={EXAMPLE} />);
+      expect(await screen.findByText(/Player values did not load/)).toBeInTheDocument();
+      expect(screen.queryByTestId("trade-example-note")).toBeNull();
+    });
+  });
 });

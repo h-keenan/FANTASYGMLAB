@@ -80,9 +80,9 @@ function ListItem({ lead, title, body }: { lead?: string; title: string; body: s
 /**
  * Swipeable-card signup onboarding. One question, then either the teaching cards (new to fantasy: pick a team, roles,
  * how it works, practice season, real league) or the connect card (plays in a league). Steps and copy come from
- * lib/onboardingFlow.ts, byte-identical on mobile. The first card has nothing at the top: a large visual, a headline, a line,
+ * lib/onboardingFlow.ts, byte-identical on mobile. The first card is a large visual with a floating Skip, a headline, a line,
  * "Get started" and, when `onSignIn` is given, a plain "I already have an account" link. Every later card has a plain Skip
- * text link in the top bar, so nothing is ever a trap. Portaled to <body> like the old carousel.
+ * in the top bar, so nothing is ever a trap. Portaled to <body> like the old carousel.
  *
  * `connectSlot` is the real connect form (the landing island owns its league-chosen handler). Without it the page behind the
  * cards has the form, so the cards end there: no last card that only points at it.
@@ -229,7 +229,14 @@ export function OnboardingCards({
         }}
         onTouchEnd={(e) => onTouchEnd(e.changedTouches[0]?.clientX ?? 0, e.changedTouches[0]?.clientY ?? 0)}
       >
-        {welcome ? null : (
+        {welcome ? (
+          // Skip is on the first card too: a visitor who came to connect is never made to read the tour. It floats over the visual.
+          <div className="onboarding-topbar onboarding-topbar--welcome">
+            <button type="button" onClick={skip} className="onboarding-skip">
+              {SKIP_LABEL}
+            </button>
+          </div>
+        ) : (
           <>
             <div className="onboarding-topbar">
               <span className="onboarding-anchor">{stepAnchor(step, path ? steps.length : null)}</span>

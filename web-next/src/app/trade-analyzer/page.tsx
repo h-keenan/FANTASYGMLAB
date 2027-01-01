@@ -6,6 +6,7 @@ import { PublicTradeAnalyzer } from "@/components/seo/PublicTradeAnalyzer";
 import { faqLd, webApplicationLd, webPageLd } from "@/lib/seo/jsonld";
 import { absoluteUrl, CHART_PATH, HUB_PATH, OG_IMAGE, TRADE_ANALYZER_PUBLIC_PATH } from "@/lib/seo/site";
 import { parseTradeUrl, TRADE_FAQ } from "@/lib/seo/tradeAnalyzer";
+import { TRY_TRADE_PRESET } from "@/lib/seo/tradeExample";
 import { publicTradeOgImageUrl } from "@/lib/seo/tradeShare";
 
 // The value data loads client-side from /api/public-trade-values, so rendering
@@ -71,7 +72,7 @@ export default function TradeAnalyzerPublicPage() {
       ]}
       kicker="Free tool"
       title="Fantasy Football Trade Analyzer"
-      intro="Is this trade fair? Add the players you would give and the players you would get. We total each side and tell you who wins on value, with no account needed. It works for 1QB and Superflex dynasty leagues."
+      intro="Is this trade fair? Add who you give and who you get, and see who wins on value."
       jsonLd={[
         webPageLd({ name: TITLE, description: DESCRIPTION, path: TRADE_ANALYZER_PUBLIC_PATH }),
         webApplicationLd({ name: "FantasyDesk Trade Analyzer", description: DESCRIPTION, path: TRADE_ANALYZER_PUBLIC_PATH }),
@@ -81,7 +82,10 @@ export default function TradeAnalyzerPublicPage() {
       <noscript>
         <p className="text-sm">The trade analyzer needs JavaScript to search players and total the values.</p>
       </noscript>
-      <PublicTradeAnalyzer />
+      <PublicTradeAnalyzer example={TRY_TRADE_PRESET} />
+      <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="trade-intro-more">
+        We total each side and tell you who wins on value, with no account needed. It works for 1QB and Superflex dynasty leagues.
+      </p>
 
       {/* The tool comes first; the how-to is one collapsed module under it (native <details>: still in the HTML for crawlers and without JS). */}
       <details className="glass-surface group p-4" data-testid="trade-how-to">
