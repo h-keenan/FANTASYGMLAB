@@ -224,7 +224,7 @@ def room(store: LeagueStore, league_id: str, user_id: str, now: datetime, *, q: 
     out["commissioner"] = {"is_host": host, "can": {
         "pause": host and r["state"] == "live", "resume": host and r["state"] == "paused", "undo": host and r["state"] == "paused" and bool(state.picks),
         "add_time": host and r["state"] in ("live", "paused") and r["extra_n"] != state.pick_index, "start_now": host and r["state"] == "scheduled",
-        "settings": host and r["state"] == "scheduled", "auto_all": host and r["state"] == "scheduled"}}
+        "settings": host and r["state"] == "scheduled", "pick_time": host and r["state"] in ("scheduled", "paused"), "auto_all": host and r["state"] == "scheduled"}}
     out["league_started"] = state.status != "drafting"
     if real:
         out["caps"] = dict(REAL_CAPS)

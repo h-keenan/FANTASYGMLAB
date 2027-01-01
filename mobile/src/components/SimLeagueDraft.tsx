@@ -22,6 +22,7 @@ import { simShowsProjections } from '../lib/simSource';
 import { LeagueScroll } from './SimLeagueChrome';
 import { useDraftRoom, useTicker } from './SimLeagueDraftHooks';
 import { RoomDraftCard } from './SimDraftCard';
+import Surface from './GlassCard';
 import { SimLeagueReplaceWithStandings } from './SimLeagueReplace';
 import { SimLeagueDraftCommissioner, SimLeagueDraftTeams, SimLeagueScheduled } from './SimLeagueDraftParts';
 import { SimRosterStrip } from './SimRosterStrip';
@@ -40,6 +41,8 @@ import { SIM_QUEUE_FULL_TEXT, SIM_QUEUE_MAX, simPositionsFor, simQueueReducer, s
 import { simGradeOf } from '../lib/simGrade';
 import { simErrorText } from '../lib/simErrorText';
 import {
+  DRAFT_AUTO_EARLY_OFF,
+  DRAFT_AUTO_EARLY_ON,
   DRAFT_AUTO_MISSED,
   DRAFT_AUTO_NOTE,
   DRAFT_GO_TO_LEAGUE,
@@ -232,6 +235,22 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
       }
     },
     [command, id, onRefresh, notify],
+  );
+
+  /** The commissioner's new time per pick, while the draft is paused. */
+  const setPickTime = useCallback(
+    async (seconds: number) => {
+      if (command || seconds === room.draft.seconds) return;
+      try {
+        const out = await api.leagueDraftCommand(id, 'settings', { seconds });
+        if (!out.ok) notify(draftReasonMessage(out.reason, out.message), 'error');
+      } catch (error) {
+        notify(simErrorText(error, 'Could not change the time per pick. Try again.'), 'error');
+      } finally {
+        onRefresh(true);
+      }
+    },
+    [command, id, onRefresh, notify, room.draft.seconds],
   );
 
   const toggleQueue = useCallback(
@@ -519,7 +538,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
 
   const failedStrip = queueStatus === 'failed' ? <RefreshFailedStrip testID="queue-not-saved" text={DRAFT_QUEUE_NOT_SAVED} onRetry={() => saver.current?.retry()} /> : null;
   const behindStrip = behind ? <AppText style={common.small} accessibilityRole="alert" testID="draft-behind">{behind}</AppText> : null;
-  const commissioner = <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} />;
+  const commissioner = <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} onPickTime={(s) => void setPickTime(s)} />;
 
   if (room.state === 'scheduled') {
     return (
@@ -529,6 +548,20 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
           room={room}
           offsetMs={offsetMs}
           now={now}
+          autopick={
+            <Surface>
+              <View style={common.tight} testID="draft-autopick-early">
+                <View style={styles.autoRow}>
+                  <AppText style={common.bodyStrong}>Autopick</AppText>
+                  <View style={styles.autoRow}>
+                    <AppText style={common.small}>{autoOn ? 'On' : 'Off'}</AppText>
+                    <Toggle value={autoOn} disabled={autoBusy} onValueChange={(on) => void setAuto(on)} label="Autopick" />
+                  </View>
+                </View>
+                <AppText style={common.small}>{autoOn ? DRAFT_AUTO_EARLY_ON : DRAFT_AUTO_EARLY_OFF}</AppText>
+              </View>
+            </Surface>
+          }
           commissioner={
             <>
               <RoomDraftCard room={room} leagueId={id} onSaved={() => onRefresh(true)} />

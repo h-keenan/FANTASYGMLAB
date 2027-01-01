@@ -11,6 +11,7 @@ import {
   DRAFT_CHOICE_LABEL,
   DRAFT_CHOICE_LIVE_NOTE,
   DRAFT_SECONDS_LABEL,
+  pickTimeShort,
   DRAFT_START_LABEL,
   DRAFT_WHEN_LABEL,
   DRAFT_WHEN_MANUAL,
@@ -100,7 +101,7 @@ export function DraftChoiceField({ options, choice, onChange, error, liveOnly = 
             ) : null}
             <View style={{ gap: 8 }}>
               <AppText style={{ color: colors.textPrimary, fontWeight: '600' }}>{DRAFT_SECONDS_LABEL}</AppText>
-              <SegmentedTabBar<string> options={options.seconds.map((s) => ({ key: String(s.id), label: String(s.id) }))} active={String(choice.seconds)} onChange={(key) => onChange({ ...choice, seconds: Number(key) })} />
+              <SegmentedTabBar<string> scrollable options={options.seconds.map((s) => ({ key: String(s.id), label: pickTimeShort(Number(s.id)) }))} active={String(choice.seconds)} onChange={(key) => onChange({ ...choice, seconds: Number(key) })} />
             </View>
           </>
         ) : null}

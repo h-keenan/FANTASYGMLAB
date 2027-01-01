@@ -6,6 +6,7 @@ import Button from './Button';
 import CompactModule from './CompactModule';
 import ConfirmInPlace from './ConfirmInPlace';
 import Surface from './GlassCard';
+import SegmentedTabBar from './SegmentedTabBar';
 import ListRow from './ListRow';
 import { createSimStyles, SimSectionTitle } from './SimGameParts';
 import { AiSeatMark } from './SimLeagueViews';
@@ -19,12 +20,17 @@ import {
   DRAFT_AUTO_ALL_PROMPT,
   DRAFT_START_ANYWAY_CONFIRM,
   DRAFT_START_ANYWAY_KEEP,
+  DRAFT_PICK_TIMES,
+  DRAFT_SECONDS_LABEL,
   DRAFT_STARTS_IN,
   DRAFT_WAITING,
   commissionerControls,
   countdownText,
+  draftOrderSummary,
   draftStartLocalText,
   draftStartWithoutPrompt,
+  pickTimeShort,
+  pickTimeText,
   secondsToStart,
   teamLabel,
   teamTag,
@@ -81,7 +87,7 @@ export function SimLeagueDraftTeams({ room }: { room: DraftRoom }) {
 }
 
 /** The commissioner's controls, and nobody else's. The server says which of them work right now. `missing` is set when Start now found people who are not in the room: the commissioner is asked, naming them, before the draft starts without them. */
-export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, onCancelStart }: { room: DraftRoom; busy: CommissionerKey | null; onRun: (key: CommissionerKey) => void; missing?: string[] | null; onCancelStart?: () => void }) {
+export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, onCancelStart, onPickTime }: { room: DraftRoom; busy: CommissionerKey | null; onRun: (key: CommissionerKey) => void; missing?: string[] | null; onCancelStart?: () => void; onPickTime?: (seconds: number) => void }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const controls = commissionerControls(room);
@@ -119,6 +125,12 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, 
             )}
           </View>
         )}
+        {room.state === 'paused' && room.commissioner?.can.pick_time && onPickTime ? (
+          <View style={common.tight} testID="draft-pick-time">
+            <AppText style={common.bodyStrong}>{DRAFT_SECONDS_LABEL}</AppText>
+            <SegmentedTabBar<string> scrollable options={DRAFT_PICK_TIMES.map((t) => ({ key: String(t), label: pickTimeShort(t) }))} active={String(room.draft.seconds)} onChange={(key) => onPickTime(Number(key))} />
+          </View>
+        ) : null}
         {why.map((c) => (
           <AppText key={c.key} style={common.muted}>{c.label}: {c.why}</AppText>
         ))}
@@ -128,7 +140,7 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, 
 }
 
 /** Before the draft: when it starts (a countdown by the server's clock), the order, who is here, and your queue. */
-export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }: { room: DraftRoom; offsetMs: number; now: number; commissioner: ReactNode; queue: ReactNode }) {
+export function SimLeagueScheduled({ room, offsetMs, now, commissioner, autopick, queue }: { room: DraftRoom; offsetMs: number; now: number; commissioner: ReactNode; autopick?: ReactNode; queue: ReactNode }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const toStart = secondsToStart(room.draft.start_at, offsetMs, now);
@@ -149,14 +161,13 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
           </View>
           <View style={common.tight}>
             <AppText style={common.bodyStrong} testID="draft-when">{room.draft.when_text ?? room.draft.start_text}</AppText>
-            <AppText style={common.small}>{room.draft.start_at ? `${manual ? 'By itself, your time' : 'Your time'}: ${draftStartLocalText(room.draft.start_at)}. ` : ''}{room.draft.seconds} seconds a pick.</AppText>
+            <AppText style={common.small}>{room.draft.start_at ? `${manual ? 'By itself, your time' : 'Your time'}: ${draftStartLocalText(room.draft.start_at)}. ` : ''}{pickTimeText(room.draft.seconds)} a pick.</AppText>
           </View>
         </View>
       </Surface>
+      {autopick}
       {commissioner}
-      <View style={common.stack}>
-        <SimSectionTitle glyph="shuffle" title="Draft order" caption="Snake order: the order turns around every round." />
-        <Surface padding="none">
+      <InfoCard glyph="shuffle" title="Draft order" summary={draftOrderSummary(room)} testID="draft-order-card">
           <View testID="draft-order">
             {order.map((o) => {
               const team = byId[o.team_id];
@@ -171,8 +182,7 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
               );
             })}
           </View>
-        </Surface>
-      </View>
+      </InfoCard>
       {queue}
     </View>
   );

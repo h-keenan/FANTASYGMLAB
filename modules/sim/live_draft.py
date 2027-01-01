@@ -61,6 +61,7 @@ MESSAGES = {
     "already_started": "The draft already started.",
     "not_paused": "The draft is not paused.",
     "already_paused": "The draft is already paused.",
+    "pause_for_time": "Pause the draft before changing the time per pick.",
     "pause_first": "Pause the draft before taking a pick back.",
     "nothing_to_undo": "There is no pick to take back.",
     "time_already_added": "Time was already added to this pick.",
@@ -472,7 +473,7 @@ def pick(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, An
         if room["state"] == "paused":
             return say("draft_paused")
         if room_rules.on_clock(state, snap) != tid:
-            if room["auto"].get(tid):  # they are here: autopick ends (their own next action)
+            if room["auto"].get(tid):  # they are here: autopick after missed picks ends (their own next action)
                 _come_back(store, lid, snap, state, tid, now)
             mine = next((p for p in reversed(state.picks) if p["team"] == tid), None)
             late = mine is not None and mine["n"] == state.pick_index - 1 and room["meta"][-1]["via"] in ("clock", "auto")
@@ -509,10 +510,11 @@ def _duplicate(found: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _come_back(store: LeagueStore, lid: str, snap: GameSnapshot, state: GameState, tid: str, now: datetime, why: str = "back") -> None:
-    """A person who is on autopick did something: it ends. Best effort, one try (the next action tries again)."""
+    """A person the clock put on autopick did something: it ends. Autopick they turned on themselves stays (only the toggle ends it). Best effort,
+    one try (the next action tries again)."""
 
     em = Emitter(state.clone(), snap)
-    if not em.state.room["auto"].get(tid):
+    if em.state.room["auto"].get(tid) in (None, False, room_rules.KEPT):
         return
     em.emit(0, tid, "draft_auto", at=max(epoch(now), int(em.state.room["from"] or 0)), tid=tid, on=False, why=why)
     _write(store, lid, em)
@@ -588,7 +590,7 @@ def set_auto(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str
         if bool(room["auto"].get(tid)) == on:
             return reply(auto=on, seq=state.seq)
         em = Emitter(state, snap)
-        em.emit(0, tid, "draft_auto", at=max(epoch(now), int(room["from"] or room["start_at"])), tid=tid, on=on, why="toggle")
+        em.emit(0, tid, "draft_auto", at=max(epoch(now), int(room["from"] or room["start_at"])), tid=tid, on=on, why="toggle", **({"kept": True} if on else {}))
         if _write(store, lid, em):
             return reply(auto=on, seq=state.seq)
     return say("busy")
@@ -784,7 +786,7 @@ def auto_all(store: LeagueStore, league_id: str, user_id: str, now: datetime) ->
 
 def settings(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
     """Until the draft starts the commissioner can still change the clock (``seconds``), the start time (``start_at`` or ``start_local``) and the
-    order (``draft_order``, as in the lobby). Raises ValueError with a plain message for a bad choice."""
+    order (``draft_order``, as in the lobby). While a live draft is paused they can change ``seconds`` only. Raises ValueError with a plain message for a bad choice."""
 
     league, me, miss = gate(store, league_id, user_id, host=True)
     if miss:
@@ -805,11 +807,19 @@ def settings(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str
 
     def build(state, snap, em, at):
         room = state.room
-        if room["state"] != "scheduled":
-            return "already_started"
         seconds = body.get("seconds", room["seconds"])
         if isinstance(seconds, bool) or seconds not in draft_config.SECONDS_CHOICES:
             raise ValueError("seconds must be one of: " + ", ".join(str(s) for s in draft_config.SECONDS_CHOICES) + ".")
+        if room["state"] != "scheduled":
+            if set(body) != {"seconds"}:
+                return "already_started"
+            if room["state"] != "paused":
+                return "pause_for_time"
+            lines.clear()
+            if int(seconds) != room["seconds"]:  # a real league's ``finish_by`` still ends the draft before kickoff, whatever the clock
+                em.emit(0, "engine", "draft_config", seconds=int(seconds))
+                lines.append(f"The commissioner changed the draft to {draft_config.pick_time(seconds)} a pick.")
+            return reply(changed=list(lines))
         start = draft_config.parse_start(body)
         if when == "manual" and start is not None:
             raise ValueError("A draft you start yourself has no start time.")
@@ -834,7 +844,7 @@ def settings(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str
                 payload["manual"] = manual
             em.emit(0, "engine", "draft_config", **payload)
             when_text = "to start when the commissioner starts it" if manual else f"to {draft_config.eastern_text(datetime.fromtimestamp(start_s, now.tzinfo))}"
-            lines.append(f"The commissioner changed the draft {when_text}, {int(seconds)} seconds a pick.")
+            lines.append(f"The commissioner changed the draft {when_text}, {draft_config.pick_time(seconds)} a pick.")
         if "draft_order" in body:
             order = _order_from(store, lid, league, snap, body["draft_order"])
             if order != room["order"]:

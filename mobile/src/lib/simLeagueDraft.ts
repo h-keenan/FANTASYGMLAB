@@ -103,7 +103,7 @@ export interface RoomYou {
 
 export interface RoomCommissioner {
   is_host: boolean;
-  can: { pause: boolean; resume: boolean; undo: boolean; add_time: boolean; start_now: boolean; settings: boolean; auto_all?: boolean };
+  can: { pause: boolean; resume: boolean; undo: boolean; add_time: boolean; start_now: boolean; settings: boolean; auto_all?: boolean; /** The time per pick can change now (before the draft, or while it is paused). */ pick_time?: boolean };
 }
 
 export interface RoomBest {
@@ -211,6 +211,16 @@ export const DRAFT_DONE_TITLE = "The draft is over";
 export const DRAFT_AI_LABEL = "AI GM";
 export const DRAFT_AUTO_LABEL = "Autopick";
 export const DRAFT_AUTO_NOTE = "Autopick takes your queue first, then the best player that fits.";
+/** The draft order card's one line: "You pick 4th of 12. Snake order." */
+export function draftOrderSummary(room: Pick<DraftRoom, "order" | "you">): string {
+  const order = room.order ?? [];
+  const mine = order.find((o) => o.team_id === room.you?.team_id)?.pick;
+  if (!mine) return "Snake order: the order turns around every round.";
+  const tail = mine % 100 > 10 && mine % 100 < 14 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[mine % 10] ?? "th";
+  return `You pick ${mine}${tail} of ${order.length}. The order turns around every round.`;
+}
+export const DRAFT_AUTO_EARLY_ON = "Autopick is on. Your picks go in right away, so nobody waits for you.";
+export const DRAFT_AUTO_EARLY_OFF = "Can't make it? Turn this on and your picks go in right away, from your queue first.";
 export const DRAFT_AUTO_MISSED = "You missed two picks, so autopick is on. Turn it off when you are back.";
 export const DRAFT_QUEUE_NOT_SAVED = "Queue not saved. Autopick may use an older queue until it saves.";
 export const DRAFT_LOAD_ERROR = "Could not open the draft room.";
@@ -241,6 +251,12 @@ export const DRAFT_AUTO_ALL_CONFIRM = "Start the computer draft";
 export const DRAFT_START_ANYWAY_CONFIRM = "Start anyway";
 export const DRAFT_START_ANYWAY_KEEP = "Wait";
 export const DRAFT_SECONDS_LABEL = "Time per pick";
+/** The times a commissioner can choose (modules/sim/draft_config.py SECONDS_CHOICES). */
+export const DRAFT_PICK_TIMES = [15, 30, 45, 60, 90, 120, 180, 300] as const;
+/** "45 seconds", "90 seconds", then "2 minutes" (the server's own words). */
+export const pickTimeText = (seconds: number): string => (seconds < 120 || seconds % 60 ? `${seconds} seconds` : `${seconds / 60} minutes`);
+/** The same on a small tab: "45s", "2m". */
+export const pickTimeShort = (seconds: number): string => (seconds < 120 || seconds % 60 ? `${seconds}s` : `${seconds / 60}m`);
 export const DRAFT_START_LABEL = "Draft starts";
 export const DRAFT_NEEDS_TIME = "Pick a day and time for the draft.";
 
@@ -259,6 +275,7 @@ const REASONS: Record<string, string> = {
   lineup_needs: "Your team still needs a starter at another position. Pick a player who fits.",
   position_limit: "Your team has all it can hold at that position.",
   already_started: "The draft already started.",
+  pause_for_time: "Pause the draft before changing the time per pick.",
   not_paused: "The draft is not paused.",
   already_paused: "The draft is already paused.",
   pause_first: "Pause the draft before taking a pick back.",
@@ -972,7 +989,7 @@ export function draftPlanOfRoom(room: RoomConfig): DraftPlan {
 export function draftCardLines(plan: DraftPlan | null | undefined): { headline: string; lines: string[] } {
   if (!plan || plan.type !== "live") return { headline: DRAFT_CARD_AUTO, lines: [DRAFT_CHOICE_AUTO_NOTE] };
   const when = plan.when_text ?? (plan.start_text ? `Starts ${plan.start_text}.` : "");
-  return { headline: DRAFT_CARD_LIVE, lines: [when, `${plan.seconds} seconds a pick.`].filter(Boolean) };
+  return { headline: DRAFT_CARD_LIVE, lines: [when, `${pickTimeText(plan.seconds)} a pick.`].filter(Boolean) };
 }
 
 export const DRAFT_STARTS_MANUAL = "When the commissioner starts it";
@@ -1002,7 +1019,7 @@ export function draftCardRows(plan: DraftPlan | null | undefined, order?: { valu
     const manual = plan.when === "manual";
     const starts = manual ? DRAFT_STARTS_MANUAL : plan.start_text ?? "";
     if (starts) rows.push({ key: "starts", glyph: "calendar", label: "Starts", value: starts, detail: manual ? (plan.when_text ?? "") : "" });
-    rows.push({ key: "per_pick", glyph: "clock", label: "Per pick", value: `${plan.seconds} seconds`, detail: "" });
+    rows.push({ key: "per_pick", glyph: "clock", label: "Per pick", value: pickTimeText(plan.seconds), detail: "" });
   }
   if (order?.value) rows.push({ key: "order", glyph: "shuffle", label: "Order", value: order.value, detail: order.detail });
   return rows;
@@ -1012,7 +1029,7 @@ export function draftCardRows(plan: DraftPlan | null | undefined, order?: { valu
 export function draftChoiceSummary(choice: DraftChoice, manualAllowed = true): string {
   if (choice.type !== "live") return "Automatic, the computer drafts";
   const when = manualAllowed && choice.when === "manual" ? "you start it" : choice.startAt ? draftStartLocalText(choice.startAt) : "pick a time";
-  return `Live, ${when}, ${choice.seconds} seconds a pick`;
+  return `Live, ${when}, ${pickTimeText(choice.seconds)} a pick`;
 }
 
 /** What the start button asks before it starts the league, by the kind of draft the league has. */

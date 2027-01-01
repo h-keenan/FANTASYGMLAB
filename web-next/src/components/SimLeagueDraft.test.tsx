@@ -97,6 +97,23 @@ describe("the live draft room", () => {
     expect(screen.getByTestId("pick-clock")).toHaveTextContent("00:41");
   });
 
+  it("the commissioner can change the time per pick while paused, and nobody else sees it", async () => {
+    const paused = { state: "paused" as const, clock: { ...room().clock!, ends_at: null, paused_seconds_left: 41 } };
+    const can = { pause: false, resume: true, undo: true, add_time: true, start_now: false, settings: false, pick_time: true };
+    apiMock.leagueDraftCommand.mockResolvedValue({ ok: true, reason: "" });
+    apiMock.getLeagueDraft.mockResolvedValue(room({ ...paused, commissioner: { is_host: true, can } }));
+    const view = render(<SimLeagueDraft id="lg1" />);
+    const box = await screen.findByTestId("draft-pick-time");
+    expect(within(box).getByRole("tab", { name: "90s" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(within(box).getByRole("tab", { name: "3m" }));
+    await waitFor(() => expect(apiMock.leagueDraftCommand).toHaveBeenCalledWith("lg1", "settings", { seconds: 180 }));
+    view.unmount();
+    apiMock.getLeagueDraft.mockResolvedValue(room(paused));
+    render(<SimLeagueDraft id="lg1" />);
+    await screen.findByText("The draft is paused");
+    expect(screen.queryByTestId("draft-pick-time")).toBeNull();
+  });
+
   it("sends one pick however many times Draft is tapped", async () => {
     apiMock.getLeagueDraft.mockResolvedValue(room());
     let finish: (v: unknown) => void = () => {};
@@ -141,6 +158,15 @@ describe("the live draft room", () => {
     const order = screen.getByTestId("draft-order");
     expect(order).toHaveTextContent("2. Night Owls (you)");
     expect(order).toHaveTextContent("AI GM");
+  });
+
+  it("autopick can be turned on before the draft starts", async () => {
+    apiMock.getLeagueDraft.mockResolvedValue(room({ state: "scheduled", clock: null, picks: [], picks_made: 0, you: { team_id: "b", auto: false } }));
+    apiMock.leagueDraftAuto.mockResolvedValue({ ok: true, reason: "" });
+    render(<SimLeagueDraft id="lg1" />);
+    const box = await screen.findByTestId("draft-autopick-early");
+    fireEvent.click(within(box).getByRole("switch", { name: /Autopick/ }));
+    await waitFor(() => expect(apiMock.leagueDraftAuto).toHaveBeenCalledWith("lg1", true));
   });
 
   it("after the last pick it shows the recap and opens the league", async () => {
@@ -198,7 +224,7 @@ describe("the room before the first pick", () => {
     fireEvent.click(within(await screen.findByTestId("draft-card")).getByRole("button", { name: "Change" }));
     expect(screen.queryByRole("tab", { name: "Automatic draft" })).toBeNull();  // the room has its own way to go automatic
     expect(await screen.findByRole("tab", { name: "When I start it" })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(within(screen.getByRole("tablist", { name: "Time per pick" })).getByRole("tab", { name: "60" }));
+    fireEvent.click(within(screen.getByRole("tablist", { name: "Time per pick" })).getByRole("tab", { name: "60s" }));
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(apiMock.leagueDraftCommand).toHaveBeenCalledWith("lg1", "settings", { seconds: 60 }));
   });
