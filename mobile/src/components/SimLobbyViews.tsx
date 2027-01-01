@@ -25,7 +25,8 @@ import { InfoCard, SeatBar } from './SimSetupParts';
 import { SimBirthFields } from './SimBirthFields';
 import { FriendDraftList } from './SimFriendDraftList';
 import { FriendDrafting } from './SimFriendLeagueParts';
-import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from './SimFriendSettings';
+import { COMMISSIONER_TITLE } from '../lib/simFriendCommissioner';
+import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary, LobbyTeamName } from './SimFriendSettings';
 import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
 import { ListRow, SegmentedControl, Surface } from './kit';
@@ -84,6 +85,8 @@ import {
   FRIEND_LEFT_BODY,
   FRIEND_LEFT_BODY_ENDED,
   FRIEND_LEFT_BODY_READ,
+  LOBBY_COMMISSIONER_NOTE,
+  lobbyDeletePrompt,
   FRIEND_LEFT_READ_ACTION,
   FRIEND_LEFT_TITLE,
   FRIEND_OPENING,
@@ -600,7 +603,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   const reloadLobby = () => api.getSimLobby(code).then((res) => res.lobby && setLobby(res.lobby)).catch(() => undefined);
   const { shown, hidden } = lobbyMembersShown(lobby.members, expanded);
   const deleteControl = (
-    <ConfirmInPlace label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
+    <ConfirmInPlace label="Delete league" mode="ask" prompt={lobbyDeletePrompt(Math.max(0, lobby.seats_filled - 1))} confirmLabel="Delete" errorText="Could not delete the league."
       onConfirm={async () => {
         const res = await api.deleteSimLobby(lobby.code);
         if (!res.ok) return false;
@@ -735,6 +738,12 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
               action={lobby.is_host && stage === 'before' && lobby.settings.editable ? <Button label={FRIEND_SETTINGS_EDIT} size="sm" variant="secondary" loading={editing === 'loading'} onPress={() => void startEdit()} /> : undefined} />
           )}
           {editError ? <AppText style={styles.body} accessibilityLiveRegion="polite">{editError}</AppText> : null}
+          {lobby.is_host && lobby.is_member && stage === 'before' ? (
+            <Surface open padding="none">
+              <ListRow title={COMMISSIONER_TITLE} subtitle={LOBBY_COMMISSIONER_NOTE} onPress={() => navigation.navigate('SimLobbyCommissioner', { code: lobby.code })} testID="commissioner-entry" />
+            </Surface>
+          ) : null}
+          {lobby.is_member && stage === 'before' ? <LobbyTeamName code={lobby.code} current={lobby.members.find((m) => m.is_you)?.team_name ?? ''} onSaved={() => void reloadLobby()} /> : null}
           {stage === 'before' ? <LobbyDraftCard lobby={lobby} onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); }} /> : null}
           {lobby.is_member && stage === 'before' ? <FriendDraftList code={lobby.code} scoring={friendPoolScoring(lobby)} locked={false} live={lobby.rules?.draft?.type === 'live'} /> : null}
           {lobby.is_member ? <FriendChanges changes={lobby.changes} /> : null}

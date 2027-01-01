@@ -220,6 +220,15 @@ export const FRIEND_LEFT_BODY_ENDED = "The season is over.";
 /** Somebody who left or was removed reads their old team's season once it has ended (read only). */
 export const FRIEND_LEFT_BODY_READ = "The season is over. You can still read how it went for your team.";
 export const FRIEND_LEFT_READ_ACTION = "Your season in review";
+/** Before the start, every person changes their own team name, and the commissioner has the running league's tools page. */
+export const FRIEND_TEAM_NAME_LABEL = "Your team name";
+export const FRIEND_TEAM_NAME_SAVE = "Save team name";
+export const LOBBY_COMMISSIONER_NOTE = "Rename the league, manage people or make a new code";
+/** The question before a commissioner deletes a lobby: with people in it, it says what they lose. */
+export function lobbyDeletePrompt(others: number): string {
+  if (others <= 0) return "Delete this league for everyone?";
+  return `Delete this league? ${others} ${others === 1 ? "person is" : "people are"} in it and will lose their place.`;
+}
 export const FRIEND_LEAVE_LABEL = "Leave league";
 export const FRIEND_LEAVE_PROMPT = "Leave this league? An AI GM takes over your team and you cannot take it back.";
 export const FRIEND_LEAVE_ERROR = "Could not leave the league. Try again.";

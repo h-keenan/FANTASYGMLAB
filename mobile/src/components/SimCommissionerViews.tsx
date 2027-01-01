@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import AppText from './AppText';
@@ -37,11 +37,13 @@ import {
   COMMISSIONER_TEAMS_TITLE,
   COMMISSIONER_TIME_LABEL,
   COMMISSIONER_TITLE,
+  VISIBILITY_WORDS,
   COMMISSIONER_WEEK_LABEL,
   EXTEND_NOTE,
   commissionerNotAvailableLine,
   commissionerOutcome,
   commissionerPage,
+  commissionerReasonMessage,
   commissionerRoute,
   commissionerRowLine,
   commissionerRows,
@@ -78,13 +80,16 @@ import { spacing } from '../theme';
  * a sheet with their one control, and one row per team that opens the actions that fit its seat. Web twin:
  * web-next/src/components/SimCommissioner.tsx. Words, rows and rules: lib/simFriendCommissioner.ts.
  */
+/** Before the start the same page runs against the lobby (its code stands in for the league id). */
+type LobbyTools = { code: string; onCode: (next: string) => void };
+
 type Runner = {
   busy: boolean;
   run: (action: CommissionerAction, body: object | undefined, ctx?: OutcomeContext, teamId?: string) => Promise<CommissionerOutcome> | undefined;
 };
 
 /** One write at a time (a double tap sends once). Every answer but a lost connection reads the league again so the rows show what the server says. */
-function useRunner(id: string, reload: () => void): Runner {
+function useRunner(id: string, reload: () => void, lobby?: LobbyTools): Runner {
   const [flight] = useState(() => createSingleFlight());
   const [busy, setBusy] = useState(false);
   const run = useCallback<Runner['run']>(
@@ -94,17 +99,18 @@ function useRunner(id: string, reload: () => void): Runner {
         let res = null;
         let failure: unknown = null;
         try {
-          res = await api.commissionerAction(id, commissionerRoute(action, teamId), body);
+          res = lobby ? await api.lobbyCommissionerAction(lobby.code, commissionerRoute(action, teamId), body) : await api.commissionerAction(id, commissionerRoute(action, teamId), body);
         } catch (e) {
           failure = e;
         }
         const out = commissionerOutcome(action, res, failure, Date.now(), ctx);
         setBusy(false);
+        if (lobby && res?.ok && res.code) lobby.onCode(res.code); // a new code: the page moves to it before it reads the lobby again
         if (out.kind === 'retry') return failure ? ({ kind: 'retry', message: simErrorText(failure, out.message) } as CommissionerOutcome) : out;
         reload();
         return out;
       }),
-    [flight, id, reload],
+    [flight, id, reload, lobby],
   );
   return { busy, run };
 }
@@ -223,7 +229,32 @@ function RulesForm({ c, busy, submit, error }: FormProps) {
   );
 }
 
-const SHEET_TITLES: Record<ToolKey, string> = { rename: 'League name', week_length: 'Week length', game_time: 'Game time', extend: 'More time', pause: 'Pause', rules: 'League rules' };
+function VisibilityForm({ c, busy, submit, error }: FormProps) {
+  const styles = useLeagueStyles();
+  const tool = c.tools!.visibility!;
+  const [pick, setPick] = useState<'invite' | 'public'>(tool.current);
+  return (
+    <View style={styles.stack}>
+      <SegmentedTabBar<string> options={(['invite', 'public'] as const).map((k) => ({ key: k, label: VISIBILITY_WORDS[k] }))} active={pick} onChange={(k) => setPick(k as 'invite' | 'public')} />
+      <AppText style={styles.body}>{pick === 'public' ? 'Anyone can find the league in the public list and join.' : 'Only people with the league code can join.'}</AppText>
+      <Problem text={error} />
+      <Button label="Save" loading={busy} disabled={pick === tool.current} disabledReason="Pick a different choice to save." onPress={() => submit('visibility', { visibility: pick })} />
+    </View>
+  );
+}
+
+function NewCodeForm({ c, busy, submit, error }: FormProps) {
+  const styles = useLeagueStyles();
+  return (
+    <View style={styles.stack}>
+      <AppText style={styles.body}>{`The code is ${c.tools!.new_code!.code} now. A new code makes the old code and old links stop working. People already in stay in.`}</AppText>
+      <Problem text={error} />
+      <Button label="Make a new code" loading={busy} onPress={() => submit('new-code', undefined)} />
+    </View>
+  );
+}
+
+const SHEET_TITLES: Record<ToolKey, string> = { rename: 'League name', week_length: 'Week length', game_time: 'Game time', extend: 'More time', pause: 'Pause', rules: 'League rules', visibility: 'Who can join', new_code: 'League code' };
 
 function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommissioner; now: number; runner: Runner; onClose: () => void }) {
   const [lines, setLines] = useState<string[] | null>(null);
@@ -239,17 +270,17 @@ function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommis
   const title = k === 'pause' && c.pause.paused ? 'Paused' : SHEET_TITLES[k];
   return (
     <Sheet open onClose={onClose} title={title} size="sm" testID="commissioner-sheet">
-      {lines ? <DoneNote lines={lines} onDone={onClose} /> : k === 'rename' ? <RenameForm {...form} /> : k === 'week_length' ? <WeekForm {...form} /> : k === 'game_time' ? <TimeForm {...form} /> : k === 'extend' ? <MoreTimeForm {...form} /> : k === 'rules' ? <RulesForm {...form} /> : <PauseForm {...form} />}
+      {lines ? <DoneNote lines={lines} onDone={onClose} /> : k === 'rename' ? <RenameForm {...form} /> : k === 'week_length' ? <WeekForm {...form} /> : k === 'game_time' ? <TimeForm {...form} /> : k === 'extend' ? <MoreTimeForm {...form} /> : k === 'rules' ? <RulesForm {...form} /> : k === 'visibility' ? <VisibilityForm {...form} /> : k === 'new_code' ? <NewCodeForm {...form} /> : <PauseForm {...form} />}
     </Sheet>
   );
 }
 
-function TeamSheet({ seat, c, runner, onClose }: { seat: CommissionerSeat; c: FriendCommissioner; runner: Runner; onClose: () => void }) {
+function TeamSheet({ seat, c, runner, onClose, lobby }: { seat: CommissionerSeat; c: FriendCommissioner; runner: Runner; onClose: () => void; lobby: boolean }) {
   const styles = useLeagueStyles();
   const [confirm, setConfirm] = useState<SeatAction | null>(null);
   const [lines, setLines] = useState<string[] | null>(null);
   const [error, setError] = useState('');
-  const actions = seatActions(seat, c.tools);
+  const actions = seatActions(seat, c.tools, lobby);
   const go = async (a: SeatAction) => {
     setError('');
     const out = await runner.run(a.action, undefined, { teamName: seat.team_name }, seat.team_id);
@@ -266,7 +297,7 @@ function TeamSheet({ seat, c, runner, onClose }: { seat: CommissionerSeat; c: Fr
         <DoneNote lines={lines} onDone={onClose} />
       ) : confirm ? (
         <View style={styles.stack} testID="commissioner-confirm">
-          <AppText style={styles.body} accessibilityRole="alert">{seatConfirmText(confirm.action, seat.team_name)}</AppText>
+          <AppText style={styles.body} accessibilityRole="alert">{seatConfirmText(confirm.action, seat.team_name, lobby)}</AppText>
           <Problem text={error} />
           <Button label={seatConfirmLabel(confirm.action)} variant={confirm.danger ? 'danger' : 'primary'} loading={runner.busy} onPress={() => void go(confirm)} />
           <Button label={COMMISSIONER_KEEP} variant="ghost" onPress={() => setConfirm(null)} />
@@ -287,10 +318,10 @@ function TeamSheet({ seat, c, runner, onClose }: { seat: CommissionerSeat; c: Fr
   );
 }
 
-function CommissionerContent({ id, name, c, reload }: { id: string; name: string; c: FriendCommissioner; reload: () => void }) {
+function CommissionerContent({ id, name, c, reload, lobby }: { id: string; name: string; c: FriendCommissioner; reload: () => void; lobby?: LobbyTools }) {
   const styles = useLeagueStyles();
   const now = useNow();
-  const runner = useRunner(id, reload);
+  const runner = useRunner(id, reload, lobby);
   const [sheet, setSheet] = useState<ToolKey | null>(null);
   const [team, setTeam] = useState<string | null>(null);
   const rows = commissionerRows(c, now);
@@ -322,7 +353,7 @@ function CommissionerContent({ id, name, c, reload }: { id: string; name: string
       <Surface padding="none">
         <View testID="commissioner-teams">
           {c.seats.map((s, i) => {
-            const can = seatActions(s, c.tools).length > 0;
+            const can = seatActions(s, c.tools, Boolean(lobby)).length > 0;
             const tag = seatTagLabel(s);
             return (
               <ListRow
@@ -343,7 +374,7 @@ function CommissionerContent({ id, name, c, reload }: { id: string; name: string
       </Surface>
       {quiet ? <AppText style={styles.caption} testID="commissioner-not-available">{quiet}</AppText> : null}
       {sheet ? <ToolSheet k={sheet} c={c} now={now} runner={runner} onClose={() => setSheet(null)} /> : null}
-      {seat ? <TeamSheet seat={seat} c={c} runner={runner} onClose={() => setTeam(null)} /> : null}
+      {seat ? <TeamSheet seat={seat} c={c} runner={runner} onClose={() => setTeam(null)} lobby={Boolean(lobby)} /> : null}
     </>
   );
 }
@@ -374,6 +405,37 @@ export function SimLeagueCommissionerView({ id }: { id: string }) {
     <LeagueScroll onRefresh={res.reload}>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
       <CommissionerContent id={id} name={name} c={friend.commissioner} reload={res.reload} />
+    </LeagueScroll>
+  );
+}
+
+/** The same page before the start: the lobby's commissioner block (stage "lobby") drawn by the same rows, sheets and team actions. */
+export function SimLobbyCommissionerView({ code, onCode }: { code: string; onCode: (next: string) => void }) {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<{ phase: 'loading' | 'ready' | 'error' | 'gone'; c: FriendCommissioner | null; name: string; message: string }>({ phase: 'loading', c: null, name: '', message: '' });
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getLobbyCommissioner(code)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok && res.commissioner) setState({ phase: 'ready', c: res.commissioner, name: res.name ?? '', message: '' });
+        else setState({ phase: 'gone', c: null, name: '', message: commissionerReasonMessage(res.reason, res.message) });
+      })
+      .catch(() => !cancelled && setState((s) => (s.phase === 'ready' ? s : { phase: 'error', c: null, name: '', message: COMMISSIONER_LOAD_ERROR })));
+    return () => {
+      cancelled = true;
+    };
+  }, [code, attempt]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const lobby = useMemo(() => ({ code, onCode }), [code, onCode]);
+  if (state.phase === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
+  if (state.phase === 'error') return <LeagueScroll><ErrorState compact message={state.message} onRetry={reload} /></LeagueScroll>;
+  if (state.phase === 'gone' || !state.c) return <LeagueScroll><EmptyState icon="trophy-outline" title={COMMISSIONER_NOT_AVAILABLE.title} subtitle={state.message} /></LeagueScroll>;
+  if (!state.c.tools) return <LeagueScroll><EmptyState icon="trophy-outline" title={COMMISSIONER_NOT_YOU.title} subtitle={COMMISSIONER_NOT_YOU.subtitle} /></LeagueScroll>;
+  return (
+    <LeagueScroll onRefresh={reload}>
+      <CommissionerContent id={code} name={state.name} c={state.c} reload={reload} lobby={lobby} />
     </LeagueScroll>
   );
 }

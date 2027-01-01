@@ -48,6 +48,7 @@ const apiMock = vi.hoisted(() => ({
   getFriendInviteSheet: vi.fn(),
   leaveLeague: vi.fn(),
   sendLeagueCommand: vi.fn(),
+  setSimLobbyTeamName: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
@@ -159,6 +160,28 @@ describe("create a friend lobby", () => {
     fireEvent.change(await screen.findByPlaceholderText("Sunday Scaries"), { target: { value: "X" } });
     fireEvent.click(screen.getByRole("button", { name: "Create league" }));
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+});
+
+describe("a lobby before the start: the commissioner's tools and your own team name", () => {
+  it("the commissioner gets the running league's tools page as a link, and everybody changes their own team name", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    apiMock.setSimLobbyTeamName.mockResolvedValue({ ok: true, reason: "", team_name: "Hosts United" });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const entry = await screen.findByTestId("commissioner-entry");
+    expect(entry).toHaveAttribute("href", "/sim-lobby/K7QX2M/commissioner");
+    const box = within(await screen.findByTestId("lobby-team-name")).getByRole("textbox");
+    expect(screen.getByRole("button", { name: "Save team name" })).toBeDisabled();
+    fireEvent.change(box, { target: { value: "Hosts United" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save team name" }));
+    await waitFor(() => expect(apiMock.setSimLobbyTeamName).toHaveBeenCalledWith("K7QX2M", "Hosts United"));
+  });
+
+  it("a member has the team name box and no commissioner tools", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_MEMBER));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByTestId("lobby-team-name")).toBeInTheDocument();
+    expect(screen.queryByTestId("commissioner-entry")).toBeNull();
   });
 });
 

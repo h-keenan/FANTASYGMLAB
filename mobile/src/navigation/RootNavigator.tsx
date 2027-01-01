@@ -202,6 +202,7 @@ export type RootStackParamList = {
   SimLobby: undefined;
   SimLobbyCreate: undefined;
   SimLobbyDetail: { code: string };
+  SimLobbyCommissioner: { code: string };
   // Friends leagues (the beginner path), only reachable when the server says the feature is on. `FriendInvite` is also in the signed-out stack.
   FriendLeagueHome: { code: string };
   FriendInvite: { code: string };

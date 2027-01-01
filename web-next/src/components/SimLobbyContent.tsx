@@ -19,11 +19,12 @@ import { InfoCard, SeatBar } from "@/components/SimSetupParts";
 import { SimBirthFields } from "@/components/SimBirthFields";
 import { FriendDraftList } from "@/components/SimFriendDraftList";
 import { FriendDrafting } from "@/components/SimFriendLeagueParts";
-import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from "@/components/SimFriendSettings";
+import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary, LobbyTeamName } from "@/components/SimFriendSettings";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
+import { COMMISSIONER_TITLE } from "@/lib/simFriendCommissioner";
 import { JoinWithCode } from "@/components/JoinWithCode";
 import { Tag } from "@/components/ui/Tag";
 import { useRequireUsername } from "@/context/UsernameGateContext";
@@ -66,6 +67,8 @@ import {
   FRIEND_LEFT_BODY,
   FRIEND_LEFT_BODY_ENDED,
   FRIEND_LEFT_BODY_READ,
+  LOBBY_COMMISSIONER_NOTE,
+  lobbyDeletePrompt,
   FRIEND_LEFT_READ_ACTION,
   FRIEND_LEFT_TITLE,
   FRIEND_OPENING,
@@ -595,7 +598,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const reloadLobby = () => api.getSimLobby(code).then((res) => res.lobby && setLobby(res.lobby)).catch(() => undefined);
   const { shown, hidden } = lobbyMembersShown(lobby.members, expanded);
   const deleteControl = (
-    <ConfirmInPlace variant="button" label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
+    <ConfirmInPlace variant="button" label="Delete league" mode="ask" prompt={lobbyDeletePrompt(Math.max(0, lobby.seats_filled - 1))} confirmLabel="Delete" errorText="Could not delete the league."
       onConfirm={async () => {
         const res = await api.deleteSimLobby(lobby.code);
         if (!res.ok) return false;
@@ -733,6 +736,12 @@ export function SimLobbyDetail({ code }: { code: string }) {
       <>
       {friendLobby && lobby.settings ? (
         <>
+          {lobby.is_host && lobby.is_member && stage === "before" ? (
+            <Surface padding="none">
+              <ListRow title={COMMISSIONER_TITLE} subtitle={LOBBY_COMMISSIONER_NOTE} href={`/sim-lobby/${encodeURIComponent(lobby.code)}/commissioner`} testId="commissioner-entry" />
+            </Surface>
+          ) : null}
+          {lobby.is_member && stage === "before" ? <LobbyTeamName code={lobby.code} current={lobby.members.find((m) => m.is_you)?.team_name ?? ""} onSaved={() => void reloadLobby()} /> : null}
           {editing !== "closed" && editing !== "loading" && stage === "before" ? (
             <FriendSettingsEditor options={editing} lobby={lobby} teamCounts={editing.team_counts.filter((n) => n >= lobby.seats_filled)}
               onClose={() => setEditing("closed")}

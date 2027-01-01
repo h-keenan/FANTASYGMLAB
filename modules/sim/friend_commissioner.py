@@ -32,8 +32,8 @@ from modules.sim import real_locks
 from modules.sim.game_state import Emitter, ai_runs, clear_seat_prefs, switch_on, untouched
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import GONE, LeagueStore, iso, parse_time
-from modules.sim.lobby import NAME_MAX, reply
-from modules.sim.names import clean_name
+from modules.sim.lobby import NAME_MAX, TEAM_NAME_MAX, VISIBILITIES, LobbyStore, new_code, reply
+from modules.sim.names import TEAM_NAME_TAKEN, clean_name, name_key
 
 TRIES = 4
 EVENT_TRIES = 6
@@ -62,6 +62,9 @@ MESSAGES = {
     "cannot_transfer_self": "You are already the commissioner.",
     "commissioner_unavailable": "Commissioner tools are not set up yet.",
     "friend_leagues_unavailable": "Friends leagues are not available.",
+    "lobby_not_found": "That league was not found.",
+    "lobby_started": "This league has already started.",
+    "team_name_taken": TEAM_NAME_TAKEN,
     "nfl_calendar": "This league plays on the NFL calendar: weeks start and settle with the real games, so the commissioner cannot pause it, add time, "
                     "or change the week length or game time. Rename, remove, hand a team to an AI GM and invite back still work.",
 }
@@ -827,3 +830,220 @@ def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
                      "message": MESSAGES["nfl_calendar"]}} if real_locks.is_real(league) else {}),
         "locked": LOCKED, "not_available": {k: v for k, v in NOT_AVAILABLE.items() if not (trades_on and k == "trades")},
     }
+
+
+# ------------------------------------------------------------ a lobby that has not started
+#
+# The same commissioner, the same tools and the same words, before the first game: rename the league, make a new code, switch invite and public,
+# remove a person, hand the role over, invite a removed person back. A lobby has no league row yet, so each tool is one conditional write of the
+# LOBBY row (``LobbyStore.update_settings``: it holds only while the lobby has not started and nobody changed it since it was read), and the
+# change log is the lobby's own (its id is the league's id). What a lobby needs to remember that has no column of its own (who was removed) lives in
+# the lobby's existing ``rules`` JSON under ``LOBBY_KEY``; friend_rules never reads it and the start does not copy it.
+
+LOBBY_KEY = "lobby"
+
+
+def lobby_extra(row: Mapping[str, Any]) -> dict[str, Any]:
+    raw = (row.get("rules") or {}).get(LOBBY_KEY)
+    return dict(raw) if isinstance(raw, Mapping) else {}
+
+
+def lobby_removed(row: Mapping[str, Any], user_id: str) -> bool:
+    """True when the commissioner removed this person from the lobby (they cannot join again with the code until invited back)."""
+
+    return any(str(r.get("user")) == user_id for r in lobby_extra(row).get("removed") or [])
+
+
+def _lobby_gate(lobbies: LobbyStore, lobby_id: str, user_id: str, *, host: bool = True):
+    """(row, members, None) for the commissioner of a lobby that has not started (any member when ``host`` is False), or (None, None, reply)."""
+
+    row = lobbies.by_id(lobby_id)
+    if row is None:
+        return None, None, say("lobby_not_found")
+    members = lobbies.members([lobby_id])[lobby_id]
+    if not any(str(m["user_id"]) == user_id for m in members):
+        return None, None, say("lobby_not_found")  # a stranger and a removed person get what a code that does not exist gets
+    if row.get("started_at"):
+        return None, None, say("lobby_started")
+    if host and str(row.get("host_user_id") or "") != user_id:
+        return None, None, say("not_host")
+    return row, members, None
+
+
+def _lobby_change(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, make, now: datetime, *, kind: str, summary: str,
+                  changes: list[dict[str, Any]] | None = None, **payload: Any) -> dict[str, Any]:
+    """Read the lobby, let ``make(row, members)`` answer the values to write (or a reply to send instead), write them conditional on the row
+    not having changed, and log one plain line. Tries again when somebody else changed the lobby in between."""
+
+    fl.require_log(leagues)
+    for _ in range(TRIES):
+        row, members, err = _lobby_gate(lobbies, lobby_id, user_id)
+        if err:
+            return err
+        made = make(row, members)
+        if "reason" in made:
+            return made
+        values, out = made["values"], made["reply"]
+        if not values:
+            return reply(changed=False, **out)
+        if lobbies.update_settings(lobby_id, int(row.get("settings_rev") or 0), values):
+            fl.append_change(leagues, lobby_id, kind, user_id, {"summary": summary, **({"changes": changes} if changes else {}), **payload}, now)
+            return reply(changed=True, **out)
+    return say("busy")
+
+
+def _with_extra(row: Mapping[str, Any], **extra: Any) -> dict[str, Any]:
+    rules = dict(row.get("rules") or {})
+    rules[LOBBY_KEY] = {**lobby_extra(row), **extra}
+    return {"rules": rules}
+
+
+def lobby_rename(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
+    name = clean_name(body.get("name"), NAME_MAX, field="name")
+    if not name:
+        raise ValueError("name is required.")
+    old = {"v": ""}
+
+    def make(row, _members):
+        old["v"] = str(row["name"])
+        return {"values": {"name": name} if old["v"] != name else {}, "reply": {"name": name}}
+
+    return _lobby_change(lobbies, leagues, lobby_id, user_id, make, now, kind="league_renamed",
+                         summary="The commissioner renamed the league.", changes=[{"field": "name", "label": "League name", "from_text": "", "to_text": name}])
+
+
+def lobby_visibility(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
+    want = body.get("visibility")
+    if want not in VISIBILITIES:
+        raise ValueError("visibility must be invite or public.")
+
+    def make(row, _members):
+        return {"values": {"visibility": want} if row["visibility"] != want else {}, "reply": {"visibility": want}}
+
+    word = {"invite": "invite only", "public": "public"}[want]
+    return _lobby_change(lobbies, leagues, lobby_id, user_id, make, now, kind="visibility_changed", summary=f"The commissioner made the league {word}.")
+
+
+def lobby_new_code(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, now: datetime) -> dict[str, Any]:
+    """A new six letter code. The old code stops working at once, so an old link goes nowhere; people already in stay in."""
+
+    fresh = {"code": ""}
+
+    def make(_row, _members):
+        for _ in range(8):
+            code = new_code()
+            if lobbies.by_code(code) is None:
+                fresh["code"] = code
+                return {"values": {"code": code}, "reply": {"code": code}}
+        return say("busy")
+
+    return _lobby_change(lobbies, leagues, lobby_id, user_id, make, now, kind="code_changed",
+                         summary="The commissioner made a new league code. The old code no longer works.")
+
+
+def _by_ref(lobby_id: str, members: list[Mapping[str, Any]], ref: str) -> Mapping[str, Any] | None:
+    return next((m for m in members if friend_rules.member_ref(lobby_id, str(m["user_id"])) == str(ref)), None)
+
+
+def lobby_remove(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, ref: str, now: datetime) -> dict[str, Any]:
+    """Remove a person from the lobby. They are told what a removed manager is told in a running league, and cannot join with the code again
+    unless the commissioner invites them back. The record is written first, so there is no moment they could slip back in."""
+
+    who: dict[str, Any] = {}
+
+    def make(row, members):
+        target = _by_ref(lobby_id, members, ref)
+        if target is None:
+            return say("seat_not_found")
+        if str(target["user_id"]) == user_id:
+            return say("cannot_remove_self")
+        who.update(target)
+        removed = [r for r in lobby_extra(row).get("removed") or [] if str(r.get("user")) != str(target["user_id"])]
+        removed.append({"user": str(target["user_id"]), "team_name": str(target["team_name"])[:TEAM_NAME_MAX]})
+        return {"values": _with_extra(row, removed=removed), "reply": {"team_id": ref}}
+
+    out = _lobby_change(lobbies, leagues, lobby_id, user_id, make, now, kind="member_removed", summary="The commissioner removed a manager.")
+    if out.get("ok") and who:
+        lobbies.remove_member(lobby_id, str(who["user_id"]))
+    return out
+
+
+def lobby_invite_back(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, ref: str, now: datetime) -> dict[str, Any]:
+    def make(row, _members):
+        removed = lobby_extra(row).get("removed") or []
+        keep = [r for r in removed if friend_rules.member_ref(lobby_id, str(r.get("user"))) != str(ref)]
+        if len(keep) == len(removed):
+            return say("seat_not_found")
+        return {"values": _with_extra(row, removed=keep), "reply": {"team_id": ref}}
+
+    return _lobby_change(lobbies, leagues, lobby_id, user_id, make, now, kind="member_invited_back",
+                         summary="The commissioner invited a removed manager back. They can join with the code again.")
+
+
+def lobby_transfer(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, ref: str, now: datetime) -> dict[str, Any]:
+    """Hand the commissioner role to another person in the lobby. One update conditional on the commissioner still being the caller."""
+
+    fl.require_log(leagues)
+    row, members, err = _lobby_gate(lobbies, lobby_id, user_id)
+    if err:
+        return err
+    target = _by_ref(lobby_id, members, ref)
+    if target is None:
+        return say("not_active_member")
+    if str(target["user_id"]) == user_id:
+        return say("cannot_transfer_self")
+    if not lobbies.set_host(lobby_id, str(target["user_id"]), was=user_id):
+        return say("not_host")
+    fl.append_change(leagues, lobby_id, "host_changed", user_id, {"from_user": user_id, "to_user": str(target["user_id"]), "reason": "transferred"}, now)
+    return reply(team_id=ref, is_host=True)
+
+
+def lobby_team_name(lobbies: LobbyStore, lobby_id: str, user_id: str, body: Mapping[str, Any]) -> dict[str, Any]:
+    """Any person in the lobby, the commissioner too, changes their own team name. Two people never hold the same name."""
+
+    name = clean_name(body.get("team_name"), TEAM_NAME_MAX, field="team_name")
+    if not name:
+        raise ValueError("team_name is required.")
+    row, members, err = _lobby_gate(lobbies, lobby_id, user_id, host=False)
+    if err:
+        return err
+    if any(str(m["user_id"]) != user_id and name_key(m["team_name"]) == name_key(name) for m in members):
+        return say("team_name_taken")
+    lobbies.set_member_name(lobby_id, user_id, name)
+    return reply(changed=True, team_name=name)
+
+
+def lobby_tools(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str) -> dict[str, Any]:
+    """The tools a lobby's commissioner has now, in the shape the running league sends (the ones that make no sense before the start are off)."""
+
+    lid = str(row["id"])
+    others = [friend_rules.member_ref(lid, str(m["user_id"])) for m in members if str(m["user_id"]) != viewer]
+    removed = [friend_rules.member_ref(lid, str(r.get("user"))) for r in lobby_extra(row).get("removed") or []]
+    off = lambda: _tool(False, "not_started", message="")  # noqa: E731
+    return {
+        "rename": _tool(True, current=str(row["name"]), max_length=NAME_MAX),
+        "week_length": off(), "game_time": off(), "extend": off(), "pause": off(), "resume": off(), "hand_to_ai": off(), "open_seat": off(), "close_seat": off(),
+        "remove_member": _tool(bool(others), "seat_not_found", teams=others),
+        "transfer": _tool(bool(others), "not_active_member", teams=others),
+        "invite_back": _tool(bool(removed), "seat_not_found", teams=removed),
+        "visibility": _tool(True, current=str(row["visibility"])),
+        "new_code": _tool(True, code=str(row["code"])),
+    }
+
+
+def lobby_block(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str) -> dict[str, Any]:
+    """The ``commissioner`` block of a lobby that has not started: the same shape a running league sends, so one page draws both. ``stage`` says which.
+    People are listed by an opaque ``ref`` (the ``team_id`` of a seat), removed people last."""
+
+    lid = str(row["id"])
+    host = str(row.get("host_user_id") or "")
+    seats_out = [{"team_id": friend_rules.member_ref(lid, str(m["user_id"])), "team_name": str(m["team_name"]), "state": "person", "is_you": str(m["user_id"]) == viewer,
+                  "is_host": str(m["user_id"]) == host, "ai_running": False, "untouched": False} for m in members]
+    if host == viewer:
+        seats_out += [{"team_id": friend_rules.member_ref(lid, str(r.get("user"))), "team_name": str(r.get("team_name") or "A manager"), "state": "removed",
+                       "is_you": False, "is_host": False, "ai_running": False, "untouched": False} for r in lobby_extra(row).get("removed") or []]
+    hours = int(row["week_hours"])
+    return {"stage": "lobby", "is_commissioner": host == viewer, "available": True, "seats": seats_out,
+            "clock": {"week_hours": hours, "week_label": fs.WEEK_LABELS.get(hours, ""), "game_time_utc": "", "next_due_at": None, "extended_hours": 0},
+            "pause": {"paused": False, "since": None, "resumes_by": None, "max_hours": 0, "budget_hours": 0, "days_left": 0, "remaining_seconds": None},
+            "tools": lobby_tools(row, members, viewer) if host == viewer else None, "locked": {}, "not_available": {}}

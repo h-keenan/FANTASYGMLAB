@@ -156,10 +156,46 @@ def _hours(value: Any) -> int:
     return int(value)
 
 
+EDIT_KEYS = frozenset({"settings", "teams", "week_hours", "playoff_teams", "draft_order", "trade_deadline", "trade_review", "waiver_mode", "waiver_budget", "draft"})
+LOBBY_TOOL_KEYS = ("name", "visibility")  # changed by the commissioner tools (friend_commissioner.py), the one owner; the settings route only passes them on
+
+
 def edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], user_id: str, body: Mapping[str, Any],
                   now: datetime, kickoff: datetime | None = None) -> dict[str, Any]:
     """The host changes settings, team count or week length until the lobby starts. Only what is sent changes. Everyone who can see the
-    lobby sees the new settings at once; members also get a line in the change log (when, and what changed)."""
+    lobby sees the new settings at once; members also get a line in the change log (when, and what changed).
+
+    A setting this cannot change is refused by name, never answered ``ok`` and ignored. The league name and who can join are changed by the
+    commissioner tools (friend_commissioner.py); sent here they go to the same code."""
+
+    unhandled = sorted(k for k in body if k not in EDIT_KEYS and k not in LOBBY_TOOL_KEYS and k not in friend_rules.SWITCHES)
+    if unhandled:
+        return reply("setting_not_available", message="That cannot be changed here: " + ", ".join(unhandled) + ".", fields=unhandled)
+    sent_tools = [k for k in LOBBY_TOOL_KEYS if k in body]
+    if not sent_tools:
+        return _edit_settings(lobbies, leagues, row, user_id, body, now, kickoff)
+    from modules.sim import friend_commissioner as tools  # late: it reads this module
+
+    lid = str(row["id"])
+    done: list[dict[str, Any]] = []
+    for key in sent_tools:
+        out = (tools.lobby_rename(lobbies, leagues, lid, user_id, {"name": body["name"]}, now) if key == "name"
+               else tools.lobby_visibility(lobbies, leagues, lid, user_id, {"visibility": body["visibility"]}, now))
+        if not out.get("ok"):
+            return out
+        if out.get("changed"):
+            done.append({"field": key, "label": "League name" if key == "name" else "Who can join",
+                         "from_text": "", "to_text": str(out.get("name") if key == "name" else out.get("visibility"))})
+    rest = {k: v for k, v in body.items() if k not in LOBBY_TOOL_KEYS}
+    fresh = lobbies.by_id(lid) or row
+    out = _edit_settings(lobbies, leagues, fresh, user_id, rest, now, kickoff) if rest else reply(row=fresh, changed=[])
+    if out.get("ok") and done:
+        out = {**out, "changed": [*done, *(out.get("changed") or [])]}
+    return out
+
+
+def _edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], user_id: str, body: Mapping[str, Any],
+                   now: datetime, kickoff: datetime | None = None) -> dict[str, Any]:
 
     lid = str(row["id"])
     if str(row["host_user_id"]) != user_id:
@@ -191,7 +227,8 @@ def edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
             return reply(row=row, changed=[])
         values: dict[str, Any] = {"settings": host, "teams": teams, "week_hours": hours}
         if rule_changes or ("rules" in row and rules != friend_rules.stored(row)):
-            values["rules"] = rules
+            kept = (row.get("rules") or {}).get("lobby")  # what the commissioner tools keep in the same JSON (who was removed) is never dropped by an edit
+            values["rules"] = {**rules, **({"lobby": kept} if kept else {})}
         if lobbies.update_settings(lid, int(row.get("settings_rev") or 0), values):
             append_change(leagues, lid, "settings_changed", user_id, {"changes": changes}, now)
             return reply(row=lobbies.by_id(lid), changed=changes)

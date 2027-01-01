@@ -1,7 +1,8 @@
 "use client";
 
 import { DeskGrid } from "@/components/ui/DeskColumns";
-import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -34,12 +35,14 @@ import {
   COMMISSIONER_TEAMS_TITLE,
   COMMISSIONER_TIME_LABEL,
   COMMISSIONER_TITLE,
+  VISIBILITY_WORDS,
   COMMISSIONER_LOAD_ERROR,
   COMMISSIONER_WEEK_LABEL,
   EXTEND_NOTE,
   commissionerNotAvailableLine,
   commissionerOutcome,
   commissionerPage,
+  commissionerReasonMessage,
   commissionerRoute,
   commissionerRowLine,
   commissionerRows,
@@ -78,13 +81,16 @@ import { LEAGUE_REFRESH_ERROR, leagueGoneTitle, leagueReasonMessage, leagueScree
  */
 const muted = { color: "var(--color-text-secondary)" } as const;
 
+/** Before the start the same page runs against the lobby (its code stands in for the league id). */
+type LobbyTools = { code: string; onCode: (next: string) => void };
+
 type Runner = {
   busy: boolean;
   run: (action: CommissionerAction, body: object | undefined, ctx?: OutcomeContext, teamId?: string) => Promise<CommissionerOutcome> | undefined;
 };
 
 /** One write at a time (a double tap sends once). Every answer but a lost connection reads the league again so the rows show what the server says. */
-function useRunner(id: string, reload: () => void): Runner {
+function useRunner(id: string, reload: () => void, lobby?: LobbyTools): Runner {
   const [flight] = useState(() => createSingleFlight());
   const [busy, setBusy] = useState(false);
   const run = useCallback<Runner["run"]>(
@@ -94,17 +100,18 @@ function useRunner(id: string, reload: () => void): Runner {
         let res = null;
         let failure: unknown = null;
         try {
-          res = await api.commissionerAction(id, commissionerRoute(action, teamId), body);
+          res = lobby ? await api.lobbyCommissionerAction(lobby.code, commissionerRoute(action, teamId), body) : await api.commissionerAction(id, commissionerRoute(action, teamId), body);
         } catch (e) {
           failure = e;
         }
         const out = commissionerOutcome(action, res, failure, Date.now(), ctx);
         setBusy(false);
+        if (lobby && res?.ok && res.code) lobby.onCode(res.code); // a new code: the page moves to it before it reads the lobby again
         if (out.kind === "retry") return failure ? ({ kind: "retry", message: simErrorText(failure, out.message) } as CommissionerOutcome) : out;
         reload();
         return out;
       }),
-    [flight, id, reload],
+    [flight, id, reload, lobby],
   );
   return { busy, run };
 }
@@ -217,7 +224,31 @@ function RulesForm({ c, busy, submit, error }: FormProps) {
   );
 }
 
-const SHEET_TITLES: Record<ToolKey, string> = { rename: "League name", week_length: "Week length", game_time: "Game time", extend: "More time", pause: "Pause", rules: "League rules" };
+function VisibilityForm({ c, busy, submit, error }: FormProps) {
+  const tool = c.tools!.visibility!;
+  const [pick, setPick] = useState<"invite" | "public">(tool.current);
+  const same = pick === tool.current;
+  return (
+    <div className="flex flex-col gap-4">
+      <PillRow ariaLabel="Who can join" variant="fill" options={(["invite", "public"] as const).map((k) => ({ label: VISIBILITY_WORDS[k], value: k }))} active={pick} onSelect={(k) => setPick(k as "invite" | "public")} />
+      <p className="text-sm" style={muted}>{pick === "public" ? "Anyone can find the league in the public list and join." : "Only people with the league code can join."}</p>
+      <Problem text={error} />
+      <Button fullWidth loading={busy} disabled={same} disabledReason="Pick a different choice to save." onClick={() => submit("visibility", { visibility: pick })}>Save</Button>
+    </div>
+  );
+}
+
+function NewCodeForm({ c, busy, submit, error }: FormProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm" style={muted}>The code is {c.tools!.new_code!.code} now. A new code makes the old code and old links stop working. People already in stay in.</p>
+      <Problem text={error} />
+      <Button fullWidth loading={busy} onClick={() => submit("new-code", undefined)}>Make a new code</Button>
+    </div>
+  );
+}
+
+const SHEET_TITLES: Record<ToolKey, string> = { rename: "League name", week_length: "Week length", game_time: "Game time", extend: "More time", pause: "Pause", rules: "League rules", visibility: "Who can join", new_code: "League code" };
 
 function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommissioner; now: number; runner: Runner; onClose: () => void }) {
   const [lines, setLines] = useState<string[] | null>(null);
@@ -245,6 +276,10 @@ function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommis
         <MoreTimeForm {...form} />
       ) : k === "rules" ? (
         <RulesForm {...form} />
+      ) : k === "visibility" ? (
+        <VisibilityForm {...form} />
+      ) : k === "new_code" ? (
+        <NewCodeForm {...form} />
       ) : (
         <PauseForm {...form} />
       )}
@@ -252,11 +287,11 @@ function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommis
   );
 }
 
-function TeamSheet({ seat, c, runner, onClose }: { seat: CommissionerSeat; c: FriendCommissioner; runner: Runner; onClose: () => void }) {
+function TeamSheet({ seat, c, runner, onClose, lobby }: { seat: CommissionerSeat; c: FriendCommissioner; runner: Runner; onClose: () => void; lobby: boolean }) {
   const [confirm, setConfirm] = useState<SeatAction | null>(null);
   const [lines, setLines] = useState<string[] | null>(null);
   const [error, setError] = useState("");
-  const actions = seatActions(seat, c.tools);
+  const actions = seatActions(seat, c.tools, lobby);
   const go = async (a: SeatAction) => {
     setError("");
     const out = await runner.run(a.action, undefined, { teamName: seat.team_name }, seat.team_id);
@@ -273,7 +308,7 @@ function TeamSheet({ seat, c, runner, onClose }: { seat: CommissionerSeat; c: Fr
         <DoneNote lines={lines} onDone={onClose} />
       ) : confirm ? (
         <div className="flex flex-col gap-4" data-testid="commissioner-confirm">
-          <p className="text-sm" role="alert">{seatConfirmText(confirm.action, seat.team_name)}</p>
+          <p className="text-sm" role="alert">{seatConfirmText(confirm.action, seat.team_name, lobby)}</p>
           <Problem text={error} />
           <Button fullWidth variant={confirm.danger ? "danger" : "primary"} loading={runner.busy} onClick={() => void go(confirm)}>{seatConfirmLabel(confirm.action)}</Button>
           <Button fullWidth variant="ghost" onClick={() => setConfirm(null)}>{COMMISSIONER_KEEP}</Button>
@@ -294,9 +329,9 @@ function TeamSheet({ seat, c, runner, onClose }: { seat: CommissionerSeat; c: Fr
   );
 }
 
-function CommissionerContent({ id, name, c, reload }: { id: string; name: string; c: FriendCommissioner; reload: () => void }) {
+function CommissionerContent({ id, name, c, reload, lobby }: { id: string; name: string; c: FriendCommissioner; reload: () => void; lobby?: LobbyTools }) {
   const now = useNow();
-  const runner = useRunner(id, reload);
+  const runner = useRunner(id, reload, lobby);
   const [sheet, setSheet] = useState<ToolKey | null>(null);
   const [team, setTeam] = useState<string | null>(null);
   const rows = commissionerRows(c, now);
@@ -327,7 +362,7 @@ function CommissionerContent({ id, name, c, reload }: { id: string; name: string
       <Surface padding="none">
         <div data-testid="commissioner-teams">
           {c.seats.map((s) => {
-            const can = seatActions(s, c.tools).length > 0;
+            const can = seatActions(s, c.tools, Boolean(lobby)).length > 0;
             const tag = seatTagLabel(s);
             return (
               <ListRow
@@ -347,7 +382,7 @@ function CommissionerContent({ id, name, c, reload }: { id: string; name: string
       </Surface>
       {quiet ? <p className="text-caption" style={muted} data-testid="commissioner-not-available">{quiet}</p> : null}
       {sheet ? <ToolSheet k={sheet} c={c} now={now} runner={runner} onClose={() => setSheet(null)} /> : null}
-      {seat ? <TeamSheet seat={seat} c={c} runner={runner} onClose={() => setTeam(null)} /> : null}
+      {seat ? <TeamSheet seat={seat} c={c} runner={runner} onClose={() => setTeam(null)} lobby={Boolean(lobby)} /> : null}
     </>
   );
 }
@@ -378,6 +413,38 @@ export function SimLeagueCommissioner({ id }: { id: string }) {
     <main className="page-shell page-shell-desk flex flex-col gap-4">
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
       <CommissionerContent id={id} name={name} c={friend.commissioner} reload={res.reload} />
+    </main>
+  );
+}
+
+/** The same page before the start: the lobby's commissioner block (stage "lobby") drawn by the same rows, sheets and team actions. */
+export function SimLobbyCommissioner({ code }: { code: string }) {
+  const router = useRouter();
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<{ phase: "loading" | "ready" | "error" | "gone"; c: FriendCommissioner | null; name: string; message: string }>({ phase: "loading", c: null, name: "", message: "" });
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getLobbyCommissioner(code)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok && res.commissioner) setState({ phase: "ready", c: res.commissioner, name: res.name ?? "", message: "" });
+        else setState({ phase: "gone", c: null, name: "", message: commissionerReasonMessage(res.reason, res.message) });
+      })
+      .catch(() => !cancelled && setState((s) => (s.phase === "ready" ? s : { phase: "error", c: null, name: "", message: COMMISSIONER_LOAD_ERROR })));
+    return () => {
+      cancelled = true;
+    };
+  }, [code, attempt]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const lobby = useMemo(() => ({ code, onCode: (next: string) => router.replace(`/sim-lobby/${encodeURIComponent(next)}/commissioner`) }), [code, router]);
+  if (state.phase === "loading") return <main className="page-shell page-shell-desk flex flex-col gap-4"><DeskGrid className="gap-4"><SkeletonCard lines={5} /><SkeletonCard lines={4} /></DeskGrid></main>;
+  if (state.phase === "error") return <main className="page-shell page-shell-desk"><ErrorState compact message={state.message} onRetry={reload} /></main>;
+  if (state.phase === "gone" || !state.c) return <main className="page-shell page-shell-desk"><EmptyState title={COMMISSIONER_NOT_AVAILABLE.title} subtitle={state.message} centered /></main>;
+  if (!state.c.tools) return <main className="page-shell page-shell-desk"><EmptyState title={COMMISSIONER_NOT_YOU.title} subtitle={COMMISSIONER_NOT_YOU.subtitle} centered /></main>;
+  return (
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
+      <CommissionerContent id={code} name={state.name} c={state.c} reload={reload} lobby={lobby} />
     </main>
   );
 }
