@@ -356,9 +356,9 @@ describe("SleeperImportForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
 
     await waitFor(() => expect(screen.getByText("League B")).toBeInTheDocument());
-    // The newest season's first league is preselected; tapping a row toggles its checkbox. Deselect A, pick B.
-    expect(screen.getByRole("checkbox", { name: /League A/ })).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
+    // With several leagues found nothing is ticked: the button waits until one is picked.
+    expect(screen.getByRole("checkbox", { name: /League A/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("button", { name: "Pick a league" })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
     fireEvent.click(screen.getByRole("button", { name: "Connect 1 league" }));
 
@@ -487,6 +487,7 @@ describe("SleeperImportForm", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
     fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
     await waitFor(() => expect(screen.getByText("League B")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
     fireEvent.click(screen.getByRole("button", { name: "Connect 1 league" }));
 
     await waitFor(() => expect(screen.getByText("Free includes 1 league. Upgrade to add more.")).toBeInTheDocument());
@@ -533,6 +534,7 @@ describe("SleeperImportForm", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
     fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
     await waitFor(() => expect(screen.getByRole("checkbox", { name: /League B/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
     fireEvent.click(screen.getByRole("button", { name: "Connect 2 leagues" }));
     // The cap note shows with a Continue to the league that did save.
@@ -565,6 +567,7 @@ describe("SleeperImportForm", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
     fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
     await waitFor(() => expect(screen.getByRole("checkbox", { name: /League B/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League C/ }));
     fireEvent.click(screen.getByRole("button", { name: "Connect 3 leagues" }));
@@ -604,6 +607,7 @@ describe("SleeperImportForm", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
     fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
     await waitFor(() => expect(screen.getByRole("checkbox", { name: /League B/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: /League A/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League B/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /League C/ }));
     fireEvent.click(screen.getByRole("button", { name: "Connect 3 leagues" }));

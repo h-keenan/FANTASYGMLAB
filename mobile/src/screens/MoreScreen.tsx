@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { getLastLeague } from '../lib/lastLeague';
 import { firstLeagueFor } from '../lib/leaguePlatform';
 import { useValuationLens } from '../context/ValuationLensContext';
-import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
+import { ARCHIVE_COPY, isArchivedRow, readSavedLeagues, restoreButtonLabel, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
 import { useOpenExternal } from '../components/useOpenExternal';
 import { useDialog } from '../components/DialogHost';
@@ -285,7 +285,7 @@ export default function MoreScreen({ navigation, route }: Props) {
   // Saved leagues + removal. Same saved_leagues read the Home/league-switcher
   // use and the same DELETE /v1/leagues/{id}/save web uses, so a wrong
   // league can be removed on any plan (Portfolio itself is Pro-only).
-  const [savedLeagues, setSavedLeagues] = useState<Array<{ id: string; league_id: string; league_name: string | null }>>([]);
+  const [savedLeagues, setSavedLeagues] = useState<Array<{ id: string; league_id: string; league_name: string | null; archived_at?: string | null }>>([]);
   const [removingLeagueId, setRemovingLeagueId] = useState<string | null>(null);
   // A failed read must not look like "no saved leagues" (the section would vanish and a wrong league could not be removed).
   const [savedLeaguesFailed, setSavedLeaguesFailed] = useState(false);
@@ -295,6 +295,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     Promise.resolve(
       readSavedLeagues((withArchivedAt) =>
         supabase.from('saved_leagues').select(savedLeagueColumns('id, league_id, league_name', withArchivedAt)).order('is_default', { ascending: false }),
+        'all',
       ),
     )
       .then(({ data, error }) => {
@@ -313,6 +314,24 @@ export default function MoreScreen({ navigation, route }: Props) {
       cancelled = true;
     };
   }, [savedLeaguesAttempt]);
+  // Archived leagues are hidden everywhere else but still use a plan spot: they are listed here, on every plan, with Restore and Remove.
+  const [restoringLeagueId, setRestoringLeagueId] = useState<string | null>(null);
+  const onRestoreLeague = async (leagueId: string) => {
+    setRestoringLeagueId(leagueId);
+    try {
+      const result = await api.restoreSavedLeague(leagueId);
+      if (result.ok) {
+        setSavedLeagues((prev) => prev.map((row) => (row.league_id === leagueId ? { ...row, archived_at: null } : row)));
+        invalidateSavedLeagues();
+      } else {
+        notify.alert('Could not restore league', ARCHIVE_COPY.failed);
+      }
+    } catch {
+      notify.alert('Could not restore league', ARCHIVE_COPY.failed);
+    } finally {
+      setRestoringLeagueId(null);
+    }
+  };
   const onRemoveLeague = (league: { league_id: string; league_name: string | null }) => {
     const name = league.league_name || league.league_id;
     dialog.confirm({
@@ -724,13 +743,28 @@ export default function MoreScreen({ navigation, route }: Props) {
             <SettingsRow
               key={league.id}
               leading={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={32} />}
-              label={league.league_name || league.league_id}
-              description="Open this league"
-              // Tapping the row opens the league (as on Home); removing is its own small action with a confirm.
-              onPress={() => navigation.navigate('Dashboard', { leagueId: league.league_id, leagueName: league.league_name || 'League' })}
+              label={(league.league_name ?? '').trim() || 'Unnamed league'}
+              description={isArchivedRow(league) ? 'Archived' : 'Open this league'}
+              // Tapping the row opens the league (as on Home); removing is its own small action with a confirm. An archived league cannot open.
+              onPress={isArchivedRow(league) ? undefined : () => navigation.navigate('Dashboard', { leagueId: league.league_id, leagueName: league.league_name || 'League' })}
               right={
-                removingLeagueId === league.league_id ? (
+                removingLeagueId === league.league_id || restoringLeagueId === league.league_id ? (
                   <ActivityIndicator size="small" color={colors.textSecondary} />
+                ) : isArchivedRow(league) ? (
+                  <View style={styles.archivedActions}>
+                    <Pressable onPress={() => void onRestoreLeague(league.league_id)} accessibilityRole="button" accessibilityLabel={restoreButtonLabel(league.league_name)} hitSlop={12}>
+                      <AppText style={{ color: colors.accent, fontWeight: '700' }}>{ARCHIVE_COPY.restore}</AppText>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => onRemoveLeague(league)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${league.league_name || league.league_id} from saved leagues`}
+                      style={styles.removeLeague}
+                      testID="saved-league-remove"
+                    >
+                      <IconCircle name="trash-outline" color={colors.textSecondary} />
+                    </Pressable>
+                  </View>
                 ) : (
                   <Pressable
                     onPress={() => onRemoveLeague(league)}
@@ -1301,7 +1335,8 @@ function SettingsRow({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
-    removeLeague: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    archivedActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  removeLeague: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: spacing.lg },
     sectionLabel: {

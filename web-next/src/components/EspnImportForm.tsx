@@ -10,6 +10,9 @@ import { api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from "@/l
 import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, espnImportFailureResult, espnSeasonOptions, IMPORT_SEASON_AUTO } from "@/lib/leaguePlatform";
 import { Button } from "@/components/Button";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
+import { LeagueReplacePanel } from "@/components/LeagueReplacePanel";
+import { useLeagueSlots } from "@/lib/useLeagueSlots";
+import { needsReplace, replaceFailedMessage } from "@/lib/leagueSlots";
 import { LEAGUE_CAP_UPSELL, saveFailureMessage } from "@/lib/leagueSave";
 import { Input } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
@@ -145,6 +148,8 @@ export function EspnImportForm({
   const [picks, setPicks] = useState<SettingPicks>({});
   const [isPrivate, setIsPrivate] = useState(false);
   const [atCap, setAtCap] = useState(false);
+  // The plan's spots and what uses them: when all are used this step offers open / replace / upgrade before saving.
+  const { slots, reload: reloadSlots } = useLeagueSlots();
   const [canConnect, setCanConnect] = useState(false);
   const [loginSaved, setLoginSaved] = useState(false);
   // ESPN refused the saved login on the last lookup (expired, or the wrong account): say so and ask for fresh values, never "connected".
@@ -252,19 +257,22 @@ export function EspnImportForm({
   };
 
   const [warming, setWarming] = useState<{ leagueId: string; name: string } | null>(null);
-  /** `bestGuess`: add the league with only the answers given (no question is required). */
-  const saveLeague = async (bestGuess = false) => {
+  /** `bestGuess`: add the league with only the answers given (no question is required). `replace`: every spot is used, so this saved league makes room. */
+  const saveLeague = async (bestGuess = false, replace?: { id: string; name: string }) => {
     if (!preview?.league || !rosterId || status !== "idle") return; // single flight
     if (!bestGuess && askedRows.length > 0 && !allAnswered(askedRows, picks)) return;
     const { league_key: key, name } = preview.league;
     setStatus("saving");
     setMessage(null);
     try {
-      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true, settingsAnswers: importAnswers(askedRows, picks) });
+      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true, replaceLeagueId: replace?.id, settingsAnswers: importAnswers(askedRows, picks) });
       if (!result?.ok) {
         setStatus("idle");
         if (result?.reason === "at_cap") {
           setAtCap(true);
+        } else if (replace && result?.reason === "replace_failed") {
+          setMessage(replaceFailedMessage(replace.name));
+          reloadSlots();
         } else {
           setMessage(saveFailureMessage(result?.reason));
         }
@@ -281,7 +289,13 @@ export function EspnImportForm({
       onLeagueChosen(key, name);
     } catch (error) {
       setStatus("idle");
-      setMessage(importErrorText(error, "Could not save that league."));
+      if (replace) {
+        // No answer: the swap may or may not have happened, so re-read what is saved and say so plainly.
+        setMessage("We could not confirm that. Your leagues may have changed, so check them before trying again.");
+        reloadSlots();
+      } else {
+        setMessage(importErrorText(error, "Could not save that league."));
+      }
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };
@@ -432,8 +446,18 @@ export function EspnImportForm({
             {message}
           </p>
         ) : null}
+        {preview.ok && slots.kind === "full" && needsReplace(slots, [preview.league.league_key]) ? (
+          <LeagueReplacePanel
+            slots={slots}
+            newLeagueName={rosterId ? preview.league.name : null}
+            busy={status === "saving"}
+            error={null}
+            onReplace={(id, replaceName) => void saveLeague(true, { id, name: replaceName })}
+            onOpen={onLeagueChosen}
+          />
+        ) : null}
         <div className="flex items-center gap-3">
-          {preview.ok ? (
+          {preview.ok && !(slots.kind === "full" && needsReplace(slots, [preview.league.league_key])) ? (
             <Button
               type="button"
               onClick={() => void saveLeague()}
@@ -458,7 +482,7 @@ export function EspnImportForm({
             Use a different league
           </button>
         </div>
-        {preview.ok && rosterId && askedRows.length > 0 ? (
+        {preview.ok && rosterId && askedRows.length > 0 && !(slots.kind === "full" && needsReplace(slots, [preview.league.league_key])) ? (
           <button
             type="button"
             onClick={() => void saveLeague(true)}

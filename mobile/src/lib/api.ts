@@ -311,7 +311,10 @@ export type SaveLeagueReason =
   | 'provider_bad_response'
   // ESPN leagues only (modules/espn_leagues.py).
   | 'espn_team_not_selected'
-  | 'mapping_too_low';
+  | 'mapping_too_low'
+  // A swap (replaceLeagueId) did not complete and was undone, or the league to give up is not on the account.
+  | 'replace_failed'
+  | 'replace_league_not_found';
 
 /** POST /v1/espn/leagues/preview. Public ESPN leagues only;
  * `league.league_key` is the id POST /v1/leagues/save takes. */
@@ -5510,6 +5513,8 @@ export const api = {
     makeDefault?: boolean;
     /** ESPN leagues only: the team the user picked as theirs. */
     rosterId?: string;
+    /** All league spots are used: the saved league to remove once this one is verified and saved (one server call). */
+    replaceLeagueId?: string;
     /** Imported leagues: the answers to the import step's settings questions (lib/leagueSettingsCheck.ts). */
     settingsAnswers?: Record<string, SettingValue>;
   }) =>
@@ -5519,6 +5524,7 @@ export const api = {
       league_name: input.leagueName ?? '',
       make_default: input.makeDefault ?? false,
       roster_id: input.rosterId ?? '',
+      ...(input.replaceLeagueId ? { replace_league_id: input.replaceLeagueId } : {}),
       ...(input.settingsAnswers ? { settings_answers: input.settingsAnswers } : {}),
     }),
   /** The league settings check. A 404 or a body without rows (an older server) answers null: show nothing. Other failures throw. */

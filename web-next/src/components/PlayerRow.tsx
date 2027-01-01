@@ -31,6 +31,7 @@ export function PlayerIdentity({
   after,
   className = "min-w-0",
   shortName = false,
+  badgeBelow = false,
   children,
 }: {
   /** Quick View payload. Omit for a non-interactive identity. */
@@ -54,13 +55,15 @@ export function PlayerIdentity({
   className?: string;
   /** Always the short form ("J. Surname"), the shared PlayerName `short` prop. */
   shortName?: boolean;
+  /** Narrow columns (a trade side beside another): the position pill moves from before the photo to the subline, so the name keeps the width and reads on one line. */
+  badgeBelow?: boolean;
   /** Subline content ("MIA · Age 23"). */
   children?: ReactNode;
 }) {
   const body = (
     <>
       {leading}
-      <PositionBadge position={position} />
+      {badgeBelow ? null : <PositionBadge position={position} />}
       <PlayerAvatar playerId={playerId ?? undefined} tier={tier ?? undefined} size={avatarSize} name={name} position={position} fallbackLabel={fallbackLabel} />
       <div className="flex flex-col gap-0.5 min-w-0">
         <PlayerName
@@ -70,7 +73,9 @@ export function PlayerIdentity({
           className="text-sm font-bold"
           style={{ color: muted ? "var(--color-text-secondary)" : "var(--color-text-primary)" }}
         />
-        <PlayerMetaLine injuryStatus={injuryStatus}>{children}</PlayerMetaLine>
+        <PlayerMetaLine injuryStatus={injuryStatus} lead={badgeBelow && position ? <PositionBadge position={position} /> : undefined}>
+          {children}
+        </PlayerMetaLine>
         {after}
       </div>
     </>

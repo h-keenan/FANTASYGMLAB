@@ -5734,6 +5734,10 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .myteam-grid > [data-testid="roster-tab"], .myteam-grid > [data-testid="needs-tab"] { grid-column: span 7; }
 }
 
+/* Trade sides (TradeAssetExchange.tsx ExchangePair): two columns when each gets at least 15rem, one column otherwise; minmax(0) keeps a long name inside its tinted box. */
+.exchange-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: var(--space-md, 1rem); }
+.exchange-pair > * { min-width: 0; }
+
 /* Desktop width (components/ui/DeskColumns.tsx). `.page-shell-desk` is the app width from 1440 only (below it a page is the reading width it
    always was: at 1280 the content beside the sidebar is about 980px, so a split would make the main column narrower than today). From 1440 `.desk` is main + side or two columns; below 1440 its wrappers are `display: contents`, so the children stay direct
    children of the shell with the same DOM order and spacing. */

@@ -13,6 +13,8 @@ const SAVE_FAILURE_COPY: Record<string, string> = {
   provider_rate_limited: "Sleeper is limiting requests right now. Wait a minute and try again.",
   provider_bad_response: "Sleeper sent back something we could not read. Try again in a moment.",
   espn_team_not_selected: "Pick which team is yours first.",
+  replace_failed: "Could not swap the leagues just now. Your other league is still on your account. Try again.",
+  replace_league_not_found: "That league is no longer on your account. Reload and try again.",
   mapping_too_low: "Too few of this league's players matched FantasyDesk's player list to value it accurately.",
 };
 

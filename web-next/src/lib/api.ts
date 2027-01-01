@@ -5036,6 +5036,8 @@ export const api = {
     makeDefault?: boolean;
     /** ESPN leagues only: the team the user picked as theirs. */
     rosterId?: string;
+    /** All league spots are used: the saved league to remove once this one is verified and saved (one server call). */
+    replaceLeagueId?: string;
     /** Imported leagues: the answers to the import step's settings questions (lib/leagueSettingsCheck.ts). */
     settingsAnswers?: Record<string, SettingValue>;
   }) =>
@@ -5047,6 +5049,7 @@ export const api = {
         league_name: input.leagueName ?? "",
         make_default: input.makeDefault ?? false,
         roster_id: input.rosterId ?? "",
+        ...(input.replaceLeagueId ? { replace_league_id: input.replaceLeagueId } : {}),
         ...(input.settingsAnswers ? { settings_answers: input.settingsAnswers } : {}),
       },
     }),

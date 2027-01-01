@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/Button";
-import { ExchangeSide } from "@/components/TradeAssetExchange";
+import { ExchangePair, ExchangeSide } from "@/components/TradeAssetExchange";
 import { ToneBadge } from "@/components/ToneBadge";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import type { SharedCommunityTrade } from "@/lib/api";
@@ -40,7 +40,7 @@ function SharedTradeCard({
   const date = formatCommunityTradeDate(trade.created_at);
   const color = sharedTradeGradeColor(trade.grade);
   return (
-    <article className="glass-surface flex flex-col gap-2 p-4">
+    <article className="glass-surface flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col min-w-0">
           <h3 style={{ font: "var(--font-card-title)" }}>{trade.display_name}</h3>
@@ -50,32 +50,34 @@ function SharedTradeCard({
             </span>
           ) : null}
         </div>
-        <ToneBadge label={trade.band || trade.grade} color={color} />
+        <ToneBadge label={trade.band || trade.grade} color={color} size="xs" />
       </div>
       {trade.why ? (
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
           {trade.why}
         </p>
       ) : null}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <ExchangeSide label="Sent" dotColor="var(--color-danger)" assets={toSharedTradeAssets(trade.send)} />
+      <ExchangePair>
+        <ExchangeSide label="Sent" dotColor="var(--color-text-muted)" assets={toSharedTradeAssets(trade.send)} />
         <ExchangeSide label="Received" dotColor="var(--color-success)" assets={toSharedTradeAssets(trade.receive)} />
-      </div>
+      </ExchangePair>
       {!trade.mine && failed ? (
         <p className="text-sm" role="status" style={{ color: "var(--color-text-secondary)" }}>
           {COMMUNITY_REPORT_FAILED}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" data-testid="shared-trade-actions">
+      <div className="flex items-center justify-between gap-3" data-testid="shared-trade-actions">
         {reactions ? (
-          <ReactionRow
-            emoji={reactions.emoji}
-            reactions={trade.reactions ?? {}}
-            myReactions={trade.my_reactions ?? []}
-            onReact={(emoji) => reactions.onReact(trade.id, emoji)}
-          />
+          <div className="min-w-0">
+            <ReactionRow
+              emoji={reactions.emoji}
+              reactions={trade.reactions ?? {}}
+              myReactions={trade.my_reactions ?? []}
+              onReact={(emoji) => reactions.onReact(trade.id, emoji)}
+            />
+          </div>
         ) : null}
-        <div className="ml-auto">
+        <div className="ml-auto shrink-0">
         {trade.mine ? (
           <ConfirmInPlace
             variant="row"
@@ -163,7 +165,7 @@ export function SharedTradesFeed({
       ) : null}
       {visible.length === 0 ? (
         <div className="desk-span">
-          <EmptyState title="Nothing shared yet." />
+          <EmptyState compact title="Nothing shared yet." />
         </div>
       ) : (
         visible.map((trade) => (

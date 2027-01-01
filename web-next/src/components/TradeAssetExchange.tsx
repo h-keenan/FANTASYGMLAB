@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { TradeAsset } from "@/lib/api";
 import { OvrGauge } from "@/components/OvrGauge";
 import { PickRow } from "@/components/PickRow";
@@ -59,6 +61,7 @@ export function TradeAssetRow({
         tier={asset.tier}
         injuryStatus={asset.injury_status}
         disableQuickView={disableQuickView}
+        badgeBelow
       >
         {[asset.team, asset.age ? `Age ${asset.age}` : null].filter(Boolean).join(" · ") || null}
       </PlayerIdentity>
@@ -75,6 +78,15 @@ export function TradeAssetRow({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Sent / Received (or You send / You get) side by side whenever each side has room for a photo and a name on one line
+ * (about 15rem), stacked when it does not. It is the container that decides, never the window, so a half-width card on a
+ * desktop and a phone card both lay out cleanly and a side can never spill out of its tinted box (`.exchange-pair`, globals.css).
+ */
+export function ExchangePair({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`exchange-pair ${className}`.trim()}>{children}</div>;
 }
 
 export function ExchangeSide({

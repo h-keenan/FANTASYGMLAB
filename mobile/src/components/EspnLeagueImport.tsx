@@ -10,6 +10,8 @@ import SegmentedTabBar from './SegmentedTabBar';
 import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import TeamAvatar from './TeamAvatar';
 import Button from './Button';
+import LeagueReplacePanel from './LeagueReplacePanel';
+import { needsReplace, replaceFailedMessage, type LeagueSlots } from '../lib/leagueSlots';
 import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatformNotice, type ImportStepKey } from '../lib/connectFlow';
 import { ApiError, api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from '../lib/api';
 import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
@@ -86,7 +88,16 @@ export default function EspnLeagueImport({
   onCapReached,
   onCancel,
   onTrySample,
+  slots,
+  onOpenLeague,
+  onUpgrade,
+  onManageArchived,
 }: {
+  /** What uses the plan's league spots: when all are used, the team step offers open / replace / upgrade before saving. */
+  slots?: LeagueSlots;
+  onOpenLeague?: (leagueId: string, leagueName: string) => void;
+  onUpgrade?: () => void;
+  onManageArchived?: () => void;
   platform?: ImportPlatform;
   onSaved: (leagueId: string, leagueName: string) => void;
   onCapReached: (cap: number) => void;
@@ -203,21 +214,21 @@ export default function EspnLeagueImport({
   };
 
   const [saveFlight] = useState(() => createSingleFlight());
-  /** `bestGuess`: add the league with only the answers given (no question is required). */
-  const save = async (bestGuess = false) => {
-    await saveFlight.run(() => saveOnce(bestGuess));
+  /** `bestGuess`: add the league with only the answers given (no question is required). `replace`: every spot is used, so this saved league makes room. */
+  const save = async (bestGuess = false, replace?: { id: string; name: string }) => {
+    await saveFlight.run(() => saveOnce(bestGuess, replace));
   };
   // The questions the platform could not answer, asked once the team is picked (an older server sends none: nothing is asked).
   const settingsCheck = usableCheck(preview?.settings_check);
   const askedRows = preview?.ok ? questionRows(settingsCheck) : [];
-  const saveOnce = async (bestGuess: boolean) => {
+  const saveOnce = async (bestGuess: boolean, replace?: { id: string; name: string }) => {
     if (!preview?.league || !rosterId) return;
     if (!bestGuess && askedRows.length > 0 && !allAnswered(askedRows, picks)) return;
     const { league_key: key, name } = preview.league;
     setBusy(true);
     setMessage(null);
     try {
-      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true, settingsAnswers: importAnswers(askedRows, picks) });
+      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true, replaceLeagueId: replace?.id, settingsAnswers: importAnswers(askedRows, picks) });
       trackUse('league_connect', result.ok ? 'completed' : 'failed', { props: { source_surface: platform } });
       trackImport(result.ok ? 'completed' : 'failed', platform, { reason: result.ok ? '' : result.reason, leagueId: key });
       if (result.ok) {
@@ -233,9 +244,14 @@ export default function EspnLeagueImport({
         onCapReached(result.cap);
         return;
       }
+      if (replace && result.reason === 'replace_failed') {
+        setMessage(replaceFailedMessage(replace.name));
+        return;
+      }
       setMessage(ESPN_SAVE_FAILURE_COPY[result.reason] ?? 'Could not save that league right now. Please try again in a moment.');
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
+      // A swap with no answer may or may not have happened: say so plainly.
+      setMessage(replace ? 'We could not confirm that. Your leagues may have changed, so check them before trying again.' : error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -337,6 +353,18 @@ export default function EspnLeagueImport({
             <SettingsQuestions rows={askedRows} picks={picks} onChange={setPicks} disabled={busy} />
           </View>
         ) : null}
+        {preview.ok && slots?.kind === 'full' && needsReplace(slots, [preview.league.league_key]) ? (
+          <LeagueReplacePanel
+            slots={slots}
+            newLeagueName={rosterId ? preview.league.name : null}
+            busy={busy}
+            error={null}
+            onReplace={(id, name) => void save(true, { id, name })}
+            onOpen={(id, name) => onOpenLeague?.(id, name)}
+            onUpgrade={() => onUpgrade?.()}
+            onManageArchived={() => onManageArchived?.()}
+          />
+        ) : null}
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <View style={styles.actions}>
           <Button
@@ -350,7 +378,7 @@ export default function EspnLeagueImport({
               setPicks({});
             }}
           />
-          {preview.ok ? (
+          {preview.ok && !(slots?.kind === 'full' && needsReplace(slots, [preview.league.league_key])) ? (
             <Button
               label={askedRows.length > 0 ? SETTINGS_COPY.addLeague : 'Add league'}
               loading={busy}
@@ -359,7 +387,7 @@ export default function EspnLeagueImport({
             />
           ) : null}
         </View>
-        {preview.ok && rosterId && askedRows.length > 0 ? (
+        {preview.ok && rosterId && askedRows.length > 0 && !(slots?.kind === 'full' && needsReplace(slots, [preview.league.league_key])) ? (
           <Button label={SETTINGS_COPY.guessAnyway} variant="ghost" disabled={busy} onPress={() => void save(true)} testID="import-best-guess" />
         ) : null}
       </View>

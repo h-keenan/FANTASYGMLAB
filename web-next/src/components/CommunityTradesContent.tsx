@@ -8,7 +8,7 @@ import { LeagueLinkStep } from "@/components/LeagueLinkStep";
 import { useState } from "react";
 
 import type { CommunityTradeItem } from "@/lib/api";
-import { ExchangeSide } from "@/components/TradeAssetExchange";
+import { ExchangePair, ExchangeSide } from "@/components/TradeAssetExchange";
 import { VerdictCallout } from "@/components/VerdictCallout";
 import {
   COMMUNITY_EDGE_LEFT,
@@ -104,14 +104,14 @@ function CommunityTradeCard({
         />
       ) : null}
 
-      <div className="desk-stack grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
+      <ExchangePair className="mt-1">
         <ExchangeSide label={COMMUNITY_SIDE_SENT} dotColor="var(--color-text-muted)" assets={toCommunityTradeAssets(item.send)} />
         <ExchangeSide
           label={COMMUNITY_SIDE_RECEIVED}
           dotColor="var(--color-success)"
           assets={toCommunityTradeAssets(item.receive)}
         />
-      </div>
+      </ExchangePair>
 
       <div className="pt-1">
         <ReactionRow
@@ -202,7 +202,7 @@ export function CommunityTradesContent({
       </header>
 
       {trades.length === 0 ? (
-        <EmptyState title={COMMUNITY_EMPTY_TITLE} subtitle={COMMUNITY_EMPTY_SUBTITLE}>
+        <EmptyState compact title={COMMUNITY_EMPTY_TITLE} subtitle={COMMUNITY_EMPTY_SUBTITLE}>
           <div className="mt-2">
             <LeagueLinkStep step="trade-analyzer" label="Analyze a trade of your own" pickLabel="Pick a league to analyze a trade" />
           </div>

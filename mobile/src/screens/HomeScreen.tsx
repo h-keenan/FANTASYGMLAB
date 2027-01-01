@@ -7,6 +7,9 @@ import { isProOrNull, planOf } from '../lib/plan';
 import { trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
 import { noteSimStartSource } from '../lib/simAnalytics';
 import FreeLimitNote from '../components/FreeLimitNote';
+import { closeOverlaysThen } from '../lib/afterOverlays';
+import LeagueReplacePanel from '../components/LeagueReplacePanel';
+import { leagueSlots, needsReplace, pickHint, pickLimit, replaceFailedMessage, slotLeagueLabel, slotsFullBody, togglePick, type SlotLeague } from '../lib/leagueSlots';
 import { redeemWaitingReferral } from '../lib/referralRedeemApp';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -208,6 +211,16 @@ export default function HomeScreen({ navigation, route }: Props) {
     leagueCap > 0 &&
     planOf(me) === 'free' &&
     (leagues?.length ?? 0) + archivedLeagues.length >= leagueCap;
+
+  // What uses the plan's league spots, archived leagues included (they still count). Named in the note, the lock and the picker.
+  const slotRows: SlotLeague[] | null = leagues
+    ? [
+        ...leagues.map((l) => ({ league_id: l.league_id, league_name: l.league_name, archived: false })),
+        ...archivedLeagues.map((l) => ({ league_id: l.league_id, league_name: l.league_name, archived: true })),
+      ]
+    : null;
+  const slots = leagueSlots({ cap: leagueCap > 0 ? leagueCap : null, isPro: isProOrNull(me), rows: slotRows });
+  const [swapError, setSwapError] = useState<string | null>(null);
 
   // Cross-league glance cards: Premium with 2+ saved leagues gets the real
   // section above the league list; Free gets a locked teaser below it
@@ -439,15 +452,17 @@ export default function HomeScreen({ navigation, route }: Props) {
     }
   };
 
-  const saveLeague = async (input: { leagueId: string; leagueName?: string; username?: string }): Promise<ConnectOutcome> => {
+  const saveLeague = async (input: { leagueId: string; leagueName?: string; username?: string; replace?: { id: string; name: string } }): Promise<ConnectOutcome> => {
     setAddBusy(true);
     setAddMessage(null);
+    setSwapError(null);
     setAddCapMessage(null);
     try {
       const result = await api.saveLeague({
         leagueId: input.leagueId,
         leagueName: input.leagueName ?? '',
         sleeperUsername: input.username ?? '',
+        replaceLeagueId: input.replace?.id,
       });
       trackUse('league_connect', result.ok ? 'completed' : 'failed', {
         props: { source_surface: 'sleeper', ...(result.ok ? {} : { reason: String(result.reason ?? 'unknown') }) },
@@ -487,6 +502,12 @@ export default function HomeScreen({ navigation, route }: Props) {
         setAddCapMessage(capMessageFor(result.cap));
         return 'at_cap';
       }
+      if (input.replace) {
+        // The swap did not go through; the old league is still there (the server undoes a half swap).
+        setSwapError(result.reason === 'replace_failed' ? replaceFailedMessage(input.replace.name) : (ESPN_SAVE_FAILURE_COPY[result.reason] ?? 'Could not swap the leagues just now. Try again.'));
+        void load();
+        return 'failed';
+      }
       setAddMessage(
         result.reason === 'league_not_found'
           ? "That league isn't on Sleeper. Check the league ID and try again."
@@ -495,6 +516,12 @@ export default function HomeScreen({ navigation, route }: Props) {
       return 'failed';
     } catch (error) {
       trackImport('failed', 'sleeper', { reason: 'exception' });
+      if (input.replace) {
+        // No answer: the swap may or may not have happened. Re-read what is saved and say so plainly.
+        setSwapError('We could not confirm that. Your leagues may have changed, so check them before trying again.');
+        void load();
+        return 'failed';
+      }
       setAddMessage(
         error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE,
       );
@@ -561,7 +588,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       // One season's lookup failed: the list may be missing leagues. Say so above the picker; searching again retries.
       setAddPartial(Boolean(result.ok && result.partial && result.leagues.length > 1));
       if (result.ok && result.partial && result.leagues.length > 1 && result.partial_message) setAddNote(result.partial_message);
-      if (result.ok && result.leagues.length === 1) {
+      if (result.ok && result.leagues.length === 1 && !needsReplace(slots, [result.leagues[0].league_id])) {
         // One league: no list to pick from, connect it straight away.
         await saveLeague({ leagueId: result.leagues[0].league_id, leagueName: result.leagues[0].name, username: trimmed });
         return;
@@ -669,7 +696,6 @@ export default function HomeScreen({ navigation, route }: Props) {
     setAddLeagueFromOnboarding(false);
     // Reconnecting a saved league is not adding one, so the Free league cap does not apply (the server re-checks on save).
     const connectPlatform = route.params?.connectPlatform;
-    if (atLeagueCap && !connectPlatform) return;
     setAddQuery(me?.sleeper_username ?? '');
     setAddOpen(true);
     if (connectPlatform) choosePlatform(connectPlatform);
@@ -837,7 +863,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                 kind="cap"
                 noun={leagueCap === 1 ? 'league' : 'leagues'}
                 limit={leagueCap}
-                used={leagues?.length ?? 0}
+                used={slots.kind === 'unknown' ? (leagues?.length ?? 0) : slots.used}
                 isPremium={isProOrNull(me)}
               />
             ) : null}
@@ -846,9 +872,11 @@ export default function HomeScreen({ navigation, route }: Props) {
                 <PremiumLock
                   title="Add another league"
                   description={
-                    leagueCap === 1
-                      ? 'Free accounts keep 1 saved league. Upgrade to manage all of your leagues here.'
-                      : `Your plan keeps ${leagueCap} saved leagues. Upgrade to manage all of your leagues here.`
+                    slots.kind === 'full'
+                      ? `${leagueCap === 1 ? 'Free includes 1 league.' : `Your plan keeps ${leagueCap} leagues.`} ${slotsFullBody(slots)} Add a league to swap it, or upgrade.`
+                      : leagueCap === 1
+                        ? 'Free accounts keep 1 saved league. Upgrade to manage all of your leagues here.'
+                        : `Your plan keeps ${leagueCap} saved leagues. Upgrade to manage all of your leagues here.`
                   }
                 />
               </View>
@@ -857,7 +885,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         }
         ListFooterComponent={
           <>
-            {atLeagueCap ? null : (
+            {(
               <AddLeagueRow
                 onPress={() => {
                   setAddQuery(me?.sleeper_username ?? '');
@@ -914,9 +942,9 @@ export default function HomeScreen({ navigation, route }: Props) {
                 ? 'Pull down to retry.'
                 : 'Connect a league from Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague to start getting GM recommendations.'
             }
-            actionLabel={!leaguesError && !atLeagueCap ? 'Add league' : undefined}
+            actionLabel={!leaguesError ? 'Add league' : undefined}
             onPressAction={
-              !leaguesError && !atLeagueCap
+              !leaguesError
                 ? () => {
                     setAddQuery(me?.sleeper_username ?? '');
                     setAddOpen(true);
@@ -1059,6 +1087,16 @@ export default function HomeScreen({ navigation, route }: Props) {
                   onCancel={closeAddLeague}
                   onTrySample={openSampleLeague}
                   onCapReached={(cap) => setAddCapMessage(capMessageFor(cap))}
+                  slots={slots}
+                  onOpenLeague={(leagueId, leagueName) => {
+                    closeAddLeague();
+                    navigation.navigate('Dashboard', { leagueId, leagueName });
+                  }}
+                  onUpgrade={() => closeOverlaysThen(() => navigation.navigate('Paywall'))}
+                  onManageArchived={() => {
+                    closeAddLeague();
+                    navigation.navigate('More');
+                  }}
                   onSaved={(leagueId, leagueName) => {
                     autoNavigated.current = true;
                     closeAddLeague();
@@ -1121,6 +1159,28 @@ export default function HomeScreen({ navigation, route }: Props) {
             {addOptions && addOptions.length > 0 ? (
               <View style={styles.addOptions}>
                 <SectionHeading title={`Found ${addOptions.length} leagues`} />
+                {slots.kind === 'full' ? (
+                  <LeagueReplacePanel
+                    slots={slots}
+                    newLeagueName={needsReplace(slots, addSelected) ? (addOptions.find((o) => o.league_id === addSelected[0])?.name ?? null) : null}
+                    busy={addBusy}
+                    error={swapError}
+                    onReplace={(id, name) => {
+                      const picked = addOptions.find((o) => o.league_id === addSelected[0]);
+                      if (picked) void saveLeague({ leagueId: picked.league_id, leagueName: picked.name, username: addQuery.trim(), replace: { id, name } });
+                    }}
+                    onOpen={(leagueId, leagueName) => {
+                      closeAddLeague();
+                      navigation.navigate('Dashboard', { leagueId, leagueName });
+                    }}
+                    onUpgrade={() => closeOverlaysThen(() => navigation.navigate('Paywall'))}
+                    onManageArchived={() => {
+                      closeAddLeague();
+                      navigation.navigate('More');
+                    }}
+                  />
+                ) : null}
+                {pickHint(slots) ? <AppText style={styles.addErrorHint}>{pickHint(slots)}</AppText> : null}
                 {/* Bug report, 2026-10-21: "it keeps auto defaulting to
                     2025" / "we need to be able to separate by year" -- a
                     continuing dynasty league gets a new league_id every
@@ -1139,12 +1199,12 @@ export default function HomeScreen({ navigation, route }: Props) {
                   )}
                   renderItem={({ item }) => (
                     <PressableScale
-                      accessibilityRole="checkbox"
+                      accessibilityRole={pickLimit(slots) === 1 ? 'radio' : 'checkbox'}
                       accessibilityState={{ checked: addSelected.includes(item.league_id) }}
                       accessibilityLabel={`${item.name || item.league_id}, ${leagueMeta(item)}`}
                       style={[styles.addOptionRow, addSelected.includes(item.league_id) && styles.addOptionRowOn]}
                       disabled={addBusy}
-                      onPress={() => setAddSelected((current) => toggleLeague(current, item.league_id))}
+                      onPress={() => setAddSelected((current) => togglePick(current, item.league_id, pickLimit(slots)))}
                     >
                       <TeamAvatar avatarId={item.avatar_url} name={item.name} size={36} />
                       <View style={styles.addOptionText}>
@@ -1154,7 +1214,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                         <AppText style={styles.addOptionMeta}>{leagueMeta(item)}</AppText>
                       </View>
                       <Ionicons
-                        name={addSelected.includes(item.league_id) ? 'checkbox' : 'square-outline'}
+                        name={pickLimit(slots) === 1 ? (addSelected.includes(item.league_id) ? 'radio-button-on' : 'radio-button-off') : addSelected.includes(item.league_id) ? 'checkbox' : 'square-outline'}
                         size={22}
                         color={addSelected.includes(item.league_id) ? colors.accent : colors.textTertiary}
                       />
@@ -1168,7 +1228,7 @@ export default function HomeScreen({ navigation, route }: Props) {
               onCancel={closeAddLeague}
               cancelDisabled={addBusy}
               confirmLabel={addOptions && addOptions.length > 1 ? connectCtaLabel(addSelected.length) : 'Connect'}
-              confirmDisabled={addOptions != null && addOptions.length > 1 && addSelected.length === 0}
+              confirmDisabled={addOptions != null && addOptions.length > 1 && (addSelected.length === 0 || needsReplace(slots, addSelected))}
               onConfirm={() => void (addOptions && addOptions.length > 1 ? connectSelected() : findLeagues())}
               confirmLoading={addBusy}
             />

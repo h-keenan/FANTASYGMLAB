@@ -29,14 +29,14 @@ export function EmptyStateGlyph({ name = "inbox", size = 22 }: { name?: "inbox" 
  * The one icon-in-a-ring badge used by empty and error states: a tinted
  * circle (15% fill of `accent`) around a glyph. `accent` is a semantic token.
  */
-export function StateIconRing({ accent, children }: { accent: string; children: ReactNode }) {
+export function StateIconRing({ accent, children, size = 44 }: { accent: string; children: ReactNode; size?: number }) {
   return (
     <span
       aria-hidden="true"
       className="inline-flex shrink-0 items-center justify-center"
       style={{
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         borderRadius: 9999,
         color: accent,
         background: `color-mix(in srgb, ${accent} 15%, transparent)`,
@@ -67,6 +67,7 @@ export function EmptyState({
   topic,
   centered = false,
   helpTopic,
+  compact = false,
 }: {
   title: string;
   subtitle?: string;
@@ -80,15 +81,17 @@ export function EmptyState({
   centered?: boolean;
   /** Adds the shared help link (for empties that may be a bug, not just "nothing yet"). */
   helpTopic?: string;
+  /** A short empty line inside a page that has more below it: smaller padding and photo ring, same look. */
+  compact?: boolean;
 }) {
   const accent = accentProp ?? (topic ? topicVar(topic) : "var(--color-accent)");
   return (
     <div
-      className={`glass-surface flex gap-3 px-4 py-5 ${centered ? "flex-col items-center text-center" : "items-start"}`}
+      className={`glass-surface flex gap-3 px-4 ${compact ? "py-3" : "py-5"} ${centered ? "flex-col items-center text-center" : compact ? "items-center" : "items-start"}`}
       style={{ borderLeft: `var(--border-width-semantic) solid ${accent}` }}
       data-testid="empty-state"
     >
-      <StateIconRing accent={accent}>{icon ?? <EmptyStateGlyph />}</StateIconRing>
+      <StateIconRing accent={accent} size={compact ? 32 : 44}>{icon ?? <EmptyStateGlyph />}</StateIconRing>
       <div className={`flex min-w-0 flex-1 flex-col gap-1 ${centered ? "items-center" : "items-start"}`}>
         <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
           {title}
