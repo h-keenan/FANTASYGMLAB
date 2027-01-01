@@ -677,7 +677,7 @@ function ScheduleSection({ playerId, leagueId }: { playerId: string; leagueId?: 
       {schedule?.notice ? <AppText style={styles.scheduleNotice}>{schedule.notice}</AppText> : null}
       <AppText style={styles.scheduleDisclaimer}>
         Real opponent, market lines, and opponent defense strength (from actual points allowed).
-        They are never used to adjust this player's value or rankings.
+        They are never used to adjust this player&apos;s value or rankings.
       </AppText>
       {weeks.map((week) => (
         <ScheduleRow key={week.week} week={week} projLabel={schedule?.scoring === 'league' ? 'PROJ' : 'PPR PROJ'} />

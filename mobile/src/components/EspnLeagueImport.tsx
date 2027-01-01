@@ -297,8 +297,8 @@ export default function EspnLeagueImport({
         {diagnostics ? (
           <AppText style={styles.hint}>
             {diagnostics.canonical_matched_count} of {diagnostics.total_espn_players_seen ?? diagnostics.total_players_seen} rostered players matched
-            FantasyDesk's player list ({Math.round(diagnostics.matched_rate * 100)}%). Team defenses (D/ST) and players
-            we don't track yet aren't valued.
+            FantasyDesk&apos;s player list ({Math.round(diagnostics.matched_rate * 100)}%). Team defenses (D/ST) and players
+            we don&apos;t track yet aren&apos;t valued.
           </AppText>
         ) : null}
         {diagnostics?.unmapped_players?.length ? (

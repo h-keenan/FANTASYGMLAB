@@ -73,11 +73,13 @@ export function InviteFriendsSheet({ code, open, onClose, onShareLink, onFindFri
   useEffect(() => {
     if (!open) return;
     let live = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- every opening reads the sheet again
-    setFailed('');
-    setNote('');
     Promise.resolve()
-      .then(() => api.getFriendInviteSheet(code))
+      .then(() => {
+        // Every opening reads the sheet again from a clean state.
+        setFailed('');
+        setNote('');
+        return api.getFriendInviteSheet(code);
+      })
       .then((res) => {
         if (!live) return;
         if (res.ok && res.lobby && res.friends) setData({ lobby: res.lobby, friends: res.friends, suggestions: res.suggestions });

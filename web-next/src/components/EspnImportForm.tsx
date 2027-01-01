@@ -20,7 +20,6 @@ import { TeamAvatar } from "@/components/TeamAvatar";
 import { CONNECT_ADD_LABEL, CONNECT_CONTINUE_LABEL, IMPORT_STEP_ORDER, importStepProgress, importStepTitle, type ImportStepKey } from "@/lib/connectFlow";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { EspnLoginPanel, EspnLoginStatus } from "@/components/EspnLoginPanel";
-import { ErrorState } from "@/components/ErrorState";
 import { YahooConnectStep } from "@/components/YahooConnectStep";
 import { yahooNeedsConnect, yahooReasonMessage } from "@/lib/yahooConnect";
 import { connectPlatformNotice } from "@/lib/connectFlow";
