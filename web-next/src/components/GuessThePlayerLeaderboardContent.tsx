@@ -92,7 +92,8 @@ export function GuessThePlayerLeaderboardContent({ leagueId }: { leagueId: strin
   if (load.status === "error") return <ErrorState message={load.message} onRetry={retry} />;
 
   const data = load.data;
-  const entries = data[mode].entries;
+  // A partial answer (a missing mode or list) reads as an empty board, never a crash.
+  const entries = data[mode]?.entries ?? [];
 
   return (
     <main className="page-shell">
