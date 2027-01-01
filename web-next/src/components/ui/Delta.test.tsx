@@ -50,11 +50,18 @@ describe("colour with meaning components", () => {
     const { container } = render(<PlayerAvatar playerId="4046" tier="star" />);
     expect((container.querySelector("img") as HTMLImageElement).style.border).toContain("--color-tier-elite");
   });
-  it("draws a 3px position accent bar on the shared compact player card", () => {
-    render(<CompactPlayerCard player={{ id: "1", name: "Pat Handcuffer", position: "RB" }} nonInteractive="test" />);
+  it("keeps the 3px position accent bar only on the small trade card (module 3: player rows have no side bar)", () => {
+    render(<CompactPlayerCard player={{ id: "1", name: "Pat Handcuffer", position: "RB" }} nonInteractive="test" compact />);
     const card = screen.getByTestId("compact-player-card");
     expect(card.className).toContain("pos-accent");
     expect(card.getAttribute("style")).toContain("--color-position-rb");
+  });
+  it("draws the position as the first word of the row's meta line in its colour, with no side bar and no pill", () => {
+    render(<CompactPlayerCard player={{ id: "1", name: "Pat Handcuffer", position: "RB" }} nonInteractive="test" />);
+    const card = screen.getByTestId("compact-player-card");
+    expect(card.className).not.toContain("pos-accent");
+    expect(card.querySelector(".position-badge")).toBeNull();
+    expect(card.querySelector("[data-meta='pos']")?.getAttribute("style")).toContain("--color-position-rb");
   });
   it("tints the tile icon by category; the header dot is screen-reader only (status lives on the chip)", () => {
     render(

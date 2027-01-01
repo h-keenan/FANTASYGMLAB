@@ -7,12 +7,15 @@ import AppText from './AppText';
 import OverallRatingBadge from './OverallRatingBadge';
 import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
+import PlayerMetaLine from './PlayerMetaLine';
 import PositionBadge from './PositionBadge';
 import TierBadge from './TierBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { injuryAbbreviation } from '../lib/injuryDisplay';
 import { resolvePlayerTier } from '../lib/playerTier';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { AVATAR_BASE_SIZE, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER } from '../lib/playerAnatomy';
+import { positionLeadParts, type MetaPart } from '../lib/playerMetaFit';
+import { fontWeights, positionBadgeLabel, radii, spacing, type ThemeColors, FS } from '../theme';
 import { usePlayerOpener } from './PlayerOpenContext';
 import { canOpenPlayer } from '../lib/playerTap';
 
@@ -345,54 +348,39 @@ export default function PlayerIdentityRow({
     );
   }
 
+  // Module 3: the position is the first word of the one meta line (bold, in its colour), a multi-position lineup slot (FLEX, SF)
+  // stays readable right before it, then the team. No outlined pill, no slot chip, no side bar.
+  const metaLine: MetaPart[] = [
+    ...positionLeadParts(position, position ? positionBadgeLabel(position) : null, slotRedundant ? null : slot),
+    ...(team ? [{ key: 'team', text: team }] : []),
+  ];
+  const hasChips = Boolean(tierIdentity) || Boolean(trendingAddLabel) || overallRating != null;
   return (
     <PressableScale
       style={[styles.row, showDivider && styles.divider, style]}
       onPress={onPress}
       disabled={!onPress}
     >
-      {slot && !slotRedundant ? (
-        <View style={styles.slotBadge}>
-          <AppText style={styles.slotText}>
-            {slot}
-          </AppText>
-        </View>
-      ) : null}
-      <PlayerAvatar playerId={playerId} name={name} position={position} team={team} size={34} tier={tier} style={styles.avatar} />
+      <PlayerAvatar playerId={playerId} name={name} position={position} team={team} size={AVATAR_BASE_SIZE[PLAYER_ROW_TIER]} tier={tier} style={styles.avatar} />
       <View style={styles.body}>
-        <View style={styles.nameRow}>
-          {/* PlayerName (not a plain numberOfLines AppText) so a name
-           * that doesn't fit degrades to "F. Lastname" instead of a
-           * mid-word ellipsis cut — coridian_, "Jauan Jenni…" on Trade Hub's
-           * exchange columns, 2026-09-27. This is the one shared row used
-           * across My Team/Waivers/Trade Hub/Matchup/etc., so the fix here
-           * covers every consumer at once. */}
-          {wrapName ? (
-            <PlayerName name={name ?? 'Unknown player'} style={styles.name} />
-          ) : (
-            <PlayerName name={name ?? 'Unknown player'} style={styles.name} />
-          )}
-        </View>
-        <View style={styles.metaRow}>
-          <PositionBadge position={position} />
-          <TierBadge storedTier={tier} />
-          {team ? (
-            <AppText style={styles.team}>
-              {team}
-            </AppText>
-          ) : null}
-          {injuryPill}
-          {trendingAddLabel ? (
-            <View style={styles.trendingPill}>
-              <AppText style={styles.trendingPillText} numberOfLines={1}>
-                {trendingAddLabel}
-              </AppText>
-            </View>
-          ) : null}
-          {/* Last in the meta row, per UI_HIERARCHY_DIRECTIVE.md §11: OVR is
-           * a supporting metric, never ahead of identity/position/team/tier. */}
-          <OverallRatingBadge rating={overallRating} positionRank={positionRank} />
-        </View>
+        {/* PlayerName (not a plain numberOfLines AppText) so a name that doesn't fit degrades to "F. Lastname" instead of a mid-word ellipsis cut. */}
+        <PlayerName name={name ?? 'Unknown player'} style={styles.name} />
+        {metaLine.length > 0 ? <PlayerMetaLine parts={metaLine} /> : null}
+        {injuryPill ? <View style={styles.chipRow}>{injuryPill}</View> : null}
+        {hasChips ? (
+          <View style={styles.chipRow}>
+            <TierBadge storedTier={tier} />
+            {trendingAddLabel ? (
+              <View style={styles.trendingPill}>
+                <AppText style={styles.trendingPillText} numberOfLines={1}>
+                  {trendingAddLabel}
+                </AppText>
+              </View>
+            ) : null}
+            {/* Supporting metric, never ahead of identity (UI_HIERARCHY_DIRECTIVE.md section 11). */}
+            <OverallRatingBadge rating={overallRating} positionRank={positionRank} />
+          </View>
+        ) : null}
         {labelBits.length > 0 ? (
           <AppText style={styles.label}>
             {labelBits.join(' · ')}
@@ -411,11 +399,7 @@ export default function PlayerIdentityRow({
           {trailingValue ? (
             <>
               <AppText
-                style={[
-                  styles.trailingValue,
-                  trailingTone === 'accent' && { color: colors.accent },
-                  trailingTone === 'muted' && { color: colors.textSecondary },
-                ]}
+                style={[styles.trailingValue, trailingTone === 'muted' && { color: colors.textSecondary }]}
                 numberOfLines={1}
               >
                 {trailingValue}
@@ -452,7 +436,7 @@ export default function PlayerIdentityRow({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: spacing.xs + 2 },
+    row: { flexDirection: 'row', alignItems: 'center', minHeight: PLAYER_ROW_MIN_HEIGHT, paddingVertical: spacing.xs + 2 },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     slotBadge: {
       width: 34,
@@ -467,7 +451,8 @@ function createStyles(colors: ThemeColors) {
     avatar: { marginRight: spacing.sm },
     body: { flex: 1, gap: 2 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    name: { flex: 1, fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    name: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary },
+    chipRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
     team: { fontSize: FS.label, color: colors.textSecondary },
     // Same muted-fill/bright-text pairing as the "CURRENT" nav badge
@@ -499,8 +484,8 @@ function createStyles(colors: ThemeColors) {
     injuryText: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.3 },
     chevron: { marginLeft: spacing.sm },
     trailingBlock: { alignItems: 'flex-end', marginLeft: spacing.sm },
-    trailingValue: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
-    trailingCaption: { fontSize: FS.label, color: colors.textTertiary, marginTop: 1 },
+    trailingValue: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    trailingCaption: { fontSize: FS.caption, color: colors.textTertiary },
     // Deliberately smaller/quieter than trailingValue/trailingCaption above
     // — a supporting secondary figure (e.g. a projection next to a real
     // score), never a second equally-weighted metric on the row.

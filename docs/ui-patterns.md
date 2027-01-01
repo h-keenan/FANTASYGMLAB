@@ -1104,8 +1104,19 @@ FantasyDesk (`mode="desk"`) and Fantasy Sim (`mode="sim"`); the logic is the byt
 | `RankRow` (bar row) | `RankRow.tsx` | `RankRow.tsx` | Waivers add rows (web bar), standings next |
 | Peek sheet (PQV) | `PlayerQuickView` + `SheetHandle snap/onSnap` | `PlayerQuickViewSheet` grip | every player sheet |
 
-- **Compact row (V1 inline accordion)**: two lines. Line 1: avatar, name, position pill, glyph badges. Line 2 (muted): TEAM · Age · BYE. Trailing: ONE
-  key number (PROJ, else VALUE) or the sim letter grade. No chevron: the whole row is the tap target (Row rule).
+- **Player row (module 3, 2027-01-01; replaces the old compact row)**: ONE row everywhere a player is a list item. Photo at the `card` tier
+  (`PLAYER_ROW_TIER`, 44 design px, drawn 53 with `photoPx`; same drawn size on every page, no per-page `avatarSize`). Name 16 semibold
+  (`--text-body-lg` / `FS.bodyLg`), never cut (`PlayerName` ladder, or it wraps). Under it ONE 13px secondary meta line
+  (`PlayerMetaLine`, `--text-label` / `FS.label`) that starts with the position word, bold in its position colour, then team, age or the page's
+  facts ("QB · DET · Age 24"): built by `positionLeadParts` (`lib/playerMetaFit.ts`), never a pill. A row that stands for a lineup slot keeps the
+  slot readable before it ("FLEX · RB · MIN"). Injury: colour text or the existing injury chip on its own line under the meta line. Right side:
+  ONE plain number (`RowValue`: 17 bold `--text-title-sm` / `FS.titleSm`, normal text colour, no teal) with a 12 muted sentence-case label under
+  it ("Value", "Overall", "Projected"); only existing meaning colours stay (green money and gains, red injury, yellow Questionable). No `.pos-accent`
+  side bar on rows, a hairline between rows, 64 minimum height (`PLAYER_ROW_MIN_HEIGHT`), rows live in the normal glass card. Badges, role chips,
+  grade tiles, headline, note, actions, checkbox and expand-in-place are unchanged (photo and name open the pop-up, the rest expands). The meta
+  joint is non-breaking spaces: a plain trailing space inside a flex item was collapsed and drew "DET ·Age 24" (a real web bug, fixed).
+  Exceptions that keep the small card with pill and bar: trade cards and two-sided matchup cards (`CompactPlayerCard compact` / `stacked`),
+  avatars that are not in a row, dense multi-column tables, the grid layout of the app's `PlayerIdentityRow`.
 - **Expanded (V2 tile)**: the tapped row swells in place into a glass tile (cyan border for the selection, no gold) with PROJ / VALUE / TREND /
   OVR / page facts, then actions. Gold only on the single primary action (`primaryAction`); the secondary is "Open profile" (the PQV). **One open at a time**
   (`usePlayerAccordion`, `nextOpenId`). Never remove information: anything the old row showed (OVR, position rank, sorted stat, IDP basis, compare link)

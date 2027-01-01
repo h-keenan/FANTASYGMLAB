@@ -23,7 +23,7 @@ export const MY_TEAM_COPY = {
   starters: "Starters",
   bench: "Bench",
   checkStatus: "Check status",
-  overall: "overall",
+  overall: "Overall",
   value: "value",
 } as const;
 

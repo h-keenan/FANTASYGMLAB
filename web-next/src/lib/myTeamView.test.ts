@@ -48,7 +48,7 @@ it('roster rows use J. Surname, a middle-dot subline, and a plain overall number
   expect(row.title).toBe('J. Hurts');
   expect(row.sub).toBe('QB · PHI · Role rising');
   expect(row.trailingValue).toBe('94');
-  expect(row.trailingLabel).toBe('overall');
+  expect(row.trailingLabel).toBe('Overall'); // module 3: row labels are sentence case
   expect(row.trailingTag).toBe(null);
 });
 

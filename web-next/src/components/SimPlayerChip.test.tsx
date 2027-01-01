@@ -41,11 +41,11 @@ describe("SimPlayerChip in a row", () => {
 
 describe("SimPlayerChip hidePosition", () => {
   const rb = { id: "p0003", headshot_id: null, name: "Ray Back", pos: "RB" as const, team: "CHI" };
-  it("keeps the position chip by default and drops it when the slot already says it", () => {
+  it("keeps the position (first word of the meta line, in its colour) by default and drops it when the slot already says it", () => {
     const shown = render(<SimPlayerChip player={rb} />);
-    expect(shown.container.querySelector(".position-badge")).not.toBeNull();
+    expect(shown.container.querySelector("[data-meta='pos']")).not.toBeNull();
     const hidden = render(<SimPlayerChip player={rb} hidePosition />);
-    expect(hidden.container.querySelector(".position-badge")).toBeNull();
+    expect(hidden.container.querySelector("[data-meta='pos']")).toBeNull();
     expect(hidden.container.textContent).toContain("Ray Back");
   });
 });

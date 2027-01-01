@@ -50,6 +50,7 @@ import {
 } from '../lib/simHomeView';
 import { simPreview } from '../lib/simLayout';
 import { spacing, type ThemeColors } from '../theme';
+import { metaPartsFromLine } from '../lib/playerMetaFit';
 
 type OnTab = (tab: SimTab) => void;
 
@@ -89,9 +90,9 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
         return (
           <View key={`${a.week}-${a.player.id}`} testID="bye-alert">
             <ListRow
-              avatar={<SimFace player={a.player} size={40} />}
+              avatar={<SimFace player={a.player} />}
               title={v.title}
-              subtitle={v.subtitle}
+              metaParts={metaPartsFromLine(a.player.pos, v.subtitle)}
               trailing={<ToneBadge label={v.badge ?? ''} color={colors.warning} size="xs" />}
               onPress={() => ctx.openPlayer(a.player)}
               accessibilityLabel={v.spoken}
@@ -99,8 +100,9 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
             />
             {a.covered && a.covered_by ? (
               <ListRow
-                avatar={<SimFace player={a.covered_by} size={40} />}
+                avatar={<SimFace player={a.covered_by} />}
                 {...simCoverRowView(a.covered_by, 'Covers')}
+                  metaParts={metaPartsFromLine(a.covered_by.pos, simCoverRowView(a.covered_by, 'Covers').subtitle)}
                 onPress={() => ctx.openPlayer(a.covered_by as SimGamePlayer)}
                 accessibilityLabel={simCoverRowView(a.covered_by, 'Covers').spoken}
               />
@@ -108,8 +110,9 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
               fill.map((r) => (
                 <ListRow
                   key={r.id}
-                  avatar={<SimFace player={r} size={40} />}
+                  avatar={<SimFace player={r} />}
                   {...simCoverRowView(r, 'Free agent')}
+                  metaParts={metaPartsFromLine(r.pos, simCoverRowView(r, 'Free agent').subtitle)}
                   action={<ClaimAction player={r} onClaim={onClaim} />}
                   onPress={() => ctx.openPlayer(r)}
                   accessibilityLabel={simCoverRowView(r, 'Free agent').spoken}
@@ -149,9 +152,9 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
           return (
             <View key={s.player.id} testID="waiver-suggestion">
               <ListRow
-                avatar={<SimFace player={s.player} size={40} />}
+                avatar={<SimFace player={s.player} />}
                 title={v.title}
-                subtitle={v.subtitle}
+                metaParts={metaPartsFromLine(s.player.pos, v.subtitle)}
                 value={v.value}
                 valueLabel={v.valueLabel}
                 action={<ClaimAction player={s.player} onClaim={onClaim} />}
@@ -236,9 +239,9 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
           return (
             <View key={i.player.id} testID="home-injury">
               <ListRow
-                avatar={<SimFace player={i.player} size={40} />}
+                avatar={<SimFace player={i.player} />}
                 title={v.title}
-                subtitle={v.subtitle}
+                metaParts={metaPartsFromLine(i.player.pos, v.subtitle)}
                 trailing={<SimToneBadge label={v.badge ?? ''} tone="danger" />}
                 onPress={() => ctx.openPlayer(i.player)}
                 accessibilityLabel={v.spoken}
@@ -318,9 +321,9 @@ export function SimHotColdCard({ ctx, hotCold, onClaim }: { ctx: SimCtx; hotCold
           return (
             <View key={t.player.id} testID="trend-row">
               <ListRow
-                avatar={<SimFace player={t.player} size={40} />}
+                avatar={<SimFace player={t.player} />}
                 title={v.title}
-                subtitle={v.subtitle}
+                metaParts={metaPartsFromLine(t.player.pos, v.subtitle)}
                 value={v.value}
                 valueLabel={v.valueLabel}
                 action={claim ? <ClaimAction player={t.player} onClaim={onClaim} /> : undefined}
@@ -384,7 +387,7 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
             return (
               <ListRow
                 key={`${p.role}-${p.id}`}
-                avatar={<SimFace player={{ ...p, team: p.team ?? null }} size={40} />}
+                avatar={<SimFace player={{ ...p, team: p.team ?? null }} />}
                 title={v.title}
                 subtitle={v.subtitle}
                 trailing={<ToneBadge label={v.badge ?? ''} color={p.role === 'get' ? colors.success : colors.textTertiary} size="xs" />}

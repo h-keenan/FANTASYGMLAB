@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { estimateMetaWidth, fitMetaParts, metaPartsFromStrings, type MetaPart } from "./playerMetaFit";
+import { estimateMetaWidth, fitMetaParts, metaPartsFromLine, metaPartsFromStrings, type MetaPart } from "./playerMetaFit";
 
 const parts: MetaPart[] = [
   { key: "team", text: "BAL" },
@@ -27,5 +27,13 @@ describe("fitMetaParts", () => {
   });
   it("labels the plain strings", () => {
     expect(keys(metaPartsFromStrings(["BAL", "Age 26", "BYE 13"]))).toEqual(["team", "age", "bye"]);
+  });
+  it("turns a ready-made line into parts: position first and never twice, a numbered slot is one word", () => {
+    const read = (p: MetaPart[]) => p.map((x) => x.text).join(" | ");
+    expect(read(metaPartsFromLine("WR", "WR · DEN · Strong Opportunity"))).toBe("WR | DEN | Strong Opportunity");
+    expect(read(metaPartsFromLine("RB", "MIN", "FLEX"))).toBe("FLEX | RB | MIN");
+    expect(read(metaPartsFromLine("RB", "MIN", "RB1"))).toBe("RB1 | MIN");
+    expect(read(metaPartsFromLine("QB", null))).toBe("QB");
+    expect(keys(fitMetaParts(metaPartsFromLine("WR", "DEN · Strong Opportunity"), 10))).toEqual(["pos", "m0", "detail1"]);
   });
 });

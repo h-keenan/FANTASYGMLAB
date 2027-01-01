@@ -57,6 +57,7 @@ function PlayerLine({ player, settings }: { player: TradeBoardPlayer; settings: 
     <span className="min-w-0 flex-1">
       <CompactPlayerCard
         player={{ id: player.id, name: player.name, position: player.pos, team: player.team, age: player.age }}
+        compact
         detail={[player.team, player.age !== null ? `age ${player.age}` : null, player.inj].filter(Boolean).join(" · ")}
         trailing={valueOf(player, settings).toLocaleString()}
         testId="public-trade-player"

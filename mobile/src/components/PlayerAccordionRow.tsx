@@ -1,4 +1,3 @@
-import PositionAccentBar from './PositionAccentBar';
 import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, LayoutAnimation, Platform, Pressable, StyleSheet, UIManager, View } from 'react-native';
 
@@ -7,18 +6,18 @@ import Money from './Money';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import { PlayerTap } from './PlayerOpenContext';
 import PlayerName from './PlayerName';
-import PositionBadge from './PositionBadge';
+import RowValue from './RowValue';
 import { LetterGrade } from './LetterGrade';
 import { PlayerBadges } from './PlayerBadge';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { positionRankLabel, type LineupRole } from '../lib/computedSurface';
-import { nextOpenId, playerRowModel, type FactTone, type PlayerFact, type PlayerFactsInput } from '../lib/playerAnatomy';
+import { nextOpenId, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER, playerRowModel, type FactTone, type PlayerFact, type PlayerFactsInput } from '../lib/playerAnatomy';
 import type { BadgeInput } from '../lib/playerBadges';
 import type { SimGradeInput } from '../lib/simGrade';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { fontWeights, positionBadgeLabel, radii, spacing, type ThemeColors, FS } from '../theme';
 import PlayerMetaLine from './PlayerMetaLine';
-import { metaPartsFromStrings, type MetaPart } from '../lib/playerMetaFit';
+import { metaPartsFromStrings, positionLeadParts, type MetaPart } from '../lib/playerMetaFit';
 import { SkeletonPlayerRow } from './Skeleton';
 import { Collapse } from './Presence';
 
@@ -122,18 +121,18 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], role, 
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { player } = input;
   const model = playerRowModel(input);
-  const metaLine: MetaPart[] = metaParts ?? metaPartsFromStrings(model.meta);
+  const rest: MetaPart[] = metaParts ?? metaPartsFromStrings(model.meta);
+  // Module 3: the position is the first word of the meta line, bold in its colour (no pill); a lineup slot ("FLEX") stays readable before it.
+  const metaLine: MetaPart[] = hidePosition ? rest : [...positionLeadParts(player.position, player.position ? positionBadgeLabel(player.position) : null, positionLabel), ...rest];
   return (
     <View style={open ? styles.tile : styles.row} testID={testID}>
-      <PositionAccentBar position={player.position} />
       <View style={styles.headRow}>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${player.name}, ${open ? 'hide' : 'show'} details${noteSpoken ? `. ${noteSpoken}` : ''}`} onPress={onToggle} style={styles.head}>
-          <PlayerAvatarSlot player={player} tier="row" onOpen={onOpenPlayer} nonInteractive={nonInteractive} />
+          <PlayerAvatarSlot player={player} tier={PLAYER_ROW_TIER} onOpen={onOpenPlayer} nonInteractive={nonInteractive} />
           <View style={styles.main}>
             <PlayerTap player={player} onOpen={onOpenPlayer} nonInteractive={nonInteractive} minHeight={28}>
               <View style={styles.line}>
                 <PlayerName name={player.name} short={shortName} style={styles.name} />
-                {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
                 <PlayerBadges badges={badges} />
                 {role ? <RoleChip role={role} colors={colors} /> : null}
               </View>
@@ -145,10 +144,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], role, 
             {note}
           </View>
           {model.trailing && input.mode !== 'sim' ? (
-            <View style={styles.trailing}>
-              <AppText style={[styles.trailingValue, { color: toneColor(model.trailing.tone, colors) }]}><Money>{model.trailing.value}</Money></AppText>
-              <TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} styles={styles} colors={colors} />
-            </View>
+            <RowValue value={model.trailing.value} tone={model.trailing.tone === 'success' || model.trailing.tone === 'warning' || model.trailing.tone === 'danger' ? model.trailing.tone : 'default'} label={<TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} styles={styles} colors={colors} />} />
           ) : null}
         </Pressable>
         {trailingAction ? <View style={styles.action} testID="row-action">{trailingAction}</View> : null}
@@ -188,13 +184,11 @@ function createStyles(colors: ThemeColors) {
     row: { paddingHorizontal: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     tile: { paddingHorizontal: spacing.sm, paddingBottom: spacing.md, marginVertical: spacing.xs, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.accent, borderRadius: radii.tile },
     headRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    head: { flex: 1, minWidth: 0, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    head: { flex: 1, minWidth: 0, minHeight: PLAYER_ROW_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     action: { flexShrink: 0 },
     main: { flex: 1, minWidth: 0 },
     line: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-    name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
-    trailing: { alignItems: 'flex-end' },
-    trailingValue: { fontSize: FS.bodyLg, fontWeight: '700' },
+    name: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary, flexShrink: 1 },
     label: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
     body: { gap: spacing.sm, paddingTop: spacing.xs },
     facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },

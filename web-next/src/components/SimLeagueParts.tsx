@@ -4,7 +4,6 @@ import { Fragment, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { PositionBadge } from "@/components/PositionBadge";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { Chip } from "@/components/ui/Chip";
 import { LetterGrade } from "@/components/ui/LetterGrade";
@@ -31,6 +30,8 @@ import {
   type LeagueStanding,
   type LeagueTwist,
 } from "@/lib/simLeagues";
+import { metaPartsFromLine } from "@/lib/playerMetaFit";
+import { AVATAR_BASE_SIZE, PLAYER_ROW_TIER } from "@/lib/playerAnatomy";
 
 export const muted = { color: "var(--color-text-secondary)" } as const;
 
@@ -61,7 +62,7 @@ export function AiSeatMark() {
 
 /** A Sim league player's photo (initials when there is none). League pages use this so a player looks the same in every list. */
 export function LeaguePlayerPhoto({ player }: { player: LeaguePlayer }) {
-  return <PlayerAvatar playerId={leagueHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={36} />;
+  return <PlayerAvatar playerId={leagueHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={AVATAR_BASE_SIZE[PLAYER_ROW_TIER]} />;
 }
 
 /** One player: photo, name, position, team, a status tag when out or on a bye, and the letter grade. Never a hidden value. */
@@ -72,8 +73,7 @@ export function LeaguePlayerRow({ player, trailing, subtitle, onPress }: { playe
     <ListRow
       avatar={<LeaguePlayerPhoto player={player} />}
       title={player.name}
-      titleExtra={<PositionBadge position={player.pos} />}
-      subtitle={sub}
+      metaParts={metaPartsFromLine(player.pos, sub)}
       trailing={
         <span className="flex items-center gap-2">
           {status ? <Tag label={status} tone={player.status === "out" ? "caution" : "neutral"} /> : null}

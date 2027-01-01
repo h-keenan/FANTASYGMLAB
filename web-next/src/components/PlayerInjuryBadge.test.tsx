@@ -52,7 +52,7 @@ describe("PlayerInjuryBadge", () => {
 describe("TradeAssetRow injury placement", () => {
   // Owner screenshot, 2026-10-21: "Ja... QUESTIONABLE" — the injury label
   // sat on the name line and took the name's width.
-  it("keeps the name line to the name alone and puts the injury pill on the team/age line", () => {
+  it("keeps the name line to the name alone and puts the injury chip on its own line under the meta line (module 3)", () => {
     render(
       <TradeAssetRow
         asset={{
@@ -72,8 +72,10 @@ describe("TradeAssetRow injury placement", () => {
     // The name is a direct child of the identity column, with no sibling
     // pill sharing its line.
     expect(name.nextElementSibling).not.toHaveAttribute("data-testid", "player-injury-badge");
-    const metaText = screen.getByText("MIA · Age 23");
-    expect(metaText.parentElement).toContainElement(screen.getByTestId("player-injury-badge"));
-    expect(metaText.parentElement).not.toContainElement(name);
+    const meta = screen.getByTestId("row-meta");
+    expect(meta).toHaveTextContent("RB · MIA · Age 23");
+    const badge = screen.getByTestId("player-injury-badge");
+    expect(meta).not.toContainElement(badge);
+    expect(meta.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

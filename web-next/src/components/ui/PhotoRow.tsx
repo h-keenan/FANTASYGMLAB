@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { AVATAR_BASE_SIZE } from "@/lib/playerAnatomy";
+import { AVATAR_BASE_SIZE, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER } from "@/lib/playerAnatomy";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { Tag } from "@/components/ui/Tag";
+import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
+import type { MetaPart } from "@/lib/playerMetaFit";
 import { PRIMITIVE_TEST_IDS, type TagTone } from "@/lib/uiPrimitives";
 import { Icon } from "@/components/ui/Icon";
 
@@ -24,6 +26,7 @@ export interface PhotoRowPlayer {
 export function PhotoRow({
   title,
   sub,
+  metaParts,
   subSecondary,
   photo,
   leading,
@@ -43,6 +46,8 @@ export function PhotoRow({
 }: {
   title: string;
   sub?: string | null;
+  /** A player row's one meta line (position in its colour, team, ...): drawn instead of `sub` (module 3). */
+  metaParts?: readonly MetaPart[];
   subSecondary?: string | null;
   photo?: PhotoRowPlayer;
   leading?: ReactNode;
@@ -72,10 +77,10 @@ export function PhotoRow({
     <>
       {photo ? (
         <span className="flex shrink-0 items-center">
-          <PlayerAvatar playerId={photo.playerId} tier={photo.tier ?? undefined} size={AVATAR_BASE_SIZE.card} fallbackLabel={photo.name} name={photo.name} position={photo.position} team={photo.team} />
+          <PlayerAvatar playerId={photo.playerId} tier={photo.tier ?? undefined} size={AVATAR_BASE_SIZE[PLAYER_ROW_TIER]} fallbackLabel={photo.name} name={photo.name} position={photo.position} team={photo.team} />
           {extraPhoto ? (
             <span className="-ml-3 flex">
-              <PlayerAvatar playerId={extraPhoto.playerId} tier={extraPhoto.tier ?? undefined} size={AVATAR_BASE_SIZE.card} fallbackLabel={extraPhoto.name} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} />
+              <PlayerAvatar playerId={extraPhoto.playerId} tier={extraPhoto.tier ?? undefined} size={AVATAR_BASE_SIZE[PLAYER_ROW_TIER]} fallbackLabel={extraPhoto.name} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} />
             </span>
           ) : null}
         </span>
@@ -90,15 +95,15 @@ export function PhotoRow({
             ))}
           </span>
         ) : null}
-        <span className="text-body-lg font-bold" style={{ color: "var(--color-text-primary)" }}>{title}</span>
-        {sub ? <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{sub}</span> : null}
-        {subSecondary ? <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{subSecondary}</span> : null}
+        <span className="text-body-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>{title}</span>
+        {metaParts && metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : sub ? <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{sub}</span> : null}
+        {subSecondary ? <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{subSecondary}</span> : null}
       </span>
       {trailingValue ? (
         <span className="flex shrink-0 flex-col items-end">
-          <span className="text-title font-bold tabular-nums" style={{ color: trailingMoney ? "var(--color-success)" : "var(--color-text-primary)" }}>{trailingValue}</span>
-          {trailingLabel ? <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{trailingLabel}</span> : null}
-          {trailingNote ? <span className="text-label tabular-nums" style={{ color: "var(--color-text-muted)" }} data-testid="row-trailing-note">{trailingNote}</span> : null}
+          <span className="font-bold tabular-nums" style={{ fontSize: "var(--text-title-sm)", color: trailingMoney ? "var(--color-success)" : "var(--color-text-primary)" }}>{trailingValue}</span>
+          {trailingLabel ? <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{trailingLabel}</span> : null}
+          {trailingNote ? <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }} data-testid="row-trailing-note">{trailingNote}</span> : null}
         </span>
       ) : trailingChip ? (
         <span className="flex shrink-0 items-center">{trailingChip}</span>
@@ -111,7 +116,7 @@ export function PhotoRow({
   );
   const className = "flex items-center gap-3 py-3";
   const style = {
-    minHeight: 60,
+    minHeight: photo ? PLAYER_ROW_MIN_HEIGHT : 60,
     borderBottom: last ? undefined : "var(--border-width-default) solid var(--color-border)",
   };
   if (href && external) {

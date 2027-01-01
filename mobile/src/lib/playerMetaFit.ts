@@ -6,7 +6,29 @@
  * part is never split). Web (ui/PlayerMetaLine.tsx) and app (components/PlayerMetaLine.tsx) both measure the width they
  * got and call this one function, so the two platforms drop the same parts at the same width.
  */
-export type MetaPart = { key: string; text: string; tone?: string };
+export type MetaPart = {
+  key: string;
+  text: string;
+  tone?: string;
+  /** The position this part names ("pos"): drawn bold in that position's colour (module 3, player rows). */
+  position?: string | null;
+};
+
+/**
+ * The lead of every player row's meta line (module 3): the position word, bold in its colour ("QB · DET · Age 24"). A row that stands
+ * for a lineup slot ("FLEX", "SF") keeps the slot label readable by putting it first ("FLEX · RB · MIN"). These parts never leave the
+ * line: `fitMetaParts` only drops age, team and bye. `positionText` is the short code the caller already shows ("SF" for SUPER_FLEX).
+ */
+export function positionLeadParts(position: string | null | undefined, positionText: string | null | undefined, slot?: string | null): MetaPart[] {
+  const parts: MetaPart[] = [];
+  const text = (positionText ?? position ?? '').trim();
+  const slotText = (slot ?? '').trim();
+  // A numbered slot of the player's own position ("RB1") already names the position: one word, not "RB1 · RB".
+  if (text && slotText.toLowerCase().startsWith(text.toLowerCase()) && /^\d+$/.test(slotText.slice(text.length))) return [{ key: 'pos', text: slotText, position: position ?? null }];
+  if (slotText && slotText.toLowerCase() !== text.toLowerCase()) parts.push({ key: 'slot', text: slotText });
+  if (text) parts.push({ key: 'pos', text, position: position ?? null });
+  return parts;
+}
 
 /** Lowest rung first: the first key here that is present leaves first. */
 export const META_DROP_ORDER = ["age", "team", "bye"] as const;
@@ -26,7 +48,7 @@ function droppable(part: MetaPart): boolean {
 }
 
 /** The parts that fit `availablePx` after dropping in ladder order (all of them when width is unknown). */
-export function fitMetaParts(parts: readonly MetaPart[], availablePx: number | null | undefined, fontPx = 12): MetaPart[] {
+export function fitMetaParts(parts: readonly MetaPart[], availablePx: number | null | undefined, fontPx = 13): MetaPart[] {
   if (availablePx == null || !(availablePx > 0)) return [...parts];
   let kept = [...parts];
   for (const key of META_DROP_ORDER) {
@@ -40,4 +62,19 @@ export function fitMetaParts(parts: readonly MetaPart[], availablePx: number | n
 /** Keys for the plain "TEAM, Age n, BYE n" strings of playerRowModel (no caller keys): so the ladder knows which is which. */
 export function metaPartsFromStrings(meta: readonly string[]): MetaPart[] {
   return meta.map((text, i) => ({ key: /^age\b/i.test(text) ? "age" : /^bye\b/i.test(text) ? "bye" : i === 0 && !/\d/.test(text) && text.length <= 4 ? "team" : `m${i}`, text }));
+}
+
+/** A piece longer than this may wrap inside itself; a shorter one ("Bye 7", "PROJ 12.1") stays in one piece. */
+const WHOLE_PART_CHARS = 14;
+
+/**
+ * A ready-made "POS · TEAM · note" line as row parts: the position leads in its colour, and is never said twice.
+ * Nothing leaves this line when it is narrow (the page chose every fact in it): it wraps instead.
+ */
+export function metaPartsFromLine(position: string | null | undefined, line: string | null | undefined, slot?: string | null): MetaPart[] {
+  const lead = positionLeadParts(position, position, slot);
+  const pieces = (line ?? '').split(' · ').map((t) => t.trim()).filter(Boolean);
+  const said = position ? pieces.findIndex((t) => t.toLowerCase() === position.toLowerCase()) : -1;
+  if (said >= 0) pieces.splice(said, 1);
+  return [...lead, ...pieces.map((text, i): MetaPart => ({ key: text.length > WHOLE_PART_CHARS ? `detail${i}` : `m${i}`, text }))];
 }

@@ -252,7 +252,7 @@ describe("MyTeamContent", () => {
     expect(qb).toHaveTextContent("T. Quarterback");
     expect(qb).toHaveTextContent("QB · SF");
     expect(qb).toHaveTextContent("95");
-    expect(qb).toHaveTextContent("overall");
+    expect(qb).toHaveTextContent("Overall");
     // Bench and IR are their own sections, always listed.
     const bench = screen.getByTestId("roster-group-bench");
     expect(screen.queryByTestId("roster-group-bench-expand")).toBeNull();
@@ -264,7 +264,7 @@ describe("MyTeamContent", () => {
     expect(within(ir).getByTestId("roster-injury-chip")).toHaveTextContent("IR");
     expect(within(ir).getByTestId("roster-injury-chip")).toHaveAttribute("data-tone", "danger");
     expect(ir).not.toHaveTextContent("Check status");
-    expect(ir).not.toHaveTextContent("overall");
+    expect(ir).not.toHaveTextContent("Overall");
   });
 
   it("shows the top three starters and expands the rest in place from the See all row", () => {
@@ -315,7 +315,7 @@ describe("MyTeamContent", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={{ ...MY_TEAM, bench: [player({ player_id: "nb", name: "No Rating", position: "WR", overall_rating: null, roster_slot: "bench", slot: "BENCH", suggested_starter: false })] }} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
     const row = within(screen.getByTestId("roster-group-bench")).getByTestId("photo-row");
     expect(row).toHaveTextContent("N. Rating");
-    expect(row).not.toHaveTextContent("overall");
+    expect(row).not.toHaveTextContent("Overall");
   });
 
   // coridian_, 2026-10-18, screenshot: "the bench should be in order so. QBs, RBs, WRs, TEs, K, DST".

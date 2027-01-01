@@ -6,7 +6,6 @@ import { Button } from "@/components/Button";
 import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { LeaguePlayerPhoto } from "@/components/SimLeagueParts";
-import { PositionBadge } from "@/components/PositionBadge";
 import { InfoCard } from "@/components/SimSetupParts";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ListRow } from "@/components/ui/ListRow";
@@ -33,6 +32,7 @@ import {
 import { SIM_QUEUE_MAX, simQueueReducer } from "@/lib/simGame";
 import { FA_POSITIONS, type LeaguePlayer } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
+import { metaPartsFromLine } from "@/lib/playerMetaFit";
 
 /**
  * Friend lobby draft list: your saved queue for the shared draft, before the start. Same queue rules and saver as the solo draft room
@@ -179,8 +179,7 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
                     key={p.id}
                     avatar={<Photo p={p} />}
                     title={`${i + 1}. ${p.name}`}
-                    titleExtra={<PositionBadge position={p.pos} />}
-                    subtitle={friendPlayerLine(p)}
+                    metaParts={metaPartsFromLine(p.pos, friendPlayerLine(p).replaceAll(", ", " · "))}
                     trailing={
                       <span className="flex items-center gap-1">
                         <Button size="sm" variant="ghost" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => dispatch({ type: "move", id: p.id, delta: -1 })}>Up</Button>
@@ -205,8 +204,7 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
                       key={p.id}
                       avatar={<Photo p={p} />}
                       title={p.name}
-                      titleExtra={<PositionBadge position={p.pos} />}
-                      subtitle={friendPlayerLine(p)}
+                      metaParts={metaPartsFromLine(p.pos, friendPlayerLine(p).replaceAll(", ", " · "))}
                       trailing={on ? <Button size="sm" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => dispatch({ type: "remove", id: p.id })}>On your list</Button> : <Button size="sm" variant="secondary" aria-label={`Add ${p.name}`} onClick={() => add(p)}>Add</Button>}
                       chevron={false}
                     />

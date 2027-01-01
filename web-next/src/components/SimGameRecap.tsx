@@ -177,7 +177,7 @@ export function SimWeekRecapView({
                 const player = { ...inj.player, status: "out" as const, out_weeks: inj.weeks, injury: inj.injury };
                 return (
                   <li key={i} data-testid="recap-injury-row" style={i < recap.injuries!.length - 1 ? ROW_RULE : undefined}>
-                    <ListRow avatar={<SimFace player={inj.player} size={40} />} title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge ?? ""} tone="danger" />} onPress={() => ctx.openPlayer(player)} ariaLabel={v.spoken} divider={false} />
+                    <ListRow avatar={<SimFace player={inj.player} />} title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge ?? ""} tone="danger" />} onPress={() => ctx.openPlayer(player)} ariaLabel={v.spoken} divider={false} />
                   </li>
                 );
               })}
@@ -195,7 +195,7 @@ export function SimWeekRecapView({
                 const v = simRecapWaiverRowView(w);
                 return (
                   <li key={i} data-testid="recap-waiver-row" style={i < mine.length - 1 ? ROW_RULE : undefined}>
-                    <ListRow avatar={<SimFace player={w.add} size={40} />} title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge ?? ""} tone={w.ok ? "success" : "muted"} />} onPress={() => ctx.openPlayer(w.add)} ariaLabel={v.spoken} divider={false} />
+                    <ListRow avatar={<SimFace player={w.add} />} title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge ?? ""} tone={w.ok ? "success" : "muted"} />} onPress={() => ctx.openPlayer(w.add)} ariaLabel={v.spoken} divider={false} />
                   </li>
                 );
               })}

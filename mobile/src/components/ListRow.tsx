@@ -3,10 +3,12 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Icon from './Icon';
+import PlayerMetaLine from './PlayerMetaLine';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { KIT_MIN_TARGET, listRowSpoken, PRIMITIVE_TEST_IDS } from '../lib/uiPrimitives';
 import { glueFacts } from '../lib/textGlue';
+import type { MetaPart } from '../lib/playerMetaFit';
 import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
 /** A value this short ("4-1", "+3.0", "$12") never breaks over two lines; a longer one may wrap. Same number in the web row. */
@@ -28,6 +30,10 @@ export interface ListRowProps {
   avatar?: ReactNode;
   title: string;
   subtitle?: string;
+  /** A player row's one meta line (position in its colour, team, ...): replaces `subtitle` (module 3). */
+  metaParts?: readonly MetaPart[];
+  /** A status line under the meta line ("Questionable"), in the colour the caller took from the shared injury map. */
+  statusNote?: { text: string; color: string } | null;
   /** Trailing value ("91", "$9"). Ignored when `trailing` is given. */
   value?: string;
   /** Small caption under the value ("OVR", "bid"). */
@@ -50,6 +56,8 @@ export default function ListRow({
   avatar,
   title,
   subtitle,
+  metaParts,
+  statusNote,
   value,
   valueLabel,
   valueTone = 'default',
@@ -73,7 +81,8 @@ export default function ListRow({
       ) : null}
       <View style={styles.main}>
         <AppText style={styles.title}>{title}</AppText>
-        {subtitle ? <AppText style={styles.subtitle}>{glueFacts(subtitle)}</AppText> : null}
+        {metaParts && metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : subtitle ? <AppText style={styles.subtitle}>{glueFacts(subtitle)}</AppText> : null}
+        {statusNote ? <AppText style={[styles.subtitle, { color: statusNote.color }]} testID="row-status-note">{statusNote.text}</AppText> : null}
       </View>
       {trailing || value ? (
         <View style={[styles.trailing, !trailing && (value?.length ?? 0) <= SHORT_VALUE && styles.trailingShort]}>
@@ -96,7 +105,7 @@ export default function ListRow({
         testID={testID}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? listRowSpoken([title, subtitle, value, valueLabel])}
+        accessibilityLabel={accessibilityLabel ?? listRowSpoken([title, subtitle ?? metaParts?.map((m) => m.text).join(', '), statusNote?.text, value, valueLabel])}
         style={rowStyle}
       >
         {body}
@@ -114,16 +123,16 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { minHeight: KIT_MIN_TARGET, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    avatar: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    avatar: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
     main: { flex: 1, minWidth: 0 },
     title: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary },
-    subtitle: { fontSize: FS.bodySm, color: colors.textSecondary },
+    subtitle: { fontSize: FS.label, color: colors.textSecondary },
     // Shrinks (never past 60% of the row) so a long value wraps under its own width instead of drawing over the title.
     action: { flexShrink: 0 },
     trailing: { alignItems: 'flex-end', justifyContent: 'center', alignSelf: 'center', flexShrink: 1, maxWidth: '60%' },
     trailingShort: { flexShrink: 0 },
     value: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary, textAlign: 'right' },
     money: { color: colors.success },
-    valueLabel: { fontSize: FS.caption, color: colors.textSecondary },
+    valueLabel: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

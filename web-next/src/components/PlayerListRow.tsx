@@ -7,7 +7,7 @@ import { OvrGauge } from "@/components/OvrGauge";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerName } from "@/components/PlayerName";
-import { PositionBadge } from "@/components/PositionBadge";
+import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
 import { ToneBadge } from "@/components/ToneBadge";
 import { LetterGrade } from "@/components/ui/LetterGrade";
 import { PlayerBadges } from "@/components/ui/PlayerBadge";
@@ -15,7 +15,6 @@ import { TapForWhy } from "@/components/ui/TapForWhy";
 import type { ChipTone } from "@/lib/playerCard";
 import type { WhyMetricId } from "@/lib/tapForWhyContent";
 import {
-  PLAYER_LIST_DENSITY,
   limitPlayerListTags,
   orderPlayerListStats,
   type PlayerListDensity,
@@ -24,8 +23,9 @@ import {
   type PlayerListTag,
 } from "@/lib/playerListRow";
 import { badgeFromTag, type BadgeInput, type BadgeKind } from "@/lib/playerBadges";
-import { positionColorVar } from "@/lib/playerPresentation";
-import { Money } from "@/components/Money";
+import { positionBadgeLabel } from "@/lib/playerPresentation";
+import { AVATAR_BASE_SIZE, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER, avatarSize } from "@/lib/playerAnatomy";
+import { positionLeadParts, type MetaPart } from "@/lib/playerMetaFit";
 
 /**
  * THE player-list row: the `list` variant of the player card system
@@ -125,7 +125,7 @@ function StatPill({ stat }: { stat: PlayerListStat }) {
       <span className="text-caption font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
         {stat.label}
       </span>{" "}
-      <span className="text-xs font-bold" style={{ color: stat.tone ? TONE_COLOR[stat.tone] : "var(--color-text-primary)" }}>
+      <span className="text-xs font-bold" style={{ color: stat.tone && stat.tone !== "accent" ? TONE_COLOR[stat.tone] : "var(--color-text-primary)" }}>
         {stat.value}
       </span>
     </span>
@@ -156,15 +156,19 @@ export function PlayerListRow({
   actions,
   onOpen,
   openLabel,
-  density = "comfortable",
+  density: _density = "comfortable",
   done = false,
   doneLabel = "Drafted ✓",
   onSimInfo,
   testId = "player-list-row",
   selected = false,
 }: PlayerListRowProps) {
-  const dims = PLAYER_LIST_DENSITY[density];
-  const colorVar = positionColorVar(position);
+  // Module 3: the photo is the one row size (44 design, scaled) in every density, the row is at least 64 tall, and the position is the first word of the meta line (no pill, no side bar).
+  const avatarPx = avatarSize(PLAYER_ROW_TIER);
+  const metaLine: MetaPart[] = [
+    ...positionLeadParts(position, position ? positionBadgeLabel(position) : null),
+    ...meta.map((part) => ({ key: part.key, text: part.text, tone: part.tone })),
+  ];
   const slots = orderPlayerListStats(stats);
   // The chip and the status-like tags are glyph badges (one strip after the name); only non-status tags stay text pills.
   const chipBadge = chip ? badgeFromTag({ label: chip.label }) : null;
@@ -179,18 +183,15 @@ export function PlayerListRow({
   const hasLine3 = slots.length > 0 || shown.length > 0 || Boolean(chipsExtra);
   const identity = (
     <div className="flex min-w-0 flex-1 items-center gap-2">
-      <span className="flex shrink-0 justify-center" style={{ width: 34 }}>
-        <PositionBadge position={position} />
-      </span>
-      <span className="relative flex shrink-0 items-center justify-center" style={{ width: dims.avatar, height: dims.avatar }}>
-        <PlayerAvatar playerId={headshotId ?? null} size={dims.avatar} name={name} position={position} fallbackLabel={fallbackLabel} />
+      <span className="relative flex shrink-0 items-center justify-center" style={{ width: avatarPx, height: avatarPx }}>
+        <PlayerAvatar playerId={headshotId ?? null} size={AVATAR_BASE_SIZE[PLAYER_ROW_TIER]} name={name} position={position} fallbackLabel={fallbackLabel} />
         {hurt ? <span aria-hidden="true" className="absolute right-0 top-0 rounded-full" style={{ width: 9, height: 9, background: "var(--color-danger)", boxShadow: "0 0 0 2px var(--color-surface)" }} /> : null}
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-w-0 items-center gap-1.5">
           <PlayerName
             name={name}
-            className="min-w-0 text-sm font-bold"
+            className="min-w-0 text-body-lg font-semibold"
             style={{ color: "var(--color-text-primary)" }}
           />
           {chip && !chipBadge ? (
@@ -200,27 +201,17 @@ export function PlayerListRow({
           ) : null}
           <PlayerBadges badges={[chipBadge, ...badges, ...tagBadges]} suppress={suppressBadges} />
         </div>
-        {meta.length > 0 ? (
-          <p className="text-xs leading-4" style={{ color: "var(--color-text-muted)" }} data-testid="list-meta">
-            {meta.map((part, i) => (
-              <span key={part.key}>
-                {i > 0 ? " · " : ""}
-                <span style={{ color: part.tone ? TONE_COLOR[part.tone] : undefined, fontWeight: part.tone === "warning" ? 700 : undefined }}><Money>{part.text}</Money></span>
-              </span>
-            ))}
-          </p>
-        ) : null}
+        {metaLine.length > 0 ? <PlayerMetaLine parts={metaLine} testId="list-meta" /> : null}
         {extra}
       </div>
     </div>
   );
   return (
     <div
-      className={`flex flex-col py-1 pl-2 pr-1${done ? " sim-row-drafted" : ""}`}
+      className={`flex flex-col px-2 py-1${done ? " sim-row-drafted" : ""}`}
       style={
         {
           borderBottom: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)",
-          borderLeft: `3px solid ${colorVar ? `var(${colorVar})` : "var(--color-border-strong)"}`,
           background: selected ? "var(--color-accent-soft)" : undefined,
         } as CSSProperties
       }
@@ -230,11 +221,11 @@ export function PlayerListRow({
     >
       <div className="flex items-center justify-between gap-1.5">
         {onOpen ? (
-          <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center text-left" style={{ minHeight: dims.minHeight }}>
+          <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center text-left" style={{ minHeight: PLAYER_ROW_MIN_HEIGHT }}>
             {identity}
           <span className="sr-only">. {openLabel ?? "Open player details"}</span></button>
         ) : (
-          <PlayerTap player={{ id: headshotId, name, position }} className="flex min-w-0 flex-1 items-center text-left" style={{ minHeight: dims.minHeight }}>
+          <PlayerTap player={{ id: headshotId, name, position }} className="flex min-w-0 flex-1 items-center text-left" style={{ minHeight: PLAYER_ROW_MIN_HEIGHT }}>
             {identity}
           </PlayerTap>
         )}
@@ -261,7 +252,7 @@ export function PlayerListRow({
       {hasLine3 ? (
         <div
           className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pb-1 pt-0.5"
-          style={{ paddingLeft: `calc(34px + ${dims.avatar}px + 1rem)` }}
+          style={{ paddingLeft: `calc(${avatarPx}px + 0.5rem)` }}
           data-testid="list-chips"
         >
           <div className="contents" data-testid="list-stats">

@@ -297,3 +297,7 @@ A UI task is not complete simply because the screen renders. Before finishing: i
 Every FantasyDesk screen should answer: **what does the user need to understand or decide here?** Make that obvious first. Everything else supports it. The UI should feel sophisticated because it knows what matters — not because it contains more boxes, more neon, or more decoration.
 
 **One app. One design language. One component system. One footer (the smart pill, orb inside). Keep the GM orb. Actionable intelligence before raw information.**
+
+## Player rows (module 3)
+
+One row everywhere a player is a list item: 44 photo (same drawn size on every screen), 16 semibold name, one 13 meta line starting with the position in its colour (no pill, no side bar), ONE plain 17 bold number with a 12 label, 64 minimum height. Use `PlayerMetaLine`, `positionLeadParts` and `RowValue`; see docs/ui-patterns.md "Player anatomy".

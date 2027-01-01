@@ -35,6 +35,9 @@ import { SimLeagueLineup } from "./SimLeagueLineup";
 import { SimLeaguePlayers } from "./SimLeaguePlayers";
 import { SimLobbyDetail } from "./SimLobbyContent";
 
+/** Every player row's line as read on screen: position first, then the facts. */
+const rowLines = (root: HTMLElement = document.body) => within(root).getAllByTestId("row-meta-parts").map((el) => (el.textContent ?? "").replace(/\u00a0/g, " "));
+
 const ID = "11111111-1111-4111-8111-111111111111";
 const lobbyAnswer = (l: object) => ({ ok: true, reason: "", lobby: l });
 
@@ -181,8 +184,8 @@ describe("pending claims and results", () => {
     render(<SimLeagueLineup id={ID} />);
     expect(await screen.findByText("Wade Moss")).toBeInTheDocument();
     expect(screen.getByTestId("league-wire")).toHaveTextContent("Budget: 12 of 100 left");
-    expect(screen.getByText("First choice · Bid 9 · Drops Tad Wells")).toBeInTheDocument();
-    expect(screen.getByText("Second choice · Bid 4 · Nobody dropped")).toBeInTheDocument();
+    expect(rowLines()).toContainEqual(expect.stringContaining("First choice · Bid 9 · Drops Tad Wells"));
+    expect(rowLines()).toContainEqual(expect.stringContaining("Second choice · Bid 4 · Nobody dropped"));
     expect(screen.getByText("Your bids add up to more than you have left. They settle in the order you added them.")).toBeInTheDocument();
   });
 
@@ -190,7 +193,7 @@ describe("pending claims and results", () => {
     apiMock.getLeagueLineup.mockResolvedValue(LINEUP_ROLLING);
     render(<SimLeagueLineup id={ID} />);
     expect(await screen.findByTestId("league-wire")).toHaveTextContent("3rd in the claim order");
-    expect(screen.getByText("First choice · Drops Tad Wells")).toBeInTheDocument();
+    expect(rowLines()).toContainEqual(expect.stringContaining("First choice · Drops Tad Wells"));
     expect(screen.queryByText(/Bid /)).toBeNull();
   });
 
@@ -208,11 +211,11 @@ describe("pending claims and results", () => {
     render(<SimLeaguePlayers id={ID} />);
     const log = await screen.findByTestId("league-waiver-log");
     expect(within(log).getByText("Your claims last game")).toBeInTheDocument();
-    expect(within(log).getByText("Another team got him first · Bid 6")).toBeInTheDocument();
+    expect(rowLines(log)).toContainEqual(expect.stringContaining("Another team got him first · Bid 6"));
     expect(within(log).getByText("Won")).toBeInTheDocument();
-    expect(within(log).getByText("Sunday Crew · Week 8")).toBeInTheDocument();
+    expect(rowLines(log)).toContainEqual(expect.stringContaining("Sunday Crew · Week 8"));
     expect(within(log).getAllByText("Bid 31")).toHaveLength(2);  // your own win, and the winning bid in the league list
-    expect(within(log).getByText("Blitz Bros · Week 8 · Dropped Cal Dorn")).toBeInTheDocument();
+    expect(rowLines(log)).toContainEqual(expect.stringContaining("Blitz Bros · Week 8 · Dropped Cal Dorn"));
     expect(within(log).getByText("Bid 0")).toBeInTheDocument();
   });
 

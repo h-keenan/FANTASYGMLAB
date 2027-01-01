@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Icon from './Icon';
 import PlayerName from './PlayerName';
-import PositionBadge from './PositionBadge';
+import PlayerMetaLine from './PlayerMetaLine';
 import PressableScale from './PressableScale';
 import ProspectAvatar from './ProspectAvatar';
 import ToneBadge from './ToneBadge';
@@ -12,7 +12,8 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { CollegeProspect } from '../lib/api';
 import { confidenceCaption, prospectListDetail, prospectStatColumns } from '../lib/prospectProfile';
 import type { ProspectFit } from '../lib/scoutingLens';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { positionLeadParts } from '../lib/playerMetaFit';
+import { fontWeights, positionBadgeLabel, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /** The big projected number with its "Projected" tag and confidence. Shared by the list row and the Draft module. */
 export function ProjectedScore({ prospect, compact = false, quietNoStats = false }: { prospect: CollegeProspect; compact?: boolean; /** The list already says once that nobody has stats yet, so this card stays silent. */ quietNoStats?: boolean }) {
@@ -68,11 +69,8 @@ export default function ProspectListRow({
       <PressableScale style={styles.head} onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${prospect.name}`}>
         <ProspectAvatar logo={prospect.school_logo_url} position={prospect.position} />
         <View style={styles.identity}>
-          <View style={styles.nameRow}>
-            <PlayerName name={prospect.name} short style={styles.name} />
-            <PositionBadge position={prospect.position} />
-          </View>
-          <AppText style={styles.detail}>{prospectListDetail(prospect.school, prospect.class_year, prospect.draft_year)}</AppText>
+          <PlayerName name={prospect.name} short style={styles.name} />
+          <PlayerMetaLine parts={[...positionLeadParts(prospect.position, prospect.position ? positionBadgeLabel(prospect.position) : null), { key: 'detail', text: prospectListDetail(prospect.school, prospect.class_year, prospect.draft_year) }]} />
           <View style={styles.tags}>
             {scouts > 0 ? <ToneBadge label={`Scouted by ${scouts}`} color={colors.textTertiary} size="xs" /> : null}
             {fit?.needsPosition ? <ToneBadge label="Fits your need" color={colors.success} size="xs" /> : null}
@@ -130,14 +128,12 @@ function createStyles(colors: ThemeColors) {
     card: { backgroundColor: colors.glass, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: spacing.sm, gap: spacing.sm },
     head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
     identity: { flex: 1, minWidth: 0, gap: 2 },
-    nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'nowrap' },
-    name: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },
-    detail: { fontSize: FS.caption, color: colors.textSecondary },
+    name: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary, flexShrink: 1 },
     tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
     score: { alignItems: 'flex-end' },
-    scoreValue: { fontSize: FS.title, fontWeight: '800', color: colors.accent, lineHeight: 28 },
+    scoreValue: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     scoreValueSm: { fontSize: FS.titleSm },
-    scoreTag: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
+    scoreTag: { fontSize: FS.caption, color: colors.textTertiary },
     scoreConfidence: { fontSize: FS.caption, color: colors.textTertiary },
     footer: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     columns: { flex: 1, flexDirection: 'row', gap: spacing.sm },

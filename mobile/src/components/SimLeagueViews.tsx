@@ -10,7 +10,6 @@ import Input from './Input';
 import { LetterGrade } from './LetterGrade';
 import ListRow from './ListRow';
 import PlayerAvatar from './PlayerAvatar';
-import PositionBadge from './PositionBadge';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import SectionHeading from './SectionHeading';
 import { Sheet } from './Sheet';
@@ -106,6 +105,8 @@ import { tradesEntryShown, type TradeCounters } from '../lib/simFriendTrades';
 import { radii, spacing, FS } from '../theme';
 import { useRequireUsername } from '../context/UsernameGateContext';
 import { USERNAME_COPY, subtitleWith } from '../lib/simUsername';
+import { metaPartsFromLine } from '../lib/playerMetaFit';
+import { AVATAR_BASE_SIZE, PLAYER_ROW_TIER } from '../lib/playerAnatomy';
 
 export { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles };
 
@@ -115,7 +116,7 @@ export { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles };
  */
 /** A Sim league player's photo (initials when there is none). League pages use this so a player looks the same in every list. */
 export function LeaguePlayerPhoto({ player }: { player: LeaguePlayer }) {
-  return <PlayerAvatar playerId={leagueHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={36} />;
+  return <PlayerAvatar playerId={leagueHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={AVATAR_BASE_SIZE[PLAYER_ROW_TIER]} />;
 }
 
 /** One player: photo, name, position, team, a status tag when out or on a bye, and the letter grade. Never a hidden value. */
@@ -126,10 +127,9 @@ export function LeaguePlayerRow({ player, action, subtitle, onPress, divider }: 
     <ListRow
       avatar={<LeaguePlayerPhoto player={player} />}
       title={player.name}
-      subtitle={sub}
+      metaParts={metaPartsFromLine(player.pos, sub)}
       trailing={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <PositionBadge position={player.pos} />
           {status ? <Tag label={status} tone={player.status === 'out' ? 'caution' : 'neutral'} /> : null}
           <LetterGrade grade={player} />
         </View>

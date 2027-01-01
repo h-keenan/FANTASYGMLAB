@@ -45,6 +45,7 @@ export function TradeAssetCard({ asset: a, mode, stacked = false }: { asset: Tra
         player={a.player}
         shortName
         stacked={stacked}
+        compact
         onOpen={a.onPress}
         nonInteractive={a.nonInteractive}
         detail={a.detail}

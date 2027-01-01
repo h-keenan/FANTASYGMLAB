@@ -4,6 +4,7 @@ import { PixelRatio, StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Money from './Money';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { positionColor } from '../theme';
 import type { FactTone } from '../lib/playerAnatomy';
 import { fitMetaParts, type MetaPart } from '../lib/playerMetaFit';
 import type { ThemeColors } from '../theme';
@@ -21,15 +22,15 @@ function toneColor(tone: string | undefined, colors: ThemeColors): string | unde
 }
 
 /**
- * THE sub-line under a player name, native twin of web-next/src/components/ui/PlayerMetaLine.tsx: parts leave by the ladder in
+ * THE sub-line under a player name (module 3: 13px secondary text, the position first in its colour and bold), native twin of web-next/src/components/ui/PlayerMetaLine.tsx: parts leave by the ladder in
  * lib/playerMetaFit.ts (Age, then team, then a bye that is not soon) when the width is short, the projection / status never
  * leave, and what is left wraps instead of being cut (no numberOfLines / ellipsis). `trailing` (the grade tile) is beside it.
  */
 export default function PlayerMetaLine({ parts, trailing, testID = 'row-meta' }: { parts: readonly MetaPart[]; trailing?: ReactNode; testID?: string }) {
-  const { colors } = useThemeMode();
+  const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [width, setWidth] = useState<number | null>(null);
-  const fontPx = 12 * Math.min(PixelRatio.getFontScale(), 1.6);
+  const fontPx = FS.label * Math.min(PixelRatio.getFontScale(), 1.6);
   const shown = fitMetaParts(parts, width, fontPx);
   // Widest part that never leaves (about 0.62em a character): below this the grade drops under it instead of covering it.
   const minParts = Math.ceil(Math.max(0, ...shown.map((p) => p.text.length)) * fontPx * 0.62);
@@ -37,7 +38,7 @@ export default function PlayerMetaLine({ parts, trailing, testID = 'row-meta' }:
     <View style={styles.row} testID={testID}>
       <View style={[styles.parts, { minWidth: minParts }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {shown.map((part, i) => (
-          <AppText key={part.key} style={[styles.meta, part.tone ? { color: toneColor(part.tone, colors) } : null, part.tone === 'warning' || part.key === 'proj' ? { fontWeight: '700' } : null]}>
+          <AppText key={part.key} style={[styles.meta, part.key.startsWith('detail') ? { flexShrink: 1 } : null, part.key === 'pos' ? { color: positionColor(part.position, isDark, colors.textSecondary), fontWeight: '700' } : null, part.key === 'slot' ? { color: colors.textSecondary, fontWeight: '700' } : null, part.tone ? { color: toneColor(part.tone, colors) } : null, part.tone === 'warning' || part.key === 'proj' ? { fontWeight: '700' } : null]}>
             <Money>{part.text}</Money>
             {i < shown.length - 1 ? <AppText style={styles.meta}>{' · '}</AppText> : null}
           </AppText>
@@ -52,6 +53,6 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 6 },
     parts: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', flexWrap: 'wrap' },
-    meta: { fontSize: FS.caption, color: colors.textTertiary, flexShrink: 0 },
+    meta: { fontSize: FS.label, color: colors.textSecondary, flexShrink: 0 },
   });
 }

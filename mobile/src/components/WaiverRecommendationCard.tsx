@@ -31,6 +31,7 @@ import { toneColor } from '../lib/verdictToneTheme';
 import { SurfaceChipRow } from './SurfaceChips';
 import { faabConfidenceHint, waiverContextChips } from '../lib/computedSurface';
 import { trackUse } from '../lib/analytics';
+import { metaPartsFromLine } from '../lib/playerMetaFit';
 
 
 /** Same risk-vs-watch split WaiversScreen has always used, just relocated
@@ -373,9 +374,9 @@ export default function WaiverRecommendationCard({
   return (
     <View style={[styles.compactRow, showDivider && styles.compactDivider]} testID="waiver-rec-row">
       <ListRow
-        avatar={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }} tier="row" nonInteractive="The row is one button that opens the details sheet, which has Player details" />}
+        avatar={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }} tier="card" nonInteractive="The row is one button that opens the details sheet, which has Player details" />}
         title={name}
-        subtitle={waiverRowSub({ position: player.position, team: player.team, injuryLabel: injury.label, context: contextLine })}
+        metaParts={metaPartsFromLine(player.position, waiverRowSub({ position: player.position, team: player.team, injuryLabel: injury.label, context: contextLine }))}
         value={primary}
         valueLabel={isBid ? WAIVER_ROW_COPY.suggested : undefined}
         valueTone={isBid ? 'money' : 'default'}

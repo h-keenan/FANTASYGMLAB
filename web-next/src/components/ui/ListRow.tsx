@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { TapScopeContext, usePlayerOpener } from "@/components/ui/PlayerOpenContext";
 import type { PlayerRef } from "@/lib/playerAnatomy";
+import type { MetaPart } from "@/lib/playerMetaFit";
+import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
 import { canOpenPlayer, playerOpenLabel } from "@/lib/playerTap";
 import { PRIMITIVE_TEST_IDS } from "@/lib/uiPrimitives";
 import { glueFacts } from "@/lib/textGlue";
@@ -35,6 +37,10 @@ export interface ListRowProps {
   /** A small node right after the title, such as a position pill. */
   titleExtra?: ReactNode;
   subtitle?: string;
+  /** A player row's one meta line (position in its colour, team, ...): replaces `subtitle` (module 3). */
+  metaParts?: readonly MetaPart[];
+  /** A status line under the meta line ("Questionable"), in the tone the shared injury map gives it. */
+  statusNote?: { text: string; tone: "danger" | "warning" | "muted" } | null;
   /** Trailing value ("91", "$9"). Ignored when `trailing` is given. */
   value?: string;
   /** Small caption under the value ("OVR", "bid"). */
@@ -63,6 +69,8 @@ export function ListRow({
   title,
   titleExtra,
   subtitle,
+  metaParts,
+  statusNote,
   value,
   valueLabel,
   valueTone = "default",
@@ -83,13 +91,14 @@ export function ListRow({
   const body = (
     <>
       {avatar ? (
-        <span aria-hidden={avatarInteractive ? undefined : "true"} className="flex shrink-0 items-center justify-center" style={{ width: 40, height: 40 }}>
+        <span aria-hidden={avatarInteractive ? undefined : "true"} className="flex shrink-0 items-center justify-center" style={{ minWidth: 40, minHeight: 40 }}>
           {avatar}
         </span>
       ) : null}
       <span className="kit-row-main">
         <span className="kit-row-title">{title}{titleExtra ? <span className="kit-row-title-extra">{titleExtra}</span> : null}</span>
-        {subtitle ? <span className="kit-row-subtitle">{glueFacts(subtitle)}</span> : null}
+        {metaParts && metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : subtitle ? <span className="kit-row-subtitle">{glueFacts(subtitle)}</span> : null}
+        {statusNote ? <span className="kit-row-subtitle" style={{ color: statusNote.tone === "danger" ? "var(--color-danger)" : statusNote.tone === "warning" ? "var(--color-warning)" : "var(--color-text-muted)" }} data-testid="row-status-note">{statusNote.text}</span> : null}
       </span>
       {trailing || value ? (
         <span className="kit-row-trailing">
