@@ -17,6 +17,7 @@ import { gradeBand } from "./colorMeaning.ts";
 import { simErrorText } from "./simErrorText.ts";
 import { simStartsPlayoffs } from "./simLayout.ts";
 import type { SimAttributeGrade, SimGradeLetter } from "./simGrade";
+import type { FilterGroup } from "./filterSheet";
 import type { SimAchievementsPayload, SimRecapAchievements } from "./simAchievements";
 import type { ReviewGlyph } from "./simReview";
 import type { DepthChartData, InjuryRecordData } from "./playerDepthInjury";
@@ -1946,6 +1947,47 @@ export interface SimPlayerFilter {
   status: SimPlayerStatusFilter;
   sort: SimPlayerSort;
   page: number;
+}
+
+export type SimFilterGroupsInput = {
+  /** Position values after "Any" (simFilterPositionsFor). */
+  positions: { label: string; value: SimPosFilter }[];
+  /** The sort choices (simSortOptionsFor). */
+  sorts: { value: SimPlayerSort; label: string }[];
+  /** The status choices (simStatusOptions), or null when the status is fixed (waivers are always free agents). */
+  statuses: { value: SimPlayerStatusFilter; label: string }[] | null;
+  /** The sort the list opens with: choosing it is "no sort filter", so it never counts as an active filter. */
+  defaultSort: SimPlayerSort;
+};
+
+/** The groups behind the Players screen's one Filters button: position, status (when it is not fixed) and sort. */
+export function simFilterGroups({ positions, sorts, statuses, defaultSort }: SimFilterGroupsInput): FilterGroup[] {
+  const groups: FilterGroup[] = [
+    { id: "pos", label: "Position", anyValue: "", options: [{ value: "", label: "Any" }, ...positions.map((p) => ({ value: p.value as string, label: p.label }))] },
+  ];
+  if (statuses) {
+    groups.push({ id: "status", label: "Show", anyValue: "", options: statuses.map((s) => ({ value: s.value as string, label: s.value === "" ? "Any" : s.label })) });
+  }
+  groups.push({ id: "sort", label: "Sort by", anyValue: defaultSort, options: sorts.map((s) => ({ value: s.value as string, label: s.label })) });
+  return groups;
+}
+
+/** The committed filter as the sheet's values. */
+export function simFilterValues(groups: readonly FilterGroup[], filter: Pick<SimPlayerFilter, "pos" | "status" | "sort">): Record<string, string[]> {
+  const singles: Record<string, string> = { pos: filter.pos, status: filter.status, sort: filter.sort };
+  return Object.fromEntries(groups.map((g) => [g.id, singles[g.id] && singles[g.id] !== g.anyValue ? [singles[g.id]] : []]));
+}
+
+/** What is filtering, in words, for the line under the row ("WR, Free agents, Sort: Grade"); empty when nothing is. */
+export function simFilterSummary(groups: readonly FilterGroup[], values: Record<string, string[]>): string {
+  const parts: string[] = [];
+  for (const group of groups) {
+    for (const value of values[group.id] ?? []) {
+      const label = group.options.find((o) => o.value === value)?.label ?? value;
+      parts.push(group.id === "sort" ? `Sort: ${label}` : label);
+    }
+  }
+  return parts.join(", ");
 }
 
 export const SIM_PAGE_SIZE = 40;
