@@ -189,7 +189,7 @@ export function PlaceSwitcherBody({ place, onClose, variant = "sheet" }: { place
             ) : null}
             <Surface padding="none">
               {desk.shown.map(renderRow)}
-              {desk.hidden > 0 ? <ListRow title={menuShowAll(desk.leagueCount)} chevron={false} avatar={<GlyphCircle><Icon name="plus" size="sm" /></GlyphCircle>} onPress={() => setExpanded(true)} /> : null}
+              {desk.hidden > 0 ? <ListRow title={menuShowAll(desk.leagueCount)} chevron={false} avatar={<GlyphCircle><Icon name="chevron-down" size="sm" /></GlyphCircle>} onPress={() => setExpanded(true)} /> : null}
               {renderRow(desk.all)}
             </Surface>
             {desk.noMatch ? (
@@ -210,10 +210,16 @@ export function PlaceSwitcherBody({ place, onClose, variant = "sheet" }: { place
               <MenuGrid items={acrossGrid} onClose={onClose} label={MENU_COPY.acrossLeagues} />
             </div>
           ) : null}
-          <div className="flex flex-col gap-1">
-            <MenuHeading>{MENU_COPY.gettingStarted}</MenuHeading>
-            <MenuGrid items={grids ? startGrid : startGrid.filter((i) => i.key === "sample")} onClose={onClose} label={MENU_COPY.gettingStarted} />
-          </div>
+          {grids ? (
+            <div className="flex flex-col gap-1">
+              <MenuHeading>{MENU_COPY.gettingStarted}</MenuHeading>
+              <MenuGrid items={startGrid} onClose={onClose} label={MENU_COPY.gettingStarted} />
+            </div>
+          ) : (
+            <Link href="/sample-league" onClick={onClose} className={quietLink} style={{ color: "var(--color-accent)" }}>
+              {MENU_COPY.trySample}
+            </Link>
+          )}
           {place.kind === "league" ? (
             <div className="flex flex-col gap-1 pt-1">
               <MenuHeading>{MENU_COPY.valueView}</MenuHeading>
@@ -333,7 +339,7 @@ function GlyphCircle({ children }: { children: ReactNode }) {
 /** Phones: the shared Sheet. */
 export function PlaceSwitcherSheet({ open, onClose, place }: { open: boolean; onClose: () => void; place: Place }) {
   return (
-    <Sheet open={open} onClose={onClose} title={MENU_COPY.title} hideTitle testId="league-switcher">
+    <Sheet open={open} onClose={onClose} title={MENU_COPY.title} testId="league-switcher">
       <PlaceSwitcherBody place={place} onClose={onClose} />
     </Sheet>
   );

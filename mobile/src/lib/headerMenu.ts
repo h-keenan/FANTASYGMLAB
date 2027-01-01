@@ -26,6 +26,7 @@ export const MENU_COPY = {
   title: "Menu",
   yourLeagues: "Your leagues",
   addLeague: "Add a league",
+  trySample: "Try the sample league",
   acrossLeagues: "Across your leagues",
   gettingStarted: "Getting started",
   valueView: "Value view",
@@ -99,7 +100,7 @@ export function acrossCells(platform: "web" | "app"): MenuCell[] {
 
 /** Getting started: the two pages the More sheet lists, and the sample league. */
 export function startCells(): MenuCell[] {
-  return [cell("features", "Features", "Features"), cell("guide", "First league guide", "First league guide"), cell("sample", "Try the sample league", "Try the sample league")];
+  return [cell("features", "Features", "Features"), cell("guide", "League guide", "First league guide"), cell("sample", "Sample league", "Try the sample league")];
 }
 
 export interface PlayItem {

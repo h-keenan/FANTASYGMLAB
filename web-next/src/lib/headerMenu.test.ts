@@ -26,7 +26,7 @@ it("the grids keep the drawing's order and short names, with the full name for a
   assert.equal(byKey["dashboard"]!.pro, false);
   assert.deepEqual(acrossCells("web").map((c) => c.label), ["Moves", "News", "NFL games", "Standing", "Social"]);
   assert.deepEqual(acrossCells("app").map((c) => c.label), ["Moves", "News", "NFL games", "Standing", "Social", "Your players"]);
-  assert.deepEqual(startCells().map((c) => c.label), ["Features", "First league guide", "Try the sample league"]);
+  assert.deepEqual(startCells().map((c) => c.label), ["Features", "League guide", "Sample league"]);
 });
 
 it("up to five leagues show whole; more show the current one and the next four, then Show all", () => {

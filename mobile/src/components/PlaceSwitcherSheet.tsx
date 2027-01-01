@@ -64,7 +64,7 @@ const NARROW_WIDTH = 360;
  */
 export default function PlaceSwitcherSheet({ open, onClose, place }: { open: boolean; onClose: () => void; place: Place }) {
   return (
-    <Sheet open={open} onClose={onClose} title={MENU_COPY.title} hideTitle>
+    <Sheet open={open} onClose={onClose} title={MENU_COPY.title}>
       <MenuBody place={place} onClose={onClose} />
     </Sheet>
   );
@@ -147,9 +147,7 @@ function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
       <IconCircle name={icon} tab={tab} color={here ? colors.accent : color} size={spacing.xxl} iconSize={spacing.xl} />
       <AppText style={[styles.cellLabel, here ? styles.cellLabelHere : null]}>{c.label}</AppText>
       {showPro && c.pro ? (
-        <View style={styles.proMark} pointerEvents="none">
-          <ToneBadge label="Pro" color={colors.premium} size="xs" />
-        </View>
+        <ToneBadge label="Pro" color={colors.premium} size="xs" />
       ) : null}
     </PressableScale>
   );
@@ -223,7 +221,7 @@ function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
             {failed ? <ErrorState compact title={MENU_COPY.desksFailed} onRetry={() => void refetch()} /> : null}
             <GlassCard padding="none">
               {desk.shown.map(row)}
-              {desk.hidden > 0 ? <ListRow title={menuShowAll(desk.leagueCount)} chevron={false} accessibilityLabel={menuShowAll(desk.leagueCount)} onPress={() => setExpanded(true)} /> : null}
+              {desk.hidden > 0 ? <ListRow title={menuShowAll(desk.leagueCount)} avatar={<IconCircle name="chevron-down" color={colors.textSecondary} size={spacing.xxl} iconSize={spacing.xl} />} chevron={false} accessibilityLabel={menuShowAll(desk.leagueCount)} onPress={() => setExpanded(true)} /> : null}
               {row(desk.all)}
             </GlassCard>
             {desk.noMatch ? (
@@ -323,7 +321,6 @@ function createStyles(colors: ThemeColors) {
     cellHere: { backgroundColor: colors.accentMuted },
     cellLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
     cellLabelHere: { color: colors.accent },
-    proMark: { position: 'absolute', top: 0, right: 0 },
     foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginTop: spacing.sm },
     footLink: { minHeight: KIT_MIN_TARGET, justifyContent: 'center' },
     footText: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
