@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { SimBidField } from './SimBidField';
 import { SimBackupLine, SimBackupSheet, SimSubLine } from './SimAutosubParts';
-import { AUTOSUB_LABEL, BACKUP_FAILED, autosubActive, autosubParts, autosubSwitchNote, backupChoices, slotAutosubLine, type SimAutosubState } from '../lib/simAutosub';
+import { AUTOSUB_LABEL, BACKUP_FAILED, autosubActive, autosubParts, autosubSwitchNote, backupChoices, slotAutosubLine, slotAutosubSpoken, type SimAutosubState } from '../lib/simAutosub';
 import { SIM_NEGATIVE_TONE } from '../lib/simTone';
 import { bidFrom } from '../lib/simFriendWaivers';
 import { simAddLabel, simClaimQueuedLine, simClaimsNote, simClaimsShort, simShowsProjections } from '../lib/simSource';
-import { createConfirmedValue, createLatestGate } from '../lib/latestRequest';
+import { createConfirmedValue, createLatestGate, createSingleFlight } from '../lib/latestRequest';
 import { StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
@@ -166,7 +166,13 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     }
   }
 
+  // One save at a time: overlapping taps would each roll back to a different "previous" (same as the website).
+  const [autoManageFlight] = useState(() => createSingleFlight());
   async function toggleAutoManage(next: boolean) {
+    await autoManageFlight.run(() => saveAutoManage(next));
+  }
+
+  async function saveAutoManage(next: boolean) {
     setLineup((l) => (l ? { ...l, auto_manage: next } : l));
     const body = await call(() => api.setSimAutoManage(gameId, next));
     if (body) {
@@ -180,7 +186,12 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
   }
 
   // The solo Autosub switch: shows at once and rolls back when the server refuses.
+  const [autosubFlight] = useState(() => createSingleFlight());
   async function toggleAutosub(next: boolean) {
+    await autosubFlight.run(() => saveAutosub(next));
+  }
+
+  async function saveAutosub(next: boolean) {
     setLineup((l) => (l && l.autosub ? { ...l, autosub: { ...l.autosub, on: next } } : l));
     const body = await call(() => api.setSimAutosub(gameId, next));
     if (body) {
@@ -717,6 +728,7 @@ function LineupRow({ slotLabel, slot, player, locked, week, onOpen, onPick, hand
         slot={{ slot, label: slotLabel }}
         week={week}
         note={line ? <SimSubLine line={line} starterName={player.name} /> : undefined}
+        noteSpoken={line ? slotAutosubSpoken(player.name, line) : undefined}
         extra={slotInfo && onBackup && autosubActive(autosub) ? <SimBackupLine slot={slotInfo} starterName={player.name} locked={locked} onChange={onBackup} /> : undefined}
         onOpen={onOpen}
         move={handleFor(player, { changeSlot: slotLabel, lineupLocked: locked, onChangeSlot: onPick, noCut: true })}

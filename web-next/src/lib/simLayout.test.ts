@@ -80,6 +80,8 @@ describe("simLayout", () => {
   it("warns only from the current lineup: a filled WR2 is never empty; bye/out starters are separate", () => {
     const before = [{ slot: "QB", player: { id: "q", name: "Q" } }, { slot: "WR", player: { id: "w1", name: "W1" } }, { slot: "WR", player: null }];
     expect(simLineupIssues(before, []).empty).toEqual(["WR2"]);
+    const covered = before.map((slot) => (slot.player ? slot : { ...slot, sub: { player: { id: "b1" } } }));
+    expect(simLineupIssues(covered, []).empty).toEqual([]); // autosub fills that spot, so there is nothing to warn about
     const after = [before[0], before[1], { slot: "WR", player: { id: "w2", name: "Jakobi Meyers" } }];
     expect(simLineupIssues(after, []).empty).toEqual([]);
     expect(simAdvanceState({ week: 2 }, simLineupIssues(after, []).empty, []).confirm).toBeNull();

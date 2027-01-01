@@ -310,6 +310,7 @@ export function SimPlayerLine({
   move,
   expandedExtra,
   note,
+  noteSpoken,
   testID = 'sim-player-line',
 }: {
   player: SimGamePlayer;
@@ -334,6 +335,7 @@ export function SimPlayerLine({
   expandedExtra?: ReactNode;
   /** One extra status line under the stats line (autosub's Sub / Backup line). */
   note?: ReactNode;
+  noteSpoken?: string;
   testID?: string;
 }) {
   const { colors } = useThemeMode();
@@ -370,6 +372,7 @@ export function SimPlayerLine({
         adp={model.adp}
         proj={model.proj}
         note={note}
+        noteSpoken={noteSpoken}
         trailingAction={hasMove ? <SimMoveButton name={player.name} open={open} onToggle={toggle} /> : trailing}
         onOpenProfile={strip || !onOpen ? undefined : () => onOpen(player)}
       >
@@ -402,11 +405,13 @@ export function SimRosterLine({
   week = null,
   suppressBadges,
   note,
+  noteSpoken,
 }: {
   player: SimGamePlayer;
   slot?: { slot: SimSlot; label: string };
   /** One extra status line under the stats line (autosub). */
   note?: ReactNode;
+  noteSpoken?: string;
   trailing?: ReactNode;
   move?: SimMoveHandle;
   onOpen?: (player: SimGamePlayer) => void;
@@ -425,6 +430,7 @@ export function SimRosterLine({
       onOpen={onOpen}
       suppressBadges={suppressBadges}
       note={note}
+      noteSpoken={noteSpoken}
     />
   );
   if (!slot) return line;
