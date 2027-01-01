@@ -54,15 +54,15 @@ function FeaturesPage() {
     };
   }, [authLoading, session, router, queryId]);
 
-  if (authLoading || !session) return <LoadingScreen label="Loading" layout="detail" />;
+  if (authLoading || !session) return <LoadingScreen label="Features" layout="detail" />;
   const league: FeatureLeague | null = queryId ? { id: queryId, name: queryName || queryId } : (fallback ?? null);
-  if (!queryId && fallback === undefined) return <LoadingScreen label="Loading" layout="detail" />;
+  if (!queryId && fallback === undefined) return <LoadingScreen label="Features" layout="detail" />;
   return <FeaturesContent league={league} isPro={isPro} />;
 }
 
 export default function FeaturesRoute() {
   return (
-    <Suspense fallback={<LoadingScreen label="Loading" layout="detail" />}>
+    <Suspense fallback={<LoadingScreen label="Features" layout="detail" />}>
       <FeaturesPage />
     </Suspense>
   );

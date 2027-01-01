@@ -497,7 +497,7 @@ export default function EspnLeagueImport({
         </View>
       ) : null}
       {isPrivate ? (
-        <Button label="Try again" variant="ghost" onPress={() => void findLeague()} disabled={busy} accessibilityLabel="Retry" />
+        <Button label="Try again" variant="ghost" onPress={() => void findLeague()} disabled={busy} />
       ) : null}
       <Button label={CONNECT_CONTINUE_LABEL} loading={busy} onPress={() => void findLeague()} />
     </View>
