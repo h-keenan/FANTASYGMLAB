@@ -8530,6 +8530,27 @@ def post_trade_analyzer(
     return result
 
 
+def _untouchable_sent_caution(
+    user: dict[str, Any], league_id: str, send_assets: list[dict[str, Any]], send_player_ids: list[str]
+) -> dict[str, Any] | None:
+    """The Analyzer's one extra line when the send side holds a player the person marked untouchable.
+
+    Silent for a signed-out caller, an empty list, a trade that sends no player, and a failed read
+    (the cached GM Targets read is skipped entirely when no player is sent)."""
+
+    user_id = str(user.get("id") or "")
+    if not user_id or not send_player_ids:
+        return None
+    try:
+        _targets, untouchable_ids = _fetch_gm_target_player_ids(
+            auth_supabase.get_supabase_config(), user_id, str(user.get("_access_token") or ""), league_id
+        )
+    except GmTargetsUnavailable:
+        logger.warning("untouchable caution skipped: gm targets unavailable (league=%s)", league_id)
+        return None
+    return trade_cautions.untouchable_sent(send_assets, untouchable_ids, gm_targets.normalize_player_id)
+
+
 def _compute_trade_analyzer(
     body: TradeAnalyzerRequest,
     league_id: str,
@@ -8911,6 +8932,10 @@ def _compute_trade_analyzer(
     # can be sent today (modules.league_calendar).
     trade_window = league_calendar.trade_window(league)
     verdict_public = verdict.to_public_dict()
+    untouchable_line = _untouchable_sent_caution(user, league_id, send_assets, body.send_player_ids)
+    if untouchable_line is not None:
+        # One added line; the grade, the numbers and the label were decided above and stay as they are.
+        verdict_public["cautions"] = [*(verdict_public.get("cautions") or []), untouchable_line]
     model_status.merge_into(analyzer_status, fit.get("model_status"))
     if counter_search_status:
         # Lets clients say "No better package found" instead of showing a
