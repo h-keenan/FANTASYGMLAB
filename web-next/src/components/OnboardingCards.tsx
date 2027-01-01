@@ -59,6 +59,7 @@ import {
   type OnboardingStepKey,
 } from "@/lib/onboardingFlow";
 import { useRadioGroup } from "@/lib/useRadioGroup";
+import { useAnnounceChange } from "@/lib/useAnnounceChange";
 
 const SWIPE_THRESHOLD_PX = 50;
 const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: "football", basketball: "basketball", baseball: "baseball", hockey: "hockey" };
@@ -121,6 +122,8 @@ export function OnboardingCards({
   const [modeAtEntry, setModeAtEntry] = useState<{ key: OnboardingStepKey; on: boolean }>({ key, on: friendsOn });
   if (modeAtEntry.key !== key) setModeAtEntry({ key, on: friendsOn });
   const modeCard = key === "practice" && (modeAtEntry.key === key ? modeAtEntry.on : friendsOn);
+  // Moving to another card changes the heading but focus stays on the button: say which card it is (the first card is not announced).
+  useAnnounceChange(`Step ${Math.min(step, steps.length - 1) + 1} of ${steps.length}: ${modeCard ? MODE_TITLE : ONBOARDING_CARDS[key].title}`);
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));

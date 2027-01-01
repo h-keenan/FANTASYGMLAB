@@ -23,13 +23,26 @@ export function ExpandingSearch({
   placeholder?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Closing removes the field the focus was in, which would drop focus to the page: put it back on the search button.
+  const restoreFocus = useRef(false);
   useEffect(() => {
     if (open) inputRef.current?.focus();
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      triggerRef.current?.focus();
+    }
   }, [open]);
+  const close = () => {
+    restoreFocus.current = true;
+    onChange("");
+    onOpenChange(false);
+  };
 
   if (!open) {
     return (
       <button
+        ref={triggerRef}
         type="button"
         aria-label={label}
         onClick={() => onOpenChange(true)}
@@ -51,6 +64,12 @@ export function ExpandingSearch({
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            close();
+          }
+        }}
         placeholder={placeholder}
         aria-label={label}
         className="filter-input min-w-0 flex-1 px-3 py-2 text-sm"
@@ -58,10 +77,7 @@ export function ExpandingSearch({
       />
       <button
         type="button"
-        onClick={() => {
-          onChange("");
-          onOpenChange(false);
-        }}
+        onClick={close}
         className="shrink-0 px-2 text-sm font-bold"
         style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)" }}
       >
