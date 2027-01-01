@@ -1,12 +1,22 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { AccountFirstSheet } from "@/components/AccountFirstSheet";
-import { UsernamePopup } from "@/components/UsernamePopup";
+import type { AccountFirstSheet } from "@/components/AccountFirstSheet";
+import type { UsernamePopup } from "@/components/UsernamePopup";
+import { lazyOverlay } from "@/components/lazyOverlay";
 import { api } from "@/lib/api";
+import { loadWithRetry, warmChunks } from "@/lib/lazyChunk";
 import { createGate, createUsernameSession, type GateResult } from "@/lib/simUsername";
+
+// This provider wraps every page, but the sign-in sheet and the username pop-up only exist once a tap asks for them, so their code (and the
+// sign-in form) loads on demand: fetched when the browser is idle, so the pop-up still opens at once. When the download fails the question
+// counts as closed, so the waiting tap is answered and nothing hangs.
+const loadAccountSheet = loadWithRetry(() => import("@/components/AccountFirstSheet").then((m) => m.AccountFirstSheet));
+const loadUsernamePopup = loadWithRetry(() => import("@/components/UsernamePopup").then((m) => m.UsernamePopup));
+const LazyAccountFirstSheet = lazyOverlay<ComponentProps<typeof AccountFirstSheet>>(loadAccountSheet, (p) => p.onClose());
+const LazyUsernamePopup = lazyOverlay<ComponentProps<typeof UsernamePopup>>(loadUsernamePopup, (p) => p.onDone(false));
 
 type Require = <T>(action: () => T | Promise<T>, buttonLabel: string) => Promise<GateResult<T>>;
 
@@ -60,6 +70,7 @@ export function UsernameGateProvider({ children }: { children: ReactNode }) {
   // Another person on this device is asked on their own account, never judged by the last one.
   const userId = session?.user?.id ?? null;
   useEffect(() => core.session.reset(), [core, userId]);
+  useEffect(() => warmChunks(loadAccountSheet, loadUsernamePopup), []);
   const accountMissing = !loading && (!session || isGuest);
   useEffect(() => core.know(accountMissing), [core, accountMissing]);
   const done = (saved: boolean) => {
@@ -71,8 +82,8 @@ export function UsernameGateProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={core.gate as Require}>
       {children}
-      <AccountFirstSheet open={accountOpen} onClose={() => core.settleAccount(false)} />
-      <UsernamePopup open={label !== null} buttonLabel={label ?? ""} onDone={done} />
+      <LazyAccountFirstSheet open={accountOpen} onClose={() => core.settleAccount(false)} />
+      <LazyUsernamePopup open={label !== null} buttonLabel={label ?? ""} onDone={done} />
     </Ctx.Provider>
   );
 }

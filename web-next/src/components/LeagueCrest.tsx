@@ -14,7 +14,7 @@ export function LeagueCrest({ leagueId, name, avatarUrl, size = 32 }: { leagueId
   if (avatarUrl && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={avatarUrl} alt="" loading="lazy" decoding="async" style={{ ...dim, objectFit: "cover", border: "2px solid var(--color-border)" }} className="shrink-0" onError={() => setFailed(true)} />
+      <img src={avatarUrl} alt="" width={size} height={size} loading="lazy" decoding="async" style={{ ...dim, objectFit: "cover", border: "2px solid var(--color-border)" }} className="shrink-0" onError={() => setFailed(true)} />
     );
   }
   const c = leagueCrestColors(leagueId || name);

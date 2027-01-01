@@ -11,7 +11,7 @@ import { PlayerQuickViewProvider } from "@/context/PlayerQuickViewContext";
 import { UsernameGateProvider } from "@/context/UsernameGateContext";
 import { ValuationLensProvider } from "@/context/ValuationLensContext";
 import { AppContentShell } from "@/components/AppContentShell";
-import { DesktopSidebar } from "@/components/DesktopSidebar";
+import { LazyDesktopSidebar } from "@/components/DesktopSidebarLazy";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { ServerUnreachableGate } from "@/components/ServerUnreachableGate";
 import { GmOrb } from "@/components/GmOrb";
@@ -93,7 +93,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                     sidebar is actually showing (signed-in) — see that
                     component's own doc comment. */}
                 <Suspense fallback={null}>
-                  <DesktopSidebar />
+                  <LazyDesktopSidebar />
                 </Suspense>
                 <AppContentShell>
                   {/* Header handles its own internal Suspense boundary now

@@ -81,7 +81,7 @@ function StoreSlot({
         {/* Official badge artwork must render unmodified, so a plain <img>
             rather than next/image's optimizer (which can re-encode it). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={badgeSrc} alt={liveCallToAction} className="h-11 w-auto" />
+        <img src={badgeSrc} alt={liveCallToAction} width={132} height={44} className="h-11 w-auto" />
       </a>
     );
   }

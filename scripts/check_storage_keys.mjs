@@ -52,6 +52,7 @@ export const ALLOWED = {
   "web-next/src/lib/alertReadSync.ts": "keyed: pending alert reads, scope = user:league inside the store",
   // ---- device level
   "web-next/src/context/DisplayPreferencesContext.tsx": "device: theme and density",
+  "web-next/src/lib/lazyChunk.ts": "device: the time this tab last refreshed itself for a missing code file (stops a refresh loop); nothing about the person",
   "web-next/src/lib/displayPreferences.ts": "device: theme and density (inline script)",
   "mobile/src/context/ThemeModeContext.tsx": "device: theme",
   "mobile/src/context/DensityContext.tsx": "device: density",

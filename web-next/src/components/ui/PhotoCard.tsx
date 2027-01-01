@@ -24,7 +24,7 @@ export function PhotoCard({ title, sub, detail, player, tall, children, testId =
       {block ? <span aria-hidden="true" style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: artWidth * 1.6, background: `linear-gradient(90deg, color-mix(in srgb, ${block} 0%, transparent), color-mix(in srgb, ${block} 85%, transparent))` }} /> : null}
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo.url} alt="" aria-hidden="true" loading="lazy" style={{ position: "absolute", right: 0, bottom: 0, width: artWidth, height: tall ? 124 : 104, objectFit: "contain", objectPosition: "bottom" }} />
+        <img src={photo.url} alt="" aria-hidden="true" width={artWidth} height={tall ? 124 : 104} loading="lazy" style={{ position: "absolute", right: 0, bottom: 0, width: artWidth, height: tall ? 124 : 104, objectFit: "contain", objectPosition: "bottom" }} />
       ) : helmet ? (
         <span aria-hidden="true" style={{ position: "absolute", right: "var(--space-lg)", top: 0, bottom: 0, display: "flex", alignItems: "center" }}>
           <TeamHelmet team={player?.team} size={tall ? 80 : 56} />

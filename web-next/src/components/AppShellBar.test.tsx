@@ -108,10 +108,10 @@ describe("AppShellBar", () => {
     nav.leagueId = "league-1";
   });
 
-  it("More opens the full grouped menu with Pro markers from the shared catalog", () => {
+  it("More opens the full grouped menu with Pro markers from the shared catalog", async () => {
     render(<AppShellBar />);
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    const menu = screen.getByRole("navigation", { name: "All pages" });
+    const menu = await screen.findByRole("navigation", { name: "All pages" });
     // The one shared sheet (lib/navSheet.ts): league pages under the league name, then GM Tools, General, Account.
     const league = within(menu).getAllByRole("region").find((r) => r.querySelector('a[href^="/waivers"]'));
     expect(league).toBeTruthy();

@@ -52,6 +52,8 @@ export function TeamAvatar({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={avatarUrl}
+      width={size}
+      height={size}
       alt=""
       // Same as PlayerAvatar: off-screen rows (a 12-team league list, trade partner cards) load when scrolled near, and
       // decoding stays off the main thread. The box is fixed by `dimension`, so deferring shifts nothing.

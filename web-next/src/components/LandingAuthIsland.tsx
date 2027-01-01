@@ -1,16 +1,15 @@
 "use client";
 
 import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "@/lib/useSearchParams";
+import { loadWithRetry, openChunk, warmChunks } from "@/lib/lazyChunk";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { ErrorState } from "@/components/ErrorState";
-import { OnboardingCards } from "@/components/OnboardingCards";
 import { OnboardingShell } from "@/components/OnboardingShell";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
-import { SleeperImportForm } from "@/components/SleeperImportForm";
-import { SignInForm } from "@/components/SignInForm";
 import { Sheet } from "@/components/ui/Sheet";
 import { trackFeatureUse, trackUse } from "@/lib/analytics";
 import { setLandingPending, setLandingSignedIn } from "@/lib/landingPending";
@@ -64,6 +63,18 @@ function clearSignInHash() {
 }
 const readLandingEntry = () => landingEntryFromHash(window.location.hash) ?? "";
 
+// The connect form (Sleeper / ESPN / Yahoo), the onboarding cards and the sign-in form are the bulk of this island's code, and a visitor
+// only meets them after scrolling to "Connect your league", tapping Log in, or once signed in. They download on their own chunks (fetched
+// when the browser is idle, so they are usually there by then) and show the same reserved slot meanwhile. A failed download is asked for
+// again once, then the page's error screen offers "Try again".
+const loadOnboardingCards = loadWithRetry(() => import("@/components/OnboardingCards"));
+const loadSleeperForm = loadWithRetry(() => import("@/components/SleeperImportForm"));
+const loadSignInForm = loadWithRetry(() => import("@/components/SignInForm"));
+const slot = () => <LandingAuthSlotPlaceholder />;
+const OnboardingCards = dynamic(() => openChunk(loadOnboardingCards).then((m) => m.OnboardingCards), { ssr: false, loading: slot });
+const SleeperImportForm = dynamic(() => openChunk(loadSleeperForm).then((m) => m.SleeperImportForm), { ssr: false, loading: slot });
+const SignInForm = dynamic(() => openChunk(loadSignInForm).then((m) => m.SignInForm), { ssr: false, loading: slot });
+
 export function LandingAuthSlotPlaceholder() {
   // 8.25rem = the measured height of the signed-out sign-in card at phone
   // width (131px). The old 15rem slot collapsed by ~110px when the real form
@@ -88,6 +99,9 @@ export function LandingAuthSlotPlaceholder() {
  */
 export function LandingAuthIsland() {
   const { session, loading, callbackNotice } = useAuth();
+  // A signed-out visitor is the one who meets these forms; a signed-in one is on their way to their league, so nothing is fetched for them.
+  const signedOutKnown = !loading && !session;
+  useEffect(() => (signedOutKnown ? warmChunks(loadSignInForm, loadSleeperForm, loadOnboardingCards) : undefined), [signedOutKnown]);
   // True once Connect started a disposable guest session on THIS page view: the connect form stays mounted (no carousel,
   // no saved-leagues redirect) so the one-field flow finishes in place. A returning guest still gets the redirect.
   const [guestFlow, setGuestFlow] = useState(false);

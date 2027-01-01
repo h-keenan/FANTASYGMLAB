@@ -214,6 +214,8 @@ export function PlayerAvatar({
     <img
       ref={imgRef}
       src={imgSrc}
+      width={size}
+      height={size}
       // A big hero photo is usually the page's LCP element: ask for it ahead of the list photos.
       fetchPriority={eager && size >= 80 ? "high" : undefined}
       alt=""
