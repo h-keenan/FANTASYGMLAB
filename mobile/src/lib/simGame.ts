@@ -62,6 +62,8 @@ export interface SimGamePreview {
   weeks_left: number;
   paywall_week: number;
   paywalled: boolean;
+  /** Only when a game past the free season is stopped because the plan is not Pro: where it stopped. Nothing is lost. */
+  paused?: { season_no: number; week: number; offseason: boolean } | null;
 }
 
 /** Fields every /v1/sim/games* body carries (success or not-ready). */
@@ -508,7 +510,7 @@ export interface SimGameOptionsResponse extends SimGameEnvelope {
   /** Free only: the account's one free season was already started (deleting the game does not restart it). */
   free_season_used?: boolean;
   options?: {
-    mode?: { values: SimMode[]; default: SimMode; modes?: { id: SimMode; label: string; available: boolean }[] };
+    mode?: { values: SimMode[]; default: SimMode; modes?: { id: SimMode; label: string; available: boolean; requires_pro?: boolean }[] };
     teams: { values: number[]; default: number };
     scoring: { values: SimScoring[]; default: SimScoring };
     te_premium?: { values: number[]; default: number };
@@ -531,8 +533,10 @@ export interface SimGameOptionsResponse extends SimGameEnvelope {
     seasons?: { values: number[]; default: number };
     rookie_rounds?: { values: number[]; default: number };
     /** League start only: preseason (default) or the league's current week. */
-    start_point?: { values: SimStartPoint[]; default: SimStartPoint };
+    start_point?: { values: SimStartPoint[]; default: SimStartPoint; requires_pro?: SimStartPoint[] };
   };
+  /** What Free includes (the enforced limits), so a screen can say it before anyone starts. */
+  free_plan?: { seasons: number; games: number; pro_games: number };
   dynasty?: { pick_years: number; max_seasons: number; start_year: number };
   /** Lineup rule the setup form mirrors to show roster size and draft rounds. */
   layout?: { base_slots: SimSlot[]; draft_spare_spots: number };
@@ -1078,10 +1082,6 @@ export interface SimTradeVerdict {
   counter_note?: string | null;
   /** The value delta of the counter and both rosters' sizes after it. */
   counter_delta?: SimCounterDelta | null;
-}
-
-export interface SimCounterDelta {
-  /** The user's net trade value (what you get minus what you give, 0-100 trade-value scale) before and after the counter. */
   /** What the offer does to YOUR weekly lineup projection (points a week, your side only; never their values). */
   your_lineup?: SimLineupChange | null;
   /** The same for their counter, when they countered. */
@@ -1091,6 +1091,10 @@ export interface SimCounterDelta {
 export interface SimLineupChange {
   /** Points a week your projected lineup gains (+) or loses (-) after the trade. */
   change: number;
+}
+
+export interface SimCounterDelta {
+  /** The user's net trade value (what you get minus what you give, 0-100 trade-value scale) before and after the counter. */
   user_net_before: number;
   user_net_after: number;
   user_net_change: number;
@@ -1108,10 +1112,6 @@ export function simDealWords(change: number): string {
   return change > 0 ? "A better deal for you than your offer" : "A worse deal for you than your offer";
 }
 
-/** The Auto-pick confirmation: names the rule the helper really uses (public ADP for new games, the older value-for-need pick for saves from before hint_v). */
-export function simAutoPickConfirmText(settings: { hint_v?: number } | null | undefined): string {
-  return (settings?.hint_v ?? 0) >= 1
-    ? "Auto-draft the rest of your picks from your queue, then the best available by ADP for your needs (and bye weeks)?"
 /**
  * What a trade does to your weekly lineup, in words, from your side ("Your lineup: 6 points a week worse"). Never red: a worse lineup is a
  * warning, a better one is good news, and "about the same" is quiet. Null when the server sent no read (an older answer).
@@ -1124,6 +1124,10 @@ export function simLineupChangeLine(lineup: SimLineupChange | null | undefined):
   return lineup.change > 0 ? { text: `Your lineup: ${amount} better`, tone: "success" } : { text: `Your lineup: ${amount} worse`, tone: "warning" };
 }
 
+/** The Auto-pick confirmation: names the rule the helper really uses (public ADP for new games, the older value-for-need pick for saves from before hint_v). */
+export function simAutoPickConfirmText(settings: { hint_v?: number } | null | undefined): string {
+  return (settings?.hint_v ?? 0) >= 1
+    ? "Auto-draft the rest of your picks from your queue, then the best available by ADP for your needs (and bye weeks)?"
     : "Auto-draft the rest of your picks from your queue, then best available and need?";
 }
 
@@ -1266,7 +1270,7 @@ export interface SimWeekRecap {
   your_game: SimRecapYourGame | null;
   scores: SimRecapScore[];
   standings?: SimStandingRow[];
-  waivers?: { team_id: string; name: string; add: SimGamePlayer; drop: SimGamePlayer | null; ok: boolean; reason: string }[];
+  waivers?: { team_id: string; name: string; add: SimGamePlayer; drop: SimGamePlayer | null; ok: boolean; reason: string; /** Auto-manage's own cover for an empty starting spot (fill_v 1 games): what it did and why, in plain words. */ auto?: boolean; note?: string }[];
   transactions?: SimTransaction[];
   injuries?: { player: SimGamePlayer; weeks: number; team_id: string; is_yours: boolean; injury?: string | null }[];
   mvp?: { player: SimGamePlayer; pts: number } | null;
@@ -1723,11 +1727,19 @@ export function simGamePaywalled(preview: SimGamePreview | null | undefined): bo
   return Boolean(preview?.paywalled);
 }
 
+/** A Pro game whose plan ended, in true words: where it stopped, that nothing is lost, that Pro continues it. Null for any other game. */
+export function simPausedLine(preview: SimGamePreview | null | undefined): string | null {
+  const paused = preview?.paused;
+  if (!paused) return null;
+  const where = paused.offseason ? `in the offseason after season ${paused.season_no}` : `at season ${paused.season_no}, week ${paused.week}`;
+  return `Your Pro plan ended. This game is paused ${where}. Nothing is lost, and it continues with Pro.`;
+}
+
 /** One line for the free-season banner; null for Pro (no banner). */
 export function simGamePreviewLine(preview: SimGamePreview | null | undefined): string | null {
   if (!preview) return null;
   if (preview.paywalled) {
-    return "Your free season is complete. Go Pro for more seasons, dynasty and mid-season starts.";
+    return simPausedLine(preview) ?? "Your free season is complete. Go Pro for more seasons, dynasty and mid-season starts.";
   }
   return "1 free season: the draft, every week, the playoffs and your final grade.";
 }
@@ -1755,7 +1767,7 @@ export function simAdvanceBlockers(game: SimGame | null | undefined, preview?: S
   if (!game) return [{ code: "no_game", message: "No game loaded." }];
   const out: SimAdvanceBlocker[] = [];
   if (simGamePaywalled(preview)) {
-    out.push({ code: "paywalled", message: "Your free season is over. Go Pro to keep playing." });
+    out.push({ code: "paywalled", message: simPausedLine(preview) ?? "Your free season is over. Go Pro to keep playing." });
   }
   const cuts = game.pending?.cuts_needed ?? 0;
   if (cuts > 0 && simLimitBlocks(game.pending)) {
@@ -3066,6 +3078,21 @@ export function simSetupModes(options: SimGameOptionsResponse | null | undefined
   const labels: Record<SimMode, string> = { redraft: "Redraft", dynasty: "Dynasty" };
   const values = modes?.values ?? ["redraft"];
   return values.map((value) => ({ value, label: labels[value] ?? value }));
+}
+
+/** Is this mode Pro, for an account known to be on Free? False for Pro, and while the plan is not loaded (never a lock on a guess). */
+export function simModeNeedsPro(options: SimGameOptionsResponse | null | undefined, mode: SimMode): boolean {
+  if (options?.is_premium !== false) return false;
+  return options?.options?.mode?.modes?.find((m) => m.id === mode)?.requires_pro === true;
+}
+
+/** The one line before starting: what Free includes and what Pro adds. Null for Pro or while the plan is not loaded. */
+export function simFreeSeasonLine(options: SimGameOptionsResponse | null | undefined): string | null {
+  if (options?.is_premium !== false) return null;
+  const plan = options.free_plan;
+  if (options.free_season_used) return `Your free season is used. Pro adds dynasty, more seasons and up to ${plan?.pro_games ?? 3} games.`;
+  const seasons = plan?.seasons ?? 1;
+  return `Free: ${seasons} season. Pro: dynasty, more seasons and up to ${plan?.pro_games ?? 3} games.`;
 }
 
 /** The engine default for taxi slots in this mode (0 in redraft, 4 in dynasty by default). */

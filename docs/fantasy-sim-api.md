@@ -385,6 +385,12 @@ or other user's game / malformed id; 422 bad input `{"ok": false, "error"}`; 503
   row in `sim_free_season_claims` (insert-only, survives deleting the game), so delete-and-recreate does not restart it;
   `GET /games/options` reports `free_season_used`. The game cap is enforced in the database: each save takes a
   `sim_games.slot` (unique per user), so two simultaneous creates cannot both fit under the cap.
+  `GET /games/options` also says what needs Pro BEFORE anyone starts: `options.mode.modes[*].requires_pro` (dynasty),
+  `options.start_point.requires_pro` (`["current"]`) and `free_plan` = `{seasons, games, pro_games}` (the enforced
+  limits); the create route refuses exactly those starts. The New game sheet marks them with the Pro mark and shows one
+  line about the free season. A Pro game whose plan lapsed (season 2 or later, or the offseason) is PAUSED, not "free
+  season complete": its `premium_required` answer carries the upsell "Your Pro plan ended" (paused at season N, week N;
+  nothing is lost; continues with Pro) and `preview.paused = {season_no, week, offseason}`. Nothing else changes.
 - HTTP 409 `{"ok": false, "reason": "conflict"}` when two writes raced on the
   same game; reload and retry. Writes are all-or-nothing.
 - Small mutating calls (lineup, lineup/auto, waivers, cut, roster/move, trades,
@@ -626,14 +632,14 @@ player of the right position (listed in the recap's `auto_filled_slots`), else t
              "counter_note": "They want a TE: asking for Dalton Kincaid (TE).", "counter_delta": {"user_net_change": -1 /* direction only: -1 | 0 | 1 */, "asked": ["pid"], "removed": [], "your_roster_after": 17, "their_roster_after": 18, "roster_limit": 18}, "counter": {"give": [player], "get": [player]} | null},   // set when decision = counter
  "executed": false, "trade": null}
 ```
+`verdict.your_lineup` = `{"change": -6.1}` is what the offer does to YOUR weekly lineup projection (points a week, + better, - worse; your side only,
+taken on the roster you had when you sent it) and `verdict.counter_lineup` the same for their counter (null without one). Never a trade value of theirs.
 `preview` never changes anything. `trades` returns the same verdict (identical to
 the preview: the decision is deterministic from the seed) and, on `accept`,
 executes immediately: `executed: true`, `trade: {...}`, plus `roster` and updated
 `pending`. A `counter` is a package the AI will accept: send it with `POST
 .../trades` to take it. Anti-exploit: AI never takes a loss beyond its persona's
 tolerance, repeated identical offers are blocked in a week, per-team season
-`verdict.your_lineup` = `{"change": -6.1}` is what the offer does to YOUR weekly lineup projection (points a week, + better, - worse; your side only,
-taken on the roster you had when you sent it) and `verdict.counter_lineup` the same for their counter (null without one). Never a trade value of theirs.
 trade caps, kickers are not tradable. After a roster-size breach you must cut
 before advancing.
 

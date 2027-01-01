@@ -40,6 +40,13 @@ def paywalled(is_pro: bool, state: GameState) -> bool:
     return state.status == "offseason" or state.season_no > FREE_SEASONS
 
 
+def paused_by_plan(state: GameState) -> bool:
+    """A game past the free season that is stopped only because the plan is not Pro (season 2 or later, or the offseason): it is paused, not finished.
+    A completed game is not paused, and a game inside its free season is never this."""
+
+    return state.status != "complete" and (state.status == "offseason" or state.season_no > FREE_SEASONS)
+
+
 DEFAULT_SEASON_WEEKS = GameSettings().total_weeks  # legacy hint for older clients; ``paywalled`` is the truth
 
 
@@ -55,7 +62,10 @@ def preview_block(is_pro: bool, state: GameState | None) -> dict[str, Any] | Non
     played = 0 if state is None or state.status == "drafting" else max(0, state.week - 1)
     done = blocked or (state is not None and state.status == "complete")
     left = 0 if done else max(0, DEFAULT_SEASON_WEEKS - played)
-    return {"free_season": True, "weeks_left": left, "paywall_week": DEFAULT_SEASON_WEEKS + 1, "paywalled": blocked}
+    block = {"free_season": True, "weeks_left": left, "paywall_week": DEFAULT_SEASON_WEEKS + 1, "paywalled": blocked}
+    if state is not None and blocked and paused_by_plan(state):  # additive: where a Pro game that lost its plan stopped (an older client ignores it)
+        block["paused"] = {"season_no": state.season_no, "week": state.week, "offseason": state.status == "offseason"}
+    return block
 
 
 # ------------------------------------------------------------------ players

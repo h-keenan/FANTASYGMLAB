@@ -20,7 +20,7 @@ import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { FriendGlyphName } from '../lib/friendGlyphs';
 import { GAUNTLET_PATH } from '../lib/simGauntlet';
-import { simCanManageGames, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
+import { simCanManageGames, simFreeSeasonLine, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
 import { HOME_LIST_TITLE, HOME_PLAY_TITLE, HOME_SEE_ALL, HOME_SEE_LESS, HOME_TURN_TITLE, simHomeModel, type HomeIcon, type HomeSources, type HomeTag, type HomeTarget, type HomeTile, type HomeTileKey } from '../lib/simHomePage';
 import { simHubEmptyHint, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from '../lib/simHubPresets';
 import { disabledOpacity, spacing, type ThemeColors, FS } from '../theme';
@@ -291,18 +291,21 @@ function NewGameSheet({
   const [picked, setPicked] = useState<SimPresetId>('quick');
   const preset = presets.find((p) => p.id === picked) ?? presets[0];
   const chips = simHubPresetChips(preset);
+  const freeLine = simFreeSeasonLine(options);
   return (
     <Sheet open={open} onClose={onClose} title="New game" size="sm" testID="sim-new-game-sheet">
       <View style={styles.stack}>
         {presets.length > 1 ? (
-          <SegmentedTabBar<SimPresetId> options={presets.map((p) => ({ key: p.id, label: p.label }))} active={preset.id} onChange={setPicked} />
+          <SegmentedTabBar<SimPresetId> options={presets.map((p) => ({ key: p.id, label: p.label, pro: p.pro }))} active={preset.id} onChange={setPicked} showPro />
         ) : null}
         <AppText style={styles.body}>{preset.blurb}</AppText>
         <View style={styles.wrapRow} testID="sim-preset-chips">
+          {preset.pro ? <ToneBadge label="Pro" color={colors.premium} size="xs" /> : null}
           {chips.map((chip) => (
             <ToneBadge key={chip} label={chip} color={colors.accent} size="xs" />
           ))}
         </View>
+        {freeLine ? <AppText style={styles.muted} testID="sim-free-season-line">{freeLine}</AppText> : null}
         <Button label={creating ? 'Starting...' : preset.action} disabled={creating} onPress={() => onStart(simSetupBody(preset.state))} />
         <Button label="Customize everything" variant="ghost" onPress={() => onCustomize(preset.state)} />
       </View>

@@ -65,10 +65,10 @@ from modules.sim.game_mode import DEFAULT_ROOKIE_ROUNDS, DEFAULT_SEASONS, PICK_Y
 from modules.sim.game_types import (
     DEFAULT_WATCH_TRADES,
     AUTOSUB_VERSION,
-    ONESEASON_VERSION,
     CREDIT_VERSION,
     FILL_VERSION,
     STEADY_VERSION,
+    ONESEASON_VERSION,
     DEFAULT_WATCH_WAIVERS,
     WATCH_TRADES,
     WATCH_WAIVERS,
@@ -98,6 +98,7 @@ from modules.sim.game_types import (
     TIEBREAKERS,
     headshot_id,
     GAME_ENGINE_VERSION,
+    FREE_SEASONS,
     MAX_GAMES_FREE,
     MAX_GAMES_PRO,
     SCORING_NAMES,
@@ -132,6 +133,16 @@ UPSELL_GAME = {
         "Pro unlocks more seasons, dynasty mode and starting from your league's current week."
     ),
 }
+def upsell_paused(state: GameState) -> dict[str, str]:
+    """A Pro game whose plan lapsed: the true words (where it stopped, that nothing is lost, that Pro continues it), not the free-season line."""
+
+    where = f"in the offseason after season {state.season_no}" if state.status == "offseason" else f"at season {state.season_no}, week {state.week}"
+    return {
+        "title": "Your Pro plan ended",
+        "body": f"This game is paused {where}. Nothing is lost, and it continues when you have Pro again.",
+    }
+
+
 UPSELL_MORE_GAMES = {
     "title": "Run more than one game",
     "body": "Free accounts get 1 free season in one Fantasy Sim save. Pro unlocks up to three games at once.",
@@ -143,6 +154,17 @@ UPSELL_PRO_START = {
         "league's current week are Pro."
     ),
 }
+
+
+# What a Free account cannot start (the ONE list: the options say it per mode and start point, and the create route refuses with it).
+PRO_ONLY_MODES = ("dynasty",)
+PRO_ONLY_START_POINTS = (START_POINT_CURRENT,)
+
+
+def start_needs_pro(mode: str, start_point: str) -> bool:
+    """Is this start (a mode, and where a league import begins) Pro? Free gets one standard season from the preseason."""
+
+    return mode in PRO_ONLY_MODES or start_point in PRO_ONLY_START_POINTS
 
 
 @dataclass
@@ -327,6 +349,8 @@ def _env(is_pro: bool, state: GameState | None, reason: str = "", **extra: Any) 
 
 
 def _premium(state: GameState | None, upsell: dict[str, str] | None = None) -> dict[str, Any]:
+    if upsell is None and state is not None and view.paused_by_plan(state):
+        upsell = upsell_paused(state)
     return {
         "ok": True, "reason": "premium_required", "is_premium": False, "upsell": upsell or UPSELL_GAME,
         "preview": view.preview_block(False, state) or {
@@ -590,7 +614,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             # Quick start = every default below; everything else is "Advanced options".
             "options": {
                 "mode": {"values": [m["id"] for m in mode_options() if m["available"]], "default": "redraft",
-                         "modes": mode_options()},
+                         "modes": [{**m, "requires_pro": m["id"] in PRO_ONLY_MODES} for m in mode_options()]},
                 "teams": {"values": list(TEAM_COUNTS), "default": DEFAULT_TEAMS},
                 "scoring": {"values": list(SCORING_NAMES), "default": DEFAULT_SCORING},
                 "te_premium": {"values": list(TE_PREMIUMS), "default": 0.0},
@@ -620,8 +644,10 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 "rookie_rounds": {"values": list(ROOKIE_ROUNDS), "default": DEFAULT_ROOKIE_ROUNDS},
                 # "Use my league as a starting point" only: where the game begins. "current" picks up at the real league's
                 # current week (real record, lineups and played weeks); it falls back to the preseason when there is none.
-                "start_point": {"values": list(START_POINTS), "default": START_POINT_PRESEASON},
+                "start_point": {"values": list(START_POINTS), "default": START_POINT_PRESEASON, "requires_pro": list(PRO_ONLY_START_POINTS)},
             },
+            # What Free includes, so a screen can say it before anyone starts (the numbers are the enforced limits).
+            "free_plan": {"seasons": FREE_SEASONS, "games": MAX_GAMES_FREE, "pro_games": MAX_GAMES_PRO},
             "dynasty": {"pick_years": PICK_YEARS, "max_seasons": max(SEASON_CHOICES), "start_year": default_start_year()},
             # Draft rounds are derived: roster size minus the spots left for the wire.
             "layout": {"base_slots": ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX"], "draft_spare_spots": DRAFT_SPARE_SPOTS},
@@ -1152,6 +1178,9 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 "give": view.players_for(snap, state, verdict.counter["give"]),
                 "get": view.players_for(snap, state, verdict.counter["get"]),
             }
+        if your_lineup:  # additive: an old client ignores it
+            out["your_lineup"] = your_lineup["offer"]
+            out["counter_lineup"] = your_lineup.get("counter")
         return out
 
     @router.post("/games/{game_id}/trades")
@@ -1161,8 +1190,10 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
 
         def run(em, snap, state, row, seed):
             desk = TradeDesk(Evaluator(snap, state), seed)
+            offer_change = trade_lineup_change(snap, state, desk.ev, body.give, body.get)  # taken on the roster you had when you sent it
             verdict, trade = act.send_trade(em, desk, body.partner, body.give, body.get)
             holder["verdict"], holder["trade"] = verdict, trade
+            holder["lineup"] = _your_lineup(snap, state, desk.ev, verdict, body, offer_change)
             if trade is not None:
                 _resume_rookie_draft(em, state, seed)
             return None
@@ -1178,9 +1209,6 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                             "limit_blocks": not snap.settings.soft_limit},
             }
 
-        if your_lineup:  # additive: an old client ignores it
-            out["your_lineup"] = your_lineup["offer"]
-            out["counter_lineup"] = your_lineup.get("counter")
         return _mutate(user, game_id, run, respond=resp)
 
     def _resume_rookie_draft(em, state, seed) -> None:
@@ -1190,10 +1218,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         off = state.offseason
         if state.status == "offseason" and off and off.get("stage") == "rookie_draft":
             dyn.run_ai_rookie_picks(em, seed)
-            offer_change = trade_lineup_change(snap, state, desk.ev, body.give, body.get)  # taken on the roster you had when you sent it
 
     # ----------------------------------------------------------------- inbox
-            holder["lineup"] = _your_lineup(snap, state, desk.ev, verdict, body, offer_change)
 
     @router.get("/games/{game_id}/inbox")
     @guarded
