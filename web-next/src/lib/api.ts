@@ -3260,6 +3260,8 @@ export interface ScheduleResponse {
   heading?: string;
   /** Plain line under the heading, e.g. "The 2027 schedule is not out yet." Empty when there is nothing to add. */
   notice?: string;
+  /** Only when a league was named: "league" when the projections are in its scoring, "ppr" when its scoring could not be read. */
+  scoring?: "league" | "ppr";
   weeks: ScheduleWeek[];
 }
 
@@ -5638,10 +5640,9 @@ export const api = {
 
   // Player Profile's Schedule tab — same endpoint mobile's
   // PlayerDetailScreen already calls (getPlayerSchedule -> GET
-  // .../schedule), league-independent, same pattern as getPlayerAwards
-  // above.
-  getPlayerSchedule: (playerId: string) =>
-    authorizedRequest<ScheduleResponse>(`/v1/players/${encodeURIComponent(playerId)}/schedule`),
+  // .../schedule). With a league the projections are in that league's scoring; without one they are PPR.
+  getPlayerSchedule: (playerId: string, leagueId?: string | null) =>
+    authorizedRequest<ScheduleResponse>(`/v1/players/${encodeURIComponent(playerId)}/schedule${leagueId ? `?league_id=${encodeURIComponent(leagueId)}` : ""}`),
 
   // League Recaps / History (Revision 13) — Recaps tab shares mobile's
   // RecapScreen endpoint exactly (see RecapResponse's docstring); History

@@ -18,7 +18,7 @@ describe("proPageView", () => {
     const groups = proGroups(FALLBACK_PREMIUM_COMPARISON);
     expect(groups.map((g) => g.key)).toEqual(["weekly", "more"]);
     expect(groups[0].rows.map((r) => r.key)).toEqual(["next_moves", "trade_hub", "waivers"]);
-    expect(groups[1].rows.map((r) => r.key)).toEqual(["gm_targets", "league_pulse", "leagues"]);
+    expect(groups[1].rows.map((r) => r.key)).toEqual(["gm_targets", "leagues"]);
     expect(haveRows(FALLBACK_PREMIUM_COMPARISON)).toHaveLength(FALLBACK_PREMIUM_COMPARISON.length);
   });
 

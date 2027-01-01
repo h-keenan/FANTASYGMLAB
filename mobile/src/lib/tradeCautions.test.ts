@@ -20,3 +20,11 @@ test("explains the softened label and builds the share line", () => {
   assert.equal(cautionShareLine({ cautions: [glut] }), "Trading proven value for picks you may not need.");
   assert.equal(cautionShareLine({}), "");
 });
+
+test("the untouchable note shows as its own line and never goes on a share card", () => {
+  const untouchable = { code: 'untouchable_sent', tag: 'You marked Bench Runner untouchable', explanation: 'This trade sends a player on your untouchable list. The grade does not change.' };
+  assert.equal(cautionShareLine({ cautions: [untouchable] }), '');
+  assert.equal(cautionShareLine({ cautions: [glut, untouchable] }), 'Trading proven value for picks you may not need.');
+  assert.equal(verdictCautions({ cautions: [untouchable] }).length, 1);
+  assert.equal(cautionDetail(untouchable, 'ACCEPT'), untouchable.explanation);
+});

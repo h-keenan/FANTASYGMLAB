@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { rowsWithData, buildHeadlineRows, buildHeadlineTextRows, headlineWinner, nextProjection, ppgFromWeeks, pushRecent, scheduleOutlook, suggestedOpponents } from './compareHeadToHead.ts';
+import { comparePpg, rowsWithData, buildHeadlineRows, buildHeadlineTextRows, headlineWinner, nextProjection, ppgFromWeeks, pushRecent, scheduleOutlook, suggestedOpponents } from './compareHeadToHead.ts';
 
 const rp = (id: string, position: string, score: number, over: Record<string, unknown> = {}) =>
   ({ player_id: id, name: id, position, team: 'KC', age: 25, status: null, injury_status: null, tier: null, score, overall_rank: 1, position_rank: 1, rank_unavailable_reason: null, opportunity_label: null, ...over }) as never;
@@ -54,4 +54,17 @@ test('rowsWithData drops a row when both values are missing and keeps one-sided 
     { label: 'Age', a: 22, b: 30, format: fmt },
   ];
   assert.deepEqual(rowsWithData(rows).map((row) => row.label), ['Next game', 'Age']);
+});
+
+test('ppg is the league number for both players or the PPR series for both, never one of each', () => {
+  const a = [{ week: 1, fantasy_points_ppr: 10, snap_share: null }, { week: 2, fantasy_points_ppr: 20, snap_share: null }];
+  const b = [{ week: 1, fantasy_points_ppr: 30, snap_share: null }];
+  assert.deepEqual(comparePpg(a, b, 11.1, 12.2), { a: 11.1, b: 12.2, scoring: 'league' });
+  assert.deepEqual(comparePpg(a, b, 11.1, null), { a: 15, b: 30, scoring: 'ppr' });
+});
+
+test('headline rows say PPR when the numbers are PPR', () => {
+  const rows = buildHeadlineRows(rp('a', 'WR', 100), rp('b', 'WR', 90), { ppg: 12, projection: 10, schedule: null }, { ppg: 14, projection: 9, schedule: null }, { ppg: 'ppr', next: 'ppr' });
+  const labels = rows.map((r) => r.label);
+  assert.ok(labels.includes('PPR PPG') && labels.includes('PPR next game'));
 });

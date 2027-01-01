@@ -1,3 +1,4 @@
+import { formatSigned } from '../lib/displayFormat';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -348,13 +349,11 @@ function verdictDetailText(result: PastTradeOutcome['result_summary']): string {
   const parts: string[] = [];
   if (result.production) {
     const avg = result.production.avg_net_per_week;
-    const sign = avg > 0 ? '+' : '';
-    parts.push(`${sign}${avg.toFixed(1)} ${result.production.basis === 'lineup' ? 'lineup' : 'PPR'} pts/wk edge since the trade`);
+    parts.push(`${formatSigned(avg, 1)} ${result.production.basis === 'lineup' ? 'lineup' : 'PPR'} pts/wk edge since the trade`);
   }
   if (result.value) {
     const net = result.value.net_delta_pct;
-    const sign = net > 0 ? '+' : '';
-    parts.push(`${sign}${net.toFixed(0)}% value trend edge`);
+    parts.push(`${formatSigned(net, 0)}% value trend edge`);
   }
   return parts.join(' · ');
 }

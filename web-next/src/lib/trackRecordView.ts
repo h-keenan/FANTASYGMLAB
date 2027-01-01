@@ -5,6 +5,8 @@
  * (too few graded decisions reads as "too early", never as a rate).
  */
 
+import { plural } from "./displayFormat.ts";
+
 export type TrackReliability = "too_early" | "early" | "solid";
 export type TrackLevel = "low" | "medium" | "high";
 
@@ -67,9 +69,7 @@ export function reliabilityLabel(reliability: TrackReliability): string {
   return "Solid sample";
 }
 
-export function plural(n: number, one: string, many: string = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
+export { plural };
 
 /** The one-line collapsed summary for the basic (free) record. */
 export function basicSummary(basic: TrackBasicView): string[] {

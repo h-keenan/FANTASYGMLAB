@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/displayFormat";
 import { Icon } from "@/components/ui/Icon";
 import { useEffect, useState } from "react";
 
@@ -76,7 +77,7 @@ export function SimRealHistory({ playerId, asOf }: { playerId: string; asOf: num
               >
                 <span className="text-sm font-bold">
                   {season.season}
-                  {season.games != null ? ` · ${season.games} games` : ""}
+                  {season.games != null ? ` · ${plural(season.games, "game")}` : ""}
                   {season.age != null ? ` · Age ${season.age}` : ""}
                 </span>
                 <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name={open === index ? "chevron-up" : "chevron-down"} size="sm" /></span>
@@ -103,7 +104,7 @@ export function SimRealHistory({ playerId, asOf }: { playerId: string; asOf: num
         <section className="pqv-stat-season" data-testid="sim-game-log">
           <h3>Game log · {asOf}</h3>
           <p className="pqv-status-text">
-            <strong>{summary.games}</strong> games · <strong>{summary.total.toFixed(1)}</strong> pts
+            <strong>{summary.games}</strong> {summary.games === 1 ? "game" : "games"} · <strong>{summary.total.toFixed(1)}</strong> pts
             {summary.avg != null ? <> · <strong>{summary.avg.toFixed(1)}</strong> avg</> : null}
             {summary.best ? <> · best Wk {summary.best.week} ({summary.best.fantasy_points_ppr == null ? "-" : summary.best.fantasy_points_ppr.toFixed(1)})</> : null}
           </p>

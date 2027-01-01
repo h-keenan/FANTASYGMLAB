@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping
 
-from modules import fantasy_scoring_engine
+from modules import fantasy_scoring_engine, injury_status
 from modules.coerce import float_nan_to_default
 from modules.nfl_teams import canonical_team
 
@@ -22,7 +22,6 @@ PER_TEAM_TOP = 4
 WATCH_PER_TEAM = 3
 SKILL_POSITIONS = ("QB", "RB", "WR", "TE")
 SCORING_POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
-UNAVAILABLE_INJURY = {"out", "ir", "doubtful", "pup", "sus", "suspended", "nfi", "cov"}
 _GAME_ID = re.compile(r"^(\d{4})_(\d{2})_([A-Z]{2,4})_([A-Z]{2,4})$")
 
 
@@ -171,7 +170,7 @@ def players_to_watch(players: Mapping[str, Any], teams: tuple[str, str]) -> list
         rank = info.get("search_rank")
         if team not in picked or position not in SKILL_POSITIONS or not isinstance(rank, (int, float)) or rank <= 0 or rank >= 9999999:
             continue
-        if str(info.get("injury_status") or "").lower() in UNAVAILABLE_INJURY:
+        if injury_status.is_unavailable("", info.get("injury_status")):
             continue
         name = _name(str(pid), info, position, team)
         if name:

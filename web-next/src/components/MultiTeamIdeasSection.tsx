@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSigned } from "@/lib/displayFormat";
 import { useEffect, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -159,7 +160,7 @@ function IdeaCard({ idea, leagueId, leagueName }: { idea: MultiTeamIdea; leagueI
       <p className="text-sm m-0" style={{ color: "var(--color-text-secondary)" }} data-testid="idea-you-delta">
         For you: value {lines[0]?.valueChange ?? "0"}
         {Math.abs(you.lineup_delta?.per_week ?? 0) >= 0.5
-          ? `, lineup ${you.lineup_delta.per_week > 0 ? "+" : ""}${you.lineup_delta.per_week.toFixed(1)} pts a week`
+          ? `, lineup ${formatSigned(you.lineup_delta.per_week, 1)} pts a week`
           : ""}
         .
       </p>

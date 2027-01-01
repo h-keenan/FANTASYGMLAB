@@ -286,7 +286,13 @@ def is_suspended(status: Any = "", injury_status: Any = "") -> bool:
 
 def is_unavailable(status: Any = "", injury_status: Any = "") -> bool:
     """Confirmed out, or so unlikely to play that the next game is a write-off
-    (Doubtful)."""
+    (Doubtful).
+
+    Deliberate differences, named here so they are not mistaken for drift: the Fantasy Sim
+    (``_OUT_STATUSES`` in its inputs.py and ``OUT_STATUSES`` in its real_data.py) keeps its own short
+    lists. The sim may import no real module outside its allowlist (tests/test_sim_isolation.py), and
+    its replays and goldens depend on those exact sets; it treats Doubtful as out for an automatic lineup
+    (as this function does) but the win probability gives Doubtful a 2% chance to play (``p_play``)."""
 
     cls = classify(status, injury_status)
     return cls.ruled_out or cls.p_play <= LIKELY_OUT_P_PLAY

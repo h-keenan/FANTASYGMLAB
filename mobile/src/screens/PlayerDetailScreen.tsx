@@ -583,7 +583,7 @@ function scheduleProjectionDisplay(
   return { value: null, note: null };
 }
 
-function ScheduleRow({ week }: { week: ScheduleWeek }) {
+function ScheduleRow({ week, projLabel }: { week: ScheduleWeek; projLabel: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const spreadText =
@@ -630,7 +630,7 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
       {projection.value ? (
         <View style={styles.scheduleProjectionCol}>
           <AppText style={styles.scheduleProjectionLabel} numberOfLines={1}>
-            PROJ
+            {projLabel}
           </AppText>
           <AppText style={styles.scheduleProjectionValue} numberOfLines={1}>
             {projection.value}
@@ -647,10 +647,10 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
   );
 }
 
-function ScheduleSection({ playerId }: { playerId: string }) {
+function ScheduleSection({ playerId, leagueId }: { playerId: string; leagueId?: string | null }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { state, retry } = useRefreshableLoad(() => api.getPlayerSchedule(playerId), playerId, 0, "Couldn't load this player's schedule.");
+  const { state, retry } = useRefreshableLoad(() => api.getPlayerSchedule(playerId, leagueId), `${playerId}|${leagueId ?? ''}`, 0, "Couldn't load this player's schedule.");
   const schedule = loadData(state);
   const weeks = schedule ? schedule.weeks : null;
 
@@ -680,7 +680,7 @@ function ScheduleSection({ playerId }: { playerId: string }) {
         They are never used to adjust this player's value or rankings.
       </AppText>
       {weeks.map((week) => (
-        <ScheduleRow key={week.week} week={week} />
+        <ScheduleRow key={week.week} week={week} projLabel={schedule?.scoring === 'league' ? 'PROJ' : 'PPR PROJ'} />
       ))}
     </GlassCard>
   );
@@ -971,8 +971,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     enabled: !isRestoring,
   });
   const scheduleQuery = useQuery({
-    queryKey: queryKeys.playerSchedule(player.player_id),
-    queryFn: () => api.getPlayerSchedule(player.player_id),
+    queryKey: queryKeys.playerSchedule(player.player_id, leagueId),
+    queryFn: () => api.getPlayerSchedule(player.player_id, leagueId),
     enabled: !isRestoring,
   });
   const pull = usePullRefresh(() => Promise.all([quickViewQuery.refetch(), trendQuery.refetch(), scheduleQuery.refetch()]));
@@ -1612,7 +1612,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     }
 
     if (activeTab === 'schedule') {
-      content.push(<ScheduleSection key="schedule-tab" playerId={player.player_id} />);
+      content.push(<ScheduleSection key="schedule-tab" playerId={player.player_id} leagueId={leagueId} />);
     }
 
     if (activeTab === 'career') {

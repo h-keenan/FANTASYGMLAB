@@ -192,8 +192,8 @@ export default function PlayerQuickViewSheet({
   // The next game tile; without it the tile falls back to the bye week, or is simply not there.
   const showNextGame = remote && !isSim;
   const scheduleQuery = useQuery({
-    queryKey: queryKeys.playerSchedule(player.player_id),
-    queryFn: () => api.getPlayerSchedule(player.player_id),
+    queryKey: queryKeys.playerSchedule(player.player_id, statsLeagueId),
+    queryFn: () => api.getPlayerSchedule(player.player_id, statsLeagueId),
     enabled: showNextGame,
     retry: false,
   });

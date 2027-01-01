@@ -1,3 +1,4 @@
+import { plural } from '../lib/displayFormat';
 import { LIVE_DRAFT_LOAD_FAILED, LIVE_DRAFT_REFRESH_FAILED } from '../lib/liveDraftRefresh';
 import TeamNameLink from './TeamNameLink';
 import RefreshFailedStrip from './RefreshFailedStrip';
@@ -423,7 +424,7 @@ function DraftBoard({
           {state.is_my_pick
             ? 'You are on the clock'
             : state.picks_until_mine !== null
-              ? `${state.picks_until_mine} picks away`
+              ? `${plural(state.picks_until_mine, 'pick')} away`
               : 'Slot unavailable'}
         </AppText>
         <AppText style={styles.muted}>

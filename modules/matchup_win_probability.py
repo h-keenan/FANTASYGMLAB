@@ -58,7 +58,7 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from modules import projection_calibration
+from modules import injury_status, projection_calibration
 
 # Below this fraction of EITHER side's starters actually modeled (real
 # points once the game started, or a real "ok" weekly projection
@@ -124,17 +124,20 @@ def game_fraction_remaining(starter: dict[str, Any], *, now: datetime | None = N
 # scaled by the share remaining so it vanishes as the game ends.
 PACE_MAX_BLEND = 0.25
 PACE_FULL_WEIGHT_AT_ELAPSED = 0.5
-# Mid-game exits: an injury designation that means he is not coming back.
-EXIT_INJURY_STATUSES = frozenset({"out", "ir", "inactive", "pup", "suspended"})
 
 
-OUT_BEFORE_KICKOFF_STATUSES = frozenset({"out", "ir", "inactive", "pup", "suspended"})
+def _ruled_out(starter: dict[str, Any]) -> bool:
+    """Whether his designation rules him out: the one table (modules.injury_status), so this model and the lineup
+    swap list agree on every spelling (Out, IR, PUP, NFI, Suspended, Inactive, COVID list, Did Not Report, ...).
+    A mid-game exit reads the same designation: one that means he is not coming back."""
+
+    return injury_status.is_ruled_out("", starter.get("injury_status"))
 
 
 def _has_exited(starter: dict[str, Any]) -> bool:
     if starter.get("exited_game") is True:
         return True
-    return str(starter.get("injury_status") or "").strip().lower() in EXIT_INJURY_STATUSES
+    return _ruled_out(starter)
 
 
 def projected_final(starter: dict[str, Any], *, now: datetime | None = None) -> float | None:
@@ -195,16 +198,37 @@ def _projection_moments(starter: dict[str, Any], basis: str = "point") -> tuple[
 
 def starter_expected_points(starter: dict[str, Any], *, now: datetime | None = None, basis: str = "point") -> float | None:
     """One starter's expected weekly points under this module's model (his
-    real score once his game has started, his projection's point estimate
+    real score once his game has started, his projection's estimate
     otherwise), or None when he isn't modeled at all.
 
+    ``basis="point"`` (the default) is the median-like ``point_estimate``: the
+    number shown for ONE player (his chip, start/sit, a suggested move's gain).
+    ``basis="mean"`` is the mean-calibrated estimate the win probability sums
+    into a team total; anything that adds players up must use it, or call
+    ``team_projected_total``, so a total is never on the other basis.
+
     Public so other Matchup numbers (per-position edges, suggested-move
-    gains) read the exact figure the win probability uses, and pick up any
-    change to `_starter_distribution` without a second copy of its rules.
+    gains) read the same player figure and pick up any change to
+    `_starter_distribution` without a second copy of its rules.
     """
 
     mean, _variance, modeled = _starter_distribution(starter, now=now, basis=basis)
     return mean if modeled else None
+
+
+def team_projected_total(starters: list[dict[str, Any]], *, now: datetime | None = None) -> float | None:
+    """One team's projected weekly total on the mean basis: exactly the
+    ``my_projected_total`` / ``opponent_projected_total`` that
+    ``compute_live_win_probability`` reports for the same starters (an unmodeled
+    starter is imputed at a replacement week, as there). None for an empty
+    lineup or one where no starter is modeled at all. The one place a team's
+    total is summed: Matchup, the league glance and the guillotine chop line
+    all call it."""
+
+    if not starters:
+        return None
+    mean, _variance, coverage, _imputed = _team_distribution(starters, now=now)
+    return mean if coverage > 0 else None
 
 
 def _starter_distribution(
@@ -223,7 +247,7 @@ def _starter_distribution(
 
     if not has_actual:
         # Ruled out before his game: he scores nothing this week, so he adds nothing to the team total (a known zero, not an unmodeled player).
-        if str(starter.get("injury_status") or "").strip().lower() in OUT_BEFORE_KICKOFF_STATUSES:
+        if _ruled_out(starter):
             return 0.0, 0.0, True
         # Not kicked off (or no real score yet): the projection alone.
         if moments is None:

@@ -1,3 +1,4 @@
+import { plural } from '../lib/displayFormat';
 import React, { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -616,7 +617,7 @@ function LeaguePlayerSheet({
         ...(real && player.age == null ? [] : [['Age', player.age != null ? String(Math.floor(player.age)) : 'Not listed'] as [string, string]]),
         ...(real && player.bye_week == null ? [] : [['Bye week', player.bye_week != null ? `Week ${player.bye_week}` : 'Not listed'] as [string, string]]),
         ...(real ? (rank ? [['Overall rank', `#${rank}`] as [string, string]] : []) : [['Projection', player.projection ? `${player.projection.toFixed(1)} a game` : 'Not listed'] as [string, string]]),
-        ['Status', player.status === 'out' ? (player.out_weeks > 0 ? `Out ${player.out_weeks} weeks` : 'Out') : 'Healthy'],
+        ['Status', player.status === 'out' ? (player.out_weeks > 0 ? `Out ${plural(player.out_weeks, 'week')}` : 'Out') : 'Healthy'],
       ]
     : [];
   return (

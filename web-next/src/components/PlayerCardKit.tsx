@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSigned } from "@/lib/displayFormat";
 import { Icon } from "@/components/ui/Icon";
 import { useState, type ReactNode } from "react";
 
@@ -358,7 +359,7 @@ function MatchupCard({ model, identity, onEdit, editLabel, mirror = false, empha
               className="inline-flex items-center gap-1 text-caption font-bold tabular-nums"
               style={{ color: trend ? trendColor(trend.dir) : "var(--color-text-secondary)" }}
               data-testid="proj-final"
-              title={trend ? `${trend.delta > 0 ? "+" : ""}${trend.delta.toFixed(1)} vs pre-game projection` : undefined}
+              title={trend ? `${formatSigned(trend.delta, 1)} vs pre-game projection` : undefined}
             >
               {trend ? <TrendArrow dir={trend.dir} /> : null}
               Proj final {model.projectedFinal.toFixed(1)}

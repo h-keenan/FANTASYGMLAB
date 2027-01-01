@@ -23,4 +23,11 @@ describe("tradeCautions", () => {
     expect(cautionShareLine({ cautions: [glut] })).toBe("Trading proven value for picks you may not need.");
     expect(cautionShareLine({})).toBe("");
   });
+  it("keeps the untouchable note off the share line and shows it as its own line", () => {
+    const untouchable = { code: "untouchable_sent", tag: "You marked Bench Runner untouchable", explanation: "This trade sends a player on your untouchable list. The grade does not change." };
+    expect(cautionShareLine({ cautions: [untouchable] })).toBe("");
+    expect(cautionShareLine({ cautions: [glut, untouchable] })).toBe("Trading proven value for picks you may not need.");
+    expect(verdictCautions({ cautions: [untouchable] })).toHaveLength(1);
+    expect(cautionDetail(untouchable, "ACCEPT")).toBe(untouchable.explanation);
+  });
 });

@@ -1,3 +1,4 @@
+import { winChancePercent } from '../lib/displayFormat';
 import ProgressiveRows from './ProgressiveRows';
 import TeamNameLink from './TeamNameLink';
 import { WeatherNoteLine } from './CaveatChip';
@@ -84,7 +85,9 @@ export function ComparisonHeader({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const totals = slotTotals(slots);
   const showFinal = slots.some((slot) => slot.remaining >= 1);
-  const pct = odds?.available === true && odds.probability != null ? Math.round(odds.probability * 100) : null;
+  // Only a game that is over is certain; until then the chance stays between 1% and 99%.
+  const decided = slots.length > 0 && slots.every((slot) => slot.remaining <= 0);
+  const pct = odds?.available === true ? winChancePercent(odds.probability, decided) : null;
   const leads = slots.filter((slot) => slot.leader === 'mine').length;
   const trails = slots.filter((slot) => slot.leader === 'opponent').length;
   const hasDeciding = slots.some((slot) => slot.decides);

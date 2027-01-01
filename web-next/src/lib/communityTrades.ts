@@ -1,9 +1,11 @@
 /**
  * Community "craziest trades this week" feed: the one place its copy and its
- * pure logic live (import-free, byte-identical twin of mobile/src/lib/communityTrades.ts).
+ * pure logic live (byte-identical twin of mobile/src/lib/communityTrades.ts).
  * Web renders it in CommunityTradesContent; the app in CommunityTradesFeed.
  * The reaction emoji themselves come from the server (reaction_emoji), never from here.
  */
+
+import { formatSigned } from "./displayFormat.ts";
 
 export const COMMUNITY_FEED_TITLE = "Craziest trades this week";
 export const COMMUNITY_FEED_INFO =
@@ -121,11 +123,11 @@ export function communityVerdictDetail(result: {
   const parts: string[] = [];
   if (result.production) {
     const avg = result.production.avg_net_per_week;
-    parts.push(`${avg > 0 ? "+" : ""}${avg.toFixed(1)} ${result.production.basis === "lineup" ? "lineup" : "PPR"} pts/wk edge since the trade`);
+    parts.push(`${formatSigned(avg, 1)} ${result.production.basis === "lineup" ? "lineup" : "PPR"} pts/wk edge since the trade`);
   }
   if (result.value) {
     const net = result.value.net_delta_pct;
-    parts.push(`${net > 0 ? "+" : ""}${net.toFixed(0)}% value trend edge`);
+    parts.push(`${formatSigned(net, 0)}% value trend edge`);
   }
   return parts.join(" · ");
 }

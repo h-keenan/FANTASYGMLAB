@@ -41,6 +41,8 @@ from modules import trade_posture, trade_value_bands as bands
 from modules.coerce import float_or_default
 
 CAUTION_PICK_GLUT = "pick_glut"
+# The person marked a player they would send as untouchable (GM Targets). Words only: never softens a label.
+CAUTION_UNTOUCHABLE_SENT = "untouchable_sent"
 PICK_GLUT_TAG = "Trading proven value for picks you may not need"
 
 # Premium-pick weights: what one pick adds toward "already holds a lot".
@@ -171,6 +173,38 @@ def pick_glut(
             "lineup_points": round(lineup_points, 1),
             "open_roster_spots": open_spots,
         },
+        "softened": False,
+        "softened_from": "",
+    }
+
+
+def untouchable_sent(
+    send_assets: Sequence[Mapping[str, Any]] | None,
+    untouchable_ids: Sequence[str] | None,
+    normalize: Any = str,
+) -> dict[str, Any] | None:
+    """The caution line when the send side holds a player the person marked
+    untouchable, naming him (up to two names, then a count), or None.
+
+    Words only, and it is never passed to ``apply_cautions``: the grade, the
+    numbers and the label are untouched, and the line never reaches a share card."""
+
+    protected = {normalize(pid) for pid in untouchable_ids or () if pid}
+    if not protected:
+        return None
+    held = [
+        a for a in send_assets or ()
+        if isinstance(a, Mapping) and a.get("asset_type") != "pick" and normalize(a.get("player_id")) in protected
+    ]
+    if not held:
+        return None
+    names = [str(a.get("name") or "a player").strip() or "a player" for a in held]
+    named = names[0] if len(names) == 1 else f"{names[0]} and {names[1]}" if len(names) == 2 else f"{names[0]} and {len(names) - 1} more"
+    return {
+        "code": CAUTION_UNTOUCHABLE_SENT,
+        "tag": f"You marked {named} untouchable",
+        "explanation": "This trade sends a player on your untouchable list. The grade does not change.",
+        "facts": {"player_ids": [str(a.get("player_id")) for a in held]},
         "softened": False,
         "softened_from": "",
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/displayFormat";
 import { StatRowsCard } from "@/components/StatRows";
 import type { QuickViewStats, UsageProfile } from "@/lib/api";
 import { seasonStatGroups } from "@/lib/playerQuickViewPresentation";
@@ -29,7 +30,7 @@ export function SeasonStatsRows({
         <div key={season.label} className="sr-season">
           <p className="sr-season-title">
             {season.label}
-            {season.games != null ? ` · ${season.games} games` : ""}
+            {season.games != null ? ` · ${plural(season.games, "game")}` : ""}
           </p>
           {seasonStatGroups(season)
             .filter((group) => !(hideLegacyUsage && group.title === "Usage"))

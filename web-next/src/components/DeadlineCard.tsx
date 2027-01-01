@@ -1,3 +1,4 @@
+import { plural } from "@/lib/displayFormat";
 import Link from "next/link";
 
 import { ToneBadge } from "@/components/ToneBadge";
@@ -42,7 +43,7 @@ export function DeadlineCard({
           <ToneBadge
             label={state.weeksLeft === 0 ? "Last call" : `${state.weeksLeft} wk${state.weeksLeft === 1 ? "" : "s"} left`}
             color={copy.urgent ? "var(--color-danger)" : "var(--color-accent)"}
-            srLabel={`${state.weeksLeft} weeks left until the week ${state.deadlineWeek} trade deadline`}
+            srLabel={`${plural(state.weeksLeft, "week")} left until the week ${state.deadlineWeek} trade deadline`}
           />
           <span className="flex gap-1 flex-1 max-w-[8rem]" aria-hidden="true">
             {Array.from({ length: 6 }, (_, i) => (
