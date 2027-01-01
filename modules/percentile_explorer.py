@@ -214,9 +214,13 @@ def build_explorer(
     stat: str,
     pool: str = "position",
     full_pool: bool = False,
+    eligible: pd.DataFrame | None = None,
 ) -> dict:
     """The explorer payload. ``reason`` is "" on success, else one of
-    ``unknown_stat`` / ``insufficient_pool`` / ``no_data``."""
+    ``unknown_stat`` / ``insufficient_pool`` / ``no_data``.
+
+    ``eligible`` is the already-filtered current fantasy pool of ``players_df`` when the caller holds it, so a
+    caller asking for several stats filters once."""
 
     base: dict = {"stat": stat, "pool": pool, "season": None, "scopes": ["season"], "reason": ""}
     if stat not in _STATS:
@@ -240,10 +244,11 @@ def build_explorer(
 
     if players_df is None or players_df.empty or "position" not in players_df.columns:
         return {**base, "reason": "no_data"}
-    try:
-        eligible = filter_current_fantasy_players(players_df, surface="player_quick_view_percentiles")
-    except Exception:
-        return {**base, "reason": "no_data"}
+    if eligible is None:
+        try:
+            eligible = filter_current_fantasy_players(players_df, surface="player_quick_view_percentiles")
+        except Exception:
+            return {**base, "reason": "no_data"}
     if eligible is None or eligible.empty:
         return {**base, "reason": "no_data"}
 
@@ -270,7 +275,9 @@ def build_explorer(
     return payload
 
 
-def usage_metric_percentiles(players_df: pd.DataFrame | None, row: Mapping[str, object]) -> dict[str, dict]:
+def usage_metric_percentiles(
+    players_df: pd.DataFrame | None, row: Mapping[str, object], *, eligible: pd.DataFrame | None = None
+) -> dict[str, dict]:
     """Position percentile of one player's season usage numbers, keyed by usage
     metric (``snap_share`` ...), for the Usage section. Same pool and primitive
     as the explorer, so the bar and the pop-up always agree. A metric with a
@@ -281,7 +288,7 @@ def usage_metric_percentiles(players_df: pd.DataFrame | None, row: Mapping[str, 
 
     out: dict[str, dict] = {}
     for metric, stat in usage_trends.EXPLORER_KEYS.items():
-        payload = build_explorer(players_df, row, stat=stat)
+        payload = build_explorer(players_df, row, stat=stat, eligible=eligible)
         if payload.get("reason") or not payload.get("player"):
             continue
         out[metric] = {

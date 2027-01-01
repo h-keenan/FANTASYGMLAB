@@ -3,6 +3,7 @@
 from __future__ import annotations
 import math
 import re
+import threading
 from dataclasses import dataclass
 from typing import Mapping, Sequence
 import numpy as np
@@ -322,9 +323,148 @@ def _positive(series: pd.Series | None) -> pd.Series | None:
     return series.where(series > 0)
 
 
+_UNSET = object()
+
+
+class PositionPools:
+    """One frame's peer groups, built once and shared by every percentile on a quick view.
+
+    The eligible-pool filter, each position's group and each ranked column are computed on first use and kept,
+    so one request pays for them once instead of once per figure. Built from a frame alone, it is a fresh
+    per-call helper and gives the same numbers as before; ``pools_for`` keeps one per frame version across requests.
+    Nothing here reads a user, a league or a roster.
+    """
+
+    def __init__(self, players_df: pd.DataFrame | None) -> None:
+        self.frame = players_df
+        self._eligible: object = _UNSET
+        self._groups: dict[str, tuple[pd.DataFrame, np.ndarray] | None] = {}
+        self._stat_pools: dict[str, dict[str, pd.Series]] = {}
+        self._ranks: dict[tuple[str, str], np.ndarray | None] = {}
+
+    @property
+    def eligible(self) -> pd.DataFrame | None:
+        if self._eligible is _UNSET:
+            frame = self.frame
+            if frame is None or not isinstance(frame, pd.DataFrame) or frame.empty:
+                self._eligible = None
+            elif "position" not in frame.columns or "player_id" not in frame.columns:
+                self._eligible = None
+            else:
+                try:
+                    pool = filter_current_fantasy_players(frame, surface="player_quick_view_percentiles")
+                except Exception:
+                    pool = None
+                self._eligible = None if pool is None or pool.empty else pool
+        return self._eligible  # type: ignore[return-value]
+
+    def _group(self, position: str) -> tuple[pd.DataFrame, np.ndarray] | None:
+        if position not in self._groups:
+            found = None
+            pool = self.eligible
+            if pool is not None:
+                group = pool[pool["position"].astype(str).str.upper() == position]
+                if len(group) >= PERCENTILE_MIN_POOL:
+                    found = (group, group["player_id"].astype(str).to_numpy())
+            self._groups[position] = found
+        return self._groups[position]
+
+    def locate(self, row: Mapping[str, object]) -> tuple[pd.DataFrame, int] | None:
+        position = _text(row.get("position")).upper()
+        player_id = _text(row.get("player_id"))
+        if not position or not player_id:
+            return None
+        found = self._group(position)
+        if found is None:
+            return None
+        group, ids = found
+        located = ids == player_id
+        if not located.any():
+            return None
+        return group, int(located.argmax())
+
+    def stat_percentiles(self, position: str) -> dict[str, pd.Series]:
+        """Every stat's percentile series across this position's group, ranked once."""
+
+        if position not in self._stat_pools:
+            found = self._group(position)
+            pools: dict[str, pd.Series] = {}
+            if found is not None:
+                group = found[0]
+                merged = {
+                    **stat_percentiles_for_pool(group, _PERCENTILE_STAT_FIELDS),
+                    **ratio_stat_percentiles_for_pool(group),
+                }
+                pools = {label: percentile for label, (_values, percentile) in merged.items()}
+            self._stat_pools[position] = pools
+        return self._stat_pools[position]
+
+    def column_ranks(self, position: str, column: str) -> np.ndarray | None:
+        """rank(pct=True) of one score column across this position's group, or None when unrankable."""
+
+        key = (position, column)
+        if key not in self._ranks:
+            ranks = None
+            found = self._group(position)
+            if found is not None and column in found[0].columns:
+                series = pd.to_numeric(found[0][column], errors="coerce")
+                if int(series.notna().sum()) >= PERCENTILE_MIN_POOL:
+                    ranks = series.rank(pct=True).to_numpy()
+            self._ranks[key] = ranks
+        return self._ranks[key]
+
+
+_POOLS_LOCK = threading.Lock()
+_POOLS_MEMO: tuple[tuple, PositionPools] | None = None
+
+
+def _frame_version(players_df: pd.DataFrame | None) -> tuple | None:
+    """A key for one loaded frame version, or None when the frame does not say which version it is."""
+
+    if not isinstance(players_df, pd.DataFrame) or players_df.empty:
+        return None
+    prefix = players_df.attrs.get("public_player_fingerprint_prefix")
+    if not prefix:
+        return None
+    return (str(prefix), len(players_df), len(players_df.columns), str(players_df["player_id"].iloc[0]) if "player_id" in players_df.columns else "")
+
+
+def pools_for(players_df: pd.DataFrame | None) -> PositionPools:
+    """The peer groups for this frame, reused while the loaded frame version is unchanged.
+
+    Only frames that carry their source fingerprint (the ones ``rankings.load_players`` returns) are reused; any
+    other frame gets a fresh, unshared helper. The fingerprint covers the player database, the Sleeper metadata
+    file, the FantasyCalc values and the season stats, so a change to any of them starts a new set of groups.
+    """
+
+    global _POOLS_MEMO
+    version = _frame_version(players_df)
+    if version is None:
+        return PositionPools(players_df)
+    with _POOLS_LOCK:
+        memo = _POOLS_MEMO
+        if memo is not None and memo[0] == version:
+            return memo[1]
+    pools = PositionPools(players_df)
+    with _POOLS_LOCK:
+        _POOLS_MEMO = (version, pools)
+    return pools
+
+
+def clear_pools() -> None:
+    global _POOLS_MEMO
+    with _POOLS_LOCK:
+        _POOLS_MEMO = None
+
+
+def _pools(players_df: pd.DataFrame | None, pools: PositionPools | None) -> PositionPools:
+    return pools if pools is not None else PositionPools(players_df)
+
+
 def _position_pool(
     players_df: pd.DataFrame | None,
     row: Mapping[str, object],
+    pools: PositionPools | None = None,
 ) -> tuple[pd.DataFrame, int] | None:
     """This player's position group inside the canonical eligible pool.
 
@@ -336,37 +476,13 @@ def _position_pool(
     gates and why they are drawn where they are).
     """
 
-    if players_df is None or not isinstance(players_df, pd.DataFrame) or players_df.empty:
-        return None
-    if "position" not in players_df.columns or "player_id" not in players_df.columns:
-        return None
-    position = _text(row.get("position")).upper()
-    player_id = _text(row.get("player_id"))
-    if not position or not player_id:
-        return None
-
-    try:
-        pool = filter_current_fantasy_players(
-            players_df,
-            surface="player_quick_view_percentiles",
-        )
-    except Exception:
-        return None
-    if pool is None or pool.empty:
-        return None
-
-    group = pool[pool["position"].astype(str).str.upper() == position]
-    if len(group) < PERCENTILE_MIN_POOL:
-        return None
-    located = group["player_id"].astype(str).to_numpy() == player_id
-    if not located.any():
-        return None
-    return group, int(located.argmax())
+    return _pools(players_df, pools).locate(row)
 
 
 def _overall_rating(
     players_df: pd.DataFrame | None,
     row: Mapping[str, object],
+    pools: PositionPools | None = None,
 ) -> int | None:
     """One 0-99 headline number for "how good is this player", 2K-style.
 
@@ -384,7 +500,8 @@ def _overall_rating(
     app arguing with itself.
     """
 
-    located = _position_pool(players_df, row)
+    pools = _pools(players_df, pools)
+    located = pools.locate(row)
     if located is None:
         return None
     group, offset = located
@@ -392,10 +509,10 @@ def _overall_rating(
     column = next((field for field in _OVERALL_SCORE_FIELDS if field in group.columns), "")
     if not column:
         return None
-    series = pd.to_numeric(group[column], errors="coerce")
-    if int(series.notna().sum()) < PERCENTILE_MIN_POOL:
+    ranks = pools.column_ranks(_text(row.get("position")).upper(), column)
+    if ranks is None:
         return None
-    value = series.rank(pct=True).to_numpy()[offset]
+    value = ranks[offset]
     if pd.isna(value):
         return None
     return _overall_rating_from_percentile(float(value))
@@ -699,6 +816,7 @@ def rankings_stat_entries_for_row(row: pd.Series) -> list[dict]:
 def _stat_percentiles(
     players_df: pd.DataFrame | None,
     row: Mapping[str, object],
+    pools: PositionPools | None = None,
 ) -> dict[str, float]:
     """Percentile rank (1-100) of this player's stats within their position.
 
@@ -730,18 +848,14 @@ def _stat_percentiles(
     for the shared gating/ranking logic.
     """
 
-    located = _position_pool(players_df, row)
+    pools = _pools(players_df, pools)
+    located = pools.locate(row)
     if located is None:
         return {}
-    group, offset = located
-
-    pools: dict[str, tuple[pd.Series, pd.Series]] = {
-        **stat_percentiles_for_pool(group, _PERCENTILE_STAT_FIELDS),
-        **ratio_stat_percentiles_for_pool(group),
-    }
+    _group, offset = located
 
     percentiles: dict[str, float] = {}
-    for label, (_values, percentile_series) in pools.items():
+    for label, percentile_series in pools.stat_percentiles(_text(row.get("position")).upper()).items():
         value = percentile_series.iloc[offset]
         if value is None:
             continue
@@ -777,7 +891,9 @@ def _ordinal(value: int) -> str:
     return f"{value}{suffix}"
 
 
-def _column_percentile(group: pd.DataFrame, offset: int, column: str) -> int | None:
+def _column_percentile(
+    group: pd.DataFrame, offset: int, column: str, ranks: np.ndarray | None | object = _UNSET
+) -> int | None:
     """Percentile rank (1-100) of one composite-score input column, for the
     player at `offset` inside `group` (already this player's position-
     filtered pool from ``_position_pool``). Same ``PERCENTILE_MIN_POOL`` gate
@@ -788,12 +904,16 @@ def _column_percentile(group: pd.DataFrame, offset: int, column: str) -> int | N
     exact same number.
     """
 
-    if column not in group.columns:
+    if ranks is _UNSET:
+        if column not in group.columns:
+            return None
+        series = pd.to_numeric(group[column], errors="coerce")
+        if int(series.notna().sum()) < PERCENTILE_MIN_POOL:
+            return None
+        ranks = series.rank(pct=True).to_numpy()
+    if ranks is None:
         return None
-    series = pd.to_numeric(group[column], errors="coerce")
-    if int(series.notna().sum()) < PERCENTILE_MIN_POOL:
-        return None
-    value = series.rank(pct=True).to_numpy()[offset]
+    value = ranks[offset]
     if pd.isna(value):
         return None
     return int(min(100, max(1, round(float(value) * 100))))
@@ -802,6 +922,7 @@ def _column_percentile(group: pd.DataFrame, offset: int, column: str) -> int | N
 def decision_fit_narrative(
     players_df: pd.DataFrame | None,
     row: Mapping[str, object],
+    pools: PositionPools | None = None,
 ) -> str | None:
     """One sentence naming the real driver(s) behind this player's value.
 
@@ -812,7 +933,8 @@ def decision_fit_narrative(
     pool) returns None rather than a sentence built on partial signal.
     """
 
-    located = _position_pool(players_df, row)
+    pools = _pools(players_df, pools)
+    located = pools.locate(row)
     if located is None:
         return None
     group, offset = located
@@ -820,7 +942,7 @@ def decision_fit_narrative(
 
     resolved: list[tuple[str, int]] = []
     for label, column in _DECISION_FIT_FACTORS:
-        pctile = _column_percentile(group, offset, column)
+        pctile = _column_percentile(group, offset, column, pools.column_ranks(position, column))
         if pctile is None:
             continue
         resolved.append((label, pctile))
@@ -857,6 +979,7 @@ _SUB_RATING_FACTORS: tuple[tuple[str, str], ...] = (
 def sub_ratings(
     players_df: pd.DataFrame | None,
     row: Mapping[str, object],
+    pools: PositionPools | None = None,
 ) -> dict[str, int | None]:
     """Market/Opportunity/Scarcity/Role/Durability, each re-expressed on the
     same 0-99 "how good, out of 99" scale as the headline OVR ring badge —
@@ -885,12 +1008,14 @@ def sub_ratings(
     neither multiplier is present on the row at all.
     """
 
-    located = _position_pool(players_df, row)
+    pools = _pools(players_df, pools)
+    located = pools.locate(row)
     ratings: dict[str, int | None] = {}
     if located is not None:
         group, offset = located
+        position = _text(row.get("position")).upper()
         for label, column in _SUB_RATING_FACTORS:
-            pctile = _column_percentile(group, offset, column)
+            pctile = _column_percentile(group, offset, column, pools.column_ranks(position, column))
             ratings[f"{label}_rating"] = (
                 _overall_rating_from_percentile(pctile / 100.0) if pctile is not None else None
             )
@@ -1046,6 +1171,7 @@ def _usage_stats(
 def build_stats_view(
     row: pd.Series,
     players_df: pd.DataFrame | None = None,
+    pools: PositionPools | None = None,
 ) -> PlayerQuickViewStats:
     """Build the view from the one regular-season aggregate loaded today.
 
@@ -1065,7 +1191,8 @@ def build_stats_view(
     groups = _group_items(row)
     games = _integer(row.get("games_played"))
     season = _integer(row.get("stats_season"))
-    percentiles = _stat_percentiles(players_df, row)
+    pools = _pools(players_df, pools)
+    percentiles = _stat_percentiles(players_df, row, pools)
     season_view = SeasonStatView(
         season=season,
         season_type="Regular Season",
@@ -1085,6 +1212,6 @@ def build_stats_view(
         college=college,
         college_available=bool(college),
         position=_text(row.get("position")),
-        overall_rating=_overall_rating(players_df, row),
+        overall_rating=_overall_rating(players_df, row, pools),
         prime_window=prime_window_status(row.get("position"), row.get("age")),
     )
