@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { SimGameContent } from "@/components/SimGameContent";
 import { useAuth } from "@/context/AuthContext";
+import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { useSearchParams } from "@/lib/useSearchParams";
 
 // Fantasy Sim: the GM Game. Like Portfolio it has no [leagueId] segment: it is
@@ -34,7 +35,7 @@ function GmGameEntry() {
     return (
       <main className="page-shell">
         <EmptyState title="Sign in to play Fantasy Sim" subtitle="Draft a team, play a season against AI managers and get graded. Your saves follow your account." centered>
-          <ButtonLink href="/">Sign in</ButtonLink>
+          <ButtonLink href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()}>Sign in</ButtonLink>
         </EmptyState>
       </main>
     );

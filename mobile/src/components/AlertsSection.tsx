@@ -7,6 +7,7 @@ import Icon from './Icon';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
+import Button from './Button';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import PressableScale from './PressableScale';
 import RecapReadyCard from './RecapReadyCard';
@@ -126,9 +127,12 @@ export default function AlertsSection({
   const { rostered, roundupNotice, recapReadyWeek, markRead } = alerts;
   const groupedAlerts = useMemo(() => groupAlertsByType(rostered), [rostered]);
 
+  const unread = rostered.filter((item) => !item.read);
+
   const openAndMarkRead = (item: AlertItem) => {
     if (!item.read) markRead(item.alert_key);
     if (item.link) void Linking.openURL(item.link);
+    else openPlayer(item);
   };
 
   const openPlayer = (item: AlertItem) => {
@@ -165,6 +169,11 @@ export default function AlertsSection({
           icon="stats-chart-outline"
           onPress={() => navigation.navigate('News', { initialTab: 'league', leagueId, leagueName, recapsTab: 'roundup', week: roundupNotice.week })}
         />
+      ) : null}
+      {unread.length > 1 ? (
+        <View style={styles.markAll}>
+          <Button label="Mark all read" variant="ghost" size="sm" onPress={() => unread.forEach((item) => markRead(item.alert_key))} />
+        </View>
       ) : null}
       {groupedAlerts.map((group) => {
         const accentColor = eventBadgeColors(colors)[group.eventType ?? ''] ?? colors.textSecondary;
@@ -217,9 +226,9 @@ function AlertRow({
   // though tapping one opens an external article — the Recap card in this
   // same list already signals "tap to open" with a trailing chevron, so
   // these rows looked like static text by comparison. Only show it when
-  // there's actually somewhere to go; a link-less alert still just marks
-  // read on tap.
-  const opensLink = Boolean(alert.link);
+  // there's actually somewhere to go: the article, or the player the alert
+  // is about; with neither, a tap only marks it read.
+  const opensSomething = Boolean(alert.link || alert.matched_player_id);
 
   return (
     <PressableScale accessibilityRole="button"
@@ -241,7 +250,7 @@ function AlertRow({
         ) : null}
         <View style={styles.metaSpacer} />
         <AppText style={styles.time}>{relativeTime(alert.published_ts)}</AppText>
-        {opensLink ? (
+        {opensSomething ? (
           <View style={styles.linkChevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View>
         ) : null}
       </View>
@@ -295,6 +304,7 @@ function createRowStyles(colors: ThemeColors) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     fullFeed: { gap: spacing.md },
+    markAll: { alignItems: 'flex-end' },
     group: { marginBottom: spacing.xs },
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
     groupAccentBar: { width: 3, height: 14, borderRadius: radii.pill },

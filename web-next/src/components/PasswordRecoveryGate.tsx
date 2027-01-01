@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/Button";
-import { Input } from "@/components/Input";
+import { PasswordInput } from "@/components/Input";
 
 /**
  * P0 UX audit (2026-10-27): mobile already has a full forgot-password flow
@@ -64,8 +64,8 @@ export function PasswordRecoveryGate() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             New password
-            <Input
-              type="password"
+            <PasswordInput
+              label="New password"
               required
               autoFocus
               minLength={6}
@@ -76,8 +76,8 @@ export function PasswordRecoveryGate() {
           </label>
           <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Confirm new password
-            <Input
-              type="password"
+            <PasswordInput
+              label="Confirm new password"
               required
               minLength={6}
               autoComplete="new-password"

@@ -40,7 +40,7 @@ import { Sheet } from '../components/Sheet';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { JOIN_LEAGUE_COPY } from '../lib/simLobby';
-import Input from '../components/Input';
+import Input, { PasswordInput } from '../components/Input';
 
 const LEGAL_PAGES = legalPagesFor(legalContent as LegalContentFile<{ title: string; sections: ContentSection[] }>, Platform.OS);
 
@@ -409,10 +409,9 @@ export default function LoginScreen() {
             <TextLink block label={`\u2190 ${email.trim()}`} onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
             <AppText style={styles.hint}>{PASSWORD_HINT}</AppText>
             <AppText style={styles.fieldLabel}>Password</AppText>
-            <Input
+            <PasswordInput
               style={styles.input}
               accessibilityLabel="Password"
-              secureTextEntry
               textContentType="password"
               autoComplete="password"
               returnKeyType="go"

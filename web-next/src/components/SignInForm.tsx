@@ -6,7 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { AgeGate } from "./AgeGate";
 import { hasPassedAgeGate, setPassedAgeGate } from "@/lib/ageGateStorage";
 import { Button } from "@/components/Button";
-import { Input } from "@/components/Input";
+import { Input, PasswordInput } from "@/components/Input";
 import { SESSION_ENDED_NOTICE } from "@/lib/sessionEnded";
 import { AUTH_OFFLINE_MESSAGE, continueWithEmail, plainAuthError, NO_MATCH_MESSAGE, PASSWORD_HINT, PASSWORD_MIN_LENGTH, WRONG_PASSWORD_MESSAGE } from "@/lib/emailSignIn";
 
@@ -457,8 +457,8 @@ export function SignInForm({
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Password
-            <Input
-              type="password"
+            <PasswordInput
+              label="Password"
               required
               autoFocus
               minLength={PASSWORD_MIN_LENGTH}
