@@ -4970,14 +4970,10 @@ def get_league_team_sheet(
                     players_lookup=sleeper.get_players(),
                     projection_context=context,
                 )
-                # A team total is a sum, so it uses the mean-calibrated estimate (the median-like
-                # point_estimate under-sums a lineup by 6-8 points); older payloads fall back to it.
-                points = [
-                    float(_proj.get("mean_estimate") if isinstance(_proj.get("mean_estimate"), (int, float)) else _proj.get("point_estimate"))
-                    for _proj in ((p.get("projection") or {}) for p in side.get("starters") or [])
-                    if isinstance(_proj.get("mean_estimate"), (int, float)) or isinstance(_proj.get("point_estimate"), (int, float))
-                ]
-                projected_total = round(sum(points), 1) if points else None
+                # A team total is a sum, so it is the shared mean-basis total (the median-like point_estimate
+                # under-sums a lineup by 6-8 points): the same figure Matchup shows for this team.
+                total = matchup_win_probability.team_projected_total(side.get("starters") or [])
+                projected_total = round(total, 1) if total is not None else None
         except Exception:
             projected_total = None
 
@@ -19250,9 +19246,15 @@ def get_league_guillotine(
                     entries[rid], valued, score_field,
                     projection_context=projection_context, settings=settings, roster_positions=positions,
                 )
-                points = [matchup_win_probability.starter_expected_points(s) for s in lineup.get("real_starters") or []]
-                complete = bool(points) and not lineup.get("real_empty_slots") and all(p is not None for p in points)
-                projected[rid] = sum(points) if complete else None
+                real_starters = lineup.get("real_starters") or []
+                # Every starter must be modeled (no imputed number decides who is chopped); the total itself is the
+                # one shared mean-basis sum, the figure Matchup shows for the same team.
+                complete = (
+                    bool(real_starters)
+                    and not lineup.get("real_empty_slots")
+                    and all(matchup_win_probability.starter_expected_points(s) is not None for s in real_starters)
+                )
+                projected[rid] = matchup_win_probability.team_projected_total(real_starters) if complete else None
             chop = guillotine_module.chop_line(alive_ids, projected, str(my_roster.get("roster_id")))
     return {
         "ok": True,
@@ -20403,7 +20405,7 @@ def _position_edges(my_starters: list[dict[str, Any]], opponent_starters: list[d
       teams start a different number there it is not a like-for-like
       comparison, so those starters fold into the FLEX block instead.
 
-    Each starter contributes modules.matchup_win_probability.
+    Each starter contributes (on the mean basis, so the rows add to the team totals) modules.matchup_win_probability.
     starter_expected_points: his real score once his game has started, this
     week's projection before that. A starter with no usable number is counted
     in `unmodeled`, never as a guessed 0. Sorted strongest edge for you first.
@@ -20458,7 +20460,8 @@ def _position_edges(my_starters: list[dict[str, Any]], opponent_starters: list[d
 
     def tally(bucket: dict[str, Any], side: str, starter: dict[str, Any]) -> None:
         bucket[f"{side}_count"] += 1
-        points = matchup_win_probability.starter_expected_points(starter)
+        # A group's points are a sum, so each player counts on the mean basis, like the team totals above the rows.
+        points = matchup_win_probability.starter_expected_points(starter, basis="mean")
         if points is None:
             bucket["unmodeled"] += 1
             return

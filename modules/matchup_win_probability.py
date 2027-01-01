@@ -195,16 +195,37 @@ def _projection_moments(starter: dict[str, Any], basis: str = "point") -> tuple[
 
 def starter_expected_points(starter: dict[str, Any], *, now: datetime | None = None, basis: str = "point") -> float | None:
     """One starter's expected weekly points under this module's model (his
-    real score once his game has started, his projection's point estimate
+    real score once his game has started, his projection's estimate
     otherwise), or None when he isn't modeled at all.
 
+    ``basis="point"`` (the default) is the median-like ``point_estimate``: the
+    number shown for ONE player (his chip, start/sit, a suggested move's gain).
+    ``basis="mean"`` is the mean-calibrated estimate the win probability sums
+    into a team total; anything that adds players up must use it, or call
+    ``team_projected_total``, so a total is never on the other basis.
+
     Public so other Matchup numbers (per-position edges, suggested-move
-    gains) read the exact figure the win probability uses, and pick up any
-    change to `_starter_distribution` without a second copy of its rules.
+    gains) read the same player figure and pick up any change to
+    `_starter_distribution` without a second copy of its rules.
     """
 
     mean, _variance, modeled = _starter_distribution(starter, now=now, basis=basis)
     return mean if modeled else None
+
+
+def team_projected_total(starters: list[dict[str, Any]], *, now: datetime | None = None) -> float | None:
+    """One team's projected weekly total on the mean basis: exactly the
+    ``my_projected_total`` / ``opponent_projected_total`` that
+    ``compute_live_win_probability`` reports for the same starters (an unmodeled
+    starter is imputed at a replacement week, as there). None for an empty
+    lineup or one where no starter is modeled at all. The one place a team's
+    total is summed: Matchup, the league glance and the guillotine chop line
+    all call it."""
+
+    if not starters:
+        return None
+    mean, _variance, coverage, _imputed = _team_distribution(starters, now=now)
+    return mean if coverage > 0 else None
 
 
 def _starter_distribution(
