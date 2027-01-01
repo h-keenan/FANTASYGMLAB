@@ -1,6 +1,6 @@
 import { ModalSafeArea } from './ModalSafeArea';
-import React, { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import AppText from './AppText';
 import FrostedBackdrop from './FrostedBackdrop';
@@ -8,6 +8,7 @@ import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { bannerHosts } from '../lib/simBannerHost';
 import { popupHosts } from '../lib/popupHosts';
+import { useSheetFocus } from '../lib/sheetFocus';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -61,7 +62,7 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
   const body = options ? (
     <View style={styles.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel="Close" accessibilityRole="button" />
-      <DialogCard options={options} height={height} onClose={onClose} styles={styles} />
+      <DialogCard options={options} height={height} onClose={onClose} onEscape={dismiss} styles={styles} />
     </View>
   ) : null;
   const hosted = options !== null && host !== null;
@@ -85,7 +86,10 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
   );
 }
 
-function DialogCard({ options, height, onClose, styles }: { options: DialogOptions; height: number; onClose: () => void; styles: ReturnType<typeof createStyles> }) {
+function DialogCard({ options, height, onClose, onEscape, styles }: { options: DialogOptions; height: number; onClose: () => void; onEscape: () => void; styles: ReturnType<typeof createStyles> }) {
+  // Focus goes to the title when the dialog opens and back to the control that opened it on close (lib/sheetFocus.ts).
+  const titleRef = useRef<Text>(null);
+  useSheetFocus(titleRef);
   const cancel = options.actions.find((a) => a.style === 'cancel');
   const others = options.actions.filter((a) => a.style !== 'cancel');
   const run = (a: DialogAction) => {
@@ -96,9 +100,9 @@ function DialogCard({ options, height, onClose, styles }: { options: DialogOptio
   // for a side action that would outrank Cancel.
   const hasDestructive = others.some((a) => a.style === 'destructive');
   return (
-    <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert" testID="dialog">
+    <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert" onAccessibilityEscape={onEscape} testID="dialog">
       <FrostedBackdrop radius={radii.lg} />
-      <AppText style={styles.title}>{options.title}</AppText>
+      <AppText ref={titleRef} style={styles.title}>{options.title}</AppText>
       {/* A long message (or a big text size) scrolls inside the card, so the buttons below are always reachable. */}
       {options.message ? (
         <ScrollView style={{ maxHeight: Math.round(height * 0.45), flexGrow: 0 }} showsVerticalScrollIndicator>

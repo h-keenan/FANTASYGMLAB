@@ -19,6 +19,7 @@ import {
   setDismissedGuessThePlayerNameMatchPickId,
 } from "@/lib/guessThePlayerNameMatchDismissed";
 import { Icon } from "@/components/ui/Icon";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * "Who is who?" — a SECOND, distinct Dashboard mini-game alongside
@@ -84,6 +85,13 @@ export function GuessThePlayerNameMatchCard({
       cancelled = true;
     };
   }, []);
+
+  const radios = useRadioGroup(
+    Object.keys(data?.prompt?.slots ?? {})
+      .sort((a, b) => a.localeCompare(b))
+      .findIndex((slot) => slot === selectedSlot),
+    { selectOnMove: false },
+  );
 
   if (
     !data ||
@@ -185,8 +193,8 @@ export function GuessThePlayerNameMatchCard({
         Which stat line belongs to <strong>{prompt.famous_player.name}</strong>? Week {prompt.week} · {prompt.season}
       </p>
 
-      <div className="flex flex-col gap-2" role="radiogroup" aria-label={`Which stat line belongs to ${prompt.famous_player.name}?`}>
-        {slotEntries.map(([slot, payload]) => {
+      <div className="flex flex-col gap-2" {...radios.group} aria-label={`Which stat line belongs to ${prompt.famous_player.name}?`}>
+        {slotEntries.map(([slot, payload], slotIndex) => {
           const isSelected = selectedSlot === slot;
           const isCorrectSlot = reveal && slot === reveal.correctPairing.famous_slot;
           const isWrongSelection = reveal && isSelected && !isCorrectSlot;
@@ -204,8 +212,7 @@ export function GuessThePlayerNameMatchCard({
             <button
               key={slot}
               type="button"
-              role="radio"
-              aria-checked={isSelected}
+              {...radios.item(slotIndex)}
               disabled={Boolean(reveal) || submitting}
               onClick={() => handleGuess(slot)}
               className="flex flex-col gap-1 px-3 py-2 text-left text-sm"

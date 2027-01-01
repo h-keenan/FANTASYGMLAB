@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftAnnouncements } from "@/lib/draftAnnouncements";
 import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
@@ -343,6 +344,14 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     for (const t of draft?.teams ?? []) map[t.team_id] = t.is_you ? `${t.name} (you)` : t.name;
     return map;
   }, [draft?.teams]);
+  // Spoken through the shared announcer: your turn, each pick once, 30 and 10 seconds on your own clock. The ticking clock is not read out.
+  useDraftAnnouncements({
+    ready: draft !== null,
+    picks: draft?.picks ?? [],
+    teamName: (teamId) => teamNames[teamId] ?? "Team",
+    onClock: turnNow,
+    secondsLeft: game.daily ? null : secondsLeft,
+  });
 
   // Phones (concept A): the draft room's panel tabs live in the bottom pill: Clock, Best, Queue, Recap. On the clock the chip is
   // "Draft T. Okafor" (the pick the bar suggests); otherwise it is Auto draft.
@@ -402,7 +411,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       <button
         type="button"
         aria-pressed={inQueue}
-        aria-label={inQueue ? `Remove ${player.name} from queue` : full ? `Queue is full, ${SIM_QUEUE_MAX} players` : `Queue ${player.name}`}
+        aria-label={`Queue ${player.name}`}
         className="relative inline-flex items-center gap-1 rounded-full px-2 text-caption font-bold after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
         style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: inQueue ? "var(--color-accent-soft)" : "var(--glass-input-bg)" }}
         onClick={() => {

@@ -37,6 +37,7 @@ import type { MultiTransfer } from '../lib/multiTeamTrade';
 import LoadingScreen from '../screens/LoadingScreen';
 import { withinDeadline } from '../lib/onboardingGate';
 import { trackScreen } from '../lib/analytics';
+import { noteSurfaceOpened } from '../lib/announceGate';
 import { isLegacyRedirectRoute } from '../lib/homeRedirects';
 import { preloadInSequence } from '../lib/lazyModule';
 import { getLastLeague } from '../lib/lastLeague';
@@ -386,9 +387,15 @@ export default function RootNavigator() {
   // Params too (never tracked): the app footer reads the league out of them to pick its tabs.
   const [currentRouteParams, setCurrentRouteParams] = useState<object | undefined>(undefined);
   const lastTrackedRoute = useRef<string | undefined>(undefined);
+  const shownRouteKey = useRef<string | undefined>(undefined);
   const updateCurrentRoute = () => {
     const current = navigationRef.getCurrentRoute();
     const name = current?.name;
+    // A new page (not a page setting its own params): what it opens with is not read out as news (lib/useAnnounce.ts).
+    if (current && current.key !== shownRouteKey.current) {
+      shownRouteKey.current = current.key;
+      noteSurfaceOpened();
+    }
     setCurrentRouteName(name);
     setCurrentRouteParams(current?.params as object | undefined);
     // Screen NAME only (never params, which carry league ids).

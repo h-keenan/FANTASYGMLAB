@@ -61,6 +61,17 @@ describe("OnboardingCards", () => {
     page.remove();
   });
 
+  it("leaves the screen-reader announcer on while the cards cover the page", () => {
+    const announcer = document.createElement("div");
+    announcer.setAttribute("data-live-announcer", "");
+    document.body.appendChild(announcer);
+    const { unmount } = render(<OnboardingCards onDone={vi.fn()} />);
+    expect(announcer).not.toHaveAttribute("inert");
+    expect(announcer).not.toHaveAttribute("aria-hidden");
+    unmount();
+    announcer.remove();
+  });
+
   it("starts with what we do, then the level question; nothing past the question until it is answered", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     expect(heading()).toBe(ONBOARDING_CARDS.welcome.title);

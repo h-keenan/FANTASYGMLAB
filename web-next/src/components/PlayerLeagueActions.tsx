@@ -254,7 +254,7 @@ export function PlayerLeagueActions({
         }
         return (
           <Fragment key={key}>
-            <Button variant="secondary" fullWidth className={className} onClick={() => void toggleWatch()} disabled={watchBusy} aria-pressed={Boolean(watching)}>
+            <Button variant="secondary" fullWidth className={className} onClick={() => void toggleWatch()} disabled={watchBusy}>
               {watching ? "★ Watching" : "☆ Add to Watchlist"}
             </Button>
             {showUntouchable && watching ? (
@@ -263,7 +263,6 @@ export function PlayerLeagueActions({
                 fullWidth
                 onClick={() => void toggleUntouchable()}
                 disabled={untouchableBusy}
-                aria-pressed={untouchable}
                 data-testid="player-untouchable-button"
               >
                 {untouchable ? "Unmark untouchable" : "Mark untouchable"}

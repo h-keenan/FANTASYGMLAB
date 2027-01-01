@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import Button from './Button';
@@ -14,6 +14,7 @@ import TradeShareCard, { CARD_HEIGHT, CARD_WIDTH } from './TradeShareCard';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { shareLink } from '../lib/shareLinks';
 import { cautionShareLine } from '../lib/tradeCautions';
+import { TapOutside } from './PopupBackdrop';
 
 const PREVIEW_SCALE = 0.82;
 
@@ -173,7 +174,7 @@ export default function TradeSharePreviewModal({
 
   return (
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
           <AppText style={styles.title}>Share this trade</AppText>
           <View style={styles.previewWrap}>
@@ -205,7 +206,7 @@ export default function TradeSharePreviewModal({
             <AppText style={styles.closeButtonText}>Cancel</AppText>
           </PressableScale>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }

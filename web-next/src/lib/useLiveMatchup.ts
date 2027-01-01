@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { announce } from "@/lib/announcer";
 import { api, type MatchupResponse } from "@/lib/api";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { feedKey, liveFeedStore } from "@/lib/liveFeed";
@@ -21,6 +22,11 @@ export function useLiveMatchup(leagueId: string, lens: string, enabled: boolean)
   const [refreshing, setRefreshing] = useState(false);
   // A refresh failed while the last good matchup stays on screen: the page shows the shared "could not refresh, Retry" strip.
   const [refreshFailed, setRefreshFailed] = useState(false);
+  // The "Updated 5s ago" text is not a live region (it changes every few seconds). What is spoken is the real change: the live
+  // scores stop updating while the last good matchup stays on screen.
+  useEffect(() => {
+    if (refreshFailed) announce("Live scores could not update. You are seeing the last update.", "assertive");
+  }, [refreshFailed]);
   const [receivedAt, setReceivedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const failures = useRef(0);

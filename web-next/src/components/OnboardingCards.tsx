@@ -58,6 +58,8 @@ import {
   type OnboardingPath,
   type OnboardingStepKey,
 } from "@/lib/onboardingFlow";
+import { useRadioGroup } from "@/lib/useRadioGroup";
+import { useAnnounceChange } from "@/lib/useAnnounceChange";
 
 const SWIPE_THRESHOLD_PX = 50;
 const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: "football", basketball: "basketball", baseball: "baseball", hockey: "hockey" };
@@ -100,6 +102,7 @@ export function OnboardingCards({
   // these cards render only after the page is interactive, never in the static HTML.
   const [resumed] = useState(() => parseResume(readOnboardingResume(DEVICE_PROGRESS_ID), stepsForPath));
   const [path, setPath] = useState<OnboardingPath | null>(resumed?.path ?? null);
+  const levelRadios = useRadioGroup(LEVEL_CHOICES.findIndex((c) => c.path === path));
   const cardsFor = (p: OnboardingPath | null) => (connectSlot ? stepsForPath(p) : stepsForPath(p).filter((s) => s !== "connect"));
   const [step, setStep] = useState(() => (resumed ? Math.min(resumeIndex(resumed, stepsForPath), cardsFor(resumed.path).length - 1) : 0));
   const [direction, setDirection] = useState<"next" | "back">("next");
@@ -119,6 +122,8 @@ export function OnboardingCards({
   const [modeAtEntry, setModeAtEntry] = useState<{ key: OnboardingStepKey; on: boolean }>({ key, on: friendsOn });
   if (modeAtEntry.key !== key) setModeAtEntry({ key, on: friendsOn });
   const modeCard = key === "practice" && (modeAtEntry.key === key ? modeAtEntry.on : friendsOn);
+  // Moving to another card changes the heading but focus stays on the button: say which card it is (the first card is not announced).
+  useAnnounceChange(`Step ${Math.min(step, steps.length - 1) + 1} of ${steps.length}: ${modeCard ? MODE_TITLE : ONBOARDING_CARDS[key].title}`);
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
@@ -298,13 +303,12 @@ export function OnboardingCards({
             ) : null}
 
             {key === "level" ? (
-              <div className="ob-list" role="radiogroup" aria-label={card.title}>
-                {LEVEL_CHOICES.map((choice) => (
+              <div className="ob-list" {...levelRadios.group} aria-label={card.title}>
+                {LEVEL_CHOICES.map((choice, choiceIndex) => (
                   <button
                     key={choice.path}
                     type="button"
-                    role="radio"
-                    aria-checked={path === choice.path}
+                    {...levelRadios.item(choiceIndex)}
                     onClick={() => pickPath(choice.path)}
                     className="ob-row"
                   >

@@ -57,6 +57,7 @@ import { REPORT_COPY } from "@/lib/reportProblem";
 import { withSimLeaguesSetting } from "@/lib/simAlerts";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { CHANGE_NOT_SAVED } from "@/lib/changeNotSaved";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /** Mirrors mobile/src/screens/MoreScreen.tsx's PUSH_CATEGORY_LABELS exactly
  * — same ten categories, same copy — so a user who's seen this in the app
@@ -98,6 +99,7 @@ function ExplanationsSetting() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const active: ExperienceLevel | null = level;
+  const radios = useRadioGroup(EXPLANATION_OPTIONS.findIndex((o) => o.value === active), { selectOnMove: false });
 
   return (
     <div className="flex flex-col gap-2">
@@ -105,7 +107,7 @@ function ExplanationsSetting() {
         Explanations
       </span>
       <div
-        role="radiogroup"
+        {...radios.group}
         aria-labelledby="account-explanations-label"
         className="flex flex-col"
         style={{ border: "var(--border-width-default) solid var(--color-border)" }}
@@ -116,8 +118,7 @@ function ExplanationsSetting() {
             <button
               key={option.value}
               type="button"
-              role="radio"
-              aria-checked={selected}
+              {...radios.item(index)}
               disabled={saving}
               onClick={() => {
                 if (selected) return;

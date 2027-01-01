@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PressableScale from './PressableScale';
 import { captureRef } from 'react-native-view-shot';
@@ -14,6 +14,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { shareLink } from '../lib/shareLinks';
 import { reviewShareLines, type ReviewSection, type ReviewShareModel } from '../lib/simReview';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
+import { TapOutside } from './PopupBackdrop';
 
 const PREVIEW_SCALE = 0.82;
 // Title, padding, the three buttons and the backdrop's own padding around the preview.
@@ -70,7 +71,7 @@ export default function SimReviewShareModal({
 
   return (
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
           <AppText style={styles.title}>{title}</AppText>
           <View style={styles.previewWrap}>
@@ -86,7 +87,7 @@ export default function SimReviewShareModal({
             <AppText style={styles.closeText}>Cancel</AppText>
           </PressableScale>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }

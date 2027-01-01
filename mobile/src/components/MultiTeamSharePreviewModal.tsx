@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -14,6 +14,7 @@ import { buildShareText, type ShareModel } from '../lib/multiTeamTrade';
 import { shareLink } from '../lib/shareLinks';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
+import { TapOutside } from './PopupBackdrop';
 
 const PREVIEW_SCALE = 0.7;
 
@@ -69,7 +70,7 @@ export default function MultiTeamSharePreviewModal({
 
   return (
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
           <AppText style={styles.title}>Pitch this trade</AppText>
           <ScrollView style={styles.previewScroll} contentContainerStyle={styles.previewContent}>
@@ -88,7 +89,7 @@ export default function MultiTeamSharePreviewModal({
             <AppText style={styles.closeText}>Cancel</AppText>
           </PressableScale>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }

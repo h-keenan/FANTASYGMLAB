@@ -45,6 +45,7 @@ import { RULES_AFTER_TEAMS, RULES_PLAYOFF_LABEL, friendRuleRows, friendSettingRo
 import { TRADES_DEADLINE_LABEL, TRADES_REVIEW_LABEL, deadlinePillLabel, reviewPillLabel } from "@/lib/simFriendTrades";
 import { WAIVER_BUDGET_LABEL, WAIVER_BUDGET_NOTE, WAIVER_LABEL, waiverDetail, waiverPillLabel, waiverStart, type WaiverMode } from "@/lib/simFriendWaivers";
 import type { SimLobby } from "@/lib/simLobby";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * Fantasy Sim friend leagues: the league settings. One set of controls (the solo setup's scoring, TE bonus, flex, bench and the rest, read
@@ -121,14 +122,15 @@ function FriendPicker({ field, value, onChange }: { field: FriendField; value: F
   const [open, setOpen] = useState(false);
   const options = friendFieldOptions(field);
   const current = options.find((o) => o.key === String(value))?.label ?? "";
+  const radios = useRadioGroup(options.findIndex((o) => o.key === String(value)), { selectOnMove: false });
   return (
     <>
       <Button variant="secondary" fullWidth aria-haspopup="dialog" onClick={() => setOpen(true)}>{current || field.label}</Button>
       <Sheet open={open} onClose={() => setOpen(false)} title={field.label} size="sm">
-        <ul className="m-0 flex list-none flex-col p-0" role="radiogroup" aria-label={field.label}>
-          {options.map((o) => (
+        <ul className="m-0 flex list-none flex-col p-0" {...radios.group} aria-label={field.label}>
+          {options.map((o, i) => (
             <li key={o.key}>
-              <button type="button" role="radio" aria-checked={String(value) === o.key} className="flex w-full items-center justify-between gap-3 text-left text-base"
+              <button type="button" {...radios.item(i)} className="flex w-full items-center justify-between gap-3 text-left text-base"
                 style={{ minHeight: 48, color: "inherit" }} onClick={() => { onChange(friendParseValue(field, o.key)); setOpen(false); }}>
                 <span>{o.label}</span>
                 {String(value) === o.key ? <span className="text-sm font-semibold" style={muted}>Chosen</span> : null}

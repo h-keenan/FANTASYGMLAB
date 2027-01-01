@@ -19,6 +19,7 @@ import {
 } from "@/lib/guessThePlayerDismissed";
 import { Icon } from "@/components/ui/Icon";
 import { leaguePageAvailable } from "@/lib/leaguePlatform";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * Dashboard mini-game (coridian_, 2026-10-19, confirmed spec via Discord):
@@ -87,6 +88,8 @@ export function GuessThePlayerCard({
       cancelled = true;
     };
   }, []);
+
+  const radios = useRadioGroup((data?.prompt?.options ?? []).findIndex((o) => o.player_id === selectedPlayerId), { selectOnMove: false });
 
   if (
     !data ||
@@ -190,19 +193,8 @@ export function GuessThePlayerCard({
 
       <div
         className="flex flex-col gap-2"
-        role="radiogroup"
+        {...radios.group}
         aria-label="Who is this player?"
-        onKeyDown={(event) => {
-          // Radio-group keys: the arrows move focus between the options (one tab stop for the group).
-          const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
-          const backward = event.key === "ArrowUp" || event.key === "ArrowLeft";
-          if (!forward && !backward) return;
-          const radios = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'));
-          if (radios.length === 0) return;
-          event.preventDefault();
-          const at = radios.indexOf(document.activeElement as HTMLButtonElement);
-          radios[(at + (forward ? 1 : -1) + radios.length) % radios.length].focus();
-        }}
       >
         {prompt.options.map((option, optionIndex) => {
           const isSelected = selectedPlayerId === option.player_id;
@@ -222,9 +214,7 @@ export function GuessThePlayerCard({
             <button
               key={option.player_id}
               type="button"
-              role="radio"
-              aria-checked={isSelected}
-              tabIndex={isSelected || (!selectedPlayerId && optionIndex === 0) ? 0 : -1}
+              {...radios.item(optionIndex)}
               disabled={Boolean(reveal) || submitting}
               onClick={() => handleGuess(option)}
               className="flex min-h-11 items-center gap-3 px-3 py-2 text-left text-sm font-bold"

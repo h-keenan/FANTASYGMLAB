@@ -434,7 +434,7 @@ function RosterPickRow({
       injuryStatus={player.injury_status}
       muted={!selected}
       trailing={
-        <Button size="sm" variant={selected ? "primary" : "secondary"} aria-pressed={selected} onClick={() => onToggle(player.player_id)}>
+        <Button size="sm" variant={selected ? "primary" : "secondary"} onClick={() => onToggle(player.player_id)}>
           {selected ? "Dropping" : "Drop"}
         </Button>
       }

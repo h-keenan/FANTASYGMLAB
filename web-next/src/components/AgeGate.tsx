@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BRAND_NAME as PRODUCT_NAME } from "@/lib/brand";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { useFieldError } from "@/lib/fieldError";
 import { AGE_BLOCKED_MESSAGE } from "@/lib/ageBlock";
 import { isAgeBlocked, setAgeBlocked } from "@/lib/ageGateStorage";
 
@@ -35,6 +36,7 @@ export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
   const [year, setYear] = useState("");
   const [blocked, setBlocked] = useState(isAgeBlocked);
   const [error, setError] = useState<string | null>(null);
+  const fieldError = useFieldError(error);
 
   if (blocked) {
     return (
@@ -44,15 +46,9 @@ export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
     );
   }
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    // SignInForm renders this inside its own <form> during create-account
-    // (invalid nested-<form> markup, but React happily creates it in the
-    // live DOM either way) — without this, confirming a birthdate also
-    // bubbles the submit event up into the outer form's onSubmit, silently
-    // firing a signUp/signIn call with whatever (blank) email/password the
-    // user hasn't typed in yet.
-    event.stopPropagation();
+  // Not a <form>: SignInForm (and any other caller) may sit inside a form, and a form inside a form is invalid markup whose
+  // submit bubbles into the outer one. Enter in a box and the button run the same check; neither submits anything.
+  const handleSubmit = () => {
     const m = Number(month);
     const d = Number(day);
     const y = Number(year);
@@ -79,8 +75,16 @@ export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
     onConfirmed();
   };
 
+  // Enter in a box checks the date too, and never reaches a form this sits in.
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    handleSubmit();
+  };
+  const box = "w-16 px-2 text-center";
+
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+    <div role="group" aria-label="Date of birth" onKeyDown={onKeyDown} className="flex flex-col gap-3">
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         You must be at least {MINIMUM_AGE} to use {PRODUCT_NAME}. Enter your date of birth. It is not stored.
       </p>
@@ -88,38 +92,42 @@ export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
         <Input
           aria-label="Birth month"
           placeholder="MM"
+          inputMode="numeric"
           maxLength={2}
           value={month}
           onChange={(event) => setMonth(event.target.value.replace(/\D/g, ""))}
-          className="w-16 px-2 text-center"
+          className={box}
+          {...fieldError.field}
         />
         <Input
           aria-label="Birth day"
           placeholder="DD"
+          inputMode="numeric"
           maxLength={2}
           value={day}
           onChange={(event) => setDay(event.target.value.replace(/\D/g, ""))}
-          className="w-16 px-2 text-center"
+          className={box}
+          {...fieldError.field}
         />
         <Input
           aria-label="Birth year"
           placeholder="YYYY"
+          inputMode="numeric"
           maxLength={4}
           value={year}
           onChange={(event) => setYear(event.target.value.replace(/\D/g, ""))}
           className="w-20 px-2 text-center"
+          {...fieldError.field}
         />
       </div>
       {error ? (
-        <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
+        <p {...fieldError.error} className="text-xs" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}
-      <Button
-        type="submit"
-      >
+      <Button type="button" onClick={handleSubmit}>
         Confirm date of birth
       </Button>
-    </form>
+    </div>
   );
 }

@@ -13,11 +13,14 @@ export function PlanOption({
   monthlyPlan,
   selected,
   onSelect,
+  radio,
 }: {
   plan: BillingPlan;
   monthlyPlan: BillingPlan | null;
   selected: boolean;
   onSelect: () => void;
+  /** This plan's radio props from the group's useRadioGroup (role, aria-checked, one tab stop). */
+  radio: { role: "radio"; "aria-checked": boolean; tabIndex: number };
 }) {
   const isAnnual = plan.interval === "annual";
   const savings = isAnnual && monthlyPlan ? annualSavingsPercent(monthlyPlan.price, plan.price) : null;
@@ -25,8 +28,7 @@ export function PlanOption({
   return (
     <button
       type="button"
-      role="radio"
-      aria-checked={selected}
+      {...radio}
       onClick={onSelect}
       className="glass-surface plan-option flex items-center gap-3 p-3 text-left w-full"
       style={{

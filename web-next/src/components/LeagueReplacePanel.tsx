@@ -18,6 +18,7 @@ import {
   slotsFullTitle,
   type LeagueSlots,
 } from "@/lib/leagueSlots";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * Shown on Add a league when every league spot is used: says so before anything is saved, names the league that uses the spot
@@ -45,6 +46,8 @@ export function LeagueReplacePanel({
   const [confirming, setConfirming] = useState(false);
   const target = slots.leagues.find((l) => l.league_id === targetId) ?? null;
   const oldName = target ? slotLeagueName(target) : "";
+  const radios = useRadioGroup(slots.leagues.findIndex((l) => l.league_id === targetId));
+  const grouped = slots.leagues.length > 1;
 
   return (
     <section className="glass-surface flex flex-col gap-3 p-4" style={{ borderLeft: "var(--border-width-semantic) solid var(--color-premium)" }} data-testid="league-replace-panel">
@@ -54,15 +57,14 @@ export function LeagueReplacePanel({
           {slotsFullBody(slots)}
         </p>
       </div>
-      <div className="flex flex-col gap-2" role={slots.leagues.length > 1 ? "radiogroup" : undefined} aria-label="Your leagues">
-        {slots.leagues.map((league) => {
+      <div className="flex flex-col gap-2" {...(grouped ? radios.group : {})} aria-label="Your leagues">
+        {slots.leagues.map((league, leagueIndex) => {
           const on = league.league_id === targetId;
           return (
             <button
               key={league.league_id}
               type="button"
-              role={slots.leagues.length > 1 ? "radio" : undefined}
-              aria-checked={slots.leagues.length > 1 ? on : undefined}
+              {...(grouped ? radios.item(leagueIndex) : {})}
               onClick={() => {
                 setTargetId(league.league_id);
                 setConfirming(false);

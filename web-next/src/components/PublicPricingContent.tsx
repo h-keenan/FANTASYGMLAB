@@ -14,6 +14,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { fetchPublicBillingPlans } from "@/lib/publicPricing";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { useRouter } from "@/lib/useAppRouter";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * Public pricing for a signed-out visitor who lands on /premium (shared
@@ -56,6 +57,7 @@ export function PublicPricingContent() {
   const [selected, setSelected] = useState<string | null>(null);
   const active = proPlans.find((p) => p.interval === selected) ?? proPlans[0] ?? null;
   const monthly = proPlans.find((p) => p.interval === "monthly") ?? null;
+  const radios = useRadioGroup(proPlans.findIndex((p) => p.interval === active?.interval));
 
   const createAccount = () => {
     rememberReturnPath();
@@ -85,14 +87,15 @@ export function PublicPricingContent() {
               </Button>
             </div>
           ) : null}
-          <div role="radiogroup" aria-label="Billing period" className="flex flex-col gap-2">
-            {proPlans.map((plan) => (
+          <div {...radios.group} aria-label="Billing period" className="flex flex-col gap-2">
+            {proPlans.map((plan, planIndex) => (
               <PlanOption
                 key={`${plan.tier}-${plan.interval}`}
                 plan={plan}
                 monthlyPlan={monthly}
                 selected={active?.interval === plan.interval}
                 onSelect={() => setSelected(plan.interval)}
+                radio={radios.item(planIndex)}
               />
             ))}
           </div>

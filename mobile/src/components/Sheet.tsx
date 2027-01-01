@@ -161,6 +161,7 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
           testID={testID}
           enterFromBottom
           exiting={leaving}
+          onEscape={onClose}
         >
           <FrostedBackdrop topRadius={radii.sheet} />
           <GlassEdges radius={radii.sheet} />
@@ -169,7 +170,9 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
               <AppText style={styles.backText}><Icon name="chevron-left" size="sm" color={colors.accent} /> Back to {shown.backTitle}</AppText>
             </Pressable>
           ) : null}
-          <View style={styles.header} accessibilityViewIsModal>
+          {/* No accessibilityViewIsModal here: on iOS it hides the SIBLINGS of the view it sits on, which left only the title and X
+              reachable. The native Modal already isolates this pop-up from the page behind it. */}
+          <View style={styles.header}>
             <SheetHeader title={shown.title} subtitle={shown.description} hideTitle={shown.hideTitle} leading={shown.leading} onClose={overlay.closeAll} />
           </View>
           {fill ? (

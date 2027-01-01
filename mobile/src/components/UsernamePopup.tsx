@@ -132,6 +132,8 @@ function PopupBody({ buttonLabel, current, onDone }: { buttonLabel: string; curr
             autoCapitalize="none"
             autoCorrect={false}
             spellCheck={false}
+            textContentType="nickname"
+            autoComplete="username-new"
             returnKeyType="done"
             accessibilityLabel={USERNAME_COPY.fieldLabel}
             invalid={view.kind === 'invalid' || view.kind === 'taken'}

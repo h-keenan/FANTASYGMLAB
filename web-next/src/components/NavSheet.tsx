@@ -22,6 +22,7 @@ import { usePlace } from "@/lib/usePlace";
 import { useSimSwitches } from "@/lib/useSimSwitches";
 import { NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoLeagueNote, navSheetNoMatch, navSheetSearchCopy } from "@/lib/navSheet";
 import { useIsPro } from "@/lib/useIsPro";
+import { useSearchAnnouncement } from "@/lib/useSearchAnnouncement";
 
 /**
  * THE navigation sheet: "Where to go". The bottom bar's More button, the header Search icon and the GM orb all open this one
@@ -78,6 +79,8 @@ export function NavSheet({
     account: [...accountDestinations, ...(founder ? [FOUNDER_DESTINATION] : [])],
   });
   const destinationResults = normalizedQuery ? searchNavDestinations(groups.flatMap((g) => g.rows), normalizedQuery) : [];
+  // The result count is spoken once typing settles (and never while the player search is still answering).
+  useSearchAnnouncement({ query: normalizedQuery, count: destinationResults.length + playerResults.length, pending: wantsPlayers && playerSearch.pending });
 
   const close = () => {
     setQuery("");

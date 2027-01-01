@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -64,6 +64,7 @@ import { selectedItems, type SheetItem } from '../lib/tradeSheetPicker';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
+import { TapOutside } from './PopupBackdrop';
 
 /**
  * Multi-team (3 to 6 team) Trade Analyzer, the app twin of web-next's
@@ -538,7 +539,7 @@ export default function MultiTeamTradePanel({
       ) : null}
 
       <SheetModal visible={Boolean(pending)} transparent animationType="fade" onRequestClose={() => setPending(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setPending(null)}>
+        <TapOutside style={styles.backdrop} onPress={() => setPending(null)}>
           <SwipeDismissCard style={styles.sheet} onDismiss={() => setPending(null)}>
             <AppText style={styles.sheetTitle}>Send to</AppText>
             {ordered
@@ -554,11 +555,11 @@ export default function MultiTeamTradePanel({
               ))}
             <Button label="Cancel" variant="ghost" onPress={() => setPending(null)} />
           </SwipeDismissCard>
-        </Pressable>
+        </TapOutside>
       </SheetModal>
 
       <SheetModal visible={addingTeam} transparent animationType="fade" onRequestClose={() => setAddingTeam(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setAddingTeam(false)}>
+        <TapOutside style={styles.backdrop} onPress={() => setAddingTeam(false)}>
           <SwipeDismissCard style={styles.sheet} onDismiss={() => setAddingTeam(false)}>
             <AppText style={styles.sheetTitle}>Add a team</AppText>
             {addable.map((team) => (
@@ -576,7 +577,7 @@ export default function MultiTeamTradePanel({
             ))}
             <Button label="Cancel" variant="ghost" onPress={() => setAddingTeam(false)} />
           </SwipeDismissCard>
-        </Pressable>
+        </TapOutside>
       </SheetModal>
     </View>
   );

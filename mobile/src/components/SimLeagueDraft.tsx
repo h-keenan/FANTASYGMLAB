@@ -29,6 +29,7 @@ import { useNotice } from './NoticeToast';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { clockText } from '../lib/autoDraft';
+import { useDraftAnnouncements } from '../lib/useDraftAnnouncements';
 import { useBottomPillContext } from '../lib/useBottomPillContext.ts';
 import { createQueueSaver, type QueueSaveStatus, type QueueSaver } from '../lib/draftQueueSaver';
 import { playerSurname, shortPlayerName } from '../lib/playerNameDisplay';
@@ -257,6 +258,17 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
   const holder = room.clock ? names[room.clock.team_id] : undefined;
   const autoOn = Boolean(you?.auto);
 
+  // The draft room speaks for a screen reader (lib/draftAnnounce.ts): your turn once, each new pick once, 30 and 10 seconds on your own clock.
+  const spokenPicks = useMemo(
+    () =>
+      (room.picks ?? []).map((pk) => ({
+        id: String(pk.n),
+        text: `Pick ${pk.n}: ${teamLabel(names[pk.team_id])} takes ${pk.player.name}${pk.player.pos ? `, ${pk.player.pos}` : ''}.`,
+      })),
+    [room.picks, names],
+  );
+  useDraftAnnouncements({ picks: spokenPicks, onClock, secondsLeft, turnKey: room.clock ? `${room.clock.team_id}:${room.picks_made ?? room.picks?.length ?? 0}` : null });
+
   // The player the bar offers: the head of your queue, else the best player your team can take.
   const suggestion: { player: RoomRowPlayer; kicker: string } | null = (() => {
     const fromQueue = queued.find((p) => !taken.has(p.id));
@@ -451,7 +463,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
           </AppText>
         )}
         {secondsLeft !== null ? (
-          <AppText style={[common.title, styles.clock, { color: secondsLeft <= 10 && room.state === 'live' ? colors.warning : onClock ? colors.accent : colors.textPrimary }]} testID="pick-clock">
+          <AppText accessibilityRole="timer" style={[common.title, styles.clock, { color: secondsLeft <= 10 && room.state === 'live' ? colors.warning : onClock ? colors.accent : colors.textPrimary }]} testID="pick-clock">
             {clockText(secondsLeft)}
           </AppText>
         ) : null}

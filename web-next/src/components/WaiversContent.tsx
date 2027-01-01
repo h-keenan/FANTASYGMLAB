@@ -205,6 +205,7 @@ function FaabRange({ player, prominent = false }: { player: WaiverPriorityAdd; p
       <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         <Money>{secondary}</Money>
       </span>
+      {player.faab?.why ? <span className="sr-only">{player.faab.why}</span> : null}
     </div>
   );
 }

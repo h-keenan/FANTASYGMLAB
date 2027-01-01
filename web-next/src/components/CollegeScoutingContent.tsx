@@ -23,6 +23,7 @@ import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { handOffPlayerId } from "@/lib/prospectProfile";
 import { prospectFit, rankByFit, type ScoutingLens } from "@/lib/scoutingLens";
 import { TERMS } from "@/lib/terms";
+import { useSearchAnnouncement } from "@/lib/useSearchAnnouncement";
 
 // The prospect sheet is the shared player quick view: load it on demand, not with the board.
 const ProspectSheet = dynamic(() => import("@/components/ProspectSheet").then((m) => m.ProspectSheet), { ssr: false });
@@ -151,6 +152,7 @@ export function CollegeScoutingContent({
 
   const [view, setView] = useState<"base" | "league">("base");
   const visible = useMemo(() => (lens && view === "league" ? rankByFit(prospects, lens) : prospects), [prospects, lens, view]);
+  useSearchAnnouncement({ query: debouncedSearch, count: visible.length, pending: loadingRows });
 
   const toggleWatchlist = (prospect: CollegeProspect) => {
     // One write per prospect at a time: a second tap would send the add and the remove together and race the put-back.

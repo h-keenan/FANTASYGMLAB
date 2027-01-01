@@ -88,7 +88,7 @@ export function TradeSummaryRow({
           </p>
         </div>
         {delta ? (
-          <span className="shrink-0 text-lg font-black tabular-nums" data-testid="trade-value-delta" title="Value trend since the trade">
+          <span className="shrink-0 text-lg font-black tabular-nums" data-testid="trade-value-delta" title="Value trend since the trade" role="group" aria-label="Value trend since the trade">
             <Delta value={Number(delta.label.replace(/[^\d.+-]/g, ""))} suffix="%" />
           </span>
         ) : null}

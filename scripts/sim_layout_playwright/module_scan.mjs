@@ -19,7 +19,7 @@ const GUARD_ON = process.env.GUARD === "1";
 const LARGE = process.env.LARGE === "1";
 const guardViolations = [];
 // AXE=1 runs axe-core (WCAG 2.x A/AA) on each route and fails on serious / critical issues (docs/audits/2026-11-accessibility.md).
-// AXE_CORE=path/to/axe.min.js (CI installs axe-core next to playwright-core); AXE_ROUTES overrides the default key-route list.
+// AXE_CORE=path/to/axe.min.js (CI installs axe-core next to playwright-core); AXE_ROUTES overrides the default key-route list; AXE_STATES=sheet also scans with the search sheet open.
 const AXE_ON = process.env.AXE === "1";
 const AXE_ONLY = AXE_ON && process.env.AXE_ONLY === "1";
 const AXE_ROUTES = (process.env.AXE_ROUTES || "today,team,trades,matchup,waivers,gm-plan").split(",");
@@ -460,13 +460,28 @@ for (const w of WIDTHS) {
       }
       if (AXE_ON && AXE_ROUTES.includes(r.name)) {
         await page.addScriptTag({ content: axeSource });
-        const out = await page.evaluate(async () => {
+        const runAxe = () => page.evaluate(async () => {
           // eslint-disable-next-line no-undef
           const res = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
           return res.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 4).map((n) => `${n.target.join(" ")} :: ${(n.failureSummary || "").split("\n").slice(1, 2).join("").trim().slice(0, 140)}`), count: v.nodes.length }));
         });
+        const out = await runAxe();
         for (const v of out) axeViolations.push({ page: r.name, width: w, ...v });
         res.axe = out.length;
+        // AXE_STATES=sheet (opt-in, phone widths): the same rules again with the header search sheet open, the most used overlay. Run it
+        // locally first; a sheet that was never scanned can hold findings older than the change that turns this on.
+        if ((process.env.AXE_STATES || "").split(",").includes("sheet") && w < 768) {
+          await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+          const opener = page.getByRole("button", { name: "Search players and pages" }).first();
+          const opened = await opener.dispatchEvent("click", undefined, { timeout: 8000 }).then(() => true).catch(() => false);
+          if (opened) {
+            await sleep(900);
+            const inSheet = await runAxe();
+            for (const v of inSheet) axeViolations.push({ page: `${r.name}:search-sheet`, width: w, ...v });
+            res.axe += inSheet.length;
+            await page.keyboard.press("Escape").catch(() => {});
+          } else console.log(`axe sheet state: search button not found on ${r.name}`);
+        }
       }
       if (METRICS) res.census = await page.evaluate(CENSUS);
       res.expectTextMissing = r.expectText ? !res.bodyText.includes(r.expectText) : false;

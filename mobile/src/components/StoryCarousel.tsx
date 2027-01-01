@@ -197,6 +197,7 @@ export default function StoryCarousel({
           {/* Tap zones sit under the page: taps on empty space reach them, taps on controls reach the controls. */}
           <Pressable
             style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
             accessibilityLabel="Tap to move between pages"
             onPress={(e) => {
               const zone = storyTapAction(e.nativeEvent.locationX, widthRef.current);
