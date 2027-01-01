@@ -790,3 +790,13 @@ describe("the blocked list", () => {
     assert.deepEqual(blockedLine({ id: 2, name: "Owls" }), { name: "Owls", handle: null });
   });
 });
+
+describe("league header from the chat read", () => {
+  it("keeps the name, status and commissioner flag the first read carries, and null from an older server", () => {
+    const res = { ok: true, messages: [], league: { name: "Sunday League", status: "playing", commissioner: true } };
+    assert.deepEqual(chatReduce(initialChat(), { type: "first", res }).league, res.league);
+    assert.equal(chatReduce(initialChat(), { type: "first", res: { ok: true, messages: [] } }).league, null);
+    const kept = chatReduce(chatReduce(initialChat(), { type: "first", res }), { type: "poll", res: { ok: true, messages: [], unchanged: true } });
+    assert.equal(kept.league?.name, "Sunday League");
+  });
+});

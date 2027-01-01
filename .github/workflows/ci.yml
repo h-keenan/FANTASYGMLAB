@@ -69,7 +69,7 @@ jobs:
       # cannot change Python behavior, so it runs just the tests that read web-next/ or mobile/ files.
       - name: Full test suite
         if: github.event_name != 'pull_request' || needs.classify.outputs.backend_changed != 'false'
-        run: python -m pytest -q -n auto --dist worksteal
+        run: python -m pytest -q -n auto --dist worksteal --durations=25
       - name: Cross-platform contract tests (web/mobile-only change)
         if: github.event_name == 'pull_request' && needs.classify.outputs.backend_changed == 'false'
         run: python -m pytest -q -n auto --dist worksteal $(grep -rlE "web-next|mobile/" tests --include='test_*.py')

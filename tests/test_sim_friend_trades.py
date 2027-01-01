@@ -1304,3 +1304,82 @@ def test_an_identical_offer_whose_players_are_tied_up_in_another_deal_is_refused
     assert tpost(env, "ben", lid, f"{first['trade_id']}/accept")["status"] == "review"
     assert offer(env, lid, "ann", "cat", star, pids(env, lid, "cat"))["reason"] == "already_in_trade"  # the same offer as `second`, but its players are held now
     assert second["ok"]
+
+
+# ------------------------------------------------------------------ the trade page: how many reads, and the same answers for people outside
+
+
+def counted_reads(env):
+    """Every table call the league backend gets from now on, as ``(call, table, filters)``."""
+
+    calls = []
+    backend = env.league
+    for name in ("select", "insert", "update", "delete", "insert_many"):
+        original = getattr(backend, name)
+
+        def wrapper(table, *a, _o=original, _n=name, **kw):
+            calls.append((_n, table, dict(kw.get("filters") or {})))
+            return _o(table, *a, **kw)
+
+        setattr(backend, name, wrapper)
+    return calls
+
+
+def test_the_trade_page_reads_the_league_once_and_asks_the_table_of_trades_once_per_question():
+    env, _, lid = league()
+    calls = counted_reads(env)
+    out = env.client.get(f"/v1/sim/leagues/{lid}/trades", headers=hdr("host")).json()
+    assert out["ok"] is True
+    assert len(calls) <= 10 and all(c[0] == "select" for c in calls)
+    assert sum(1 for c in calls if c[1] == "sim_leagues") == 1
+    assert sum(1 for c in calls if c[1] == MEMBERS and str(c[2].get("league_id", "")).startswith("in.(")) == 1
+    assert sum(1 for c in calls if c[1] == MEMBERS and "user_id" in c[2]) == 1  # the person's own seat
+    assert sum(1 for c in calls if c[1] == EVENTS) == 1
+    assert sum(1 for c in calls if c[1] == "sim_league_name_reports") == 1
+    assert sum(1 for c in calls if c[1] == TRADES and c[2].get("status") == "in.(open,review,applying)") == 1  # the live offers are read once
+    first = len(calls)
+    del calls[:]
+    env.client.get(f"/v1/sim/leagues/{lid}/trades", headers=hdr("host"))
+    assert len(calls) == first - 1  # the table is known to exist now: no probe
+
+
+def test_the_trade_page_reads_the_live_offers_again_when_the_settle_changed_one():
+    env, code, lid = league()
+    made = offer(env, lid, "ann", "ben", give=pids(env, lid, "ann")[:1], get=pids(env, lid, "ben")[:1])
+    assert made["ok"], made
+    env.store.set_member(lid, "ben", {"status": "left"})  # the other manager left: the offer is off, and closing it is a change
+    calls = counted_reads(env)
+    out = env.client.get(f"/v1/sim/leagues/{lid}/trades", headers=hdr("ann")).json()
+    assert out["ok"] and out["outgoing"] == []
+    assert sum(1 for c in calls if c[1] == TRADES and c[2].get("status") == "in.(open,review,applying)") == 2  # read, changed, read again
+
+
+def test_a_table_that_was_missing_is_asked_again_and_a_table_that_exists_is_remembered():
+    env, _, lid = league(env=tapp(backend=InMemoryLeagueBackend()))  # no trades table
+    asked = lambda: env.client.get(f"/v1/sim/leagues/{lid}/trades", headers=hdr("host")).json()  # noqa: E731
+    assert asked()["reason"] == "not_available"
+    env.league.missing.discard(TRADES)
+    assert asked()["ok"] is True
+
+
+def test_people_outside_the_league_get_the_same_trade_page_answers():
+    env, _, lid = league()
+    none = {"ok": False, "reason": "league_not_found", "message": "That league was not found."}
+    got = lambda who, path="trades": env.client.get(f"/v1/sim/leagues/{lid}/{path}", headers=hdr(who)).json()  # noqa: E731
+    assert got("stranger") == none and got("stranger", "game/home") == {"ok": False, "reason": "league_not_found"}
+    assert env.client.get("/v1/sim/leagues/not-an-id/trades", headers=hdr("ann")).json() == none
+    env.store.set_member(lid, "ben", {"status": "removed"})
+    removed = {"ok": False, "reason": "removed_from_league", "message": "You were removed from this league. The commissioner can invite you back."}
+    assert got("ben") == removed and got("ben", "game") == removed and got("ben", "game/home") == removed
+
+
+def test_the_league_page_and_the_game_pages_pin_their_reads_and_keep_the_events_tail_live():
+    env, _, lid = league()
+    calls = counted_reads(env)
+    for path, most in (("", 7), ("/game", 6), ("/game/home", 5), ("/game/lineup", 5)):  # the first page also asks whether the trades table exists
+        del calls[:]
+        out = env.client.get(f"/v1/sim/leagues/{lid}{path}", headers=hdr("host")).json()
+        assert out["ok"] is True, path
+        assert len(calls) <= most, (path, len(calls))
+        assert sum(1 for c in calls if c[1] == EVENTS) == 1, path  # the tail of the log is read on every request, never kept
+        assert sum(1 for c in calls if c[1] == MEMBERS and "user_id" in c[2]) == 0, path  # the seat comes from the member list already loaded

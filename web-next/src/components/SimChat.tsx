@@ -11,7 +11,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { PersonCardSheet } from "@/components/friends/PersonCardSheet";
 import { ChatActionSheet, ChatBlockSheet, ChatBlockedSheet, ChatComposer, ChatGlyph, ChatMessageRow, ChatPendingRow, ChatReportSheet, ChatRulesSheet, ChatTermsSheet } from "@/components/SimChatParts";
 import { useChatStore, useVisibleTop } from "@/components/SimChatHooks";
-import { useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
+import { useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
@@ -128,22 +128,39 @@ function ChatEntryCard({ leagueId }: { leagueId: string }) {
 
 // ------------------------------------------------------------------------------------------------- the page
 
-const HOME_ERROR = CHAT_LOAD_ERROR;
-
 export function SimLeagueChat({ id }: { id: string }) {
-  const home = useLeagueLoad<LeagueHomeResponse>(
-    useCallback(() => api.getLeagueHome(id), [id]),
-    () => null,
-    HOME_ERROR,
-    `chat:${id}`,
-  );
   const store = useChatStore(id);
   const toast = useLeagueToast();
   const now = useNow(60000);
   const { state, phase } = store;
 
-  const league = home.data?.league as { name?: string; status?: string } | undefined;
-  const commissioner = Boolean(home.data?.friend?.is_host);
+  // The chat read says the name, the status and whether you are the commissioner. The league page is asked only when it does not (an older
+  // server) or when a person's card needs the standings.
+  const [home, setHome] = useState<LeagueHomeResponse | null>(null);
+  const asked = useRef(false);
+  const info = state.league;
+  const infoKnown = Boolean(info) && typeof info?.commissioner === "boolean";
+  const [person, setPerson] = useState<ChatMessage | null>(null);
+  const needHome = (state.loaded && !infoKnown) || person !== null;
+  useEffect(() => {
+    if (!needHome || home || asked.current) return;
+    asked.current = true;
+    let live = true;
+    api
+      .getLeagueHome(id)
+      .then((res) => {
+        if (live) setHome(res);
+      })
+      .catch(() => {
+        asked.current = false;
+      });
+    return () => {
+      live = false;
+      asked.current = false;
+    };
+  }, [needHome, home, id]);
+  const league = (infoKnown ? info : (home?.league as { name?: string; status?: string } | undefined)) ?? undefined;
+  const commissioner = infoKnown ? Boolean(info?.commissioner) : Boolean(home?.friend?.is_host);
   // The server tells the commissioner (only them) which teams are muted, so the menu shows exactly one of Mute and Let them chat again.
   const mutedKnown = state.mutedTeams !== null;
   const mutedTeams = useMemo<ReadonlySet<string>>(() => new Set(state.mutedTeams ?? []), [state.mutedTeams]);
@@ -153,7 +170,6 @@ export function SimLeagueChat({ id }: { id: string }) {
   const [reason, setReason] = useState("");
   const [calm, setCalm] = useState(false);
   const [holding, setHolding] = useState<ChatMessage | null>(null);
-  const [person, setPerson] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [blocking, setBlocking] = useState<ChatMessage | null>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
@@ -483,7 +499,7 @@ export function SimLeagueChat({ id }: { id: string }) {
           }
         />
       ) : (
-        <ChatActionSheet person place={person ? personPlace(person, home.data?.standings) : ""} message={person} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onClose={() => setPerson(null)} onAction={(k, m) => void act(k, m)} />
+        <ChatActionSheet person place={person ? personPlace(person, home?.standings) : ""} message={person} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onClose={() => setPerson(null)} onAction={(k, m) => void act(k, m)} />
       )}
       <ChatReportSheet open={reporting !== null} onClose={() => setReporting(null)} onReport={submitReport} />
       <ChatBlockSheet open={blocking !== null} onClose={() => setBlocking(null)} name={blocking?.from?.team_name ?? ""} onBlock={submitBlock} />

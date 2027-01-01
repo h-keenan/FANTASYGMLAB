@@ -1046,3 +1046,134 @@ def test_the_worker_prints_one_line_of_report_counts_with_chat_on_only(monkeypat
 def test_the_api_doc_says_a_report_is_handled_within_24_hours():
     doc = Path(__file__).resolve().parents[1].joinpath("docs", "fantasy-sim-api.md").read_text()
     assert "within 24 hours" in doc and "chat_reports" in doc and "`gone`" in doc
+
+
+# ------------------------------------------------------------------ reads: how many, and the same answers for people who may not chat
+
+
+def counted(backend):
+    """Wrap the backend so every table call is listed (thread safe enough for a list append)."""
+
+    calls: list[tuple[str, str]] = []
+    for name in ("select", "insert", "update", "delete"):
+        original = getattr(backend, name)
+
+        def wrapper(table, *a, _o=original, _n=name, **kw):
+            calls.append((_n, table))
+            return _o(table, *a, **kw)
+
+        setattr(backend, name, wrapper)
+    return calls
+
+
+_fills = [0]
+
+
+def fill(backend, count, *, user="ann", tid="2", team="Ann FC"):
+    for _ in range(count):
+        _fills[0] += 1
+        i = _fills[0]
+        ok, err = backend.insert(CHAT_MESSAGES, {"league_id": LID, "user_id": user, "tid": tid, "team_name": team, "command_id": f"fill-{user}-{i:05d}",
+                                                  "body": f"note {i}", "created_at": "2027-03-01T11:00:00Z", "deleted_at": None, "deleted_by": None,
+                                                  "review": None, "purged_at": None})
+        assert ok, err
+
+
+def test_a_chat_read_asks_the_store_a_fixed_number_of_times_however_long_the_chat_is():
+    backend, store = ready()
+    calls = counted(backend)
+    counts = []
+    for size in (0, 3, 120):
+        fill(backend, size)
+        del calls[:]
+        read = page(store, "host")
+        assert read["ok"] and len(read["messages"]) == min(30, size) or size == 0
+        counts.append(len(calls))
+        assert [c for c in calls if c[0] != "select"] == []
+        assert sum(1 for c in calls if c == ("select", "sim_leagues")) == 1  # the league is read once
+        assert sum(1 for c in calls if c == ("select", "sim_league_members")) == 1
+        assert sum(1 for c in calls if c == ("select", CHAT_MESSAGES)) == 2  # the page is the top of the window (one read), and what is unread
+    assert max(counts) <= 13 and counts[1] == counts[2]
+
+
+def test_unread_counts_stay_exact_with_the_reads_side_by_side():
+    backend, store = ready()
+    fill(backend, 120)
+    assert (page(store, "host")["unread"], page(store, "host")["unread_more"]) == (99, True)
+    chat.mark_read(store, LID, "host", 100, T0)
+    read = page(store, "host")
+    assert (read["unread"], read["unread_more"]) == (20, False)
+    fill(backend, 2, user="host", tid="1", team="Host FC")
+    chat.mark_read(store, LID, "host", 122, T0)
+    assert page(store, "host")["unread"] == 0  # a person's own messages are never unread
+
+
+def test_a_send_reads_the_person_and_the_league_side_by_side_and_still_reads_the_row_it_wrote():
+    backend, store = ready()
+    calls = counted(backend)
+    out = say(store, "ann", "hello there")
+    assert out["ok"] and out["message"]["text"] == "hello there"
+    assert sum(1 for c in calls if c == ("select", CHAT_MESSAGES)) == 2  # the retry check, then the row with the number the database gave it
+    assert len(calls) <= 13
+
+
+def test_people_who_may_not_chat_get_exactly_the_same_answers():
+    backend, store = ready()
+    store.set_member(LID, "dee", {"status": "removed"})
+    chat.mute(store, LID, "host", {"team_id": "3"}, T0)  # ben
+    backend.update("sim_age_checks", filters={"user_id": "cy"}, values={"result": "under_13"})
+    gone = {"ok": False, "reason": "league_not_found", "message": "League not found."}
+    assert page(store, "stranger") == gone and say(store, "stranger", "hi") == gone
+    assert page(store, "dee") == gone and say(store, "dee", "hi") == gone
+    under = {"ok": False, "reason": "under_13", "message": chat.MESSAGES["under_13"]}
+    assert page(store, "cy") == under and say(store, "cy", "hi") == under
+    assert chat.read(store, "not-a-league", "ann") == gone
+    muted = page(store, "ben")
+    assert muted["ok"] and muted["muted"] is True and muted["can_send"] is False
+    assert say(store, "ben", "hi") == {"ok": False, "reason": "muted", "message": chat.MESSAGES["muted"]}
+    assert rows_of(backend) == []  # none of them wrote anything
+
+
+def test_a_block_hides_both_ways_and_chat_off_and_terms_still_refuse():
+    backend, store = ready("host", "ann", "ben")
+    one = say(store, "ann", "from ann")["message"]["id"]
+    two = say(store, "ben", "from ben", at(5))["message"]["id"]
+    assert chat.block(store, LID, "host", one, T0)["ok"]
+    assert texts(page(store, "host")) == ["from ben"] and texts(page(store, "ann")) == ["from ann", "from ben"]
+    assert chat.blocks(store, "ann") is not None and two
+    fresh = page(store, "cy")  # never accepted the terms
+    assert fresh["reason"] == "terms_needed" and fresh["terms"]["version"] == chat.TERMS_VERSION and "messages" not in fresh
+    chat.set_off_everywhere(store, "ben", True, T0)
+    off = page(store, "ben")
+    assert off["ok"] and off["off"] is True and off["messages"] == [] and off["unread"] == 0
+    assert say(store, "ben", "later", at(60))["reason"] == "chat_off"
+
+
+def test_the_read_says_the_league_name_status_and_who_the_commissioner_is():
+    backend, store = ready()
+    assert page(store, "host")["league"] == {"name": "Chat League", "status": "playing", "commissioner": True}
+    assert page(store, "ann")["league"]["commissioner"] is False
+
+
+def test_reads_run_side_by_side_in_order_and_fail_like_one_after_another():
+    from modules.sim import league_store as ls
+
+    assert ls.together() == [] and ls.together(lambda: 1) == [1]
+    assert ls.together(lambda: (time.sleep(0.05), "slow")[1], lambda: "fast") == ["slow", "fast"]
+    assert ls.together(lambda: ls.together(lambda: 1, lambda: 2), lambda: 3) == [[1, 2], 3]  # inside a read it is plain serial: no pool waits on itself
+    done = []
+
+    def late():
+        time.sleep(0.05)
+        done.append("late")
+        return "late"
+
+    def boom(n):
+        def run():
+            raise ValueError(n)
+
+        return run
+
+    with pytest.raises(ValueError, match="first"):
+        ls.together(boom("first"), late, boom("second"))
+    assert done == ["late"]  # the others finished first, and the failure raised is the first one given
