@@ -6207,6 +6207,8 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 
 .onboarding-content--hero { padding-top: 0; padding-left: 0; padding-right: 0; }
 .onboarding-topbar--welcome { position: absolute; z-index: 3; top: max(var(--space-md), env(safe-area-inset-top)); right: max(var(--space-lg), env(safe-area-inset-right)); }
+/* Over the picture the pill is solid, so the word stays readable on any part of it in light and dark. */
+.onboarding-topbar--welcome .onboarding-skip { background: var(--color-bg); backdrop-filter: none; }
 .onboarding-welcome { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
 .onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }
