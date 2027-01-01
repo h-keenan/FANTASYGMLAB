@@ -696,6 +696,15 @@ def contextual_news_alert_from_article(
     player_name, player_id = resolve_article_player_identity(
         item, player_name_to_id=player_name_to_id
     )
+    if not player_id and players_df is not None and not getattr(players_df, "empty", True):
+        # A name two active players share is left out of the name index, so it is settled here by the
+        # one shared matcher (team and position evidence in the text); text that cannot tell them apart
+        # stays unmatched and sends no alert.
+        from modules import news_identity
+
+        resolved = news_identity.resolve_namesake_players(item, news_identity.namesake_directory(players_df))
+        if len(resolved) == 1:
+            player_name, player_id = resolved[0].name, resolved[0].player_id
     if player_id and players_df is not None and not getattr(players_df, "empty", True):
         if "player_id" in players_df.columns and "name" in players_df.columns:
             rows = players_df[players_df["player_id"].astype(str) == player_id]

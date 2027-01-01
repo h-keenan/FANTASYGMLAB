@@ -11,6 +11,7 @@ import PhotoCard from '../components/desk/PhotoCard';
 import { usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
 import { getLastLeague } from '../lib/lastLeague';
+import { firstLeagueFor } from '../lib/leaguePlatform';
 import { useDeskState } from '../lib/useDesk';
 import { FS, fontWeights, spacing } from '../theme';
 import Icon from '../components/Icon';
@@ -38,14 +39,16 @@ export default function PlayScreen() {
   const promptNoLeague = useNoLeaguePrompt();
   const withLeague = async (route: 'Games' | 'GuessThePlayerLeaderboard') => {
     const last = await getLastLeague().catch(() => null);
-    const target = last ?? (firstLeague ? { leagueId: firstLeague.league_id, leagueName: firstLeague.league_name } : null);
+    const saved = (state.snapshot.glance?.leagues ?? []).map((league) => ({ leagueId: league.league_id, leagueName: league.league_name }));
+    // The league last used, else the first saved one, skipping imported leagues the screen cannot open for.
+    const target = firstLeagueFor(route, [last, ...saved]);
     if (target) navigation.navigate(route, target);
-    else promptNoLeague(route === 'Games' ? 'Games' : 'The leaderboard');
+    else promptNoLeague(route === 'Games' ? 'Games' : 'The leaderboard', saved.length > 0 || Boolean(last));
   };
 
   const rows: Row[] = [
     { key: 'quick', icon: 'flash', color: colors.premium, title: 'Quick game', detail: 'Jump straight into a short game', go: () => navigation.navigate('GmGame', { quickStart: true }) },
-    { key: 'lobby', icon: 'globe', color: colors.accent, title: 'Public sim leagues', detail: 'Join a league that is open to everyone', go: () => navigation.navigate('SimLobby') },
+    { key: 'lobby', icon: 'globe', color: colors.accent, title: 'Join a sim league', detail: "With a friend's code, or one open to everyone", go: () => navigation.navigate('SimLobby') },
     { key: 'friends', icon: 'people', color: colors.violet, title: 'Start a sim league with friends', detail: 'Make a league and share its code', go: () => navigation.navigate('SimLobbyCreate') },
     { key: 'games', icon: 'trophy', color: colors.success, title: 'Games', detail: firstLeague ? "What-if simulator and weekly pick'em for your league" : 'Connect a league to use the what-if simulator and pick\'em', go: () => void withLeague('Games') },
   ];

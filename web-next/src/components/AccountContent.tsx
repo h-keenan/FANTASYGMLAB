@@ -1,5 +1,9 @@
 "use client";
 
+import { topicVar } from "@/lib/destinationAccent";
+import { TILE_GLYPH, type Topic } from "@/lib/topicColors";
+import { IconTileFrame } from "@/components/ui/ExpandHeader";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { EXPORT_DATA_LABEL } from "@/lib/pageCopy";
 import { planOf, type Plan } from "@/lib/plan";
 import {
@@ -35,6 +39,9 @@ import { NotificationControls } from "@/components/NotificationControls";
 import { WebPushToggle } from "@/components/WebPushToggle";
 import { SavedLeaguesSection } from "@/components/SavedLeaguesSection";
 import { SleeperUsernameRelink } from "@/components/SleeperUsernameRelink";
+import { GuestCreateAccountSheet, GuestSignOutSheet } from "@/components/GuestSignOutSheet";
+import { GUEST_SIGN_IN_EXISTING } from "@/lib/guestSignOutCopy";
+import { rememberReturnPath } from "@/lib/landingEntry";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
 import { Icon } from "@/components/ui/Icon";
@@ -48,6 +55,7 @@ import { BB_COPY, BB_PATH } from "@/lib/basketballView";
 import { ReportProblemSheet } from "@/components/ReportProblemSheet";
 import { REPORT_COPY } from "@/lib/reportProblem";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { CHANGE_NOT_SAVED } from "@/lib/changeNotSaved";
 
 /** Mirrors mobile/src/screens/MoreScreen.tsx's PUSH_CATEGORY_LABELS exactly
  * — same ten categories, same copy — so a user who's seen this in the app
@@ -62,7 +70,7 @@ const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; descript
   { value: "trade_followup", label: "Trade follow-ups", description: "Asking whether a trade you shared actually happened" },
   { value: "lineup_lock", label: "Lineup lock reminders", description: "An empty slot or an injured starter shortly before kickoff" },
   { value: "trade_deadline", label: "Trade deadline", description: "Two weeks out, one week out, and the deadline week itself" },
-  { value: "waiver_reminder", label: "Waiver reminders", description: "Before waivers process, only when you have a clear need" },
+  { value: "waiver_reminder", label: "Waiver reminders", description: "The day before waivers process, and when a free agent you can add right now would help your lineup. Only when you have a clear need" },
   { value: "weekly_roundup", label: "Weekly roundup", description: "Tuesday after games: what you left on the bench and whether you could have known" },
   { value: "sim_week_ready", label: "Fantasy Sim and basketball alerts", description: "Off by default: when your Fantasy Sim week has been waiting for you, plus basketball pick alerts" },
 ];
@@ -220,17 +228,33 @@ const GLYPH_PATHS: Record<RowGlyph, string> = {
   logout: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
 };
 
-function Glyph({ name, color = "var(--color-text-secondary)" }: { name: RowGlyph; color?: string }) {
+/** Each row glyph's topic (lib/topicColors.ts): the settings kinds. A state colour passed as `color` (Delete's red, the Pro plan's gold) wins. */
+const ROW_TOPIC: Record<RowGlyph, Topic> = {
+  mail: "help",
+  user: "account",
+  card: "account",
+  compass: "account",
+  sliders: "display",
+  bell: "notifications",
+  shield: "privacy",
+  download: "export",
+  trash: "account",
+  help: "help",
+  tour: "help",
+  grid: "help",
+  doc: "legal",
+  people: "social",
+  gift: "pro",
+  logout: "session",
+};
+
+function Glyph({ name, color }: { name: RowGlyph; color?: string }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center"
-      style={{ width: "1.75rem", height: "1.75rem", borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
-    >
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <IconTileFrame color={color ?? topicVar(ROW_TOPIC[name])}>
+      <svg width={TILE_GLYPH} height={TILE_GLYPH} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d={GLYPH_PATHS[name]} />
       </svg>
-    </span>
+    </IconTileFrame>
   );
 }
 
@@ -251,9 +275,6 @@ function SettingsGroup({ id, title, children }: { id: string; title: string; chi
     </section>
   );
 }
-
-/** Said under a switch that was put back because the save failed (never a silent revert). */
-const CHANGE_NOT_SAVED = "Could not save that change, so it was set back. Try again.";
 
 /** One part of the page that did not load: what failed and its own Try again, in the warning tone (not red: nothing was lost). */
 function PartFailed({ title, message, onRetry, testId, bare = false }: { title: string; message: string; onRetry?: () => void; testId: string; bare?: boolean }) {
@@ -429,7 +450,7 @@ function PlanRow({
         icon="card"
         iconColor={plan === "pro" ? "var(--color-premium)" : undefined}
         label="Plan"
-        value={plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : "Unavailable"}
+        value={plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : undefined}
         copy={plan === "unknown" ? "We could not confirm your plan. Nothing has changed." : undefined}
       >
         {plan === "pro" && manage.action === "store_settings" ? (
@@ -462,7 +483,7 @@ function PlanRow({
             Upgrade to Pro
           </ButtonLink>
         ) : onRetry ? (
-          <Button variant="secondary" size="sm" type="button" onClick={onRetry}>
+          <Button variant="secondary" size="sm" type="button" onClick={onRetry} className="whitespace-nowrap">
             Try again
           </Button>
         ) : null}
@@ -530,6 +551,27 @@ function PushSettings({
       <WebPushToggle />
       <NotificationControls />
     </ExpandSetting>
+  );
+}
+
+/** A guest has no email or password: the way to keep their leagues comes first on the page, then the way back to an account they already have. */
+function GuestAccountGroup({ onLeave }: { onLeave: (reason: "sign-out" | "existing") => Promise<void> }) {
+  const [open, setOpen] = useState<"create" | "existing" | null>(null);
+  return (
+    <SettingsGroup id="account-guest-heading" title="You are using a guest account">
+      <RowList>
+        {[
+          <SettingsRow key="create" icon="user" label="Create a free account" copy="Keeps your leagues. Without one, signing out or clearing this browser loses them.">
+            <Button size="sm" onClick={() => { rememberReturnPath(); setOpen("create"); }}>Create account</Button>
+          </SettingsRow>,
+          <SettingsRow key="existing" icon="logout" label={GUEST_SIGN_IN_EXISTING.row} copy={GUEST_SIGN_IN_EXISTING.rowDescription}>
+            <Button size="sm" variant="secondary" onClick={() => setOpen("existing")}>Log in</Button>
+          </SettingsRow>,
+        ]}
+      </RowList>
+      <GuestCreateAccountSheet open={open === "create"} onClose={() => setOpen(null)} />
+      <GuestSignOutSheet reason="existing" open={open === "existing"} onClose={() => setOpen(null)} onLeave={() => onLeave("existing")} />
+    </SettingsGroup>
   );
 }
 
@@ -691,6 +733,7 @@ function HelpAndLegalGroup() {
 export function AccountContent({
   user,
   guest = false,
+  onGuestLeave = async () => undefined,
   userError = null,
   onRetryUser,
   communityOptedOut,
@@ -736,6 +779,8 @@ export function AccountContent({
   onExportData: () => Promise<void>;
   onDeleteAccount: () => Promise<void>;
   onSignOut: () => void;
+  /** A guest leaving for good: to the front page, or on to the log in pop-up for the account they already have. */
+  onGuestLeave?: (reason: "sign-out" | "existing") => Promise<void>;
 }) {
   const [linkedUsername, setLinkedUsername] = useState<string | null>(null);
   const [togglingCommunity, setTogglingCommunity] = useState(false);
@@ -744,22 +789,28 @@ export function AccountContent({
   const { level } = useExperienceLevel();
   const { density, themeMode } = useDisplayPreferences();
   const experienceValue = level === null ? "Not set" : EXPERIENCE_LEVEL_OPTIONS[level].title;
+  const [guestLeaving, setGuestLeaving] = useState(false);
   const displayValue = `${DENSITY_OPTIONS.find((o) => o.value === density)?.label ?? ""} · ${THEME_OPTIONS.find((o) => o.value === themeMode)?.label ?? ""}`;
 
   return (
-    <main className="page-shell page-shell-narrow">
+    <main className="page-shell page-shell-narrow page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="Account" />
       </header>
 
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       {user ? (
         <>
           <ProfileHeader user={user} sleeperUsername={sleeperUsername} guest={guest} />
+          {guest ? <GuestAccountGroup onLeave={onGuestLeave} /> : null}
 
           <SettingsGroup id="account-identity-heading" title="Account">
             <RowList>
               {[
-                sleeperUsername ? null : <SettingsRow key="email" icon="mail" label="Email" value={user.email || "—"} />,
+                sleeperUsername || guest ? null : <SettingsRow key="email" icon="mail" label="Email" value={user.email || "—"} />,
                 <SettingsRow key="sleeper" icon="user" label="Sleeper username" value={sleeperUsername ? undefined : "Not linked"}>
                   <SleeperUsernameRelink current={sleeperUsername} onLinked={setLinkedUsername} />
                 </SettingsRow>,
@@ -779,7 +830,6 @@ export function AccountContent({
       <SavedLeaguesSection />
 
       <ReferralCard referral={referral} error={referralError} onRetry={onRetryReferral} />
-
       <SettingsGroup id="account-preferences-heading" title="Preferences">
         <RowList>
           {[
@@ -803,6 +853,10 @@ export function AccountContent({
         </SettingsGroup>
       ) : null}
 
+      </>
+        }
+        side={
+      <>
       <SettingsGroup id="account-privacy-heading" title="Privacy & data">
         <RowList>
           {[
@@ -852,10 +906,20 @@ export function AccountContent({
       <section aria-label="Sign out">
       <Surface padding="none">
         <SettingsRow icon="logout" label="Session">
-          <ConfirmInPlace label="Sign out" buttonVariant="secondary" onConfirm={onSignOut} />
+          {guest ? (
+            <Button variant="secondary" onClick={() => setGuestLeaving(true)}>
+              Sign out
+            </Button>
+          ) : (
+            <ConfirmInPlace label="Sign out" buttonVariant="secondary" onConfirm={onSignOut} />
+          )}
         </SettingsRow>
       </Surface>
       </section>
+      <GuestSignOutSheet open={guestLeaving} onClose={() => setGuestLeaving(false)} onLeave={() => onGuestLeave("sign-out")} />
+      </>
+        }
+      />
     </main>
   );
 }

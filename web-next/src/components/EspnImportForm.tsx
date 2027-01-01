@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { trackUse } from "@/lib/analytics";
 import { importProviderOf, trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
 import { api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from "@/lib/api";
-import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, espnImportFailureResult, espnSeasonOptions } from "@/lib/leaguePlatform";
+import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, espnImportFailureResult, espnSeasonOptions, IMPORT_SEASON_AUTO } from "@/lib/leaguePlatform";
 import { Button } from "@/components/Button";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { LEAGUE_CAP_UPSELL, saveFailureMessage } from "@/lib/leagueSave";
@@ -19,12 +19,25 @@ import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { EspnLoginPanel, EspnLoginStatus } from "@/components/EspnLoginPanel";
 import { ErrorState } from "@/components/ErrorState";
 import { YahooConnectStep } from "@/components/YahooConnectStep";
-import { yahooReasonMessage } from "@/lib/yahooConnect";
+import { yahooNeedsConnect, yahooReasonMessage } from "@/lib/yahooConnect";
 import { connectPlatformNotice } from "@/lib/connectFlow";
 import { Icon } from "@/components/ui/Icon";
 import { AUTH_OFFLINE_MESSAGE } from "@/lib/emailSignIn";
 import { isConnectivityFailure } from "@/lib/sleeperConnectErrors";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { SettingsQuestions } from "@/components/SettingsQuestions";
+import {
+  SETTINGS_COPY,
+  allAnswered,
+  importAnswers,
+  importIntro,
+  initialPicks,
+  questionRows,
+  readOnlyLine,
+  thingsToCheckTitle,
+  usableCheck,
+  type SettingPicks,
+} from "@/lib/leagueSettingsCheck";
 
 /** A thrown request failure in plain words: a connection problem says so (same rule as the Sleeper step), never a raw error string. */
 function importErrorText(error: unknown, fallback: string): string {
@@ -123,15 +136,19 @@ export function EspnImportForm({
   const { signInAsGuest, session } = useAuth();
   const seasons = espnSeasonOptions();
   const [leagueId, setLeagueId] = useState("");
-  const [season, setSeason] = useState(seasons[0]);
+  const [season, setSeason] = useState<number | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "saving">("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [preview, setPreview] = useState<EspnLeaguePreviewResponse | null>(null);
   const [rosterId, setRosterId] = useState("");
+  // Answers to the settings questions (lib/leagueSettingsCheck.ts); started again for every league that is looked up.
+  const [picks, setPicks] = useState<SettingPicks>({});
   const [isPrivate, setIsPrivate] = useState(false);
   const [atCap, setAtCap] = useState(false);
   const [canConnect, setCanConnect] = useState(false);
   const [loginSaved, setLoginSaved] = useState(false);
+  // ESPN refused the saved login on the last lookup (expired, or the wrong account): say so and ask for fresh values, never "connected".
+  const [loginRefused, setLoginRefused] = useState(false);
   // The ID step comes first; the season step runs the lookup; the team step is the preview.
   const [formStep, setFormStep] = useState<"id" | "season">("id");
 
@@ -150,9 +167,10 @@ export function EspnImportForm({
     };
   }, [platform, session]);
 
-  /** Yahoo: the user already picked a league from their own list (no league-ID field). */
-  const pickYahooLeague = async (league: YahooLeagueOption) => {
-    if (status !== "idle") return;
+  /** Yahoo: the user already picked a league from their own list (no league-ID field). Answers the reason when Yahoo wants a new
+   * sign-in, so the step itself goes back to Connect and says it. */
+  const pickYahooLeague = async (league: YahooLeagueOption): Promise<string | null> => {
+    if (status !== "idle") return null;
     setStatus("loading");
     setMessage(null);
     setPreview(null);
@@ -162,17 +180,20 @@ export function EspnImportForm({
       const result = await api.previewYahooLeague(league.league_key);
       setStatus("idle");
       if (!result.league) {
-        setMessage(yahooReasonMessage(result.reason, result.message));
         trackImportFailed(importProviderOf(platform), result.reason || "unavailable");
-        return;
+        if (yahooNeedsConnect(result.reason)) return result.reason || null;
+        setMessage(yahooReasonMessage(result.reason, result.message));
+        return null;
       }
       setPreview(result);
+      setPicks(initialPicks(questionRows(usableCheck(result.settings_check))));
       if (!result.ok) setMessage(result.message);
     } catch (error) {
       setStatus("idle");
       setMessage(importErrorText(error, "Something went wrong."));
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
+    return null;
   };
 
   const handleSubmit = async (event?: React.FormEvent) => {
@@ -188,6 +209,7 @@ export function EspnImportForm({
     setMessage(null);
     setIsPrivate(false);
     setCanConnect(false);
+    setLoginRefused(false);
     setPreview(null);
     setRosterId("");
     trackImportStarted(importProviderOf(platform));
@@ -206,14 +228,17 @@ export function EspnImportForm({
       setStatus("idle");
       if (!result.league) {
         const espnPrivate = platform === "espn" && result.reason === "private_league";
+        const refused = platform === "espn" && result.reason === "espn_login_rejected";
+        setLoginRefused(refused);
         setIsPrivate(espnPrivate);
-        setCanConnect(espnPrivate && Boolean(result.can_connect));
-        setMessage(espnPrivate && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
+        setCanConnect((espnPrivate || refused) && Boolean(result.can_connect));
+        setMessage((espnPrivate || refused) && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
         if (platform === "espn") trackUse("league_import", "failed", { props: { result: espnImportFailureResult(result.reason) } });
         trackImportFailed(importProviderOf(platform), result.reason || "unavailable");
         return;
       }
       setPreview(result);
+      setPicks(initialPicks(questionRows(usableCheck(result.settings_check))));
       if (!result.ok) {
         setMessage(result.message);
         trackImportFailed(importProviderOf(platform), result.reason || "unavailable");
@@ -227,13 +252,15 @@ export function EspnImportForm({
   };
 
   const [warming, setWarming] = useState<{ leagueId: string; name: string } | null>(null);
-  const saveLeague = async () => {
+  /** `bestGuess`: add the league with only the answers given (no question is required). */
+  const saveLeague = async (bestGuess = false) => {
     if (!preview?.league || !rosterId || status !== "idle") return; // single flight
+    if (!bestGuess && askedRows.length > 0 && !allAnswered(askedRows, picks)) return;
     const { league_key: key, name } = preview.league;
     setStatus("saving");
     setMessage(null);
     try {
-      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true });
+      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true, settingsAnswers: importAnswers(askedRows, picks) });
       if (!result?.ok) {
         setStatus("idle");
         if (result?.reason === "at_cap") {
@@ -258,6 +285,10 @@ export function EspnImportForm({
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };
+
+  // The questions the platform could not answer, asked once the team is picked (an older server sends none: nothing is asked).
+  const settingsCheck = usableCheck(preview?.settings_check);
+  const askedRows = preview?.ok ? questionRows(settingsCheck) : [];
 
   if (warming) {
     return <LeagueWarmupProgress leagueId={warming.leagueId} onDone={() => onLeagueChosen(warming.leagueId, warming.name)} />;
@@ -332,6 +363,24 @@ export function EspnImportForm({
             </div>
           </>
         ) : null}
+        {preview.ok && rosterId && askedRows.length > 0 ? (
+          <section className="glass-surface flex flex-col gap-3 p-4" aria-label={thingsToCheckTitle(askedRows.length)} data-testid="import-settings-check">
+            <div className="flex flex-col gap-1">
+              <h3 className="m-0" style={{ font: "var(--font-card-title)" }}>
+                {thingsToCheckTitle(askedRows.length)}
+              </h3>
+              <p className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+                {importIntro(settingsCheck?.platform_label || copy.label)}
+              </p>
+              {readOnlyLine(settingsCheck) ? (
+                <p className="m-0 text-caption" style={{ color: "var(--color-text-muted)" }}>
+                  {readOnlyLine(settingsCheck)}
+                </p>
+              ) : null}
+            </div>
+            <SettingsQuestions rows={askedRows} picks={picks} onChange={setPicks} disabled={status !== "idle"} />
+          </section>
+        ) : null}
         {/* Match details: open when the import was refused (that explanation IS the answer), tucked away when it worked. */}
         <details open={!preview.ok} className="glass-input flex flex-col gap-1 px-3 py-3 text-xs" style={{ color: "var(--color-text-secondary)" }}>
           <summary className="cursor-pointer font-bold" style={{ color: "var(--color-text-primary)" }}>
@@ -365,6 +414,17 @@ export function EspnImportForm({
                 <strong>Not available for {copy.label} leagues:</strong> {unavailable.map((item) => item.feature).join(", ")}.
               </p>
             ) : null}
+            {(preview.features ?? []).some((item) => item.note) ? (
+              <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="feature-notes">
+                {(preview.features ?? [])
+                  .filter((item) => item.note)
+                  .map((item) => (
+                    <li key={item.feature}>
+                      <strong>{item.feature}:</strong> {item.note}
+                    </li>
+                  ))}
+              </ul>
+            ) : null}
           </div>
         </details>
         {message ? (
@@ -374,7 +434,13 @@ export function EspnImportForm({
         ) : null}
         <div className="flex items-center gap-3">
           {preview.ok ? (
-            <Button type="button" onClick={saveLeague} disabled={!rosterId} loading={status === "saving"} style={{ alignSelf: "auto" }}>
+            <Button
+              type="button"
+              onClick={() => void saveLeague()}
+              disabled={!rosterId || (askedRows.length > 0 && !allAnswered(askedRows, picks))}
+              loading={status === "saving"}
+              style={{ alignSelf: "auto" }}
+            >
               {status === "saving" ? "Saving…" : "Add this league"}
             </Button>
           ) : null}
@@ -384,6 +450,7 @@ export function EspnImportForm({
               setPreview(null);
               setMessage(null);
               setRosterId("");
+              setPicks({});
             }}
             className="text-xs font-bold"
             style={{ color: "var(--color-text-muted)", minHeight: "var(--touch-target-min)" }}
@@ -391,6 +458,17 @@ export function EspnImportForm({
             Use a different league
           </button>
         </div>
+        {preview.ok && rosterId && askedRows.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => void saveLeague(true)}
+            disabled={status !== "idle"}
+            className="self-start text-xs font-bold"
+            style={{ color: "var(--color-text-muted)", minHeight: "var(--touch-target-min)" }}
+          >
+            {SETTINGS_COPY.guessAnyway}
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -399,10 +477,12 @@ export function EspnImportForm({
     return (
       <div className="flex flex-col gap-3">
         <EspnLoginPanel
+          refused={loginRefused}
           leagueId={leagueId.trim()}
-          season={season}
+          season={season ?? undefined}
           onConnected={() => {
             setLoginSaved(true);
+            setLoginRefused(false);
             setCanConnect(false);
             void handleSubmit();
           }}
@@ -422,7 +502,7 @@ export function EspnImportForm({
             {message}
           </p>
         ) : null}
-        <YahooConnectStep onPick={(league) => void pickYahooLeague(league)} disabled={status === "loading"} />
+        <YahooConnectStep onPick={pickYahooLeague} disabled={status === "loading"} />
       </div>
     );
   }
@@ -474,12 +554,21 @@ export function EspnImportForm({
         <PillRow
           ariaLabel={`${copy.label} season`}
           variant="fill"
-          options={seasons.map((option) => ({ label: String(option), value: String(option) }))}
-          active={String(season)}
-          onSelect={(value) => setSeason(Number(value))}
+          options={[{ label: "Latest", value: IMPORT_SEASON_AUTO }, ...seasons.map((option) => ({ label: String(option), value: String(option) }))]}
+          active={season === null ? IMPORT_SEASON_AUTO : String(season)}
+          onSelect={(value) => setSeason(value === IMPORT_SEASON_AUTO ? null : Number(value))}
         />
       </div>
-      {platform === "espn" ? <EspnLoginStatus saved={loginSaved} onRemoved={() => setLoginSaved(false)} /> : null}
+      {platform === "espn" ? (
+        <EspnLoginStatus
+          saved={loginSaved}
+          refused={loginRefused}
+          onRemoved={() => {
+            setLoginSaved(false);
+            setLoginRefused(false);
+          }}
+        />
+      ) : null}
       {message ? (
         <p role="alert" className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>
           {message}

@@ -290,6 +290,7 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
         <PremiumLock
           feature="portfolio"
           title={index.upsell?.title ?? 'Your standing across every league is a Pro feature'}
+          cta={index.upsell?.cta}
           description={
             index.upsell?.body ??
             'Upgrade to Pro to see your standing across every saved league in one place.'

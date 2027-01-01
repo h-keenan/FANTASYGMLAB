@@ -26,8 +26,8 @@ import { clearPortfolioSnapshots } from "@/lib/portfolioSnapshot";
 import { noteExplicitSignOut, noteSessionStarted, storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 import { clearSessionEnded, isForcedSignOut, markSessionEnded, readSessionEnded } from "@/lib/sessionEnded";
 import { sessionToKeep } from "@/lib/sessionLookup";
+import { redeemWaitingReferral } from "@/lib/referralRedeemWeb";
 import { readStoredSession, signOutHere, supabase } from "@/lib/supabase";
-import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
 import { applySessionUser } from "@/lib/userStorage";
 
 /** Current in-app location (path + query + hash) to come back to after auth. */
@@ -220,6 +220,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [loading, session]);
 
+  // A real (not guest) account with an invite code waiting: ask the server to credit the inviter. On sign-in and at start; the code
+  // is only forgotten once the server says it is settled (lib/referralRedeem.ts).
+  const accountId = session?.user?.id ?? null;
+  const accountIsGuest = Boolean(session?.user?.is_anonymous);
+  useEffect(() => {
+    if (loading || !accountId) return;
+    void redeemWaitingReferral(accountIsGuest);
+  }, [loading, accountId, accountIsGuest]);
+
   useEffect(() => {
     let isMounted = true;
 
@@ -255,8 +264,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSessionEnded(false);
       }
       if (event === "SIGNED_OUT") userSignOutRef.current = false;
-      // The saved-leagues read the headers share belongs to one account.
-      if ((sessionRef.current?.user?.id ?? null) !== (nextSession?.user?.id ?? null)) resetSavedLeaguesCache();
       sessionRef.current = nextSession;
       setSession((prev) => stableSession(prev, nextSession));
       setLoading(false);

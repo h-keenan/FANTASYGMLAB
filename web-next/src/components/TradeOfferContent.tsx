@@ -78,12 +78,12 @@ export function TradeOfferContent({
 
   if (error) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         <EmptyState title="Could not build an offer." subtitle={error} actionLabel="Try again" onAction={load} />
       </main>
     );
   }
-  if (!result) return <LoadingScreen label="your offers" layout="cards" />;
+  if (!result) return <LoadingScreen label="your offers" layout="cards" wide />;
 
   if (result.status === "locked") {
     return (
@@ -99,7 +99,7 @@ export function TradeOfferContent({
 
   const target = result.target;
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="Build an Offer" leagueName={leagueName} />
         {result.offers.length > 0 ? (
@@ -123,9 +123,11 @@ export function TradeOfferContent({
           }
         />
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="grid items-start gap-4 min-[1440px]:grid-cols-2">
           {result.offers.map((offer) => (
-            <OfferCard key={offer.rank} offer={offer} leagueId={leagueId} leagueName={leagueName} />
+            <div key={offer.rank}>
+              <OfferCard offer={offer} leagueId={leagueId} leagueName={leagueName} />
+            </div>
           ))}
         </div>
       )}

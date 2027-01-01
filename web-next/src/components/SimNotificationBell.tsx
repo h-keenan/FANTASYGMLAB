@@ -16,11 +16,14 @@ import {
   simBannerAdvanceCursor,
   simBannerCursorKey,
   simNotifBadge,
+  simBannerMarkKey,
   simNotifCursorKey,
+  simNotifMarkKey,
   simNotifGroups,
   simNotifKey,
   simNotifMarkAllRead,
   simNotifParseCursor,
+  simNotifReconcile,
   simNotifTargetTab,
   simNotifTime,
   simNotifUnread,
@@ -47,12 +50,28 @@ function writeCursor(gameId: string, value: number) {
   }
 }
 
+function readText(key: string): string {
+  try {
+    return userGet(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeText(key: string, value: string) {
+  try {
+    userSet(key, value);
+  } catch {
+    /* private window: kept in memory this session only */
+  }
+}
+
 /**
  * Waiver results on the pinned banner, once each. The bell's items already carry every claim_won / claim_lost; the banner keeps
  * its own per-game cursor (the newest seq it has shown) so opening the bell never swallows one and a reload never repeats one.
  * A game's first load starts the cursor at "now": old results are not replayed as banners.
  */
-function useWaiverBanners(ctx: SimCtx, items: SimNotification[], latest: number) {
+function useWaiverBanners(ctx: SimCtx, items: SimNotification[], latest: number, latestAt: string) {
   const { gameId } = ctx;
   const openPlayer = useRef(ctx.openPlayer);
   useEffect(() => {
@@ -67,7 +86,9 @@ function useWaiverBanners(ctx: SimCtx, items: SimNotification[], latest: number)
     } catch {
       raw = null;
     }
-    const cursor = raw === null ? null : simNotifParseCursor(raw);
+    let cursor = raw === null ? null : simNotifParseCursor(raw);
+    // After an Undo the replayed results come back under old seq numbers: they are new, not already shown (simNotifReconcile).
+    if (cursor !== null) cursor = simNotifReconcile(cursor, readText(simBannerMarkKey(gameId)), items, { seq: latest, at: latestAt });
     if (cursor !== null) {
       for (const item of simWaiverBannerItems(items, cursor)) {
         const player = item.player;
@@ -76,10 +97,11 @@ function useWaiverBanners(ctx: SimCtx, items: SimNotification[], latest: number)
     }
     try {
       userSet(key, String(simBannerAdvanceCursor(cursor ?? 0, latest)));
+      if (latestAt) userSet(simBannerMarkKey(gameId), latestAt);
     } catch {
       /* private window: the banner may repeat once after a reload */
     }
-  }, [items, latest, gameId]);
+  }, [items, latest, latestAt, gameId]);
 }
 
 /**
@@ -91,6 +113,7 @@ export function useSimNotifications(ctx: SimCtx) {
   const { gameId, game } = ctx;
   const [items, setItems] = useState<SimNotification[]>([]);
   const [latest, setLatest] = useState(0);
+  const [latestAt, setLatestAt] = useState("");
   // The cursor is state keyed by game (read from storage on first use per game, no effect needed).
   const [cursorState, setCursorState] = useState<{ id: string; value: number }>(() => ({ id: gameId, value: readCursor(gameId) }));
   const cursor = cursorState.id === gameId ? cursorState.value : readCursor(gameId);
@@ -102,8 +125,17 @@ export function useSimNotifications(ctx: SimCtx) {
       .then((body) => {
         if (!body) return;
         if (cancelled || body.reason) return;
-        setItems(body.items ?? []);
+        const list = body.items ?? [];
+        // An Undo rewrote the log: put the cursor back to where the rewrite starts, so replayed items show as new and what was read stays read.
+        const stored = readCursor(gameId);
+        const fixed = simNotifReconcile(stored, readText(simNotifMarkKey(gameId)), list, { seq: body.seq ?? 0, at: body.at });
+        if (fixed !== stored) {
+          writeCursor(gameId, fixed);
+          setCursorState({ id: gameId, value: fixed });
+        }
+        setItems(list);
         setLatest(body.seq ?? 0);
+        setLatestAt(body.at ?? "");
       })
       .catch(() => {});
     return () => {
@@ -111,13 +143,14 @@ export function useSimNotifications(ctx: SimCtx) {
     };
   }, [gameId, key]);
 
-  useWaiverBanners(ctx, items, latest);
+  useWaiverBanners(ctx, items, latest, latestAt);
   const unread = useMemo(() => simNotifUnread(items, cursor), [items, cursor]);
   const markAllRead = useCallback(() => {
     const next = simNotifMarkAllRead(cursor, latest);
     setCursorState({ id: gameId, value: next });
     writeCursor(gameId, next);
-  }, [cursor, latest, gameId]);
+    if (latestAt) writeText(simNotifMarkKey(gameId), latestAt);
+  }, [cursor, latest, latestAt, gameId]);
   return { items, unread, cursor, markAllRead };
 }
 

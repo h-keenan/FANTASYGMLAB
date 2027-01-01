@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
+import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { PlaceCrest } from "@/components/PlaceCrest";
 import { PillRow } from "@/components/PillRow";
@@ -10,11 +11,14 @@ import { SkeletonBlock } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/Sheet";
+import { useAuth } from "@/context/AuthContext";
 import { VALUATION_LENS_OPTIONS, useValuationLens } from "@/context/ValuationLensContext";
 import { placeButton, type Place } from "@/lib/headerPlace";
 import { buildSwitcher, type SavedLeagueLite, type SwitcherRow } from "@/lib/placeSwitcher";
 import { markOverlayNavigating } from "@/lib/overlayHistory";
 import { pathForSwitch } from "@/lib/placeMemoryStore";
+import { readPortfolioSnapshot } from "@/lib/portfolioSnapshot";
+import { standingsFromSnapshot } from "@/lib/switcherStandings";
 import { useSavedLeagues } from "@/lib/useSavedLeagues";
 import { useSwitcherSources } from "@/lib/useSwitcherSources";
 import { useRouter } from "@/lib/useAppRouter";
@@ -43,7 +47,7 @@ function Dot() {
 export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: () => void }) {
   const router = useRouter();
   const saved = useSavedLeagues(true);
-  const { sources } = useSwitcherSources(true);
+  const { sources, reload: reloadSim } = useSwitcherSources(true);
   const leagueId = place.kind === "league" ? place.leagueId : "";
   const { lens, setLens } = useValuationLens(leagueId);
   const [query, setQuery] = useState("");
@@ -52,7 +56,17 @@ export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: (
   const lensLabel = VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.label ?? "Dynasty";
   const lensHint = VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.hint;
   const currentLine = place.kind === "league" ? placeButton(place, { lensLabel }).line : null;
-  const model = buildSwitcher({ place, leagues: saved.rows as SavedLeagueLite[], sources, query, sport: sport ?? current?.sport ?? null, currentLine });
+  // Record and place come only from the Your leagues snapshot already on this device (no read of their own); no snapshot, the old lines.
+  const userId = useAuth().session?.user?.id ?? "";
+  const [openedAt] = useState(() => Date.now());
+  const standings = useMemo(() => {
+    try {
+      return userId ? standingsFromSnapshot(readPortfolioSnapshot(window.localStorage, userId, "Dynasty", openedAt)) : {};
+    } catch {
+      return {};
+    }
+  }, [userId, openedAt]);
+  const model = buildSwitcher({ place, leagues: saved.rows as SavedLeagueLite[], sources, query, sport: sport ?? current?.sport ?? null, currentLine, standings });
 
   const go = (target: Place, isCurrent: boolean) => {
     if (isCurrent) {
@@ -104,8 +118,8 @@ export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: (
         ) : null}
         {failed ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="league-switcher-error">
-            <span>Couldn&apos;t load your other leagues.</span>
-            <Button variant="secondary" size="sm" onClick={saved.reload}>
+            <span>{model.simFailed ? "Couldn't load your leagues" : "Couldn't load your other leagues"}.</span>
+            <Button variant="secondary" size="sm" onClick={() => { saved.reload(); if (model.simFailed) reloadSim(); }}>
               Try again
             </Button>
           </div>
@@ -115,6 +129,7 @@ export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: (
       {model.sim.length ? (
         <div className="flex flex-col gap-1">
           <Caption>Fantasy Sim</Caption>
+          {model.simFailed && !failed ? <ErrorState compact message="Couldn't load your Fantasy Sim leagues." onRetry={reloadSim} /> : null}
           <Surface padding="none">{model.sim.map(renderRow)}</Surface>
         </div>
       ) : null}

@@ -29,6 +29,7 @@ export async function fetchMissingPlayersById(
   lens: string,
   ids: readonly string[],
   pool: readonly RankedPlayer[],
+  options?: { /** Reject instead of leaving players out, for a caller that would otherwise say something untrue about them. */ strict?: boolean },
 ): Promise<RankedPlayer[]> {
   const have = new Set(pool.map((p) => p.player_id));
   const missing = [...new Set(ids.filter((id) => id && !have.has(id)))];
@@ -38,7 +39,8 @@ export async function fetchMissingPlayersById(
     try {
       const res = await api.getLeaguePlayersByIds(leagueId, missing.slice(i, i + PLAYER_LOOKUP_MAX_IDS), lens);
       out.push(...res.players);
-    } catch {
+    } catch (error) {
+      if (options?.strict) throw error;
       // Fail open: the windowed pool still works.
     }
   }
@@ -101,8 +103,10 @@ export function useAccumulatedPlayerSearch(
   lens: string,
   query: string,
   active: boolean,
+  /** Bumped by the caller's Try again: reads the same search once more. */
+  attempt = 0,
 ): { players: RankedPlayer[]; pending: boolean; failed: boolean } {
-  const state = useLeaguePlayerSearchState(leagueId, lens, active ? query : "");
+  const state = useLeaguePlayerSearchState(leagueId, lens, active ? query : "", { attempt });
   const scope = `${leagueId}|${lens}|${active ? "open" : "closed"}`;
   const [held, setHeld] = useState<{ scope: string; source: RankedPlayer[]; players: RankedPlayer[] }>({ scope, source: state.players, players: EMPTY });
   let current = held;

@@ -6,6 +6,7 @@
 import type { FriendLobbyExtras, FriendOptions, FriendValue } from "./simFriendLeague.ts";
 import type { DraftChoiceBody } from "./simLeagueDraft.ts";
 import { SHARE_SITE_URL } from "./shareLinks.ts";
+import { REAL_CODE_LENGTH, isRealCode } from "./simReal.ts";
 
 export type SimLobbyVisibility = "invite" | "public";
 
@@ -40,7 +41,7 @@ export interface SimLobby {
   can_start: boolean;
   /** The caller's own save of the started league; null until they open it. */
   game_id?: string | null;
-  /** Friend leagues on the shared engine (server flag on): settings, league id, draft state, changes. See simFriendLeague.ts. */
+  /** Friends leagues on the shared engine (server flag on): settings, league id, draft state, changes. See simFriendLeague.ts. */
   settings?: FriendLobbyExtras["settings"];
   shared?: boolean;
   league_id?: string | null;
@@ -81,6 +82,8 @@ export async function lobbyActionAnswer(res: SimLobbyEnvelope, read: () => Promi
 export interface SimLobbyOptions extends SimLobbyEnvelope {
   free_season_used: boolean;
   can_create: boolean;
+  /** "lobby_limit_reached" when the person already runs the most leagues their plan allows (then `message` says what they can do). Sent only then. */
+  why_not?: string;
   week_hours: { hours: number; label: string; season_days: number }[];
   default_week_hours: number;
   team_counts: number[];
@@ -127,9 +130,9 @@ export const LOBBY_WHO: { key: SimLobbyVisibility; label: string }[] = [
   { key: "public", label: "Public lobby" },
 ];
 
-export function lobbyWhoNote(visibility: SimLobbyVisibility): string {
+export function lobbyWhoNote(visibility: SimLobbyVisibility, realKind = false): string {
   return visibility === "invite"
-    ? `Friends join with a link or a ${LOBBY_CODE_LENGTH} letter code.`
+    ? realKind ? "Friends join with the link or the code." : `Friends join with a link or a ${LOBBY_CODE_LENGTH} letter code.`
     : "Anyone can find this league in the public list and take a seat.";
 }
 
@@ -172,13 +175,25 @@ export function lobbyShareMessage(lobby: Pick<SimLobby, "name" | "code">): strin
   return `Join my Fantasy Sim league ${lobby.name} on FantasyDesk. Code ${lobby.code}: ${lobbyJoinLink(lobby.code)}`;
 }
 
-/** Cleans a typed or pasted code: upper case, letters and digits only, at most six. */
+/** Cleans a typed or pasted code: upper case, letters and digits only, at most six (a real league's code starts with 0 and is longer). */
+/** Finding a league to play in: a friend's code first, then the ones anyone can join. The same words on both platforms. */
+export const JOIN_LEAGUE_COPY = {
+  title: "Join a league",
+  codeLabel: "Have a friend's code?",
+  find: "Find league",
+  open: "Open to everyone",
+  signedOut: "Have a league code?",
+  signedOutLine: "Type the code a friend sent you. You see the league before you make an account.",
+};
+
 export function lobbyNormalizeCode(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, LOBBY_CODE_LENGTH);
+  const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return clean.slice(0, isRealCode(clean) ? REAL_CODE_LENGTH : LOBBY_CODE_LENGTH);
 }
 
 export function lobbyCodeReady(raw: string): boolean {
-  return lobbyNormalizeCode(raw).length === LOBBY_CODE_LENGTH;
+  const clean = lobbyNormalizeCode(raw);
+  return clean.length === (isRealCode(clean) ? REAL_CODE_LENGTH : LOBBY_CODE_LENGTH);
 }
 
 /** Why Create league is unavailable right now, or null. */
@@ -200,12 +215,15 @@ export function lobbyPremiumNote(): string {
  * What the "create" card says, true for the plan the person is on (the server's `can_create`: Pro, or a Free account whose one
  * free sim season is still unused). Only a Free account that has used it is told creating needs Pro and shown the Pro tag and button.
  */
-export function lobbyCreateCard(options: Pick<SimLobbyOptions, "is_premium" | "free_season_used" | "can_create"> | null): {
+export function lobbyCreateCard(options: Pick<SimLobbyOptions, "is_premium" | "free_season_used" | "can_create" | "why_not" | "message"> | null): {
   title: string;
   note: string;
   line: string | null;
   needsPro: boolean;
 } {
+  if (options?.why_not === "lobby_limit_reached") {
+    return { title: "You run the most leagues your plan allows", note: options.message || lobbyReasonMessage("lobby_limit_reached"), line: null, needsPro: !options.is_premium };
+  }
   if (options?.is_premium) return { title: "Create a league", note: "Included with Pro. Joining is free for everyone.", line: null, needsPro: false };
   if (options?.can_create) return { title: "Create a league", note: lobbyPremiumNote(), line: lobbyFreeSeasonLine(options), needsPro: false };
   return { title: "Creating a league needs Pro", note: "Joining is free. Your free sim season is used, so creating another league needs Pro.", line: lobbyFreeSeasonLine(options), needsPro: true };
@@ -221,6 +239,7 @@ const REASONS: Record<string, string> = {
   lobby_not_found: "That code does not match a league. Check it and try again.",
   lobby_full: "That league is full.",
   already_joined: "You already have a seat in this league.",
+  team_name_taken: "Another team in this league already uses that name. Pick a different one.",
   host_cannot_leave: "You are the commissioner of this league. Delete it instead of leaving.",
   not_host: "Only the commissioner can do that.",
   not_enough_members: `A league needs at least ${LOBBY_MIN_TO_START} teams to start. Share the link to get a friend in.`,
@@ -229,10 +248,10 @@ const REASONS: Record<string, string> = {
   not_member: "You need a seat in this league first.",
   game_limit_reached: "You have the most saved sim games your plan allows. Delete one to open this league.",
   sim_busy: "The simulator is busy. Try again in a moment.",
-  lobby_limit_reached: "You already run the most leagues your plan allows. Delete one to create another.",
+  lobby_limit_reached: "You already run the most leagues your plan allows. A league stops counting when its season ends. You can also hand the Commissioner role on, or delete a league that has not started.",
   premium_required: "Creating a league needs Pro. Joining is free.",
-  sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
-  friend_leagues_unavailable: "Friend leagues are not available right now. Try again later.",
+  sim_storage_unavailable: "Friends leagues are not available yet. Try again later.",
+  friend_leagues_unavailable: "Friends leagues are not available right now. Try again later.",
   league_not_found: "We could not find that league.",
   setting_not_available: "That setting is not available in a friend league.",
   teams_below_members: "More people are in than that many teams. Pick a larger number of teams.",
@@ -241,6 +260,12 @@ const REASONS: Record<string, string> = {
   no_open_seats: "This league has no open teams.",
   removed_from_league: "You were removed from this league. The commissioner can invite you back.",
 };
+
+/** Why the create form is blocked (null when it is not): the server's own words at the hosting limit, else the Pro line. */
+export function lobbyCreateWhy(options: Pick<SimLobbyOptions, "can_create" | "why_not" | "message">): string | null {
+  if (options.can_create) return null;
+  return options.why_not === "lobby_limit_reached" ? options.message || lobbyReasonMessage("lobby_limit_reached") : lobbyReasonMessage("premium_required");
+}
 
 export function lobbyReasonMessage(reason: string): string {
   return REASONS[reason] ?? "Something went wrong. Try again.";

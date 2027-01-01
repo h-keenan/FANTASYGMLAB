@@ -82,7 +82,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { MultiTeamTradeContent, TradeModeToggle, type TradeMode } from "@/components/MultiTeamTradeContent";
 import { TradeValueBar } from "@/components/TradeValueBar";
 import { dealSizeFor, valueDirectionLabel } from "@/lib/tradeValueBands.generated";
-import { isEspnLeagueId } from "@/lib/leaguePlatform";
+import { importedPlatformLabel, isEspnLeagueId } from "@/lib/leaguePlatform";
 import { useLatestGate } from "@/lib/useLatestGate";
 import type { MultiTransfer } from "@/lib/multiTeamTrade";
 
@@ -615,7 +615,7 @@ export function TradeAnalyzerContent({
   /** Tells the page who is in the trade, so a re-read also asks for held players ranked below the top window. */
   onHeldPlayerIds?: (ids: string[]) => void;
 }) {
-  const reasonMessage = myRoster.reason ? tradeAnalyzerReasonMessage(myRoster.reason) : null;
+  const reasonMessage = myRoster.reason ? tradeAnalyzerReasonMessage(myRoster.reason, importedPlatformLabel(leagueId)) : null;
   const myRosterId = String((myRoster.roster?.roster_id as string | number | undefined) ?? "");
   const myRosterIds = useMemo(() => {
     const players = Array.isArray(myRoster.roster?.players) ? (myRoster.roster!.players as unknown[]) : [];
@@ -725,7 +725,8 @@ export function TradeAnalyzerContent({
   // (rookie backup, etc.) must still be tradeable, so the sheet's search also asks the server.
   // Every match found while the sheet is open stays in the pool, so a player found by search and picked is still there when the
   // search text changes or clears and Apply reads the selection.
-  const sheetSearchState = useAccumulatedPlayerSearch(leagueId, lens, sheetSearch, sheetSide !== null);
+  const [sheetSearchAttempt, setSheetSearchAttempt] = useState(0);
+  const sheetSearchState = useAccumulatedPlayerSearch(leagueId, lens, sheetSearch, sheetSide !== null, sheetSearchAttempt);
   const searchMatches = sheetSearchState.players;
   const pool = useMemo(() => mergeSearchMatches(rankings, searchMatches), [rankings, searchMatches]);
 
@@ -914,7 +915,7 @@ export function TradeAnalyzerContent({
       } else {
         const wall = limitWallForReason(result.reason, { info: result.limit, isGuest });
         if (wall) setLimitWall(wall);
-        else setAnalyzeError(analyzeFailureMessage(result.reason));
+        else setAnalyzeError(analyzeFailureMessage(result.reason, importedPlatformLabel(leagueId)));
       }
     } catch (err) {
       if (isCurrent()) setAnalyzeError(toUserErrorMessage(err, "Could not analyze this trade."));
@@ -1270,6 +1271,7 @@ export function TradeAnalyzerContent({
           onSearch={setSheetSearch}
           searching={sheetSearchState.pending}
           searchFailed={sheetSearchState.failed}
+          onRetrySearch={() => setSheetSearchAttempt((n) => n + 1)}
           onInfo={(item) => {
             const player = item.ref as RankedPlayer;
             openPlayer({ ...player, leagueId, leagueName, sourceLabel: "Trade Analyzer" });

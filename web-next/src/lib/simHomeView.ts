@@ -8,6 +8,7 @@
 
 import { simAchievementProgressPct, type SimAchievement, type SimAchievementsPayload } from "./simAchievements";
 import { shortPlayerName } from "./playerNameDisplay";
+import { simProjectionText } from "./simProjection";
 import {
   simFmtPts,
   simFmtRecord,
@@ -164,9 +165,20 @@ export interface SimThisWeekModel {
   faces: SimGamePlayer[];
   /** "Rival" when the opponent is the next one in the standings next to you or is above you; else null. */
   tag: string | null;
+  /** The small line under each side's name: "proj 112.4" in a simulated game, the points so far (or "Not played yet") in a real league. */
+  youLine: string;
+  oppLine: string;
+  /** The label next to the faces. */
+  facesLabel: string;
 }
 
-export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standings"> | null | undefined, count = 4): SimThisWeekModel | null {
+/** "Not played yet" until a game is final, then the provisional total (an opponent's side counts only the players whose game has started). */
+export function simPointsSoFar(players: ReadonlyArray<{ points?: number | null } | null>): string {
+  const got = players.map((p) => p?.points).filter((n): n is number => typeof n === "number");
+  return got.length === 0 ? "Not played yet" : `${simFmtPts(got.reduce((a, b) => a + b, 0))} points`;
+}
+
+export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standings"> | null | undefined, count = 4, projections = true): SimThisWeekModel | null {
   const m = home?.matchup;
   if (!m) return null;
   const opp = m.opponent;
@@ -174,7 +186,7 @@ export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standi
   const starters = m.rows
     .map((r) => r.you)
     .filter((p): p is SimGamePlayer => Boolean(p) && p!.status === "healthy" && p!.pos !== "K" && p!.pos !== "DEF")
-    .sort((a, b) => (b.projection ?? 0) - (a.projection ?? 0))
+    .sort((a, b) => (projections ? (b.projection ?? 0) - (a.projection ?? 0) : 0))
     .slice(0, count);
   const mine = home?.standings?.rows.find((r) => r.is_you);
   const oppRow = opp ? home?.standings?.rows.find((r) => r.team_id === opp.team_id) : undefined;
@@ -191,6 +203,9 @@ export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standi
     winLabel: prob == null ? null : `${Math.round(prob * 100)}% win`,
     faces: starters,
     tag: m.kind === "playoff" ? "Playoffs" : close ? "Rivalry" : null,
+    youLine: projections ? `proj ${simProjectionText(m.you_projection)}` : simPointsSoFar(m.rows.map((r) => r.you)),
+    oppLine: projections ? `proj ${simProjectionText(m.opp_projection)}` : simPointsSoFar(m.rows.map((r) => r.opp)),
+    facesLabel: projections ? `Your top ${starters.length} projected starters` : `Your ${starters.length === 1 ? "starter" : "starters"}`,
   };
 }
 
@@ -803,18 +818,20 @@ export function simCoverRowView(p: FaceLike & { projection: number | null | unde
 /** An injured player: the injury line as the chip, and "In your lineup" or the engine's note under the name. */
 export function simInjuryRowView(i: { player: FaceLike & { injury?: string | null }; out_weeks: number; starting: boolean; note: string }): SimPlayerRowView {
   const title = simRowName(i.player);
-  const badge = i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`;
+  const nfl = (i.player as { nfl_status?: string }).nfl_status; // a real league: the NFL's own word (Out, Doubtful, Injured reserve), the same the lineup shows
+  const badge = nfl && nfl !== "Active" ? nfl : i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`;
   const subtitle = i.starting ? "In your lineup" : i.note;
   return { title, subtitle, badge, spoken: `${title}, ${badge}. ${subtitle}. Open player details` };
 }
 
 /** A hot or cold player: last week's points as the value, the swing against the projection under the name. */
-export function simTrendRowView(t: Pick<SimTrendRow, "player" | "last_week" | "delta">): SimPlayerRowView {
+export function simTrendRowView(t: Pick<SimTrendRow, "player" | "last_week" | "delta"> & Partial<Pick<SimTrendRow, "basis">>): SimPlayerRowView {
   const trend = simTrendText(t.delta);
   const swing = [trend.arrow, trend.text].filter(Boolean).join(" ");
   const title = simRowName(t.player);
   const value = simFmtPts(t.last_week);
-  return { title, subtitle: `${posTeam(t.player)} · ${swing} vs proj`, value, valueLabel: "last week", spoken: `${title}, ${value} points last week, ${swing} against the projection. Open player details` };
+  const [short, long] = t.basis === "season_average" ? ["vs his average", "his season average"] : ["vs proj", "the projection"];
+  return { title, subtitle: `${posTeam(t.player)} · ${swing} ${short}`, value, valueLabel: "last week", spoken: `${title}, ${value} points last week, ${swing} against ${long}. Open player details` };
 }
 
 /** The "Trade to know" row: headline, the story line, the week. */

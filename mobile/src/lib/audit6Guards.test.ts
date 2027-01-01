@@ -35,10 +35,7 @@ test("2/7: Draft & Watch derives its page from the game, reads the history, and 
   assert.match(src, /setStopped\(true\)/);
 });
 
-test("5: the friend league home refreshes on return and on a pull, and a finished lesson goes back to it", () => {
-  const home = read("components/friends/FriendLeagueHome.tsx");
-  assert.match(home, /useIsFocused\(\)/);
-  assert.match(home, /<FriendScroll onRefresh=\{load\}>/);
+test("5: a finished lesson goes back to the home that opened it", () => {
   assert.match(read("screens/LessonScreen.tsx"), /lessonFinishAction\(/);
 });
 
@@ -48,10 +45,11 @@ test("6: the News roster digest reports a failed read with the shared strip", ()
   assert.doesNotMatch(src, /the digest just has no roster section/);
 });
 
-test("8: the Paywall buy button waits for a known plan", () => {
+test("8: the Paywall checks the plan when Buy is tapped, before any store purchase", () => {
   const src = read("screens/PaywallScreen.tsx");
-  assert.match(src, /paywallBuyState\(/);
-  assert.match(src, /followUp \|\| !canBuy \? null/);
+  assert.match(src, /buyCheckResult\(/);
+  assert.ok(src.indexOf("buyCheckResult(") < src.indexOf("await purchasePackage(pack)"), "the plan check comes before the purchase");
+  assert.match(src, /decision === 'already_pro'\) return;/);
 });
 
 test("9: the trial offer flag lives in the per-account store, not plain AsyncStorage", () => {

@@ -9,6 +9,7 @@ import { StatStrip } from "@/components/StatStrip";
 import { ToneBadge } from "@/components/ToneBadge";
 import { api, type GuillotineResponse } from "@/lib/api";
 import { guillotineView } from "@/lib/guillotine";
+import { leagueServes } from "@/lib/leaguePlatform";
 
 /** Fetches guillotine status for a league; null while loading, on error, or for normal leagues. */
 export function useGuillotine(leagueId: string | undefined, lens: string = "Dynasty"): GuillotineResponse | null {
@@ -22,7 +23,7 @@ export function useGuillotineState(leagueId: string | undefined, lens: string = 
   const data = held && held.key === key ? held.data : null;
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
-    if (!leagueId) return;
+    if (!leagueId || !leagueServes(leagueId, "/guillotine")) return; // an imported league has no guillotine format to read
     let cancelled = false;
     api
       .getGuillotine(leagueId, lens)
@@ -97,7 +98,7 @@ export function GuillotineCard({ data }: { data: GuillotineResponse | null }) {
         </span>
         <ToneBadge label={view.badge.label} color={color} />
       </div>
-      <StatStrip
+      <StatStrip topic="leagues"
         columns={view.items.length > 3 ? 4 : 3}
         items={view.items.map((item, i) => ({ ...item, glyph: GLYPHS[i] }))}
       />

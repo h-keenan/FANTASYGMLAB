@@ -11,6 +11,7 @@ import { TickNumber } from "@/components/TickNumber";
 import { ToneBadge } from "@/components/ToneBadge";
 import type { MatchupResponse } from "@/lib/api";
 import { matchupSwingPlayers, swingInputsFromMatchup } from "@/lib/matchupModules";
+import { TODAY_COPY } from "@/lib/todayHeroView";
 import { BENTO_HERO_HEIGHT } from "@/lib/todayBento";
 import type { TeamStatusMatchup } from "@/lib/teamStatus";
 import { todayMatchupRing } from "@/lib/todayView";
@@ -119,8 +120,8 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
           <span className="min-w-0 flex-1 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
             Best move: <strong style={{ color: "var(--color-text-primary)" }}>{move.text}</strong>
           </span>
-          <ButtonLink href={move.href} size="sm" aria-label={`Set lineup: ${move.text}`} data-testid="today-matchup-set-lineup" className="shrink-0">
-            Set lineup
+          <ButtonLink href={move.href} size="sm" aria-label={`${TODAY_COPY.setLineup}: ${move.text}`} data-testid="today-matchup-set-lineup" className="shrink-0">
+            {TODAY_COPY.setLineup}
           </ButtonLink>
         </span>
       ) : null}

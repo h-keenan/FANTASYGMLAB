@@ -13,6 +13,7 @@ import Tag from '../Tag';
 import { ListRow, Surface } from '../kit';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { api } from '../../lib/api';
+import { publishChatUnread } from '../../lib/friendsCountStore';
 import {
   SOCIAL_CHATS_EMPTY_BODY,
   SOCIAL_CHATS_EMPTY_BUTTON,
@@ -53,6 +54,7 @@ export function SocialChats() {
       })
       .then((res) => {
         if (!live) return;
+        if (res.ok && res.chats) publishChatUnread(res.unread ?? 0);
         if (res.ok && res.chats) setData({ chats: res.chats, unread: res.unread ?? 0, chat_on: res.chat_on !== false, terms_needed: Boolean(res.terms_needed) });
         else setFailed(true);
       })

@@ -101,6 +101,7 @@ export default function MultiTeamIdeasSection({
         <PremiumLock
           feature="3_team_ideas"
           title={response?.upsell?.title ?? lockedTeaserTitle(section.count)}
+          cta={response?.upsell?.cta}
           description={response?.upsell?.body ?? 'Pro finds three-way deals where every team still comes out fair.'}
           leagueName={leagueName}
           example={lockedTeaserTitle(section.count)}

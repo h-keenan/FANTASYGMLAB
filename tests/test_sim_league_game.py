@@ -161,9 +161,9 @@ def test_auto_set_is_the_leagues_own_lineup_command(bidding):
     assert get(env, lid, "ann", "")["capabilities"]["can_auto_manage"] is False
 
 
-def test_real_nfl_leagues_and_gauntlet_pools_keep_their_own_pages():
+def test_gauntlet_pools_keep_their_own_pages_and_real_nfl_leagues_read_the_solo_screens():
     assert gview.is_supported({"real_season": None, "variant": "private"}) and gview.is_supported({"variant": None})
-    assert not gview.is_supported({"real_season": 2026, "variant": "private"})
+    assert gview.is_supported({"real_season": 2026, "variant": "private"})  # a real league now answers the solo shapes (see test_sim_real_league_game_view.py)
     assert not gview.is_supported({"real_season": None, "variant": "gauntlet"})
 
 

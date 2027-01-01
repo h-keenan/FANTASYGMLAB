@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { StatStrip, type StatStripItem } from "@/components/StatStrip";
 import { api, type GamesSeasonSimResponse } from "@/lib/api";
 import { formatOdds, formatTitleOdds } from "@/lib/gamesPresentation";
+import { leagueServes } from "@/lib/leaguePlatform";
 
 /**
  * Rest-of-season playoff and title odds on the Dashboard, from the same shared
@@ -38,6 +39,7 @@ export function DashboardOddsStrip({ leagueId, leagueName, lens }: { leagueId: s
   const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
 
   useEffect(() => {
+    if (!leagueServes(leagueId, "/games/season-sim")) return; // an imported league's platform has no season simulation: not asked for
     let cancelled = false;
     api
       .getGamesSeasonSim(leagueId, lens)
@@ -67,7 +69,7 @@ export function DashboardOddsStrip({ leagueId, leagueName, lens }: { leagueId: s
       data-testid="dashboard-odds-strip"
       aria-label="Season odds, open the Season Simulator"
     >
-      <StatStrip columns={3} items={items} />
+      <StatStrip topic="today" columns={3} items={items} />
       {caption ? (
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           Rest-of-season simulation: {caption}.
@@ -85,7 +87,7 @@ export function DashboardOddsStrip({ leagueId, leagueName, lens }: { leagueId: s
 export function useSeasonOdds(leagueId: string, lens: string, enabled = true): { items: StatStripItem[] | null; caption: string; sim: GamesSeasonSimResponse | null } {
   const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !leagueServes(leagueId, "/games/season-sim")) return; // imported leagues have no season simulation: not asked for
     let cancelled = false;
     api
       .getGamesSeasonSim(leagueId, lens)

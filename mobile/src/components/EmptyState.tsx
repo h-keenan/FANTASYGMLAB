@@ -8,6 +8,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Button from './Button';
 import HelpLink from './HelpLink';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { topicColor } from '../lib/destinationAccent';
+import type { Topic } from '../lib/topicColors';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -27,6 +29,7 @@ export default function EmptyState({
   secondaryLabel,
   onPressSecondary,
   helpTopic,
+  topic,
 }: {
   icon?: IconName;
   title: string;
@@ -41,6 +44,8 @@ export default function EmptyState({
   onPressSecondary?: () => void;
   /** Adds the shared help link (for empties that may be a bug, not just "nothing yet"). */
   helpTopic?: string;
+  /** The page topic (lib/topicColors.ts) that colours the glyph. */
+  topic?: Topic;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -48,7 +53,7 @@ export default function EmptyState({
     <GlassCard style={styles.container}>
       {icon ? (
         <View style={styles.ring} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ionicons name={icon} size={22} color={colors.accent} />
+          <Ionicons name={icon} size={22} color={topic ? topicColor(colors, topic) : colors.accent} />
         </View>
       ) : null}
       <View style={styles.body}>

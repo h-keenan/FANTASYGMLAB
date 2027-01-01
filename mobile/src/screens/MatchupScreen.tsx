@@ -1,4 +1,4 @@
-import { leaguePlatformName } from '../lib/leaguePlatform';
+import { importedPlatformLabel, leagueServes, leaguePlatformName } from '../lib/leaguePlatform';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { matchupReasonMessage } from '../lib/notReadyPages';
 import { matchupNoDataMessage } from '../lib/notReadyCopy';
@@ -36,7 +36,7 @@ import { usePullRefresh } from '../lib/usePullRefresh';
 import { feedKey, liveFeedStore } from '../lib/liveFeed';
 import { playerCardFromStarter } from '../lib/playerCard';
 import PositionBadge from '../components/PositionBadge';
-import SegmentedTabBar from '../components/SegmentedTabBar';
+import FilterDropdownButton from '../components/FilterDropdownButton';
 import DashboardStatRow from '../components/DashboardStatRow';
 import CompactModule from '../components/CompactModule';
 import AfterFirstPaint from '../components/AfterFirstPaint';
@@ -54,7 +54,7 @@ import SegmentedControl from '../components/SegmentedControl';
 import Tag from '../components/Tag';
 import { LargeTitle } from '../components/TitleKit';
 import { BestSwapCard, MatchupSummaryHero } from '../components/MatchupSummary';
-import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from '../lib/matchupView';
+import { LINEUP_VIEW_OPTIONS, MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from '../lib/matchupView';
 import ValuesCredit from '../components/ValuesCredit';
 import {
   type MatchupStarter,
@@ -107,7 +107,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
  * Suggested | Actual tabs, Suggested Moves. Every number comes from
  * GET .../leagues/{id}/matchup (the same payload the web page reads); the
  * helpers in lib/matchupPresentation only format it. FantasyDesk can't set
- * a Sleeper lineup, so Suggested is a planner. "Edit lineup" turns the
+ * a Sleeper lineup, so Suggested is a planner. "Plan lineup" turns the
  * user's own column into a swap planner (components/MatchupPlanner.tsx);
  * every number for an edited lineup comes from POST .../matchup/what-if.
  */
@@ -201,7 +201,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         : false,
     refetchIntervalInBackground: false,
   });
-  const pull = usePullRefresh(() => Promise.all([matchupQuery.refetch(), guillotineQuery.refetch()]));
+  const pull = usePullRefresh(() => Promise.all([matchupQuery.refetch(), guillotineAsked ? guillotineQuery.refetch() : null]));
   const [nowMs, setNowMs] = useState(() => Date.now());
   // The tab stays mounted while another tab is open: a hidden Matchup keeps no clock and no foreground refetch (the focus effect below
   // refreshes it when it comes back).
@@ -217,10 +217,12 @@ export default function MatchupScreen({ route, navigation }: Props) {
       sub.remove();
     };
   }, [queryClient, leagueId, lens, isFocused]);
+  // An imported league has no guillotine format to ask about (its platform answers no such route): the read is skipped, not tried.
+  const guillotineAsked = leagueServes(leagueId, '/guillotine');
   const guillotineQuery = useQuery({
     queryKey: queryKeys.guillotine(leagueId, lens),
     queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
-    enabled: !isRestoring,
+    enabled: !isRestoring && guillotineAsked,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
   const matchup: MatchupResponse | null = matchupQuery.data ?? null;
@@ -300,7 +302,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
 
   if (!matchup || !matchup.my_team || !matchup.opponent || !matchup.comparison) {
     // A guillotine league has no head-to-head, so this empty state is only true once the guillotine read has said it is not one.
-    if (guillotineQuery.isPending) return <SkeletonPage label="Matchup" layout="detail" family="team" topInset={headerHeight} />;
+    if (guillotineAsked && guillotineQuery.isPending) return <SkeletonPage label="Matchup" layout="detail" family="team" topInset={headerHeight} />;
     const reason = matchup?.reason ?? '';
     const next = matchupNextAction(reason);
     const onNext = () => {
@@ -315,7 +317,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           title={
             reason === 'bye_week'
               ? matchupByeMessage(matchup?.playoff_bracket)
-              : (matchupReasonMessage(reason) ?? matchupOnlyMessages(leaguePlatformName(leagueId))[reason] ?? "Couldn't build this week's matchup for this league yet.")
+              : (matchupReasonMessage(reason, importedPlatformLabel(leagueId)) ?? matchupOnlyMessages(leaguePlatformName(leagueId))[reason] ?? "Couldn't build this week's matchup for this league yet.")
           }
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}
@@ -721,6 +723,7 @@ function TeamsValues({
       </View>
 
       <DashboardStatRow
+        topic="matchup"
         style={{ marginBottom: 0 }}
         items={[
           { label: 'Your value', icon: 'american-football-outline', iconColor: colors.success, value: formatSeasonValue(comparison.my_season_value) },
@@ -891,17 +894,15 @@ function LineupComparison({
         />
       ) : bestBall ? null : (
         <View style={styles.lineupControls}>
-          <View style={{ flex: 1 }}>
-            <SegmentedTabBar
-              options={[
-                { key: 'suggested' as const, label: 'Suggested', glyph: 'suggested' as const },
-                { key: 'actual' as const, label: 'Actual', glyph: 'actual' as const },
-              ]}
-              active={view}
-              onChange={onViewChange}
-            />
-          </View>
-          {canPlan ? <Button label="Edit lineup" variant="secondary" size="sm" onPress={() => planner.start(view)} /> : null}
+          <FilterDropdownButton<string>
+            label="Lineup shown"
+            select
+            options={LINEUP_VIEW_OPTIONS.map((o) => o.label)}
+            value={LINEUP_VIEW_OPTIONS.find((o) => o.value === view)!.label}
+            onChange={(label) => onViewChange(LINEUP_VIEW_OPTIONS.find((o) => o.label === label)!.value)}
+            testID="matchup-lineup-view"
+          />
+          {canPlan ? <Button label="Plan lineup" variant="secondary" size="sm" onPress={() => planner.start(view)} /> : null}
         </View>
       )}
       {rows.length === 0 ? (
@@ -1175,7 +1176,7 @@ function createStyles(colors: ThemeColors) {
     footnote: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },
     rangeToggle: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary },
     emptyNote: { fontSize: FS.bodySm, color: colors.textTertiary, textAlign: 'center', paddingVertical: spacing.md },
-    lineupControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    lineupControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     teamHeaderRow: { flexDirection: 'row', alignItems: 'center', paddingBottom: spacing.sm },
     teamHead: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
     teamHeadText: { flex: 1, minWidth: 0, gap: 1 },

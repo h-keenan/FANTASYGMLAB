@@ -38,6 +38,7 @@ import time
 from typing import Any, Callable
 
 import pandas as pd
+from modules import league_settings_check
 from modules.coerce import float_or_default
 
 ESPN_PLATFORM = "espn"
@@ -79,8 +80,13 @@ ESPN_SUPPORTED_LEAGUE_ROUTES: tuple[str, ...] = (
     # Answers with an empty list and reason espn_not_supported (ESPN exposes
     # no future-pick ownership), so Trade Analyzer runs players-only.
     "/draft-picks",
-    # Removing a saved league must always work, whatever its platform.
+    # Player name search and `?ids=` lookup over the league's own valued pool (the same pool as /rankings); `available_only`
+    # reads this league's own rosters. A private league is read with the caller's own login, like every route above.
+    "/players/search",
+    # Removing, archiving and restoring a saved league only write the caller's own saved row, whatever the platform.
     "/save",
+    "/archive",
+    "/restore",
 )
 _SUPPORTED_DYNAMIC_ROUTES = (re.compile(r"^/players/[^/]+/rank$"),)
 
@@ -98,8 +104,8 @@ ESPN_FEATURE_SUPPORT: tuple[dict[str, str], ...] = (
             "playoff odds aren't included."
         ),
     },
-    {"feature": "Dashboard", "status": "not_available", "note": ESPN_NOT_AVAILABLE_MESSAGE},
-    {"feature": "Matchup", "status": "not_available", "note": ESPN_NOT_AVAILABLE_MESSAGE},
+    {"feature": "Today", "status": "available", "note": "Your lineup, this week's matchup and the standings. Waiver adds, trade ideas and news aren't included."},
+    {"feature": "Matchup", "status": "available", "note": "This week's opponent, both lineups and what-if swaps."},
     {"feature": "Waivers", "status": "not_available", "note": ESPN_NOT_AVAILABLE_MESSAGE},
     {"feature": "Trade Hub and Trade Finder", "status": "not_available", "note": ESPN_NOT_AVAILABLE_MESSAGE},
     {"feature": "Alerts", "status": "not_available", "note": ESPN_NOT_AVAILABLE_MESSAGE},
@@ -491,6 +497,8 @@ def build_snapshot(
         },
         "scoring_settings": _scoring_settings(settings),
         "roster_positions": roster_positions,
+        # ESPN has no league type setting: it is inferred from the keeper count, so it is a guess.
+        "settings_provenance": {"league_type": "guess"},
     }
     unmatched_examples = [
         {key: _safe_text(item.get(key)) for key in ("name", "position", "team")}
@@ -829,4 +837,5 @@ def preview_payload(snapshot: dict[str, Any]) -> dict[str, Any]:
         "teams": list(snapshot["teams"]),
         "diagnostics": dict(snapshot["diagnostics"]),
         "features": [dict(item) for item in ESPN_FEATURE_SUPPORT],
+        "settings_check": league_settings_check.build_check(league, include_league_id=False, label="ESPN"),
     }

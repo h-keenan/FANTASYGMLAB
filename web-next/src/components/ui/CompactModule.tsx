@@ -7,6 +7,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { compactAriaLabel, compactParts, moduleIconFor, type CompactPart, type CompactTone } from "@/lib/compactModule";
 import { EXPAND_ROW_MIN_HEIGHT, EXPAND_TONE_COLOR, ExpandHeaderFace, ExpandPanel } from "@/components/ui/ExpandHeader";
 import type { TabIconName } from "@/lib/tabIcons";
+import type { Topic } from "@/lib/topicColors";
 import { simOpenKey, simParseOpen } from "@/lib/simLayout";
 import { ModuleErrorBoundary } from "@/components/ModuleErrorBoundary";
 import { Money } from "@/components/Money";
@@ -39,7 +40,8 @@ export function CompactModule({
   label,
   parts,
   summary,
-  tone = "accent",
+  tone,
+  topic,
   icon,
   iconNode,
   value,
@@ -68,6 +70,8 @@ export function CompactModule({
   /** Legacy right-aligned node (used when there are no `parts`). Prefer `parts`. */
   summary?: ReactNode;
   tone?: CompactTone;
+  /** The page topic (lib/topicColors.ts) that colours the header glyph; a `tone` (a state) wins over it. */
+  topic?: Topic;
   /** The tile icon (a tab-registry name). Defaults from the module id / title keywords. */
   icon?: TabIconName;
   /** A custom glyph drawn inside the tile instead of `icon` (the Fantasy Sim set). */
@@ -142,7 +146,7 @@ export function CompactModule({
   }
 
   return (
-    <AccentCard accent={accent ?? TONE_COLOR[tone]} as="section" compact glow={glow} className={sawLoading ? "min-w-0 content-reveal" : "min-w-0"} data-testid={testId}>
+    <AccentCard accent={accent ?? TONE_COLOR[tone ?? "accent"]} as="section" compact glow={glow} className={sawLoading ? "min-w-0 content-reveal" : "min-w-0"} data-testid={testId}>
       <div className="flex items-center gap-2" data-press={hasBody ? "card" : undefined}>
         <button
           type="button"
@@ -158,6 +162,7 @@ export function CompactModule({
             icon={icon ?? (moduleIconFor(id, typeof title === "string" ? title : name) as TabIconName)}
             iconNode={iconNode}
             tone={tone}
+            topic={topic}
             title={title}
             value={value}
             valueTone={valueTone}
@@ -184,7 +189,7 @@ export function CompactModule({
       {preview ? <div data-testid="compact-preview">{preview}</div> : null}
       {expandIn === "inline" ? (
         <Collapse open={open} id={bodyId} className="pt-1">
-          <ExpandPanel tone={tone}><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></ExpandPanel>
+          <ExpandPanel tone={tone ?? "accent"}><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></ExpandPanel>
         </Collapse>
       ) : (
         <Sheet open={open} onClose={() => setOverride(false)} title={name}>

@@ -80,6 +80,8 @@ export const USER_SCOPED_KEEP_BASES: readonly string[] = [
   "fgl:auto-popup-closed-day:name-match",
   "fgl:auto-popup-closed-day:trade-outcome",
   "fgl:launch-count",
+  // the experience level this account chose in setup that could not be saved yet; flushed on its next start or sign-in
+  "fgl:unsaved-experience-level",
 ];
 
 function isKeptUserScopedKey(key: string): boolean {
@@ -100,7 +102,7 @@ export const PURGE_UNSCOPED_KEYS: readonly string[] = [
   "fgl.lastLeague.v1",
   // web: return paths written before sign-in so the right page opens after it
   "fd_protected_route_return_path",
-  // web: "I asked to join this invite" (league code and time, one hour), written before the account exists (lib/simJoinIntent.ts)
+  // web and app: "I asked to join this invite" (league code and time, one hour), written before the account exists (web lib/simJoinIntent.ts, app lib/pendingJoin.ts)
   "fd_sim_join_intent",
   "fd_auth_return_path",
   // web: a trade handed from the public analyzer to the signed-in one

@@ -78,6 +78,7 @@ export default function PortfolioFreeStanding() {
     <AccentCard accent={colors.accent} style={styles.card}>
       <SectionHeading title={PORTFOLIO_FREE_HEADING} caption={league.leagueName} />
       <DashboardStatRow
+        topic="portfolio"
         items={[
           { label: 'Record', icon: 'flag-outline', value: portfolioRecordText(snapshot) },
           { label: TERMS.thisSeason, icon: 'trophy-outline', value: formatRank(snapshot.power_rank, snapshot.power_rank_tied), why: 'power_rank' },

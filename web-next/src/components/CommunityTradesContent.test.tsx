@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CommunityTradesContent } from "./CommunityTradesContent";
@@ -24,6 +24,18 @@ function item(overrides: Partial<CommunityTradeItem>): CommunityTradeItem {
 }
 
 describe("CommunityTradesContent", () => {
+  it("says so when the opt-out change could not be saved", async () => {
+    const onToggleOptOut = vi.fn(() => Promise.reject(new Error("offline")));
+    render(
+      <CommunityTradesContent trades={[]} reactionEmoji={REACTION_EMOJI} optedOut={false} onReact={vi.fn()} onToggleOptOut={onToggleOptOut} />,
+    );
+
+    fireEvent.click(screen.getByRole("switch", { name: "Show my trades in this feed" }));
+
+    expect(await screen.findByText("Could not save that change, so it was set back. Try again.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Show my trades in this feed" })).not.toBeDisabled());
+  });
+
   it("shows the no-trades empty state", () => {
     render(
       <CommunityTradesContent

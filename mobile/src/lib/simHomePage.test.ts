@@ -38,6 +38,8 @@ const off: HomeSources = {
   leagues: { status: "off" },
   myLobbies: { status: "off" },
   offers: {},
+  gaps: {},
+  away: {},
 };
 const on = <T,>(data: T) => ({ status: "on" as const, data });
 
@@ -93,6 +95,12 @@ it("Your turn is empty when nothing waits and names a draft or a trade offer whe
   const offers = simHomeModel([], { ...off, leagues: on([lg]), offers: { L1: 2 } }, false).turn;
   assert.equal(offers[0]!.line, "2 trade offers for you");
   assert.deepEqual(offers[0]!.target, { type: "trades", id: "L1" });
+  const gaps = simHomeModel([], { ...off, leagues: on([lg]), gaps: { L1: 1 } }, false).turn;
+  assert.equal(gaps[0]!.line, "1 starting spot needs a player");
+  assert.equal(gaps[0]!.button, "Set lineup");
+  assert.deepEqual(gaps[0]!.target, { type: "lineup", id: "L1" });
+  assert.equal(simHomeModel([], { ...off, leagues: on([lg]), gaps: { L1: 3 } }, false).turn[0]!.line, "3 starting spots need a player");
+  assert.equal(simHomeModel([], { ...off, leagues: on([{ ...lg, is_member: false }]), gaps: { L1: 3 } }, false).turn.length, 0);
 });
 
 it("the list tags friends, ranked and solo, skips Gauntlet pools and lobbies that became leagues", () => {
@@ -105,6 +113,17 @@ it("the list tags friends, ranked and solo, skips Gauntlet pools and lobbies tha
   const s: HomeSources = { ...off, leagues: on([friendsLeague, ranked, pool, notMine]), myLobbies: on([waiting, became, LOBBY_OWN_COPY]) };
   const rows = simHomeModel([game("g1")], s, false).rows;
   assert.deepEqual(rows.map((r) => `${r.tag}:${r.title}`), ["FRIENDS:Thursday Lights", "FRIENDS:Sunday Crew", "RANKED:Gold II league", "SOLO:Redraft · 12 teams"]);
+});
+
+it("a finished league's row says how you finished, with the trophy only for a win, and says Finished when the server sent nothing", () => {
+  const line = (over: Partial<LeagueSummary>) => {
+    const row = simHomeModel([], { ...off, leagues: on([leagueSummary({ id: "F1", kind: "friends", status: "complete", is_member: true, ...over })]) }, false).rows[0]!;
+    return [row.line, row.won === true];
+  };
+  assert.deepEqual(line({ finish: { place: 1, of: 12, champion: "Mud Dogs", won: true } }), ["You won it all", true]);
+  assert.deepEqual(line({ finish: { place: 4, of: 12, champion: "Mud Dogs", won: false } }), ["You finished 4th of 12. Champion: Mud Dogs", false]);
+  assert.deepEqual(line({}), ["Finished", false]);
+  assert.deepEqual(line({ status: "playing", finish: { place: 4, of: 12, champion: "Mud Dogs", won: false } }), line({ status: "playing" }));  // a league still playing never shows a finish
 });
 
 it("See all: a handful first, then every row", () => {
@@ -149,13 +168,14 @@ it("reads: league offers are counted for the few friend leagues in play", async 
     lobbyOptions: () => Promise.reject(Object.assign(new Error("x"), { status: 404 })),
     myLobbies: () => Promise.reject(Object.assign(new Error("x"), { status: 404 })),
     myLeagues: () => Promise.resolve({ ok: true, reason: "", leagues: [lg] }),
-    leagueHome: () => Promise.resolve({ ok: true, reason: "", trades: { incoming: 3, outgoing: 0, waiting: 0 } }),
+    leagueHome: () => Promise.resolve({ ok: true, reason: "", trades: { incoming: 3, outgoing: 0, waiting: 0 }, you: { team_id: "1", team_name: "Mine", name_hidden: false, mode: "human", roster_size: 16, record: null, lineup_gaps: 2 } }),
   };
   let last: HomeSources = EMPTY_SOURCES;
   const stop = startHomeReads(calls, (s) => (last = s));
   await new Promise((r) => setTimeout(r, 20));
   stop();
   assert.deepEqual(last.offers, { F1: 3 });
+  assert.deepEqual(last.gaps, { F1: 2 });
 });
 
 it("an answer that lands after the page closes is ignored", async () => {
@@ -165,4 +185,17 @@ it("an answer that lands after the page closes is ignored", async () => {
   stop();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(n, 0);
+});
+
+it("a missed week is the first thing on Your turn, with one tap that checks in", () => {
+  const lg = leagueSummary({ id: "F9", name: "Sunday", ranked: false, status: "playing", kind: "friends", is_member: true } as Partial<LeagueSummary>);
+  const away = { missed: 1, after: 2, takeover: true, ai_runs: false, taken_over: false };
+  const turn = simHomeModel([], { ...off, leagues: on([lg]), gaps: { F9: 2 }, away: { F9: { away, week: 5 } } }, false).turn;
+  assert.equal(turn[0]!.key, "away:F9");
+  assert.equal(turn[0]!.button, "I'm here");
+  assert.equal(turn[0]!.line, "You missed a week. One more missed week and an AI GM runs your team.");
+  assert.deepEqual(turn[0]!.target, { type: "here", id: "F9", week: 5 });
+  assert.equal(turn.length, 2); // the lineup item is still there
+  assert.equal(simHomeModel([], { ...off, leagues: on([lg]), away: { F9: { away: { ...away, takeover: false }, week: 5 } } }, false).turn.length, 0);
+  assert.equal(simHomeModel([], { ...off, leagues: on([{ ...lg, is_member: false }]), away: { F9: { away, week: 5 } } }, false).turn.length, 0);
 });

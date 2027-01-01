@@ -71,7 +71,7 @@ export interface LineupCheckTeam {
 export interface CommissionerLineupsResponse {
   ok: boolean;
   is_premium: boolean;
-  upsell?: { title?: string; body?: string } | null;
+  upsell?: { title?: string; body?: string; cta?: string } | null;
   reason: string;
   week: number | null;
   projection_ready: boolean;

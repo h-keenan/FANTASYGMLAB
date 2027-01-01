@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { simNotifBadge, simNotifGroups, simNotifKey, simNotifMarkAllRead, simNotifParseCursor, simNotifTargetTab, simNotifTime, simNotifUnread, simBannerAdvanceCursor, simBannerCursorKey, simWaiverBannerItems, simWaiverNotice, type SimNotification } from './simNotifications.ts';
+import { simNotifBadge, simNotifGroups, simNotifKey, simNotifMarkAllRead, simNotifParseCursor, simNotifReconcile, simNotifTargetTab, simNotifTime, simNotifUnread, simBannerAdvanceCursor, simBannerCursorKey, simWaiverBannerItems, simWaiverNotice, type SimNotification } from './simNotifications.ts';
 
 const n = (seq: number, week: number): SimNotification => ({ id: `k:${seq}`, seq, week, kind: 'k', icon: 'trade', headline: `h${seq}`, target: { screen: 'home' } });
 
@@ -54,4 +54,18 @@ test('claim won / lost banner words carry J. Surname and the real reason', () =>
   const old = simWaiverNotice({ ...claim(23, 'claim_lost'), player: undefined, reason: undefined });
   assert.equal(old.title, "Claim lost: Ja'Marr Chase");
   assert.equal(old.line, undefined);
+});
+
+const recapAt = (seq: number, at?: string) => ({ seq, at });
+
+test('after an Undo the cursor drops to just before the first replayed item and what was read stays read', () => {
+  const items = [recapAt(30, 'T9'), recapAt(20, 'T9'), recapAt(10, 'T1')];
+  assert.equal(simNotifReconcile(50, 'T5', items, { seq: 31, at: 'T9' }), 19);
+  assert.equal(simNotifReconcile(19, 'T5', items, { seq: 31, at: 'T9' }), 19);
+  assert.equal(simNotifReconcile(50, 'T5', [recapAt(40, 'T4'), recapAt(10, 'T1')], { seq: 51, at: 'T4' }), 50);
+});
+
+test('without a stamp a cursor above the newest number is reset to it', () => {
+  assert.equal(simNotifReconcile(50, '', [recapAt(30), recapAt(20)], { seq: 31 }), 31);
+  assert.equal(simNotifReconcile(20, '', [recapAt(30)], { seq: 31 }), 20);
 });

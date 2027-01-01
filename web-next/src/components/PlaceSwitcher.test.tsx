@@ -311,3 +311,31 @@ describe("computers: the same button at the start of the top bar, opening a menu
     expect(nav.push).toHaveBeenCalledWith("/sim-leagues");
   });
 });
+
+describe("the switcher rows, record and place", () => {
+  const snapshot = (rows: Record<string, { wins: number | null; losses: number | null; ties?: number | null; power_rank: number | null }>) =>
+    JSON.stringify({
+      index: { ok: true, is_premium: true, saved_leagues: Object.keys(rows).map((league_id) => ({ league_id, league_name: league_id })) },
+      rows: Object.fromEntries(Object.entries(rows).map(([id, league]) => [id, { at: Date.now(), data: { ok: true, is_premium: true, lens: "Dynasty", failed_league: null, upsell: null, league: { league_id: id, ties: 0, power_rank_tied: false, ...league } } }])),
+    });
+
+  it("shows record and place from the Your leagues snapshot on this device, and keeps the old line for a league it has no row for", async () => {
+    window.localStorage.setItem("fd:portfolio:v1:u1:Dynasty", snapshot({ L1: { wins: 7, losses: 3, power_rank: 2 } }));
+    const fetched = vi.spyOn(globalThis, "fetch");
+    render(<ShellHeader actions={null} />);
+    fireEvent.click(button());
+    await waitFor(() => expect(rows()).toHaveLength(6));
+    expect(rowFor(/Corner Booth/)).toHaveTextContent("7-3, roster power #2");
+    expect(rowFor(/Office League/)).not.toHaveTextContent("roster power");
+    // Reading the snapshot is not a network call.
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it("without a snapshot the rows read exactly as before", async () => {
+    render(<ShellHeader actions={null} />);
+    fireEvent.click(button());
+    await waitFor(() => expect(rows()).toHaveLength(6));
+    expect(rowFor(/Corner Booth/)).not.toHaveTextContent("roster power");
+    expect(rowFor(/Corner Booth/)).not.toHaveTextContent("7-3");
+  });
+});

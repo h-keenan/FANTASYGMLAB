@@ -207,3 +207,44 @@ def test_a_log_with_pickups_replays_to_the_same_digest():
     lg.settle(1)
     state = lg.state()
     assert fold(lg.snap, lg.store.load_events(lg.lid, 0)).digest() == state.digest()
+
+
+def test_a_bidding_league_allows_the_free_pickup_too_and_charges_no_budget():
+    """The claim sheet shows "Add now" in a bidding league exactly because the server accepts it there: nothing is paid whatever the waiver rule."""
+
+    lg = League("bidding", 100)
+    ann = lg.tid("ann")
+    before = lg.state()
+    wire = repr(before.wire)
+    add = lg.free("RB")
+    out = lg.cmd("ann", "pickup", lg.early(), add=add, drop=before.rosters[ann][-1])
+    assert out["ok"], out
+    after = lg.state()
+    assert add in after.rosters[ann]
+    assert repr(after.wire) == wire  # no budget spent, no turn in the rolling order
+
+
+def test_a_player_on_waivers_is_marked_so_the_page_hides_add_now_exactly_where_the_server_refuses():
+    """``on_waivers`` on a player row (the page's reason to hide "Add now") is true for exactly the players the pickup command refuses as ``on_waivers``."""
+
+    from modules.sim import real_week
+
+    lg = League()
+    gone = with_room(lg, "ann")
+    state = lg.state()
+    assert gone in state.waived
+    snap = core_snapshot(lg)
+    ctx = real_week.context(lg.store, lg.store.get(lg.lid), snap, state, lg.tid("ben"), lg.early())
+    row = {"id": gone, "kind": "player", "name": snap.players[gone].name, "pos": snap.players[gone].pos}
+    real_week.mark_player(row, snap, state, ctx)
+    assert row["on_waivers"] is True
+    other = lg.free("WR")
+    row2 = {"id": other, "kind": "player", "name": snap.players[other].name, "pos": snap.players[other].pos}
+    real_week.mark_player(row2, snap, state, ctx)
+    assert row2["on_waivers"] is False
+
+
+def core_snapshot(lg: League):
+    from modules.sim import league_core as core
+
+    return core.get_snapshot(lg.store, lg.lid)

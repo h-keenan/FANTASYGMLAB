@@ -47,6 +47,8 @@ import {
   type SimGameResult,
   type SimWeekRecap,
 } from '../lib/simGame';
+import { ordinal } from '../lib/simLeagues';
+import { realSeasonNote } from '../lib/simReal';
 import { buildReviewShareModel, buildSimReviewSections } from '../lib/simReview';
 import { SIM_REVIEW_COLLAPSED_ON_PHONE, SIM_REVIEW_VIEWS, simReviewViewFor, type SimReviewView } from '../lib/simLayout';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -336,6 +338,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   const tone = simGradeTone(view.letter);
   const toneColor = simToneColor(tone, colors);
   const mine = view.mine;
+  const finalPlace = ctx.caps?.real && mine?.rank ? ordinal(mine.rank) : '';
   const youWon = Boolean(view.championId && view.championId === mine?.team_id);
   const record = mine ? `${mine.wins}-${mine.losses}${mine.ties ? `-${mine.ties}` : ''}` : '';
   const shareModel = buildReviewShareModel({
@@ -357,9 +360,12 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
       <AccentCard accent={toneColor}>
         <AppText style={styles.kicker}>Season in review</AppText>
         <SimPopIn style={common.row}>
-          <AppText style={[styles.grade, { color: toneColor }]} accessibilityLabel={`Grade ${view.letter}`}>
-            {view.letter || '-'}
-          </AppText>
+          {/* A real league has no letter grade: its big mark is the final place; with neither there is no box at all. */}
+          {view.letter || (ctx.caps?.real && finalPlace) ? (
+            <AppText style={[styles.grade, { color: toneColor }]} accessibilityLabel={view.letter ? `Grade ${view.letter}` : `Finished ${finalPlace}`}>
+              {view.letter || finalPlace}
+            </AppText>
+          ) : null}
           <View style={common.grow}>
             <View style={common.wrapRow}>
               {record ? <AppText style={common.title}>{record}</AppText> : null}
@@ -380,10 +386,10 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. A Daily Season has no second season: its card above holds the main button. */}
         {game.daily || league ? null : <Button label="Play again" onPress={onNewGame} style={{ alignSelf: 'stretch' }} />}
         {league ? <Button label="League results" onPress={onHub} style={{ alignSelf: 'stretch' }} /> : null}
-        <View style={common.wrapRow}>
-          {league ? null : <Button label="All games" variant="secondary" onPress={onHub} />}
-          <Button label="Share your season" variant="secondary" onPress={() => setSharing(true)} />
-          <SeasonWrappedLauncher label="Season Wrapped" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
+        <View style={common.stack}>
+          {league ? null : <Button label="All games" variant="secondary" onPress={onHub} style={{ alignSelf: 'stretch' }} />}
+          <Button label="Share your season" variant="secondary" onPress={() => setSharing(true)} style={{ alignSelf: 'stretch' }} />
+          <SeasonWrappedLauncher label="Season Wrapped" fullWidth load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
         </View>
       </AccentCard>
       )}
@@ -414,7 +420,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         <SeasonReviewSections sections={sections} only={sections.filter((sec) => simReviewViewFor(sec.id) === tab).map((sec) => sec.id)} closed={SIM_REVIEW_COLLAPSED_ON_PHONE} />
       )}
       <AppText style={common.muted}>
-        {league
+        {ctx.caps?.real
+          ? realSeasonNote(game.settings.regular_weeks)
+          : league
           ? `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs with your league; nothing here touches your real leagues.`
           : `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs against AI managers; nothing here touches your real leagues.`}
       </AppText>

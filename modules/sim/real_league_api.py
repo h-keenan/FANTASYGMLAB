@@ -106,9 +106,16 @@ def add_real_league_routes(
         sched = svc.schedule(season, clock(), rosters=True)
         have = age_check.stored(svc.lb, uid_of(user))
         reason = "" if sched.open else (real_league.NOT_PUBLISHED if sched.status == real_league.NOT_PUBLISHED else real_league.SEASON_STARTED)
+        try:
+            left = svc.hosting_left(uid_of(user), pro)
+        except SimStoreError:
+            left = 1  # the options never needed the lobby tables: a create that cannot be counted is not refused here
+        # at the limit, the create page says so before anybody fills in a form
+        at_limit = sched.open and (pro or not used) and left <= 0
         return lobby.reply(
-            season=season, seasons=list(seasons), open=sched.open, why_not=reason, message=MESSAGES.get(reason, ""), is_premium=pro,
-            free_season_used=used, can_create=sched.open and (pro or not used), upsell=None if pro or not used else lobby.UPSELL_HOST,
+            season=season, seasons=list(seasons), open=sched.open, why_not=reason or ("lobby_limit_reached" if at_limit else ""),
+            message=MESSAGES.get(reason, "") or (lobby.limit_message(pro) if at_limit else ""), is_premium=pro,
+            free_season_used=used, can_create=sched.open and (pro or not used) and left > 0, upsell=None if pro or not used else lobby.UPSELL_HOST,
             first_kickoff_at=sched.first_kickoff.strftime("%Y-%m-%dT%H:%M:%SZ") if sched.first_kickoff else None,
             age_known=have is not None, min_age=age_check.MIN_AGE, name_max=lobby.NAME_MAX, team_name_max=lobby.TEAM_NAME_MAX,
             default_teams=lobby.DEFAULT_TEAMS, **real_league.options())

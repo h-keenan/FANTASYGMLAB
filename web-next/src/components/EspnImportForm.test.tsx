@@ -157,7 +157,7 @@ describe("ESPN import in the Connect League flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /find my mfl league/i }));
 
     await waitFor(() => expect(screen.getByText("Dynasty Pioneer")).toBeInTheDocument());
-    expect(api.previewImportedLeague).toHaveBeenCalledWith("mfl", "10015", expect.any(Number));
+    expect(api.previewImportedLeague).toHaveBeenCalledWith("mfl", "10015", null); // no season picked: the server tries the likely ones
     expect(screen.getByText(/9 of 10 rostered players matched/i)).toBeInTheDocument();
     expect(screen.getByText(/zzyzx unmappable \(WR\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
@@ -272,7 +272,7 @@ describe("ESPN import in the Connect League flow", () => {
       espnS2: "AEB" + "x".repeat(60),
       swid: "{12345678-1234-1234-1234-123456789ABC}",
       leagueId: "42654852",
-      season: expect.any(Number),
+      season: undefined,
     });
     expect(api.previewEspnLeague).toHaveBeenCalledTimes(2);
   });
@@ -290,6 +290,21 @@ describe("ESPN import in the Connect League flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /test on my league and connect/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/didn't accept/i));
     expect(api.previewEspnLeague).toHaveBeenCalledTimes(1);
+  });
+
+  it("a saved login ESPN refuses opens the login form for fresh values, and never says it is connected", async () => {
+    vi.mocked(api.getEspnCredentialStatus).mockResolvedValueOnce({ ok: true, available: true, saved: true });
+    vi.mocked(api.previewEspnLeague).mockResolvedValue({ ok: false, reason: "espn_login_rejected", message: "x", can_connect: true });
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText(/espn login connected/i);
+    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    expect(await screen.findByText(/didn't accept your saved login\. Paste fresh values/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("espn_s2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use a different league" }));
+    expect(screen.getByText("ESPN didn't accept your saved login.")).toBeInTheDocument();
+    expect(screen.queryByText(/espn login connected/i)).toBeNull();
   });
 
   it("shows a saved ESPN login and removes it", async () => {

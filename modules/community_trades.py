@@ -106,6 +106,8 @@ services/mobile_api_service.py's react endpoint.
 
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
@@ -132,6 +134,29 @@ INTERESTING_CONFIDENCE = "high"
 # modules.trade_outcome_results's own module docstring on that); revisit
 # only once real volume makes a flat limit feel thin.
 COMMUNITY_FEED_LIMIT = 40
+
+
+# What a stored player id may look like (Sleeper ids are digits or a team code such as "KC"), and the one draft-pick label
+# our own code writes ("2027 Round 2", optionally followed by the original owner's team name in brackets, which is dropped).
+PLAYER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+_PICK_LABEL_RE = re.compile(r"^(20\d\d) Round ([1-9]\d?)(?: \(.{1,120}\))?$")
+MAX_VALUE_SCORE = 100_000.0
+
+
+def clean_player_id(value: Any) -> str:
+    """The id when it has the shape of a real one, otherwise "" (so the asset can never be tracked or shown by id)."""
+
+    text = str(value or "").strip()
+    return text if PLAYER_ID_RE.match(text) else ""
+
+
+def clean_value_score(value: Any) -> float | None:
+    """A finite score within the range our own valuations produce, otherwise None."""
+
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    score = float(value)
+    return score if math.isfinite(score) and 0.0 <= score <= MAX_VALUE_SCORE else None
 
 
 def _safe_text(value: Any, default: str = "") -> str:
@@ -189,6 +214,7 @@ def fetch_interesting_trade_outcomes(config: CommunityFeedConfig) -> list[dict[s
                 "select": "id,user_id,trade_summary,outcome_recorded_at,shared_at,result_summary,result_computed_at",
                 "outcome": "eq.yes",
                 "result_summary->>status": "eq.ready",
+                "result_summary->>basis_version": "not.is.null",
                 "result_summary->>confidence": f"eq.{INTERESTING_CONFIDENCE}",
                 "result_summary->>verdict": f"in.({verdicts})",
                 "order": "result_computed_at.desc",
@@ -295,27 +321,40 @@ def _magnitude_score(result_summary: Mapping[str, Any]) -> float:
     return max(avg_per_week, value_delta)
 
 
-def _anonymized_assets(assets: Any) -> list[dict[str, Any]]:
+def _directory_name(entry: Mapping[str, Any]) -> str:
+    name = _safe_text(entry.get("full_name")) or " ".join(
+        part for part in (_safe_text(entry.get("first_name")), _safe_text(entry.get("last_name"))) if part
+    )
+    return name[:80]
+
+
+def _anonymized_assets(assets: Any, players_lookup: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Public display fields for one side of a trade, taken from OUR player directory by id, never from the text the
+    sharer sent. An id the directory does not know is dropped. A draft pick has no id: it is kept only when its label
+    has the exact shape our own code writes, and is shown in that canonical form. Anything else is dropped."""
+
     if not isinstance(assets, list):
         return []
     cleaned: list[dict[str, Any]] = []
     for asset in assets[:10]:
         if not isinstance(asset, Mapping):
             continue
-        # Player name/position/id are public NFL-player facts, not
-        # user-identifying — only partner_team_name/league_id/user_id (never
-        # included here) would be. value_score is likewise just this app's
-        # own public-ish valuation opinion of that player, not user data.
-        entry: dict[str, Any] = {
-            "name": _safe_text(asset.get("name")),
-            "position": _safe_text(asset.get("position")),
-        }
-        player_id = _safe_text(asset.get("player_id"))
+        player_id = clean_player_id(asset.get("player_id"))
+        entry: dict[str, Any]
         if player_id:
-            entry["player_id"] = player_id
-        value_score = asset.get("value_score")
-        if isinstance(value_score, (int, float)):
-            entry["value_score"] = float(value_score)
+            known = players_lookup.get(player_id)
+            name = _directory_name(known) if isinstance(known, Mapping) else ""
+            if not name:
+                continue
+            entry = {"name": name, "position": _safe_text(known.get("position"))[:8], "player_id": player_id}
+        else:
+            pick = _PICK_LABEL_RE.match(_safe_text(asset.get("name")))
+            if not pick:
+                continue
+            entry = {"name": f"{pick.group(1)} Round {pick.group(2)}", "position": "PICK"}
+        value_score = clean_value_score(asset.get("value_score"))
+        if value_score is not None:
+            entry["value_score"] = value_score
         cleaned.append(entry)
     return cleaned
 
@@ -327,12 +366,15 @@ def build_community_feed_items(
     reaction_rows: Iterable[Mapping[str, Any]] | None = None,
     viewer_user_id: str = "",
     limit: int = COMMUNITY_FEED_LIMIT,
+    players_lookup: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
     """Pure projection: raw service-role trade_outcomes rows (already
     filtered to 'interesting' by fetch_interesting_trade_outcomes' query) ->
     fully anonymized, reaction-annotated feed items, sorted "craziest"
     (biggest real edge) first, then most-recently-resolved. Excludes any
-    row whose user_id is in opted_out_user_ids. Never includes
+    row whose user_id is in opted_out_user_ids, and any row where a side has
+    no asset we can name from `players_lookup` (our own player directory:
+    names and positions never come from the text a sharer sent). Never includes
     user_id/league_id/partner_team_name in its output — see module
     docstring's "ANONYMIZATION CHOICE" section.
     """
@@ -367,12 +409,17 @@ def build_community_feed_items(
             continue
         trade_summary = row.get("trade_summary") if isinstance(row.get("trade_summary"), Mapping) else {}
         occurred_at = row.get("outcome_recorded_at") or row.get("shared_at")
+        send = _anonymized_assets(trade_summary.get("send"), players_lookup)
+        receive = _anonymized_assets(trade_summary.get("receive"), players_lookup)
+        if not send or not receive:
+            # A side with nothing we can name is not a trade worth showing.
+            continue
 
         items.append(
             {
                 "id": outcome_id,
-                "send": _anonymized_assets(trade_summary.get("send")),
-                "receive": _anonymized_assets(trade_summary.get("receive")),
+                "send": send,
+                "receive": receive,
                 "verdict": verdict,
                 "verdict_label": _safe_text(result_summary.get("verdict_label")),
                 "confidence": result_summary.get("confidence"),

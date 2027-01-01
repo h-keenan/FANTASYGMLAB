@@ -94,3 +94,11 @@ test('an imported league drops a remembered page it cannot open', () => {
   assert.deepEqual(landingRoute(espn, { name: 'GmGame', params: {} }), { name: 'Dashboard', params });
   assert.deepEqual(landingRoute(league, { name: 'MyTeam', params: L }), { name: 'MyTeam', params: L });
 });
+
+test("a friends league's draft room and season review keep that league's bar and their own page title", () => {
+  for (const name of ['SimLeagueDraft', 'SimLeagueSeason']) {
+    const place = placeForRoute(name, { id: 'S1' });
+    assert.deepEqual(place, { kind: 'simLeague', id: 'S1', section: 'home' }, name);
+    assert.equal(isPlaceRootRoute(name), false, name);
+  }
+});

@@ -39,8 +39,7 @@ import { useUnreadAlerts } from '../lib/useUnreadAlerts';
 import { api, type DashboardResponse, type RankedPlayer } from '../lib/api';
 import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
-import { accentColor } from '../lib/destinationAccent';
-import { ACCENT_BY_DESTINATION } from '../lib/destinationAccents.generated';
+import { pageTopicColor } from '../lib/destinationAccent';
 import { queryKeys } from '../lib/queryKeys';
 import { TERMS } from '../lib/terms';
 import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
@@ -49,6 +48,8 @@ import { ROUTE_BY_PAGE, searchOrbDestinations, type OrbSearchHit } from '../lib/
 import { getSeenTradeIdeaCount } from '../lib/tradeHubSeen';
 import { dashboardTradeIdeaCount, tradeIdeaDot } from '../lib/tradeIdeaDot';
 import { useSavedLeagues, type SavedLeagueRow } from '../lib/useSavedLeagues';
+import { decideOrbOpen } from '../lib/orbOpen';
+import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
 import { showProMarkers } from '../lib/plan';
 import { PRO, getEntitlementTier, isAtLeast } from '../lib/revenuecat';
 import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
@@ -117,8 +118,8 @@ function destinationFor(colors: ThemeColors, page: NavCatalogPage): Destination 
     icon: ICON_BY_PAGE[page.key],
     tab: TAB_BY_PAGE[page.key],
     needsLeague: page.leagueScoped,
-    // The catalog key is the accent table's id where it has one (a renamed label such as Draft Center -> Draft keeps its accent).
-    color: accentColor(colors, ACCENT_BY_DESTINATION[page.key] ? page.key : page.label),
+    // One topic colour per page (lib/topicColors.ts), the same one the side menu and the page's own icons wear.
+    color: pageTopicColor(colors, page.key),
     subtitle: page.subtitle,
     pro: page.pro,
     pageKey: page.key,
@@ -443,6 +444,9 @@ export default function GmOrb() {
   const hasSwitchRow = pageRows.some((r) => r.key === 'switch');
   const league = open ? currentLeagueContext() ?? fallbackLeague : null;
   const currentRouteName = open && navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
+  // The page's own rows ("This league") wear the page's topic colour; a page with no topic keeps them neutral.
+  const currentPageKey = currentRouteName ? Object.keys(ROUTE_BY_PAGE).find((key) => ROUTE_BY_PAGE[key] === currentRouteName) : undefined;
+  const pageRowColor = currentPageKey ? pageTopicColor(colors, currentPageKey) : colors.textSecondary;
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isRestoring = useIsRestoring();
   // Shares its cache entry with Dashboard/Alerts/LeagueDetail/RecapScreen's
@@ -523,6 +527,7 @@ export default function GmOrb() {
   // minute old), the unread count is a cached read of the newest alerts (same freshness), and the Trade Hub dot is worked out from
   // the Today read already in the cache, so opening the menu starts no heavy read (it used to fire the trade-idea read every time).
   const { leagues: savedLeagues } = useSavedLeagues({ enabled: open });
+  const promptNoLeague = useNoLeaguePrompt();
   const alertsLeagueId = league?.leagueId ?? '';
   const unreadAlertCount = useUnreadAlerts(alertsLeagueId, open);
 
@@ -629,12 +634,16 @@ export default function GmOrb() {
       navigationRef.dispatch(StackActions.popTo(destination.route));
       return;
     }
-    // No league yet (a new account): never close the sheet and do nothing; Home is where a league is connected.
-    if (!league) {
-      navigationRef.dispatch(StackActions.popTo('Home'));
+    // No league in view: the last one used, else a saved one this page can open for; with none, say so and lead to Add league
+    // (sending it to Home did nothing when Home was already open).
+    const decision = decideOrbOpen({ route: destination.route, needsLeague: true, league, savedLeagues });
+    if (decision.kind === 'prompt') {
+      promptNoLeague(destination.label, decision.otherSitesOnly);
       return;
     }
-    navigationRef.dispatch(StackActions.popTo(destination.route, tabParams ? { ...league, ...tabParams } : league));
+    const target = decision.league;
+    if (!target) return;
+    navigationRef.dispatch(StackActions.popTo(destination.route, tabParams ? { ...target, ...tabParams } : target));
   };
 
   // A search hit is the page or one of its tabs; a tab hit is a row of its
@@ -785,7 +794,7 @@ export default function GmOrb() {
                     {pageRows.map((row) => (
                       <NavRow
                         key={row.key}
-                        destination={{ label: row.title, route: row.key, icon: row.iconName as IconName, color: colors.textSecondary, subtitle: row.value ?? '' }}
+                        destination={{ label: row.title, route: row.key, icon: row.iconName as IconName, color: pageRowColor, subtitle: row.value ?? '' }}
                         isCurrent={false}
                         onPress={() => runPageRow(row)}
                       />

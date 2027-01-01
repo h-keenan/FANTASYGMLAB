@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { TERMS } from "@/lib/terms";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -86,16 +87,14 @@ function SimBanner({ scope }: { scope: string }) {
 function ForecastSkeleton() {
   return (
     <div className="flex flex-col gap-4" role="status" aria-label="Building your forecast">
-      <SkeletonCard lines={4} />
-      <SkeletonCard lines={3} />
-      <SkeletonCard lines={5} />
+      <DeskColumns sideSize="half" main={<><SkeletonCard lines={4} /><SkeletonCard lines={3} /></>} side={<SkeletonCard lines={5} />} />
     </div>
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, desk = false }: { children: React.ReactNode; desk?: boolean }) {
   return (
-    <main className="page-shell">
+    <main className={desk ? "page-shell page-shell-desk" : "page-shell"}>
       <PageTitle page={TERMS.seasonForecast} />
       {children}
     </main>
@@ -172,7 +171,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
 
   if (phase.kind === "loading") {
     return (
-      <Shell>
+      <Shell desk>
         <p className="text-sm font-semibold" role="status">
           Playing out the rest of your season…
         </p>
@@ -231,15 +230,10 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
     );
   }
   if (phase.kind === "problem") {
-    // A failure or an unresolved team: retry only, no promo under it.
+    // A failure or an unresolved team: the shared error state with Try again under the page's own title, no promo under it.
     return (
       <Shell>
-        <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>
-          {phase.message}
-        </p>
-        <Button variant="secondary" onClick={refresh}>
-          Try again
-        </Button>
+        <ErrorState bare message={phase.message} onRetry={refresh} />
       </Shell>
     );
   }
@@ -270,7 +264,11 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
   ];
 
   return (
-    <Shell>
+    <Shell desk>
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       {refreshFailed ? <RefreshFailedStrip onRetry={refresh} /> : null}
       <SimBanner scope={simScopeLine(forecast, data.mode, data.as_of)} />
 
@@ -311,7 +309,10 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
           </div>
         ))}
       </div>
-
+      </>
+        }
+        side={
+      <>
       <section className="flex flex-col gap-3" aria-labelledby="sim-swing">
         <SectionHeading id="sim-swing" note={simFactorsIntro(forecast.swing_factors)}>
           What swings your season
@@ -358,6 +359,9 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
           ))}
         </ul>
       ) : null}
+      </>
+        }
+      />
     </Shell>
   );
 }

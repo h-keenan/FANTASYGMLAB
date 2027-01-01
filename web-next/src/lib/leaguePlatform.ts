@@ -9,6 +9,8 @@
  * loading, and the API refuses those routes for ESPN ids too.
  */
 
+import { nflSeason } from "./seasonYear";
+
 export const ESPN_NOT_AVAILABLE_MESSAGE = "Not available for ESPN leagues.";
 
 /**
@@ -60,41 +62,72 @@ export function notAvailableMessage(leagueId: string | null | undefined): string
   return `Not available for ${importedPlatformLabel(leagueId) || "ESPN"} leagues.`;
 }
 
-/** First path segment of every league-scoped page an ESPN league can open. */
-export const ESPN_SUPPORTED_SEGMENTS = new Set([
-  "dashboard",
-  "matchup",
-  "my-team",
-  "trade-analyzer",
-  "players",
-  "player-compare",
-  "league-rankings",
-]);
+/**
+ * What an imported league (ESPN, Yahoo, MFL, Fleaflicker) can serve: the league-scoped API routes, the part after
+ * /v1/leagues/{id}. The ONE statement the server gate, the web pages and the app screens all follow. It mirrors
+ * modules/espn_leagues.py ESPN_SUPPORTED_LEAGUE_ROUTES; tests/test_imported_league_support_parity.py fails when the two,
+ * the web page table below or the app's screen table disagree.
+ */
+export const IMPORTED_LEAGUE_ROUTES: readonly string[] = [
+  "",
+  "/users",
+  "/rosters",
+  "/team-profiles",
+  "/team-rankings",
+  "/my-roster",
+  "/my-team",
+  "/my-team-needs",
+  "/rankings",
+  "/trade-analyzer",
+  "/dashboard",
+  "/matchup",
+  "/matchup/what-if",
+  "/draft-picks",
+  "/players/search",
+  "/save",
+  "/archive",
+  "/restore",
+];
+const IMPORTED_PLAYER_RANK_ROUTE = /^\/players\/[^/]+\/rank$/;
 
-/** First path segment of every page that takes a league id as its second segment. */
-const LEAGUE_SCOPED_SEGMENTS = new Set([
-  "dashboard",
-  "alerts",
-  "my-team",
-  "matchup",
-  "waivers",
-  "players",
-  "player-compare",
-  "league-rankings",
-  "trade-hub",
-  "trade-finder",
-  "trade-offer",
-  "trade-analyzer",
-  "gm-plan",
-  "gm-targets",
-  "team-situation",
-  "draft-center",
-  "fantasy-sim",
-  "live-draft",
-  "league-recaps",
-  "commissioner",
-  "guess-the-player-leaderboard",
-]);
+/** Whether the league's own platform can answer this league-scoped route. Sleeper leagues answer every route. Callers skip a read that is `false` instead of asking and getting a 409. */
+export function leagueServes(leagueId: string | null | undefined, route: string): boolean {
+  if (!isEspnLeagueId(leagueId)) return true;
+  const clean = route.length > 1 ? route.replace(/\/+$/, "") : route;
+  return IMPORTED_LEAGUE_ROUTES.includes(clean) || IMPORTED_PLAYER_RANK_ROUTE.test(clean);
+}
+
+/** The league route each league-scoped page (first path segment, league id second) needs to open. */
+export const LEAGUE_PAGE_ROUTE: Readonly<Record<string, string>> = {
+  dashboard: "/dashboard",
+  alerts: "/alerts",
+  "my-team": "/my-team",
+  matchup: "/matchup",
+  waivers: "/waivers",
+  players: "/rankings",
+  "player-compare": "/rankings",
+  "league-rankings": "/team-rankings",
+  "trade-hub": "/trade-hub",
+  "trade-finder": "/trade-finder",
+  "trade-offer": "/trade-target",
+  "trade-analyzer": "/trade-analyzer",
+  "gm-plan": "/gm-plan",
+  "gm-targets": "/gm-targets",
+  "team-situation": "/team-stance",
+  "draft-center": "/draft-center",
+  "fantasy-sim": "/games/season-sim",
+  "live-draft": "/live-draft",
+  "league-recaps": "/recap",
+  commissioner: "/commissioner/integrity",
+  "guess-the-player-leaderboard": "/guess-the-player/leaderboard",
+};
+
+/** First path segment of every league-scoped page an imported league can open: the pages whose route it serves. */
+export const ESPN_SUPPORTED_SEGMENTS: ReadonlySet<string> = new Set(
+  Object.entries(LEAGUE_PAGE_ROUTE)
+    .filter(([, route]) => IMPORTED_LEAGUE_ROUTES.includes(route))
+    .map(([segment]) => segment),
+);
 
 function safeDecode(value: string): string {
   try {
@@ -108,7 +141,7 @@ function safeDecode(value: string): string {
 export function espnUnavailableLeagueId(pathname: string | null | undefined): string | null {
   if (!pathname) return null;
   const [, segment = "", rawLeagueId = ""] = pathname.split("/");
-  if (!LEAGUE_SCOPED_SEGMENTS.has(segment) || ESPN_SUPPORTED_SEGMENTS.has(segment)) return null;
+  if (!(segment in LEAGUE_PAGE_ROUTE) || ESPN_SUPPORTED_SEGMENTS.has(segment)) return null;
   const leagueId = safeDecode(rawLeagueId);
   return isEspnLeagueId(leagueId) ? leagueId : null;
 }
@@ -135,10 +168,16 @@ export function leagueHomePath(leagueId: string, leagueName: string): string {
   return `/dashboard/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
 }
 
-/** Seasons offered in the ESPN import's season picker, newest first. */
+/** Value of the season picker's first option: the person picked nothing, so the server tries the likely seasons in order
+ * and the preview says which one it found. Any other value is a season the person picked, used exactly. */
+export const IMPORT_SEASON_AUTO = "auto";
+
+/** Seasons offered in the import's season picker after "Latest", newest first. The next season is listed too once the new
+ * calendar year has started (platforms roll leagues over in the offseason). */
 export function espnSeasonOptions(now: Date = new Date()): number[] {
-  const year = now.getFullYear();
-  return [year, year - 1, year - 2];
+  const season = nflSeason(now);
+  const options = [season, season - 1, season - 2];
+  return now.getFullYear() > season ? [season + 1, ...options] : options;
 }
 
 /** ESPN setting a league manager changes to make a private league readable. */
@@ -159,6 +198,12 @@ export function espnImportFailureResult(reason: string | null | undefined): "esp
   if (reason === "league_not_found") return "espn_not_found";
   return "espn_error";
 }
+
+/** The ESPN login panel's heading: the first connect, or a saved login ESPN refused for this league (expired, or an
+ * account that is not in it). */
+export const ESPN_LOGIN_ASK = "This league is private. Connect your ESPN login to read it.";
+export const ESPN_LOGIN_REFUSED_ASK = "ESPN didn't accept your saved login. Paste fresh values from the account that's in this league.";
+export const ESPN_LOGIN_REFUSED = "ESPN didn't accept your saved login.";
 
 /** Why ESPN private leagues need a login, shown above the espn_s2 / SWID fields. */
 export const ESPN_LOGIN_WHY =

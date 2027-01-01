@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ElementType } from "react";
 
 import { HeroCard } from "@/components/ui/HeroCard";
 import { Collapse } from "@/components/ui/Presence";
@@ -98,18 +98,21 @@ export function RankingsHero({ teams, myRosterId, playoffTeams, weekLabel, stand
 
 type OpenManager = (rosterId: string, teamName: string, ownerName: string | null, avatarUrl: string | null) => void;
 
-function TeamRow({ team, view, total, myRosterId, onOpen, divider }: { team: TeamRanking; view: RankingsView; total: number; myRosterId: string; onOpen: OpenManager; divider: boolean }) {
+function TeamRow({ team, view, total, myRosterId, onOpen, divider }: { team: TeamRanking; view: RankingsView; total: number; myRosterId: string; onOpen?: OpenManager; divider: boolean }) {
   const row = rankingsRowView(team, view, total, myRosterId);
   const green = row.tone === "positive";
+  // No opener (an imported league has no team sheet): a plain row, not a button that goes nowhere.
+  const Row: ElementType = onOpen ? "button" : "div";
+  const press = onOpen
+    ? { type: "button" as const, onClick: () => onOpen(team.roster_id, row.name, team.owner_name, team.avatar_url), "aria-label": `${row.name}, ${row.rankText}, ${row.metric} ${row.metricLabel}. Open manager profile` }
+    : {};
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(team.roster_id, row.name, team.owner_name, team.avatar_url)}
-      aria-label={`${row.name}, ${row.rankText}, ${row.metric} ${row.metricLabel}. Open manager profile`}
+    <Row
+      {...press}
       data-testid={`rankings-row-${team.roster_id}`}
       className="flex w-full items-center gap-3 px-3 py-3 text-left"
       style={{
-        cursor: "pointer",
+        cursor: onOpen ? "pointer" : undefined,
         borderRadius: row.mine ? "var(--radius-lg, 16px)" : undefined,
         border: row.mine ? "1px solid color-mix(in srgb, var(--color-accent) 70%, transparent)" : "none",
         background: row.mine ? "var(--color-accent-soft)" : "transparent",
@@ -129,12 +132,12 @@ function TeamRow({ team, view, total, myRosterId, onOpen, divider }: { team: Tea
         <span className="text-title font-bold tabular-nums" style={{ color: green ? GREEN : "var(--color-text-primary)" }}>{row.metric}</span>
         <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{row.metricLabel}</span>
       </span>
-    </button>
+    </Row>
   );
 }
 
 /** "Top 3 and you": the leaders and your own row, with a "See all N teams" row that expands the rest in place. */
-export function TopAndYouList({ teams, view, myRosterId, onOpenManager }: { teams: TeamRanking[]; view: RankingsView; myRosterId: string; onOpenManager: OpenManager }) {
+export function TopAndYouList({ teams, view, myRosterId, onOpenManager }: { teams: TeamRanking[]; view: RankingsView; myRosterId: string; onOpenManager?: OpenManager }) {
   const [open, setOpen] = useState(false);
   const ordered = orderTeams(teams, view);
   const total = ordered.length;
@@ -143,7 +146,7 @@ export function TopAndYouList({ teams, view, myRosterId, onOpenManager }: { team
   const gap = hasGap(ordered, pinned);
   return (
     <section className="flex flex-col gap-2" data-testid="top-and-you" aria-label={RANKINGS_COPY.topAndYou}>
-      <SectionTitle right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{teamsCountLabel(total)}</span>}>{RANKINGS_COPY.topAndYou}</SectionTitle>
+      <SectionTitle icon="standings" topic="rankings" right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{teamsCountLabel(total)}</span>}>{RANKINGS_COPY.topAndYou}</SectionTitle>
       <div className="glass-surface flex flex-col p-1">
         <div className="enter-list flex flex-col">
           {head.map((team, i) => <TeamRow key={team.roster_id} team={team} view={view} total={total} myRosterId={myRosterId} onOpen={onOpenManager} divider={i < head.length - 1 || open} />)}

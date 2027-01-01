@@ -9,7 +9,7 @@ import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
-import { clearPendingReferralCode, getPendingReferralCode } from "@/lib/attribution";
+import { redeemWaitingReferral } from "@/lib/referralRedeemWeb";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { describeSleeperConnectError, isConnectivityFailure, type SleeperConnectError } from "@/lib/sleeperConnectErrors";
 import { EspnImportForm, PlatformHelp } from "@/components/EspnImportForm";
@@ -84,7 +84,6 @@ export function SleeperImportForm({
   sampleCtaBelow = false,
   onStartSession,
   accountSlot,
-  openAccount = false,
   initialPlatform = null,
 }: {
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
@@ -95,8 +94,6 @@ export function SleeperImportForm({
   onStartSession?: () => void;
   /** Rendered under the account row (sign in / create an account). Omitted: no account row. */
   accountSlot?: ReactNode;
-  /** Expand the account row (the landing header's Sign in button asked for it). */
-  openAccount?: boolean;
   /** Open straight on this platform's step (a saved Yahoo / ESPN league whose login ended sends people here). */
   initialPlatform?: ConnectPlatformKey | null;
 }) {
@@ -106,8 +103,7 @@ export function SleeperImportForm({
     typeof window !== "undefined" && parseYahooReturn(window.location.search) ? "yahoo" : initialPlatform,
   );
   const [helpOpen, setHelpOpen] = useState(false);
-  const [accountToggled, setAccountOpen] = useState(false);
-  const accountOpen = accountToggled || openAccount;
+  const [accountOpen, setAccountOpen] = useState(false);
   // A platform's step stays mounted (hidden) once opened, and so do the tiles: Back and switching platforms never throw away a
   // typed username, league id, preview or the open account form.
   const [visited, setVisited] = useState<ConnectPlatformKey[]>(() => (platform ? [platform] : []));
@@ -243,7 +239,7 @@ function SleeperUsernameImport({
   sampleCtaBelow: boolean;
   onStartSession?: () => void;
 }) {
-  const { signInAsGuest, session } = useAuth();
+  const { signInAsGuest, session, isGuest } = useAuth();
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "saving" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
@@ -279,6 +275,7 @@ function SleeperUsernameImport({
       trackImportFailed("sleeper", saved?.reason || "unavailable");
       return false;
     }
+    void redeemWaitingReferral(isGuest); // a Sleeper league is now saved: a waiting invite code can count (the server decides)
     return true;
   };
 
@@ -317,12 +314,7 @@ function SleeperUsernameImport({
         }
       }
 
-      // Redeem a captured /?ref=CODE invite on the first username that
-      // resolves (the server only credits it once and ignores bad codes).
-      const pendingRef = getPendingReferralCode();
-      const result = pendingRef ? await api.lookupSleeperLeagues(clean, pendingRef) : await api.lookupSleeperLeagues(clean);
-      // A guest/unverified account is not credited yet: keep the code so it redeems after the account verifies.
-      if (pendingRef && result.ok && !result.referral?.pending_verification) clearPendingReferralCode();
+      const result = await api.lookupSleeperLeagues(clean);
       if (result.ok) {
         // Mirrors app.py: the username itself resolved on Sleeper's side
         // (even a zero-leagues account counts here, same as lookup.status
@@ -409,6 +401,7 @@ function SleeperUsernameImport({
   const settleSaves = (outcomes: SaveOutcome[]) => {
     const summary = summarizeSaves(outcomes);
     const failed = retryableFailures(outcomes);
+    if (summary.open) void redeemWaitingReferral(isGuest);
     // Single flight: once a league opened, "saving" stays on (button busy) until the route changes.
     if (!summary.open || summary.atCap || failed.length > 0) setStatus("idle");
     if (summary.atCap) {
@@ -488,6 +481,23 @@ function SleeperUsernameImport({
         <h2 style={{ font: "var(--font-card-title)" }}>
           Found {leagues.length} leagues for {username.trim()}
         </h2>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          disabled={status === "saving"}
+          onClick={() => {
+            // Back to the name field with what was typed still in it.
+            setLeagues([]);
+            setSelected([]);
+            setPartial(false);
+            setMessage(null);
+            setStatus("idle");
+          }}
+        >
+          Not you? Change username
+        </Button>
         {groups.map((group) => (
           <div key={group.season} className="flex flex-col gap-2">
             <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>

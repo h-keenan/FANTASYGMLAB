@@ -1,10 +1,10 @@
 // Twin file: web-next/src/lib/simFriendLeague.ts and mobile/src/lib/simFriendLeague.ts stay byte-identical (scripts/check_lib_twins.mjs).
 //
 // Fantasy Sim friend leagues on the shared engine: the response types, the words and the small rules the lobby and league pages
-// share. Pure, no React. Backend: modules/sim/friend_league.py and friend_settings.py (docs/fantasy-sim-api.md, "Friend leagues on the
+// share. Pure, no React. Backend: modules/sim/friend_league.py and friend_settings.py (docs/fantasy-sim-api.md, "Friends leagues on the
 // shared engine"). With the server flag off none of this appears: `friend_settings` is missing from the options and a lobby view has
 // no `settings`, so every page falls back to the lobby it always showed.
-import { localDayTimeText, ordinal, type LeagueDayInfo, type LeagueTonight, type LeagueLastResult } from "./simLeagues.ts";
+import { awayTakenText, LEAGUE_AI_RUNNING, localDayTimeText, ordinal, type LeagueAway, type LeagueDayInfo, type LeagueTonight, type LeagueLastResult } from "./simLeagues.ts";
 import { localizeUtcTimes, type FriendCommissioner } from "./simFriendCommissioner.ts";
 import type { LeagueRules, LobbyOpenSeat, LobbyRules, LobbyRulesBody } from "./simFriendRules.ts";
 import type { SimLobby } from "./simLobby.ts";
@@ -223,12 +223,12 @@ export const FRIEND_LIST_DRAFTING = "Drafting";
 export const FRIEND_HOST_YOU = "You are the commissioner";
 export const FRIEND_COMMISSIONER = "Commissioner";
 export const FRIEND_NOT_RANKED = "A friend league never changes your rank.";
-export const FRIEND_UNAVAILABLE = "Friend leagues are not available right now. Try again later.";
+export const FRIEND_UNAVAILABLE = "Friends leagues are not available right now. Try again later.";
 export const FRIEND_BACK_LABEL = "My leagues";
 
 const REASON_TEXT: Record<string, string> = {
   friend_leagues_unavailable: FRIEND_UNAVAILABLE,
-  sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
+  sim_storage_unavailable: "Friends leagues are not available yet. Try again later.",
   lobby_full: "That league is full.",
   lobby_started: "This league has already started.",
   not_enough_members: "A league needs at least 2 teams to start. Share the link to get a friend in.",
@@ -338,7 +338,7 @@ export function friendChangedValues(options: FriendOptions, values: Record<strin
 /** The one line shown while the settings are folded: size, week length and whatever is not standard. */
 export function friendSummaryLine(options: FriendOptions, values: Record<string, FriendValue>, teams: number, hours: number): string {
   const odd = options.fields.filter((f) => f.key in values && values[f.key] !== (options.defaults[f.key] ?? f.default));
-  const base = `${teams} teams, ${hours}-hour weeks`;
+  const base = hours > 0 ? `${teams} teams, ${hours}-hour weeks` : `${teams} teams, NFL weeks`; // a real NFL league has no week length: hours is 0
   if (odd.length === 0) return `${base}, standard settings`;
   const scoring = options.fields.find((f) => f.key === "scoring");
   const bits = [base];
@@ -499,8 +499,8 @@ export function friendLastText(last: LeagueLastResult | null): { title: string; 
   return { title: `Last week: ${word} ${your_pts} to ${opp_pts}`, note: `vs ${opponent}` };
 }
 
-export function friendLineupStatus(ai: boolean, closed: boolean): string {
-  if (ai) return "An AI GM is running your team because you were away. Take back control to set your own lineup.";
+export function friendLineupStatus(ai: boolean, closed: boolean, away?: LeagueAway | null): string {
+  if (ai) return away ? awayTakenText(away) : LEAGUE_AI_RUNNING;
   if (closed) return "Moves are closed until the games are played.";
   return "Set your lineup before the week locks. It sets itself if you are away.";
 }

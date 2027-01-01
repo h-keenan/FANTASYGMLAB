@@ -24,6 +24,7 @@ from modules.sim import card_styles, gauntlet_rules, gauntlet_views
 from modules.sim import draft_config, live_draft, live_draft_view
 from modules.sim import league_chat
 from modules.sim import league_core as core
+from modules.sim import league_final
 from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
@@ -170,7 +171,7 @@ def add_league_routes(
         return results.report_profile_name(store(), uid_of(user), public_id, str(body.get("reason") or ""), now())
 
     # ---------------------------------------------------------------- the live draft room
-    # Friend leagues and real leagues whose commissioner chose a live draft (modules/sim/live_draft.py). A ranked league, or a friend league with an
+    # Friends leagues and real leagues whose commissioner chose a live draft (modules/sim/live_draft.py). A ranked league, or a friend league with an
     # automatic draft, answers ``league_not_found`` / ``draft_not_available``. Same answer shape as every route here: 200 with ``{ok, reason, message?}``,
     # 422 for a malformed body, 429 when a person is over the rate limit. Every pick takes a ``command_id``.
     clock_s = lambda: now().timestamp()  # noqa: E731 - the league clock, so a test's fake clock moves the window
@@ -182,11 +183,7 @@ def add_league_routes(
         uid = uid_of(user)
         if not (writes if write else reads).allow(uid):
             return JSONResponse(status_code=429, content=live_draft.say("rate_limited"))
-        s = store()
-        row = s.get(league_id)
-        if row is not None and row.get("real_season") is not None and not real_week.real_enabled():
-            return live_draft.say("league_not_found")
-        return call(s)
+        return call(store())  # live_draft.gate answers for a real league while real leagues are off (one read of the league, not two)
 
     @router.get("/leagues/draft/options")
     @guarded
@@ -197,8 +194,9 @@ def add_league_routes(
 
     @router.get("/leagues/{league_id}/draft")
     @guarded
-    def draft_room(league_id: str, q: str = "", pos: str = "", page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
-        return draft_call(league_id, user, lambda s: live_draft_view.room(s, league_id, uid_of(user), now(), q=q, pos=pos, page=page, page_size=page_size))
+    def draft_room(league_id: str, q: str = "", pos: str = "", page: int = 1, page_size: int = 25, only: str = "", user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft_view.room(s, league_id, uid_of(user), now(), q=q, pos=pos, page=page, page_size=page_size,
+                                                                          players_only=only == "players"))
 
     @router.get("/leagues/{league_id}/draft/poll")
     @guarded
@@ -293,6 +291,8 @@ def add_league_routes(
             return core.reply(league=views.summary(row, members, uid), lobby=lobby, **extras)
         snap = core.get_snapshot(s, league_id)
         state = s.load_state(league_id, snap)
+        if private and row["status"] == "complete" and "final" in row and not row["final"]:
+            league_final.fill(s, row, snap, state)  # a league that finished before the column existed: written once, here
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
         extras = ({"friend": friend_league.league_extras(row, members, uid, s, snap=snap, state=state, now=now(),
                                                          names=views.team_names(snap, members, uid, reported))} if private else {})
@@ -377,6 +377,26 @@ def add_league_routes(
     def game_env(**extra: Any) -> dict[str, Any]:
         return {"ok": True, "reason": "", "is_premium": True, "upsell": None, "preview": None, **extra}
 
+    def real_shape(got: Any, kind: str, out: dict[str, Any]) -> dict[str, Any]:
+        """A real league's answer: the solo shape with the simulated numbers taken off and each player's real week put on (real_week.decorate)."""
+
+        s, row, _, seen = got
+        if not real_locks.is_real(row):
+            return out
+        shaped = real_week.decorate(out, kind=kind, seen=seen, ctx=real_week.context(s, row, seen.snap, seen.raw, seen.tid, now()))
+        if kind == "home" and isinstance(shaped.get("checklist"), list):
+            # the solo checklist counts the AI inbox; in a real league the offers are the people's, so it counts the ones waiting for this person
+            mine = next((str(m["user_id"]) for m in _members if str(m.get("tid") or "") == seen.tid), "") if (_members := got[2]) else ""
+            try:
+                waiting = len(trades.rows_of(s, str(row["id"]), statuses=[trades.OPEN], to_user=mine)) if mine and trades.table_ready(s) else 0
+            except SimStoreError:
+                waiting = 0
+            for item in shaped["checklist"]:
+                if isinstance(item, dict) and item.get("id") == "offers":
+                    item.update({"done": waiting == 0, "severity": "accent" if waiting else "ok",
+                                 "detail": f"{waiting} offer{'s' if waiting != 1 else ''} waiting for you." if waiting else "No offers waiting."})
+        return shaped
+
     def game_seen(league_id: str, user: dict[str, Any]):
         """``(store, row, members, Seen)`` or the reply to send instead."""
 
@@ -403,10 +423,14 @@ def add_league_routes(
         got = game_seen(league_id, user)
         if isinstance(got, dict):
             return got
-        _, row, _, seen = got
-        caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and row.get("variant") == "private",
-                                  chat=league_chat.availability(row) if league_chat.enabled() else None)
-        return game_env(game=gview.game(seen), capabilities=caps)
+        store, row, _, seen = got
+        private = row.get("variant") == "private"
+        caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and private,
+                                  chat=league_chat.availability(row) if league_chat.enabled() else None,
+                                  in_trade=trades.waiting_players(store, league_id) if private else None)
+        if real_locks.is_real(row):
+            caps = real_week.real_capabilities(caps, seen.raw)
+        return real_shape(got, "game", game_env(game=gview.game(seen), capabilities=caps))
 
     @router.get("/leagues/{league_id}/game/home")
     @guarded
@@ -417,7 +441,7 @@ def add_league_routes(
         seen = got[3]
         if seen.state.status not in ("in_season", "playoffs"):
             return game_env(reason="wrong_phase", phase={"drafting": "draft", "offseason": "offseason"}.get(seen.state.status, "complete"))
-        return {**game_env(), **gview.home_payload(seen), "achievements": {"items": [], "counts": {}}}
+        return real_shape(got, "home", {**game_env(), **gview.home_payload(seen), "achievements": {"items": [], "counts": {}}})
 
     @router.get("/leagues/{league_id}/game/lineup")
     @guarded
@@ -428,7 +452,7 @@ def add_league_routes(
         seen = got[3]
         if seen.state.status == "drafting":
             return game_env(reason="wrong_phase", phase="draft")
-        return {**game_env(), **gview.lineup_payload(seen)}
+        return real_shape(got, "lineup", {**game_env(), **gview.lineup_payload(seen)})
 
     @router.post("/leagues/{league_id}/game/lineup/auto")
     @guarded
@@ -462,7 +486,7 @@ def add_league_routes(
 
         if sort not in game_view.SORTS:
             raise ValueError("sort must be one of: " + ", ".join(game_view.SORTS))
-        return {**game_env(), **gview.players_payload(got[3], q=q, pos=pos, status=status, team=team, sort=sort, page=page, page_size=page_size)}
+        return real_shape(got, "players", {**game_env(), **gview.players_payload(got[3], q=q, pos=pos, status=status, team=team, sort=sort, page=page, page_size=page_size)})
 
     @router.get("/leagues/{league_id}/game/players/{pid}")
     @guarded
@@ -472,7 +496,7 @@ def add_league_routes(
             return got
         if pid not in got[3].snap.players:
             raise HTTPException(status_code=404, detail="Player not found.")
-        return {**game_env(), **gview.player_payload(got[3], pid)}
+        return real_shape(got, "player", {**game_env(), **gview.player_payload(got[3], pid)})
 
     @router.get("/leagues/{league_id}/game/players/{pid}/history")
     @guarded
@@ -484,7 +508,7 @@ def add_league_routes(
         root = seen.snap.root
         if not any(pid in root.season_view(n).players for n in range(1, max(1, int(root.settings.seasons)) + 1)):
             raise HTTPException(status_code=404, detail="Player not found.")
-        return {**game_env(), **gview.player_history(seen, lambda: s.load_events(league_id), pid), "achievements": []}
+        return real_shape(got, "history", {**game_env(), **gview.player_history(seen, lambda: s.load_events(league_id), pid), "achievements": []})
 
     @router.get("/leagues/{league_id}/game/teams/{team_id}")
     @guarded
@@ -499,7 +523,7 @@ def add_league_routes(
         if isinstance(out.get("trade"), dict):
             people = friend_on() and got[1].get("variant") == "private"
             out["trade"] = {"open": bool(people), "reason": None if people else "people_trades_off"}
-        return out
+        return real_shape(got, "team", out)
 
     @router.get("/leagues/{league_id}/game/teams/{team_id}/history")
     @guarded
@@ -510,7 +534,7 @@ def add_league_routes(
         s, seen = got[0], got[3]
         if team_id not in seen.snap.tids:
             raise HTTPException(status_code=404, detail="Team not found.")
-        return {**game_env(), **gview.team_history(seen, lambda: s.load_events(league_id), team_id)}
+        return real_shape(got, "history", {**game_env(), **gview.team_history(seen, lambda: s.load_events(league_id), team_id)})
 
     @router.get("/leagues/{league_id}/game/league")
     @guarded
@@ -520,7 +544,7 @@ def add_league_routes(
             return got
         if got[3].state.status == "drafting":
             return game_env(reason="wrong_phase", phase="draft")
-        return {**game_env(), **gview.league_payload(got[3])}
+        return real_shape(got, "league", {**game_env(), **gview.league_payload(got[3])})
 
     @router.get("/leagues/{league_id}/game/league/rosters")
     @guarded
@@ -530,7 +554,7 @@ def add_league_routes(
             return got
         if got[3].state.status == "drafting":
             return game_env(reason="wrong_phase", phase="draft")
-        return {**game_env(), **gview.rosters_payload(got[3])}
+        return real_shape(got, "rosters", {**game_env(), **gview.rosters_payload(got[3])})
 
     @router.get("/leagues/{league_id}/game/picks")
     @guarded
@@ -554,7 +578,7 @@ def add_league_routes(
         s, seen = got[0], got[3]
         want = week or max((int(k) for k in seen.raw.recaps), default=0)
         recap = gview.recap_payload(seen, want, lambda: s.load_events(league_id))
-        return game_env(reason="" if recap else "no_recap", recap=recap, also_played=[])
+        return real_shape(got, "recap", game_env(reason="" if recap else "no_recap", recap=recap, also_played=[]))
 
     @router.get("/leagues/{league_id}/game/result")
     @guarded
@@ -569,7 +593,7 @@ def add_league_routes(
         if seen.state.status != "complete":
             return game_env(reason="not_complete", game=gview.game(seen))
         result = gview.result_payload(seen, lambda: s.load_events(league_id))
-        return game_env(result=result, game=gview.game(seen, (result.get("grade") or {}).get("letter")), achievements={"items": [], "counts": {}})
+        return real_shape(got, "result", game_env(result=result, game=gview.game(seen, (result.get("grade") or {}).get("letter")), achievements={"items": [], "counts": {}}))
 
     @router.get("/leagues/{league_id}/game/wrapped")
     @guarded
@@ -582,7 +606,7 @@ def add_league_routes(
         s, seen = got[0], got[3]
         if seen.state.status not in ("in_season", "playoffs", "complete"):
             return game_env(reason="wrong_phase")
-        return game_env(wrapped=gview.wrapped_payload(seen, lambda: s.load_events(league_id)))
+        return real_shape(got, "wrapped", game_env(wrapped=gview.wrapped_payload(seen, lambda: s.load_events(league_id))))
 
     @router.post("/leagues/{league_id}/report-name")
     @guarded
@@ -952,7 +976,7 @@ def add_league_routes(
 
 
     # ---------------------------------------------------------------- trades between people
-    # Friend leagues only (modules/sim/friend_trades.py). Same answer shape as every route here: 200 with ``{ok, reason, message?, ...}``, 422 for a
+    # Friends leagues only (modules/sim/friend_trades.py). Same answer shape as every route here: 200 with ``{ok, reason, message?, ...}``, 422 for a
     # malformed body. Every change takes a ``command_id`` (a double tap answers ``duplicate: true``); a league without the trades table answers
     # ``not_available`` and a ranked league ``people_trades_not_available``.
 
@@ -964,7 +988,11 @@ def add_league_routes(
     @router.get("/leagues/{league_id}/trades")
     @guarded
     def trade_centre(league_id: str, partner: str = "", user: dict[str, Any] = Depends(require_user)):
-        return trade_call(lambda s: trades_view.centre(s, league_id, uid_of(user), partner, now()))
+        out = trade_call(lambda s: trades_view.centre(s, league_id, uid_of(user), partner, now()))
+        if not out.get("ok"):
+            return out
+        got = game_seen(league_id, user)  # a real NFL league's trade page reads the same real week as its other pages (no projection or grade of the model)
+        return out if isinstance(got, dict) else real_shape(got, "trades", out)
 
     @router.post("/leagues/{league_id}/trades/offer")
     @guarded

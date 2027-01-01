@@ -216,6 +216,7 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     center: { flex: 1, backgroundColor: 'transparent' },
     content: { paddingHorizontal: spacing.lg, gap: spacing.md },
-    error: { color: colors.danger, textAlign: 'center', marginTop: spacing.md },
+    // A reaction that did not save is not destructive and not an injury: plain text, not red.
+    error: { color: colors.textSecondary, textAlign: 'center', marginTop: spacing.md },
   });
 }

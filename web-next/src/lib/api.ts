@@ -1,3 +1,4 @@
+import type { DeskGlance, DeskLive, DeskMoves, GameKeyPlayers } from "./deskTypes";
 import { createBasketballClient } from "./basketball";
 import type { DraftSignalRow } from "./draftSignals";
 import type { PlayoffBracket } from "./playoffBracket";
@@ -9,6 +10,7 @@ import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { FriendsEnvelope, FriendFindResponse, FriendLinkResponse, FriendSendResponse, FriendSuggestionsResponse, FriendsCountResponse, FriendsPageResponse, InviteSendResponse, InviteSheetResponse } from "./simFriends";
 import type { BlocksResponse, PersonCardResponse, SocialChatsResponse } from "./simSocial";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
+import { isRealCode, realEnvelope, type RealEnvelope, type RealOptions } from "@/lib/simReal";
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from "@/lib/simFriendLeague";
 import type { CommissionerResponse } from "@/lib/simFriendCommissioner";
 import type { TradeCentre, TradeResponse } from "@/lib/simFriendTrades";
@@ -23,7 +25,7 @@ import type { ChatBlocksResponse, ChatEnvelope, ChatReadResponse, ChatSendRespon
 import type { GauntletEnterResponse, GauntletLeaveResponse, GauntletNightResponse, GauntletResultsResponse, GauntletStateResponse } from "./simGauntlet";
 import { previewAnswer } from "@/lib/friendLeagues";
 import { invitePreviewAnswer, type SimInvitePreview } from "@/lib/simInvite";
-import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
+import type { AgeCheckEnvelope, FriendEnvelope, FriendOptions, FriendPreview, LearnProgressEnvelope } from "@/lib/friendLeagues";
 import { env } from "./env";
 import { recordServerOutcome } from "./serverReachability";
 import type { TradeCaution } from "./tradeCautions";
@@ -54,6 +56,7 @@ import type { MultiTeamTradeResponse, MultiTransfer } from "./multiTeamTrade";
 import type { MultiTeamIdeasResponse } from "./multiTeamIdeas";
 import { isServerBusyError, parseRetryAfterSeconds, withServerBusyRetry } from "./busyRetry";
 import { earlyOrFetch, takeEarlyFetch } from "./earlyFetch";
+import { usableCheck, type SettingsCheck, type SettingValue } from "./leagueSettingsCheck";
 import { clearRequestCache, coalesceRead, hasTabSnapshot, isCacheablePath, isTabPath } from "./requestCache";
 import type { UsernameCheck, UsernameMe, UsernameSuggestions } from "@/lib/simUsername";
 
@@ -76,6 +79,13 @@ export class ApiError extends Error {
     if (code) this.code = code;
     if (retryAfterSeconds) this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/** The settings routes answer a retryable 503 when the row could not be read or saved. An older server may still answer 200
+ * with `ok: false`: that is the same failure, so it rejects here and every caller's failure path runs (never a default shown or kept as saved). */
+export function requireSettingsOk<T extends { ok?: boolean }>(result: T): T {
+  if (result && result.ok === false) throw new ApiError(503, "We couldn't save that. Try again in a moment.", "settings_unavailable");
+  return result;
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -427,7 +437,6 @@ export interface SleeperLeaguesResponse {
   partial_message?: string;
   /** Present only when a pending ?ref= code was sent with the lookup. `pending_verification`: guest or
    * unverified account, nothing was credited, keep the code for later. */
-  referral?: { attempted?: boolean; ok?: boolean; pending_verification?: boolean; message?: string };
 }
 
 export interface SaveLeagueResponse {
@@ -493,6 +502,8 @@ export interface EspnLeaguePreviewResponse {
     unmapped_players?: Array<{ name: string; position: string; team: string; fantasy_team: string; reason: string }>;
   };
   features?: EspnFeatureSupport[];
+  /** Questions the platform could not answer (lib/leagueSettingsCheck.ts). Absent on an older server. */
+  settings_check?: SettingsCheck;
 }
 
 /** /v1/espn/credentials. The API never returns the cookie values, only whether a login is saved. */
@@ -1140,7 +1151,7 @@ export interface PlayoffOddsResponse {
   season?: string;
   /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 // Games (Season Simulator + Pick'em) — GET/POST .../games/*, see
@@ -2478,6 +2489,8 @@ export interface PortfolioFailedLeague {
 export interface PremiumUpsell {
   title: string;
   body: string;
+  /** The button word for this person ("Upgrade", "Resubscribe", ...). Older servers omit it. */
+  cta?: string;
 }
 
 /** @deprecated use PremiumUpsell — kept so existing imports don't break. */
@@ -2934,7 +2947,7 @@ export interface UsageGate {
   gated: true;
   required: "pro";
   unlocks: string[];
-  upsell: { title: string; body: string };
+  upsell: { title: string; body: string; cta?: string };
 }
 
 export interface UsageProfile {
@@ -3230,6 +3243,12 @@ export interface ScheduleResponse {
   ok: true;
   team: string | null;
   season?: number;
+  /** "current" (this or the coming season), "finished" (last season, the next is not out), "not_published". */
+  season_state?: "current" | "finished" | "not_published";
+  /** The season in words, e.g. "2026 season (finished)". */
+  heading?: string;
+  /** Plain line under the heading, e.g. "The 2027 schedule is not out yet." Empty when there is nothing to add. */
+  notice?: string;
   weeks: ScheduleWeek[];
 }
 
@@ -3364,7 +3383,7 @@ export interface RoundupResponse {
   season: RoundupSeasonTally | null;
   method: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
 }
 
 /** In-app twin of the weekly roundup push, on the Alerts feed. */
@@ -3835,6 +3854,9 @@ export interface RookieAdpBoard {
   rows: RookieAdpBoardRow[];
   source: AdpSource | null;
   est_sf_note?: string | null;
+  /** True before the NFL draft: the listed rookies would be last season's class, so none are sent. */
+  class_pending?: boolean;
+  class_year?: number | null;
 }
 
 export interface QuickViewAdp {
@@ -3858,7 +3880,7 @@ export interface DraftCenterResponse {
   partner_cards: DraftCard[];
   /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 // Every draft pick asset in the league, with its full PQV-style valuation
@@ -4157,8 +4179,10 @@ export interface TradeOutcomeSummary {
 }
 
 export interface TradeOutcomeResultSummary {
-  status: "ready" | "insufficient_data";
+  status: "ready" | "insufficient_data" | "waiting";
   reason: string;
+  /** Plain words for a "waiting" result (no games since the trade yet). */
+  message?: string;
   verdict: "worked_out" | "didnt_pan_out" | "mixed" | "neutral" | null;
   verdict_label?: string;
   confidence?: "low" | "medium" | "high";
@@ -4228,7 +4252,7 @@ export interface ManagerTendencySummaryRow {
 export interface ManagerTendenciesSummaryResponse {
   ok: boolean;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   managers: ManagerTendencySummaryRow[];
 }
 
@@ -4310,7 +4334,7 @@ export interface TeamSheetResponse {
 export interface ManagerTendenciesDetailResponse {
   ok: boolean;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   manager: {
     team_name: string | null;
     owner_handle: string | null;
@@ -4391,6 +4415,9 @@ export interface TradeOutcomeHistoryResponse {
   outcomes: PastTradeOutcome[];
   /** True when the server could not read the table: the empty list is not an answer. */
   could_not_read?: boolean;
+  /** Older trades remain: ask again with `next_offset`. */
+  has_more?: boolean;
+  next_offset?: number | null;
 }
 
 /** Community Trade Feed (Social/community layer, docs/roadmap.md) — an
@@ -4658,7 +4685,7 @@ export interface CollegeProspectsResponse {
   own_lists_available?: boolean;
   /** The list is free; `false` only means grading and following are Pro. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
   /** Rows matching the query before paging, and the whole catalog. Absent from older servers. */
   total?: number;
   total_all?: number;
@@ -4935,6 +4962,17 @@ export interface DevicePreferencesResponse {
   last_league: { league_id: string; league_name: string } | null;
 }
 
+/** A real NFL league's code starts with 0 (never a sim lobby's): its lobby calls go to /v1/sim/real-leagues and answer in the sim lobby's shape (lib/simReal.ts). */
+function lobbyPath(code: string): string {
+  return `/v1/sim/${isRealCode(code) ? "real-leagues" : "lobbies"}/${encodeURIComponent(code)}`;
+}
+
+async function lobbyCall<T extends { lobby?: unknown }>(code: string, path: string, init?: Parameters<typeof authorizedRequest>[1]): Promise<T> {
+  if (!isRealCode(code)) return authorizedRequest<T>(`${lobbyPath(code)}${path}`, init);
+  const res = await authorizedRequest<RealEnvelope & T>(`${lobbyPath(code)}${path}`, init);
+  return (res && "real_league" in res ? { ...res, ...realEnvelope(res) } : res) as T;
+}
+
 export const api = {
   /** Basketball weekly picks (/v1/basketball/*), behind the server's BASKETBALL_ENABLED flag. */
   basketball: createBasketballClient(authorizedRequest),
@@ -4949,7 +4987,7 @@ export const api = {
     authorizedRequest<DevicePreferencesResponse>("/v1/preferences", {
       method: "POST",
       jsonBody: body,
-    }),
+    }).then(requireSettingsOk),
 
   /** Written by the signup onboarding carousel's last step and by the
    * Account page's Explanations setting. Read back through
@@ -4960,7 +4998,7 @@ export const api = {
     authorizedRequest<DevicePreferencesResponse>("/v1/preferences", {
       method: "POST",
       jsonBody: { experience_level: level },
-    }),
+    }).then(requireSettingsOk),
 
   // Stripe web billing runs on Supabase Edge Functions (lib/billingClient.ts;
   // rollback to the deprecated FastAPI routes via NEXT_PUBLIC_BILLING_BACKEND=fastapi).
@@ -4985,14 +5023,9 @@ export const api = {
   openBillingPortal: () =>
     authorizedBillingRequest<BillingPortalResponse>("billing-portal-session", { method: "POST" }),
 
-  /** `referralCode`: the visitor's captured ?ref= invite code; the server
-   * credits the referrer when the username resolves (see lib/attribution.ts). */
-  lookupSleeperLeagues: (username: string, referralCode?: string) =>
-    authorizedRequest<SleeperLeaguesResponse>(
-      `/v1/sleeper/leagues?username=${encodeURIComponent(username)}${
-        referralCode ? `&referral_code=${encodeURIComponent(referralCode)}` : ""
-      }`,
-    ),
+  /** A read: it saves nothing and credits nobody (an invite is redeemed by `redeemReferral`). */
+  lookupSleeperLeagues: (username: string) =>
+    authorizedRequest<SleeperLeaguesResponse>(`/v1/sleeper/leagues?username=${encodeURIComponent(username)}`),
 
   saveLeague: (input: {
     leagueId: string;
@@ -5001,6 +5034,8 @@ export const api = {
     makeDefault?: boolean;
     /** ESPN leagues only: the team the user picked as theirs. */
     rosterId?: string;
+    /** Imported leagues: the answers to the import step's settings questions (lib/leagueSettingsCheck.ts). */
+    settingsAnswers?: Record<string, SettingValue>;
   }) =>
     authorizedRequest<SaveLeagueResponse>("/v1/leagues/save", {
       method: "POST",
@@ -5010,10 +5045,11 @@ export const api = {
         league_name: input.leagueName ?? "",
         make_default: input.makeDefault ?? false,
         roster_id: input.rosterId ?? "",
+        ...(input.settingsAnswers ? { settings_answers: input.settingsAnswers } : {}),
       },
     }),
 
-  previewImportedLeague: (platform: "fleaflicker" | "mfl", leagueId: string, season: number) =>
+  previewImportedLeague: (platform: "fleaflicker" | "mfl", leagueId: string, season: number | null) =>
     authorizedRequest<EspnLeaguePreviewResponse>("/v1/import/preview", {
       method: "POST",
       jsonBody: { platform, league_id: leagueId, season },
@@ -5043,7 +5079,7 @@ export const api = {
 
   deleteEspnCredentials: () => authorizedRequest<EspnCredentialsResponse>("/v1/espn/credentials", { method: "DELETE" }),
 
-  previewEspnLeague: (leagueId: string, season: number) =>
+  previewEspnLeague: (leagueId: string, season: number | null) =>
     authorizedRequest<EspnLeaguePreviewResponse>("/v1/espn/leagues/preview", {
       method: "POST",
       jsonBody: { league_id: leagueId, season },
@@ -5150,6 +5186,25 @@ export const api = {
   getGuillotine: (leagueId: string, lens: string) =>
     authorizedRequest<GuillotineResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/guillotine?lens=${encodeURIComponent(lens)}`,
+    ),
+
+  /** The league settings check. A 404 or a body without rows (an older server) answers null: show nothing. Other failures throw. */
+  getLeagueSettingsCheck: async (leagueId: string): Promise<SettingsCheck | null> => {
+    try {
+      return usableCheck(await authorizedRequest<unknown>(`/v1/leagues/${encodeURIComponent(leagueId)}/settings-check`));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+
+  /** Saves answers (a null clears one) or "not now" (`later`), and answers the fresh check. */
+  saveLeagueSettingsCheck: async (leagueId: string, input: { answers: Record<string, SettingValue | null>; later?: boolean }): Promise<SettingsCheck | null> =>
+    usableCheck(
+      await authorizedRequest<unknown>(`/v1/leagues/${encodeURIComponent(leagueId)}/settings-check`, {
+        method: "POST",
+        jsonBody: { answers: input.answers, later: input.later === true },
+      }),
     ),
 
   setLeagueType: (leagueId: string, leagueType: "guillotine" | "standard" | "auto") =>
@@ -5386,6 +5441,16 @@ export const api = {
   getPortfolioIndex: (lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<PortfolioIndexResponse>(`/v1/portfolio/leagues?lens=${encodeURIComponent(lens)}&include_archived=1`, { signal }),
 
+  // The Desk reads the phone app's Moves and Games pages are built on (types in lib/deskTypes.ts, identical to the app's).
+  // An older server answers 404 for any of them; lib/deskStore.ts and the pages treat that as "not there", never an error.
+  getDeskMoves: (signal?: AbortSignal) => authorizedRequest<DeskMoves>("/v1/desk/moves", { signal }),
+  postDeskMoveDone: (moveId: string, done: boolean) =>
+    authorizedRequest<{ ok: boolean; done?: Record<string, number> }>("/v1/desk/moves/done", { method: "POST", jsonBody: { move_id: moveId, done }, idempotent: true }),
+  getDeskLive: (signal?: AbortSignal) => authorizedRequest<DeskLive>("/v1/desk/live", { signal }),
+  getLeaguesGlance: (signal?: AbortSignal) => authorizedRequest<DeskGlance>("/v1/leagues-glance", { signal }),
+  getGameKeyPlayers: (gameId: string, signal?: AbortSignal) =>
+    authorizedRequest<GameKeyPlayers>(`/v1/nfl/games/${encodeURIComponent(gameId)}/key-players`, { signal }),
+
   getPortfolioExposure: (lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<PortfolioExposureResponse>(`/v1/portfolio/exposure?lens=${encodeURIComponent(lens)}`, { signal }),
 
@@ -5591,27 +5656,32 @@ export const api = {
   getSimLobbyOptions: () => authorizedRequest<SimLobbyOptions>("/v1/sim/lobbies/options"),
   listSimLobbies: (weekHours = 0) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies${weekHours ? `?week_hours=${weekHours}` : ""}`),
-  getSimLobby: (code: string) => authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`),
+  getSimLobby: (code: string) => lobbyCall<SimLobbyEnvelope>(code, ""),
   createSimLobby: (body: SimLobbyCreateBody) =>
     authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: body }),
   // `seat` takes an open team of a started friend league as it stands (the team name is the team's own, so none is sent).
-  joinSimLobby: (code: string, teamName: string, seat?: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: seat ? { seat } : { team_name: teamName } }),
+  joinSimLobby: (code: string, teamName: string, seat?: string, birth?: { birth_month: number; birth_year: number } | null) =>
+    lobbyCall<SimLobbyEnvelope>(code, "/join", { method: "POST", jsonBody: seat ? { seat, ...(birth ?? {}) } : { team_name: teamName, ...(birth ?? {}) } }),
   leaveSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
+    lobbyCall<SimLobbyEnvelope>(code, "/leave", { method: "POST", jsonBody: {} }),
   startSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/start`, { method: "POST", jsonBody: {} }),
+    lobbyCall<SimLobbyEnvelope>(code, "/start", { method: "POST", jsonBody: {} }),
   enterSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
-  // Friend leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
+    lobbyCall<SimLobbyEnvelope>(code, "", { method: "DELETE" }),
+  // Friends leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
+  // Real NFL leagues (REAL_LEAGUES_ENABLED): the options page answers 404 while the flag is off, so the choice never appears.
+  getRealLeagueOptions: () => authorizedRequest<RealOptions>("/v1/sim/real-leagues/options"),
+  createRealLeague: async (body: SimLobbyCreateBody & { birth_month?: number; birth_year?: number }) =>
+    realEnvelope(await authorizedRequest<RealEnvelope>("/v1/sim/real-leagues", { method: "POST", jsonBody: body })),
+  listMyRealLeagues: () => authorizedRequest<RealEnvelope>("/v1/sim/real-leagues/mine"),
   listMySimLobbies: () => authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies/mine"),
   editSimLobbySettings: (code: string, body: FriendSettingsEditBody) =>
-    authorizedRequest<FriendEditResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/settings`, { method: "POST", jsonBody: body }),
-  getSimLobbyDraftQueue: (code: string) => authorizedRequest<FriendQueueResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/draft-queue`),
+    lobbyCall<FriendEditResponse>(code, "/settings", { method: "POST", jsonBody: body }),
+  getSimLobbyDraftQueue: (code: string) => authorizedRequest<FriendQueueResponse>(`${lobbyPath(code)}/draft-queue`),
   putSimLobbyDraftQueue: (code: string, pids: string[]) =>
-    authorizedRequest<FriendQueueResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/draft-queue`, { method: "POST", jsonBody: { pids } }),
+    authorizedRequest<FriendQueueResponse>(`${lobbyPath(code)}/draft-queue`, { method: "POST", jsonBody: { pids } }),
   getSimPoolPlayers: (params: { q?: string; pos?: string; scoring?: string; ids?: string[]; page?: number; pageSize?: number }) => {
     const qs = new URLSearchParams({ sort: "adp", page: String(params.page ?? 1), page_size: String(params.pageSize ?? 25), scoring: params.scoring ?? "ppr" });
     if (params.q) qs.set("q", params.q);
@@ -5730,23 +5800,8 @@ export const api = {
   // `friend_leagues_unavailable` until the feature is on, and the screens then show nothing new.
   getFriendOptions: () => authorizedRequest<FriendOptions>("/v1/sim/friend-leagues/options"),
   getMyFriendLeagues: () => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues/mine"),
-  createFriendLeague: (body: FriendCreateBody) => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues", { method: "POST", jsonBody: body }),
-  getFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`),
   joinFriendLeague: (code: string, body: { team_name?: string; fav_team?: string }) =>
     authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: body }),
-  leaveFriendLeague: (code: string) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
-  closeFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`, { method: "DELETE" }),
-  removeFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/members/${seat}`, { method: "DELETE" }),
-  practiceFriendLeague: (code: string) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/practice`, { method: "POST", jsonBody: {} }),
-  reportFriendLeague: (code: string, body: FriendReportBody) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/report`, { method: "POST", jsonBody: body }),
-  blockFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "POST", jsonBody: {} }),
-  unblockFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "DELETE" }),
   // Only the month and year are sent. The server stores the result (13 or older, or not), never the birthday.
   postAgeCheck: (body: { birth_month: number; birth_year: number }) => authorizedRequest<AgeCheckEnvelope>("/v1/sim/age-check", { method: "POST", jsonBody: body }),
   getLearnProgress: () => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress"),
@@ -5866,6 +5921,13 @@ export const api = {
     return league
       ? simLeagueWrites(authorizedRequest, league).claim(body)
       : authorizedRequest<SimGameTypes.SimWaiverResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/waivers`, { method: "POST", jsonBody: body });
+  },
+  // A real league's free pickup (the player joins now). A solo game and a simulated league never call it.
+  pickupSimPlayer: (gameId: string, body: { add: string; drop: string | null; start_slot: SimGameTypes.SimSlot | null }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).pickup(body)
+      : Promise.resolve<SimGameTypes.SimWaiverResponse>({ ok: true, reason: "not_available", message: "Free pickups are only in real NFL leagues.", is_premium: true, upsell: null, preview: null });
   },
   cancelSimWaiver: (gameId: string, claimId: string) => {
     const league = simLeagueIdOf(gameId);
@@ -6033,8 +6095,8 @@ export const api = {
   // trade_outcomes row for the signed-in user across ALL their leagues, same
   // GET /v1/trade-outcomes/history mobile's TradeHistoryScreen.tsx calls.
   // League-independent like getPortfolio/getNews above: no leagueId param.
-  getTradeOutcomeHistory: () =>
-    authorizedRequest<TradeOutcomeHistoryResponse>("/v1/trade-outcomes/history"),
+  getTradeOutcomeHistory: (offset = 0) =>
+    authorizedRequest<TradeOutcomeHistoryResponse>(`/v1/trade-outcomes/history${offset > 0 ? `?offset=${offset}` : ""}`),
   // Decision Memory: "Your track record" (basic free, advanced Pro) and the
   // decision log write (fails soft server-side before the SQL is applied).
   getTrackRecord: () => authorizedRequest<TrackRecordResponse>("/v1/decisions/track-record"),
@@ -6093,7 +6155,12 @@ export const api = {
   // Community Trade Feed (Social/community layer) — same GET
   // /v1/community/trades every signed-in user reads (never scoped to one
   // league or gated on Premium), plus the react/opt-out mutations.
-  getCommunityTrades: () => authorizedRequest<CommunityTradesResponse>("/v1/community/trades").then((r) => normalizeCommunityTrades(r) as unknown as CommunityTradesResponse),
+  getCommunityTrades: () =>
+    authorizedRequest<CommunityTradesResponse>("/v1/community/trades").then((r) => {
+      // "unavailable" = the feed could not be read safely (the opt-out list or the player directory): Try again, never "no trades yet".
+      if (r && r.ok === false) throw new ApiError(503, "We couldn't load the Community feed. Try again in a moment.", "community_unavailable");
+      return normalizeCommunityTrades(r) as unknown as CommunityTradesResponse;
+    }),
   reactToCommunityTrade: (outcomeId: string, emoji: string, action: "add" | "remove") =>
     authorizedRequest<{ ok: boolean; reason: string }>(
       `/v1/community/trades/${encodeURIComponent(outcomeId)}/react`,
@@ -6121,21 +6188,21 @@ export const api = {
       jsonBody: { reason },
     }),
   getCommunityPreferences: () =>
-    authorizedRequest<CommunityPreferencesResponse>("/v1/community/preferences"),
+    authorizedRequest<CommunityPreferencesResponse>("/v1/community/preferences").then(requireSettingsOk),
   updateCommunityPreferences: (optedOut: boolean) =>
     authorizedRequest<CommunityPreferencesResponse>("/v1/community/preferences", {
       method: "POST",
       jsonBody: { opted_out: optedOut },
-    }),
+    }).then(requireSettingsOk),
 
   // Account page (2026-10-19) — per-category push toggles, same
   // user_settings-backed endpoints mobile's MoreScreen already calls.
-  getPushPreferences: () => authorizedRequest<PushPreferencesResponse>("/v1/push/preferences"),
+  getPushPreferences: () => authorizedRequest<PushPreferencesResponse>("/v1/push/preferences").then(requireSettingsOk),
   updatePushPreference: (category: PushCategory, enabled: boolean) =>
     authorizedRequest<PushPreferencesResponse>("/v1/push/preferences", {
       method: "POST",
       jsonBody: { category, enabled },
-    }),
+    }).then(requireSettingsOk),
 
   // Browser push (web only; flag-gated server side, see modules/web_push.py).
   getWebPushConfig: () => authorizedRequest<{ enabled: boolean; public_key: string }>("/v1/push/web/config"),
@@ -6163,6 +6230,12 @@ export const api = {
   // code/link + reward status (see services/mobile_api_service.py's
   // GET /v1/referrals/my-code).
   getMyReferralCode: () => authorizedRequest<ReferralStatusResponse>("/v1/referrals/my-code"),
+  /** Credit the inviter for this account (POST /v1/referrals/redeem). `settled` true: the stored code may be forgotten. */
+  redeemReferral: (code: string) =>
+    authorizedRequest<{ ok: boolean; status: string; settled: boolean; message: string }>("/v1/referrals/redeem", {
+      method: "POST",
+      jsonBody: { code },
+    }),
 
   // Account page (2026-10-19) — GDPR/CCPA data export, the same
   // GET /v1/me/export mobile's "Export My Data" row already calls.

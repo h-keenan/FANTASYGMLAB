@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leagueRecapAvailable, leaguePlatformName, leaguePlatformUrl, notAvailableMessage, rosterNewsAvailable } from './leaguePlatform.ts';
+import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, ESPN_SUPPORTED_ROUTES, IMPORTED_LEAGUE_ROUTES, LEAGUE_SCREEN_ROUTE, espnCredentialFailureMessage, espnRouteSupported, espnSeasonOptions, firstLeagueFor, leagueServes, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leagueRecapAvailable, leaguePlatformName, leaguePlatformUrl, notAvailableMessage, rosterNewsAvailable } from './leaguePlatform.ts';
 import { glanceEspnNote, glanceFailedNote } from './leaguesGlance.ts';
 
 test('recognises ESPN league ids by their prefix', () => {
@@ -92,4 +92,77 @@ test("imported leagues have no roster news feed: nobody asks for it, so no scree
   for (const name of ["lib/useRosterAlerts.ts", "lib/unreadAlertsRule.ts", "screens/NewsScreen.tsx"]) {
     assert.match(readFileSync(join(import.meta.dirname, "..", name), "utf8"), /rosterNewsAvailable\(/, name);
   }
+});
+
+test('the supported screens are exactly those whose league route the platform serves', () => {
+  for (const [screen, route] of Object.entries(LEAGUE_SCREEN_ROUTE)) {
+    assert.equal(ESPN_SUPPORTED_ROUTES.has(screen), IMPORTED_LEAGUE_ROUTES.includes(route), screen);
+    assert.equal(espnRouteSupported(screen), leagueServes('espn:1:2026', route), screen);
+  }
+  // Today and Matchup open (the gate used to ignore this list and refuse both).
+  assert.equal(espnRouteSupported('Dashboard'), true);
+  assert.equal(espnRouteSupported('Matchup'), true);
+});
+
+test('leagueServes: Sleeper answers every route; an imported league only the listed ones', () => {
+  assert.equal(leagueServes('123', '/waivers'), true);
+  for (const id of ['espn:1:2026', 'yahoo:1:2026', 'mfl:1:2026', 'fleaflicker:1:2026']) {
+    assert.equal(leagueServes(id, '/dashboard'), true, id);
+    assert.equal(leagueServes(id, '/players/search'), true, id);
+    assert.equal(leagueServes(id, '/players/9221/rank'), true, id);
+    assert.equal(leagueServes(id, '/archive'), true, id);
+    assert.equal(leagueServes(id, '/waivers'), false, id);
+    assert.equal(leagueServes(id, '/idp/values'), false, id);
+    assert.equal(leagueServes(id, '/games/season-sim'), false, id);
+    assert.equal(leagueServes(id, '/guillotine'), false, id);
+    assert.equal(leagueServes(id, '/teams/3/sheet'), false, id);
+  }
+});
+
+test('the screen gate follows the list and the block page offers only screens that open', () => {
+  const screens = readFileSync(join(process.cwd(), 'src/navigation/screens.tsx'), 'utf8');
+  assert.match(screens, /function withEspnGate\(routeName: string, Screen[^)]*\)[^{]*\{\s*\/\/[^\n]*\n\s*if \(espnRouteSupported\(routeName\)\) return Screen;/);
+  assert.match(screens, /withEspnGate\('Dashboard', DashboardScreen\)/);
+  assert.match(screens, /withEspnGate\('Matchup', MatchupScreen\)/);
+  const block = readFileSync(join(process.cwd(), 'src/components/EspnUnavailableScreen.tsx'), 'utf8');
+  assert.match(block, /actionLabel=\{espnRouteSupported\('Dashboard'\)/);
+  assert.match(block, /secondaryLabel=\{espnRouteSupported\('Trades'\)/);
+  assert.equal(espnRouteSupported('Dashboard') && espnRouteSupported('Trades'), true);
+});
+
+test('Today and Matchup skip the reads an imported league cannot answer', () => {
+  const today = readFileSync(join(process.cwd(), 'src/screens/DashboardScreen.tsx'), 'utf8');
+  for (const route of ['/games/season-sim', '/guillotine', '/waivers']) assert.ok(today.includes(`leagueServes(leagueId, '${route}')`), route);
+  const matchup = readFileSync(join(process.cwd(), 'src/screens/MatchupScreen.tsx'), 'utf8');
+  assert.match(matchup, /leagueServes\(leagueId, '\/guillotine'\)/);
+  assert.match(matchup, /guillotineAsked && guillotineQuery\.isPending/);
+});
+
+test('a row that opens "the last league" skips imported leagues the screen cannot open for', () => {
+  const imported = { leagueId: 'espn:1:2026' };
+  const sleeper = { leagueId: '99' };
+  assert.equal(firstLeagueFor('GmPlan', [imported, sleeper]), sleeper);
+  assert.equal(firstLeagueFor('Dashboard', [imported, sleeper]), imported);
+  assert.equal(firstLeagueFor('Games', [imported]), null);
+  assert.equal(firstLeagueFor('Games', [null, undefined]), null);
+});
+
+test('player cards do not offer an offer or trade ideas an imported league cannot build', () => {
+  const source = readFileSync(join(process.cwd(), 'src/components/PlayerLeagueActions.tsx'), 'utf8');
+  assert.match(source, /leagueServes\(leagueId, '\/trade-target'\)/);
+  assert.match(source, /leagueServes\(leagueId, '\/trade-finder'\)/);
+});
+
+test('League Rankings rows are not tappable, and no odds section is drawn, when the platform has no team sheet or odds', () => {
+  const teams = readFileSync(join(process.cwd(), 'src/screens/TeamsScreen.tsx'), 'utf8');
+  assert.match(teams, /canOpenTeam = leagueServes\(leagueId, '\/teams\/0\/sheet'\)/);
+  assert.match(teams, /showPlayoffOdds=\{leagueServes\(leagueId, '\/playoff-odds'\)\}/);
+  assert.equal(leagueServes('espn:1:2026', '/teams/0/sheet'), false);
+  assert.equal(leagueServes('123', '/teams/0/sheet'), true);
+});
+
+test('the import season picker lists seasons newest first, with next season once the new year has started', () => {
+  assert.deepEqual(espnSeasonOptions(new Date(2026, 11, 31)), [2026, 2025, 2024]);
+  assert.deepEqual(espnSeasonOptions(new Date(2027, 0, 1)), [2027, 2026, 2025, 2024]);
+  assert.deepEqual(espnSeasonOptions(new Date(2027, 8, 10)), [2027, 2026, 2025]);
 });

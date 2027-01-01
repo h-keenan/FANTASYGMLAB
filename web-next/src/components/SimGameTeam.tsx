@@ -35,11 +35,11 @@ import {
   simBenchSwapTargets,
   simOptimisticClaim,
   simWithout,
-  simFmtPts,
   simProjText,
   simClaimPayload,
   simLineupPayload,
-  simMatchupLine,
+  simWeekLine,
+  simSortOptionsFor,
   simNeedsDrop,
   simPicksOf,
   simPicksSummaryLine,
@@ -61,7 +61,7 @@ import {
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 import { bidFrom } from "@/lib/simFriendWaivers";
-import { simClaimQueuedLine, simClaimsNote, simClaimsShort } from "@/lib/simSource";
+import { simAddLabel, simClaimQueuedLine, simClaimsNote, simClaimsShort, simShowsProjections } from "@/lib/simSource";
 
 /** Lineup, bench and this week's matchup. Every change saves at once (PUT /lineup). */
 /** Sim Players opens on the waiver wire (owner request); the last view picked is remembered for the rest of the session. */
@@ -221,7 +221,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       <SimTeamProfileHero
         ctx={ctx}
         roster={[...slots.map((sl) => sl.player), ...bench].filter((p): p is SimGamePlayer => Boolean(p))}
-        weekLine={week ? `${week.opponent ? `Week ${week.week} projection ${simFmtPts(week.your_projection)} to ${simFmtPts(week.opponent_projection)}. ` : `Week ${week.week} bye. `}${simMatchupLine(week)}` : undefined}
+        weekLine={simWeekLine(week, simShowsProjections(ctx.caps))}
       />
 
       {overLimit ? (
@@ -408,12 +408,28 @@ export function ClaimSheet({
   const eligibleSlots = Array.from(new Set(game.settings.slots)).filter((s) => simSlotAccepts(s, player.pos));
   const draft = { add: player, drop: roster.find((p) => p.id === dropId) ?? null, startSlot: (slot || null) as SimSlot | null };
   const [bidText, setBidText] = useState("0");
-  const bidding = ctx.caps.waiver_kind === "bidding";
+  const bidding = ctx.caps?.waiver_kind === "bidding";
   const bidMax = Math.max(0, ctx.caps.budget_left ?? 0);
   const bid = bidFrom(bidText, bidMax).value;
   const bidOk = !bidding || bid !== null;
   const base = simClaimPayload(draft);
   const payload = base && bidding && bid !== null ? { ...base, bid } : base;
+
+  // A real NFL league with free pickups on: the player can join right now instead of waiting for Wednesday's run, in either waiver rule (nothing is
+  // paid). Exactly what the server refuses stays hidden: a player whose game has started (locked) or who was released since the last run (on_waivers).
+  const canPickup = Boolean(ctx.caps?.real && ctx.caps?.pickups && player.locked !== true && player.on_waivers !== true);
+  async function pickup() {
+    if (!base) return;
+    setBusy(true);
+    const body = await ctx.call(() => api.pickupSimPlayer(ctx.gameId, base));
+    setBusy(false);
+    if (body) {
+      ctx.notify(`${player.name} is on your team.`, "success");
+      onClaimed(body.claims ?? []);
+      void ctx.reloadGame();
+      onClose();
+    }
+  }
 
   async function submit() {
     if (!payload) return;
@@ -446,7 +462,7 @@ export function ClaimSheet({
             <option value="">{mustDrop ? "Choose a player to drop" : "No drop"}</option>
             {roster.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} ({p.pos}) {simProjText(p)}
+                {p.name} ({p.pos}) {ctx.caps?.real ? "" : simProjText(p)}
               </option>
             ))}
           </Select>
@@ -471,7 +487,12 @@ export function ClaimSheet({
           </label>
         ) : null}
         {bidding ? <SimBidField value={bidText} max={bidMax} onChange={setBidText} /> : null}
-        <Button loading={busy} disabled={(mustDrop && !dropId) || !bidOk} onClick={submit}>
+        {canPickup ? (
+          <Button loading={busy} disabled={mustDrop && !dropId} onClick={pickup}>
+            Add now
+          </Button>
+        ) : null}
+        <Button variant={canPickup ? "secondary" : "primary"} loading={busy} disabled={(mustDrop && !dropId) || !bidOk} onClick={submit}>
           Queue claim
         </Button>
       </div>
@@ -539,8 +560,8 @@ export function SimPlayersTab({
       return queuedIds.has(player.id) ? (
         <SimToneBadge label="Claim queued" tone="accent" />
       ) : (
-        <Button size="sm" variant="secondary" onClick={() => void startClaim(player)} disabled={claimBusyId !== null} aria-label={`Add ${player.name}`}>
-          Add
+        <Button size="sm" variant="secondary" onClick={() => void startClaim(player)} disabled={claimBusyId !== null} aria-label={`${simAddLabel(ctx.caps, player)} ${player.name}`}>
+          {simAddLabel(ctx.caps, player)}
         </Button>
       );
     }
@@ -598,6 +619,7 @@ export function SimPlayersTab({
         positions={simFilterPositionsFor(game.settings.slots)}
         week={game.week}
         blockEnabled={(game.settings.block_v ?? 0) >= 1}
+        sorts={simSortOptionsFor(ctx.caps)}
         onOpen={ctx.openPlayer}
         actions={actions}
         refreshKey={ctx.tick}

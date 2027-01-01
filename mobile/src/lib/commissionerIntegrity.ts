@@ -102,7 +102,7 @@ export interface CommissionerIntegrityResponse {
   ok: boolean;
   reason: string;
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
   draft_order_rule?: DraftOrderRule;
   weeks_evaluated?: number;
   last_week?: number;
@@ -278,7 +278,7 @@ export interface VetoSide {
 export interface VetoCheckResponse {
   ok: boolean;
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
   status: VetoStatus;
   headline?: string;
   sides?: VetoSide[];

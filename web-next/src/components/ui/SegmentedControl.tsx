@@ -21,14 +21,19 @@ export function SegmentedControl<T extends string>({
   onChange,
   ariaLabel,
   testId = PRIMITIVE_TEST_IDS.segmented,
+  radio = false,
 }: {
   options: Array<SegmentedControlOption<T>>;
-  active: T;
+  /** null: nothing chosen yet (a question not answered): no pill, the first segment is the tab stop. */
+  active: T | null;
   onChange: (key: T) => void;
   ariaLabel?: string;
   testId?: string;
+  /** A question with one answer (radio group of radios) instead of a view switch (tablist of tabs). */
+  radio?: boolean;
 }) {
-  const index = Math.max(0, options.findIndex((option) => option.key === active));
+  const found = options.findIndex((option) => option.key === active);
+  const index = Math.max(0, found);
   const pill = segmentedPill(options.length, index);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const move = (next: number) => {
@@ -47,13 +52,13 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       data-testid={testId}
-      role="tablist"
+      role={radio ? "radiogroup" : "tablist"}
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className="glass-surface relative flex p-[3px]"
       style={{ borderRadius: "var(--radius-pill)" }}
     >
-      <span
+      {found < 0 ? null : <span
         aria-hidden="true"
         className="segment-pill motion-reduce:transition-none pointer-events-none absolute top-[3px] bottom-[3px] left-[3px]"
         style={{
@@ -63,7 +68,7 @@ export function SegmentedControl<T extends string>({
           background: "color-mix(in srgb, var(--color-accent) 16%, transparent)",
           boxShadow: "inset 0 0 0 1px var(--color-accent)",
         }}
-      />
+      />}
       {options.map((option, i) => {
         const selected = option.key === active;
         return (
@@ -73,9 +78,9 @@ export function SegmentedControl<T extends string>({
               refs.current[i] = el;
             }}
             type="button"
-            role="tab"
-            aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
+            role={radio ? "radio" : "tab"}
+            {...(radio ? { "aria-checked": selected } : { "aria-selected": selected })}
+            tabIndex={selected || (found < 0 && i === 0) ? 0 : -1}
             onClick={() => onChange(option.key)}
             className="relative z-10 flex flex-1 items-center justify-center px-2 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
             style={{ minHeight: 40, fontWeight: selected ? 700 : 600, color: selected ? "var(--color-accent)" : "var(--color-text-secondary)" }}

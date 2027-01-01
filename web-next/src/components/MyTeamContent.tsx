@@ -5,7 +5,9 @@ import { BEGINNER_HELP } from "@/lib/experienceCopy";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import Link from "next/link";
 import { ButtonLink } from "@/components/Button";
+import { importedPlatformLabel } from "@/lib/leaguePlatform";
 import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/ErrorState";
 import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { PositionStrength, RankBarsModule, RoomStrength, ValueSplit } from "@/components/MyTeamCompact";
@@ -96,6 +98,7 @@ export function MyTeamContent({
   onKeeperRoundPenalty,
   keeperPenaltyError = null,
   onRetrySupplements,
+  onRetry,
 }: {
   /** Enables the "Act on a need" links; omitted: no links. */
   leagueId?: string;
@@ -116,12 +119,15 @@ export function MyTeamContent({
   keeperPenaltyError?: string | null;
   /** Set when the needs or league-rankings read failed (Needs tab and hero rank are missing): says so with Retry. */
   onRetrySupplements?: () => void;
+  /** Re-reads the roster: offered when the page could not read the league at all (`league_not_found`), never an empty roster. */
+  onRetry?: () => void;
 }) {
   const guillotine = useGuillotineState(leagueId || undefined);
   const [tab, setTab] = useState<MyTeamTab>("roster");
   const { openPlayer } = usePlayerQuickView();
   const pageHelp = usePageHelp([BEGINNER_HELP.myTeamIntro, BEGINNER_HELP.myTeamValueTiers]);
-  const notice = myTeam.reason ? myTeamReasonMessage(myTeam.reason) : null;
+  const notice = myTeam.reason ? myTeamReasonMessage(myTeam.reason, importedPlatformLabel(leagueId)) : null;
+  if (notice && myTeam.reason === "league_not_found" && onRetry) return <ErrorState message={notice} onRetry={onRetry} />;
   if (notice) {
     return (
       <main className="page-shell page-shell-app">
@@ -364,7 +370,7 @@ export function MyTeamContent({
                       <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
                         Round penalty
                       </span>
-                      <PillRow
+                      <PillRow topic="team"
                         options={[0, 1, 2, 3].map((n) => ({ label: String(n), value: String(n) }))}
                         active={String(keepers.round_penalty ?? 0)}
                         onSelect={(value) => onKeeperRoundPenalty(Number(value))}

@@ -63,7 +63,7 @@ describe("Around the league preview rows are tappable", () => {
 describe("This week card win bar", () => {
   const model = (winProb: number | null): SimThisWeekModel => ({
     week: 4, playoff: false, bye: false, opponentId: "7", opponentName: "Rival Rovers", youProj: 101.2, oppProj: 99.1,
-    winProb, winLabel: winProb == null ? null : `${Math.round(winProb * 100)}% win`, faces: [], tag: null,
+    winProb, winLabel: winProb == null ? null : `${Math.round(winProb * 100)}% win`, faces: [], tag: null, youLine: "proj 101.2", oppLine: "proj 99.1", facesLabel: "Your top 0 projected starters",
   });
   const card = (m: SimThisWeekModel) => render(<SimThisWeekCard model={m} youName="You" onOpenPlayer={vi.fn()} onSetLineup={vi.fn()} onMatchup={vi.fn()} />);
 

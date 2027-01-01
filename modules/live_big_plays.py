@@ -20,7 +20,7 @@ import logging
 import time
 from typing import Any, Mapping
 
-from modules import redis_cache
+from modules import league_settings_check, redis_cache
 from modules.coerce import number_or_default
 
 logger = logging.getLogger(__name__)
@@ -249,7 +249,10 @@ def snapshot_from_sides(sides: list[tuple[str, list[dict[str, Any]]]]) -> dict[s
 
 
 def state_key(league_id: str, week: int, roster_ids: list[str]) -> str:
-    return redis_cache.build_cache_key("live_big_plays", str(league_id), int(week), tuple(sorted(map(str, roster_ids))))
+    # The stored events carry points under the caller's scoring, so a person's own answers get their own entry.
+    return redis_cache.build_cache_key(
+        "live_big_plays", str(league_id), int(week), tuple(sorted(map(str, roster_ids))), *league_settings_check.key_parts(league_id)
+    )
 
 
 def ingest(

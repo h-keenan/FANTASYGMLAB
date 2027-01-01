@@ -135,6 +135,11 @@ def _client(monkeypatch):
     # These endpoint tests script only the HTTP calls they care about. A failed protected-players read is now an error (503),
     # not an empty list, so by default that read answers "nobody protected"; the tests of the failure itself override it.
     monkeypatch.setattr(mobile_api_service, "_fetch_gm_target_player_ids", lambda *a, **k: ((), ()))
+    # The roster read the Waivers pool and free-agent search use raises on a failed read. By default it answers what the
+    # (scripted) plain read answers; the tests of the failure itself override it.
+    from modules import sleeper as _sleeper
+
+    monkeypatch.setattr(_sleeper, "get_rosters_checked", lambda league_id: _sleeper.get_rosters(league_id))
     return client
 
 
@@ -1068,6 +1073,7 @@ def test_export_my_data_returns_every_table(monkeypatch):
         "community_shared_trade_reactions",
     }
     assert body["tables"]["profiles"] == [{"user_id": "user-123"}]
+    assert set(body["fantasy_sim"]) >= {"username", "friends_leagues", "chat_messages", "trade_offers", "daily_results", "age_answer"}
 
 
 def test_export_my_data_reports_a_per_table_error_instead_of_failing_the_whole_request(monkeypatch):
@@ -2174,6 +2180,32 @@ def test_live_draft_trade_evaluator_options_lists_only_remaining_picks(monkeypat
     assert all(option["label"] for option in body["pick_options"])
 
 
+def test_live_draft_trade_evaluator_never_treats_unread_picks_as_open(monkeypatch):
+    """When Sleeper's list of made picks can't be read, every slot would look open: both routes say so instead of offering or scoring them."""
+
+    client = _client(monkeypatch)
+    monkeypatch.setattr("services.mobile_api_service._manager_tendencies_gate", lambda user: True)
+    league, rosters, _users, profiles = _fake_live_draft_trade_eval_context()
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    url, headers = "/v1/leagues/abc/live-draft/draft-live/trade-evaluator", {"Authorization": "Bearer good-token"}
+
+    with patch_http("get", return_value=auth_user_response), \
+            patch("modules.sleeper.get_league", return_value=league), \
+            patch("modules.sleeper.get_draft", return_value=_fake_live_draft()), \
+            patch("modules.live_draft.fetch_sleeper_draft_picks", return_value=([], "sleeper_unavailable")), \
+            patch("modules.sleeper.get_rosters", return_value=rosters), \
+            patch("modules.sleeper.get_league_roster_profiles", return_value=profiles):
+        answers = [
+            client.get(url, headers=headers),
+            client.post(url, json={"send_pick_keys": ["pick:1"], "receive_player_ids": ["wr0"]}, headers=headers),
+        ]
+
+    for response in answers:
+        assert response.status_code == 503
+        assert "Try again" in response.json()["error"]
+
+
 def test_live_draft_trade_evaluator_rejects_empty_sides(monkeypatch):
     client = _client(monkeypatch)
     league, _rosters, _users, _profiles = _fake_live_draft_trade_eval_context()
@@ -2828,7 +2860,7 @@ def test_draft_center_and_draft_picks_share_one_cached_league_summary(monkeypatc
 from modules import college_scouting as svc_college_scouting  # noqa: E402
 
 
-def test_draft_picks_make_no_scouting_reports_call(monkeypatch):
+def test_draft_picks_make_no_scouting_reports_call(monkeypatch, mid_season_2026):
     """The crowd class-strength signal was retired (docs/audits/2026-11-college-class-strength-retired.md):
     the draft-picks endpoint must not fetch scouting reports/prospects, and the
     class strength on picks is the pure editorial multiplier."""
@@ -3442,6 +3474,43 @@ def test_player_search_available_only_excludes_rostered_players(monkeypatch):
     assert ids[0] in all_ids
     assert ids[0] not in free_ids
     assert free_ids == all_ids - {ids[0]}
+
+
+def test_player_search_serves_an_imported_league_from_its_own_pool_and_rosters(monkeypatch):
+    """/players/search used to be refused (409) for imported leagues, so a deep bench or rookie name could not be found or added to
+    a trade. It answers from the league's own valued pool, and `available_only` reads that league's own rosters: an imported
+    league whose rosters did not read is a failed read, never "everybody is a free agent"."""
+
+    from urllib.parse import quote
+
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    fake_league = {
+        "scoring_settings": {"rec": 1.0},
+        "settings": {"type": 2},
+        "roster_positions": ["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "BN"],
+        "total_rosters": 12,
+    }
+    frame = _fake_players_frame()
+    ids = [str(pid) for pid in frame["player_id"]]
+    headers = {"Authorization": "Bearer good-token"}
+    base = f"/v1/leagues/{quote('espn:42654852:2026', safe='')}/players/search"
+    with patch_http("get", return_value=auth_user_response):
+        with patch("modules.sleeper.get_league", return_value=fake_league):
+            with patch("modules.rankings.load_players", return_value=frame):
+                with patch("modules.player_eligibility.filter_current_fantasy_players", side_effect=lambda df, **kwargs: df):
+                    with patch("modules.sleeper.get_rosters", return_value=[{"roster_id": 1, "players": [ids[0]]}]):
+                        found = client.get(f"{base}?q=r", headers=headers)
+                        by_id = client.get(f"{base}?ids={ids[1]}", headers=headers)
+                        free = client.get(f"{base}?q=r&available_only=true", headers=headers)
+                    with patch("modules.sleeper.get_rosters", return_value=[]):
+                        unread = client.get(f"{base}?q=r&available_only=true", headers=headers)
+
+    assert found.status_code == 200 and ids[0] in {p["player_id"] for p in found.json()["players"]}
+    assert [p["player_id"] for p in by_id.json()["players"]] == [ids[1]]
+    assert free.status_code == 200 and ids[0] not in {p["player_id"] for p in free.json()["players"]}
+    assert unread.status_code in (404, 409), unread.text
 
 
 def test_rankings_endpoint_returns_404_for_missing_league(monkeypatch):
@@ -7707,27 +7776,6 @@ def test_submit_scouting_report_can_opt_out_of_anonymity(monkeypatch):
     assert mock_post.call_args.kwargs["json"]["anonymous"] is False
 
 
-def test_lookup_sleeper_leagues_referral_is_not_credited_to_a_guest_account(monkeypatch):
-    client = _client(monkeypatch)
-    from modules import referrals
-    from modules import sleeper_leagues
-
-    code = referrals.referral_code_for_user("22222222-2222-4222-8222-222222222222")
-    auth_user_response = Mock(status_code=200)
-    auth_user_response.json.return_value = {"id": "11111111-1111-4111-8111-111111111111", "is_anonymous": True}
-    lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
-    with patch_http("get", side_effect=[auth_user_response]):
-        with patch_http("post") as mock_post:
-            with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
-                response = client.get(
-                    f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
-                    headers={"Authorization": "Bearer good-token"},
-                )
-    referral = response.json()["referral"]
-    assert referral["pending_verification"] is True and referral["ok"] is False
-    mock_post.assert_not_called()
-
-
 def test_add_and_remove_prospect_watchlist(monkeypatch):
     client = _client(monkeypatch)
     monkeypatch.setattr(
@@ -8901,7 +8949,7 @@ def test_dashboard_reports_no_linked_username(monkeypatch):
     # branch previously omitted both. Must match the full response's exact
     # contract (web-next/src/lib/api.ts's DashboardResponse), not just be
     # present in some shape.
-    assert body["quiet_reason"] == "no_sleeper_username_linked"
+    assert body["quiet_reason"] == ""  # a code is never prose
     assert body["entitlement"] == {"is_premium": False, "visible_count": 0, "hidden_count": 0, "free_limit": 4}
     # "This week" strip: one next action (connect a league), never empty rows.
     assert body["this_week"]["mode"] == "next_action"
@@ -8964,7 +9012,7 @@ def test_dashboard_empty_roster_never_pays_for_the_full_valuation_pipeline(monke
     assert body["ok"] is True
     assert body["quiet"] is True
     assert body["reason"] == "empty_roster"
-    assert body["quiet_reason"] == "empty_roster"
+    assert body["quiet_reason"] == ""  # a code is never prose
     assert get_league_mock.call_count == 1
     build_valued_mock.assert_not_called()
 
@@ -11741,13 +11789,12 @@ def test_waiver_free_agent_pool_cached_concurrent_misses_single_flight(monkeypat
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda _league_id: _TRADE_ANALYZER_LEAGUE)
-    monkeypatch.setattr(
-        "modules.sleeper.get_rosters",
-        lambda _league_id: [
-            {"roster_id": 1, "owner_id": "sleeper-user-1", "players": my_roster_ids},
-            {"roster_id": 2, "owner_id": "sleeper-user-2", "players": []},
-        ],
-    )
+    scripted_rosters = lambda _league_id: [  # noqa: E731
+        {"roster_id": 1, "owner_id": "sleeper-user-1", "players": my_roster_ids},
+        {"roster_id": 2, "owner_id": "sleeper-user-2", "players": []},
+    ]
+    monkeypatch.setattr("modules.sleeper.get_rosters", scripted_rosters)
+    monkeypatch.setattr("modules.sleeper.get_rosters_checked", scripted_rosters)
     monkeypatch.setattr("modules.sleeper.trending_add_rank_map", lambda: {})
     monkeypatch.setattr("modules.rankings.load_players", lambda _db_path: roster_frame)
     monkeypatch.setattr(
@@ -14669,7 +14716,7 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
             "outcome": "yes",
             "shared_at": "2026-08-01T00:00:00Z",
             "outcome_recorded_at": "2026-08-02T00:00:00Z",
-            "result_summary": {"status": "ready", "verdict": "worked_out"},
+            "result_summary": {"status": "ready", "verdict": "worked_out", "basis_version": 2},
             "result_computed_at": "2026-08-30T00:00:00Z",
         },
         {
@@ -14693,7 +14740,7 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
     assert body["ok"] is True
     assert len(body["outcomes"]) == 2
     assert body["outcomes"][0]["outcome"] == "yes"
-    assert body["outcomes"][0]["result_summary"] == {"status": "ready", "verdict": "worked_out"}
+    assert body["outcomes"][0]["result_summary"] == {"status": "ready", "verdict": "worked_out", "basis_version": 2}
     assert body["outcomes"][1]["outcome"] == "no"
     assert body["outcomes"][1]["result_summary"] is None
     history_url = mock_get.call_args_list[1].args[0]
@@ -14771,9 +14818,11 @@ def test_community_trades_returns_empty_feed_when_service_role_not_configured(mo
     with patch_http("get", return_value=auth_user_response):
         response = client.get("/v1/community/trades", headers={"Authorization": "Bearer good-token"})
 
+    # Nothing is shown, and the answer says the feed could not be read (the client shows Try again, not "no trades yet").
     assert response.status_code == 200
     body = response.json()
-    assert body["ok"] is True
+    assert body["ok"] is False
+    assert body["reason"] == "unavailable"
     assert body["trades"] == []
     assert len(body["reaction_emoji"]) == 5
 
@@ -14793,8 +14842,9 @@ def test_community_trades_feed_is_anonymized_and_excludes_opted_out_users(monkey
             "partner_team_name": "Real Team Name",
             "trade_summary": {
                 "partner_team_name": "Real Team Name",
-                "send": [{"name": "Sender Guy", "position": "WR", "player_id": "100"}],
-                "receive": [{"name": "Receiver Guy", "position": "RB", "player_id": "200"}],
+                # The names a sharer typed are never shown: the feed names players from our own directory by id.
+                "send": [{"name": "visit example.test", "position": "ZZ", "player_id": "100"}],
+                "receive": [{"name": "Receiver Guy", "position": "RB", "player_id": "200"}, {"name": "Free text", "player_id": "999"}],
             },
             "outcome_recorded_at": "2026-09-01T00:00:00Z",
             "shared_at": "2026-08-01T00:00:00Z",
@@ -14809,6 +14859,11 @@ def test_community_trades_feed_is_anonymized_and_excludes_opted_out_users(monkey
             "result_computed_at": "2026-09-05T00:00:00Z",
         }
 
+    directory = {
+        "100": {"full_name": "Dex Sender", "position": "WR"},
+        "200": {"first_name": "Rory", "last_name": "Receiver", "position": "RB"},
+    }
+    monkeypatch.setattr("modules.sleeper.get_players", lambda refresh=False: directory)
     trade_outcomes_response = Mock(status_code=200)
     trade_outcomes_response.json.return_value = [
         _trade_row("outcome-visible", "other-user"),
@@ -14840,7 +14895,10 @@ def test_community_trades_feed_is_anonymized_and_excludes_opted_out_users(monkey
     assert "league-abc" not in serialized
     assert "Real Team Name" not in serialized
     assert "other-user" not in serialized
-    assert trade["send"][0]["name"] == "Sender Guy"
+    assert [(a["name"], a["position"]) for a in trade["send"]] == [("Dex Sender", "WR")]
+    # An id our directory does not know is dropped; the rest of that side stays.
+    assert [a["name"] for a in trade["receive"]] == ["Rory Receiver"]
+    assert "example.test" not in serialized
     assert trade["reactions"] == {"\U0001f525": 1}
     assert trade["my_reactions"] == ["\U0001f525"]
 
@@ -15478,112 +15536,111 @@ def test_lookup_sleeper_leagues_without_referral_code_never_touches_referrals(mo
     assert "referral" not in response.json()
 
 
-def test_lookup_sleeper_leagues_with_referral_code_records_attribution_and_fails_soft_on_credit(monkeypatch):
-    """Integration-level redemption: a successful Sleeper lookup carrying a
-    pending `?ref=` code records the referred user's own attribution marker
-    (an own-row write, always possible) and attempts the referrer's credit.
+REFERRER_ID = "11111111-1111-4111-8111-111111111111"
+FRIEND_ID = "22222222-2222-4222-8222-222222222222"
 
-    This service deliberately runs with no SUPABASE_SERVICE_ROLE_KEY (see
-    render.yaml's "no service-role key on this process" comment on
-    fantasygm-lab-mobile-api) -- modules.referrals.grant_referral_credit
-    needs exactly that to credit a DIFFERENT user's row, so in this
-    environment it fails soft by design, exactly as documented. This test
-    pins that real, current behavior rather than assuming it works.
-    """
+
+_REDEEM_TOKENS = iter(range(10**6))
+
+
+def _redeem(monkeypatch, *, friend=None, settings=None, league_rows=(), code=None, grant=(True, "")):
+    from modules import referrals
 
     client = _client(monkeypatch)
-    from modules import referrals
-    from modules import sleeper_leagues
-
-    referrer_id = "11111111-1111-4111-8111-111111111111"
-    referred_id = "22222222-2222-4222-8222-222222222222"
-    code = referrals.referral_code_for_user(referrer_id)
+    from services import mobile_api_service as svc
 
     auth_user_response = Mock(status_code=200)
-    auth_user_response.json.return_value = {"id": referred_id, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
-    settings_response = Mock(status_code=200)
-    settings_response.json.return_value = []
-    upsert_response = Mock(status_code=200)
-    lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
+    auth_user_response.json.return_value = friend if friend is not None else {
+        "id": FRIEND_ID, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
+    monkeypatch.setattr(svc.account_store, "fetch_user_settings", lambda *a, **k: ({"settings": settings or {}}, ""))
+    monkeypatch.setattr(svc.account_store, "fetch_saved_leagues", lambda *a, **k: (list(league_rows), ""))
+    calls = {"grant": [], "marker": []}
 
-    with patch_http("get", side_effect=[auth_user_response, settings_response]):
-        with patch_http("post", return_value=upsert_response) as mock_post:
-            with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
-                response = client.get(
-                    f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
-                    headers={"Authorization": "Bearer good-token"},
-                )
+    def fake_grant(**kw):
+        calls["grant"].append(kw)
+        return grant
 
+    def fake_upsert(config, token, payload):
+        calls["marker"].append(payload)
+        return True, ""
+
+    monkeypatch.setattr(referrals, "grant_referral_credit", fake_grant)
+    monkeypatch.setattr(referrals.account_store, "upsert_user_settings", fake_upsert)
+    with patch_http("get", side_effect=[auth_user_response]):
+        response = client.post(
+            "/v1/referrals/redeem", json={"code": code if code is not None else referrals.referral_code_for_user(REFERRER_ID)},
+            headers={"Authorization": f"Bearer redeem-token-{next(_REDEEM_TOKENS)}"})
     assert response.status_code == 200
-    body = response.json()
-    assert body["ok"] is False  # the Sleeper lookup itself is "no_leagues"
-    referral = body["referral"]
-    assert referral["attempted"] is True
-    assert referral["ok"] is False
-    assert referral["message"]
-    mock_post.assert_called_once()
-    written_settings = mock_post.call_args.kwargs["json"]["settings"]
-    assert written_settings[referrals.REFERRAL_ATTRIBUTION_KEY]["referrer_user_id"] == referrer_id
+    return response.json(), calls
 
 
-def test_lookup_sleeper_leagues_ignores_self_referral_code(monkeypatch):
+def test_redeem_credits_a_real_account_with_a_sleeper_league_once_and_marks_after_the_credit(monkeypatch):
+    body, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1234567890123456789"}])
+    assert body["status"] == "counted" and body["settled"] is True
+    assert [c["referrer_user_id"] for c in calls["grant"]] == [REFERRER_ID] and calls["grant"][0]["referred_user_id"] == FRIEND_ID
+    assert calls["marker"][0]["settings"]["referral_attribution"]["referrer_user_id"] == REFERRER_ID
+
+
+def test_redeem_keeps_the_code_for_a_guest_a_friend_without_a_sleeper_league_and_a_failed_credit(monkeypatch):
+    guest, calls = _redeem(monkeypatch, friend={"id": FRIEND_ID, "is_anonymous": True}, league_rows=[{"league_id": "1"}])
+    assert guest["status"] == "not_real" and guest["settled"] is False and not calls["grant"]
+    none, calls = _redeem(monkeypatch)
+    assert none["status"] == "no_league" and none["settled"] is False and not calls["grant"]
+    other, calls = _redeem(monkeypatch, league_rows=[{"league_id": "espn:1:2026"}, {"league_id": "yahoo:9"}, {"league_id": "manual:ab"}])
+    assert other["status"] == "no_league" and not calls["grant"]
+    failed, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1"}], grant=(False, "HTTP 500"))
+    assert failed["status"] == "error" and failed["settled"] is False and not calls["marker"]  # no marker without a credit
+
+
+def test_redeem_never_counts_yourself_a_bad_code_or_a_friend_already_counted(monkeypatch):
+    from modules import referrals
+
+    own, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1"}], code=referrals.referral_code_for_user(FRIEND_ID))
+    assert own["status"] == "self" and own["settled"] is True and not calls["grant"]
+    bad, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1"}], code="not a code!")
+    assert bad["status"] == "invalid" and bad["settled"] is True and not calls["grant"]
+    marked = referrals.with_attribution_recorded(None, referrer_user_id=REFERRER_ID, code="x")["settings"]
+    again, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1"}], settings=marked)
+    assert again["status"] == "already" and again["settled"] is True and not calls["grant"]
+
+
+def _lookup_with_code(monkeypatch, *, leagues, friend=None, grant=(True, "")):
+    """What an app build from before the redeem call does: it sends the code with the lookup, once, and forgets it unless told to wait."""
+
     client = _client(monkeypatch)
-    from modules import referrals
-    from modules import sleeper_leagues
-
-    user_id = "11111111-1111-4111-8111-111111111111"
-    code = referrals.referral_code_for_user(user_id)
+    from modules import referrals, sleeper_leagues
+    from services import mobile_api_service as svc
 
     auth_user_response = Mock(status_code=200)
-    auth_user_response.json.return_value = {"id": user_id, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
-    settings_response = Mock(status_code=200)
-    settings_response.json.return_value = []
-    lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
-
-    with patch_http("get", side_effect=[auth_user_response, settings_response]):
-        with patch_http("post") as mock_post:
-            with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
-                response = client.get(
-                    f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
-                    headers={"Authorization": "Bearer good-token"},
-                )
-
+    auth_user_response.json.return_value = friend or {"id": FRIEND_ID, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
+    monkeypatch.setattr(svc.account_store, "fetch_user_settings", lambda *a, **k: ({"settings": {}}, ""))
+    monkeypatch.setattr(referrals.account_store, "upsert_user_settings", lambda *a, **k: (True, ""))
+    granted = Mock(return_value=grant)
+    monkeypatch.setattr(referrals, "grant_referral_credit", granted)
+    monkeypatch.setattr(sleeper_leagues, "lookup_user_leagues",
+                        lambda *a, **k: sleeper_leagues.LeagueLookupResult(leagues, "ok" if leagues else "no_leagues"))
+    code = referrals.referral_code_for_user(REFERRER_ID)
+    with patch_http("get", side_effect=[auth_user_response]):
+        response = client.get(f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
+                              headers={"Authorization": f"Bearer lookup-token-{next(_REDEEM_TOKENS)}"})
     assert response.status_code == 200
-    referral = response.json()["referral"]
-    assert referral["attempted"] is True
-    assert referral["ok"] is True  # self-referral is a clean no-op, never an error
-    mock_post.assert_not_called()
+    return response.json()["referral"], granted
 
 
-def test_lookup_sleeper_leagues_referral_redemption_is_idempotent_once_already_attributed(monkeypatch):
-    client = _client(monkeypatch)
-    from modules import referrals
-    from modules import sleeper_leagues
+def test_older_app_builds_still_earn_the_invite_with_the_lookup(monkeypatch):
+    answer, granted = _lookup_with_code(monkeypatch, leagues=[{"league_id": "1234567890123456789", "name": "A league"}])
+    assert answer == {"attempted": True, "ok": True, "message": ""}
+    assert granted.call_args.kwargs["referrer_user_id"] == REFERRER_ID and granted.call_count == 1
 
-    referrer_id = "11111111-1111-4111-8111-111111111111"
-    referred_id = "22222222-2222-4222-8222-222222222222"
-    code = referrals.referral_code_for_user(referrer_id)
-    already_attributed = referrals.with_attribution_recorded(None, referrer_user_id=referrer_id, code=code)["settings"]
 
-    auth_user_response = Mock(status_code=200)
-    auth_user_response.json.return_value = {"id": referred_id, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
-    settings_response = Mock(status_code=200)
-    settings_response.json.return_value = [{"user_id": referred_id, "settings": already_attributed}]
-    lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
-
-    with patch_http("get", side_effect=[auth_user_response, settings_response]):
-        with patch_http("post") as mock_post:
-            with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
-                response = client.get(
-                    f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
-                    headers={"Authorization": "Bearer good-token"},
-                )
-
-    assert response.status_code == 200
-    referral = response.json()["referral"]
-    assert referral["attempted"] is True
-    assert referral["ok"] is True
-    mock_post.assert_not_called()
+def test_older_app_builds_keep_their_code_until_the_invite_is_settled(monkeypatch):
+    league = [{"league_id": "1234567890123456789", "name": "A league"}]
+    guest, granted = _lookup_with_code(monkeypatch, leagues=league, friend={"id": FRIEND_ID, "is_anonymous": True})
+    assert guest["pending_verification"] is True and not granted.called
+    no_league, granted = _lookup_with_code(monkeypatch, leagues=[])
+    assert no_league["pending_verification"] is True and not granted.called
+    failed, granted = _lookup_with_code(monkeypatch, leagues=league, grant=(False, "HTTP 500"))
+    assert failed["pending_verification"] is True and failed["ok"] is False and granted.called
 
 
 def test_referrals_my_code_requires_auth(monkeypatch):
@@ -17832,6 +17889,7 @@ def test_track_record_requires_auth_and_gates_advanced_on_pro(monkeypatch):
             "trade_summary": {"source": "advice", "confidence": "high"},
             "result_summary": {
                 "status": "ready",
+                "basis_version": 2,
                 "production": {"net_points_ppr": 34.0, "avg_net_per_week": 8.5, "weeks_counted": 4},
             },
         }
@@ -18062,3 +18120,236 @@ def test_me_billing_source_none_for_free(monkeypatch):
 
 def test_me_billing_source_unknown_when_unreadable(monkeypatch):
     assert _me_with_billing(monkeypatch, "premium", {}, billing_ok=False)["billing_source"] == "unknown"
+
+
+# --- settings rows that could not be read or saved are a retryable 503, never a 200 that looks like a saved answer ---
+
+_SETTINGS_ROUTES = [
+    ("get", "/v1/community/preferences", None),
+    ("post", "/v1/community/preferences", {"opted_out": True}),
+    ("get", "/v1/push/preferences", None),
+    ("post", "/v1/push/preferences", {"category": "watch", "enabled": False}),
+    ("get", "/v1/preferences", None),
+    ("post", "/v1/preferences", {"experience_level": "new_to_fantasy"}),
+]
+
+
+def _settings_request(client, method, path, body):
+    headers = {"Authorization": "Bearer good-token"}
+    return client.get(path, headers=headers) if method == "get" else client.post(path, json=body, headers=headers)
+
+
+@pytest.mark.parametrize("method,path,body", _SETTINGS_ROUTES)
+def test_settings_routes_answer_503_when_the_row_cannot_be_read(monkeypatch, method, path, body):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    monkeypatch.setattr("services.mobile_api_service.account_store.fetch_user_settings", lambda *a, **k: ({}, "unreadable"))
+
+    with patch_http("get", return_value=auth_user_response):
+        response = _settings_request(client, method, path, body)
+
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "5"
+    payload = response.json()
+    assert payload["ok"] is False
+    expected = "We couldn't load your settings." if method == "get" else "We couldn't save that."
+    assert payload["error"].startswith(expected) and payload["error"].endswith("Try again in a moment.")
+
+
+@pytest.mark.parametrize("method,path,body", [route for route in _SETTINGS_ROUTES if route[0] == "post"])
+def test_settings_routes_answer_503_when_the_write_fails(monkeypatch, method, path, body):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    monkeypatch.setattr("services.mobile_api_service.account_store.fetch_user_settings", lambda *a, **k: ({"settings": {}}, ""))
+    monkeypatch.setattr("services.mobile_api_service.account_store.upsert_user_settings", lambda *a, **k: (False, "write failed"))
+
+    with patch_http("get", return_value=auth_user_response):
+        response = _settings_request(client, method, path, body)
+
+    assert response.status_code == 503
+    assert response.json() == {"ok": False, "error": "We couldn't save that. Try again in a moment."}
+
+
+# --- the Community feed ---
+
+
+def _community_feed_response(monkeypatch, **patches):
+    client = _client(monkeypatch)
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key")
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "viewer-user", "email": "gm@example.com"}
+    for name, value in patches.items():
+        monkeypatch.setattr(f"modules.community_trades.{name}", value)
+    with patch_http("get", return_value=auth_user_response):
+        return client.get("/v1/community/trades", headers={"Authorization": "Bearer good-token"}).json()
+
+
+def test_community_feed_says_unavailable_when_the_opt_out_list_cannot_be_read(monkeypatch):
+    def _raise(_config):
+        raise RuntimeError("settings unreadable")
+
+    body = _community_feed_response(
+        monkeypatch,
+        fetch_interesting_trade_outcomes=lambda _config: [{"id": "outcome-1", "user_id": "other-user"}],
+        fetch_opted_out_user_ids=_raise,
+    )
+    # Nothing is shown (an opted-out person's trade could otherwise appear), and the client can tell this from "no trades yet".
+    assert body["ok"] is False
+    assert body["reason"] == "unavailable"
+    assert body["trades"] == []
+
+
+def test_community_feed_says_unavailable_when_the_player_directory_is_empty(monkeypatch):
+    monkeypatch.setattr("modules.sleeper.get_players", lambda refresh=False: {})
+    body = _community_feed_response(
+        monkeypatch,
+        fetch_interesting_trade_outcomes=lambda _config: [{"id": "outcome-1", "user_id": "other-user"}],
+        fetch_opted_out_user_ids=lambda _config: set(),
+        fetch_reaction_rows=lambda _config, _ids: [],
+    )
+    assert body["ok"] is False and body["reason"] == "unavailable" and body["trades"] == []
+
+
+def test_community_feed_with_no_trades_is_a_real_empty_answer(monkeypatch):
+    monkeypatch.setattr("modules.sleeper.get_players", lambda refresh=False: {"100": {"full_name": "Dex Sender"}})
+    body = _community_feed_response(
+        monkeypatch,
+        fetch_interesting_trade_outcomes=lambda _config: [],
+        fetch_opted_out_user_ids=lambda _config: set(),
+        fetch_reaction_rows=lambda _config, _ids: [],
+    )
+    assert body["ok"] is True and body["trades"] == []
+
+
+def test_record_trade_share_stores_only_ids_and_scores_that_have_a_real_shape(monkeypatch):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=Mock(status_code=201)) as mock_post:
+            client.post(
+                "/v1/leagues/abc/trade-outcomes",
+                json={
+                    "partner_team_name": "Team Rocket",
+                    "send": [
+                        {"name": "Dex Sender", "position": "WR", "player_id": "100", "value_score": 10**9},
+                        {"name": "Sneaky", "position": "RB", "player_id": "1 00; visit example.test", "value_score": -5},
+                    ],
+                    "receive": [{"name": "Rory Receiver", "position": "RB", "player_id": "200", "value_score": 55.5}],
+                },
+                headers={"Authorization": "Bearer good-token"},
+            )
+
+    summary = mock_post.call_args.kwargs["json"]["trade_summary"]
+    assert summary["send"] == [
+        {"name": "Dex Sender", "position": "WR", "player_id": "100"},
+        {"name": "Sneaky", "position": "RB"},
+    ]
+    assert summary["receive"] == [{"name": "Rory Receiver", "position": "RB", "player_id": "200", "value_score": 55.5}]
+
+
+# --- Waivers: a failed roster read is a retryable error, not "nobody is rostered" ---
+
+
+def _free_agent_search(monkeypatch, rosters_read):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    fake_league = {
+        "scoring_settings": {"rec": 1.0},
+        "settings": {"type": 2},
+        "roster_positions": ["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "BN"],
+        "total_rosters": 12,
+    }
+    frame = _fake_players_frame()
+    monkeypatch.setattr("modules.sleeper.get_rosters_checked", rosters_read)
+    with patch_http("get", return_value=auth_user_response):
+        with patch("modules.sleeper.get_league", return_value=fake_league):
+            with patch("modules.rankings.load_players", return_value=frame):
+                with patch("modules.player_eligibility.filter_current_fantasy_players", side_effect=lambda df, **kwargs: df):
+                    response = client.get(
+                        "/v1/leagues/abc/players/search?q=r&available_only=true", headers={"Authorization": "Bearer good-token"}
+                    )
+    return response, [str(pid) for pid in frame["player_id"]]
+
+
+def test_free_agent_search_is_a_retryable_error_when_the_roster_read_failed(monkeypatch):
+    from modules import provider_errors
+
+    def _failed(_league_id):
+        raise provider_errors.ProviderUnavailableError(detail="down")
+
+    response, _ids = _free_agent_search(monkeypatch, _failed)
+    assert response.status_code == 503
+    assert response.json()["retryable"] is True
+    assert "players" not in response.json()
+
+
+def test_free_agent_search_still_works_for_a_league_with_empty_rosters(monkeypatch):
+    response, ids = _free_agent_search(monkeypatch, lambda _league_id: [{"roster_id": 1, "players": []}])
+    assert response.status_code == 200
+    assert {p["player_id"] for p in response.json()["players"]} <= set(ids)
+    assert response.json()["players"]
+
+
+def test_waiver_pool_is_never_built_from_a_failed_roster_read(monkeypatch):
+    from modules import provider_errors, waivers_logic
+
+    monkeypatch.setattr("modules.sleeper.get_league", lambda _league_id: _TRADE_ANALYZER_LEAGUE)
+    monkeypatch.setattr("modules.rankings.load_players", lambda _db_path: _fake_roster_frame())
+    monkeypatch.setattr("modules.player_eligibility.filter_current_fantasy_players", lambda df, **_kwargs: df)
+
+    def _failed(_league_id):
+        raise provider_errors.ProviderUnavailableError(detail="down")
+
+    monkeypatch.setattr("modules.sleeper.get_rosters_checked", _failed)
+    # get_rosters (the plain read) would answer [] here and make every player look unrostered.
+    monkeypatch.setattr("modules.sleeper.get_rosters", lambda _league_id: [])
+    with pytest.raises(provider_errors.ProviderUnavailableError):
+        waivers_logic._build_waiver_free_agent_pool_cached("abc", "dynasty", "players.db", 0)
+
+
+def _history_rows(n):
+    return [
+        {"id": f"o{i}", "league_id": "abc", "partner_team_name": "T", "trade_summary": {"send": [], "receive": []},
+         "outcome": "yes", "shared_at": "2026-08-01T00:00:00Z", "outcome_recorded_at": None,
+         "result_summary": None, "result_computed_at": None}
+        for i in range(n)
+    ]
+
+
+def test_trade_outcome_history_pages_past_fifty(monkeypatch):
+    client = _client(monkeypatch)
+    auth = Mock(status_code=200)
+    auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    first = Mock(status_code=200)
+    first.json.return_value = _history_rows(51)  # one extra row means older trades remain
+    with patch_http("get", side_effect=[auth, first]) as mock_get:
+        body = client.get("/v1/trade-outcomes/history", headers={"Authorization": "Bearer good-token"}).json()
+    assert len(body["outcomes"]) == 50 and body["has_more"] is True and body["next_offset"] == 50
+    url = mock_get.call_args_list[1].args[0]
+    assert "limit=51" in url and "offset=0" in url
+
+    auth2 = Mock(status_code=200)
+    auth2.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    second = Mock(status_code=200)
+    second.json.return_value = _history_rows(7)
+    with patch_http("get", side_effect=[auth2, second]) as mock_get:
+        body = client.get("/v1/trade-outcomes/history?offset=50", headers={"Authorization": "Bearer good-token-2"}).json()
+    assert len(body["outcomes"]) == 7 and "has_more" not in body
+    assert "offset=50" in mock_get.call_args_list[1].args[0]
+
+
+def test_trade_outcome_history_page_size_stays_sane(monkeypatch):
+    client = _client(monkeypatch)
+    auth = Mock(status_code=200)
+    auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    with patch_http("get", side_effect=[auth]):
+        assert client.get("/v1/trade-outcomes/history?limit=500", headers={"Authorization": "Bearer good-token"}).status_code == 422
+    auth2 = Mock(status_code=200)
+    auth2.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    with patch_http("get", side_effect=[auth2]):
+        assert client.get("/v1/trade-outcomes/history?offset=-1", headers={"Authorization": "Bearer good-token"}).status_code == 422

@@ -700,3 +700,58 @@ def test_a_real_leagues_live_draft_must_be_able_to_finish_before_the_first_kicko
     assert shown["rules"]["draft"]["type"] == "live" and shown["rules"]["draft"]["start_at"] == fits
     # shrinking the clock keeps it valid; a longer clock that no longer fits is refused
     assert env.client.post(url, json={"draft": {"seconds": 120, "start_at": (kick - timedelta(minutes=70)).strftime("%Y-%m-%dT%H:%M:%SZ")}}, headers=rl.hdr("host")).status_code == 422
+
+
+class _Counting(InMemoryLeagueBackend):
+    """Counts the calls that would each be a round trip to the database."""
+
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def select(self, table, **kw):
+        self.calls.append(("select", table))
+        return super().select(table, **kw)
+
+    def insert(self, table, row):
+        self.calls.append(("insert", table))
+        return super().insert(table, row)
+
+    def update(self, table, **kw):
+        self.calls.append(("update", table))
+        return super().update(table, **kw)
+
+
+def test_a_busy_evening_of_drafts_stays_in_memory_and_a_quiet_read_is_three_calls():
+    env = make_app(league_backend=_Counting())
+    env, lid, _ = draft_league(people=3, env=env)
+    at(env, T0 + timedelta(days=400))
+    seq = get(env, "host", lid, "/poll")["seq"]
+    # Many other leagues are read by the same process in between: this one must still be there.
+    snap, state = core._SNAPSHOTS.get(lid), live_draft._ROOMS.get(lid)
+    for i in range(core.LEAGUES_IN_MEMORY - 1):
+        core._SNAPSHOTS.put(f"other-{i}", snap)
+        live_draft._ROOMS.put(f"other-{i}", state)
+    env.league.calls.clear()
+    quiet = get(env, "host", lid, "/poll", since=seq)
+    assert quiet["ok"] and len(env.league.calls) == 3, env.league.calls  # the league, the seat, the end of the log
+
+
+def test_the_player_list_alone_is_the_same_list_without_the_rooms_other_reads():
+    env = make_app(league_backend=_Counting())
+    env, lid, _ = draft_league(people=3, env=env)
+    whole = get(env, "host", lid, page_size=10, pos="WR")
+    env.league.calls.clear()
+    alone = get(env, "host", lid, page_size=10, pos="WR", only="players")
+    assert alone["ok"] and alone["best"] == whole["best"] and "teams" not in alone and "picks" not in alone
+    assert len(env.league.calls) == 3, env.league.calls
+
+
+def test_being_here_is_one_write_after_the_first():
+    env = make_app(league_backend=_Counting())
+    env, lid, _ = draft_league(people=2, env=env)
+    get(env, "host", lid)
+    live_draft._SEEN.clear()  # another process, or 15 seconds later
+    env.league.calls.clear()
+    assert any(t["is_you"] and t["here"] for t in get(env, "host", lid)["teams"])
+    assert [c for c in env.league.calls if c[1] == live_draft.DRAFT_PRESENCE and c[0] != "select"] == [("update", live_draft.DRAFT_PRESENCE)]

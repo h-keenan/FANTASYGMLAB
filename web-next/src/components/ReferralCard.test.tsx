@@ -67,7 +67,7 @@ describe("ReferralCard", () => {
   it("states the 5 friends per month rule and the 3 month cap in plain words", () => {
     render(<ReferralCard referral={referral()} error={null} onRetry={vi.fn()} />);
     expect(
-      screen.getByText("Invite 5 friends, get 1 free month of Pro. Up to 3 free months."),
+      screen.getByText("Invite 5 friends who connect a Sleeper league, get 1 free month of Pro. Up to 3 free months."),
     ).toBeInTheDocument();
     expect(screen.getByText("0 of 5 friends toward your next free month")).toBeInTheDocument();
   });

@@ -76,7 +76,7 @@ from typing import Any, Mapping
 import pandas as pd
 from modules import supabase_http
 
-from modules import app_config, league_value_settings, player_eligibility, rankings, sleeper
+from modules import app_config, league_settings_check, league_value_settings, player_eligibility, rankings, season_clock, sleeper
 from modules.coerce import float_nan_to_none
 
 PLAYERS_DB_PATH = "data/players.db"
@@ -90,6 +90,15 @@ DEFAULT_LENS = league_value_settings.DEFAULT_VALUATION_LENS
 # never touches that constant or that sweep's behavior.
 RESULT_DELAY_DAYS = 28
 MAX_WEEKS_CONSIDERED = 8
+# Only games played after the trade count. Until this many exist (the whole
+# offseason, or a trade made in the last week of the season) there is no
+# verdict, only a plain "not yet" that the sweep keeps re-checking.
+MIN_GAMES_AFTER_TRADE = 2
+# Stamped on every summary written by the games-after-the-trade rule. A "ready"
+# summary without it was made from a player's most recent games whatever the
+# date, so it can be last season's games from before the trade: readers treat
+# it as not yet judged (current_result_summary) and the sweep redoes it.
+RESULT_BASIS_VERSION = 2
 
 # Thresholds below which a delta reads as noise rather than a real signal —
 # deliberately conservative so a marginal edge doesn't get dressed up as a
@@ -152,7 +161,11 @@ def fetch_pending_trade_outcome_results(config: ResultSweepConfig) -> list[dict[
             params={
                 "select": "id,user_id,league_id,trade_summary,outcome_recorded_at",
                 "outcome": "eq.yes",
-                "result_computed_at": "is.null",
+                # Not yet judged, or judged by the old rule (a verdict with no basis_version).
+                "or": (
+                    "(result_computed_at.is.null,"
+                    "and(result_summary->>status.eq.ready,result_summary->>basis_version.is.null))"
+                ),
                 "outcome_recorded_at": f"lte.{cutoff}",
             },
             timeout=15,
@@ -168,9 +181,12 @@ def fetch_pending_trade_outcome_results(config: ResultSweepConfig) -> list[dict[
     return [row for row in rows if isinstance(row, Mapping)] if isinstance(rows, list) else []
 
 
-def store_trade_outcome_result(config: ResultSweepConfig, *, outcome_id: str, result_summary: dict[str, Any]) -> None:
+def store_trade_outcome_result(
+    config: ResultSweepConfig, *, outcome_id: str, result_summary: dict[str, Any], final: bool = True
+) -> None:
     """Stamp the computed (or permanently inconclusive) result. Never
-    retried again once this succeeds — see module docstring."""
+    retried again once this succeeds, unless it is not `final`: a "waiting"
+    summary is stored with no result_computed_at so the next sweep looks again."""
 
     if not config.configured or not outcome_id:
         return
@@ -181,7 +197,7 @@ def store_trade_outcome_result(config: ResultSweepConfig, *, outcome_id: str, re
             params={"id": f"eq.{outcome_id}"},
             json={
                 "result_summary": result_summary,
-                "result_computed_at": datetime.now(timezone.utc).isoformat(),
+                "result_computed_at": datetime.now(timezone.utc).isoformat() if final else None,
             },
             timeout=15,
         )
@@ -201,8 +217,77 @@ def _tracked_assets(assets: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def weeks_elapsed_for(days_since_trade: int | None) -> int:
+    """Weeks since a recorded moment, bounded. Used by modules.decision_log to size its recent-games window."""
+
     days = days_since_trade if days_since_trade is not None else RESULT_DELAY_DAYS
     return max(1, min(MAX_WEEKS_CONSIDERED, days // 7))
+
+
+def games_windows(recorded: datetime) -> list[tuple[int, int]]:
+    """(season, after_week) spans whose games were played after the trade, in
+    order. A trade made in the regular season counts the later weeks of that
+    season (and next season's too when fewer than MIN_GAMES_AFTER_TRADE weeks
+    remain); a trade made in the playoffs or offseason counts next season only."""
+
+    clock = season_clock.clock_from_calendar(season_clock.clock_today(recorded))
+    if clock.phase == season_clock.PHASE_REGULAR and clock.week:
+        windows = [(clock.season, int(clock.week))]
+        if season_clock.REGULAR_SEASON_WEEKS - int(clock.week) < MIN_GAMES_AFTER_TRADE:
+            windows.append((clock.season + 1, 0))
+        return windows
+    return [(clock.season + 1, 0)]
+
+
+def _side_production_after_trade(
+    assets: list[dict[str, Any]],
+    stats_by_season: Mapping[int, Mapping[str, Any]],
+    windows: list[tuple[int, int]],
+) -> dict[str, Any]:
+    """Real PPR points these tracked players scored in games played after the
+    trade (the first MAX_WEEKS_CONSIDERED of them). Weekly rows carry a week
+    number and no date, so "after the trade" is the trade date mapped to a
+    season and week by the season clock (`games_windows`). A bye/inactive week
+    simply isn't in a player's weekly list, so it doesn't zero out their total."""
+
+    total_points = 0.0
+    max_weeks_counted = 0
+    any_data = False
+    players: list[dict[str, Any]] = []
+    for asset in _tracked_assets(assets):
+        player_id = _safe_text(asset.get("player_id"))
+        games: list[Mapping[str, Any]] = []
+        for season, after_week in windows:
+            record = (stats_by_season.get(season) or {}).get(player_id)
+            weekly_rows = record.get("weekly") if isinstance(record, Mapping) else None
+            rows = [
+                row
+                for row in (weekly_rows or [])
+                if isinstance(row, Mapping)
+                and isinstance(row.get("week"), (int, float))
+                and after_week < row["week"] <= season_clock.REGULAR_SEASON_WEEKS
+            ]
+            rows.sort(key=lambda row: row["week"])
+            games.extend(rows)
+        recent = games[:MAX_WEEKS_CONSIDERED]
+        points = sum(float(row.get("fantasy_points_ppr") or 0.0) for row in recent)
+        if recent:
+            any_data = True
+        total_points += points
+        max_weeks_counted = max(max_weeks_counted, len(recent))
+        players.append(
+            {
+                "player_id": player_id,
+                "name": _safe_text(asset.get("name")),
+                "points_ppr": round(points, 1),
+                "weeks_counted": len(recent),
+            }
+        )
+    return {
+        "points_ppr": round(total_points, 1),
+        "weeks_counted": max_weeks_counted,
+        "players": players,
+        "has_data": any_data,
+    }
 
 
 def _side_production(
@@ -210,7 +295,7 @@ def _side_production(
     season_stats: Mapping[str, Any],
     weeks_elapsed: int,
 ) -> dict[str, Any]:
-    """Real PPR points these tracked players actually scored, over their own
+    """(Used by modules.decision_log, which grades from recent games.) Real PPR points these tracked players actually scored, over their own
     most recent `weeks_elapsed` games with recorded stats — an approximation
     of "since the trade" by recency rather than an exact trade-date week
     lookup (this codebase has no ready trade-date -> NFL-week mapping; see
@@ -269,6 +354,38 @@ def _side_value(assets: list[dict[str, Any]], current_value_by_player: Mapping[s
     return {"baseline": round(baseline_total, 1), "current": round(current_total, 1), "matched": matched}
 
 
+def waiting_message(games_counted: int) -> str:
+    if games_counted <= 0:
+        return (
+            "No verdict yet. None of these players has played a game since the trade. "
+            f"It is judged once {MIN_GAMES_AFTER_TRADE} games are in."
+        )
+    return (
+        f"No verdict yet. Only {games_counted} game since the trade has been played. "
+        f"It is judged once {MIN_GAMES_AFTER_TRADE} games are in."
+    )
+
+
+def current_result_summary(result_summary: Any) -> dict[str, Any] | None:
+    """A stored result as readers should see it. A verdict stored before the
+    games-after-the-trade rule (no `basis_version`) may come from games played
+    before the trade, so it is shown as not yet judged until the sweep redoes
+    it (the sweep picks those rows up again, see fetch_pending_trade_outcome_results)."""
+
+    if not isinstance(result_summary, Mapping):
+        return None
+    if result_summary.get("status") == "ready" and not result_summary.get("basis_version"):
+        return {
+            "status": "waiting",
+            "reason": "recheck",
+            "verdict": None,
+            "days_since_trade": result_summary.get("days_since_trade"),
+            "basis_version": RESULT_BASIS_VERSION,
+            "message": "No verdict yet. This is being re-checked against games played after the trade.",
+        }
+    return dict(result_summary)
+
+
 VERDICT_LABELS = {
     "worked_out": "This trade has worked out",
     "didnt_pan_out": "This trade hasn't paid off yet",
@@ -303,7 +420,7 @@ def compute_trade_result(
     trade_summary: Mapping[str, Any],
     outcome_recorded_at: str | None,
     current_value_by_player: Mapping[str, float],
-    season_stats: Mapping[str, Any],
+    stats_by_season: Mapping[int, Mapping[str, Any]],
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Pure computation (no network I/O) — everything provider-facing is
@@ -312,14 +429,9 @@ def compute_trade_result(
 
     now = now or datetime.now(timezone.utc)
     days_since_trade: int | None = None
-    if outcome_recorded_at:
-        try:
-            recorded = datetime.fromisoformat(str(outcome_recorded_at).replace("Z", "+00:00"))
-            if recorded.tzinfo is None:
-                recorded = recorded.replace(tzinfo=timezone.utc)
-            days_since_trade = max(0, (now - recorded).days)
-        except Exception:
-            days_since_trade = None
+    recorded = _parse_recorded(outcome_recorded_at)
+    if recorded is not None:
+        days_since_trade = max(0, (now - recorded).days)
 
     send_assets = _asset_list(trade_summary, "send")
     receive_assets = _asset_list(trade_summary, "receive")
@@ -332,14 +444,28 @@ def compute_trade_result(
         "tracked_receive_count": len(tracked_receive),
         "total_send_count": len(send_assets),
         "total_receive_count": len(receive_assets),
+        "basis_version": RESULT_BASIS_VERSION,
     }
 
     if not tracked_send and not tracked_receive:
         return {**base, "status": "insufficient_data", "reason": "no_tracked_players", "verdict": None}
 
-    weeks_elapsed = weeks_elapsed_for(days_since_trade)
-    send_production = _side_production(send_assets, season_stats, weeks_elapsed)
-    receive_production = _side_production(receive_assets, season_stats, weeks_elapsed)
+    windows = games_windows(recorded) if recorded is not None else []
+    send_production = _side_production_after_trade(send_assets, stats_by_season, windows)
+    receive_production = _side_production_after_trade(receive_assets, stats_by_season, windows)
+    games_counted = max(send_production["weeks_counted"], receive_production["weeks_counted"])
+    if games_counted < MIN_GAMES_AFTER_TRADE:
+        # No verdict from games that were played before the trade, and none from
+        # a value trend alone: say so plainly and judge it once enough new games exist.
+        return {
+            **base,
+            "status": "waiting",
+            "reason": "no_games_since_trade" if games_counted == 0 else "few_games_since_trade",
+            "verdict": None,
+            "games_counted": games_counted,
+            "games_needed": MIN_GAMES_AFTER_TRADE,
+            "message": waiting_message(games_counted),
+        }
     send_value = _side_value(send_assets, current_value_by_player)
     receive_value = _side_value(receive_assets, current_value_by_player)
 
@@ -399,6 +525,16 @@ def compute_trade_result(
     }
 
 
+def _parse_recorded(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        recorded = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except Exception:
+        return None
+    return recorded if recorded.tzinfo else recorded.replace(tzinfo=timezone.utc)
+
+
 def load_valued_players_for_result(lens: str, league_settings: Mapping[str, Any] | None) -> tuple[pd.DataFrame, str]:
     """Same cache-first/build-fallback shape as
     modules.push_triggers.load_valued_players — kept as its own copy (not
@@ -452,9 +588,20 @@ def run_trade_outcome_result_sweep(*, environ: dict | None = None, secrets: Any 
     if not pending:
         return stats
 
-    season_stats: Mapping[str, Any] | None = None
-    valued_cache: dict[tuple[str, str], tuple[pd.DataFrame, str]] = {}
-    league_payloads: dict[str, Any] = {}
+    # Each person's own answers to "Check your league settings" decide how THEIR trade is graded. A failed read must not
+    # grade (and store, for good) a result as if nobody had answered: stop and let the next run try again.
+    answers_by_user = league_settings_check.fetch_answers_for_users(
+        config.url, _headers(config), [_safe_text(r.get("user_id")) for r in pending]
+    )
+    if answers_by_user is None:
+        stats["ok"] = False
+        stats["errors"].append("League setting answers could not be read; computed nothing this run.")
+        return stats
+
+    current_season = season_clock.current_season()
+    season_stats_cache: dict[int, Mapping[str, Any]] = {}
+    valued_cache: dict[tuple[str, str, str], tuple[pd.DataFrame, str]] = {}
+    league_payloads: dict[tuple[str, str], Any] = {}
 
     for row in pending:
         stats["outcomes_checked"] += 1
@@ -470,27 +617,55 @@ def run_trade_outcome_result_sweep(*, environ: dict | None = None, secrets: Any 
                 store_trade_outcome_result(
                     config,
                     outcome_id=outcome_id,
-                    result_summary={"status": "insufficient_data", "reason": "no_tracked_players", "verdict": None},
+                    result_summary={
+                        "status": "insufficient_data",
+                        "reason": "no_tracked_players",
+                        "verdict": None,
+                        "basis_version": RESULT_BASIS_VERSION,
+                    },
                 )
                 stats["results_computed"] += 1
                 continue
 
-            if season_stats is None:
-                season_stats = sleeper.get_season_player_stats(retain_weekly=True) or {}
+            recorded = _parse_recorded(row.get("outcome_recorded_at"))
+            stats_by_season: dict[int, Mapping[str, Any]] = {}
+            for season, _after in games_windows(recorded) if recorded is not None else []:
+                # A season that has not started has no games to load.
+                if season > current_season:
+                    continue
+                if season not in season_stats_cache:
+                    season_stats_cache[season] = sleeper.get_season_player_stats(season, retain_weekly=True) or {}
+                stats_by_season[season] = season_stats_cache[season]
+
+            first = compute_trade_result(
+                trade_summary=trade_summary,
+                outcome_recorded_at=row.get("outcome_recorded_at"),
+                current_value_by_player={},
+                stats_by_season=stats_by_season,
+            )
+            if first.get("status") == "waiting":
+                # Too few games since the trade: keep it pending, skip the valuation load.
+                store_trade_outcome_result(config, outcome_id=outcome_id, result_summary=first, final=False)
+                stats["results_computed"] += 1
+                continue
 
             league_id = _safe_text(row.get("league_id"))
-            if league_id not in league_payloads:
+            user_answers = (answers_by_user.get(_safe_text(row.get("user_id"))) or {}).get(league_id) or {}
+            answers_sig = league_settings_check.signature(user_answers)
+            payload_key = (league_id, answers_sig)
+            if payload_key not in league_payloads:
                 try:
-                    league_payloads[league_id] = sleeper.get_league(league_id) if league_id else None
+                    with league_settings_check.bound_answers({league_id: user_answers} if user_answers else None):
+                        league_payloads[payload_key] = sleeper.get_league(league_id) if league_id else None
                 except Exception:
-                    league_payloads[league_id] = None
-            league = league_payloads[league_id]
+                    league_payloads[payload_key] = None
+            league = league_payloads[payload_key]
             # A stored lens wins; otherwise the league's own default (redraft
             # leagues grade on the Non-Dynasty scale), never a blanket Dynasty.
             lens = _safe_text(trade_summary.get("valuation_lens")) or (
                 league_value_settings.default_lens_for_league(league) if league else DEFAULT_LENS
             )
-            cache_key = (league_id, lens)
+            cache_key = (league_id, lens, answers_sig)
             if cache_key not in valued_cache:
                 league_settings: dict[str, Any] = {}
                 if league:
@@ -506,7 +681,7 @@ def run_trade_outcome_result_sweep(*, environ: dict | None = None, secrets: Any 
                 trade_summary=trade_summary,
                 outcome_recorded_at=row.get("outcome_recorded_at"),
                 current_value_by_player=current_value_by_player,
-                season_stats=season_stats,
+                stats_by_season=stats_by_season,
             )
             store_trade_outcome_result(config, outcome_id=outcome_id, result_summary=result_summary)
             stats["results_computed"] += 1

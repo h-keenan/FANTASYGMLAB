@@ -28,7 +28,7 @@ import LeagueMore from '../components/LeagueMore';
 import ValuesCredit from '../components/ValuesCredit';
 import { api, type TeamRanking } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
+import { isEspnLeagueId, leagueServes } from '../lib/leaguePlatform';
 import { useOrbClearance } from '../lib/orbLayout';
 import { rankingsReasonMessage } from '../lib/notReadyPages';
 import { queryKeys } from '../lib/queryKeys';
@@ -82,7 +82,7 @@ export default function TeamsScreen({ route, navigation }: Props) {
         <PageFamilyTabs family="league" active="rankings" leagueId={leagueId} leagueName={leagueName} />
       </View>
       <View style={styles.contentArea}>
-        <RankingsPanel leagueId={leagueId} leagueName={leagueName} target={target} showPlayoffOdds={!espn} navigation={navigation} />
+        <RankingsPanel leagueId={leagueId} leagueName={leagueName} target={target} showPlayoffOdds={leagueServes(leagueId, '/playoff-odds')} navigation={navigation} />
       </View>
     </View>
   );
@@ -184,6 +184,8 @@ function RankingsPanel({
     for (const [rosterId, profile] of Object.entries(teamProfilesQuery.data?.profiles ?? {})) map[rosterId] = profile?.avatar_id || '';
     return map;
   }, [teamProfilesQuery.data]);
+  // An imported league has no team sheet or manager tendencies (its platform answers neither): its rows are not tappable.
+  const canOpenTeam = leagueServes(leagueId, '/teams/0/sheet');
   const openTeam = useCallback(
     (team: TeamRanking) => {
       setProfileTeam({
@@ -268,7 +270,7 @@ function RankingsPanel({
               {rankingsView === 'standings' && !rankings.standings_available ? (
                 <EmptyState icon="information-circle-outline" title={rankings.standings_message || STANDINGS_EMPTY} />
               ) : (
-                <TopAndYouList key={rankingsView} teams={rankings.teams} view={rankingsView} myRosterId={myRosterId} avatarIdByRoster={avatarIdByRoster} onOpenTeam={openTeam} />
+                <TopAndYouList key={rankingsView} teams={rankings.teams} view={rankingsView} myRosterId={myRosterId} avatarIdByRoster={avatarIdByRoster} onOpenTeam={canOpenTeam ? openTeam : undefined} />
               )}
             </>
           )}
@@ -287,7 +289,7 @@ function RankingsPanel({
                 teams={rankings.teams}
                 myRosterId={myRosterId}
                 avatarIdByRoster={avatarIdByRoster}
-                onOpenTeam={openTeam}
+                onOpenTeam={canOpenTeam ? openTeam : undefined}
                 target={target}
                 onSectionLayout={(board, y) => { sectionY.current[board] = y; scrollToTarget(); }}
               />

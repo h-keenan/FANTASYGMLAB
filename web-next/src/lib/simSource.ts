@@ -5,10 +5,19 @@
 // call (a solo PUT, or a league command with its expected week). What a shared league cannot do (advance, undo, skip) is a small flag the
 // server sends (`capabilities`), never a branch on the kind in a screen.
 import type { SimBlockResponse, SimGameEnvelope, SimInboxResponse, SimLineupResponse, SimMakeRoomTo, SimPos, SimQueuedOffer, SimTradeResponse, SimWaiverClaim, SimWaiverResponse, SimCutResponse, SimGamePlayer } from "./simGame";
-import { commandBody, leagueReasonMessage, newCommandId } from "./simLeagues";
+import { commandBody, commandIntent, leagueReasonMessage, sendOnce, type LeagueAway } from "./simLeagues";
 import { tradeReasonMessage, type TradeResponse } from "./simFriendTrades";
+import { realClaimsText, realKickoffText, type RealWeekState } from "./simReal";
 
 export const SIM_LEAGUE_ID_PREFIX = "league:";
+
+/**
+ * What a game can show, read from its capabilities in one place. A real NFL league has no simulated model: no projection, grade, win chance,
+ * power rank or ADP exists, so the piece that shows one is hidden whole (never a dash, "0.0" or an empty label). The solo game and a simulated
+ * league leave the flags unset, which means "yes".
+ */
+export const simShowsProjections = (caps?: { projections?: boolean } | null): boolean => caps?.projections !== false;
+export const simShowsGrades = (caps?: { grades?: boolean } | null): boolean => caps?.grades !== false;
 
 /** The id the game screens hold for a shared league. */
 export function simLeagueGameId(leagueId: string): string {
@@ -56,9 +65,21 @@ export interface SimCaps {
   ranked: boolean;
   /** "autopilot" while an AI GM plays this seat; the league's commissioner paused the clock. */
   seat_mode?: string | null;
+  /** A friends league: you missed a week, or an AI GM runs your team (see `LeagueAway`). */
+  away?: LeagueAway;
   paused?: boolean;
   budget_total?: number;
   budget_left?: number;
+  /** Your players who are in a trade both sides agreed to that has not gone through (a private league): they cannot be dropped or traded. */
+  in_trade?: string[];
+  /** A league on real NFL players and real scores (REAL_LEAGUES_ENABLED): no projections, grades or live scores, each player locks at his own kickoff, people-only trades. */
+  real?: boolean;
+  projections?: boolean;
+  grades?: boolean;
+  live_scores?: boolean;
+  pickups?: boolean;
+  /** The open week in plain words (where it is, when claims run, why it waits). */
+  real_week?: RealWeekState;
 }
 
 export const SOLO_CAPS: SimCaps = {
@@ -106,11 +127,12 @@ interface LeagueReply {
   claim_id?: string;
 }
 
-/** A league command, with the week it was meant for (the server refuses it when the week moved) and a fresh id. */
+/** A league command, with the week it was meant for (the server refuses it when the week moved) and the one id of this action (`sendOnce`). */
 async function leagueCommand(request: SimRequest, leagueId: string, cmd: Parameters<typeof commandBody>[0]): Promise<SimGameEnvelope> {
   const id = encodeURIComponent(leagueId);
   const lineup = await request<{ week?: number }>(`/v1/sim/leagues/${id}/game/lineup`);
-  const reply = await request<LeagueReply>(`/v1/sim/leagues/${id}/commands`, { method: "POST", jsonBody: commandBody(cmd, lineup.week ?? 0, newCommandId()) });
+  const reply = await sendOnce(`${leagueId}:${commandIntent(cmd)}`, (commandId) =>
+    request<LeagueReply>(`/v1/sim/leagues/${id}/commands`, { method: "POST", jsonBody: commandBody(cmd, lineup.week ?? 0, commandId) }));
   const env: SimGameEnvelope & { claim_id?: string } = { ok: true, reason: reply.ok ? "" : reply.reason || "refused", is_premium: true, upsell: null, preview: null };
   if (!reply.ok) env.message = leagueReasonMessage(reply.reason ?? "", reply.message);
   if (reply.claim_id) env.claim_id = reply.claim_id;
@@ -130,6 +152,11 @@ export function simLeagueWrites(request: SimRequest, leagueId: string) {
     },
     async claim(body: { add: string; drop: string | null; start_slot: string | null; bid?: number }): Promise<SimWaiverResponse> {
       const env = await leagueCommand(request, leagueId, { kind: "claim", add: body.add, drop: body.drop, start_slot: body.start_slot, ...(body.bid !== undefined ? { bid: body.bid } : {}) });
+      return env.reason ? env : { ...env, claims: await queued() };
+    },
+    /** A real league's free pickup after the weekly run: the player joins the roster now (nothing is queued). */
+    async pickup(body: { add: string; drop: string | null; start_slot: string | null }): Promise<SimWaiverResponse> {
+      const env = await leagueCommand(request, leagueId, { kind: "pickup", add: body.add, drop: body.drop, start_slot: body.start_slot });
       return env.reason ? env : { ...env, claims: await queued() };
     },
     async cancelClaim(claimId: string): Promise<SimWaiverResponse> {
@@ -165,21 +192,25 @@ export function simLeagueTrades(request: SimRequest, leagueId: string) {
     preview: (body: { partner: string; give: string[]; get: string[] }) => request<SimTradeResponse>(`${base}/game/trades/preview`, { method: "POST", jsonBody: body }),
     inbox: () => request<SimInboxResponse>(`${base}/game/inbox`),
     respond: (itemId: string, action: "accept" | "decline", room?: { make_room: string; make_room_to: SimMakeRoomTo }) =>
-      request<SimInboxResponse>(`${base}/game/inbox/${encodeURIComponent(itemId)}/respond`, {
-        method: "POST",
-        jsonBody: { action, command_id: newCommandId(), ...(room ? { make_room: room.make_room } : {}) },
-      }),
+      sendOnce(`${leagueId}:respond:${itemId}:${action}:${room?.make_room ?? ""}`, (commandId) =>
+        request<SimInboxResponse>(`${base}/game/inbox/${encodeURIComponent(itemId)}/respond`, {
+          method: "POST",
+          jsonBody: { action, command_id: commandId, ...(room ? { make_room: room.make_room } : {}) },
+        })),
     block: () => request<SimBlockResponse>(`${base}/game/block`),
     putBlock: (body: { asset_id: string; on: boolean; looking_for?: SimPos | null }) =>
-      request<SimBlockResponse>(`${base}/game/block`, { method: "PUT", jsonBody: { ...body, command_id: newCommandId() } }),
+      sendOnce(`${leagueId}:block:${body.asset_id}:${body.on}:${body.looking_for ?? ""}`, (commandId) =>
+        request<SimBlockResponse>(`${base}/game/block`, { method: "PUT", jsonBody: { ...body, command_id: commandId } })),
     /** "Send offer": the league's own offer route. It answers `queued` (answered later), never an executed trade. */
     async send(body: { partner: string; give: string[]; get: string[]; drops?: string[]; counter_of?: string }): Promise<SimTradeResponse> {
       // A counter closes the offer it answers (`trades/{id}/counter`); anything else is a new offer.
       const { counter_of: counterOf, partner, ...rest } = body;
-      const reply = await request<TradeResponse>(counterOf ? `${base}/trades/${encodeURIComponent(counterOf)}/counter` : `${base}/trades/offer`, {
-        method: "POST",
-        jsonBody: { ...(counterOf ? {} : { partner }), ...rest, command_id: newCommandId(), expected_week: await week() },
-      });
+      const intent = `${leagueId}:offer:${counterOf ?? partner}:${[...body.give].sort().join(",")}:${[...body.get].sort().join(",")}:${[...(body.drops ?? [])].sort().join(",")}`;
+      const reply = await sendOnce(intent, async (commandId) =>
+        request<TradeResponse>(counterOf ? `${base}/trades/${encodeURIComponent(counterOf)}/counter` : `${base}/trades/offer`, {
+          method: "POST",
+          jsonBody: { ...(counterOf ? {} : { partner }), ...rest, command_id: commandId, expected_week: await week() },
+        }));
       const env: SimTradeResponse = { ok: true, reason: reply.ok ? "" : reply.reason || "refused", is_premium: true, upsell: null, preview: null, executed: false };
       if (!reply.ok) {
         env.message = tradeReasonMessage(reply.reason ?? "", reply.message);
@@ -202,16 +233,28 @@ export function simLeagueTrades(request: SimRequest, leagueId: string) {
 
 /** The sentence under a claim: when it settles and who wins a contest. A solo game settles when you advance; a league at game time. */
 export function simClaimsNote(caps: SimCaps): string {
+  if (caps.real) {
+    const rule = caps.waiver_kind === "bidding" ? "The highest hidden bid wins, a tie goes to the team with the worse record, and only a winning bid costs budget."
+      : caps.waiver_mode === "rolling" ? "They go in a rolling order: a team that wins a claim goes to the back." : "The team with the worst record goes first.";
+    return `${realClaimsText(caps.real_week) || "Claims run on Wednesday, right after the week settles."} ${rule}`;
+  }
   if (caps.can_advance) return "Claims resolve when you advance, before games are scored, worst record first. A claimed player can start that same week. Another team may get him first.";
   if (caps.waiver_kind === "bidding") return "Claims settle at game time, before games are scored. The highest hidden bid wins, a tie goes to the team with the worse record, and only a winning bid costs budget.";
   if (caps.waiver_mode === "rolling") return "Claims settle at game time, before games are scored, in a rolling order: a team that wins a claim goes to the back. A claimed player can start that same week.";
   return "Claims settle at game time, before games are scored, worst record first. A claimed player can start that same week. Another team may get him first.";
 }
 
+/** The word on a free agent's button: "Add" when the server would take a free pickup now, "Claim" (it runs with the weekly claims) when his game has started or he was just released. */
+export function simAddLabel(caps: SimCaps | null | undefined, player: { locked?: boolean; on_waivers?: boolean }): "Add" | "Claim" {
+  return caps?.real && (player.locked === true || player.on_waivers === true || caps.pickups === false) ? "Claim" : "Add";
+}
+
 export function simClaimsShort(caps: SimCaps): string {
+  if (caps.real) return caps.real_week?.claims_run_at && realKickoffText(caps.real_week.claims_run_at) ? `Run ${realKickoffText(caps.real_week.claims_run_at)}, after the week settles.` : "Run Wednesday, after the week settles.";
   return caps.can_advance ? "Resolve at Advance, worst record first." : "Settle at game time.";
 }
 
 export function simClaimQueuedLine(caps: SimCaps, name: string): string {
+  if (caps.real) return `Claim queued for ${name}. It runs ${caps.real_week?.claims_run_at && realKickoffText(caps.real_week.claims_run_at) ? realKickoffText(caps.real_week.claims_run_at) : "on Wednesday"}, after the week settles.`;
   return caps.can_advance ? `Claim queued for ${name}. It resolves when you advance the week.` : `Claim queued for ${name}. It settles at game time.`;
 }

@@ -32,6 +32,30 @@ export default function TradeHistoryPage() {
 
   const [data, setData] = useState<TradeOutcomeHistoryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+
+  // "Show more": the next page of older trades, added under the ones already on screen.
+  const showMore = () => {
+    if (!data || data.next_offset == null) return;
+    setMoreBusy(true);
+    setMoreFailed(false);
+    api
+      .getTradeOutcomeHistory(data.next_offset)
+      .then((result) => {
+        if (result.could_not_read) {
+          setMoreFailed(true);
+          return;
+        }
+        setData((cur) =>
+          cur
+            ? { ...result, outcomes: [...cur.outcomes, ...result.outcomes.filter((o) => !cur.outcomes.some((c) => c.id === o.id))] }
+            : result,
+        );
+      })
+      .catch(() => setMoreFailed(true))
+      .finally(() => setMoreBusy(false));
+  };
 
   useEffect(() => {
     if (authLoading) return;
@@ -86,5 +110,14 @@ export default function TradeHistoryPage() {
     );
   }
 
-  return <TradeHistoryContent data={data} leagueId={league.id} leagueName={league.name} />;
+  return (
+    <TradeHistoryContent
+      data={data}
+      leagueId={league.id}
+      leagueName={league.name}
+      onShowMore={data.has_more ? showMore : undefined}
+      moreBusy={moreBusy}
+      moreFailed={moreFailed}
+    />
+  );
 }

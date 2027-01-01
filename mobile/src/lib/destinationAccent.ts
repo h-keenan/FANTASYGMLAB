@@ -1,4 +1,5 @@
 import { accentFor, type AccentToken } from './destinationAccents.generated.ts';
+import { TOPIC_FOR_PAGE, topicToken, type Topic } from './topicColors.ts';
 
 /** The theme fields the shared semantic accent tokens resolve to (a ThemeColors subset). */
 export interface AccentPalette {
@@ -43,4 +44,14 @@ export function accentTokenColor(palette: AccentPalette, token: AccentToken): st
  */
 export function accentColor(palette: AccentPalette, idOrLabel: string, fallback: AccentToken = 'accent'): string {
   return accentTokenColor(palette, accentFor(idOrLabel, fallback));
+}
+
+/** A topic's colour from the one topic map (lib/topicColors.ts). Same topic, same colour everywhere. */
+export function topicColor(palette: AccentPalette, topic: Topic): string {
+  return accentTokenColor(palette, topicToken(topic) as AccentToken);
+}
+
+/** A nav catalog page key as its topic colour (the orb rows), or the `fallback` topic's colour for a page with no topic. */
+export function pageTopicColor(palette: AccentPalette, pageKey: string, fallback: Topic = 'account'): string {
+  return topicColor(palette, TOPIC_FOR_PAGE[pageKey] ?? fallback);
 }

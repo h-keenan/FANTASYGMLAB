@@ -204,20 +204,27 @@ function DraftingLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) 
 /** ESPN leagues (reason "espn_not_supported", modules/espn_leagues.py) have no
  * Portfolio summary yet. Not a failure, so not in FailedLeaguesNote's
  * "Couldn't load / Not your league? Remove" list. */
-function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
+function EspnLeaguesNote({ leagues, onArchive }: { leagues: PortfolioFailedLeague[]; onArchive: (leagueId: string, leagueName: string) => Promise<ArchiveResult> }) {
   return (
     <Surface padding="none">
       <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {importedLeaguesNote(leagues.map((league) => league.league_id))}
       </p>
       {leagues.map((league) => (
-        <ListRow
-          key={league.league_id}
-          avatar={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={36} />}
-          title={league.league_name}
-          subtitle="Open My Team"
-          href={`/my-team/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
-        />
+        // Archive is the same menu a Sleeper league's card has: it only writes the caller's own saved row, whatever the platform.
+        <div key={league.league_id} className="flex items-center">
+          <div className="min-w-0 flex-1">
+            <ListRow
+              avatar={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={36} />}
+              title={league.league_name}
+              subtitle="Open My Team"
+              href={`/my-team/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
+            />
+          </div>
+          <div className="shrink-0 pr-2">
+            <LeagueArchiveMenu leagueId={league.league_id} leagueName={league.league_name} onArchive={(id) => onArchive(id, league.league_name)} />
+          </div>
+        </div>
       ))}
     </Surface>
   );
@@ -614,7 +621,7 @@ export function PortfolioContent({
   useEffect(() => {
     if (window.location.hash === "#standing") document.getElementById("standing")?.scrollIntoView({ block: "start" });
   }, []);
-  const allFailedLeagues = data.failed_leagues.filter((league) => !removedIds.includes(league.league_id));
+  const allFailedLeagues = data.failed_leagues.filter((league) => !removedIds.includes(league.league_id) && !archivedNowIds.includes(league.league_id));
   const draftingLeagues = allFailedLeagues.filter((league) => league.reason === "empty_roster");
   const espnLeagues = allFailedLeagues.filter((league) => league.reason === "espn_not_supported");
   const failedLeagues = allFailedLeagues.filter(
@@ -634,7 +641,7 @@ export function PortfolioContent({
 
   if (!data.is_premium) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         {refreshStrip}
         <PageTitle page="Your leagues" />
         <PortfolioFreeStanding>
@@ -653,7 +660,7 @@ export function PortfolioContent({
   // The server could not read the saved leagues (HTTP 200, empty lists): say so, never "No saved leagues yet".
   if (savedLeaguesUnavailable(data)) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         {refreshStrip}
         <header className="flex flex-col gap-1">
           <LargeTitle>Your leagues</LargeTitle>
@@ -665,7 +672,7 @@ export function PortfolioContent({
 
   if (activeCards.length === 0 && allFailedLeagues.length === 0 && pendingCards.length === 0) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         {refreshStrip}
         <header className="flex flex-col gap-1">
           <LargeTitle>Your leagues</LargeTitle>
@@ -705,7 +712,7 @@ export function PortfolioContent({
 
       {/* Home (2026-11-16: Home + Portfolio became one): the league list below is both the switcher and your standing
           across every league. The heading is the target of /portfolio's redirect (#standing). */}
-      <SectionTitle id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
+      <SectionTitle id="standing" icon="standings" topic="portfolio" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
         Your standing across every league
       </SectionTitle>
 
@@ -715,7 +722,7 @@ export function PortfolioContent({
         <>
       {draftingLeagues.length > 0 ? <DraftingLeaguesNote leagues={draftingLeagues} /> : null}
 
-      {espnLeagues.length > 0 ? <EspnLeaguesNote leagues={espnLeagues} /> : null}
+      {espnLeagues.length > 0 ? <EspnLeaguesNote leagues={espnLeagues} onArchive={archiveOne} /> : null}
 
       {failedLeagues.length > 0 ? (
         <FailedLeaguesNote leagues={failedLeagues} busyLeagueId={busyLeagueId} onRemove={removeFailedLeague} onRetry={onRetryLeague} />
@@ -728,7 +735,7 @@ export function PortfolioContent({
       ) : activeCards.length > 0 || pendingCards.length > 0 ? (
         <div className="desk-grid flex flex-col gap-4">
           {activeCards.length >= 2 ? <div className="desk-span"><ContinueInHero league={firstLoadedLeague(activeCards, order)} /></div> : null}
-          <div className="desk-span"><SectionTitle>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle></div>
+          <div className="desk-span"><SectionTitle icon="leagues" topic="portfolio">{LEAGUE_ROW_COPY.allLeagues}</SectionTitle></div>
           <div className="desk-span flex items-center">
             <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
               Roster Power

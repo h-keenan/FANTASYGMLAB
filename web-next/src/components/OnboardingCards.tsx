@@ -8,7 +8,7 @@ import { Button, ButtonLink } from "@/components/Button";
 import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { OnboardingPlans } from "@/components/OnboardingPlans";
 import { ModeChoice } from "@/components/friends/ModeChoice";
-import { useFriendOptions } from "@/components/friends/useFriendOptions";
+import { useFriendLeaguesOn } from "@/components/friends/useFriendLeaguesOn";
 import { MODE_BODY, MODE_TITLE } from "@/lib/friendLeagues";
 import { exampleForTeam } from "@/lib/beginnerLessons";
 import { PhotoCard } from "@/components/ui/PhotoCard";
@@ -24,10 +24,10 @@ import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
 import { trackFeatureUse } from "@/lib/analytics";
 import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
 import { noteSimStartSource } from "@/lib/simAnalytics";
-import { DEVICE_PROGRESS_ID, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
+import { DEVICE_PROGRESS_ID, clearOnboardingResume, markOnboardingStepCompleted, readOnboardingResume, writeOnboardingResume } from "@/lib/onboardingProgress";
+import { parseResume, resumeIndex, serializeResume } from "@/lib/onboardingResume";
 import {
   BACK_LABEL,
-  CONNECT_CTA,
   FINISH_LABEL,
   HOW_POINTS,
   LANDING_VISUAL_ALT,
@@ -81,8 +81,8 @@ function ListItem({ lead, title, body }: { lead?: string; title: string; body: s
  * "Get started" and, when `onSignIn` is given, a plain "I already have an account" link. Every later card has a plain Skip
  * text link in the top bar, so nothing is ever a trap. Portaled to <body> like the old carousel.
  *
- * `connectSlot` is the real connect form (the landing island owns its league-chosen handler); without it the connect
- * card shows the same tabs and a button that finishes the intro and scrolls to the form.
+ * `connectSlot` is the real connect form (the landing island owns its league-chosen handler). Without it the page behind the
+ * cards has the form, so the cards end there: no last card that only points at it.
  */
 export function OnboardingCards({
   onDone,
@@ -95,24 +95,37 @@ export function OnboardingCards({
 }) {
   const portalRoot = usePortalRoot();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
-  const [path, setPath] = useState<OnboardingPath | null>(null);
-  const [step, setStep] = useState(0);
+  // Closed half-way and back: start at the card they left, with the level they answered (never asked twice). Read once, here:
+  // these cards render only after the page is interactive, never in the static HTML.
+  const [resumed] = useState(() => parseResume(readOnboardingResume(DEVICE_PROGRESS_ID), stepsForPath));
+  const [path, setPath] = useState<OnboardingPath | null>(resumed?.path ?? null);
+  const cardsFor = (p: OnboardingPath | null) => (connectSlot ? stepsForPath(p) : stepsForPath(p).filter((s) => s !== "connect"));
+  const [step, setStep] = useState(() => (resumed ? Math.min(resumeIndex(resumed, stepsForPath), cardsFor(resumed.path).length - 1) : 0));
   const [direction, setDirection] = useState<"next" | "back">("next");
   // Rendered only after the page is interactive (never in the static HTML), so reading storage up front is safe.
   const [team, setTeam] = useState<string | null>(() => readFavoriteTeam());
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
-  const steps = stepsForPath(path);
+  const steps = cardsFor(path);
   const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
   const isLast = step >= steps.length - 1;
-  // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
-  const friends = useFriendOptions(key !== "welcome");
-  const friendsOn = friends.status === "ready";
-  const modeCard = key === "practice" && friendsOn;
+  // Friends leagues: only when the Fantasy Sim lobbies answer that they are on (the read the Sim home uses). Anything else (off, slow, failed, signed
+  // out) leaves the practice card exactly as it was. The how to play step keeps what it first showed: an answer that arrives later never swaps the
+  // card under the person (the read starts on the first step, so a normal answer is long in by then).
+  const friends = useFriendLeaguesOn(key !== "welcome");
+  const friendsOn = friends.status === "on";
+  const [modeAtEntry, setModeAtEntry] = useState<{ key: OnboardingStepKey; on: boolean }>({ key, on: friendsOn });
+  if (modeAtEntry.key !== key) setModeAtEntry({ key, on: friendsOn });
+  const modeCard = key === "practice" && (modeAtEntry.key === key ? modeAtEntry.on : friendsOn);
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
+  }, [key, path]);
+
+  // Remember the card and the answer, so closing the page half-way does not start over.
+  useEffect(() => {
+    if (key !== "welcome") writeOnboardingResume(DEVICE_PROGRESS_ID, serializeResume(path, key));
   }, [key, path]);
 
   const go = (to: number) => {
@@ -133,8 +146,9 @@ export function OnboardingCards({
     if (key === "level") {
       if (!path) return;
       trackOnboarding("completed", { step: "level", step_index: PRE_LEVEL_STEPS.indexOf("level"), experience: bucketForPath(path) });
-      // Saved through ExperienceLevelContext so the answer applies right away. Best effort: a failed write never blocks.
-      void Promise.resolve(saveExperienceLevel(levelForPath(path))).catch(() => undefined);
+      // Saved through ExperienceLevelContext so the answer applies right away. A failed save never blocks: the choice stays
+      // applied and is kept for this account until it is saved (setup option).
+      void Promise.resolve(saveExperienceLevel(levelForPath(path), { setup: true })).catch(() => undefined);
     }
     if (isLast) {
       finish();
@@ -144,11 +158,13 @@ export function OnboardingCards({
   };
 
   const finish = () => {
+    clearOnboardingResume(DEVICE_PROGRESS_ID);
     trackFeatureUse("onboarding_completed", { props: path ? { experience: bucketForPath(path) } : undefined });
     onDone();
   };
 
   const skip = () => {
+    clearOnboardingResume(DEVICE_PROGRESS_ID);
     trackOnboarding("skipped", { step: key, step_index: stepIndexFor(path, key) });
     // One tap out. The level stays unanswered (beginner-lite help), never "veteran".
     onDone();
@@ -165,6 +181,7 @@ export function OnboardingCards({
     noteSimStartSource("onboarding_practice");
     // The link leaves the page, so mark the intro seen here; it must not replay on return.
     markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
+    clearOnboardingResume(DEVICE_PROGRESS_ID);
   };
 
   const onTouchEnd = (clientX: number, clientY: number) => {
@@ -270,7 +287,7 @@ export function OnboardingCards({
 
             {key === "plans" ? (
               <OnboardingPlans
-                onContinue={() => go(step + 1)}
+                onContinue={() => (isLast ? finish() : go(step + 1))}
                 onLeave={() => {
                   // The link leaves the page for checkout; mark the intro seen so it does not replay on return.
                   markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
@@ -359,7 +376,8 @@ export function OnboardingCards({
               <ModeChoice
                 onLeave={() => markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel")}
                 onPractice={startPractice}
-                onHaveLeague={() => go(steps.indexOf("connect"))}
+                // Without a connect card the page's own connect form comes next, so the cards are done.
+                onHaveLeague={() => (steps.includes("connect") ? go(steps.indexOf("connect")) : finish())}
               />
             ) : null}
 
@@ -379,11 +397,7 @@ export function OnboardingCards({
             {connectCard ? (
               <div className="onboarding-connect">
                 <ConnectModeTabs>
-                  {connectSlot ?? (
-                    <Button variant="primary" fullWidth onClick={finish}>
-                      {CONNECT_CTA}
-                    </Button>
-                  )}
+                  {connectSlot}
                 </ConnectModeTabs>
                 <ButtonLink
                   href={PRACTICE_WEB_PATH}

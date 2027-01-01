@@ -13,6 +13,7 @@ from modules import (
     league_calendar,
     league_history,
     league_integrity,
+    league_settings_check,
     league_value_settings,
     nfl_schedule,
     player_injury_record,
@@ -190,7 +191,7 @@ def build_cached(league_id: str, draft_rule: str, players_db_path: str) -> dict[
     draft_rule = draft_rule if draft_rule in league_integrity.DRAFT_RULES else league_integrity.DRAFT_RULE_UNKNOWN
     key = (league_id, draft_rule, players_db_path, int(time.time() // INTEGRITY_TTL_SECONDS))
     return redis_cache.redis_single_flight_cache(
-        cache_key=redis_cache.build_cache_key("league_integrity", *key),
+        cache_key=redis_cache.build_cache_key("league_integrity", *key, *league_settings_check.key_parts(league_id)),
         ttl_seconds=INTEGRITY_TTL_SECONDS,
         compute=lambda: _build(*key),
         lock_timeout_seconds=_LOCK_TIMEOUT_SECONDS,

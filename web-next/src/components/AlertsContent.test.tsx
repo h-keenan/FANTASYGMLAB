@@ -7,6 +7,9 @@ import { api } from "@/lib/api";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
+const openPlayer = vi.hoisted(() => vi.fn());
+vi.mock("@/context/PlayerQuickViewContext", () => ({ usePlayerQuickView: () => ({ openPlayer }) }));
+
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return {
@@ -47,6 +50,22 @@ const BASE_RESPONSE: AlertsResponse = {
 };
 
 describe("AlertsFeed", () => {
+  it("an alert with no article opens the player it is about and counts as read", () => {
+    vi.mocked(api.markAlertRead).mockClear();
+    render(<AlertsFeed leagueId="L1" leagueName="League" data={{ ...BASE_RESPONSE, items: [alert({ link: null, alert_key: "no-link" })] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Test player ruled out for Week 7. Open Test Player" }));
+    expect(openPlayer).toHaveBeenCalledWith(expect.objectContaining({ player_id: "4046", name: "Test Player" }));
+    expect(api.markAlertRead).toHaveBeenCalledWith("L1", "no-link");
+  });
+
+  it("Mark all read reads every unread alert once, and then goes away", () => {
+    vi.mocked(api.markAlertRead).mockClear();
+    render(<AlertsFeed leagueId="L2" leagueName="League" data={{ ...BASE_RESPONSE, items: [alert({ alert_key: "a" }), alert({ alert_key: "b" }), alert({ alert_key: "c", read: true })] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mark all read" }));
+    expect(vi.mocked(api.markAlertRead).mock.calls.map((c) => c[1])).toEqual(["a", "b"]);
+    expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
+  });
+
   it("renders the grouped event type and the alert's headline/player identity", () => {
     const { container } = render(<AlertsFeed leagueId="league-1" leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
 

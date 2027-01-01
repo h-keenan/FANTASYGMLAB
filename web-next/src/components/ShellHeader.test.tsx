@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("@/lib/useShellNav", () => ({ useShellNav: () => ({ enabled: true, barVisible: true }) }));
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: { user: { id: "u1" } }, loading: false }) }));
 vi.mock("@/lib/supabase", () => ({ supabase: { from: vi.fn() } }));
 vi.mock("@/context/ValuationLensContext", async () => {
   const actual = await vi.importActual<typeof import("@/context/ValuationLensContext")>("@/context/ValuationLensContext");
@@ -110,7 +111,8 @@ describe("ShellHeader", () => {
     saved([], { message: "boom" });
     render(<ShellHeader actions={null} />);
     fireEvent.click(screen.getByTestId("league-identity"));
-    expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent("Couldn't load your other leagues");
+    expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent(/Couldn't load your (other )?leagues/);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1)); // both lists failing still means one button
     saved([{ league_id: "L1", league_name: "A" }, { league_id: "L2", league_name: "B" }]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.queryByTestId("league-switcher-error")).toBeNull());

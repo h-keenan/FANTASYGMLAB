@@ -3,7 +3,7 @@ import re
 import time
 from typing import List, Dict, Any, Optional
 
-from modules import news_signal
+from modules import news_identity, news_signal
 from modules import runtime_trace
 TEAM_NAME_ALIASES = {
     "ARI": ["Arizona", "Cardinals"],
@@ -382,16 +382,53 @@ def curate_player_news(items: List[Dict[str, Any]], max_items: int = 12) -> List
     phase="news_retrieval",
     counter="news_parsing",
 )
+def _surname_unsettled(ref: Any, directory: Any, raw_text: str) -> bool:
+    """A surname-only mention of a roster player whom other active players share the surname with,
+    and the text's team/position evidence does not single out this player."""
+
+    if ref is None or directory is None:
+        return False
+    mates = directory.surname_mates(ref)
+    if not mates:
+        return False
+    return news_identity.resolve_among(raw_text, [ref, *mates]) is not ref
+
+
 def filter_news_for_players(
-    news_items: List[Dict], player_names: List[str], roster_teams: Optional[List[str]] = None
+    news_items: List[Dict],
+    player_names: List[str],
+    roster_teams: Optional[List[str]] = None,
+    *,
+    roster_players: Optional[List[Dict[str, Any]]] = None,
+    players_df: Any = None,
 ) -> List[Dict]:
     """
     Filter news to items that are relevant to roster players.
+
+    With ``roster_players`` (dicts with player_id, name, team, position) and the
+    player universe ``players_df``, an article counts for a player only through the
+    one shared matcher (modules.news_identity.concerns_player): ids on the item,
+    then name plus team/position evidence when another active player shares the
+    name. Without them the name alone decides, as before.
     """
     if not news_items or not player_names:
         return []
 
     player_terms = _player_terms(player_names)
+    refs: Dict[str, Any] = {}
+    directory = None
+    if roster_players:
+        directory = news_identity.namesake_directory(players_df)
+        for entry in roster_players:
+            ref = news_identity.PlayerMatch(
+                str(entry.get("player_id") or "").strip(),
+                str(entry.get("name") or "").strip(),
+                str(entry.get("team") or "").strip().upper(),
+                str(entry.get("position") or "").strip().upper(),
+                "",
+            )
+            if ref.player_id and ref.name:
+                refs.setdefault(ref.name.lower(), ref)
     team_terms = _team_terms_for_roster(roster_teams or [])
 
     filtered: List[Dict] = []
@@ -411,9 +448,15 @@ def filter_news_for_players(
         relevance_score = 0
 
         for player in player_terms:
-            full_hit = _contains_phrase(text, player["full"]) or (
-                player["normalized"] and _contains_phrase(text, player["normalized"])
-            )
+            ref = refs.get(player["full"])
+            if ref is not None and news_identity.item_ids(item) and ref.player_id not in news_identity.item_ids(item):
+                continue  # the feed says who this article is about, and it is not this player
+            if ref is not None:
+                full_hit = news_identity.concerns_player(item, ref, directory)
+            else:
+                full_hit = _contains_phrase(text, player["full"]) or (
+                    player["normalized"] and _contains_phrase(text, player["normalized"])
+                )
             if full_hit:
                 matched_player = player["name"]
                 relevance_score = 100 + (20 if contexts else 0)
@@ -421,6 +464,7 @@ def filter_news_for_players(
                 break
             if (
                 player["last"]
+                and not _surname_unsettled(ref, directory, raw_text)
                 and _contains_phrase(text, player["last"])
                 and contexts
                 and not news_signal.names_collide(

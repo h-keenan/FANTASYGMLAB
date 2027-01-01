@@ -244,7 +244,7 @@ const REASON_TEXT: Record<string, string> = {
   league_not_found: "We could not find that league.",
   removed_from_league: "You were removed from this league. The commissioner can invite you back.",
   left_league: "You are not in this league now. An AI GM runs your old team.",
-  friend_leagues_unavailable: "Friend leagues are not available right now. Try again later.",
+  friend_leagues_unavailable: "Friends leagues are not available right now. Try again later.",
   not_available: "Trades between people are not open yet.",
   people_trades_not_available: "Trades between people are only in friend leagues.",
   league_not_playing: "Trades open once the season has started.",

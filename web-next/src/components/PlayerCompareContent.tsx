@@ -475,7 +475,8 @@ export function PlayerCompareContent({
   }, [playerA.player_id, playerBId, readAttempt]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
-  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, pickSearch, picking !== null);
+  const [pickSearchAttempt, setPickSearchAttempt] = useState(0);
+  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, pickSearch, picking !== null, pickSearchAttempt);
   const searchPool = useMemo(() => mergeSearchMatches(pool, pickerSearch.players), [pool, pickerSearch.players]);
   const sheetItems = useMemo(() => {
     if (!picking) return [];
@@ -692,6 +693,7 @@ export function PlayerCompareContent({
           onSearch={setPickSearch}
           searching={pickerSearch.pending}
           searchFailed={pickerSearch.failed}
+          onRetrySearch={() => setPickSearchAttempt((n) => n + 1)}
           onInfo={(item) => openPlayer({ ...(item.ref as RankedPlayer), leagueId, leagueName, sourceLabel: "Player Compare" })}
         />
       ) : null}

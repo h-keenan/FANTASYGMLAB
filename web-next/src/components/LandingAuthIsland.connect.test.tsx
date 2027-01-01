@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LandingAuthIsland } from "@/components/LandingAuthIsland";
@@ -41,10 +41,14 @@ describe("LandingAuthIsland signed-out connect door", () => {
     expect(screen.queryByRole("heading", { name: "Connect your league" })).toBeNull();
   });
 
-  it("opens the connect flow from the header's Sign in with the account form expanded", () => {
+  it("the header's Log in opens a pop-up over the page, without opening the connect section, and closes again", () => {
     render(<LandingAuthIsland />);
     act(() => { window.dispatchEvent(new Event(LANDING_SIGNIN_EVENT)); });
-    expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
+    const popup = screen.getByRole("dialog", { name: "Log in" });
+    expect(popup).toHaveTextContent("SignInForm");
+    expect(screen.queryByTestId("connect-hero")).toBeNull();
+    fireEvent.keyDown(popup, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Log in" })).toBeNull();
   });
 
   it("opens on a #get-started deep link", () => {
@@ -54,11 +58,23 @@ describe("LandingAuthIsland signed-out connect door", () => {
     expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
   });
 
-  it("opens straight on the account form for a #sign-in deep link", () => {
+  it("a #sign-in link opens the pop-up; closing it drops the hash, and a second link opens it again", () => {
     window.location.hash = "#sign-in";
     render(<LandingAuthIsland />);
+    expect(screen.queryByTestId("connect-hero")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Log in" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Log in" })).toBeNull();
+    expect(window.location.hash).toBe("");
+    act(() => { window.location.hash = "#sign-in"; window.dispatchEvent(new Event("hashchange")); });
+    expect(screen.getByRole("dialog", { name: "Log in" })).toBeInTheDocument();
     window.location.hash = "";
-    expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
+  });
+
+  it("coming back from a log in that did not finish opens the pop-up by itself, until it is closed", () => {
+    vi.mocked(useAuth).mockReturnValue({ session: null, loading: false, callbackNotice: { fallback: "link-failed", message: "Cancelled" } } as unknown as ReturnType<typeof useAuth>);
+    render(<LandingAuthIsland />);
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Log in" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Log in" })).toBeNull();
   });
 
   it("shows the connect form (not the quiz) once asked, under an h2 so the page keeps one h1", () => {

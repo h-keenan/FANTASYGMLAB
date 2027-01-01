@@ -37,7 +37,7 @@ import {
   CLAIMS_NOTE,
   FA_POSITIONS,
   LEAGUES_NOT_OPEN,
-  LEAGUE_AI_RUNNING,
+  awayTakenText,
   LEAGUE_FA_PAGE_SIZE,
   LEAGUE_FIND_PLAYERS,
   LEAGUE_LOAD_ERROR,
@@ -137,7 +137,7 @@ function SimLeagueLineupClassic({ id, onPlayers }: { id: string; onPlayers: () =
       {ai ? (
         <Surface>
           <View style={styles.stack} testID="ai-seat">
-            <AppText style={styles.body} accessibilityLiveRegion="polite">{LEAGUE_AI_RUNNING}</AppText>
+            <AppText style={styles.body} accessibilityLiveRegion="polite">{awayTakenText(day?.you.away)}</AppText>
             <Button label={LEAGUE_TAKE_BACK} loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onPress={() => void cmd.run({ kind: 'check_in' }, server.week).then((o) => settle(o, 'You are back in control.'))} />
           </View>
         </Surface>

@@ -27,7 +27,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Mapping, Protocol
 
-from modules import live_big_plays, live_stat_lines, redis_cache
+from modules import live_big_plays, live_stat_lines, redis_cache, roster_ownership
 from modules.coerce import number_or_default
 from modules.player_names import short_player_name
 
@@ -420,7 +420,7 @@ def league_context(
     user_id = sleeper_leagues.resolve_sleeper_user_id(sleeper_username) if sleeper_username else None
     if not user_id:
         return {**base, "skip": "no_roster"}
-    mine = next((r for r in sleeper.get_rosters(league_id) or [] if str(r.get("owner_id") or "") == user_id), None)
+    mine = roster_ownership.roster_for_user(sleeper.get_rosters(league_id), user_id)
     if mine is None:
         return {**base, "skip": "no_roster"}
     roster_id = str(mine.get("roster_id") or "")

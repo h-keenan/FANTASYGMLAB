@@ -267,15 +267,16 @@ class TestGrantReferralCredit(unittest.TestCase):
         session.get.assert_not_called()
 
     def test_successful_credit_patches_merged_settings_back(self):
-        get_response = SimpleNamespace(
-            status_code=200,
-            json=Mock(return_value=[{"user_id": USER_A, "settings": {}}]),
-        )
-        post_response = SimpleNamespace(status_code=201)
-        session = SimpleNamespace(
-            get=Mock(return_value=get_response),
-            post=Mock(return_value=post_response),
-        )
+        store = {"settings": {}}
+
+        def get(*a, **k):
+            return SimpleNamespace(status_code=200, json=lambda: [{"user_id": USER_A, "settings": store["settings"]}])
+
+        def post(url, headers=None, json=None, timeout=None):
+            store["settings"] = json["settings"]
+            return SimpleNamespace(status_code=201)
+
+        session = SimpleNamespace(get=Mock(side_effect=get), post=Mock(side_effect=post))
         ok, error = referrals.grant_referral_credit(
             config=self._config(),
             referrer_user_id=USER_A,
@@ -290,6 +291,38 @@ class TestGrantReferralCredit(unittest.TestCase):
         written_program = call.kwargs["json"]["settings"][referrals.REFERRAL_PROGRAM_KEY]
         self.assertEqual(written_program["referred_user_ids"], [USER_B])
         self.assertEqual(written_program["connected_count"], 1)
+
+    def test_a_credit_overwritten_by_a_friend_landing_at_the_same_moment_is_applied_again(self):
+        store = {"settings": {}}
+        rival = {"done": False}
+
+        def get(*a, **k):
+            return SimpleNamespace(status_code=200, json=lambda: [{"user_id": USER_A, "settings": store["settings"]}])
+
+        def post(url, headers=None, json=None, timeout=None):
+            if not rival["done"]:
+                # another friend's write lands between our read and our write, and ours then replaces it whole
+                rival["done"] = True
+                store["settings"] = {}
+                return SimpleNamespace(status_code=201)
+            store["settings"] = json["settings"]
+            return SimpleNamespace(status_code=201)
+
+        session = SimpleNamespace(get=Mock(side_effect=get), post=Mock(side_effect=post))
+        ok, _error = referrals.grant_referral_credit(
+            config=self._config(), referrer_user_id=USER_A, referred_user_id=USER_B, request_session=session)
+        self.assertTrue(ok)
+        self.assertEqual(session.post.call_count, 2)
+        self.assertEqual(store["settings"][referrals.REFERRAL_PROGRAM_KEY]["referred_user_ids"], [USER_B])
+
+    def test_a_credit_that_never_reads_back_is_reported_not_claimed(self):
+        get_response = SimpleNamespace(status_code=200, json=Mock(return_value=[{"user_id": USER_A, "settings": {}}]))
+        session = SimpleNamespace(get=Mock(return_value=get_response), post=Mock(return_value=SimpleNamespace(status_code=201)))
+        ok, error = referrals.grant_referral_credit(
+            config=self._config(), referrer_user_id=USER_A, referred_user_id=USER_B, request_session=session)
+        self.assertFalse(ok)
+        self.assertTrue(error)
+        self.assertEqual(session.post.call_count, referrals.CREDIT_WRITE_TRIES)
 
     def test_already_counted_referral_skips_the_write_entirely(self):
         existing_settings = {
@@ -396,15 +429,39 @@ class TestHandleSleeperConnected(unittest.TestCase):
         self.assertEqual(error, "")
         mock_grant.assert_not_called()
 
-    def test_attribution_write_failure_is_returned_and_skips_the_credit_call(self):
+    def test_a_failed_credit_writes_no_marker_and_keeps_the_pending_code(self):
         session_state = self._session_state()
-        with patch(
-            "modules.account_store.upsert_user_settings",
-            return_value=(False, "Something went wrong."),
-        ), patch("modules.referrals.grant_referral_credit") as mock_grant:
+        with patch("modules.account_store.upsert_user_settings") as mock_upsert, \
+             patch("modules.referrals.grant_referral_credit", return_value=(False, "HTTP 500")):
             error = referrals.handle_sleeper_connected(config={}, session_state=session_state)
-        self.assertEqual(error, "Something went wrong.")
-        mock_grant.assert_not_called()
+        self.assertEqual(error, "HTTP 500")
+        mock_upsert.assert_not_called()
+        self.assertIn(referrals.PENDING_CODE_SESSION_KEY, session_state)
+
+    def test_a_failed_marker_after_a_credit_is_finished_by_the_retry_without_a_second_credit(self):
+        session_state = self._session_state()
+        store = {"settings": {}}
+
+        def get(*a, **k):
+            return SimpleNamespace(status_code=200, json=lambda: [{"user_id": USER_A, "settings": store["settings"]}])
+
+        def post(url, headers=None, json=None, timeout=None):
+            store["settings"] = json["settings"]
+            return SimpleNamespace(status_code=201)
+
+        net = SimpleNamespace(get=Mock(side_effect=get), post=Mock(side_effect=post))
+        real = referrals.grant_referral_credit
+        service = {"url": "https://example.supabase.co", "service_role_key": "k"}
+        with patch("modules.referrals.grant_referral_credit", side_effect=lambda **kw: real(**kw, request_session=net)):
+            with patch("modules.account_store.upsert_user_settings", return_value=(False, "Something went wrong.")):
+                first = referrals.handle_sleeper_connected(config={}, session_state=session_state, service_config=service)
+            self.assertEqual(first, "Something went wrong.")
+            self.assertIn(referrals.PENDING_CODE_SESSION_KEY, session_state)
+            with patch("modules.account_store.upsert_user_settings", return_value=(True, "")):
+                second = referrals.handle_sleeper_connected(config={}, session_state=session_state, service_config=service)
+        self.assertEqual(second, "")
+        self.assertEqual(store["settings"][referrals.REFERRAL_PROGRAM_KEY]["referred_user_ids"], [USER_B])
+        self.assertEqual(net.post.call_count, 1)  # the retry found the credit already counted
 
 
 class TestEffectiveEntitlementReferralComp(unittest.TestCase):

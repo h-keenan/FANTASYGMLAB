@@ -4,10 +4,7 @@ import { simErrorText } from "@/lib/simErrorText";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
-import { EmptyState } from "@/components/EmptyState";
 import { Input } from "@/components/Input";
-import { LeagueCrest } from "@/components/LeagueCrest";
-import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
 import type { FriendGlyphName } from "@/lib/friendGlyphs";
@@ -21,11 +18,7 @@ import {
   ageCheckBody,
   birthdayError,
   friendReasonMessage,
-  type FriendEnvelope,
-  type FriendMember,
-  type FriendUpsell,
 } from "@/lib/friendLeagues";
-import { useRouter } from "@/lib/useAppRouter";
 
 export const muted = { color: "var(--color-text-secondary)" } as const;
 
@@ -65,17 +58,6 @@ export function NoteRow({ children, glyph }: { children: ReactNode; glyph?: Frie
       </div>
     </Surface>
   );
-}
-
-/** The existing upsell card, used when the server refuses a creator (premium_required, lobby_limit_reached). Nothing about plans is decided here. */
-export function FriendUpsell({ reason, upsell }: { reason: string; upsell?: FriendUpsell | null }) {
-  const message = friendReasonMessage(reason);
-  return <PremiumUpsellCard bare kicker="Friends league" upsell={upsell ?? null} fallbackTitle="Making a league needs Pro" fallbackBody={message} />;
-}
-
-/** A person: team-name crest, name, a line under it, and whatever the row's menu or tick is. */
-export function MemberAvatar({ member, size = 40 }: { member: Pick<FriendMember, "team_name" | "seat">; size?: number }) {
-  return <LeagueCrest leagueId={`${member.seat}-${member.team_name}`} name={member.team_name} size={size} />;
 }
 
 /**
@@ -134,35 +116,4 @@ export function BirthdayCheck({ onPassed, onBlocked }: { onPassed: () => void; o
       </form>
     </Surface>
   );
-}
-
-export function envelopeError(res: FriendEnvelope): string {
-  return friendReasonMessage(res.reason, res.field);
-}
-
-/** Why a league page has nothing to show. Each one says what happened and offers the next step (never a dead end). */
-export type FriendGoneReason = "league_not_found" | "not_member" | "friend_leagues_unavailable";
-
-export function FriendLeagueGone({ code, reason }: { code: string; reason: FriendGoneReason }) {
-  const router = useRouter();
-  const notMember = reason === "not_member";
-  return (
-    <main className="page-shell">
-      <EmptyState
-        title={notMember ? "You are not in this league" : reason === "league_not_found" ? "League not found" : "Friends leagues are not here yet"}
-        subtitle={
-          reason === "league_not_found"
-            ? "This league is gone. The commissioner may have closed it, or the code may be wrong."
-            : friendReasonMessage(reason)
-        }
-        centered
-        actionLabel={notMember ? "Open the invite" : "Back to my leagues"}
-        onAction={() => router.push(notMember ? `/join/${encodeURIComponent(code)}` : "/leagues")}
-      />
-    </main>
-  );
-}
-
-export function goneReason(reason: string | undefined): FriendGoneReason {
-  return reason === "not_member" ? "not_member" : reason === "league_not_found" ? "league_not_found" : "friend_leagues_unavailable";
 }

@@ -19,14 +19,17 @@ import os
 import re
 import secrets
 import threading
+import time
 import uuid
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
 from modules.sim import game_actions as act
 from modules.sim import friend_rules
 from modules.sim import game_draft as draft
+from modules.sim import league_final
 from modules.sim import league_twists as twists
 from modules.sim.game_ai import TradeDesk
 from modules.sim.game_engine import finish_draft, run_week
@@ -49,7 +52,12 @@ SIGNUP_DAYS = 6  # sign-up opens Monday 00:00 UTC; the league drafts and starts 
 SIGNUP_CUTOFF_MINUTES = 1
 CUTOFF_MINUTES = 5  # commands stop this long before the tick
 LEASE_SECONDS = 120
-LATE_GRACE_SECONDS = 120
+CLAIM_BATCH = 10  # leagues leased at a time: a pass never holds leases on leagues it has not reached
+PASS_BUDGET_SECONDS = 50  # no new batch starts after this: the next pass (a timer, every minute) takes what is still due, oldest first
+PASS_WORKERS = 8  # leagues played side by side in one pass: playing a week is mostly waiting for the database, and every league is its own lease and log
+# How late a week may be played and still count as on time. Changes are closed from CUTOFF_MINUTES before the game until it is played, so a week that waits
+# a few minutes behind many others takes nothing from anybody. Later than this the clock was down, and the week is pushed back instead.
+LATE_GRACE_SECONDS = 15 * 60
 SHIFT_STEP_MINUTES = 15
 MAX_RETRIES = 3
 TEAM_NAME_MAX = 40
@@ -61,6 +69,7 @@ COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer",
 COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")  # it goes into a storage filter: nothing that could change the query
 
 PoolLoader = Callable[[GameSettings], Any]
+_POOL_READ = threading.Lock()
 
 
 def leagues_enabled(environ: Mapping[str, str] | None = None) -> bool:
@@ -100,12 +109,19 @@ class _Lru:
             self.items.clear()
 
 
-_SNAPSHOTS = _Lru(8)
+# How many leagues one process keeps ready. Requests reach the processes at random, so each of them serves every league that is busy right now, and
+# a league that is not kept costs a read of about 120 KB and 25 ms of work each time. About half a MB each, so 100 MB when full.
+LEAGUES_IN_MEMORY = 200
+_SNAPSHOTS = _Lru(LEAGUES_IN_MEMORY)
+# league id -> (log length, its last event, GameState.packed()): the last state this process read of a league (LeagueStore.load_state), under
+# 100 KB each. Only an accelerator: the events written since are always read, so what somebody else just did is there.
+_STATES = _Lru(LEAGUES_IN_MEMORY)
 _VIEWERS = _Lru(48)
 
 
 def clear_caches() -> None:
     _SNAPSHOTS.clear()
+    _STATES.clear()
     _VIEWERS.clear()
     from modules.sim import live_draft  # late: it reads this module
 
@@ -122,16 +138,30 @@ def get_snapshot(store: LeagueStore, league_id: str) -> GameSnapshot:
     return snap
 
 
-def viewer_snapshot(snap: GameSnapshot, league_id: str, tid: str) -> GameSnapshot:
+def viewer_snapshot(snap: GameSnapshot, league_id: str, tid: str, league: Mapping[str, Any] | None = None) -> GameSnapshot:
     """The league's snapshot as one member sees it: only their team is "yours". Every existing command (lineup, claim, trade)
-    reads "the user" from the snapshot, so this is how a member's team id reaches them without changing single-player code."""
+    reads "the user" from the snapshot, so this is how a member's team id reaches them without changing single-player code.
+    Given the league row, a private league's view also carries the commissioner's trade deadline (``with_trade_rule``)."""
 
     key = (league_id, tid)
     hit = _VIEWERS.get(key)
     if hit is None or len(hit.pids) != len(snap.pids):  # players who signed after the pool froze: the view is made again so it lists them
         hit = dataclasses.replace(snap, teams=tuple(dataclasses.replace(t, is_user=t.tid == tid) for t in snap.teams))
         _VIEWERS.put(key, hit)
-    return hit
+    return with_trade_rule(hit, league)
+
+
+def with_trade_rule(snap: GameSnapshot, league: Mapping[str, Any] | None) -> GameSnapshot:
+    """The snapshot as a screen or a member command reads it: in a private league the trade deadline is the commissioner's rule, read from the
+    league row every time, so a league already running (whose frozen snapshot holds the engine's default week) answers like a new one. Only
+    reads go through this: the log is replayed from the stored snapshot, so what a replay produces never changes."""
+
+    if league is None or league.get("variant") != "private":
+        return snap
+    week = friend_rules.trade_deadline_week(league, snap.settings.regular_weeks)
+    if week == snap.settings.trade_deadline_week:
+        return snap
+    return dataclasses.replace(snap, settings=dataclasses.replace(snap.settings, trade_deadline_week=week))
 
 
 # ------------------------------------------------------------- the calendar
@@ -385,6 +415,8 @@ def _bookkeep(store: LeagueStore, league: Mapping[str, Any], state: GameState, s
         gauntlet.after_tick(store, league, get_snapshot(store, lid), state, tick_no)
     done = state.status == "complete"
     values = {"tick_no": tick_no, "current_week": state.week, "status": "complete" if done else "playing", "locked_until": EPOCH}
+    if done:
+        values.update(league_final.completion_values(league, get_snapshot(store, lid), state))  # how it ended, in the same write that ends it
     if league.get("variant") == "private" and not done:
         from modules.sim import friend_clock  # late: it reads this module
 
@@ -421,7 +453,7 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
         played = state.week - 1  # weeks in the log
         tick_no = int(league["tick_no"])
         if state.status == "complete" and played <= tick_no:
-            store.set_league(lid, {"status": "complete", "next_due_at": None, "locked_until": EPOCH})
+            store.set_league(lid, {"status": "complete", "next_due_at": None, "locked_until": EPOCH, **league_final.completion_values(league, snap, state)})
             return "complete"
         if played > tick_no:  # the log has ticks the league row never heard about (a runner died between the two writes)
             _bookkeep(store, league, state, scheduled, now, played, state.seq, 0)
@@ -471,10 +503,94 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
     return "busy"
 
 
+def _leased_in_batches(store: LeagueStore, now: datetime, moment: Callable[[], datetime], batch: int, budget: float, handled: set[str], out: dict[str, Any]):
+    """Yield due leagues a small batch at a time, each with a lease taken just before it is played (and renewed if its turn comes late), so a slow
+    pass cannot let a lease lapse on a league it has not reached and two overlapping passes never both play one. A league moves at most one
+    step per pass. When the pass has used its budget it stops claiming: what is still due waits, unleased, for the next pass."""
+
+    while True:
+        if (moment() - now).total_seconds() >= budget:
+            out["deferred"] = True
+            return
+        rows = store.claim_due(now, LEASE_SECONDS, limit=batch, lease_at=moment(), skip=handled)
+        if not rows:
+            return
+        for league in rows:
+            lid = str(league["id"])
+            handled.add(lid)
+            held = league.get("locked_until")
+            if held and parse_time(held) - moment() < timedelta(seconds=LEASE_SECONDS / 2):  # its turn came late in the batch: keep the lease
+                until = moment() + timedelta(seconds=LEASE_SECONDS)
+                if not store.renew_lease(lid, str(held), until):
+                    continue  # another runner holds it now: it is theirs
+                league = {**league, "locked_until": iso(until)}
+            yield league
+
+
+def _one_at_a_time(loader: PoolLoader) -> PoolLoader:
+    """Leagues that start side by side share one read of the player pool instead of each making their own."""
+
+    def load(settings: GameSettings) -> Any:
+        with _POOL_READ:
+            return loader(settings)
+
+    return load
+
+
+def _side_by_side(play: Callable[[Mapping[str, Any]], Any], leagues: Any, workers: int) -> list[Any]:
+    """``play`` for every league, at most ``workers`` at a time, answers in the order the leagues came. The next league is only taken (its lease checked,
+    the budget looked at) when somebody is free to play it, so no lease runs down in a queue."""
+
+    if workers <= 1:
+        return [play(league) for league in leagues]
+    free = threading.Semaphore(workers)
+
+    def one(league: Mapping[str, Any]) -> Any:
+        try:
+            return play(league)
+        finally:
+            free.release()
+
+    jobs = []
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="league") as pool:
+        free.acquire()
+        for league in leagues:
+            jobs.append(pool.submit(one, league))
+            free.acquire()
+    return [job.result() for job in jobs]
+
+
+def _play_due(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool_loader: PoolLoader, *, gauntlet_on: bool, real_on: bool,
+              real_source: Any, real_pool_loader: Callable[[int, GameSettings], Any] | None) -> tuple[str, dict[str, Any]]:
+    """Move one leased league one step. Never raises: ``("started" | "ticked" | "errors", what to report)``."""
+
+    lid = str(league["id"])
+    try:
+        if league.get("real_season") is not None:  # a real NFL league: held while REAL_LEAGUES_ENABLED is off, otherwise on the NFL's calendar
+            if not (real_on and real_source is not None):
+                return "ticked", {"league": lid, "result": "held"}
+            if league["status"] == "open":
+                return "started", {"league": lid, "result": start_league(store, league, now, pool_loader, real_pool_loader)}
+            from modules.sim import real_week  # late: it reads this module
+
+            return "ticked", {"league": lid, **real_week.run_real_tick(store, league, now, real_source)}
+        if league.get("variant") == "gauntlet":  # a Gauntlet pool: held while the feature is off, and held between nights until the cut it needs
+            held = _gauntlet_hold(store, league, gauntlet_on)
+            if held:
+                return "ticked", {"league": lid, "result": held}
+        if league["status"] == "open":
+            return "started", {"league": lid, "result": start_league(store, league, now, pool_loader)}
+        return "ticked", {"league": lid, "result": run_tick(store, league, now)}
+    except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
+        return "errors", {"league": lid, "error": type(exc).__name__}
+
+
 def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True, gauntlet_on: bool = False,
-             real_on: bool = False, real_source: Any = None, real_pool_loader: Callable[[int, GameSettings], Any] | None = None) -> dict[str, Any]:
+             real_on: bool = False, real_source: Any = None, real_pool_loader: Callable[[int, GameSettings], Any] | None = None,
+             clock: Callable[[], datetime] | None = None, batch: int = CLAIM_BATCH, budget_seconds: float = PASS_BUDGET_SECONDS, workers: int = PASS_WORKERS) -> dict[str, Any]:
     """One timer pass (the server runs it every minute): open the week's league, then for every league that is due and not leased
-    start it or play one week. A league moves at most one step per pass and a failure in one never stops the others."""
+    start it or play one week, ``workers`` leagues side by side. A league moves at most one step per pass and a failure in one never
+    stops the others."""
 
     out: dict[str, Any] = {"opened": None, "started": [], "ticked": [], "errors": []}
     made = ensure_weekly_league(store, now) if open_weekly else None  # off when only friend leagues are switched on
@@ -488,32 +604,13 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
             out["errors"].extend(out["real_checks"]["errors"])
         except SimStoreError:
             out["real_checks"] = {"changed": {}, "errors": []}
-    for league in store.claim_due(now, LEASE_SECONDS):
-        lid = str(league["id"])
-        try:
-            if league.get("real_season") is not None:  # a real NFL league: held while REAL_LEAGUES_ENABLED is off, otherwise on the NFL's calendar
-                if not (real_on and real_source is not None):
-                    out["ticked"].append({"league": lid, "result": "held"})
-                    continue
-                if league["status"] == "open":
-                    out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader, real_pool_loader)})
-                else:
-                    from modules.sim import real_week  # late: it reads this module
-
-                    done = real_week.run_real_tick(store, league, now, real_source)
-                    out["ticked"].append({"league": lid, **done})
-                continue
-            if league.get("variant") == "gauntlet":  # a Gauntlet pool: held while the feature is off, and held between nights until the cut it needs
-                held = _gauntlet_hold(store, league, gauntlet_on)
-                if held:
-                    out["ticked"].append({"league": lid, "result": held})
-                    continue
-            if league["status"] == "open":
-                out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader)})
-            else:
-                out["ticked"].append({"league": lid, "result": run_tick(store, league, now)})
-        except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
-            out["errors"].append({"league": lid, "error": type(exc).__name__})
+    t0 = time.monotonic()
+    moment = clock or (lambda: now + timedelta(seconds=time.monotonic() - t0))  # the real time now: leases run from it, "due" stays judged at ``now``
+    handled: set[str] = set()
+    due = _leased_in_batches(store, now, moment, batch, budget_seconds, handled, out)
+    play = lambda league: _play_due(store, league, now, _one_at_a_time(pool_loader), gauntlet_on=gauntlet_on, real_on=real_on, real_source=real_source, real_pool_loader=real_pool_loader)  # noqa: E731
+    for kind, entry in _side_by_side(play, due, workers):
+        out[kind].append(entry)
     if gauntlet_on:
         from modules.sim import gauntlet
 
@@ -622,6 +719,30 @@ def _cmd_block(em, snap, state, tid, seed, args):
 _COMMAND_FNS = {"block": _cmd_block, "check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
 
 
+REMOVING_COMMANDS = ("cut", "claim", "pickup", "trade_offer")  # the commands that can take a player off the sender's roster
+
+
+def in_agreed_trade(store: LeagueStore, league_id: str, kind: str, body: Mapping[str, Any]) -> list[str]:
+    """The players this command would take off the sender's roster who are in a trade two people already agreed (it goes through when the
+    commissioner answers or the week settles, and only the commissioner can still veto it). Empty for any other command."""
+
+    if kind == "cut":
+        out = [body.get("player")]
+    elif kind in ("claim", "pickup"):
+        out = [body.get("drop")]
+    elif kind == "trade_offer":
+        out = list(body.get("give") or []) if isinstance(body.get("give"), list) else []
+    else:
+        return []
+    mine = [str(p) for p in out if isinstance(p, str) and p]
+    if not mine:
+        return []
+    from modules.sim import friend_trades  # late: it reads this module
+
+    waiting = friend_trades.waiting_players(store, league_id)
+    return [p for p in mine if p in waiting]
+
+
 def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
     """One member's command. The team is the one the membership row says (never read from the client); a command is refused in
     the 5 minutes before the tick, for a stale ``expected_week``, and answers a repeated ``command_id`` without running twice.
@@ -670,7 +791,7 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
         return reply("week_locked", next_due_at=league["next_due_at"])
     tid = str(member["tid"])
     snap = get_snapshot(store, league_id)
-    view = viewer_snapshot(snap, league_id, tid)
+    view = viewer_snapshot(snap, league_id, tid, league)
     locks = None
     for _ in range(MAX_RETRIES):
         state = store.load_state(league_id, snap)
@@ -687,13 +808,12 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
             except SimStoreError:
                 return reply("schedule_unavailable", message=real_locks.SCHEDULE_DOWN)
         if league.get("real_season") is not None:
-            view = viewer_snapshot(snap, league_id, tid)  # players who signed since the pool froze (state.real_added) are in the view now
-            if kind in ("claim", "pickup"):  # a player in a trade somebody accepted (it goes through when the week settles) cannot also be dropped by a claim
-                from modules.sim import friend_trades  # late: it reads this module
-
-                waiting = friend_trades.waiting_players(store, league_id)
-                if body.get("drop") and str(body["drop"]) in waiting:
-                    return reply("player_in_trade", message=f"{view.players[str(body['drop'])].name if str(body['drop']) in view.players else 'That player'} is in a trade that goes through when the week settles, so he cannot be dropped.")
+            view = viewer_snapshot(snap, league_id, tid, league)  # players who signed since the pool froze (state.real_added) are in the view now
+        if league.get("variant") == "private" and kind in REMOVING_COMMANDS:  # a player in a trade two people agreed cannot leave the roster by any other road
+            held = in_agreed_trade(store, league_id, kind, body)
+            if held:
+                name = view.players[held[0]].name if held[0] in view.players else "That player"
+                return reply("player_in_trade", message=f"{name} is in a trade that was already agreed, so he cannot be dropped or traded until it goes through.")
         seat = state.seats.get(tid)
         if seat is None:
             return reply("not_member")

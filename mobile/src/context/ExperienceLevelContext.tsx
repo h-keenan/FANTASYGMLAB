@@ -9,15 +9,28 @@ import {
   type ExperienceLevel,
   type ExperienceLevelSetting,
 } from '../lib/experienceCopy';
-import { flushPendingExperienceLevel, PENDING_EXPERIENCE_KEY } from '../lib/pendingExperienceLevel';
+import {
+  flushPendingExperienceLevel,
+  parsePendingExperienceLevel,
+  PENDING_EXPERIENCE_KEY,
+  saveSetupExperienceLevel,
+  UNSAVED_EXPERIENCE_KEY,
+} from '../lib/pendingExperienceLevel';
+import { userStorage } from '../lib/userStorage';
 
 const KEY = 'fgl:experience-level';
+
+interface SetLevelOptions {
+  /** First-time setup: when the save fails the chosen level stays applied and is kept for this account to be saved on its next
+   * start or sign-in, instead of being put back and rejected. */
+  setup?: boolean;
+}
 
 interface ExperienceLevelContextValue {
   level: ExperienceLevelSetting;
   /** Applies immediately, caches locally, and saves to /v1/preferences. Rejects
-   * (and restores the previous value and cache) when the write fails, same as web. */
-  setLevel: (level: ExperienceLevel) => Promise<void>;
+   * (and restores the previous value and cache) when the write fails, same as web, except in setup (see SetLevelOptions). */
+  setLevel: (level: ExperienceLevel, options?: SetLevelOptions) => Promise<void>;
   /** For AuthContext only: apply the durable /v1/preferences value (null
    * for an unanswered account, or after sign-out) without writing it back. */
   syncLevelFromServer: (level: ExperienceLevelSetting) => void;
@@ -59,12 +72,23 @@ export function ExperienceLevelProvider({ children }: { children: React.ReactNod
     (next ? AsyncStorage.setItem(KEY, next) : AsyncStorage.removeItem(KEY)).catch(() => {});
   };
 
-  const setLevel = async (next: ExperienceLevel) => {
+  const setLevel = async (next: ExperienceLevel, options?: SetLevelOptions) => {
     const previous = level;
     setLevelState(next);
     writeCache(next);
+    if (options?.setup) {
+      // A failed save keeps the choice applied and stored for this account only (userStorage is scoped to the signed-in
+      // user), pushed on the next start or sign-in. Never thrown.
+      await saveSetupExperienceLevel(next, {
+        save: (level) => api.setExperienceLevel(level),
+        keep: (level) => userStorage.set(UNSAVED_EXPERIENCE_KEY, level),
+        forget: () => userStorage.remove(UNSAVED_EXPERIENCE_KEY),
+      });
+      return;
+    }
     try {
       await api.setExperienceLevel(next);
+      await userStorage.remove(UNSAVED_EXPERIENCE_KEY);
     } catch (error) {
       setLevelState(previous);
       writeCache(previous);
@@ -78,10 +102,20 @@ export function ExperienceLevelProvider({ children }: { children: React.ReactNod
   };
 
   const flushPendingLevel = async (serverLevel: ExperienceLevelSetting) => {
+    const unsaved = await userStorage.get(UNSAVED_EXPERIENCE_KEY);
+    const unsavedLevel = serverLevel ? null : parsePendingExperienceLevel(unsaved);
+    if (unsavedLevel) {
+      // Still applies while it waits to be saved, so a failed save is not forgotten.
+      setLevelState(unsavedLevel);
+      writeCache(unsavedLevel);
+    }
     const outcome = await flushPendingExperienceLevel({
       serverLevel,
-      read: () => AsyncStorage.getItem(PENDING_EXPERIENCE_KEY),
-      clear: () => AsyncStorage.removeItem(PENDING_EXPERIENCE_KEY),
+      read: async () => unsaved ?? (await AsyncStorage.getItem(PENDING_EXPERIENCE_KEY)),
+      clear: async () => {
+        await AsyncStorage.removeItem(PENDING_EXPERIENCE_KEY);
+        await userStorage.remove(UNSAVED_EXPERIENCE_KEY);
+      },
       save: (pending) => api.setExperienceLevel(pending),
     });
     if (outcome.status === 'saved') {

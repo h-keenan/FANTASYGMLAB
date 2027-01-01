@@ -3,7 +3,7 @@
 Off, nothing here runs: the routes answer 404 and no existing answer changes. On, the rules are:
 
 * Only inside a league and only between its active members. No direct messages, links, images or contact details (``chat_text``).
-  Friend leagues first; ranked leagues and Gauntlet pools are separate switches in ``KIND_ON``. AI GMs never write. A person who left or
+  Friends leagues first; ranked leagues and Gauntlet pools are separate switches in ``KIND_ON``. AI GMs never write. A person who left or
   was removed cannot read or write and a stranger gets the same ``league_not_found`` as for a league that does not exist.
 * Terms (a version and the date) and an age confirmation come before the first read or write. ``can_chat`` is the ONE place that says
   whether a person may chat; an age answer from an account can be added there later.
@@ -661,8 +661,8 @@ def unblock(store: LeagueStore, user_id: str, block_id: Any) -> dict[str, Any]:
 # ------------------------------------------------------------------ what founders have waiting
 
 
-def open_reports(store: LeagueStore, now: datetime) -> dict[str, Any]:
-    """Reports on messages nobody has decided on (not deleted, not kept): how many, and how many hours the oldest has waited. For the worker's line."""
+def waiting_reports(store: LeagueStore) -> list[dict[str, Any]]:
+    """The reports (oldest first) on messages nobody has decided on: not deleted, not kept."""
 
     reports = _rows(store, CHAT_REPORTS, order="created_at.asc", limit=2000)
     ids = sorted({int(r["message_id"]) for r in reports})
@@ -671,7 +671,13 @@ def open_reports(store: LeagueStore, now: datetime) -> dict[str, Any]:
         for m in _rows(store, CHAT_MESSAGES, filters={"id": _in(ids[i:i + 100])}, limit=100):
             if not m.get("deleted_at") and m.get("review") is None:
                 undecided.add(int(m["id"]))
-    waiting = [r for r in reports if int(r["message_id"]) in undecided]
+    return [r for r in reports if int(r["message_id"]) in undecided]
+
+
+def open_reports(store: LeagueStore, now: datetime) -> dict[str, Any]:
+    """Reports on messages nobody has decided on (not deleted, not kept): how many, and how many hours the oldest has waited. For the worker's line."""
+
+    waiting = waiting_reports(store)
     oldest = round((now - parse_time(waiting[0]["created_at"])).total_seconds() / 3600, 1) if waiting else 0.0
     return {"open": len(waiting), "oldest_hours": max(oldest, 0.0)}
 

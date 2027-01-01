@@ -136,10 +136,11 @@ class InMemoryLeagueBackend:
     # holder, while people who left or were removed keep their old seat number on their row until somebody takes the seat over.
     UNIQUE_ACTIVE_TID = {MEMBERS: ("league_id", "tid")}
     # Column defaults, so a row written before a column existed answers the way the database does.
-    DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0, "paused_at": None, "pause_remaining_s": None, "pause_used_s": 0, "game_time": None, "open_seats": [], "rules": None}}
+    DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0, "paused_at": None, "pause_remaining_s": None, "pause_used_s": 0, "game_time": None, "open_seats": [], "rules": None, "final": None}}
     AUTO_ID = (RESULTS, CHAT_MESSAGES, CHAT_BLOCKS, FRIENDSHIPS, FRIEND_REQUESTS, FRIEND_INVITES)  # ``id bigint generated always as identity`` in the SQL
 
-    def __init__(self, *, missing: Sequence[str] = (), fail: bool = False, trades: bool = False) -> None:
+    def __init__(self, *, missing: Sequence[str] = (), fail: bool = False, trades: bool = False, without: Sequence[str] = ()) -> None:
+        self.without = set(without)  # columns the database does not have yet (their SQL file was not run): never selected, a write naming one fails
         self.tables: dict[str, list[dict[str, Any]]] = {}
         self.missing = set(missing) | (set() if trades else {TRADES})
         self.fail = fail
@@ -151,16 +152,26 @@ class InMemoryLeagueBackend:
             return "Supabase tables are not set up yet. (404)"
         return ""
 
+    def _unknown_column(self, table: str, named: Mapping[str, Any] | None) -> str:
+        return "Supabase request failed. (400)" if table == LEAGUES and self.without & set(named or ()) else ""  # PostgREST: the column does not exist
+
+    def _shown(self, table: str, row: Mapping[str, Any]) -> dict[str, Any]:
+        out = {**self.DEFAULTS.get(table, {}), **row}
+        if table == LEAGUES:
+            for c in self.without:
+                out.pop(c, None)
+        return out
+
     def _hits(self, table, filters):
         defaults = self.DEFAULTS.get(table, {})
         return [r for r in self.tables.get(table, []) if all(_match(r.get(k, defaults.get(k)), v) for k, v in (filters or {}).items())]
 
     def select(self, table, *, filters=None, order="", limit=0):
         with self._lock:
-            err = self._gate(table)
+            err = self._gate(table) or self._unknown_column(table, filters)
             if err:
                 return [], err
-            rows = [{**self.DEFAULTS.get(table, {}), **r} for r in self._hits(table, filters)]
+            rows = [self._shown(table, r) for r in self._hits(table, filters)]
             for part in reversed([o for o in order.split(",") if o]):  # "a.desc,b.asc": sort by the last key first (stable)
                 name, _, direction = part.partition(".")
                 rows.sort(key=lambda r, name=name: (r.get(name) is None, r.get(name)), reverse=direction == "desc")
@@ -185,7 +196,7 @@ class InMemoryLeagueBackend:
 
     def insert_many(self, table, rows):
         with self._lock:
-            err = self._gate(table)
+            err = self._gate(table) or self._unknown_column(table, {k: 1 for row in rows for k in row})
             if err:
                 return False, err
             existing = self.tables.setdefault(table, [])
@@ -203,7 +214,7 @@ class InMemoryLeagueBackend:
 
     def update(self, table, *, filters, values):
         with self._lock:
-            err = self._gate(table)
+            err = self._gate(table) or self._unknown_column(table, {**filters, **values})
             if err:
                 return [], err
             hit = self._hits(table, filters)
@@ -213,7 +224,7 @@ class InMemoryLeagueBackend:
                     return [], CONFLICT  # the database's unique index, on an update
             for r in hit:
                 r.update(copy.deepcopy(dict(values)))
-            return [{**self.DEFAULTS.get(table, {}), **r} for r in copy.deepcopy(hit)], ""  # the database returns every column, defaults included
+            return [self._shown(table, r) for r in copy.deepcopy(hit)], ""  # the database returns every column, defaults included
 
     def delete(self, table, *, filters):
         with self._lock:
@@ -309,6 +320,11 @@ class LeagueStore:
     def by_ids(self, ids: Sequence[str]) -> list[dict[str, Any]]:
         return self._rows(LEAGUES, filters={"id": f"in.({','.join(ids)})"}, order="created_at.desc") if ids else []
 
+    def running_hosted(self, user_id: str) -> list[dict[str, Any]]:
+        """The leagues this person is the commissioner of right now: still drafting or in season (finished ones are not)."""
+
+        return self._rows(LEAGUES, filters={"host_user_id": user_id, "status": "in.(open,playing)"})
+
     def open_ranked(self) -> list[dict[str, Any]]:
         return self._rows(LEAGUES, filters={"status": "open", "ranked": "true"}, order="starts_at.asc", limit=50)
 
@@ -322,18 +338,33 @@ class LeagueStore:
             raise SimStoreError(err)
         return bool(rows)
 
-    def claim_due(self, now: datetime, lease_seconds: int) -> list[dict[str, Any]]:
-        """Lease every open or playing league whose next step is due and whose lease has lapsed. One atomic update, so a second
-        runner (or an overlapping timer) gets none of the rows the first took; a crashed runner's lease simply expires."""
+    def claim_due(self, now: datetime, lease_seconds: int, *, limit: int = 0, lease_at: datetime | None = None,
+                  skip: Sequence[str] = ()) -> list[dict[str, Any]]:
+        """Lease open or playing leagues whose next step is due at ``now`` and whose lease has lapsed. One atomic update, so a second
+        runner (or an overlapping timer) gets none of the rows the first took; a crashed runner's lease simply expires.
 
-        rows, err = self.b.update(
-            LEAGUES,
-            filters={"status": "in.(open,playing)", "next_due_at": f"lte.{iso(now)}", "locked_until": f"lt.{iso(now)}"},
-            values={"locked_until": iso(now + timedelta(seconds=lease_seconds))},
-        )
+        ``limit`` takes only that many (oldest due first, ``skip`` ids never), so a pass leases a small batch at a time and a slow pass never
+        holds leases on leagues it has not reached. ``lease_at`` is the real moment of the claim: the lease runs from there and only a lease
+        that lapsed before it is taken, while "due" is still judged at the pass's own ``now``."""
+
+        at = lease_at or now
+        filters = {"status": "in.(open,playing)", "next_due_at": f"lte.{iso(now)}", "locked_until": f"lt.{iso(at)}"}
+        if limit:
+            skipped = {str(i) for i in skip}
+            picked = self._rows(LEAGUES, filters=filters, order="next_due_at.asc,id.asc", limit=limit + len(skipped))
+            ids = [str(r["id"]) for r in picked if str(r["id"]) not in skipped][:limit]
+            if not ids:
+                return []
+            filters = {**filters, "id": f"in.({','.join(ids)})"}
+        rows, err = self.b.update(LEAGUES, filters=filters, values={"locked_until": iso(at + timedelta(seconds=lease_seconds))})
         if err:
             raise SimStoreError(err)
         return sorted(rows, key=lambda r: (str(r.get("next_due_at")), str(r["id"])))
+
+    def renew_lease(self, league_id: str, held_until: str, until: datetime) -> bool:
+        """Push a lease this runner holds further out. False when the row's lease is no longer the one it took (another runner has it)."""
+
+        return self.set_league(league_id, {"locked_until": iso(until)}, where={"locked_until": held_until})
 
     # -------------------------------------------------------------- members
 
@@ -550,26 +581,46 @@ class LeagueStore:
         return rows[0] if rows else None
 
     def load_state(self, league_id: str, snapshot: GameSnapshot) -> GameState:
-        """The latest checkpoint plus the events after it (every event from the start without one)."""
+        """The latest checkpoint plus the events after it (every event from the start without one). A process keeps the last state it read of
+        each league (league_core._STATES) and then reads only the events written since, so a page costs one small read instead of the whole
+        checkpoint. The last event of the kept state is read along and must still be the same: a log that is shorter or different (a database
+        restored from a backup) is read in full again."""
 
+        from modules.sim import league_core  # late: it reads this module
         from modules.sim.game_state import fold
 
-        cp = self.latest_checkpoint(league_id)
-        if cp is not None:
-            state = GameState.from_dict(snapshot, cp["state"])
-            from_seq = int(cp["event_seq"])
-            if state.seq != from_seq:
-                raise SimStoreError("checkpoint is inconsistent")
-        else:
-            state, from_seq = GameState(snapshot), 0
-        events = self.load_events(league_id, from_seq)
-        if events and int(events[0]["seq"]) != from_seq:
+        kept = league_core._STATES.get(league_id)
+        state = None
+        if kept is not None:
+            seq, last, packed = kept
+            events = self.load_events(league_id, seq - 1)
+            if events and events[0] == last:
+                state, events = GameState.unpacked(packed), events[1:]
+        if state is None:
+            kept = None
+            cp = self.latest_checkpoint(league_id)
+            if cp is not None:
+                state = GameState.from_dict(snapshot, cp["state"])
+                seq = int(cp["event_seq"])
+                if state.seq != seq:
+                    raise SimStoreError("checkpoint is inconsistent")
+            else:
+                state, seq = GameState(snapshot), 0
+            events = self.load_events(league_id, max(0, seq - 1))
+            last = events.pop(0) if seq and events and int(events[0]["seq"]) == seq - 1 else None
+        if events and int(events[0]["seq"]) != seq:
             raise SimStoreError("event log has a gap")
         fold(snapshot, events, state)
         if state.real_added:  # players who signed after the pool froze exist in every snapshot of this league, however it was loaded
             from modules.sim.game_state import register_players
 
             register_players(snapshot, state.real_added)
+        last = events[-1] if events else last
+        if last is not None and (kept is None or events):
+            try:
+                league_core._STATES.put(league_id, (state.seq, last, state.packed()))
+            except ValueError:  # something marshal cannot carry: this league is simply read in full again next time
+                pass
         return state
 
     # ---------------------------------------------------------------- ticks

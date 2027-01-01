@@ -13,8 +13,9 @@ import { adpContext } from '../lib/adpPresentation';
 import AppText from './AppText';
 import { AdpDetailLine, AdpFaceSignals } from './AdpSignals';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
-import { adpSignals, mySlotLabel, teamValueLine } from '../lib/dataSurface';
+import { adpSignals, liveDraftFacts, teamValueLine } from '../lib/dataSurface';
 import CompactModule from './CompactModule';
+import { topicColor } from '../lib/destinationAccent';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SegmentedControl } from './kit';
 import {
@@ -266,6 +267,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
       <View style={styles.content}>
           <PremiumLock
             title={discovery.upsell?.title || 'Draft with real-time recommendations'}
+            cta={discovery.upsell?.cta}
             description={
               discovery.upsell?.body ||
               'Live Draft is a Pro feature: Best Available/Best Fit picks, a live roster-strength board, and positional-run alerts while your draft is actually happening.'
@@ -394,25 +396,9 @@ function DraftBoard({
   refreshing: boolean;
   refreshFailed: boolean;
 }) {
-  const chips = [
-    state.status,
-    `${state.picks_made} picks logged`,
-    `${state.rounds} rounds`,
-    `${state.teams} teams`,
-    state.league_settings.scoring_format,
-    state.league_settings.qb_format,
-    state.league_settings.league_format,
-    state.score_label,
-    mySlotLabel(state.my_slot),
-  ].filter(Boolean);
-
   return (
     <View style={styles.board}>
-      <View style={styles.chipRow}>
-        {chips.map((chip, index) => (
-          <ToneBadge key={index} label={String(chip)} color={colors.textSecondary} size="xs" />
-        ))}
-      </View>
+      <AppText style={[styles.note, { color: colors.textSecondary }]}>{liveDraftFacts(state)}</AppText>
 
       {state.pick_data_stale ? (
         <AppText style={[styles.note, { color: colors.premium }]}>
@@ -452,6 +438,8 @@ function DraftBoard({
       {state.draft_context ? (
         <CompactModule
           id="live-draft.context"
+          icon="roster"
+          topic="team"
           title="Your draft context"
           persist={false}
           parts={state.draft_context.parts.map((text, i) => ({ key: `c${i}`, text, strong: i === 0 }))}
@@ -466,7 +454,7 @@ function DraftBoard({
       ) : null}
 
       <View>
-        <SectionHeading title="Who should I draft next?" icon="sparkles-outline" />
+        <SectionHeading title="Who should I draft next?" icon="sparkles-outline" iconColor={topicColor(colors, 'players')} />
         {state.recommendations.length === 0 ? (
           <EmptyState icon="bulb-outline" title="No recommendations yet" subtitle="They appear once the board has enough data." />
         ) : (
@@ -499,6 +487,7 @@ function DraftBoard({
         <SectionHeading
           title="Live Team Rankings"
           icon="podium-outline"
+          iconColor={topicColor(colors, 'today')}
           caption="60% starter strength, 30% total roster value, 7% usable depth, 3% lineup coverage."
         />
         {state.team_rankings.length === 0 ? (
@@ -520,7 +509,7 @@ function DraftBoard({
       </View>
 
       <View>
-        <SectionHeading title="Draft Board" icon="list-outline" caption="Latest pick and your picks are highlighted." />
+        <SectionHeading title="Draft Board" icon="list-outline" iconColor={topicColor(colors, 'draft')} caption="Latest pick and your picks are highlighted." />
         {state.pick_rows.length === 0 ? (
           <EmptyState icon="list-outline" title="No picks logged yet" subtitle="This board fills as Sleeper reports selections." />
         ) : (
@@ -583,6 +572,8 @@ function AutoDraftPreview({ state, styles }: { state: LiveDraftStateResponse; st
   return (
     <CompactModule
       id="live-draft.auto"
+      icon="moves"
+      topic="waivers"
       title={AUTO_DRAFT_COPY.title}
       persist={false}
       parts={[
@@ -693,6 +684,7 @@ function RankingsBoard({
       <SectionHeading
         title="Available Players"
         icon="people-outline"
+        iconColor={topicColor(colors, 'rankings')}
         caption="Every undrafted player, reranked for this league and your roster. Tap a score for its breakdown."
         right={
           <FilterDropdownButton

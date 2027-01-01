@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { simHasMove, simMoveNotes, simMoveSpecs } from "./simMove";
+import { SIM_IN_TRADE_NOTE, simHasMove, simMoveNotes, simMoveSpecs } from "./simMove";
 import type { SimGamePlayer } from "./simGame";
 
 const p = (over: Partial<SimGamePlayer> = {}) => ({ id: "p1", name: "Pat Nacua", pos: "WR", squad: "roster", status: "healthy", out_weeks: 0, taxi_eligible: false, ...over }) as unknown as SimGamePlayer;
 const reserve = (over = {}) => ({ reserves: { enabled: true, ir_slots: 2, ir_used: 0, taxi_slots: 2, taxi_used: 0 }, rosterSize: 10, rosterLimit: 18, ...over }) as never;
+
+describe("a player in an agreed trade", () => {
+  it("has no Cut, and the note says why in plain words (the server refuses the drop with the same sentence)", () => {
+    const input = { player: p(), canCut: true, profile: true };
+    expect(simMoveSpecs(input).map((s) => s.kind)).toEqual(["profile", "cut"]);
+    expect(simMoveSpecs({ ...input, inTrade: true }).map((s) => s.kind)).toEqual(["profile"]);
+    expect(simMoveNotes({ ...input, inTrade: true })).toEqual([SIM_IN_TRADE_NOTE]);
+    expect(simMoveNotes(input)).toEqual([]);
+    expect(SIM_IN_TRADE_NOTE).not.toMatch(/[\u2013\u2014]/);
+  });
+});
 
 describe("simMoveSpecs", () => {
   it("lists only what is possible: a healthy non-rookie bench WR gets swap, block, profile and cut", () => {

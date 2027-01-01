@@ -30,7 +30,7 @@ import CollegeFootballInterestPrompt from '../components/CollegeFootballInterest
 import { HeaderBack } from '../components/AppHeader';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import { clearLastLeague } from '../lib/lastLeague';
-import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
+import { importedPlatformLabel, isEspnLeagueId, leagueRecapAvailable, leagueServes, notAvailableMessage } from '../lib/leaguePlatform';
 import { isStaleLeagueError } from '../lib/launchRoute';
 import GridBackground from '../components/GridBackground';
 import InsightRow from '../components/InsightRow';
@@ -102,6 +102,9 @@ import BrandMark from '../components/BrandMark';
 import { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
+import LeagueSettingsCard from '../components/LeagueSettingsCard';
+import { shouldAskOnToday, type SettingsCheck } from '../lib/leagueSettingsCheck';
+import { useAfterLeagueSettingsSaved } from '../lib/leagueSettingsRefresh';
 import { shouldRefetchOnFocus } from '../lib/focusRefetch';
 import { STALE_TIME_MS as FOCUS_STALE_TIME_MS } from '../lib/queryClient';
 import { formatRank, rankFill } from '../lib/percentile';
@@ -200,6 +203,9 @@ function groupDashboardItems(items: DashboardItem[]): {
   return { topPriority, watch, opportunity };
 }
 
+/** The longest Today waits for the settings check before it paints without it. */
+const SETTINGS_WAIT_MS = 2500;
+
 export default function DashboardScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -235,6 +241,33 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // its cache key; nothing reads until it is known, so a redraft league never shows Dynasty numbers first. Web twin: lensReady.
   const { lens, lensReady } = useValuationLens(leagueId);
   const isRestoring = isRestoringCache || !lensReady;
+
+  // The one-time "Check your league settings" read, started with the page's other reads. Today waits for it (at most
+  // SETTINGS_WAIT_MS) so the card is there with the rest of the screen and never pushes it down later. An older server (404) or a
+  // failed read means no card. Only an imported league can have a guessed setting: a Sleeper league never asks or waits.
+  // Web twin: app/dashboard/[leagueId]/page.tsx.
+  const mayAskSettings = isEspnLeagueId(leagueId);
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.settingsCheck(leagueId),
+    queryFn: () =>
+      new Promise<SettingsCheck | null>((resolve) => {
+        const timer = setTimeout(() => resolve(null), SETTINGS_WAIT_MS);
+        api.getLeagueSettingsCheck(leagueId).then(
+          (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          () => {
+            clearTimeout(timer);
+            resolve(null);
+          },
+        );
+      }),
+    enabled: !isRestoringCache && mayAskSettings,
+    staleTime: 60_000,
+  });
+  const afterSettingsSaved = useAfterLeagueSettingsSaved(leagueId);
+  const [settingsDone, setSettingsDone] = useState(false);
 
   // Main dashboard payload — the only one of these three with its own
   // hand-rolled instant-paint cache before this PR (dashboardCache.ts, now
@@ -295,12 +328,13 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const simQuery = useQuery({
     queryKey: queryKeys.seasonSim(leagueId, lens),
     queryFn: () => api.getGamesSeasonSim(leagueId, { lens }),
-    enabled: gates.belowFold,
+    // Reads an imported league's platform cannot answer are skipped, not tried (lib/leaguePlatform.ts leagueServes).
+    enabled: gates.belowFold && leagueServes(leagueId, '/games/season-sim'),
   });
   const guillotineQuery = useQuery({
     queryKey: queryKeys.guillotine(leagueId, lens),
     queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
-    enabled: gates.belowFold,
+    enabled: gates.belowFold && leagueServes(leagueId, '/guillotine'),
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
   // The team-strength rings read the needs model's slot ranks (older servers send none: the section hides).
@@ -345,7 +379,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const waiversQuery = useQuery({
     queryKey: queryKeys.waivers(leagueId, lens),
     queryFn: () => api.getLeagueWaivers(leagueId, { lens }),
-    enabled: gates.belowFold,
+    enabled: gates.belowFold && leagueServes(leagueId, '/waivers'),
   });
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
@@ -392,7 +426,11 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // fetch) — the one case that still needs a blank-slate spinner. Once any
   // data exists, it paints immediately and a failed background refetch below
   // never un-paints it.
-  const loading = isRestoring || dashboardQuery.isPending;
+  // The settings check is waited for on a cold first read only: a saved copy of Today paints at once, as always.
+  const [painted, setPainted] = useState(false);
+  const waitForSettings = !painted && mayAskSettings && settingsQuery.isPending && dashboardQuery.isFetchedAfterMount;
+  const loading = isRestoring || dashboardQuery.isPending || waitForSettings;
+  if (!loading && !painted) setPainted(true);
   // A background refetch failing after we already have content to show
   // should never blank the whole screen back to an error page — that would
   // defeat the entire point of showing cached data first. Only surface the
@@ -561,7 +599,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       >
         <NotReadyState
           reason={notReadyReason}
-          message={todayReasonMessage(notReadyReason) ?? "Couldn't build Today for this league."}
+          message={todayReasonMessage(notReadyReason, importedPlatformLabel(leagueId)) ?? "Couldn't build Today for this league."}
           onRetry={() => void refreshToday()}
         />
         <TodayHero
@@ -635,7 +673,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       openSlots: matchup?.open_slots?.length ?? 0,
       roster: matchup?.my_team?.starters ?? null,
     },
-    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board), readState: waiversQuery.data ? 'ready' : waiversQuery.isError ? 'unavailable' : 'pending' },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board), readState: waiversQuery.data ? 'ready' : waiversQuery.isError ? 'unavailable' : 'pending', unavailableReason: leagueServes(leagueId, '/waivers') ? null : notAvailableMessage(leagueId) },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: tradeIdeasLoading, ideasFailed: tradeIdeasFailed, tradeWindow: dashboardData?.trade_window },
     news: { items: rosterAlerts.items, unavailableReason: rosterAlerts.loading ? 'Reading your news' : rosterAlerts.unavailable, nowMs: Date.now() },
     nextWeek: { currentWeek: dashboardData?.this_week?.week ?? dashboardData?.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },
@@ -750,6 +788,19 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       {dashboardData?.platform_notice ? (
         <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>{dashboardData.platform_notice}</AppText>
+      ) : null}
+
+      {/* At most this one card, above the best move; it is gone for good after Save or Not now. */}
+      {!settingsDone && settingsQuery.data && shouldAskOnToday(settingsQuery.data) ? (
+        <LeagueSettingsCard
+          leagueId={leagueId}
+          check={settingsQuery.data}
+          onSaved={afterSettingsSaved}
+          onDone={(fresh) => {
+            setSettingsDone(true);
+            queryClient.setQueryData(queryKeys.settingsCheck(leagueId), fresh);
+          }}
+        />
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, tap expands the swing players). */}
@@ -904,6 +955,7 @@ export function TeamSnapshotRow({ snapshot, leagueSize = null }: { snapshot: Tea
   return (
     <View style={styles.snapshotSection}>
       <DashboardStatRow
+        topic="today"
         info={{ glossary: ['starterStrength', 'benchStrength'] }}
         items={[
           {

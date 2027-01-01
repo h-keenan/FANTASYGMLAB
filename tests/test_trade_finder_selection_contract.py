@@ -21,6 +21,8 @@ import pytest
 from modules import trade_hub_engine, trade_ideas
 from scripts.profile_trade_hub import FixtureSpec, build_fixture, give_last_teams_depth
 
+pytestmark = pytest.mark.usefixtures("mid_season_2026")
+
 DRAFT_STATUS = {"draft_year": 2026, "current_year_picks_active": True}
 CORE_ID = "F01-00"  # 8,100+ Elite: protected/core on every posture
 

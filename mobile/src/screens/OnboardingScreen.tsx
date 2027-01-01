@@ -30,6 +30,7 @@ import PhotoRow from '../components/PhotoRow';
 import ScoreboardHero from '../components/ScoreboardHero';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import type { ConnectMode } from '../lib/connectFlow';
+import { PAGE_MAX_WIDTH } from '../lib/pageColumn';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import TeamHelmet from '../components/TeamHelmet';
@@ -76,6 +77,8 @@ import {
 import { GUIDE_APP_ROUTE, GUIDE_CARD_CTA } from '../lib/firstLeagueGuide';
 import OnboardingPlans from '../components/OnboardingPlans';
 import { onboardingBackTarget } from '../lib/onboardingBack';
+import { parseResume, resumeIndex, serializeResume } from '../lib/onboardingResume';
+import { userStorage } from '../lib/userStorage';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -89,7 +92,7 @@ import { Surface } from '../components/kit';
 import type { FriendGlyphName } from '../lib/friendGlyphs';
 import PlayerAvatarSlot from '../components/PlayerAvatarSlot';
 import { exampleForTeam } from '../lib/beginnerLessons';
-import { useFriendOptions } from '../components/friends/useFriendOptions';
+import { useFriendLeaguesOn } from '../components/friends/useFriendLeaguesOn';
 import { FRIEND_CREATE_APP_URL, MODE_BODY, MODE_TITLE } from '../lib/friendLeagues';
 
 // Same drawn illustrations as the web cards (web-next/public/landing); the key and alt text come from lib/onboardingFlow.ts.
@@ -216,6 +219,9 @@ function isReplayRoute(route: Props['route'] | undefined): boolean {
   return route?.params?.replay === true;
 }
 
+/** Per-account place in the welcome cards (see lib/onboardingResume.ts); dropped when they end. */
+const ONBOARDING_RESUME_KEY = 'fgl:onboarding-resume';
+
 export default function OnboardingScreen({ navigation, route }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -236,6 +242,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     prevIndex.current = index;
   }, [index]);
   const [path, setPath] = useState<OnboardingPath | null>(null);
+  // Closed half-way and back: the card they left and the level they answered come back (never asked twice).
+  // `resumeRead` is false until the saved place has been looked at, so the first card cannot overwrite it.
+  const [resumeRead, setResumeRead] = useState(isReplay);
+  const [restoredTo, setRestoredTo] = useState<number | null>(null);
   const [team, setTeam] = useState<string | null>(null);
   const [connectMode, setConnectMode] = useState<ConnectMode>('connect');
 
@@ -244,13 +254,55 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     void readFavoriteTeam().then(setTeam);
   }, [isReplay]);
 
+  useEffect(() => {
+    if (isReplay) return;
+    let cancelled = false;
+    userStorage
+      .get(ONBOARDING_RESUME_KEY)
+      .then((raw) => {
+        const resume = parseResume(raw, stepsForPath);
+        if (cancelled || !resume) return;
+        // Only if the person has not moved yet while the place was being read.
+        setPath((current) => current ?? resume.path);
+        setIndex((current) => (current === startIndex ? resumeIndex(resume, stepsForPath) : current));
+        setRestoredTo(resumeIndex(resume, stepsForPath));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setResumeRead(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isReplay, startIndex]);
+
+  // The pager is a scroll view: put it on the restored card once that card's page exists, without animation.
+  useEffect(() => {
+    if (restoredTo === null) return;
+    const handle = requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ x: restoredTo * width, animated: false });
+      setRestoredTo(null);
+    });
+    return () => cancelAnimationFrame(handle);
+  }, [restoredTo, width]);
+
   // Replay: feature slides only. No path, no preference written, no funnel events, onboarding-complete untouched.
   const stepKeys: readonly StepKey[] = isReplay ? FEATURES.map((f) => f.key) : stepsForPath(path);
   const isLast = index === stepKeys.length - 1;
   const currentKey = stepKeys[Math.min(index, stepKeys.length - 1)];
-  // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
-  const friends = useFriendOptions(!isReplay && currentKey !== 'welcome');
-  const modeCard = !isReplay && currentKey === 'practice' && friends.status === 'ready';
+  // Friends leagues: only when the Fantasy Sim lobbies answer that they are on (the read the Sim home uses). Anything else (off, slow, failed) leaves
+  // the practice card exactly as it was. The how to play step keeps what it first showed: an answer that arrives later never swaps the card under the person.
+  const friends = useFriendLeaguesOn(!isReplay && currentKey !== 'welcome');
+  const friendsOn = friends.status === 'on';
+  const [modeAtEntry, setModeAtEntry] = useState<{ key: StepKey; on: boolean }>({ key: currentKey, on: friendsOn });
+  if (modeAtEntry.key !== currentKey) setModeAtEntry({ key: currentKey, on: friendsOn });
+  const modeCard = !isReplay && currentKey === 'practice' && (modeAtEntry.key === currentKey ? modeAtEntry.on : friendsOn);
+
+  // Remember the card and the answer, so closing the app half-way does not start over.
+  useEffect(() => {
+    if (isReplay || !resumeRead) return;
+    void userStorage.set(ONBOARDING_RESUME_KEY, serializeResume(path, currentKey));
+  }, [currentKey, path, isReplay, resumeRead]);
 
   // One step_viewed per step per session (deduped in the helper).
   useEffect(() => {
@@ -272,6 +324,12 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     scrollRef.current?.scrollTo({ x: clamped * width, animated: true });
   };
 
+  // A rotation or a window resize changes every page's width: put the pager back on the current card (not between two), without animation.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ x: index * width, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a width change re-snaps; a step change scrolls through goTo
+  }, [width]);
+
   // Android hardware back steps to the previous slide; on the first real card (never the welcome behind it) it is left alone, so it leaves the app (or the replay).
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -291,6 +349,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       leaveOnboarding(navigation, { isReplay: true });
       return;
     }
+    void userStorage.remove(ONBOARDING_RESUME_KEY);
     trackOnboarding('skipped', { step: currentKey, step_index: index });
     // One tap out; the level stays unanswered (beginner-lite help), never "veteran". Always names a destination
     // (Home) so the tap never looks dead; see lib/onboardingExit (App Review 2.1(a), build 62).
@@ -306,6 +365,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     }
     // The user reached the end of the flow (the early feature_use onboarding/completed on the level step is kept for
     // Founder reports). Same named event as web's finish().
+    void userStorage.remove(ONBOARDING_RESUME_KEY);
     trackEvent('onboarding_completed', path ? { experience: bucketForPath(path) } : undefined);
     leaveOnboarding(navigation, { isReplay: false, complete });
   };
@@ -346,8 +406,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     if (currentKey === 'level') {
       if (!path) return;
       trackOnboarding('completed', { step: 'level', step_index: PRE_LEVEL_STEPS.indexOf('level'), experience: bucketForPath(path) });
-      // Applies the copy immediately and saves to /v1/preferences in the background. Best effort, same as web.
-      saveExperienceLevel(levelForPath(path)).catch(() => {});
+      // Applies the copy immediately and saves to /v1/preferences in the background. A failed save keeps the choice applied
+      // and stored for this account until it is saved (setup option), same as web.
+      saveExperienceLevel(levelForPath(path), { setup: true }).catch(() => {});
     }
     if (isLast) finish();
     else goTo(index + 1);
@@ -360,7 +421,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     setIndex(Math.max(startIndex, Math.min(stepKeys.length - 1, next)));
   };
 
-  const teamTile = (width - spacing.xl * 2 - spacing.xs * 3) / 4;
+  const teamTile = (Math.min(width, PAGE_MAX_WIDTH) - spacing.xl * 2 - spacing.xs * 3) / 4;
   const chosenTeam = findTeam(team);
 
   // A plain list row (no card per item): optional lead tag, title, one line of body, hairline separator.
@@ -421,7 +482,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           </View>
         );
       case 'sports':
-        if (friends.status === 'ready') {
+        if (friendsOn) {
           return (
             <>
               {header}
@@ -511,7 +572,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                 );
               })}
             </View>
-            {chosenTeam && !(friends.status === 'ready' && exampleForTeam(team)) ? (
+            {chosenTeam && !(friendsOn && exampleForTeam(team)) ? (
               <View style={styles.teamConfirm} testID="onboarding-team-confirm">
                 <PhotoRow
                   last
@@ -521,7 +582,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                 />
               </View>
             ) : null}
-            {friends.status === 'ready' && chosenTeam && exampleForTeam(team) ? (
+            {friendsOn && chosenTeam && exampleForTeam(team) ? (
               <View style={{ alignSelf: 'stretch', marginTop: spacing.sm }} testID="onboarding-team-example">
                 <PhotoCard
                   tall
@@ -706,6 +767,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
     topRow: {
+      width: '100%',
+      maxWidth: PAGE_MAX_WIDTH,
+      alignSelf: 'center',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -723,7 +787,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    segments: { flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, zIndex: 1 },
+    segments: { width: '100%', maxWidth: PAGE_MAX_WIDTH, alignSelf: 'center', flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, zIndex: 1 },
     sportCards: { alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.md },
     sportCardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
     sportCardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
@@ -733,6 +797,10 @@ function createStyles(colors: ThemeColors) {
     scroll: { flex: 1 },
     slide: {
       flexGrow: 1,
+      // Wide screens: the card's content is the shared page column, centred; a phone is narrower, so nothing changes there.
+      width: '100%',
+      maxWidth: PAGE_MAX_WIDTH,
+      alignSelf: 'center',
       alignItems: 'stretch',
       justifyContent: 'flex-start',
       paddingHorizontal: spacing.xl,
@@ -815,7 +883,7 @@ function createStyles(colors: ThemeColors) {
     teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     teamCode: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
-    footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
+    footer: { width: '100%', maxWidth: PAGE_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
     controlsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     backButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
     backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.accent },

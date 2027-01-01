@@ -1,4 +1,3 @@
-import EmptyState from '../EmptyState';
 import React, { useMemo, useState } from 'react';
 import KeyboardAvoid from '../KeyboardAvoid';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,8 +8,6 @@ import AppText from '../AppText';
 import Button from '../Button';
 import GridBackground from '../GridBackground';
 import Input from '../Input';
-import LeagueCrest from '../LeagueCrest';
-import PremiumLock from '../PremiumLock';
 import { Surface } from '../kit';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { api } from '../../lib/api';
@@ -27,8 +24,6 @@ import {
   ageCheckBody,
   birthdayError,
   friendReasonMessage,
-  type FriendMember,
-  type FriendUpsell as FriendUpsellData,
 } from '../../lib/friendLeagues';
 import { useOrbClearance } from '../../lib/orbLayout';
 import { radii, spacing, type ThemeColors, FS } from '../../theme';
@@ -83,15 +78,6 @@ export function NoteRow({ children, title, glyph }: { children: string; title?: 
 /** The honest-story card: practice scores are made up and real games start in 2027. Shown wherever practice shows up. */
 export function PracticeNote() {
   return <NoteRow title={PRACTICE_NOTE_TITLE}>{PRACTICE_NOTE_BODY}</NoteRow>;
-}
-
-/** The existing upsell card, used when the server refuses a creator (premium_required, lobby_limit_reached). Nothing about plans is decided here. */
-export function FriendUpsell({ reason, upsell }: { reason: string; upsell?: FriendUpsellData | null }) {
-  return <PremiumLock title={upsell?.title ?? 'Making a league needs Pro'} description={upsell?.body ?? friendReasonMessage(reason)} feature="friends_league" />;
-}
-
-export function MemberAvatar({ member, size = 40 }: { member: Pick<FriendMember, 'team_name' | 'seat'>; size?: number }) {
-  return <LeagueCrest leagueId={`${member.seat}-${member.team_name}`} name={member.team_name} size={size} />;
 }
 
 /**
@@ -189,26 +175,4 @@ function createStyles(colors: ThemeColors) {
     plus: { width: 36, height: 36, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center' },
     score: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
   });
-}
-
-/** Why a league page has nothing to show. Each one says what happened and offers the next step (never a dead end). Web twin: FriendLeagueGone in FriendParts.tsx. */
-export type FriendGoneReason = 'league_not_found' | 'not_member' | 'friend_leagues_unavailable';
-
-export function goneReason(reason: string | undefined): FriendGoneReason {
-  return reason === 'not_member' ? 'not_member' : reason === 'league_not_found' ? 'league_not_found' : 'friend_leagues_unavailable';
-}
-
-export function FriendLeagueGone({ reason, onBack, onOpenInvite }: { reason: FriendGoneReason; onBack: () => void; onOpenInvite: () => void }) {
-  const notMember = reason === 'not_member';
-  return (
-    <FriendScroll>
-      <EmptyState
-        icon="people-outline"
-        title={notMember ? 'You are not in this league' : reason === 'league_not_found' ? 'League not found' : 'Friends leagues are not here yet'}
-        subtitle={reason === 'league_not_found' ? 'This league is gone. The commissioner may have closed it, or the code may be wrong.' : friendReasonMessage(reason)}
-        actionLabel={notMember ? 'Open the invite' : 'Back to my leagues'}
-        onPressAction={notMember ? onOpenInvite : onBack}
-      />
-    </FriendScroll>
-  );
 }

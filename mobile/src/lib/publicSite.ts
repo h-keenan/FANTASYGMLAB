@@ -12,3 +12,11 @@ export const PUBLIC_PAGES = {
   privacy: `${PUBLIC_SITE_URL}/privacy`,
   refund: `${PUBLIC_SITE_URL}/refund`,
 } as const;
+
+/**
+ * The support page the app opens. On iPhone it is /support/app: the same page without the Pricing link, because an iPhone app
+ * never leads to buying on the web. Android and web visitors get /support.
+ */
+export function supportPageUrl(os: string): string {
+  return os === 'ios' ? `${PUBLIC_SITE_URL}/support/app` : PUBLIC_PAGES.support;
+}

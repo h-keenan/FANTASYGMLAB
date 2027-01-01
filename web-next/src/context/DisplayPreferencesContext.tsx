@@ -22,6 +22,8 @@ import {
   type ThemeMode,
   type UiDensity,
 } from "@/lib/displayPreferences";
+import { reconcileChoice, saveChoice, type ChoiceStore } from "@/lib/pendingChoice";
+import { userGet, userRemove, userSet } from "@/lib/userStorage";
 
 interface DisplayPreferencesValue {
   density: UiDensity;
@@ -50,6 +52,24 @@ const FALLBACK: DisplayPreferencesValue = {
   setOledBlack: () => {},
   collegeInterest: DEFAULT_COLLEGE_INTEREST,
   setCollegeInterest: () => {},
+};
+
+// A choice that did not reach the server stays marked "not saved yet" under this account and is saved later (lib/pendingChoice.ts).
+const PENDING_DENSITY_KEY = "fgl.display.density-not-saved";
+const PENDING_THEME_KEY = "fgl.display.theme-not-saved";
+
+const densityStore: ChoiceStore<UiDensity> = {
+  readPending: () => normalizeDensity(userGet(PENDING_DENSITY_KEY)),
+  writePending: (value) => userSet(PENDING_DENSITY_KEY, value),
+  clearPending: () => userRemove(PENDING_DENSITY_KEY),
+  save: (value) => api.updateDevicePreferences({ ui_density: value }),
+};
+
+const themeStore: ChoiceStore<ThemeMode> = {
+  readPending: () => normalizeThemeMode(userGet(PENDING_THEME_KEY)),
+  writePending: (value) => userSet(PENDING_THEME_KEY, value),
+  clearPending: () => userRemove(PENDING_THEME_KEY),
+  save: (value) => api.updateDevicePreferences({ theme_mode: value }),
 };
 
 const DisplayPreferencesContext = createContext<DisplayPreferencesValue | undefined>(undefined);
@@ -131,27 +151,36 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
+    // The server's answer, with any choice not saved yet winning over it (and being sent again now).
+    const reconcile = async (serverDensity: UiDensity | null, serverTheme: ThemeMode | null) => {
+      const density = await reconcileChoice(densityStore, serverDensity);
+      const theme = await reconcileChoice(themeStore, serverTheme);
+      if (cancelled) return;
+      if (density && !chosen.current.density) {
+        setDensityState(density);
+        writeStored(DENSITY_STORAGE_KEY, density);
+      }
+      if (theme && !chosen.current.theme) {
+        setThemeModeState(theme);
+        writeStored(THEME_STORAGE_KEY, theme);
+        applyTheme(theme);
+      }
+    };
     api
       .getDevicePreferences()
       .then((result) => {
         if (cancelled || !result.ok) return;
-        const serverDensity = normalizeDensity(result.ui_density);
-        if (serverDensity && !chosen.current.density) {
-          setDensityState(serverDensity);
-          writeStored(DENSITY_STORAGE_KEY, serverDensity);
-        }
-        const serverTheme = normalizeThemeMode(result.theme_mode);
-        if (serverTheme && result.theme_mode_set && !chosen.current.theme) {
-          setThemeModeState(serverTheme);
-          writeStored(THEME_STORAGE_KEY, serverTheme);
-          applyTheme(serverTheme);
-        }
+        return reconcile(normalizeDensity(result.ui_density), result.theme_mode_set ? normalizeThemeMode(result.theme_mode) : null);
       })
       .catch(() => {
         // Best-effort: a failed read keeps the local value.
       });
+    // Back online: anything not saved yet goes now.
+    const retry = () => void reconcile(null, null).catch(() => {});
+    window.addEventListener("online", retry);
     return () => {
       cancelled = true;
+      window.removeEventListener("online", retry);
     };
   }, [userId]);
 
@@ -160,7 +189,7 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
       chosen.current.density = true;
       setDensityState(next);
       writeStored(DENSITY_STORAGE_KEY, next);
-      if (userId) api.updateDevicePreferences({ ui_density: next }).catch(() => {});
+      if (userId) void saveChoice(densityStore, next);
     },
     [userId],
   );
@@ -171,7 +200,7 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
       setThemeModeState(next);
       writeStored(THEME_STORAGE_KEY, next);
       applyTheme(next);
-      if (userId) api.updateDevicePreferences({ theme_mode: next }).catch(() => {});
+      if (userId) void saveChoice(themeStore, next);
     },
     [userId],
   );

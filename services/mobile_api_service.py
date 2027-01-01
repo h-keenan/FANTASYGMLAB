@@ -146,6 +146,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextvars
 import dataclasses
 import functools
 import hashlib
@@ -167,11 +168,15 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from modules import api_request_timing
+from modules import locked_words
+from modules import push_delivery
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
+
+from starlette.concurrency import run_in_threadpool
 
 import pandas as pd
 import requests
@@ -179,6 +184,7 @@ from modules import supabase_http
 
 from modules import (
     provider_errors,
+    roster_ownership,
     espn_credentials,
     yahoo_connect,
     yahoo_credentials,
@@ -224,6 +230,7 @@ from modules import (
     league_integrity,
     commissioner_lineups,
     league_rankings,
+    league_settings_check,
     league_warmup,
     league_recaps,
     league_standings,
@@ -248,6 +255,8 @@ from modules import (
     news_intelligence,
     news_signal,
     nfl_schedule,
+    nflverse_advanced_stats,
+    player_schedule,
     trade_grade,
     player_awards,
     player_background_profile,
@@ -313,6 +322,7 @@ from modules import account_acquisition
 from modules import external_ad_api
 from modules import age_profile
 from modules import decision_log
+from modules import trade_outcome_results
 from modules import derived_cache
 from modules import swr_cache
 from modules import dashboard_swr
@@ -735,8 +745,21 @@ def _enable_background_sleeper_players_refresh() -> None:
     sleeper.PLAYERS_BACKGROUND_REFRESH = True
 
 
+# How many requests one process works on at the same time. Most of a request is waiting for the database, so the usual 40 left people queueing while the
+# processor sat idle (stress test: 50 leagues drafting at once). Heavy pages have their own, much smaller limit (modules.admission) and so does Fantasy Sim's
+# engine. The database connection pools hold as many connections (modules.supabase_http and the Sim backend).
+REQUEST_THREADS = 100
+
+
+def _raise_request_threads() -> None:
+    from anyio.to_thread import current_default_thread_limiter
+
+    current_default_thread_limiter().total_tokens = REQUEST_THREADS
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
+    _raise_request_threads()
     _check_push_token_handoff_key()
     _enable_background_sleeper_players_refresh()
     _warm_players_cache_at_startup()
@@ -820,6 +843,36 @@ app.add_middleware(
     # Lets the browser read Retry-After on 429/503 (cross-origin hides it otherwise).
     expose_headers=["Retry-After", "Server-Timing"],
 )
+
+
+_CLIENT_PLATFORM: contextvars.ContextVar[str] = contextvars.ContextVar("dgm_client_platform", default=locked_words.PLATFORM_UNKNOWN)
+
+
+class _ClientPlatformMiddleware:
+    """Notes who is asking (the app says so in ``X-Dgm-Client``; a browser is known by its Origin) for the words of
+    locked cards (modules.locked_words). Pure ASGI; a request that does not say gets ``unknown``."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        wanted = {b"x-dgm-client": "", b"origin": ""}
+        for key, value in scope.get("headers") or ():
+            if key in wanted:
+                wanted[key] = value.decode("latin-1")
+        token = _CLIENT_PLATFORM.set(
+            locked_words.client_platform(wanted[b"x-dgm-client"], wanted[b"origin"], _WEB_APP_ORIGINS)
+        )
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _CLIENT_PLATFORM.reset(token)
+
+
+app.add_middleware(_ClientPlatformMiddleware)
 
 
 class _ServerTimingMiddleware:
@@ -1407,6 +1460,88 @@ async def _bind_manual_login(authorization: str | None = Header(default=None)) -
 
 
 app.router.dependencies.append(Depends(_bind_manual_login))
+
+
+# --- "Check your league settings": the caller's own answers, bound per request ----------------------------------------
+# modules.sleeper.get_league hands every engine a corrected copy of a league when the caller has answered for it
+# (modules.league_settings_check). The answers live in the caller's user_settings blob; they are read lazily (only when a
+# league is first read in the request) and remembered a few seconds per person, with a Redis marker so a change made on
+# one worker shows on all of them at once.
+
+_LEAGUE_ANSWERS_MEMO: dict[str, tuple[float, str, dict[str, dict[str, Any]]]] = {}
+_LEAGUE_ANSWERS_SECONDS = 15.0  # without Redis: how long a change made on another worker may take to show here
+_LEAGUE_ANSWERS_MARKED_SECONDS = 300.0  # with Redis the marker says at once when something changed
+
+
+def _answers_by_league_for_token(
+    token: str, on_row: Callable[[dict[str, Any]], None] | None = None
+) -> dict[str, dict[str, Any]]:
+    """Bearer token -> this person's answers, {league_key: {setting: value}}. {} for anyone without a login or any answers.
+    A failed read keeps what was last known rather than silently dropping someone's answers. ``on_row`` gets the settings row
+    when it was read just now (not when the answers were remembered)."""
+
+    login = _resolve_manual_login(token)
+    if not login:
+        return {}
+    user_id = login[0]
+    marker = league_settings_check.version(user_id)
+    now = time.time()
+    cached = _LEAGUE_ANSWERS_MEMO.get(user_id)
+    if cached and now - cached[0] < (_LEAGUE_ANSWERS_MARKED_SECONDS if marker else _LEAGUE_ANSWERS_SECONDS) and cached[1] == marker:
+        return cached[2]
+    try:
+        current, error = account_store.fetch_user_settings(auth_supabase.get_supabase_config(), token, user_id=user_id)
+    except Exception:
+        return cached[2] if cached else {}
+    if error:
+        return cached[2] if cached else {}
+    if on_row is not None:
+        on_row(current)
+    found = league_settings_check.answers_by_league(current.get("settings"))
+    if len(_LEAGUE_ANSWERS_MEMO) > 512:
+        _LEAGUE_ANSWERS_MEMO.clear()
+    _LEAGUE_ANSWERS_MEMO[user_id] = (now, marker, found)
+    return found
+
+
+class _RequestLeagueAnswers:
+    """Per-request lookup bound with league_settings_check.bind; resolved once, on first use, however many of the request's
+    league threads ask at the same moment. ``row`` is the settings row when resolving had to read it."""
+
+    def __init__(self, token: str) -> None:
+        self._token = token
+        self._lock = threading.Lock()
+        self._found: dict[str, dict[str, Any]] | None = None
+        self.row: dict[str, Any] | None = None
+
+    def _keep_row(self, row: dict[str, Any]) -> None:
+        self.row = row
+
+    def __call__(self, league_key: str) -> dict[str, Any] | None:
+        with self._lock:
+            if self._found is None:
+                self._found = _answers_by_league_for_token(self._token, self._keep_row)
+        return self._found.get(league_key)
+
+
+def _user_settings_once(config: dict, access_token: str, user_id: str) -> tuple[dict, str]:
+    """The caller's settings row for a read-only route: the one this request already read for the league answers, else a read."""
+
+    lookup = league_settings_check.bound_lookup()
+    row = getattr(lookup, "row", None)
+    if row is not None and str(row.get("user_id") or user_id) == user_id:
+        return row, ""
+    return account_store.fetch_user_settings(config, access_token, user_id=user_id)
+
+
+async def _bind_league_answers(authorization: str | None = Header(default=None)) -> None:
+    scheme, _, token = (authorization or "").strip().partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return
+    league_settings_check.bind(_RequestLeagueAnswers(token.strip()))
+
+
+app.router.dependencies.append(Depends(_bind_league_answers))
 
 
 def optional_user(
@@ -2245,11 +2380,16 @@ def export_my_data(user: dict[str, Any] = Depends(require_user)) -> dict[str, An
     for table in _EXPORTABLE_USER_TABLES:
         rows, error = account_store.fetch_rows(config, access_token, table, user_id=user_id)
         tables[table] = rows if not error else {"error": error}
+    # Fantasy Sim data lives in service-role-only tables, so it is read here on the server by this person's id (modules.account_store.export_sim_data):
+    # only their own rows, in sections that each say what they hold, how many, and whether the list was cut. A section that cannot be read names itself.
+    service = _sim_lobby_service_role()
+    sim = account_store.export_sim_data(account_store.ServiceRows(service["url"], service["service_role_key"]), user_id=user_id)
     return {
         "ok": True,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "user": {"id": user_id, "email": user.get("email") or ""},
         "tables": tables,
+        "fantasy_sim": sim,
     }
 
 
@@ -2303,51 +2443,68 @@ def link_sleeper_username(
     return {"ok": True, "sleeper_username": username}
 
 
-# Referral program (modules.referrals) — a complete, already-built system
-# (per-user invite code/link, distinct-leaguemate connection tracking, a
-# capped free-month GM Pro reward) that until now was only ever wired into
-# the legacy Streamlit app.py, invisible to every web-next/mobile user. This
-# exposes the exact same logic here, reusing modules.referrals as-is (no
-# changes to its reward math or anti-abuse rules).
+# Referral program (modules.referrals): per-user invite code/link, distinct-friend tracking, a capped free-month GM Pro reward.
 #
-# app.py's own trigger for crediting a referral is not a separate "redeem"
-# action — it's the moment `modules.sleeper_leagues.lookup_user_leagues`
-# resolves successfully (status "ok" or "no_leagues"), right after the
-# existing `sleeper_connected` analytics event (see app.py's
-# `load_leagues_for_username` and modules/referrals.py's own
-# "Wiring" docstring). GET /v1/sleeper/leagues below is this service's exact
-# equivalent of that call, so an optional `referral_code` param there is
-# where redemption is wired, not a new standalone endpoint — matching the
-# real flow rather than inventing one.
-#
-# modules.referrals.handle_sleeper_connected expects a Streamlit-shaped
-# mutable `session_state`; this service has no such durable per-session
-# object (every request is stateless), so `_redeem_referral_code` builds one
-# ephemeral dict per call from this request's own auth + a fresh read of the
-# caller's own user_settings row, then throws it away. The web-next/mobile
-# client is what holds the pending code across the gap between landing on a
-# `?ref=` link and connecting Sleeper (captured client-side into
-# localStorage the same way modules.referrals.capture_referral_code stashes
-# it in session_state), and passes it back on that one call.
-def _redeem_referral_code(*, user: dict[str, Any], config: dict, code: str) -> dict[str, Any]:
-    clean_code = str(code or "").strip()
-    if not clean_code:
-        return {"attempted": False}
-    if not referrals.referred_user_counts(user):
-        # Guests and unverified accounts never earn a referrer credit. Nothing is recorded, so the client keeps the
-        # pending code and it redeems on the first lookup after the account verifies its email or signs in with
-        # Apple/Google.
-        return {"attempted": True, "ok": False, "pending_verification": True, "message": ""}
+# Redeeming is its own call (POST /v1/referrals/redeem), made by web and app once when the session is a real account and an
+# invite code is waiting (on sign-in and at start): a friend who connected as a guest has no lookup left to make. App builds
+# from before that call send the code with the Sleeper lookup and nowhere else, so the lookup still redeems for them
+# (`_redeem_with_lookup`), through the same decision. The server decides from its own data whether the friend counts:
+# a real (not guest) account with a verified email or Apple/Google, AND a Sleeper league saved on it. Nothing the client says
+# about that is believed.
+def _has_sleeper_league(rows: Any) -> bool:
+    """A saved league that lives on Sleeper (not ESPN, Yahoo, MFL, Fleaflicker or a typed-in team). Archived ones count: the
+    friend did connect it."""
+
+    for row in rows or []:
+        league_id = saved_leagues.normalize_league_id(row.get("league_id")) if isinstance(row, dict) else ""
+        if league_id and not external_leagues.is_external_league_key(league_id):
+            return True
+    return False
+
+
+def _redeem_with_lookup(*, user: dict[str, Any], config: dict, code: str, found_leagues: bool) -> dict[str, Any]:
+    """For app builds that only know the lookup: the Sleeper leagues just found for this person stand in for a saved one, because
+    those builds save it a moment later and never ask again. Same decision, same once-only credit as the redeem call. They forget
+    their code unless the answer says ``pending_verification``, so everything that is not settled says that."""
+
+    settings_row: dict[str, Any] = {}
+    if referrals.referred_user_counts(user):
+        settings_row, error = account_store.fetch_user_settings(
+            config, str(user.get("_access_token") or ""), user_id=str(user.get("id") or "")
+        )
+        if error:
+            return {"attempted": True, "ok": False, "pending_verification": True, "message": ""}
+    result = referrals.redeem_for_account(
+        config=config, user=user, code=code, settings_row=settings_row, has_sleeper_league=found_leagues,
+    )
+    out = {"attempted": True, "ok": bool(result["ok"]), "message": ""}
+    return out if result["settled"] else {**out, "pending_verification": True}
+
+
+class RedeemReferralRequest(BaseModel):
+    code: str = ""
+
+
+@app.post("/v1/referrals/redeem")
+def redeem_referral(body: RedeemReferralRequest, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """Credit the inviter for this account, once. Idempotent and safe to repeat from any device. ``settled`` is true when the
+    client may forget its stored code (credited now or before, or a code that can never count); false means keep it and try
+    again later (``status``: ``not_real`` guest or unverified, ``no_league`` no Sleeper league saved yet, ``error``)."""
+
+    config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     access_token = str(user.get("_access_token") or "")
-    settings_row, _error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    session_state: dict[str, Any] = {
-        referrals.PENDING_CODE_SESSION_KEY: clean_code,
-        "auth_session": {"user_id": user_id, "access_token": access_token},
-        "account_user_settings": settings_row,
-    }
-    error = referrals.handle_sleeper_connected(config=config, session_state=session_state)
-    return {"attempted": True, "ok": not bool(error), "message": error}
+    settings_row: dict[str, Any] = {}
+    has_league = False
+    if referrals.referred_user_counts(user):  # a guest or unverified account answers "not_real" without reading anything
+        settings_row, settings_error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        rows, rows_error = account_store.fetch_saved_leagues(config, access_token, user_id=user_id)
+        if settings_error or rows_error:
+            return {"ok": False, "status": "error", "settled": False, "message": "We could not check your account just now."}
+        has_league = _has_sleeper_league(rows)
+    return referrals.redeem_for_account(
+        config=config, user=user, code=body.code, settings_row=settings_row, has_sleeper_league=has_league,
+    )
 
 
 @app.get("/v1/referrals/my-code")
@@ -2666,12 +2823,8 @@ def lookup_sleeper_leagues(
     caller's linked `profiles.sleeper_username` when none is supplied so
     the app can pre-populate the picker.
 
-    `referral_code` (optional): this is also the real moment app.py credits
-    a pending referral (see modules.referrals.handle_sleeper_connected's own
-    docstring and the "Referral program" comment above
-    link_sleeper_username) — a username resolving here, successfully or
-    with no leagues, is exactly app.py's own `sleeper_connected` condition.
-    The caller only sends this once, right after landing on a `?ref=` link.
+    `referral_code` (optional, older app builds only): redeemed here for
+    them (see `_redeem_with_lookup`). Newer clients call POST /v1/referrals/redeem.
     """
 
     config = auth_supabase.get_supabase_config()
@@ -2710,8 +2863,10 @@ def lookup_sleeper_leagues(
         "partial": bool(result.partial),
         "partial_message": sleeper_leagues.PARTIAL_LOOKUP_MESSAGE if result.partial else "",
     }
-    if referral_code and result.status in {"ok", "no_leagues"}:
-        response["referral"] = _redeem_referral_code(user=user, config=config, code=referral_code)
+    if str(referral_code or "").strip() and result.status in {"ok", "no_leagues"}:
+        response["referral"] = _redeem_with_lookup(
+            user=user, config=config, code=str(referral_code), found_leagues=result.status == "ok" and bool(response["leagues"])
+        )
     return response
 
 
@@ -2724,34 +2879,18 @@ class SaveLeagueRequest(BaseModel):
     # picked as theirs in the import step. Sleeper leagues resolve this
     # from the username instead.
     roster_id: str = ""
+    # Optional answers from the settings check in the import step ({league_type, points_per_catch, te_bonus, two_qbs}), stored
+    # with the save. Older app builds send nothing and get exactly the old behaviour.
+    settings_answers: dict[str, Any] | None = None
 
 
 class EspnLeaguePreviewRequest(BaseModel):
     league_id: str
-    season: int
+    # None: the person did not pick a season, so the likely ones are tried in order. A number is used exactly.
+    season: int | None = None
 
 
-@app.post("/v1/espn/leagues/preview")
-def preview_espn_league(
-    body: EspnLeaguePreviewRequest,
-    user: dict[str, Any] = Depends(require_user),
-) -> dict[str, Any]:
-    """Load an ESPN league and show what importing it would give.
-
-    Read-only (saves nothing): league name, every team (so the user can
-    pick theirs), how many roster players matched FantasyDesk's player
-    list, and which features work for ESPN leagues today
-    (modules.espn_leagues.ESPN_FEATURE_SUPPORT). The returned
-    `league.league_key` is what POST /v1/leagues/save takes as league_id.
-
-    Public leagues load as-is. A private league loads with the caller's saved
-    ESPN login (POST /v1/espn/credentials); without one it answers
-    `private_league`. Everyday failures are a 200 with `ok: false` and a
-    `reason`, like GET /v1/sleeper/leagues."""
-
-    league_key = espn_leagues.build_espn_league_key(body.league_id, body.season)
-    if not league_key:
-        return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+def _espn_preview_for_key(league_key: str, user: dict[str, Any]) -> dict[str, Any]:
     try:
         snapshot = espn_leagues.load_league_snapshot(league_key)
     except espn_leagues.ESPNLeagueError as exc:
@@ -2771,7 +2910,11 @@ def preview_espn_league(
         try:
             snapshot = espn_leagues.load_league_snapshot(league_key, saved)
         except espn_leagues.ESPNLeagueError as private_exc:
-            return {"ok": False, "reason": private_exc.reason, "message": private_exc.message}
+            answer: dict[str, Any] = {"ok": False, "reason": private_exc.reason, "message": private_exc.message}
+            if private_exc.reason == "espn_login_rejected":
+                # The saved login expired: the client opens the same login panel as for a private league, to paste fresh values.
+                answer["can_connect"] = espn_credentials.is_configured()
+            return answer
         # Bind this user so the private snapshot is cached under them alone.
         espn_leagues.bind_request_credentials(str(user.get("id") or ""), saved)
     # Saving right after previewing (the normal flow) reuses this load
@@ -2780,12 +2923,58 @@ def preview_espn_league(
     return espn_leagues.preview_payload(snapshot)
 
 
+def _first_found_season(season: int | None, attempt: Callable[[int], dict[str, Any]]) -> dict[str, Any]:
+    """Run ``attempt(season)``. A season the person picked is used exactly. With none picked the likely seasons are tried in
+    order (``season_clock.import_season_candidates``) and only a plain "league not found" moves on to the next: a private
+    league, a rejected login, a rate limit or an outage is the answer for that season and is returned as is, never mistaken
+    for "not found". The season that answered is in ``league.season`` of the payload."""
+
+    if season:
+        return attempt(int(season))
+    answer: dict[str, Any] = {}
+    for candidate in season_clock.import_season_candidates():
+        answer = attempt(candidate)
+        if answer.get("ok") or answer.get("reason") != "league_not_found":
+            return answer
+    return answer
+
+
+@app.post("/v1/espn/leagues/preview")
+def preview_espn_league(
+    body: EspnLeaguePreviewRequest,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """Load an ESPN league and show what importing it would give.
+
+    Read-only (saves nothing): league name, every team (so the user can
+    pick theirs), how many roster players matched FantasyDesk's player
+    list, and which features work for ESPN leagues today
+    (modules.espn_leagues.ESPN_FEATURE_SUPPORT). The returned
+    `league.league_key` is what POST /v1/leagues/save takes as league_id.
+
+    Public leagues load as-is. A private league loads with the caller's saved
+    ESPN login (POST /v1/espn/credentials); without one it answers
+    `private_league`, and a saved login ESPN no longer accepts answers
+    `espn_login_rejected`; both carry `can_connect`. Everyday failures are a 200 with `ok: false` and a
+    `reason`, like GET /v1/sleeper/leagues.
+
+    Without a `season` the likely seasons are tried in order (see `_first_found_season`)."""
+
+    def attempt(season: int) -> dict[str, Any]:
+        league_key = espn_leagues.build_espn_league_key(body.league_id, season)
+        if not league_key:
+            return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+        return _espn_preview_for_key(league_key, user)
+
+    return _first_found_season(body.season, attempt)
+
+
 class EspnCredentialsRequest(BaseModel):
     espn_s2: str = Field(default="", max_length=8192)
     swid: str = Field(default="", max_length=256)
     # Optional: prove the login works by loading this league before saving.
     league_id: str = ""
-    season: int = 0
+    season: int = 0  # 0: the likely seasons are tried, as in the preview
 
 
 @app.get("/v1/espn/credentials")
@@ -2825,13 +3014,20 @@ def save_espn_credentials(
     except espn_credentials.EspnCredentialError as exc:
         return {"ok": False, "reason": exc.reason, "message": exc.message}
     if body.league_id:
-        league_key = espn_leagues.build_espn_league_key(body.league_id, body.season)
-        if not league_key:
-            return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
-        try:
-            espn_leagues.load_league_snapshot(league_key, credentials)
-        except espn_leagues.ESPNLeagueError as exc:
-            return {"ok": False, "reason": exc.reason, "message": exc.message}
+
+        def prove(season: int) -> dict[str, Any]:
+            league_key = espn_leagues.build_espn_league_key(body.league_id, season)
+            if not league_key:
+                return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+            try:
+                espn_leagues.load_league_snapshot(league_key, credentials)
+            except espn_leagues.ESPNLeagueError as exc:
+                return {"ok": False, "reason": exc.reason, "message": exc.message}
+            return {"ok": True}
+
+        proof = _first_found_season(body.season, prove)
+        if not proof.get("ok"):
+            return proof
     config = auth_supabase.get_supabase_config()
     try:
         espn_credentials.save(
@@ -3001,7 +3197,8 @@ def preview_yahoo_league(
 class ImportLeaguePreviewRequest(BaseModel):
     platform: str
     league_id: str
-    season: int
+    # None: the person did not pick a season, so the likely ones are tried in order. A number is used exactly.
+    season: int | None = None
 
 
 @app.post("/v1/import/preview")
@@ -3020,7 +3217,7 @@ def preview_imported_league(
     platform = str(body.platform or "").strip().lower()
     if platform not in external_leagues.IMPORT_PLATFORMS:
         raise HTTPException(status_code=422, detail="Unsupported league platform.")
-    return external_leagues.preview_league(platform, body.league_id, body.season)
+    return _first_found_season(body.season, lambda season: external_leagues.preview_league(platform, body.league_id, season))
 
 
 # --- typed-in teams (modules.manual_leagues) -------------------------------------------------------
@@ -3278,6 +3475,10 @@ def save_league(
     league_id = saved_leagues.normalize_league_id(payload.league_id)
     if not league_id:
         raise HTTPException(status_code=422, detail="league_id is required.")
+    try:
+        settings_answers = league_settings_check.clean_answers(payload.settings_answers)
+    except league_settings_check.AnswerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     is_espn = external_leagues.is_external_league_key(league_id)
     espn_roster_id = str(payload.roster_id or "").strip()
@@ -3361,10 +3562,14 @@ def save_league(
     # it rather than adding a second allowed league.
     _forget_saved_leagues_cache(user_id)
     free_tier_ledger.release_league_claims(user_id)
+    answers_saved: bool | None = None
+    if payload.settings_answers is not None:
+        # The question was on screen: "I'm not sure" (nothing answered) is an answer too, so it does not come back on Today.
+        answers_saved = _store_league_answers(user, league_id, settings_answers, later=True) is not None
     warming = False
     if not is_espn:
         warming = _start_league_warmup(user_id, league_id, roster_id)
-    return {
+    result: dict[str, Any] = {
         "ok": True,
         "reason": "",
         "cap": cap,
@@ -3376,6 +3581,56 @@ def save_league(
             "platform": external_leagues.league_platform(league_id),
         },
     }
+    if answers_saved is not None:
+        result["settings_answers_saved"] = answers_saved
+    return result
+
+
+def _store_league_answers(
+    user: dict[str, Any], league_id: str, answers: dict[str, Any], *, later: bool
+) -> dict[str, Any] | None:
+    """Read-modify-write this person's answers for one league in their user_settings blob (under the same write lock the other
+    per-league settings use). The stored entry, or None when the settings could not be read or saved."""
+
+    config = auth_supabase.get_supabase_config()
+    access_token = str(user.get("_access_token") or "")
+    user_id = str(user.get("id") or "")
+    if not user_id:
+        return None
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return None
+        settings = dict(current.get("settings") or {})
+        entry = league_settings_check.merge_entry(league_settings_check.stored_entry(settings, league_id), answers, later)
+        settings = league_settings_check.store_into(settings, league_id, entry)
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, _ = account_store.upsert_user_settings(config, access_token, payload)
+    if not ok:
+        return None
+    # Every worker re-reads this person's answers, and their cached dashboard for the league is dropped.
+    _LEAGUE_ANSWERS_MEMO.pop(user_id, None)
+    league_settings_check.bump_version(user_id)
+    dashboard_swr.bump_version(user_id, league_id)
+    return entry or {"answers": {}, "later": False}
+
+
+def _settings_check_body(league_id: str, user: dict[str, Any], entry: dict[str, Any] | None = None) -> dict[str, Any]:
+    if entry is None:
+        config = auth_supabase.get_supabase_config()
+        current, error = account_store.fetch_user_settings(
+            config, str(user.get("_access_token") or ""), user_id=str(user.get("id") or "")
+        )
+        if error:
+            raise _settings_unavailable(SETTINGS_LOAD_FAILED_MESSAGE)
+        entry = league_settings_check.stored_entry(current.get("settings"), league_id)
+    with league_settings_check.unbound():  # the league as the provider gave it, before anyone's answers
+        raw = sleeper.get_league(league_id)
+    if not raw:
+        raise _league_missing_error(league_id)
+    return league_settings_check.build_check(
+        raw, league_key=league_id, answers=entry.get("answers") or {}, later=bool(entry.get("later"))
+    )
 
 
 def _build_warmup_steps(league_id: str, roster_id: Any) -> dict[str, Any]:
@@ -3619,7 +3874,7 @@ _FREE_LEAGUE_CAP_UPSELL = {
     "title": "Your Free plan includes one league",
     "body": (
         "Free accounts keep one league. This one isn't it, so its data is "
-        "locked. Upgrade to Pro to use all of your leagues."
+        "locked."
     ),
 }
 
@@ -3628,25 +3883,28 @@ class FreeLeagueLocked(Exception):
     """Raised by `require_league_access`; the handler below turns it into the
     standard locked payload (HTTP 200, like every other soft gate)."""
 
-    def __init__(self, league_id: str) -> None:
+    def __init__(self, league_id: str, user: dict[str, Any] | None = None) -> None:
         super().__init__(league_id)
         self.league_id = league_id
+        self.user = user
 
 
-def free_league_locked_payload(league_id: str = "") -> dict[str, Any]:
+def free_league_locked_payload(league_id: str = "", user: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "ok": True,
         "reason": FREE_LEAGUE_CAP_REASON,
         "league_locked": True,
         "league_id": league_id,
         "is_premium": False,
-        "upsell": dict(_FREE_LEAGUE_CAP_UPSELL),
+        "upsell": _locked_upsell(_FREE_LEAGUE_CAP_UPSELL, user, "use all of your leagues"),
     }
 
 
 @app.exception_handler(FreeLeagueLocked)
 async def _free_league_locked_handler(_request: Request, exc: FreeLeagueLocked):
-    return JSONResponse(status_code=200, content=free_league_locked_payload(exc.league_id))
+    # The words read the person's own account (a profile read), so they run off the event loop.
+    content = await run_in_threadpool(free_league_locked_payload, exc.league_id, exc.user)
+    return JSONResponse(status_code=200, content=content)
 
 
 def _league_access_allowed(user: dict[str, Any], league_id: str) -> bool:
@@ -3692,8 +3950,47 @@ def require_league_access(
         allowed = _league_access_allowed(user, league_id)
         memo[league_id] = allowed
     if not allowed:
-        raise FreeLeagueLocked(league_id)
+        raise FreeLeagueLocked(league_id, user)
     return league_id
+
+
+@app.get("/v1/leagues/{league_id}/settings-check")
+def get_league_settings_check(
+    league_id: str = Depends(require_league_access),
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """What FantasyDesk read from the league's provider, what it had to guess, and what the caller chose.
+
+    `ask` is true only while a guessed setting is unanswered and not put off. Works for every platform key."""
+
+    return _settings_check_body(league_id, user)
+
+
+class SettingsCheckRequest(BaseModel):
+    # {league_type, points_per_catch, te_bonus, two_qbs}: a value sets it, null clears it, a missing key is left as it is.
+    answers: dict[str, Any] = Field(default_factory=dict)
+    # True: the person put the question off; `ask` stays false until they answer or ask again.
+    later: StrictBool = False
+
+
+@app.post("/v1/leagues/{league_id}/settings-check")
+def post_league_settings_check(
+    body: SettingsCheckRequest,
+    league_id: str = Depends(require_league_access),
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """Save the caller's answers for this league (per person, never shared) and return the fresh settings check."""
+
+    try:
+        answers = league_settings_check.clean_answers(body.answers)
+    except league_settings_check.AnswerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if external_leagues.platform_of(league_id) == "manual":
+        raise HTTPException(status_code=422, detail="A typed-in team is changed where you set it up.")
+    entry = _store_league_answers(user, league_id, answers, later=bool(body.later))
+    if entry is None:
+        raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
+    return _settings_check_body(league_id, user, entry)
 
 
 @app.delete("/v1/leagues/{league_id}/save")
@@ -4653,7 +4950,7 @@ def get_league_playoff_odds(
             "reason": "premium_required",
             "teams": [],
             "is_premium": False,
-            "upsell": _PLAYOFF_ODDS_UPSELL,
+            "upsell": _locked_upsell(_PLAYOFF_ODDS_UPSELL, user),
         }
 
     result = _shared_playoff_odds(league_id, lens)
@@ -4711,7 +5008,7 @@ def get_games_season_sim(
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
     is_premium = _profile_is_pro(profile)
-    base = {"ok": True, "is_premium": is_premium, "upsell": None if is_premium else _GAMES_WHAT_IF_UPSELL}
+    base = {"ok": True, "is_premium": is_premium, "upsell": None if is_premium else _locked_upsell(_GAMES_WHAT_IF_UPSELL, user)}
 
     odds = _shared_playoff_odds(league_id, lens)
     if odds.get("reason"):
@@ -4797,7 +5094,7 @@ def post_games_what_if(
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
     if not _profile_is_pro(profile):
-        return {"ok": True, "reason": "", "is_premium": False, "upsell": _GAMES_WHAT_IF_UPSELL}
+        return {"ok": True, "reason": "", "is_premium": False, "upsell": _locked_upsell(_GAMES_WHAT_IF_UPSELL, user)}
 
     def not_ready(reason: str) -> dict[str, Any]:
         return {"ok": True, "reason": reason, "is_premium": True, "upsell": None}
@@ -4998,6 +5295,7 @@ def _trade_odds_effect_for_package(
         ",".join(sorted(send)),
         ",".join(sorted(receive)),
         playoff_simulator._playoff_odds_cache_bucket(),
+        *league_settings_check.key_parts(league_id),
     )
     computed = redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
@@ -5061,7 +5359,7 @@ def post_trade_odds_effect(
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
     if not _profile_is_pro(profile):
-        return {"ok": True, "reason": "premium_required", "is_premium": False, "upsell": _TRADE_ODDS_UPSELL, "results": []}
+        return {"ok": True, "reason": "premium_required", "is_premium": False, "upsell": _locked_upsell(_TRADE_ODDS_UPSELL, user), "results": []}
 
     def not_ready(reason: str) -> dict[str, Any]:
         return {"ok": True, "reason": reason, "is_premium": True, "upsell": None, "results": []}
@@ -5167,8 +5465,13 @@ def get_games_pickem(
     league, season, current_week, profiles = _pickem_context(league_id)
     if not league:
         return {"ok": True, "available": False, "reason": "unavailable"}
-    if current_week <= 0 or not season:
+    # Sleeper keeps `leg` at the last week it reached once the season is over. A finished league shows that last week as
+    # final (graded, never "locked" for good); a rolled-over league that has not started has nothing to pick yet.
+    season_finished = str(league.get("status") or "").strip().lower() == "complete"
+    if current_week <= 0 or not season or (league_calendar.is_offseason(league) and not season_finished):
         return {"ok": True, "available": True, "reason": "offseason"}
+    # Weeks before this one are final. After the season the last week is final too.
+    grading_week = current_week + 1 if season_finished else current_week
     my_roster, roster_reason = _resolve_my_roster(user, league_id)
     if not my_roster:
         return {"ok": True, "available": True, "reason": roster_reason or "no_roster"}
@@ -5191,11 +5494,11 @@ def get_games_pickem(
         for r in my_rows
         if str(r.get("week")) == str(selected)
     }
-    view = games.build_week_view(selected, current_week, grouped, my_week_picks)
+    view = games.build_week_view(selected, grading_week, grouped, my_week_picks)
 
     rows = league_rows if league_rows is not None else [{**r, "user_id": user_id} for r in my_rows]
     final_weeks = sorted(
-        {int(r["week"]) for r in rows if str(r.get("week", "")).isdigit() and int(r["week"]) < current_week}
+        {int(r["week"]) for r in rows if str(r.get("week", "")).isdigit() and int(r["week"]) < grading_week}
     )
     winners = _pickem_winners(league_id, final_weeks, profiles)
     board = games.build_leaderboard(rows, winners, profiles, user_id)
@@ -5272,6 +5575,11 @@ def _rookie_adp_board_payload(players_df: Any, lens: str, qb_format: Any = None)
     value-vs-ADP. Fail-soft: any problem returns an empty board, never an error."""
 
     empty: dict[str, Any] = {"rows": [], "source": None}
+    # Until the NFL draft the players Sleeper lists as rookies are last season's class: say so instead of ranking them
+    # as the coming class.
+    class_year, class_in = season_clock.coming_rookie_class()
+    if not class_in:
+        return {**empty, "class_pending": True, "class_year": class_year}
     try:
         score_field = league_value_settings.valuation_score_field(lens)
         if players_df is None or players_df.empty or score_field not in players_df.columns or "years_exp" not in players_df.columns:
@@ -5368,7 +5676,7 @@ def get_league_draft_center(
             "decision_cards": [],
             "partner_cards": [],
             "is_premium": False,
-            "upsell": _DRAFT_CENTER_UPSELL,
+            "upsell": _locked_upsell(_DRAFT_CENTER_UPSELL, user),
         }
 
     players_df = rankings.load_players(PLAYERS_DB_PATH)
@@ -5413,7 +5721,9 @@ def get_league_draft_center(
     )
     intel_frame["strategy_display"] = intel_frame.get("strategy_label", "")
 
-    draft_workspace = league_rankings.build_draft_workspace_frame(draft_capital_summary, intel_frame)
+    draft_workspace = league_rankings.build_draft_workspace_frame(
+        draft_capital_summary, intel_frame, draft_year=league_value_settings._safe_positive_int(league.get("season"), 0) or None
+    )
     if draft_workspace.empty:
         return {
             "ok": True,
@@ -5888,9 +6198,9 @@ def _resolve_my_roster(
         failure = sleeper.diagnose_league_failure(league_id, "/rosters")
         if failure is not None:
             raise failure
-    for roster in rosters:
-        if str(roster.get("owner_id") or "") == sleeper_user_id:
-            return roster, ""
+    mine = roster_ownership.roster_for_user(rosters, sleeper_user_id)
+    if mine is not None:
+        return dict(mine), ""
 
     return None, "not_a_member_of_league"
 
@@ -5987,7 +6297,7 @@ def get_league_live_draft_discovery(
         "drafts": drafts,
         "active_draft_id": live_draft.safe_text(active.get("draft_id")),
         "is_premium": is_premium,
-        "upsell": None if is_premium else _LIVE_DRAFT_UPSELL,
+        "upsell": None if is_premium else _locked_upsell(_LIVE_DRAFT_UPSELL, user),
     }
 
 
@@ -6278,7 +6588,7 @@ def get_league_live_draft_state(
     # work below, so a Free caller never pays for the live-draft poll's
     # real cost just to be told to upgrade.
     if not _profile_is_pro(profile):
-        return {"ok": True, "reason": "", "state": None, "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL}
+        return {"ok": True, "reason": "", "state": None, "is_premium": False, "upsell": _locked_upsell(_LIVE_DRAFT_UPSELL, user)}
 
     settings = league_value_settings.detect_league_value_settings_from_payload(league)
     score_field = league_value_settings.valuation_score_field(lens)
@@ -6446,6 +6756,10 @@ def _load_active_live_draft(league_id: str, draft_id: str) -> tuple[dict[str, An
     return league, draft
 
 
+def _live_draft_picks_unread() -> HTTPException:
+    return HTTPException(status_code=503, detail="We couldn't check which picks are already made. Try again in a moment.")
+
+
 @app.get("/v1/leagues/{league_id}/live-draft/{draft_id}/trade-evaluator")
 def get_live_draft_trade_evaluator_options(
     draft_id: str,
@@ -6472,9 +6786,11 @@ def get_live_draft_trade_evaluator_options(
     if not _manager_tendencies_gate(_user):
         return {
             "ok": True, "reason": "", "pick_data_stale": False, "pick_options": [],
-            "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL,
+            "is_premium": False, "upsell": _locked_upsell(_LIVE_DRAFT_UPSELL, _user),
         }
     picks, pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    if pick_error:  # without the made picks every slot looks open: say so instead of offering picks that are gone
+        raise _live_draft_picks_unread()
     rosters = sleeper.get_rosters(league_id)
     roster_profiles = sleeper.get_league_roster_profiles(league_id)
     rounds = live_draft.draft_round_count(draft)
@@ -6491,7 +6807,7 @@ def get_live_draft_trade_evaluator_options(
     return {
         "ok": True,
         "reason": "",
-        "pick_data_stale": bool(pick_error),
+        "pick_data_stale": False,
         "pick_options": [
             {"pick_key": option.get("pick_key"), "label": option.get("label")}
             for option in pick_options
@@ -6581,9 +6897,11 @@ def post_live_draft_trade_evaluator(
     if not _manager_tendencies_gate(_user):
         return {
             "ok": True, "reason": "premium_required", "stale_pick_keys": [], "verdict": None,
-            "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL,
+            "is_premium": False, "upsell": _locked_upsell(_LIVE_DRAFT_UPSELL, _user),
         }
-    picks, _pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    picks, pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    if pick_error and (body.send_pick_keys or body.receive_pick_keys):  # nobody can tell which of these picks are gone: never score them as open
+        raise _live_draft_picks_unread()
     rosters = sleeper.get_rosters(league_id)
     roster_profiles = sleeper.get_league_roster_profiles(league_id)
     rounds = live_draft.draft_round_count(draft)
@@ -7229,8 +7547,13 @@ def search_league_players(
     if available_only:
         # Filter AFTER ranking/rating so ranks and OVR stay league-global, the
         # same numbers /rankings shows for this player.
+        # A failed roster read is a retryable error, not "nobody is rostered" (which would list rostered players as free agents).
+        rosters = sleeper.get_rosters_checked(league_id) or []
+        if not rosters and external_leagues.is_external_league_key(league_id):
+            # An imported league whose rosters did not read is a failed read, never "every player is a free agent".
+            raise _league_missing_error(league_id)
         rostered = {
-            str(pid) for r in (sleeper.get_rosters(league_id) or []) for pid in (r.get("players") or []) if pid is not None
+            str(pid) for r in rosters for pid in (r.get("players") or []) if pid is not None
         }
         ranked = ranked[~ranked["player_id"].astype(str).isin(rostered)]
     if wanted_ids:
@@ -8614,7 +8937,9 @@ def post_trade_analyzer_multi(
             sort_keys=True,
         ).encode()
     ).hexdigest()[:32]
-    cache_key = redis_cache.build_cache_key("multi_team_trade", league_id, user_id, str(int(pro)), signature)
+    cache_key = redis_cache.build_cache_key(
+        "multi_team_trade", league_id, user_id, str(int(pro)), signature, *league_settings_check.key_parts(league_id)
+    )
     result = redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
         ttl_seconds=MULTI_TEAM_CACHE_TTL_SECONDS,
@@ -8646,7 +8971,7 @@ _MULTI_TEAM_IDEAS_UPSELL = {
     "title": "See 3-team trade ideas",
     "body": (
         "Pro finds three-way deals where your surplus players and picks fill one team's need, theirs fills another's, "
-        "and every team still comes out fair. Start your free trial to unlock them."
+        "and every team still comes out fair."
     ),
 }
 
@@ -8741,7 +9066,8 @@ def get_multi_team_trade_ideas(
     pro = _is_pro_caller(user)
     bucket = int(time.time() // MULTI_TEAM_IDEAS_CACHE_TTL_SECONDS)
     cache_key = redis_cache.build_cache_key(
-        "multi_team_ideas", league_id, user_id, str(my_roster.get("roster_id")), lens, str(bucket)
+        "multi_team_ideas", league_id, user_id, str(my_roster.get("roster_id")), lens, str(bucket),
+        *league_settings_check.key_parts(league_id),
     )
     result = redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
@@ -8756,7 +9082,7 @@ def get_multi_team_trade_ideas(
         "ideas": ideas if pro else [],
         "idea_count": len(ideas),
         "locked": bool(ideas) and not pro,
-        "upsell": None if pro or not ideas else _MULTI_TEAM_IDEAS_UPSELL,
+        "upsell": None if pro or not ideas else _locked_upsell(_MULTI_TEAM_IDEAS_UPSELL, user, "unlock them"),
         "is_premium": bool(pro),
         "search": result.get("search"),
         "trade_window": trade_window,
@@ -9038,6 +9364,7 @@ def get_league_roundup(
     cache_key = redis_cache.build_cache_key(
         "weekly_roundup", league_id, str(my_roster.get("roster_id")), str(week or "latest"),
         str((league.get("settings") or {}).get("last_scored_leg", 0)),
+        *league_settings_check.key_parts(league_id),
     )
     built = redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
@@ -9050,7 +9377,7 @@ def get_league_roundup(
         "ok": True,
         **payload,
         "is_premium": bool(is_pro),
-        "upsell": None if is_pro else _ROUNDUP_UPSELL,
+        "upsell": None if is_pro else _locked_upsell(_ROUNDUP_UPSELL, user),
     }
 
 
@@ -9234,7 +9561,7 @@ _MANAGER_TENDENCIES_UPSELL = {
     "body": (
         "Manager Tendencies is a Pro feature: each manager's real trade "
         "and waiver history across past seasons, with the trades behind "
-        "every read. Upgrade to Pro to unlock it."
+        "every read."
     ),
 }
 
@@ -9261,6 +9588,33 @@ def _caller_plan(user: dict[str, Any]) -> str:
     return plan
 
 
+def _lock_state(user: dict[str, Any]) -> str:
+    """The caller's own state for the words of a locked card (modules.locked_words): guest, new, trial used, Pro ended.
+    One profile read per request (memoized on the request's user dict); an unreadable profile is "unknown"."""
+
+    cached = user.get("_lock_state")
+    if cached in locked_words.STATES:
+        return cached
+    if user.get("is_anonymous"):
+        state = locked_words.STATE_GUEST
+    else:
+        try:
+            profile, ok = _fetch_trial_profile(user)
+        except Exception:
+            profile, ok = {}, False
+        state = locked_words.lock_state(is_guest=False, profile=profile, profile_ok=ok)
+    user["_lock_state"] = state
+    return state
+
+
+def _locked_upsell(base: dict[str, Any], user: dict[str, Any] | None, action: str = "unlock it") -> dict[str, str]:
+    """The upsell of every Pro-locked body: the base text plus the closing sentence and button word that are true for
+    this person (their own state) and this client (the website has no trial; only the app does)."""
+
+    state = _lock_state(user) if isinstance(user, dict) else locked_words.STATE_UNKNOWN
+    return locked_words.locked_upsell(base, state, _CLIENT_PLATFORM.get(), action)
+
+
 def _manager_tendencies_gate(user: dict[str, Any]) -> bool:
     """Premium (PRO) gate, same tier and same check as GM Plan / Live Draft
     / the full League Pulse and Trade Hub lists. Checked before any Sleeper
@@ -9280,23 +9634,21 @@ _PLAYOFF_ODDS_UPSELL = {
     "body": (
         "Playoff Odds is a Pro feature: a rest-of-season simulation of your "
         "league's real schedule, every team's playoff chance and projected "
-        "seed. Start your free trial to unlock it."
+        "seed."
     ),
 }
 _DRAFT_CENTER_UPSELL = {
     "title": "Know where you stand on draft capital",
     "body": (
         "Draft Center is a Pro feature: your draft posture, league-wide "
-        "pick decision signals and the best trade partners for your picks. "
-        "Start your free trial to unlock it."
+        "pick decision signals and the best trade partners for your picks."
     ),
 }
 _COLLEGE_SCOUTING_UPSELL = {
     "title": "Scout the next rookie class",
     "body": (
         "Grading prospects and following them are Pro features: your own scouting "
-        "reports and watchlist. The prospect list, stats and projected scores are free. "
-        "Start your free trial to unlock grading and following."
+        "reports and watchlist. The prospect list, stats and projected scores are free."
     ),
 }
 
@@ -9431,7 +9783,7 @@ def get_league_manager_tendencies(
             "ok": True,
             "reason": "",
             "is_premium": False,
-            "upsell": _MANAGER_TENDENCIES_UPSELL,
+            "upsell": _locked_upsell(_MANAGER_TENDENCIES_UPSELL, user),
             "managers": [],
             "seasons": [],
         }
@@ -9467,7 +9819,7 @@ def get_manager_tendencies(
             "ok": True,
             "reason": "",
             "is_premium": False,
-            "upsell": _MANAGER_TENDENCIES_UPSELL,
+            "upsell": _locked_upsell(_MANAGER_TENDENCIES_UPSELL, user),
             "manager": None,
             "transactions": {},
         }
@@ -9760,7 +10112,13 @@ def get_league_alerts(
 
     news_cache.schedule_news_cache_refresh()
     pool = news_cache.load_cached_news_pool()
-    filtered = my_news.filter_news_for_players(pool, player_names, roster_teams)
+    filtered = my_news.filter_news_for_players(
+        pool,
+        player_names,
+        roster_teams,
+        roster_players=mine[["player_id", "name", "team", "position"]].to_dict("records"),
+        players_df=players_df,
+    )
     curated = my_news.curate_player_news(filtered, max_items=limit)
 
     config = auth_supabase.get_supabase_config()
@@ -10462,14 +10820,13 @@ def record_trade_share(
 
     def _asset_dict(asset: TradeOutcomeAssetSummary) -> dict[str, Any]:
         entry: dict[str, Any] = {"name": asset.name.strip()[:80], "position": asset.position.strip()[:8]}
-        player_id = asset.player_id.strip()[:64]
+        # Only an id shaped like a real one and a score in our own range are stored; the public feed names players from the id.
+        player_id = community_trades.clean_player_id(asset.player_id)
         if player_id:
             entry["player_id"] = player_id
-        if asset.value_score is not None:
-            try:
-                entry["value_score"] = float(asset.value_score)
-            except (TypeError, ValueError):
-                pass
+        value_score = community_trades.clean_value_score(asset.value_score)
+        if value_score is not None:
+            entry["value_score"] = value_score
         return entry
 
     trade_summary = {
@@ -10746,7 +11103,7 @@ def answer_trade_outcome(
 
 def _project_trade_outcome_history(row: dict[str, Any]) -> dict[str, Any]:
     summary = row.get("trade_summary") if isinstance(row.get("trade_summary"), dict) else {}
-    result_summary = row.get("result_summary") if isinstance(row.get("result_summary"), dict) else None
+    result_summary = trade_outcome_results.current_result_summary(row.get("result_summary"))
     return {
         "id": str(row.get("id") or ""),
         "league_id": str(row.get("league_id") or ""),
@@ -10764,8 +11121,16 @@ def _project_trade_outcome_history(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+TRADE_OUTCOME_HISTORY_PAGE = 50
+TRADE_OUTCOME_HISTORY_MAX_OFFSET = 1000
+
+
 @app.get("/v1/trade-outcomes/history")
-def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+def get_trade_outcome_history(
+    limit: int = TRADE_OUTCOME_HISTORY_PAGE,
+    offset: int = 0,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
     """This user's answered trades (yes/no/didn't send), newest first, with
     the quiet "did it work out?" result folded in once computed.
 
@@ -10774,7 +11139,16 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
     this automatically and nothing here triggers a push or a popup; the
     result itself is computed out-of-band by modules.trade_outcome_results's
     standalone sweep and simply read back here.
+
+    Pages of `limit` (at most 50) from `offset`; `has_more` / `next_offset` say
+    whether older trades remain, so a user with more than 50 answered trades
+    can reach them.
     """
+
+    if not 1 <= limit <= TRADE_OUTCOME_HISTORY_PAGE:
+        raise HTTPException(status_code=422, detail=f"limit must be between 1 and {TRADE_OUTCOME_HISTORY_PAGE}.")
+    if not 0 <= offset <= TRADE_OUTCOME_HISTORY_MAX_OFFSET:
+        raise HTTPException(status_code=422, detail=f"offset must be between 0 and {TRADE_OUTCOME_HISTORY_MAX_OFFSET}.")
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -10786,7 +11160,7 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
         f"user_id=eq.{user_id}&outcome=neq.pending"
         "&select=id,league_id,partner_team_name,trade_summary,outcome,shared_at,"
         "outcome_recorded_at,result_summary,result_computed_at"
-        "&order=shared_at.desc&limit=50"
+        f"&order=shared_at.desc&limit={limit + 1}&offset={offset}"
     )
     url = auth_supabase.rest_api_url(config, TRADE_OUTCOMES_TABLE, query)
     try:
@@ -10801,7 +11175,12 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
         return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
         return dict(_TRADE_OUTCOMES_UNREAD)
-    return {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in rows if isinstance(row, dict)]}
+    page = [row for row in rows if isinstance(row, dict)]
+    has_more = len(rows) > limit
+    body: dict[str, Any] = {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in page[:limit]]}
+    if has_more:
+        body.update({"has_more": True, "next_offset": offset + limit})
+    return body
 
 
 class RecordDecisionRequest(BaseModel):
@@ -10922,14 +11301,22 @@ def get_community_trades(user: dict[str, Any] = Depends(require_user)) -> dict[s
     confirmed trades across every user's real leagues — never the current
     user's own league filter, by design (this IS the cross-league feature).
     Free for every signed-in user, no Premium gate (coridian_'s spec).
-    Fails closed to an empty feed on any error, same contract as every
-    other Supabase-backed read in this service.
+    Fails closed on any error: nothing is shown when the opt-out list (or
+    the player directory) cannot be read, and the answer says so
+    (`ok: false, reason: "unavailable"`) so a client shows Try again, not
+    "no trades yet". Players are named from our own directory by id.
     """
 
+    unavailable = {
+        "ok": False,
+        "reason": "unavailable",
+        "trades": [],
+        "reaction_emoji": list(community_trades.COMMUNITY_REACTION_EMOJI),
+    }
     try:
         config = community_trades.load_community_feed_config()
         if not config.configured:
-            return {"ok": True, "trades": [], "reaction_emoji": list(community_trades.COMMUNITY_REACTION_EMOJI)}
+            return dict(unavailable)
 
         candidates = community_trades.fetch_interesting_trade_outcomes(config)
         opted_out = community_trades.fetch_opted_out_user_ids(config)
@@ -10939,15 +11326,19 @@ def get_community_trades(user: dict[str, Any] = Depends(require_user)) -> dict[s
         ]
         outcome_ids = [str(row.get("id") or "") for row in visible]
         reaction_rows = community_trades.fetch_reaction_rows(config, outcome_ids)
+        players_lookup = sleeper.get_players() or {}
+        if visible and not players_lookup:
+            return dict(unavailable)
         items = community_trades.build_community_feed_items(
             visible,
             opted_out_user_ids=opted_out,
             reaction_rows=reaction_rows,
             viewer_user_id=viewer_user_id,
+            players_lookup=players_lookup,
         )
         return {"ok": True, "trades": items, "reaction_emoji": list(community_trades.COMMUNITY_REACTION_EMOJI)}
     except Exception:
-        return {"ok": True, "trades": [], "reaction_emoji": list(community_trades.COMMUNITY_REACTION_EMOJI)}
+        return dict(unavailable)
 
 
 class CommunityTradeReactionRequest(BaseModel):
@@ -11025,6 +11416,16 @@ def _community_preferences_from_settings(settings: dict[str, Any]) -> dict[str, 
     return {"opted_out": bool(settings.get("community_trades_opt_out", False))}
 
 
+SETTINGS_SAVE_FAILED_MESSAGE = "We couldn't save that. Try again in a moment."
+SETTINGS_LOAD_FAILED_MESSAGE = "We couldn't load your settings. Try again in a moment."
+
+
+def _settings_unavailable(message: str) -> HTTPException:
+    """A settings row that could not be read or written is a retryable 503, never a 200 that looks like a saved answer."""
+
+    return HTTPException(status_code=503, detail=message, headers={"Retry-After": "5"})
+
+
 @app.get("/v1/community/preferences")
 def get_community_preferences(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     """This user's own Community Trade Feed opt-out flag. Backed by the
@@ -11037,7 +11438,7 @@ def get_community_preferences(user: dict[str, Any] = Depends(require_user)) -> d
     user_id = str(user.get("id") or "")
     settings, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
     if error:
-        return {"ok": False, **_community_preferences_from_settings({})}
+        raise _settings_unavailable(SETTINGS_LOAD_FAILED_MESSAGE)
     return {"ok": True, **_community_preferences_from_settings(settings.get("settings") or {})}
 
 
@@ -11063,13 +11464,13 @@ def update_community_preferences(
     with account_store.user_settings_write_lock(user_id):
         current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
         if error:
-            return {"ok": False, **_community_preferences_from_settings({})}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         settings = dict(current.get("settings") or {})
         settings["community_trades_opt_out"] = bool(body.opted_out)
         payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
         ok, error = account_store.upsert_user_settings(config, access_token, payload)
         if not ok:
-            return {"ok": False, **_community_preferences_from_settings(settings)}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         return {"ok": True, **_community_preferences_from_settings(settings)}
 
 
@@ -11836,8 +12237,16 @@ def get_player_schedule(
     if not team:
         return {"ok": True, "team": None, "weeks": []}
 
-    season = sleeper.default_player_stats_season()
-    weeks = nfl_schedule.team_schedule(str(team), season)
+    clock = season_clock.season_clock()
+    view = player_schedule.build_player_schedule(
+        team=str(team),
+        clock_season=clock.season,
+        regular_season_now=clock.phase == season_clock.PHASE_REGULAR,
+        schedule_for=nfl_schedule.team_schedule,
+        team_by_week=lambda year: _player_team_by_week(player_id, year),
+    )
+    season = int(view["season"])
+    weeks = view["weeks"]
     # Real points-allowed-based defense strength (see nfl_schedule's own
     # docstring) attached per week for display only — never a scoring
     # input, same "context only" contract as the rest of this schedule.
@@ -11856,6 +12265,9 @@ def get_player_schedule(
     # — see `_weekly_projection_for_player`'s own docstring for why that
     # matters.
     projectable_weeks = [week for week in weeks if not week.get("bye") and not week.get("played")]
+    if season > clock.season:
+        # A season the clock has not started has no stats to project from (and nothing to fetch).
+        projectable_weeks = []
     if not projectable_weeks:
         for week in weeks:
             week["projection"] = None
@@ -11897,7 +12309,28 @@ def get_player_schedule(
             for week in weeks:
                 week.setdefault("projection", None)
 
-    return {"ok": True, "team": str(team), "season": season, "weeks": weeks}
+    return {
+        "ok": True,
+        "team": str(team),
+        "season": season,
+        "season_state": view["season_state"],
+        "heading": view["heading"],
+        "notice": view["notice"],
+        "weeks": weeks,
+    }
+
+
+def _player_team_by_week(player_id: str, season: int) -> dict[int, str] | None:
+    """The team a player played each week of a season for (nflverse weekly rows; RB/WR/TE only), or None."""
+
+    try:
+        data = nflverse_advanced_stats.weekly_for_sleeper_id(player_id, season)
+    except Exception:
+        return None
+    if not data.get("available"):
+        return None
+    out = {int(week): str((row or {}).get("team") or "").strip().upper() for week, row in (data.get("weeks") or {}).items()}
+    return {week: team for week, team in out.items() if team} or None
 
 
 # ---------------------------------------------------------------------------
@@ -13666,7 +14099,7 @@ def get_scouting_prospects(
         # means "unknown", not "none", so the clients pause following and grading until a re-read works.
         "own_lists_available": not (watchlist_error or my_reports_error),
         "is_premium": is_pro,
-        "upsell": None if is_pro else _COLLEGE_SCOUTING_UPSELL,
+        "upsell": None if is_pro else _locked_upsell(_COLLEGE_SCOUTING_UPSELL, user, "unlock grading and following"),
     }
 
 
@@ -13738,7 +14171,7 @@ def submit_scouting_report(
         )
 
     if not _require_pro(user):
-        return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _COLLEGE_SCOUTING_UPSELL}
+        return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _locked_upsell(_COLLEGE_SCOUTING_UPSELL, user, "unlock grading and following")}
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -13800,7 +14233,7 @@ def add_prospect_to_watchlist(
     """Follow a prospect on the caller's personal watchlist. Idempotent."""
 
     if not _require_pro(user):
-        return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _COLLEGE_SCOUTING_UPSELL}
+        return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _locked_upsell(_COLLEGE_SCOUTING_UPSELL, user, "unlock grading and following")}
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -13968,21 +14401,21 @@ def send_test_push(user: dict[str, Any] = Depends(require_user)) -> dict[str, An
         web_subs, _web_error = web_push.fetch_subscriptions_for_user(config, access_token, user_id=user_id)
     if not tokens and not web_subs:
         return {"ok": False, "reason": "no_registered_tokens"}
-    if not tokens:
-        web_result = web_push.send_web_push(
-            web_subs,
-            title="FantasyDesk",
-            body="Push notifications are working. You'll hear from us when your roster needs attention.",
-            data={"kind": "test"},
-        )
-        return {"ok": bool(web_result.get("ok")), "reason": "" if web_result.get("ok") else "delivery_failed", "sent": web_result.get("sent", 0)}
-    result = push_tokens.send_expo_push_notifications(
+    # Phone and browser together, through the same delivery every alert uses.
+    result = push_delivery.deliver(
         tokens,
+        web_subs,
         title="FantasyDesk",
-        body="Push notifications are working: you'll hear from us when your roster needs attention.",
+        body="Push notifications are working. You'll hear from us when your roster needs attention.",
         data={"kind": "test"},
+        send_expo=push_tokens.send_expo_push_notifications,
+        send_web=web_push.send_web_push,
     )
-    return {"ok": bool(result.get("ok")), "reason": "" if result.get("ok") else "delivery_failed", "sent": result.get("sent", 0)}
+    return {
+        "ok": bool(result.get("ok")),
+        "reason": "" if result.get("ok") else "delivery_failed",
+        "sent": result.get("accepted", 0) if not tokens else result.get("sent", 0),
+    }
 
 
 class WebPushRegisterRequest(BaseModel):
@@ -14069,7 +14502,7 @@ def get_push_preferences(user: dict[str, Any] = Depends(require_user)) -> dict[s
     user_id = str(user.get("id") or "")
     settings, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
     if error:
-        return {"ok": False, "categories": _push_categories_from_settings({})}
+        raise _settings_unavailable(SETTINGS_LOAD_FAILED_MESSAGE)
     return {"ok": True, "categories": _push_categories_from_settings(settings.get("settings") or {})}
 
 
@@ -14090,7 +14523,7 @@ def update_push_preference(
     with account_store.user_settings_write_lock(user_id):
         current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
         if error:
-            return {"ok": False, "categories": _push_categories_from_settings({})}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         settings = dict(current.get("settings") or {})
         categories = _push_categories_from_settings(settings)
         categories[body.category] = body.enabled
@@ -14098,7 +14531,7 @@ def update_push_preference(
         payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
         ok, error = account_store.upsert_user_settings(config, access_token, payload)
         if not ok:
-            return {"ok": False, "categories": categories}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         return {"ok": True, "categories": categories}
 
 
@@ -14274,7 +14707,7 @@ def get_device_preferences(user: dict[str, Any] = Depends(require_user)) -> dict
     user_id = str(user.get("id") or "")
     current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
     if error:
-        return {"ok": False, **_device_preferences_from_settings({})}
+        raise _settings_unavailable(SETTINGS_LOAD_FAILED_MESSAGE)
     return {"ok": True, **_device_preferences_from_settings(current.get("settings") or {})}
 
 
@@ -14336,7 +14769,7 @@ def update_device_preferences(
     with account_store.user_settings_write_lock(user_id):
         current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
         if error:
-            return {"ok": False, **_device_preferences_from_settings({})}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         settings = dict(current.get("settings") or {})
         if body.ui_density is not None:
             settings["ui_density"] = body.ui_density
@@ -14358,7 +14791,7 @@ def update_device_preferences(
         payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
         ok, error = account_store.upsert_user_settings(config, access_token, payload)
         if not ok:
-            return {"ok": False, **_device_preferences_from_settings(settings)}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         return {"ok": True, **_device_preferences_from_settings(settings)}
 
 
@@ -14917,7 +15350,8 @@ def get_league_dashboard(
             "ok": True,
             "items": [],
             "quiet": True,
-            "quiet_reason": reason_value,
+            # Prose only: the code lives in `reason` and the clients word it. A code here was drawn as a sentence.
+            "quiet_reason": "",
             "team_snapshot": None,
             "reason": reason_value,
             "entitlement": {
@@ -15461,9 +15895,7 @@ _PORTFOLIO_UPSELL = {
     "title": "See every league at a glance",
     "body": (
         "Portfolio is a Pro feature. Free accounts keep one saved league, "
-        "so there's nothing to aggregate yet. Upgrade to Pro to save every "
-        "league you're in and see your record, rank, and top need or "
-        "opportunity across all of them in one place."
+        "so there's nothing to aggregate yet."
     ),
 }
 
@@ -15476,15 +15908,14 @@ _GM_PLAN_UPSELL = {
     "body": (
         "GM Plan is a Pro feature: where you stand, your best trade "
         "paths, and your roster construction, framed by your declared "
-        "Team Situation. Upgrade to Pro to unlock it."
+        "Team Situation."
     ),
 }
 _TRADE_FINDER_UPSELL = {
     "title": "Build and search for a trade",
     "body": (
         "Trade Finder is a Pro feature: build a custom package and "
-        "search every roster in your league for a real match. Upgrade to "
-        "Pro to unlock it."
+        "search every roster in your league for a real match."
     ),
 }
 
@@ -15497,7 +15928,7 @@ _LIVE_DRAFT_UPSELL = {
     "body": (
         "Live Draft is a Pro feature: Best Available/Best Fit picks, "
         "a live roster-strength board, and positional-run alerts while "
-        "your draft is actually happening. Upgrade to Pro to unlock it."
+        "your draft is actually happening."
     ),
 }
 
@@ -15652,9 +16083,9 @@ def _build_portfolio_row_cached(
     try:
         inputs = _fetch_portfolio_row_inputs(config, user_id, access_token, league_id)
         stance, target_ids, untouchable_ids = inputs
-        fingerprint = portfolio_cache.inputs_fingerprint(
-            entitlement, row_sleeper_username, stance, sorted(target_ids), sorted(untouchable_ids)
-        )
+        fingerprint_parts = (entitlement, row_sleeper_username, stance, sorted(target_ids), sorted(untouchable_ids))
+        # This person's own answers to "Check your league settings" change the row; nothing is added without any.
+        fingerprint = portfolio_cache.inputs_fingerprint(*fingerprint_parts, *league_settings_check.key_parts(league_id))
         key = portfolio_cache.cache_key(user_id, league_id, lens, fingerprint)
     except Exception:
         return _build_portfolio_row(
@@ -15745,7 +16176,7 @@ def _portfolio_context(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any] 
             "lens": lens,
             "leagues": [],
             "failed_leagues": [],
-            "upsell": _PORTFOLIO_UPSELL,
+            "upsell": _locked_upsell(_PORTFOLIO_UPSELL, user, "save every league you're in and see your record, rank, and top need or opportunity across all of them in one place"),
         }, {}
 
     if not user_id or saved_rows_future is None:
@@ -15926,7 +16357,7 @@ def get_portfolio_league(
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="dgm-portfolio-league")
     try:
         future = executor.submit(
-            functools.partial(_build_portfolio_row_cached, defer_signals=signals == "defer"),
+            league_settings_check.carry(functools.partial(_build_portfolio_row_cached, defer_signals=signals == "defer")),
             context["config"],
             context["user_id"],
             context["access_token"],
@@ -15972,7 +16403,7 @@ _PORTFOLIO_EXPOSURE_UPSELL = {
     "body": (
         "Exposure is a Pro feature: which players you own across every league, "
         "how much of your portfolio value rides on a few of them, and your "
-        "position mix. Upgrade to Pro to unlock it."
+        "position mix."
     ),
 }
 
@@ -16009,7 +16440,7 @@ def get_portfolio_exposure(lens: str = "Dynasty", user: dict[str, Any] = Depends
             "lens": lens,
             "exposure": None,
             "skipped_leagues": [],
-            "upsell": _PORTFOLIO_EXPOSURE_UPSELL,
+            "upsell": _locked_upsell(_PORTFOLIO_EXPOSURE_UPSELL, user),
         }
 
     base = {"ok": True, "is_premium": True, "lens": lens, "upsell": None}
@@ -16050,7 +16481,7 @@ def get_portfolio_exposure(lens: str = "Dynasty", user: dict[str, Any] = Depends
             max_workers=min(len(targets), _PORTFOLIO_FANOUT_MAX_WORKERS), thread_name_prefix="dgm-portfolio-exposure"
         )
         try:
-            futures = [executor.submit(_one, t) for t in targets]
+            futures = [executor.submit(league_settings_check.carry(_one), t) for t in targets]
             concurrent.futures.wait(futures, timeout=_PORTFOLIO_FANOUT_TIMEOUT_SECONDS)
             for (league_id, league_name, _), future in zip(targets, futures):
                 reason = "timed_out"
@@ -16162,7 +16593,7 @@ def _get_portfolio_impl(lens: str, user: dict[str, Any]) -> dict[str, Any]:
             max_workers=max_workers, thread_name_prefix="dgm-portfolio-fanout"
         )
         try:
-            futures = [executor.submit(worker, row) for row in saved_rows]
+            futures = [executor.submit(league_settings_check.carry(worker), row) for row in saved_rows]
             concurrent.futures.wait(futures, timeout=_PORTFOLIO_FANOUT_TIMEOUT_SECONDS)
             for row, future in zip(saved_rows, futures):
                 if future.done():
@@ -16391,7 +16822,8 @@ def _glance_desk_extras(
     try:
         return redis_cache.redis_single_flight_cache(
             cache_key=redis_cache.build_cache_key(
-                "league_glance_desk", user_id, league_id, lens, PLAYERS_DB_PATH
+                "league_glance_desk", user_id, league_id, lens, PLAYERS_DB_PATH,
+                *league_settings_check.key_parts(league_id),
             ),
             ttl_seconds=LEAGUE_GLANCE_DESK_TTL_SECONDS,
             compute=_compute,
@@ -16625,7 +17057,7 @@ def _leagues_glance_core(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any
     }
     # Free accounts keep the upsell (old clients render it) and now also get their own saved league(s), up to the Free
     # cap, with the Pro engines left out. Without a user id there is nothing to look up.
-    base_free = {**base, "upsell": _LEAGUE_GLANCE_UPSELL}
+    base_free = base if is_premium else {**base, "upsell": _locked_upsell(_LEAGUE_GLANCE_UPSELL, user)}
     if not user_id:
         return (base_free if not is_premium else base), []
 
@@ -16674,7 +17106,7 @@ def _leagues_glance_core(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any
         # such orphaned thread finish on its own without holding this
         # response open for it. See _LEAGUE_GLANCE_FANOUT_TIMEOUT_SECONDS.
         try:
-            futures = [executor.submit(worker, row) for row in saved_rows]
+            futures = [executor.submit(league_settings_check.carry(worker), row) for row in saved_rows]
             concurrent.futures.wait(futures, timeout=_LEAGUE_GLANCE_FANOUT_TIMEOUT_SECONDS)
             for row, future in zip(saved_rows, futures):
                 if future.done():
@@ -16776,9 +17208,7 @@ def get_desk_moves(lens: str = "Dynasty", user: dict[str, Any] = Depends(require
     done: dict[str, int] = {}
     done_available = True
     if user_id and results:
-        current, error = account_store.fetch_user_settings(
-            config, str(user.get("_access_token") or ""), user_id=user_id
-        )
+        current, error = _user_settings_once(config, str(user.get("_access_token") or ""), user_id)
         if error:
             done_available = False
         else:
@@ -16842,12 +17272,21 @@ def get_desk_live(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any
         clock_week = int(season_clock.nfl_week())
     except Exception:  # noqa: BLE001
         clock_week = 0
-    week = int((board or {}).get("week") or 0) or clock_week
+    # ESPN's week number restarts in the preseason and the postseason: only a regular-season board is a fantasy week.
+    week = live_scoreboard.fantasy_week(board, clock_week=clock_week)
     season = int((board or {}).get("season") or 0) or int(sleeper.default_player_stats_season())
     updated_at = now_dt.isoformat(timespec="seconds")
     if week <= 0:
-        return {"ok": True, "updated_at": updated_at, "state": "offseason", "message": _DESK_LIVE_MESSAGES["offseason"],
-                "week": None, "games": [], "events": [], "withdrawn_ids": [], "skipped_leagues": [], "poll_hint_seconds": None}
+        phase = live_scoreboard.board_phase(board) or "offseason"
+        round_text = live_scoreboard.round_label(board)
+        message = _DESK_LIVE_MESSAGES["offseason"]
+        if phase == live_scoreboard.PHASE_POSTSEASON:
+            message = f"The NFL playoffs are on ({round_text}). Fantasy weeks are over." if round_text else "The NFL playoffs are on. Fantasy weeks are over."
+        elif phase == live_scoreboard.PHASE_PRESEASON:
+            message = "NFL preseason. Fantasy weeks start with the regular season."
+        return {"ok": True, "updated_at": updated_at, "state": "offseason", "phase": phase, "round": round_text,
+                "message": message, "week": None, "games": [], "events": [], "withdrawn_ids": [], "skipped_leagues": [],
+                "poll_hint_seconds": None}
     teams_info = (board or {}).get("teams") or {}
     live = any(t.get("state") == "in" for t in teams_info.values()) or live_policy.is_live(now_dt)
 
@@ -16880,7 +17319,7 @@ def get_desk_live(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any
     if sleeper_rows:
         executor = concurrent.futures.ThreadPoolExecutor(max_workers=min(len(sleeper_rows), 4), thread_name_prefix="dgm-desk-live")
         try:
-            futures = [executor.submit(desk_live_feed.league_context, lid, name, uname, week) for lid, name, uname in sleeper_rows]
+            futures = [executor.submit(league_settings_check.carry(desk_live_feed.league_context), lid, name, uname, week) for lid, name, uname in sleeper_rows]
             concurrent.futures.wait(futures, timeout=_DESK_LIVE_LEAGUE_TIMEOUT_SECONDS)
             for (lid, name, _u), future in zip(sleeper_rows, futures):
                 try:
@@ -17200,7 +17639,7 @@ def get_gm_plan(
             "focus_areas": [],
             "reason": "",
             "is_premium": False,
-            "upsell": _GM_PLAN_UPSELL,
+            "upsell": _locked_upsell(_GM_PLAN_UPSELL, user),
         }
 
     league = sleeper.get_league(league_id)
@@ -18164,10 +18603,29 @@ def get_league_keepers(
         "estimate_note": (
             "Sleeper has no machine-readable keeper cost rule. Cost round is the player's last draft round "
             "(or the round a keeper pick was assigned), shifted by your round penalty; surplus is estimated "
-            "against the typical player taken at that round."
+            "against the typical player taken at that round. "
+            + _keeper_cost_basis_note(league, previous_picks)
         ),
         **report,
     }
+
+
+def _keeper_cost_basis_note(league: dict[str, Any], previous_picks: list[dict]) -> str:
+    """Which season's draft the cost rounds are read from: the previous league's. Before the league is renewed
+    for next season that is the draft before the one just played, so say the season instead of leaving it implied."""
+
+    previous_id = str(league.get("previous_league_id") or "")
+    season = ""
+    if previous_id and previous_id != "0":
+        try:
+            season = str((sleeper.get_league(previous_id) or {}).get("season") or "").strip()
+        except Exception:  # noqa: BLE001 - the season is context; never fail the keeper report for it
+            season = ""
+    if not previous_picks:
+        return "No earlier draft was found, so players show no cost round yet."
+    renewed = str(league.get("status") or "").strip().lower() != "complete"
+    base = f"Cost rounds are read from the {season} draft." if season else "Cost rounds are read from the previous season's draft."
+    return base if renewed else f"{base} This league has not rolled into a new season yet, so they may change once it does."
 
 
 def _keeper_draft_picks(league_id: str, league: dict[str, Any]) -> tuple[list[dict], list[dict]]:
@@ -18354,8 +18812,7 @@ _COMMISSIONER_UPSELL = {
     "title": "Spot tanking and lineup problems early",
     "body": (
         "League integrity is a Pro feature: per-team lineup efficiency, tanking signals "
-        "with the evidence behind them, repeated lopsided trades and inactive managers. Start your free "
-        "trial to unlock it."
+        "with the evidence behind them, repeated lopsided trades and inactive managers."
     ),
 }
 
@@ -18379,7 +18836,7 @@ def get_commissioner_integrity(
         raise HTTPException(status_code=422, detail="draft_order must be one of: " + ", ".join(league_integrity.DRAFT_RULES))
     if not _require_pro(user):
         return {"ok": True, "reason": "premium_required", "is_premium": False,
-                "teams": [], "collusion": [], "inactive": [], "upsell": _COMMISSIONER_UPSELL}
+                "teams": [], "collusion": [], "inactive": [], "upsell": _locked_upsell(_COMMISSIONER_UPSELL, user)}
     if external_leagues.is_external_league_key(league_id):
         return {"ok": True, "reason": "unsupported_platform", "is_premium": True, "teams": [],
                 "collusion": [], "inactive": [], "upsell": None}
@@ -18412,7 +18869,7 @@ def get_commissioner_lineups(
     base: dict[str, Any] = {"ok": True, "is_premium": True, "upsell": None, "reason": "", "week": None,
                             "projection_ready": False, "teams": [], "limits": commissioner_lineups.LIMITS}
     if not _require_pro(user):
-        return {**base, "is_premium": False, "reason": "premium_required", "upsell": _COMMISSIONER_UPSELL}
+        return {**base, "is_premium": False, "reason": "premium_required", "upsell": _locked_upsell(_COMMISSIONER_UPSELL, user)}
     if external_leagues.is_external_league_key(league_id):
         return {**base, "reason": "unsupported_platform"}
     league = sleeper.get_league(league_id)
@@ -18513,7 +18970,7 @@ def post_commissioner_veto_check(
             detail="lens must be one of: " + ", ".join(league_value_settings.VALUATION_LENS_TO_SCORE_FIELD),
         )
     if not _require_pro(user):
-        return {"ok": True, "status": "locked", "is_premium": False, "upsell": _COMMISSIONER_UPSELL}
+        return {"ok": True, "status": "locked", "is_premium": False, "upsell": _locked_upsell(_COMMISSIONER_UPSELL, user)}
     if external_leagues.is_external_league_key(league_id):
         return {"ok": True, "status": "unsupported_platform", "is_premium": True, "upsell": None}
     try:
@@ -21829,7 +22286,7 @@ def get_trade_finder_ideas(
     # this feature at all, regardless of what they selected.
     is_premium = _profile_is_pro(profile)
     if not is_premium:
-        return {"ok": True, "ideas": [], "reason": "", "is_premium": False, "upsell": _TRADE_FINDER_UPSELL}
+        return {"ok": True, "ideas": [], "reason": "", "is_premium": False, "upsell": _locked_upsell(_TRADE_FINDER_UPSELL, user)}
 
     selected_ids = tuple(sorted({pid.strip() for pid in player_ids.split(",") if pid.strip()}))
     selected_pick_ids = tuple(dict.fromkeys(pid.strip() for pid in pick_ids.split(",") if pid.strip()))
@@ -21977,7 +22434,7 @@ _TRADE_TARGET_UPSELL = {
     "body": (
         "Pick a player on another team and Pro builds the offer for you: "
         "what to send, what they should add back, and how likely they are to "
-        "say yes. Upgrade to Pro to unlock it."
+        "say yes."
     ),
 }
 
@@ -22014,7 +22471,7 @@ def get_trade_target_offers(
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
     if not _profile_is_pro(profile):
-        return {"ok": True, "status": "locked", "offers": [], "is_premium": False, "upsell": _TRADE_TARGET_UPSELL}
+        return {"ok": True, "status": "locked", "offers": [], "is_premium": False, "upsell": _locked_upsell(_TRADE_TARGET_UPSELL, user)}
 
     my_roster, reason = _resolve_my_roster(user, league_id, profile=profile)
     if my_roster is None or my_roster.get("roster_id") is None:

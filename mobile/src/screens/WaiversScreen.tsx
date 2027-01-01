@@ -76,7 +76,8 @@ import HighlightFrame from '../components/HighlightFrame';
 import { useOrbClearance } from '../lib/orbLayout';
 import { positionRankPrestige } from '../lib/positionRankPrestige';
 import { rankedPlayerFromWaiverPlayer } from '../lib/playerStubs';
-import { waiverPlayerFromRankedPlayer, waiverPoolWithSearch } from '../lib/waiverSearch';
+import { waiverPoolWithSearch } from '../lib/waiverSearch';
+import { useWatchedFreeAgents } from '../lib/useWatchedFreeAgents';
 import { useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { usePlayerListViewMode } from '../lib/viewModePreference';
@@ -176,6 +177,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [exploreSort, setExploreSort] = useState<ExploreSort>('delta');
   const [targetIds, setTargetIds] = useState<string[] | null>(null);
   const [targetsFailed, setTargetsFailed] = useState(false);
+  const [targetsAttempt, setTargetsAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -299,45 +301,14 @@ export default function WaiversScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [tab, leagueId]),
+    }, [tab, leagueId, targetsAttempt]),
   );
   const targetIdsRef = useRef<string[] | null>(null);
   targetIdsRef.current = targetIds;
 
-  // A watched player who is a free agent but ranks below the loaded top 300 is resolved by id and checked against every roster in
-  // the league (free agent = on no roster), so the Watchlist never claims "none are free agents" for someone who is.
-  const [deepWatch, setDeepWatch] = useState<WaiverPlayer[]>([]);
-  const missingWatchKey = useMemo(() => {
-    if (!freeAgents || !targetIds) return '';
-    const have = new Set([...freeAgents, ...idpAgents].map((p) => p.player_id));
-    return targetIds.filter((id) => !have.has(id)).sort().join(',');
-  }, [freeAgents, idpAgents, targetIds]);
-  useEffect(() => {
-    if (!missingWatchKey || !lensReady) {
-      setDeepWatch([]);
-      return undefined;
-    }
-    let cancelled = false;
-    const ids = missingWatchKey.split(',');
-    Promise.all([fetchMissingPlayersById(leagueId, lens, ids, []), api.getLeagueRosters(leagueId)])
-      .then(([found, rosters]) => {
-        if (cancelled) return;
-        const rostered = new Set<string>();
-        for (const roster of rosters.rosters) for (const id of Array.isArray(roster.players) ? roster.players : []) rostered.add(String(id));
-        setDeepWatch(found.filter((p) => !rostered.has(p.player_id)).map(waiverPlayerFromRankedPlayer));
-      })
-      .catch(() => {
-        if (!cancelled) setDeepWatch([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [missingWatchKey, leagueId, lens, lensReady]);
-  const watchlistPlayers = useMemo(() => {
-    if (!freeAgents || !targetIds) return [];
-    const ids = new Set(targetIds);
-    return [...freeAgents.filter((p) => ids.has(p.player_id)), ...deepWatch.filter((p) => ids.has(p.player_id))];
-  }, [freeAgents, targetIds, deepWatch]);
+  const wire = useMemo(() => (freeAgents ? [...freeAgents, ...idpAgents] : null), [freeAgents, idpAgents]);
+  const watched = useWatchedFreeAgents(leagueId, lensReady ? lens : null, wire, targetIds);
+  const watchlistPlayers = watched.players;
 
   // `playerId` route param (web: ?playerId=): pick the tab that holds the
   // player, highlight their card briefly, scroll to it. Runs once per id, after
@@ -514,6 +485,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
               }, not just raw value. Tap any recommendation for the full breakdown. That's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your ${leaguePlatformName(leagueId)} league once you've decided.`}
             </AppText>
             <DashboardStatRow
+              topic="waivers"
               items={[
                 { label: 'Available', value: stats.available != null ? String(stats.available) : '—' },
                 { label: stats.faabLabel, value: stats.faab, amount: stats.faabAmount },
@@ -657,6 +629,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 {secondaryPriority.length > 0 ? (
                   <View style={styles.sectionBlock}>
                     <SectionTitle
+                      icon="moves"
+                      topic="waivers"
                       right={
                         <View style={styles.listFilterRight}>
                           {topCountLabel(visibleSecondary.length) ? <AppText style={styles.moreCount}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</AppText> : null}
@@ -701,13 +675,13 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 ) : null}
                 {droppable ? (
                   <View style={styles.sectionBlock}>
-                    <SectionTitle right={<InfoMark label="drop suggestions" lines={[DROP_RULES_NOTE]} />}>Players you could drop</SectionTitle>
+                    <SectionTitle icon="roster" topic="waivers" right={<InfoMark label="drop suggestions" lines={[DROP_RULES_NOTE]} />}>Players you could drop</SectionTitle>
                     <DroppablePlayersSection data={droppable} />
                   </View>
                 ) : null}
                 {bestAvailable.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <SectionTitle>{WAIVER_COPY.positionSnapshot}</SectionTitle>
+                    <SectionTitle icon="stats" topic="waivers">{WAIVER_COPY.positionSnapshot}</SectionTitle>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bestAvailableRow} {...swipeLockProps}>
                       {bestAvailable.map(({ position: pos, player, count }) => (
                         <BestAvailableCard
@@ -748,14 +722,26 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 {waiverBoard ? (
                   <ExploreAllHeader board={waiverBoard} count={filtered.length} sort={exploreSort} onSort={setExploreSort} />
                 ) : (
-                  <SectionTitle>{WAIVER_COPY.allFreeAgents}</SectionTitle>
+                  <SectionTitle icon="players" topic="waivers">{WAIVER_COPY.allFreeAgents}</SectionTitle>
                 )}
               </View>
             ) : (
               <View>
-                <SectionTitle>{WAIVER_COPY.watchlist}</SectionTitle>
-                {targetsFailed ? <AppText style={styles.secondaryCaption}>Couldn't load your Watchlist.</AppText> : null}
-                {!targetsFailed && targetIds === null ? <SkeletonList label={TERMS.watchlist} count={3} /> : null}
+                <SectionTitle icon="watchlist" topic="waivers">{WAIVER_COPY.watchlist}</SectionTitle>
+                {targetsFailed ? (
+                  <RefreshFailedStrip
+                    text="Couldn't load your Watchlist."
+                    onRetry={() => {
+                      setTargetsFailed(false);
+                      setTargetsAttempt((n) => n + 1);
+                    }}
+                    testID="watchlist-load-failed"
+                  />
+                ) : null}
+                {watched.failed ? (
+                  <RefreshFailedStrip text="Couldn't check everyone on your Watchlist." onRetry={watched.retry} testID="watchlist-check-failed" />
+                ) : null}
+                {!targetsFailed && (targetIds === null || (watched.pending && watchlistPlayers.length === 0)) ? <SkeletonList label={TERMS.watchlist} count={3} /> : null}
               </View>
             )}
             </>
@@ -776,11 +762,13 @@ export default function WaiversScreen({ route, navigation }: Props) {
                   setPosition('ALL');
                 }}
               />
-            ) : tab === 'watchlist' && targetIds !== null && !targetsFailed ? (
+            ) : tab === 'watchlist' && targetIds !== null && !targetsFailed && !watched.pending && !watched.failed ? (
               <EmptyState
                 icon="bookmark-outline"
                 title="No Watchlist players on the wire"
                 subtitle="None of your Watchlist players are free agents right now."
+                actionLabel="Manage Watchlist"
+                onPressAction={() => navigation.navigate('GmPlan', { leagueId, leagueName, initialTab: 'watching' })}
               />
             ) : null
           }

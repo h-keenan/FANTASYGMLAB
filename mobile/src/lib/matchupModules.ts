@@ -286,9 +286,11 @@ export interface SimMatchupCardInput {
   oppProjection: number | null;
   /** 0-1 */
   winProb: number | null;
+  /** False in a real NFL league: no projection, win chance or swing range exists, so the card shows the points so far (provisional) and nothing else. */
+  projections?: boolean;
   rows: ReadonlyArray<{
-    you: { id: string; headshot_id?: string | null; name: string; pos: string; team: string | null; floor: number; ceiling: number; status?: string } | null;
-    opp: { id: string; headshot_id?: string | null; name: string; pos: string; team: string | null; floor: number; ceiling: number; status?: string } | null;
+    you: { id: string; headshot_id?: string | null; name: string; pos: string; team: string | null; floor: number; ceiling: number; status?: string; points?: number | null } | null;
+    opp: { id: string; headshot_id?: string | null; name: string; pos: string; team: string | null; floor: number; ceiling: number; status?: string; points?: number | null } | null;
   }>;
 }
 
@@ -327,6 +329,19 @@ export function swingInputsFromMatchup(mine: MatchupSwingSide, opponent: Matchup
 }
 
 export function simMatchupCardModel(input: SimMatchupCardInput): MatchupCardModel {
+  if (input.projections === false) {
+    const total = (side: "you" | "opp") => {
+      const got = input.rows.map((r) => r[side]?.points).filter((n): n is number => typeof n === "number");
+      return got.length > 0 ? got.reduce((a, b) => a + b, 0) : null;
+    };
+    const mine = total("you");
+    const theirs = total("opp");
+    const model = matchupCardModel({
+      week: input.week, live: false, final: false, myName: input.youName, opponentName: input.opponentName, myScore: mine ?? 0, opponentScore: theirs ?? 0,
+      myProjected: null, opponentProjected: null, winPercent: null, kickedOff: true, playersLeft: null, swing: [],
+    });
+    return { ...model, kicker: `${input.playoff ? "Playoffs" : "Week"} ${input.week}`, detail: "Points appear when each game is final" };
+  }
   const swingInputs: MatchupSwingInput[] = [];
   for (const row of input.rows) {
     for (const [side, p] of [["mine", row.you], ["opponent", row.opp]] as const) {

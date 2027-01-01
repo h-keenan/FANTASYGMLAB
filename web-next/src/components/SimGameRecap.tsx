@@ -46,6 +46,8 @@ import {
   type SimGameResult,
   type SimWeekRecap,
 } from "@/lib/simGame";
+import { ordinal } from "@/lib/simLeagues";
+import { realSeasonNote } from "@/lib/simReal";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 const ROW_RULE = { borderBottom: "var(--border-width-default) solid var(--color-border)" } as const;
@@ -295,6 +297,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   const sections = dynasty ? [] : buildSimReviewSections({ decisions: view.decisions, review: result.review, components: result.grade?.components });
   const tone = simGradeTone(view.letter);
   const mine = view.mine;
+  const finalPlace = ctx.caps?.real && mine?.rank ? ordinal(mine.rank) : "";
   const youWon = Boolean(view.championId && view.championId === mine?.team_id);
   const record = mine ? `${mine.wins}-${mine.losses}${mine.ties ? `-${mine.ties}` : ""}` : "";
   const outcomeTone = simPlayoffOutcomeTone(mine?.playoff_result);
@@ -350,9 +353,12 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
       <AccentCard accent={simToneColor(tone)} as="section" glow>
         <p className="text-xs  font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Season in review</p>
         <div className="flex items-center gap-4 enter-pop">
-          <span className="text-5xl font-extrabold leading-none sm:text-6xl" style={{ color: simToneColor(tone) }} aria-label={`Grade ${view.letter}`}>
-            {view.letter || "-"}
-          </span>
+          {/* A real league has no letter grade: its big mark is the final place; with neither there is no box at all. */}
+          {view.letter || (ctx.caps?.real && finalPlace) ? (
+            <span className="text-5xl font-extrabold leading-none sm:text-6xl" style={{ color: simToneColor(tone) }} aria-label={view.letter ? `Grade ${view.letter}` : `Finished ${finalPlace}`}>
+              {view.letter || finalPlace}
+            </span>
+          ) : null}
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               {record ? <span className="text-lg font-extrabold tabular-nums">{record}</span> : null}
@@ -370,9 +376,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         <div className="flex flex-wrap items-center gap-2">
           {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. */}
           {game.daily || league ? null : <Button fullWidth onClick={onNewGame}>Play again</Button>}
-          <Button fullWidth={league} variant={league ? "primary" : "secondary"} onClick={onHub}>{league ? "League results" : "All games"}</Button>
-          <SimReviewShareButton model={shareModel} sections={sections} gameId={gameId} />
-          <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="secondary" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
+          <Button fullWidth={league || !wide} variant={league ? "primary" : "secondary"} onClick={onHub}>{league ? "League results" : "All games"}</Button>
+          <SimReviewShareButton model={shareModel} sections={sections} gameId={gameId} fullWidth={!wide} />
+          <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="secondary" fullWidth={!wide} load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
         </div>
       </AccentCard>
       )}
@@ -401,7 +407,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         </>
       )}
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {league
+        {ctx.caps?.real
+          ? realSeasonNote(game.settings.regular_weeks)
+          : league
           ? `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs with your league; nothing here touches your real leagues.`
           : `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs against AI managers; nothing here touches your real leagues.`}
       </p>

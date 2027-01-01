@@ -12,7 +12,7 @@ import { FriendPausedBanner } from "@/components/SimFriendLeagueParts";
 import { LeaguePlayerPhoto, LeaguePlayerRow, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
-import { DeskColumns } from "@/components/ui/DeskColumns";
+import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
 import { LetterGrade } from "@/components/ui/LetterGrade";
 import { ListRow } from "@/components/ui/ListRow";
 import { Sheet } from "@/components/ui/Sheet";
@@ -26,7 +26,7 @@ import { OVER_COMMITTED_NOTE, claimSubtitle, claimsStanding, overCommitted } fro
 import {
   CLAIMS_NOTE,
   LEAGUES_NOT_OPEN,
-  LEAGUE_AI_RUNNING,
+  awayTakenText,
   LEAGUE_FIND_PLAYERS,
   LEAGUE_LOAD_ERROR,
   LEAGUE_REFRESH_ERROR,
@@ -77,11 +77,11 @@ function SimLeagueLineupClassic({ id }: { id: string }) {
     if (!dirty) setEdit(serverEdit(server));
   }, [server]);
 
-  if (res.state === "off") return <main className="page-shell"><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered /></main>;
-  if (res.state === "loading") return <main className="page-shell flex flex-col gap-4"><SkeletonCard lines={6} /><SkeletonCard lines={4} /></main>;
-  if (res.state === "error" || !res.data) return <main className="page-shell"><ErrorState compact message={res.error || LEAGUE_LOAD_ERROR} onRetry={res.reload} /></main>;
-  if (!res.data.ok && leagueGoneTitle(res.data.reason) !== "League not found") return <main className="page-shell"><EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason)} centered /></main>;
-  if (!res.data.ok || !server || !edit) return <main className="page-shell"><ErrorState compact message={leagueReasonMessage(res.data.reason)} onRetry={res.reload} /></main>;
+  if (res.state === "off") return <main className="page-shell page-shell-desk"><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered /></main>;
+  if (res.state === "loading") return <main className="page-shell page-shell-desk flex flex-col gap-4"><DeskGrid className="gap-4"><SkeletonCard lines={6} /><SkeletonCard lines={4} /></DeskGrid></main>;
+  if (res.state === "error" || !res.data) return <main className="page-shell page-shell-desk"><ErrorState compact message={res.error || LEAGUE_LOAD_ERROR} onRetry={res.reload} /></main>;
+  if (!res.data.ok && leagueGoneTitle(res.data.reason) !== "League not found") return <main className="page-shell page-shell-desk"><EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason)} centered /></main>;
+  if (!res.data.ok || !server || !edit) return <main className="page-shell page-shell-desk"><ErrorState compact message={leagueReasonMessage(res.data.reason)} onRetry={res.reload} /></main>;
 
   const day = res.data.home.ok && !res.data.home.lobby ? (res.data.home as LeagueDayResponse) : null;
   const closed = commandsClosed(day?.league.commands_close_at, now);
@@ -107,7 +107,7 @@ function SimLeagueLineupClassic({ id }: { id: string }) {
       {ai ? (
         <Surface>
           <div className="flex flex-col gap-2" data-testid="ai-seat">
-            <p className="text-sm" role="status">{LEAGUE_AI_RUNNING}</p>
+            <p className="text-sm" role="status">{awayTakenText(day?.you.away)}</p>
             <Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onClick={async () => settle(await cmd.run({ kind: "check_in" }, server.week), "You are back in control.")}>{LEAGUE_TAKE_BACK}</Button>
           </div>
         </Surface>

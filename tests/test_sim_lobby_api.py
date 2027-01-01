@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
@@ -324,3 +327,70 @@ def test_invite_card_when_storage_is_down_says_so_instead_of_not_found():
     client, _, _ = make_app(lobby_backend=lobby.InMemoryLobbyBackend(fail=True))
     body = _invite(client, "ABCDEF").json()
     assert body["ok"] is False and body["reason"] == "sim_storage_unavailable"
+
+
+# ------------------------------------------------------------------ a crowd joining at the same moment
+
+
+class _Crowd(lobby.InMemoryLobbyBackend):
+    """Holds every join after its first look at the lobby until ``size`` people have looked, and again until each has tried its insert, which is
+    the worst case: everybody saw free seats and nobody has decided yet."""
+
+    def __init__(self, enforced):
+        super().__init__()
+        self.seats_enforced = enforced
+        self.gate = None
+
+    def crowd(self, size):
+        self.gate = threading.Barrier(size, timeout=20)
+
+    def insert(self, table, row):
+        if table != lobby.MEMBERS or self.gate is None:
+            return super().insert(table, row)
+        self.gate.wait()
+        done = super().insert(table, row)
+        self.gate.wait()
+        return done
+
+
+def _join_at_once(client, backend, code, people, **body):
+    backend.crowd(len(people))
+    with ThreadPoolExecutor(len(people)) as pool:
+        out = list(pool.map(lambda u: client.post(f"/v1/sim/lobbies/{code}/join", json=body, headers=hdr(u)).json(), people))
+    backend.gate = None
+    return out
+
+
+@pytest.mark.parametrize("enforced", [True, False], ids=["database rule on", "database rule not run yet"])
+@pytest.mark.parametrize("already", [1, 11], ids=["empty lobby", "one seat left"])
+def test_a_crowd_at_the_same_moment_fills_exactly_the_free_seats(enforced, already):
+    backend = _Crowd(enforced)
+    client, _, _ = make_app(lobby_backend=backend)
+    code = make(client).json()["lobby"]["code"]
+    for i in range(already - 1):
+        assert client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr(f"early{i}")).json()["ok"]
+    out = _join_at_once(client, backend, code, [f"p{i:02d}" for i in range(20)])
+    assert sum(r["ok"] for r in out) == 12 - already
+    assert {r["reason"] for r in out if not r["ok"]} == {"lobby_full"}
+    members = backend.tables[lobby.MEMBERS]
+    assert len(members) == 12 and "pro" in {m["user_id"] for m in members}  # the host's seat is never the one that goes
+    assert len({m["team_name"] for m in members}) == 12  # everybody took the default name at once and still has their own
+
+
+@pytest.mark.parametrize("enforced", [True, False])
+def test_one_chosen_name_taken_by_several_at_once_goes_to_one_of_them(enforced):
+    backend = _Crowd(enforced)
+    client, _, _ = make_app(lobby_backend=backend)
+    code = make(client).json()["lobby"]["code"]
+    out = _join_at_once(client, backend, code, [f"p{i}" for i in range(4)], team_name="Dynasty Kings")
+    assert sorted(r["reason"] for r in out) == ["", "team_name_taken", "team_name_taken", "team_name_taken"]
+    assert [m["team_name"] for m in backend.tables[lobby.MEMBERS]].count("Dynasty Kings") == 1
+
+
+def test_a_double_tap_on_join_is_one_seat_and_says_so():
+    backend = _Crowd(True)
+    client, _, _ = make_app(lobby_backend=backend)
+    code = make(client).json()["lobby"]["code"]
+    out = _join_at_once(client, backend, code, ["friend", "friend"])
+    assert sorted(r["reason"] for r in out) == ["", "already_joined"]
+    assert len(backend.tables[lobby.MEMBERS]) == 2

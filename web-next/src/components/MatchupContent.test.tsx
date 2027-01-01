@@ -227,13 +227,14 @@ describe("MatchupContent", () => {
   it("pre-game with no posted lineups: suggested tab by default, honest odds and moves copy", () => {
     render(<MatchupContent leagueName="My League" matchup={PREGAME} />);
 
-    expect(screen.getByRole("tab", { name: "Suggested" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Lineup shown, Suggested lineup" })).toBeInTheDocument();
     expect(screen.getByText("Win probability appears once Sleeper posts both lineups.")).toBeInTheDocument();
     expect(screen.getByText(/projections for each team's suggested lineup/)).toBeInTheDocument();
     // Suggested starters show their projection in the table.
     expect(screen.getAllByText("13.1").length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Actual" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lineup shown, Suggested lineup" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Actual lineup" }));
     expect(screen.getByText("Sleeper hasn't posted lineups for this week yet.")).toBeInTheDocument();
     openTab("Moves");
     expect(screen.getByText("Suggested moves appear once Sleeper has your lineup for this week.")).toBeInTheDocument();
@@ -326,7 +327,7 @@ describe("MatchupContent", () => {
   it("actual tab (default once Sleeper has a lineup): slot rows, real points, empty slot", () => {
     render(<MatchupContent leagueName="My League" matchup={liveResponse()} />);
 
-    expect(screen.getByRole("tab", { name: "Actual" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Lineup shown, Actual lineup" })).toBeInTheDocument();
     const table = screen.getByRole("list", { name: "Lineup comparison by slot" });
     expect(within(table).getByText("Ashton Jeanty")).toBeInTheDocument();
     expect(within(table).getByText("Chase Brown")).toBeInTheDocument();

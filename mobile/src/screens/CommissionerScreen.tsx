@@ -27,6 +27,7 @@ import SegmentedTabBar from '../components/SegmentedTabBar';
 import ToneBadge from '../components/ToneBadge';
 import VetoCalculator from '../components/VetoCalculator';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { topicColor } from '../lib/destinationAccent';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { api } from '../lib/api';
 import {
@@ -149,13 +150,14 @@ export default function CommissionerScreen({ route, navigation }: Props) {
         feature="commissioner"
         leagueName={leagueName}
         title={data.upsell?.title || 'Spot tanking and lineup problems early'}
+        cta={data.upsell?.cta}
         description={data.upsell?.body || 'League integrity is a Pro feature: lineup efficiency, tanking signals with the evidence behind them, repeated lopsided trades and inactive managers.'}
       />
     );
   } else if (data.reason) {
     body = (
       <View style={styles.stack}>
-        <EmptyState icon="shield-checkmark-outline" title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
+        <EmptyState icon="shield-checkmark-outline" topic="commissioner" title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
         <CalendarCard calendar={data.calendar} accent={colors.accent} styles={styles} />
       </View>
     );
@@ -293,8 +295,8 @@ function TeamRow({
           </TeamNameLink>
           <Bullets title="Evidence" items={team.evidence.map((e) => e.text)} styles={styles} icon="alert" color={toneColor(team.band)} />
           <EfficiencyBars team={team} colors={colors} styles={styles} />
-          <Bullets title="Injured that week, not counted" items={(team.injury_notes ?? []).map((n) => n.text)} styles={styles} icon="info" color={colors.accent} />
-          <Bullets title="Could be innocent" items={team.innocent_explanations} styles={styles} icon="info" color={colors.accent} />
+          <Bullets title="Injured that week, not counted" items={(team.injury_notes ?? []).map((n) => n.text)} styles={styles} icon="info" color={topicColor(colors, 'commissioner')} />
+          <Bullets title="Could be innocent" items={team.innocent_explanations} styles={styles} icon="info" color={topicColor(colors, 'commissioner')} />
         </>
       ) : null}
     </ExpandRow>
@@ -363,7 +365,7 @@ function IntegrityBody({
 
       {flagged.length ? (
         <View style={styles.stack}>
-          <SectionHeading title="Worth a look" />
+          <SectionHeading title="Worth a look" icon="eye-outline" topic="commissioner" />
           <IntegrityRows accent={colors.warning} testID="integrity-flagged">
             {flagged.map((team) => (
               <TeamRow key={team.roster_id} leagueId={leagueId} leagueName={leagueName} team={team} toneColor={toneColor} colors={colors} styles={styles} />
@@ -376,6 +378,8 @@ function IntegrityBody({
         <View style={styles.stack}>
           <SectionHeading
             title="Repeated trades worth a look"
+            icon="swap-horizontal-outline"
+            topic="commissioner"
             info={
               <InfoMark
                 label="repeated trades"
@@ -393,10 +397,10 @@ function IntegrityBody({
 
       {data.inactive.length ? (
         <View style={styles.stack}>
-          <SectionHeading title="Possibly inactive" />
+          <SectionHeading title="Possibly inactive" icon="moon-outline" topic="commissioner" />
           <IntegrityRows accent={colors.warning} testID="integrity-inactive">
             {data.inactive.map((m) => (
-              <InactiveRow key={m.roster_id} leagueId={leagueId} leagueName={leagueName} manager={m} teams={data.teams} accent={colors.warning} infoColor={colors.accent} styles={styles} />
+              <InactiveRow key={m.roster_id} leagueId={leagueId} leagueName={leagueName} manager={m} teams={data.teams} accent={colors.warning} infoColor={topicColor(colors, 'commissioner')} styles={styles} />
             ))}
           </IntegrityRows>
         </View>
@@ -404,7 +408,7 @@ function IntegrityBody({
 
       {rest.length ? (
         <View style={styles.stack}>
-          <SectionHeading title={flagged.length ? 'Everyone else' : 'Team lineups'} />
+          <SectionHeading title={flagged.length ? 'Everyone else' : 'Team lineups'} icon="people-outline" topic="commissioner" />
           <AccentCard accent={colors.success}>
             <View style={styles.cardHead}>
               <View style={styles.flex}>
@@ -461,13 +465,14 @@ function CalendarCard({
       : null;
   return (
     <View style={styles.bullets}>
-      <SectionHeading title="League calendar" />
+      <SectionHeading title="League calendar" icon="calendar-outline" topic="commissioner" />
       <View style={styles.tileRow}>
         {now ? (
-          <MetricCard style={styles.tile} icon="calendar-outline" label="Now" value={now.value} note={now.note} />
+          <MetricCard style={styles.tile} topic="commissioner" icon="calendar-outline" label="Now" value={now.value} note={now.note} />
         ) : null}
         <MetricCard
           style={styles.tile}
+          topic="commissioner"
           icon="flag-outline"
           label="Trade deadline"
           value={d == null ? 'None' : `Wk ${d}`}
@@ -475,7 +480,7 @@ function CalendarCard({
           valueColor={calendar.deadline_phase === 'final_week' ? colors.warning : undefined}
         />
         {calendar.playoff_week_start ? (
-          <MetricCard style={styles.tile} icon="trophy-outline" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
+          <MetricCard style={styles.tile} topic="commissioner" icon="trophy-outline" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
         ) : null}
       </View>
       {progress !== null ? (
@@ -523,6 +528,7 @@ function CollusionRow({
   accent: string;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const { colors } = useThemeMode();
   return (
     <ExpandRow
       testID={`integrity-pair-${pair.roster_ids.join('-')}`}
@@ -535,7 +541,7 @@ function CollusionRow({
       defaultOpen
     >
       <Bullets title="Evidence" items={pair.evidence} styles={styles} icon="alert" color={toneColor(pair.band)} />
-      <Bullets title="Could be innocent" items={pair.innocent_explanations} styles={styles} icon="info" color={accent} />
+      <Bullets title="Could be innocent" items={pair.innocent_explanations} styles={styles} icon="info" color={topicColor(colors, 'commissioner')} />
     </ExpandRow>
   );
 }

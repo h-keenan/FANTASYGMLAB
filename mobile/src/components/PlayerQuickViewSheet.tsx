@@ -118,6 +118,8 @@ function insideTradeAnalyzer(): boolean {
 /** The Fantasy Sim's own tab contents inside the Player Quick View (see `simSections`). */
 export interface SimPqvSections {
   overview: React.ReactNode;
+  /** A real NFL league: no market value exists, so the page draws no FantasyCalc credit. */
+  noMarket?: boolean;
   /** The hero's letter-grade tile. Present in the sim: the numeric Player score ring, Value tile and overall / position ranks never show there. */
   heroGrade?: React.ReactNode;
   outlook?: React.ReactNode;
@@ -667,7 +669,7 @@ export default function PlayerQuickViewSheet({
                 {target && remote ? <Button label="Compare this player" variant="secondary" onPress={openCompare} style={styles.actionButton} /> : null}
               </View>
             </View>
-            {customSections ? null : <ValuesCredit freshness={['values', 'injuries']} />}
+            {customSections || sim?.noMarket ? null : <ValuesCredit freshness={['values', 'injuries']} />}
           </SheetScrollView>
         </SwipeDismissCard>
       </Pressable>

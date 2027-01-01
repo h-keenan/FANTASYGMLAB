@@ -3,14 +3,15 @@
 import { useEffect } from "react";
 
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { FRIEND_CREATE_WEB_PATH } from "@/lib/friendLeagues";
 import { useRouter } from "@/lib/useAppRouter";
 
-// The old friend-leagues backend does not exist (the server answers friend_leagues_unavailable), so an old or shared link here lands on Social.
-// Real friends leagues live under /sim-leagues.
+// The old "make a friends league" link. Real friends leagues are Fantasy Sim leagues, so it opens the real create page (signed out, that page
+// asks for sign-in and brings the person back). The app sends fantasygmlab://friends/new to its SimLobbyCreate screen the same way.
 export default function OldFriendLeagueLink() {
   const router = useRouter();
   useEffect(() => {
-    router.replace("/friends");
+    router.replace(FRIEND_CREATE_WEB_PATH);
   }, [router]);
-  return <LoadingScreen label="Social" layout="list" />;
+  return <LoadingScreen label="Friends leagues" layout="dashboard" />;
 }

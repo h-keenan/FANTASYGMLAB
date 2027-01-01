@@ -1,6 +1,7 @@
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
+from modules import lineup_assignment
 from modules.frame_records import frame_records
 from modules.injury_status import category as injury_level
 from modules.semantic_glyphs import glyph_html
@@ -280,27 +281,19 @@ _LINEUP_FLEX = {
 
 
 def _best_lineup_total(scores_by_position: Mapping[str, Sequence[float]], roster_positions: Sequence[object]) -> float:
-    """Total score of the best lineup a roster can field: dedicated slots take the best player at their position, then each flex slot (most
-    restrictive first) takes the best player left among the positions it accepts. An empty slot scores 0."""
+    """Total score of the best lineup a roster can field (modules.lineup_assignment: the best players the slots can seat). An empty slot scores 0."""
 
-    pools = {pos: sorted((float(s) for s in vals if s is not None and s == s), reverse=True) for pos, vals in scores_by_position.items()}
+    ranked = sorted(
+        ((pos, float(s)) for pos, vals in scores_by_position.items() for s in vals if s is not None and s == s and float(s) > 0),
+        key=lambda item: -item[1],
+    )
     slots = [str(s or "").strip().upper() for s in roster_positions]
-    total = 0.0
-    for slot in slots:
-        if slot in _SKILL_POSITIONS:
-            pool = pools.get(slot) or []
-            if pool:
-                total += max(0.0, pool.pop(0))
-    for slot in sorted((s for s in slots if s in _LINEUP_FLEX), key=lambda s: (len(_LINEUP_FLEX[s]), s)):
-        best_pos, best = None, 0.0
-        for pos in _LINEUP_FLEX[slot]:
-            pool = pools.get(pos) or []
-            if pool and pool[0] > best:
-                best_pos, best = pos, pool[0]
-        if best_pos is not None:
-            pools[best_pos].pop(0)
-            total += best
-    return total
+    specs: list[tuple[Any, frozenset]] = [((i, slot), frozenset((slot,))) for i, slot in enumerate(slots) if slot in _SKILL_POSITIONS]
+    flex = sorted(((i, s) for i, s in enumerate(slots) if s in _LINEUP_FLEX), key=lambda item: (len(_LINEUP_FLEX[item[1]]), item[1]))
+    specs.extend(((i, slot), frozenset(_LINEUP_FLEX[slot])) for i, slot in flex)
+    # The one lineup fill (modules.lineup_assignment): best players first, overlapping flex slots handled exactly.
+    filled = lineup_assignment.assign_to_slots([((n, pos), pos) for n, (pos, _) in enumerate(ranked)], specs)
+    return float(sum(ranked[key[0]][1] for key in filled.values()))
 
 
 def would_start_in_lineup(

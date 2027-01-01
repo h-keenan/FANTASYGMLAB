@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { EXPORT_DATA_LABEL } from '../lib/pageCopy';
 import Constants from 'expo-constants';
 import { getLastLeague } from '../lib/lastLeague';
+import { firstLeagueFor } from '../lib/leaguePlatform';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
@@ -37,8 +38,10 @@ import { basketballData } from '../lib/basketball';
 import { BB_COPY } from '../lib/basketballView';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
+import { SAMPLE_NOTIFICATION_FAILED, SAMPLE_NOTIFICATION_LABEL, SAMPLE_NOTIFICATION_SENT } from '../lib/sampleNotificationCopy';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
+import LeagueSettingsList, { settingsCheckAbsent, useLeagueSettingsCheck } from '../components/LeagueSettingsList';
 import { planOf } from '../lib/plan';
 import { THEME_OPTIONS } from '../lib/themeCopy';
 import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
@@ -50,7 +53,7 @@ import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 import { activeTrialEnd } from '../lib/revenuecat';
 import { trialEndLabel } from '../lib/freeTrial';
 import { getPushPermissionState, syncPushToken } from '../lib/pushNotifications';
-import type { PushPermissionState } from '../lib/pushPermissionPrompt';
+import { pushSummary, type PushPermissionState } from '../lib/pushPermissionPrompt';
 import { useOrbClearance } from '../lib/orbLayout';
 import { isShowcaseModeAvailable } from '../lib/showcaseMode';
 import { trackOnboarding } from '../lib/onboardingAnalytics';
@@ -75,7 +78,7 @@ import NotificationControls from '../components/NotificationControls';
 import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import Input from '../components/Input';
 import { supportMailto } from '../lib/support';
-import { PUBLIC_PAGES } from '../lib/publicSite';
+import { PUBLIC_PAGES, supportPageUrl } from '../lib/publicSite';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
 import {
   DELETE_ACCOUNT_FAILED,
@@ -84,6 +87,10 @@ import {
   storeSubscriptionCopy,
 } from '../lib/accountDeletionCopy';
 import Icon from '../components/Icon';
+import { topicColor } from '../lib/destinationAccent';
+import { TILE_GLYPH } from '../lib/topicColors';
+import { IconTileFrame } from '../components/ExpandHeader';
+import type { Topic } from '../lib/topicColors';
 import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -130,7 +137,7 @@ const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; descript
   { value: 'trade_followup', label: 'Trade follow-ups', description: 'Asking whether a trade you shared actually happened' },
   { value: 'lineup_lock', label: 'Lineup lock reminders', description: 'An empty slot or an injured starter shortly before kickoff' },
   { value: 'trade_deadline', label: 'Trade deadline', description: 'Two weeks out, one week out, and the deadline week itself' },
-  { value: 'waiver_reminder', label: 'Waiver reminders', description: 'Before waivers process, only when you have a clear need' },
+  { value: 'waiver_reminder', label: 'Waiver reminders', description: 'The day before waivers process, and when a free agent you can add right now would help your lineup. Only when you have a clear need' },
   { value: 'weekly_roundup', label: 'Weekly roundup', description: 'Tuesday after games: what you left on the bench and whether you could have known' },
   { value: 'sim_week_ready', label: 'Fantasy Sim and basketball alerts', description: 'Off by default: when your Fantasy Sim week has been waiting for you, plus basketball pick alerts' },
 ];
@@ -153,12 +160,16 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
       cancelled = true;
     };
   }, [leagueId, lens, lensReady, nonce]);
-  if (!data?.ok || data.league_type_override === undefined) return null;
+  const showGuillotine = Boolean(data?.ok && data.league_type_override !== undefined);
+  const read = useLeagueSettingsCheck(leagueId);
+  // An older server has no settings check: the place appears only when the league-type override is there, as before.
+  if (settingsCheckAbsent(read) && !showGuillotine) return null;
   return (
     <View style={{ gap: 8, marginBottom: spacing.lg }} testID="league-settings">
       <SectionHeading title={leagueName ? `League settings \u00b7 ${leagueName}` : 'League settings'} topGap={16} />
-      <Surface>
-        <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} />
+      <Surface style={{ gap: spacing.md }}>
+        <LeagueSettingsList leagueId={leagueId} read={read} />
+        {showGuillotine ? <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} /> : null}
       </Surface>
     </View>
   );
@@ -418,6 +429,12 @@ export default function MoreScreen({ navigation, route }: Props) {
     };
   }, []);
 
+  // Never asked, or "Not now": the phone's own question can still be shown, so offer it right here.
+  const onAllowPush = async () => {
+    await syncPushToken();
+    setPushPermission(await getPushPermissionState());
+  };
+
   const onTogglePushCategory = async (category: PushCategory, nextEnabled: boolean) => {
     if (!pushCategories) return;
     const previous = pushCategories;
@@ -445,14 +462,14 @@ export default function MoreScreen({ navigation, route }: Props) {
       await syncPushToken();
       const result = await api.sendTestPush();
       if (result.ok) {
-        notify.alert('Test notification sent', 'It should arrive shortly.');
+        notify.alert(SAMPLE_NOTIFICATION_SENT.title, SAMPLE_NOTIFICATION_SENT.body);
       } else if (result.reason === 'no_registered_tokens') {
         notify.alert('No device registered yet', "We couldn't find a push token for this device. Make sure notifications are allowed for this app in Settings, then try again.");
       } else {
-        notify.alert('Could not send test notification', 'Please try again in a moment.');
+        notify.alert(SAMPLE_NOTIFICATION_FAILED.title, SAMPLE_NOTIFICATION_FAILED.body);
       }
     } catch {
-      notify.alert('Could not send test notification', 'Please try again in a moment.');
+      notify.alert(SAMPLE_NOTIFICATION_FAILED.title, SAMPLE_NOTIFICATION_FAILED.body);
     } finally {
       setSendingTestPush(false);
     }
@@ -503,33 +520,36 @@ export default function MoreScreen({ navigation, route }: Props) {
   // Free accounts get the upgrade path (web: "You're on the Free plan" + Upgrade to Pro); Pro goes to the store's settings.
   // Pro routes by where the plan is billed (lib/billingSource.ts): store subscribers go to the store, web (Stripe)
   // subscribers go to the web account page, whose Manage Billing opens the Stripe portal.
-  const manage = manageBilling(me?.billing_source, 'app');
+  // On iPhone a web subscriber sees plain text, never a link to the web (lib/billingSource.ts).
+  const manage = manageBilling(me?.billing_source, Platform.OS === 'ios' ? 'ios' : 'app');
   const onManageSubscription = () => {
     // The plan could not be read: asking again is the only honest action (never open store settings for a plan we cannot see).
     if (planOf(me) === 'unknown') return setMeAttempt((n) => n + 1);
     if (planOf(me) === 'free') return navigation.navigate('Paywall');
+    if (manage.action === 'text_only') return;
     if (manage.action === 'web_account') return openExternal(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`);
     return openStoreSubscriptionSettings();
   };
 
   // The league a league-scoped row opens for: the one being viewed, else the last one used, else the first saved one; none at all leads to Add league.
   const promptNoLeague = useNoLeaguePrompt();
-  const leagueForRow = async (what: string) => {
+  // Imported leagues are skipped for a screen their platform cannot open (lib/leaguePlatform.ts firstLeagueFor).
+  const leagueForRow = async (what: string, screen: string) => {
     const open = currentLeagueContext() ?? (await getLastLeague().catch(() => null));
-    const first = savedLeagues[0];
-    const league = open ?? (first ? { leagueId: first.league_id, leagueName: first.league_name || 'League' } : null);
-    if (!league) promptNoLeague(what);
+    const saved = savedLeagues.map((league) => ({ leagueId: league.league_id, leagueName: league.league_name || 'League' }));
+    const league = firstLeagueFor(screen, [open, ...saved]);
+    if (!league) promptNoLeague(what, saved.length > 0 || Boolean(open));
     return league;
   };
   const onOpenTeamStance = async () => {
-    const league = await leagueForRow('GM Plan');
+    const league = await leagueForRow('GM Plan', 'GmPlan');
     if (league) navigation.navigate('GmPlan', { ...league, initialTab: 'overview' });
   };
 
   // League-scoped entry point (Guess the Player leaderboard)
   // resolve the league the user last opened, same as the GM Plan row above.
   const onOpenLeagueScreen = async (screen: 'GuessThePlayerLeaderboard', what: string) => {
-    const league = await leagueForRow(what);
+    const league = await leagueForRow(what, screen);
     if (league) navigation.navigate(screen, league);
   };
 
@@ -593,6 +613,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     collegeInterestStatus === 'yes' ? (
       <SettingsRow
         icon="eye-off-outline"
+        topic="draft"
         iconColor={colors.textSecondary}
         label="Hide college scouting"
         description="You can turn it back on here."
@@ -602,6 +623,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     ) : collegeInterestStatus === 'no' ? (
       <SettingsRow
         icon="school-outline"
+        topic="draft"
         iconColor={colors.textSecondary}
         label="Follow college football?"
         description="Tap to turn on prospect scouting"
@@ -683,8 +705,8 @@ export default function MoreScreen({ navigation, route }: Props) {
                 iconColor={plan === 'pro' ? colors.premium : colors.textSecondary}
                 label="Plan"
                 description={plan === 'unknown' ? 'We could not confirm your plan. Nothing has changed.' : plan === 'pro' && manage.note ? manage.note : trialEndLabel(trialEnd) || undefined}
-                value={`${planName} · ${plan === 'unknown' ? 'Try again' : plan === 'free' ? 'Upgrade' : plan === 'pro' && manage.action === 'web_account' ? manage.label : 'Manage'}`}
-                onPress={onManageSubscription}
+                value={`${planName} · ${plan === 'unknown' ? 'Try again' : plan === 'free' ? 'Upgrade' : plan === 'pro' && (manage.action === 'web_account' || manage.action === 'text_only') ? manage.label : 'Manage'}`}
+                onPress={plan === 'pro' && manage.action === 'text_only' ? undefined : onManageSubscription}
                 showDivider={false}
               />
             </>
@@ -761,6 +783,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         <Surface padding="none" style={styles.groupCard}>
           <SettingsRow
             icon="school-outline"
+            topic="account"
             iconColor={colors.violet}
             label="Experience level"
             description="How much Today shows"
@@ -858,13 +881,23 @@ export default function MoreScreen({ navigation, route }: Props) {
               showDivider
             />
           ) : null}
+          {pushPermission === 'undetermined' ? (
+            <SettingsRow
+              icon="notifications-off-outline"
+              iconColor={colors.accent}
+              label="Turn on notifications"
+              description="This phone is not getting alerts yet. Your choices below start working once you allow them."
+              onPress={() => void onAllowPush()}
+              showDivider
+            />
+          ) : null}
           {pushCategories ? (
             <>
               <SettingsRow
                 icon="notifications-outline"
                 iconColor={colors.accent}
                 label="Push notifications"
-                value={`${pushOnCount} of ${PUSH_CATEGORY_LABELS.length} on`}
+                value={pushSummary(pushPermission, pushOnCount, PUSH_CATEGORY_LABELS.length)}
                 chevronOpen={openRow === 'push'}
                 onPress={() => toggleRow('push')}
                 showDivider
@@ -905,7 +938,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           <SettingsRow
             icon="paper-plane-outline"
             iconColor={colors.accent}
-            label="Send test notification"
+            label={SAMPLE_NOTIFICATION_LABEL}
             onPress={onSendTestPush}
             disabled={sendingTestPush}
             right={sendingTestPush ? <ActivityIndicator size="small" color={colors.accent} /> : undefined}
@@ -987,6 +1020,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         <Surface padding="none" style={styles.groupCard}>
           <SettingsRow
             icon="school-outline"
+            topic="help"
             iconColor={colors.violet}
             label="How We Evaluate"
             onPress={() => navigation.navigate('HowWeEvaluate')}
@@ -1053,7 +1087,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Support page"
             onPress={() => {
-              openExternal(PUBLIC_PAGES.support);
+              openExternal(supportPageUrl(Platform.OS));
             }}
             showDivider
           />
@@ -1070,7 +1104,7 @@ export default function MoreScreen({ navigation, route }: Props) {
                 <SettingsRow
                   key={item.pageKey}
                   icon={item.icon}
-                  iconColor={colors.textSecondary}
+                  topic="legal"
                   label={item.label}
                   onPress={() => navigation.navigate('LegalPage', { pageKey: item.pageKey })}
                   showDivider={index < LEGAL_ITEMS.length - 1}
@@ -1155,9 +1189,53 @@ function OptionCard({
  * Mirrors the AlertRow/LineupRow local-row convention already established
  * on AlertsScreen/MyTeamScreen for rows living inside a `groupCard`.
  */
+/** Each settings glyph's topic (lib/topicColors.ts): the colour its icon wears. A row passes `topic` to override (a school cap is college, experience or the method). */
+const ROW_ICON_TOPIC: Record<string, Topic> = {
+  'search-outline': 'today',
+  'grid-outline': 'today',
+  'newspaper-outline': 'news',
+  'person-add-outline': 'account',
+  'log-in-outline': 'account',
+  'person-outline': 'account',
+  'card-outline': 'account',
+  'compass-outline': 'plan',
+  'swap-horizontal-outline': 'trades',
+  'trophy-outline': 'games',
+  'basketball-outline': 'games',
+  'eye-off-outline': 'display',
+  'reader-outline': 'display',
+  'contrast-outline': 'display',
+  'phone-portrait-outline': 'display',
+  'contract-outline': 'display',
+  'notifications-outline': 'notifications',
+  'notifications-off-outline': 'notifications',
+  'paper-plane-outline': 'notifications',
+  'people-outline': 'social',
+  'videocam-outline': 'privacy',
+  'download-outline': 'export',
+  'trash-outline': 'account',
+  'play-circle-outline': 'help',
+  'apps-outline': 'help',
+  'flag-outline': 'help',
+  'help-circle-outline': 'help',
+  'help-buoy-outline': 'help',
+  'pricetag-outline': 'pro',
+  'document-text-outline': 'legal',
+};
+
+/** A settings glyph in the shared icon tile (32pt inside the 40pt row slot, so the row does not grow). */
+function MoreGlyph({ name, color }: { name: IconName; color: string }) {
+  return (
+    <IconTileFrame color={color}>
+      <IconCircle name={name} size={TILE_GLYPH} iconSize={TILE_GLYPH} color={color} />
+    </IconTileFrame>
+  );
+}
+
 function SettingsRow({
   icon,
   iconColor,
+  topic,
   leading,
   label,
   description,
@@ -1169,6 +1247,8 @@ function SettingsRow({
   showDivider,
 }: {
   leading?: React.ReactNode;
+  /** The topic colour for the glyph; left out it comes from the icon (ROW_ICON_TOPIC). */
+  topic?: Topic;
   value?: string;
   chevronOpen?: boolean;
   icon?: IconName;
@@ -1198,8 +1278,11 @@ function SettingsRow({
         <Icon name={chevronOpen ? 'chevron-up' : 'chevron-right'} size="sm" color={colors.textSecondary} />
       </View>
     ) : undefined;
-  // Plain grouped rows: no coloured icon tile. A crest or a photo passed as `leading` still shows.
-  const leadingNode = leading ?? undefined;
+  // A bare glyph in its topic colour (no tile). A state colour passed as `iconColor` (Delete's red, the Pro plan's gold) wins;
+  // a crest or a photo passed as `leading` replaces it.
+  const stateColor = iconColor === colors.danger || iconColor === colors.premium || iconColor === colors.warning || iconColor === colors.success ? iconColor : undefined;
+  const glyphTopic = topic ?? (icon ? ROW_ICON_TOPIC[icon] : undefined);
+  const leadingNode = leading ?? (icon && (stateColor || glyphTopic) ? <MoreGlyph name={icon} color={stateColor ?? topicColor(colors, glyphTopic as Topic)} /> : undefined);
   return (
     <ListRow
       avatar={leadingNode}
