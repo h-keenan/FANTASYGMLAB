@@ -82,7 +82,7 @@ export function SegmentedControl<T extends string>({
             {...(radio ? { "aria-checked": selected } : { "aria-selected": selected })}
             tabIndex={selected || (found < 0 && i === 0) ? 0 : -1}
             onClick={() => onChange(option.key)}
-            className="relative z-10 flex items-center justify-center whitespace-nowrap px-3 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
+            className="relative z-10 flex items-center justify-center whitespace-nowrap px-2 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
             style={{ minHeight: 40, fontWeight: selected ? 700 : 600, color: selected ? "var(--color-accent)" : "var(--color-text-secondary)" }}
           >
             {option.label}

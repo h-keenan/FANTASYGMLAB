@@ -5,6 +5,7 @@ import Page from "./page";
 import { GUIDE_STEPS } from "@/lib/firstLeagueGuide";
 import { GUIDE_FAQ } from "@/lib/seo/guideFaq";
 
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: null }) }));
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackUse: vi.fn() }));
 
 describe("/start-your-first-league structured data", () => {

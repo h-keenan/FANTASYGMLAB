@@ -111,7 +111,7 @@ describe("TradeHubContent For You / All Trades tabs (the app's Trade Hub views)"
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} lens="Dynasty" />);
     expect(screen.getByRole("tab", { name: /For you/ })).toHaveAttribute("aria-selected", "true");
     expect(api.getAllTrades).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("tab", { name: /All trades/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
     await waitFor(() => expect(screen.getByTestId("all-trades")).toBeInTheDocument());
     expect(screen.getByText("Team 1")).toBeInTheDocument();
     expect(screen.queryByTestId("trade-hub-hero")).toBeNull();

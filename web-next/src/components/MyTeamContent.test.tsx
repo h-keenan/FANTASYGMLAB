@@ -478,7 +478,7 @@ describe("MyTeamContent", () => {
       );
       const highlighted = container.querySelector('[data-highlighted="true"]');
       expect(highlighted).not.toBeNull();
-      expect(highlighted?.textContent).toContain("Test IR Tight End");
+      expect(highlighted?.textContent).toContain("T. IR Tight End");
     });
 
     it("falls back gracefully (no crash, no highlight) when the playerId matches nothing on the roster", () => {
