@@ -109,7 +109,7 @@ export default function TradeOddsEffect({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { marginTop: spacing.sm, gap: 2 },
-    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
     headline: { fontSize: FS.body, fontWeight: '700' },
     title: { fontSize: FS.bodySm, color: colors.textSecondary },
     caption: { fontSize: FS.caption, color: colors.textTertiary },

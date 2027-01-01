@@ -269,9 +269,9 @@
   --line-height-body: 1.45;
   --line-height-caption: 1.35;
   --line-height-badge: 1;
-  --letter-spacing-badge: 0.085em;
-  --letter-spacing-eyebrow: 0.08em;
-  --letter-spacing-label: 0.05em;
+  --letter-spacing-badge: 0.01em;
+  --letter-spacing-eyebrow: 0.01em;
+  --letter-spacing-label: 0.01em;
   --letter-spacing-tight: -0.02em;
   --font-page-title: var(--font-weight-display) var(--font-size-page-title) / var(--line-height-title) var(--font-family-sans);
   --font-card-title: var(--font-weight-title) var(--font-size-card-title) / var(--line-height-card) var(--font-family-sans);
@@ -1696,7 +1696,7 @@ a {
   color: color-mix(in srgb, var(--pb) 70%, var(--color-text-primary));
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 /* Row accent bar (colour with meaning): a 3px bar in the row's POSITION colour, on every shared player row (waivers, trades, rankings). */
@@ -2152,7 +2152,7 @@ a {
   margin-top: var(--space-xs);
 }
 .pqv-owner-tag { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 0.25rem; }
-.pqv-owner-label { flex: none; font-size: var(--text-caption); font-weight: 800; letter-spacing: 0.06em; color: var(--color-text-muted); }
+.pqv-owner-label { flex: none; font-size: var(--text-caption); font-weight: 800; letter-spacing: 0.01em; color: var(--color-text-muted); }
 .pqv-tier-mismatch-note {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
@@ -3846,7 +3846,7 @@ a {
   color: var(--color-accent);
   font-size: var(--text-caption);
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -6093,7 +6093,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv2-cmp th {
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   color: var(--color-text-muted);
 }
 .lv2-cmp th.lv2-cmp-pro {
@@ -6417,7 +6417,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
    separate glass tiles on the bento grid again (the group wrapper is display: contents). */
 .tile-group { display: flex; flex-direction: column; overflow: hidden; }
 .tile-group:not(:has(> :not(.today-phone-folded))) { display: none; }
-.tile-group > .tile-row + .tile-row { border-top: 1px solid var(--color-border); }
+.tile-group > .tile-row:not(.today-phone-folded) ~ .tile-row { border-top: 1px solid var(--color-border); }
 @media (min-width: 768px) {
   .tile-group { display: contents; }
   .tile-group:not(:has(> :not(.today-phone-folded))) { display: contents; }
@@ -6428,5 +6428,5 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
     border-radius: var(--radius-panel);
     box-shadow: var(--glass-shadow), inset 0 -1px 0 var(--glass-shade);
   }
-  .tile-group > .tile-row + .tile-row { border-top: 1px solid var(--glass-border); }
+  .tile-group > .tile-row:not(.today-phone-folded) ~ .tile-row { border-top: 1px solid var(--glass-border); }
 }

@@ -373,7 +373,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.md, marginBottom: spacing.lg },
     heroTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
-    kicker: { fontSize: FS.label, fontWeight: '800', color: colors.accent, letterSpacing: 0.6 },
+    kicker: { fontSize: FS.label, fontWeight: '800', color: colors.accent, letterSpacing: 0.1 },
     why: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
     badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

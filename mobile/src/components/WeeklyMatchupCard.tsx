@@ -114,7 +114,7 @@ function createStyles(colors: ThemeColors) {
     },
     cardHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
     cardIcon: { marginRight: spacing.xs },
-    cardLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
+    cardLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1 },
     cardHeadline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
     matchupValueRow: {
       flexDirection: 'row',
@@ -125,12 +125,12 @@ function createStyles(colors: ThemeColors) {
     matchupValueSide: { flex: 1 },
     matchupValueSideRight: { alignItems: 'flex-end' },
     matchupAvatar: { borderWidth: 2, marginBottom: spacing.xs },
-    matchupSideLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    matchupSideLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     matchupSideValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary, marginTop: 2 },
     matchupVersus: {
       fontSize: FS.caption,
       fontWeight: '800',
-      letterSpacing: 0.8,
+      letterSpacing: 0.1,
       color: colors.textTertiary,
       paddingHorizontal: spacing.sm,
     },
@@ -144,6 +144,6 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.sm,
       alignItems: 'center',
     },
-    destButtonText: { fontSize: FS.label, fontWeight: '700', color: colors.accent, letterSpacing: 0.4 },
+    destButtonText: { fontSize: FS.label, fontWeight: '700', color: colors.accent, letterSpacing: 0.1 },
   });
 }

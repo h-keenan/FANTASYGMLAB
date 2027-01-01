@@ -71,7 +71,7 @@ export function ShareBackdrop({ width, height }: { width: number; height: number
 
 /** Same uppercase, wide-tracked eyebrow as the app's section labels. */
 export function eyebrowStyle(color: string = T["--color-text-muted"], size = 22): CSSProperties {
-  return { fontSize: size, fontWeight: 800, letterSpacing: "0.085em", textTransform: "uppercase", color };
+  return { fontSize: size, fontWeight: 800, letterSpacing: "0.01em", textTransform: "uppercase", color };
 }
 
 export function ShareFrame({
@@ -178,7 +178,7 @@ export function SharePositionBadge({ position, size = 22 }: { position: string |
         fontSize: size,
         fontWeight: 800,
         lineHeight: 1,
-        letterSpacing: "0.04em",
+        letterSpacing: "0.01em",
         whiteSpace: "nowrap",
         borderRadius: 9999,
         border: `${Math.max(1, Math.round(size / 11))}px solid ${withAlpha(color, 0.45)}`,

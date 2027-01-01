@@ -179,7 +179,7 @@ export default function TodayOverview({
     return (
       <View testID="overview-status-chip" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs, backgroundColor: `${color}26`, borderColor: `${color}61`, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 1 }}>
         <Icon name={chip.icon} size="sm" color={color} />
-        <AppText style={{ color, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 }} numberOfLines={1}>
+        <AppText style={{ color, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 }} numberOfLines={1}>
           {chip.text.toUpperCase()}
         </AppText>
       </View>
@@ -547,6 +547,8 @@ export default function TodayOverview({
       {also.length > 0 || more.length > 0 ? null : (
         <SectionHeading
           title="This week"
+          icon="calendar-outline"
+          topic="today"
           info={
             <InfoMark
               label="Your week at a glance"

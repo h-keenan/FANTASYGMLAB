@@ -255,7 +255,7 @@ function createStyles(colors: ThemeColors) {
     periodTagText: {
       fontSize: FS.caption,
       fontWeight: '700',
-      letterSpacing: 0.3,
+      letterSpacing: 0.1,
       color: colors.textTertiary,
     },
   });

@@ -407,7 +407,7 @@ export default TradeShareCard;
 export { CARD_WIDTH, CARD_HEIGHT };
 
 const styles = StyleSheet.create({
-  leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6, maxWidth: 120 },
+  leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.1, maxWidth: 120 },
   pitchHeadline: { fontSize: 22, fontWeight: '900', letterSpacing: -0.3, color: colors.textPrimary },
   pitchLine: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
   pickBadge: { width: 34, height: 34, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}22`, borderWidth: 1, borderColor: `${colors.accent}80` },

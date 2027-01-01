@@ -48,9 +48,9 @@ export function HeroCard({
       className="enter-hero glass-surface glass-surface--primary flex flex-col gap-3 p-4"
       style={{ backgroundImage: "linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%)" }}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 max-[359px]:flex-wrap">
         {leading}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-[359px]:basis-40">
           {kicker ? <p className="text-body-sm font-semibold" style={{ color: "var(--color-accent)" }}>{kicker}</p> : null}
           <h2 className="text-title font-bold" style={{ color: "var(--color-text-primary)" }}>{title}</h2>
           {subtitle ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{subtitle}</p> : null}

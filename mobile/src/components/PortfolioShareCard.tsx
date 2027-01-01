@@ -183,12 +183,12 @@ export { CARD_WIDTH, CARD_HEIGHT };
 
 const styles = StyleSheet.create({
 
-  kickerRight: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6 },
+  kickerRight: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.1 },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
   headline: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
   headlineSub: { fontSize: FS.caption, color: colors.textSecondary, marginTop: 2 },
   moreLeagues: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
-  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.6, marginTop: spacing.xs },
+  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.1, marginTop: spacing.xs },
   stripGroup: { gap: spacing.sm, marginTop: spacing.sm },
   stripRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stripTextGroup: { flex: 1 },
@@ -216,6 +216,6 @@ const styles = StyleSheet.create({
   rankValue: { fontSize: FS.label, fontWeight: '700' },
   standoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2 },
   standoutTextGroup: { flex: 1 },
-  standoutLabel: { fontSize: 9, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.5 },
+  standoutLabel: { fontSize: 9, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.1 },
   standoutName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, marginTop: 1 },
 });

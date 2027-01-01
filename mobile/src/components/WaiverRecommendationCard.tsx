@@ -141,7 +141,7 @@ const pillStyles = StyleSheet.create({
     paddingHorizontal: spacing.xs + 2,
     paddingVertical: 1,
   },
-  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
+  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
 });
 
 /** Up to two reason chips from real, already-computed signals only
@@ -470,7 +470,7 @@ function createStyles(colors: ThemeColors) {
     scoreBlock: { alignItems: 'flex-start', gap: 1 },
     scoreNumberPrimary: { fontSize: FS.headline, fontWeight: '800', color: colors.accent },
     scoreNumberCompact: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
-    scoreLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.5 },
+    scoreLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.1 },
     metricsDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
     breakdownRow: {
       flexDirection: 'row',

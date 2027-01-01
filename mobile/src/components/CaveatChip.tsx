@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
   text: { fontSize: FS.caption, fontWeight: '700' },
   note: { fontSize: FS.label, lineHeight: 18 },
   weatherRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
-  weatherKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5 },
+  weatherKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
   weatherText: { fontSize: FS.caption, flexShrink: 1 },
 });

@@ -254,7 +254,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.premium,
     },
     storage: { gap: 4 },
-    storageTitle: { fontSize: FS.label, fontWeight: '700', letterSpacing: 0.4 },
+    storageTitle: { fontSize: FS.label, fontWeight: '700', letterSpacing: 0.1 },
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     tile: { flexGrow: 1, flexBasis: '45%', padding: spacing.md },
     tileValue: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },

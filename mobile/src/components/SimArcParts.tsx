@@ -303,7 +303,7 @@ export function SimSeasonArcBody({ arc, youName, youId, onOpenPlayer }: { arc: S
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
+    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: spacing.xs },
     pillText: { fontSize: FS.label, fontWeight: '800' },

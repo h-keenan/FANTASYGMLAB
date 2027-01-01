@@ -153,5 +153,5 @@ const styles = StyleSheet.create({
   },
   meterBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   meterBar: { width: 4, borderRadius: 1 },
-  meterLabel: { fontSize: 9, fontWeight: '800', color: colors.textSecondary, letterSpacing: 0.8 },
+  meterLabel: { fontSize: 9, fontWeight: '800', color: colors.textSecondary, letterSpacing: 0.1 },
 });

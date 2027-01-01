@@ -586,7 +586,7 @@ function createStyles(colors: ThemeColors) {
     teamSub: { fontSize: FS.caption, color: colors.textTertiary },
     teamFigure: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     youChip: { height: 18, paddingHorizontal: 6, borderRadius: radii.pill, backgroundColor: colors.accentMuted, justifyContent: 'center' },
-    youText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint, letterSpacing: 0.6 },
+    youText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint, letterSpacing: 0.1 },
     story: { gap: 6 },
     storyTitle: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 19 },
@@ -597,6 +597,6 @@ function createStyles(colors: ThemeColors) {
     tradeCard: { gap: spacing.sm, padding: spacing.md, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     tradeTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     tradeSide: { gap: 2 },
-    tradeKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    tradeKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
   });
 }

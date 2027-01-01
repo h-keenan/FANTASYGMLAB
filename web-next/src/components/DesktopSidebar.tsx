@@ -117,7 +117,7 @@ export function DesktopSidebar() {
 
       {sample ? (
         <div className="flex flex-col gap-1" data-testid="sample-sidebar-views">
-          <span className="text-xs font-bold  px-1" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+          <span className="text-xs font-bold  px-1" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.01em" }}>
             {SAMPLE_LEAGUE_NAME}
           </span>
           {SAMPLE_TABS.map((tab) => (
@@ -196,7 +196,7 @@ function SidebarSection({
     <div className="flex flex-col gap-1">
       <span
         className="text-xs font-bold  px-1"
-        style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}
+        style={{ color: "var(--color-text-secondary)", letterSpacing: "0.01em" }}
       >
         {label}
       </span>

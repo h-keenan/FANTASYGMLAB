@@ -211,7 +211,7 @@ function createStyles(colors: ThemeColors) {
     },
     medal: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
     chipTextGroup: { flexShrink: 1 },
-    chipLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.3 },
+    chipLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1 },
     chipSeason: { fontSize: FS.caption, color: colors.textTertiary, fontWeight: '600', marginTop: 1 },
     sheetBackdrop: { flex: 1, backgroundColor: scrim, justifyContent: 'flex-end' },
     sheet: {

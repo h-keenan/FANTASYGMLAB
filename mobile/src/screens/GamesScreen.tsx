@@ -599,7 +599,7 @@ function createStyles(colors: ThemeColors) {
     bigOdds: { fontSize: FS.display, fontWeight: '800' },
     alignEnd: { alignItems: 'flex-end', gap: 4 },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
     muted: { fontSize: FS.label, color: colors.textSecondary },
     body: { fontSize: FS.body, color: colors.textPrimary },
     factor: { fontSize: FS.label, color: colors.textPrimary },

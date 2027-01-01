@@ -362,7 +362,7 @@ export function SeasonReviewSections({
 
 const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  kind: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
+  kind: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
   end: { alignItems: 'flex-end', gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { width: '48%', flexGrow: 1 },

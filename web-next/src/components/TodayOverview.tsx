@@ -529,6 +529,8 @@ export function TodayOverview({
       <div className={also.length > 0 || more.length > 0 ? "hidden lg:block" : undefined}>
       <SectionHeading
         id="today-overview-heading"
+        icon="overview"
+        topic="today"
         help={<InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} glossary={["playoffs"]} beginnerOnly />}
       >
         This week
@@ -581,7 +583,8 @@ export function TodayOverview({
               </Tile>
             );
             const wideQuiet = slot.span === 2 && isQuietRow(r);
-            if (wideQuiet) run.push(tile);
+            // A tile that is folded away on phones stays inside the run, so it never splits the list in two (News used to get its own card).
+            if (wideQuiet || (run.length > 0 && folded.has(r.key))) run.push(tile);
             else {
               flushRun();
               out.push(tile);

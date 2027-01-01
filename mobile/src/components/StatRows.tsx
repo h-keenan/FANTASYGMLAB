@@ -158,7 +158,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       gap: 2,
     },
-    tileLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.6, color: colors.textTertiary },
+    tileLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
     tileValue: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
     tilePct: { fontSize: FS.label, fontWeight: '700' },
   });

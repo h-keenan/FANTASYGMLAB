@@ -284,7 +284,7 @@ function createStyles(colors: ThemeColors) {
     pickSelected: { backgroundColor: colors.accentMuted },
     pickMain: { flex: 1, minWidth: 180 },
     pickTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginLeft: 'auto' },
-    groupKicker: { paddingTop: spacing.sm, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+    groupKicker: { paddingTop: spacing.sm, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     generatedChip: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -293,7 +293,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: spacing.sm,
       paddingVertical: 3,
     },
-    generatedChipText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.accent },
+    generatedChipText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.accent },
     noticeBody: { gap: spacing.md, paddingBottom: spacing.sm },
     noticeText: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
     yearLabel: { paddingTop: spacing.xs, fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },

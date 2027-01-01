@@ -90,7 +90,7 @@ function createStyles(colors: ThemeColors) {
     description: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     button: { alignSelf: 'flex-start' },
     preview: { gap: 4 },
-    previewLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    previewLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     bulletRow: { flexDirection: 'row', gap: spacing.sm },
     bulletDot: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     bulletText: { flex: 1, fontSize: FS.label, lineHeight: 18, color: colors.textPrimary },

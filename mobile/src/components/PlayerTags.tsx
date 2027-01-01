@@ -49,7 +49,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     solidPill: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radii.pill },
-    solidText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
+    solidText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
     outlinePill: {
       paddingHorizontal: spacing.sm,
       paddingVertical: 3,

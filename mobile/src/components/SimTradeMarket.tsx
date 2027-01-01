@@ -106,7 +106,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.sm },
     grow: { flex: 1, minWidth: 0 },
-    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
+    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.1 },
     shopRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     // Two across at most on a phone: three shoppers in a row left each card too narrow for a team name.
     shopper: { flexGrow: 1, flexBasis: '45%', minWidth: 120, alignItems: 'center', gap: 4 },

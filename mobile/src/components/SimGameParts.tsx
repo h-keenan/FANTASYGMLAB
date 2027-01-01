@@ -577,7 +577,7 @@ export function createSimStyles(colors: ThemeColors) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     stat: { alignItems: 'flex-end' },
     statLabel: { fontSize: FS.caption, color: colors.textTertiary },
     statValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
@@ -627,7 +627,7 @@ function createStyles(colors: ThemeColors) {
     previewRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     previewText: { flex: 1, minWidth: 0, fontSize: FS.label, color: colors.textSecondary },
     sideLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    sideLabelText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
+    sideLabelText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
     mini: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0, flexShrink: 1 },
     miniRight: { flexDirection: 'row-reverse' },
     miniText: { flexShrink: 1, minWidth: 0, gap: 1 },

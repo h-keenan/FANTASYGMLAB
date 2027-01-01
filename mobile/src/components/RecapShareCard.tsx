@@ -108,9 +108,9 @@ export default RecapShareCard;
 export { CARD_WIDTH, CARD_HEIGHT };
 
 const styles = StyleSheet.create({
-  leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6, maxWidth: 120 },
+  leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.1, maxWidth: 120 },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
-  kicker: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.8, marginTop: spacing.xs },
+  kicker: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.1, marginTop: spacing.xs },
   headline: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
   storiesGroup: { gap: spacing.md, marginTop: spacing.xs },
   storyLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

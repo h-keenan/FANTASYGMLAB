@@ -291,14 +291,14 @@ export function LinkModule({
         style={{ minHeight: "var(--touch-target-min)", color: "inherit", textDecoration: "none" }}
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-title-sm font-semibold" style={{ color: "var(--color-text-primary)" }}>
             {title}
           </span>
-          <span className="text-sm leading-snug break-words" data-testid="compact-summary">
+          <span className="text-body-sm leading-snug break-words" data-testid="compact-summary">
             {shown.map((part, i) => (
               <span key={part.key}>
                 {i > 0 ? <span style={{ color: "var(--color-text-muted)" }}>{" · "}</span> : null}
-                <span style={{ color: part.tone ? TONE_COLOR[part.tone] : "var(--color-text-primary)", fontWeight: part.strong ? 800 : 600, whiteSpace: part.text.length <= 14 ? "nowrap" : undefined }}><Money>{part.text}</Money></span>
+                <span style={{ color: part.tone ? TONE_COLOR[part.tone] : "var(--color-text-secondary)", fontWeight: part.tone ? 600 : 400, whiteSpace: part.text.length <= 14 ? "nowrap" : undefined }}><Money>{part.text}</Money></span>
               </span>
             ))}
           </span>

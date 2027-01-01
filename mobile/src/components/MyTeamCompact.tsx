@@ -1,5 +1,5 @@
 import React, { useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -92,6 +92,7 @@ export function PositionStrength({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const narrow = useWindowDimensions().width < 360;
   const [open, setOpen] = useState<string | null>(null);
   const active = tiles.find((t) => t.position === open) ?? null;
   const activeRoom = active ? needsRoom(needsModel, active.position) : null;
@@ -115,14 +116,14 @@ export function PositionStrength({
           </AppText>
         ) : null}
       </View>
-      <View style={styles.tileRow}>
+      <View style={[styles.tileRow, narrow ? { flexWrap: 'wrap' } : null]}>
         {tiles.map((tile) => {
           const color = toneColor(tile.tone, colors);
           const isOpen = open === tile.position;
           return (
             <PressableScale
               key={tile.position}
-              style={[styles.tile, isOpen && { borderColor: color }]}
+              style={[styles.tile, narrow ? { flexBasis: '45%' } : null, isOpen && { borderColor: color }]}
               onPress={() => setOpen(isOpen ? null : tile.position)}
               accessibilityRole="button"
               accessibilityState={{ expanded: isOpen }}

@@ -245,10 +245,10 @@ export function LinkModule({
         testID={testID}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
-          <AppText style={styles.label}>{title}</AppText>
+          <AppText style={styles.linkTitle}>{title}</AppText>
           <AppText style={styles.parts} testID="compact-summary">
             {shown.map((part, i) => (
-              <AppText key={part.key} style={[styles.part, part.tone ? { color: toneColor(part.tone, colors) } : null, part.strong ? { fontWeight: '800' } : null]}>
+              <AppText key={part.key} style={[styles.part, part.tone ? { color: toneColor(part.tone, colors) } : null]}>
                 {i > 0 ? <AppText style={styles.sep}>{' · '}</AppText> : null}
                 <Money>{part.text}</Money>
               </AppText>
@@ -265,7 +265,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
     stripTitleRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-    stripTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+    stripTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     stripToggle: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     stripToggleText: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     bars: { gap: spacing.xs },
@@ -274,7 +274,7 @@ function createStyles(colors: ThemeColors) {
     barTrack: { flex: 1, minWidth: 0, justifyContent: 'center' },
     barValue: { width: 56, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
     value: { fontSize: FS.display, lineHeight: 36, fontWeight: '800', color: colors.textPrimary },
     trend: { fontSize: FS.bodySm, fontWeight: '800', paddingBottom: spacing.xs },
@@ -282,8 +282,9 @@ function createStyles(colors: ThemeColors) {
     context: { fontSize: FS.bodySm, color: colors.textSecondary },
     action: { flexDirection: 'row' },
     link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    parts: { fontSize: FS.bodySm, lineHeight: 19, color: colors.textPrimary },
-    part: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
+    linkTitle: { fontSize: FS.titleSm, fontWeight: '600', color: colors.textPrimary },
+    parts: { fontSize: FS.bodySm, lineHeight: 19, color: colors.textSecondary },
+    part: { fontSize: FS.bodySm, fontWeight: '400', color: colors.textSecondary },
     sep: { color: colors.textTertiary, fontWeight: '400' },
   });
 }

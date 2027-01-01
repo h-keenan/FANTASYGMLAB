@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import GlassCard from './GlassCard';
 import StatTiles, { StatTile } from './StatTiles';
@@ -69,6 +69,8 @@ export default function HeroCard({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // Under 360pt the tag goes on its own line, so the name keeps its width (web max-[359px]).
+  const narrow = useWindowDimensions().width < 360;
   const block = blockColor ?? teamBlockColor(team);
   const ink = block ? teamBlockInk(block) : null;
   const identity = (
@@ -92,8 +94,8 @@ export default function HeroCard({
     <HeroEnter scope={enterScope ?? testID}>
       <GlassCard variant="primary" testID={testID}>
         <View style={styles.inner}>
-          <View style={[styles.header, block ? { backgroundColor: block, padding: layout.cardPadding, marginTop: -layout.cardPadding, marginHorizontal: -layout.cardPadding, borderTopLeftRadius: radii.lg - 1, borderTopRightRadius: radii.lg - 1 } : null]} testID={block ? 'hero-team-block' : undefined}>
-            {player ? <PlayerTap player={player} style={styles.identity}>{identity}</PlayerTap> : identity}
+          <View style={[styles.header, narrow ? styles.headerNarrow : null, block ? { backgroundColor: block, padding: layout.cardPadding, marginTop: -layout.cardPadding, marginHorizontal: -layout.cardPadding, borderTopLeftRadius: radii.lg - 1, borderTopRightRadius: radii.lg - 1 } : null]} testID={block ? 'hero-team-block' : undefined}>
+            {player ? <PlayerTap player={player} style={styles.identity}>{identity}</PlayerTap> : narrow ? <View style={styles.identityNarrow}>{identity}</View> : identity}
             {tags}
           </View>
           {stats && stats.length > 0 ? (
@@ -119,7 +121,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     inner: { gap: layout.innerGap },
     header: { flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },
+    headerNarrow: { flexWrap: 'wrap' },
     headerText: { flex: 1, minWidth: 0 },
+    identityNarrow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },
     identity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },
     kicker: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: colors.textSecondary },
     title: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold, color: colors.textPrimary },

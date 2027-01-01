@@ -140,7 +140,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glassInset,
     },
     availabilityLabel: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
-    kicker: { marginTop: spacing.xs, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+    kicker: { marginTop: spacing.xs, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     item: { gap: 1 },
     title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     titleLink: { textDecorationLine: 'underline' },

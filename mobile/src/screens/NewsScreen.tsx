@@ -594,7 +594,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: FS.label,
       fontWeight: fontWeights.bold,
       color: colors.textTertiary,
-      letterSpacing: 0.5,
+      letterSpacing: 0.1,
     },
     group: { marginBottom: spacing.md },
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },

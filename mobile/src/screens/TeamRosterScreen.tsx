@@ -477,7 +477,7 @@ function createStyles(colors: ThemeColors) {
   detailListLabel: {
     fontSize: FS.caption,
     fontWeight: '700',
-    letterSpacing: 0.4,
+    letterSpacing: 0.1,
     marginBottom: 2,
   },
   detailListItem: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
@@ -485,7 +485,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.label,
     fontWeight: '700',
     color: colors.textTertiary,
-    letterSpacing: 0.5,
+    letterSpacing: 0.1,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
@@ -495,7 +495,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textTertiary,
-    letterSpacing: 0.4,
+    letterSpacing: 0.1,
     marginBottom: spacing.xs,
   },
   // One grouped surface per position (QB, RB, WR, ...) with a

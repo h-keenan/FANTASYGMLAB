@@ -299,7 +299,7 @@ function createStyles(colors: ThemeColors) {
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     dotRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
+    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.1 },
     heroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     heroName: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },

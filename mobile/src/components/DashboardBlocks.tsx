@@ -185,7 +185,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surface,
     },
     moreHint: { flex: 1, textAlign: 'right', marginRight: spacing.sm, fontSize: FS.caption, color: colors.textTertiary },
-    moreTitle: { fontSize: FS.bodySm, fontWeight: '700', letterSpacing: 0.5, color: colors.textPrimary },
+    moreTitle: { fontSize: FS.bodySm, fontWeight: '700', letterSpacing: 0.1, color: colors.textPrimary },
     moreBody: { gap: spacing.lg, paddingTop: spacing.md },
   });
 }

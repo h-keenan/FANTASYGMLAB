@@ -25,7 +25,7 @@ import { countText, founderBlocks, isReportAvailable, unavailableNote } from "@/
  */
 function sectionLabel(text: string) {
   return (
-    <h2 className="text-xs font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+    <h2 className="text-xs font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.01em" }}>
       {text}
     </h2>
   );

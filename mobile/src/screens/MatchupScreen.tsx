@@ -1226,7 +1226,7 @@ function createStyles(colors: ThemeColors) {
       borderTopColor: colors.borderStrong,
     },
     totalSide: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-    totalLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
+    totalLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
     totalValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     viewAll: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     moveList: { gap: 0 },
