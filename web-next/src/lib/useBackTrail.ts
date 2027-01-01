@@ -58,28 +58,32 @@ export function useBackTrailTracker(): void {
   }, [pathname]);
 }
 
-function useBackTarget(skip?: (path: string) => boolean): BackTarget | null {
+function useBackTarget(): BackTarget | null {
   const pathname = usePathname();
   const seen = useSyncExternalStore(subscribe, () => version, () => 0);
   return useMemo(() => {
     if (seen === 0 || typeof window === "undefined" || !pathname) return null;
-    return backTargetFor(trail, { path: pathname, pos: positionOf(window.history.state) }, { skip });
-    // `seen` is the trail's version: a new visit recomputes. `skip` is a module-level function at every call site.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return backTargetFor(trail, { path: pathname, pos: positionOf(window.history.state) });
+    // `seen` is the trail's version: a new visit recomputes.
+     
   }, [seen, pathname]);
 }
 
-function useStepBack(target: BackTarget | null) {
+function useStepBack(skip?: (path: string) => boolean) {
   const router = useRouter();
   return useCallback(() => {
-    if (!target) return false;
+    // Read where we are NOW: a filter or tab on this page may have added history entries since it opened, and each one is a step more.
     const from = window.location.pathname;
+    const target = backTargetFor(trail, { path: from, pos: positionOf(window.history.state) }, { skip });
+    if (!target) return false;
     window.history.go(-target.steps);
     window.setTimeout(() => {
       if (window.location.pathname === from) router.push(target.href);
     }, 450);
     return true;
-  }, [target, router]);
+    // `skip` is a module-level function at every call site.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
 }
 
 export type BackLinkProps = { href: string; label: string; onClick: (event: MouseEvent<HTMLAnchorElement>) => void };
@@ -91,13 +95,12 @@ export type BackLinkProps = { href: string; label: string; onClick: (event: Mous
  */
 export function useBackLink(fallback: { href: string; label: string }): BackLinkProps {
   const target = useBackTarget();
-  const stepBack = useStepBack(target);
+  const stepBack = useStepBack();
   const onClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
       if (!target || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (overlayStack.size() > 0) return; // a pop-up holds history entries of its own: go by address
-      event.preventDefault();
-      stepBack();
+      if (stepBack()) event.preventDefault();
     },
     [target, stepBack],
   );
@@ -107,8 +110,7 @@ export function useBackLink(fallback: { href: string; label: string }): BackLink
 /** The same Back as a function, for a button that leaves a flow (a lesson's last step): back to the page before the flow, else `fallbackHref`. */
 export function useGoBack(fallbackHref: string, skip?: (path: string) => boolean): () => void {
   const router = useRouter();
-  const target = useBackTarget(skip);
-  const stepBack = useStepBack(target);
+  const stepBack = useStepBack(skip);
   return useCallback(() => {
     if (!stepBack()) router.push(fallbackHref);
   }, [stepBack, router, fallbackHref]);

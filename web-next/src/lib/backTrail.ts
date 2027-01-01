@@ -16,7 +16,7 @@ export type TrailEntry = { path: string; href: string; pos: number };
 export type BackTarget = { href: string; path: string; label: string; steps: number };
 
 /** First path segments that are never a Back target: the landing / sign-in / onboarding page, flows, and routes that only redirect. */
-const NEVER_A_TARGET = new Set(["", "start-your-first-league", "connect-league", "alerts", "portfolio", "league-recaps", "live-draft", "login", "signin", "onboarding"]);
+const NEVER_A_TARGET = new Set(["", "connect-league", "alerts", "portfolio", "league-recaps", "live-draft", "login", "signin", "onboarding"]);
 
 export function isBackTarget(path: string | null | undefined): boolean {
   const segment = (path || "").split("/").filter(Boolean)[0] ?? "";

@@ -44,8 +44,9 @@ describe("backTrail", () => {
   });
 
   it("never keeps the landing, sign-in, onboarding, import or redirect pages, and clears the trail on them", () => {
-    for (const p of ["/", "/start-your-first-league", "/connect-league", "/alerts/L1", "/portfolio", "/league-recaps/L1", "/live-draft/L1"]) expect(isBackTarget(p)).toBe(false);
+    for (const p of ["/", "/connect-league", "/alerts/L1", "/portfolio", "/league-recaps/L1", "/live-draft/L1"]) expect(isBackTarget(p)).toBe(false);
     expect(isBackTarget("/players/L1")).toBe(true);
+    expect(isBackTarget("/start-your-first-league")).toBe(true); // a real guide page people read, not a redirect
     let t = visit([], "/players/L1", 0);
     t = visit(t, "/", 1);
     expect(t).toEqual([]);

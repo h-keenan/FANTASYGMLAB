@@ -26,7 +26,7 @@ export function headerParentFor(pathname: string | null, place: Place, ctx: Shel
 export function HeaderBack({ parent, className = "" }: { parent: Parent; className?: string }) {
   const back = useBackLink(parent);
   return (
-    <Link href={back.href} onClick={back.onClick} className={`shell-header-back${className ? ` ${className}` : ""}`} aria-label={`Back to ${back.label}`} data-testid="header-back">
+    <Link href={back.href} onClick={back.onClick} className={`shell-header-back${className ? ` ${className}` : ""}`} aria-label={back.label === "Back" ? "Back" : `Back to ${back.label}`} data-testid="header-back">
       <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="m15 18-6-6 6-6" />
       </svg>
