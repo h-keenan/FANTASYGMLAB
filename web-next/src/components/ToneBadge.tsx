@@ -57,6 +57,13 @@ export function ToneBadge({
         <>
           <span aria-hidden="true">{display ?? label}</span>
           <span className="sr-only">{srLabel}</span>
+          {title ? <span className="sr-only">{`. ${title}`}</span> : null}
+        </>
+      ) : title ? (
+        // A note that only lived in the tooltip (title=) is also read out: a tooltip cannot be reached from the keyboard or by touch.
+        <>
+          {display ?? label}
+          <span className="sr-only">{`. ${title}`}</span>
         </>
       ) : (
         (display ?? label)

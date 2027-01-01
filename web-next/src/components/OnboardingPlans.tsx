@@ -18,6 +18,7 @@ import {
 import { FALLBACK_PREMIUM_COMPARISON, normalizePremiumComparison, type PremiumComparisonRow } from "@/lib/premiumComparison";
 import { fetchPublicBillingPlans } from "@/lib/publicPricing";
 import { priceWithCadence } from "@/lib/trialCopy";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 type Status = "loading" | "ready" | "failed";
 
@@ -65,6 +66,7 @@ export function OnboardingPlans({ onContinue, onLeave }: { onContinue: () => voi
   }, [load]);
 
   const active = plans.find((p) => p.interval === selected) ?? plans[0] ?? null;
+  const radios = useRadioGroup(active ? plans.findIndex((p) => p.interval === active.interval) : -1);
 
   return (
     <div className="onboarding-plans" data-testid="onboarding-plans">
@@ -92,15 +94,14 @@ export function OnboardingPlans({ onContinue, onLeave }: { onContinue: () => voi
       {status === "loading" ? <SkeletonCard lines={2} /> : null}
 
       {status === "ready" ? (
-        <div role="radiogroup" aria-label="Billing period" className="ob-list">
-          {plans.map((plan) => {
+        <div {...radios.group} aria-label="Billing period" className="ob-list">
+          {plans.map((plan, planIndex) => {
             const isSel = active?.interval === plan.interval;
             return (
               <button
                 key={plan.interval}
                 type="button"
-                role="radio"
-                aria-checked={isSel}
+                {...radios.item(planIndex)}
                 onClick={() => setSelected(plan.interval)}
                 className="ob-row"
               >

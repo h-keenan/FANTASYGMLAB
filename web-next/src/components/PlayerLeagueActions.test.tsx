@@ -171,8 +171,9 @@ describe("PlayerLeagueActions", () => {
       fireEvent.click(screen.getByRole("button", { name: "☆ Add to Watchlist" }));
     });
     expect(api.addGmTarget).toHaveBeenCalledWith("L1", "other-1", "player_quick_view");
+    // The words change ("★ Watching"), so the button is not also aria-pressed (a changing name and a pressed state contradict).
     const watching = screen.getByRole("button", { name: "★ Watching" });
-    expect(watching).toHaveAttribute("aria-pressed", "true");
+    expect(watching).not.toHaveAttribute("aria-pressed");
 
     await act(async () => {
       fireEvent.click(watching);

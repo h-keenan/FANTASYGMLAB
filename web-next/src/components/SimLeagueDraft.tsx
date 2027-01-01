@@ -15,6 +15,7 @@ import { SimDraftGrid } from "@/components/SimDraftGrid";
 import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip } from "@/components/SimDraftOverview";
 import { SimDraftRecapView } from "@/components/SimGameDraft";
 import { SimIconButton, SimPlayerChip, SimPlayerLine, SimRealContext, SimSectionTitle, SimToneBadge } from "@/components/SimGameParts";
+import { useDraftAnnouncements } from "@/lib/draftAnnouncements";
 import { simShowsProjections } from "@/lib/simSource";
 import { useLeagueToast } from "@/components/SimLeagueHooks";
 import { RoomDraftCard } from "@/components/SimDraftCard";
@@ -265,6 +266,13 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
   const queued = queue.ids.map((pid) => players[pid]).filter(Boolean);
   const names = useMemo(() => Object.fromEntries((room.teams ?? []).map((t) => [t.team_id, t])), [room.teams]);
   const holder = room.clock ? names[room.clock.team_id] : undefined;
+  useDraftAnnouncements({
+    ready: true,
+    picks: draft.picks ?? [],
+    teamName: (teamId) => teamLabel(names[teamId]),
+    onClock,
+    secondsLeft: room.state === "live" ? secondsLeft : null,
+  });
   const autoOn = Boolean(you?.auto);
 
   // The player the bar offers: the head of your queue, else the best player your team can take.
@@ -352,7 +360,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
         <button
           type="button"
           aria-pressed={inQueue}
-          aria-label={inQueue ? `Remove ${player.name} from queue` : full ? `Queue is full, ${SIM_QUEUE_MAX} players` : `Queue ${player.name}`}
+          aria-label={`Queue ${player.name}`}
           className="relative inline-flex items-center gap-1 rounded-full px-2 text-caption font-bold after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
           style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: inQueue ? "var(--color-accent-soft)" : "var(--glass-input-bg)" }}
           onClick={() => toggleQueue(row)}
@@ -493,7 +501,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
           </span>
         )}
         {secondsLeft !== null ? (
-          <span className="shrink-0 text-title font-extrabold tabular-nums" data-testid="pick-clock" style={{ color: secondsLeft <= 10 && room.state === "live" ? "var(--color-warning)" : onClock ? "var(--color-accent)" : "var(--color-text-primary)" }} aria-live={secondsLeft <= 10 ? "polite" : "off"}>
+          <span className="shrink-0 text-title font-extrabold tabular-nums" data-testid="pick-clock" style={{ color: secondsLeft <= 10 && room.state === "live" ? "var(--color-warning)" : onClock ? "var(--color-accent)" : "var(--color-text-primary)" }}>
             {clockText(secondsLeft)}
           </span>
         ) : null}

@@ -12,6 +12,7 @@ import {
   prospectSortLabel,
   type ProspectSortKey,
 } from "@/lib/prospectProfile";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * The Prospects list controls: a search box (name or school), the position filter, a sort button that opens a sheet of
@@ -34,6 +35,7 @@ export function ProspectListControls({
 }) {
   const [sortOpen, setSortOpen] = useState(false);
   const [explainerOpen, setExplainerOpen] = useState(true);
+  const sortRadios = useRadioGroup(PROSPECT_SORT_OPTIONS.findIndex((o) => o.value === sort), { selectOnMove: false });
   return (
     <section className="glass-surface flex flex-col gap-3 p-3" data-testid="prospect-controls">
       <label className="filter-input flex items-center gap-2 px-3" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}>
@@ -86,15 +88,14 @@ export function ProspectListControls({
         </button>
       )}
       <Sheet open={sortOpen} onClose={() => setSortOpen(false)} title="Sort prospects" size="sm">
-        <div role="radiogroup" aria-label="Sort by" className="flex flex-col gap-2 pb-2">
-          {PROSPECT_SORT_OPTIONS.map((option) => {
+        <div {...sortRadios.group} aria-label="Sort by" className="flex flex-col gap-2 pb-2">
+          {PROSPECT_SORT_OPTIONS.map((option, sortIndex) => {
             const selected = option.value === sort;
             return (
               <button
                 key={option.value}
                 type="button"
-                role="radio"
-                aria-checked={selected}
+                {...sortRadios.item(sortIndex)}
                 onClick={() => {
                   onSortChange(option.value);
                   setSortOpen(false);

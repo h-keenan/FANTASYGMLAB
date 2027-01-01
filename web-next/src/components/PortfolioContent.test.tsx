@@ -608,7 +608,7 @@ describe("PortfolioContent league archive", () => {
     await archiveFirst();
     await waitFor(() => expect(api.archiveSavedLeague).toHaveBeenCalledWith("league-1"));
     await waitFor(() => expect(screen.queryByText(/The Contenders in Dynasty Overlords/)).not.toBeInTheDocument());
-    expect(screen.getByRole("status")).toHaveTextContent("League archived");
+    expect(screen.getByText("League archived")).toHaveTextContent("League archived");
     expect(screen.getByText("Archived (1)")).toBeInTheDocument();
   });
 

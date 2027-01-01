@@ -11,6 +11,7 @@ import { TILE_GLYPH, TILE_SIZE } from "@/lib/topicColors";
 import { Toggle } from "@/components/Toggle";
 import { SIM_DIFFICULTY_COPY, type SimDifficulty, type SimGlyphName } from "@/lib/simGame";
 import { SIM_DIFFICULTY_CARDS, SIM_SETUP_CARDS, SIM_SETUP_STEPS, simSetupStepLabel, type SimSetupCardId } from "@/lib/simSetupView";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * Building blocks of the Fantasy Sim "New game" form: glass section cards (icon + title + live one-line summary),
@@ -160,16 +161,16 @@ export function SetupToggleRow({
 
 /** Three tappable difficulty tiles with a short descriptor each; the chosen one gets the cyan glass glow. */
 export function DifficultyTiles({ values, active, onSelect }: { values: SimDifficulty[]; active: SimDifficulty; onSelect: (value: SimDifficulty) => void }) {
+  const radios = useRadioGroup(values.indexOf(active));
   return (
-    <div role="radiogroup" aria-label="Difficulty" className="flex flex-col gap-2">
-      {values.map((value) => {
+    <div {...radios.group} aria-label="Difficulty" className="flex flex-col gap-2">
+      {values.map((value, i) => {
         const on = value === active;
         return (
           <button
             key={value}
             type="button"
-            role="radio"
-            aria-checked={on}
+            {...radios.item(i)}
             onClick={() => onSelect(value)}
             className="flex items-center gap-3 text-left min-w-0"
             data-selected={on ? "true" : "false"}

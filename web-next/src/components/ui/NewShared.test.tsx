@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { resetAnnouncerForTests } from "@/lib/announcer";
 import { GroupedList, orderGroupedItems } from "@/components/ui/GroupedList";
 import { Menu } from "@/components/ui/Menu";
 import { Toast } from "@/components/ui/Toast";
@@ -59,10 +61,23 @@ describe("Tooltip", () => {
 });
 
 describe("Toast", () => {
-  it("announces errors as alerts and others as status", () => {
-    const { rerender } = render(<Toast message="Saved" tone="success" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Saved");
-    rerender(<Toast message="Could not save" tone="error" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Could not save");
+  it("is spoken through the shared announcer: errors assertively, others politely", () => {
+    vi.useFakeTimers();
+    try {
+      resetAnnouncerForTests();
+      render(<LiveAnnouncer />);
+      render(<Toast message="Saved" tone="success" />);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(screen.getByTestId("announcer-polite")).toHaveTextContent("Saved");
+      render(<Toast message="Could not save" tone="error" />);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(screen.getByTestId("announcer-assertive")).toHaveTextContent("Could not save");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -9,6 +9,7 @@ import { usePortalRoot } from "@/components/OnboardingShell";
 import { Button } from "@/components/Button";
 import { ONBOARDING_FEATURES } from "@/lib/onboardingFeatures";
 import { BACK_LABEL, NEXT_LABEL, SKIP_LABEL, featureAnchor } from "@/lib/onboardingFlow";
+import { useAnnounceChange } from "@/lib/useAnnounceChange";
 
 /**
  * The feature tour, replay only (Account > "Replay the tour"). Signup no longer uses this: it is the swipeable card
@@ -30,6 +31,8 @@ export function OnboardingCarousel({ onDone }: { onDone: () => void; replay?: bo
   const featureCount = ONBOARDING_FEATURES.length;
   const lastStep = featureCount - 1;
   const feature = ONBOARDING_FEATURES[step];
+  // Focus stays on Next while the heading changes: say which step it is (the first step is not announced).
+  useAnnounceChange(`Step ${step + 1} of ${featureCount}: ${feature.benefit}`);
 
   const next = () => {
     if (step === lastStep) {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { useFieldError } from "@/lib/fieldError";
 import { AgeGate } from "./AgeGate";
 import { hasPassedAgeGate, setPassedAgeGate } from "@/lib/ageGateStorage";
 import { Button } from "@/components/Button";
@@ -104,6 +105,8 @@ export function SignInForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The error is about the field on the step being shown (email, then password): aria-invalid + aria-describedby on it.
+  const fieldError = useFieldError(error);
   const [busy, setBusy] = useState(false);
   const [oauthBusy, setOauthBusy] = useState<"google" | "apple" | null>(null);
 
@@ -351,6 +354,7 @@ export function SignInForm({
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              {...fieldError.field}
             />
           </label>
           {notice ? (
@@ -359,7 +363,7 @@ export function SignInForm({
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
+            <p {...fieldError.error} className="text-xs" style={{ color: "var(--color-warning)" }}>
               {error}
             </p>
           ) : null}
@@ -465,6 +469,7 @@ export function SignInForm({
               autoComplete={isGuest ? "new-password" : "current-password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
+              {...fieldError.field}
             />
           </label>
 
@@ -474,7 +479,7 @@ export function SignInForm({
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
+            <p {...fieldError.error} className="text-xs" style={{ color: "var(--color-warning)" }}>
               {error}
             </p>
           ) : null}

@@ -35,7 +35,7 @@ describe("TradePickerSheet", () => {
     const { dialog, onApply } = open();
     fireEvent.click(within(dialog).getByRole("button", { name: "Add Ann Runner" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Add Bo Catcher" }));
-    expect(within(dialog).getByRole("button", { name: "Remove Ann Runner", pressed: true })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Add Ann Runner", pressed: true })).toBeInTheDocument(); // one fixed name, the state is aria-pressed
     const chips = within(dialog).getByRole("list", { name: "Selected" });
     fireEvent.click(within(chips).getByRole("button", { name: "Remove Ann Runner" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Add 1 to trade" }));
@@ -48,7 +48,8 @@ describe("TradePickerSheet", () => {
     expect(onInfo).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Ann Runner player card" }));
     expect(onInfo).toHaveBeenCalledTimes(1);
-    expect(within(dialog).getAllByRole("button", { name: "Remove Ann Runner" })).toHaveLength(2); // the row and its chip
+    expect(within(dialog).getByRole("button", { name: "Add Ann Runner", pressed: true })).toBeInTheDocument(); // the row
+    expect(within(dialog).getByRole("button", { name: "Remove Ann Runner" })).toBeInTheDocument(); // its chip
   });
 
   it("filters through one Filters button; chips only count after Apply", () => {

@@ -129,7 +129,7 @@ export function PlayerBadges({
         <PlayerBadge key={b.kind} kind={b.kind} detail={b.detail} showDetail={showDetail} />
       ))}
       {r.overflow > 0 ? (
-        <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }} title={r.overflowLabels.join(", ")} aria-hidden="true">
+        <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }} title={r.overflowLabels.join(", ")} role="img" aria-label={`plus ${r.overflow} more: ${r.overflowLabels.join(", ")}`}>
           +{r.overflow}
         </span>
       ) : null}

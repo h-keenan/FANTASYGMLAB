@@ -20,6 +20,7 @@ import {
 
 import "./ui.css";
 import { Icon } from "@/components/ui/Icon";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 export type FilterSheetProps = {
   /** Sheet heading. */
@@ -51,6 +52,29 @@ export type FilterSheetProps = {
  * aria-pressed; the count is on the trigger's accessible name; the footer
  * count is a polite live region.
  */
+/** One group's chips: a set of toggles (multi) or a radio group with the shared arrow-key behaviour (one choice). */
+function FilterOptions({ group, draft, id, onToggle }: { group: FilterGroup; draft: FilterValues; id: string; onToggle: (value: string) => void }) {
+  const radios = useRadioGroup(group.multi ? -1 : group.options.findIndex((option) => isChipSelected(group, draft, option.value)));
+  return (
+    <div className="ui-fs-options" {...(group.multi ? { role: "group" } : radios.group)} aria-label={group.label} id={id}>
+      {group.options.map((option, index) => {
+        const selected = isChipSelected(group, draft, option.value);
+        return (
+          <button
+            key={option.value}
+            type="button"
+            {...(group.multi ? { "aria-pressed": selected } : radios.item(index))}
+            className={`ui-fs-option${selected ? " ui-fs-option-on" : ""}`}
+            onClick={() => onToggle(option.value)}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function FilterSheet({ title = "Filters", groups, values, onApply, resultCount, showChips = true, className = "", testId }: FilterSheetProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterValues>(values);
@@ -127,24 +151,7 @@ export function FilterSheet({ title = "Filters", groups, values, onApply, result
           {shown.map((group) => (
             <fieldset key={group.id} className="ui-fs-group">
               <legend className="ui-fs-legend">{group.label}</legend>
-              <div className="ui-fs-options" role={group.multi ? "group" : "radiogroup"} aria-label={group.label} id={`${baseId}-${group.id}`}>
-                {group.options.map((option) => {
-                  const selected = isChipSelected(group, draft, option.value);
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role={group.multi ? undefined : "radio"}
-                      aria-checked={group.multi ? undefined : selected}
-                      aria-pressed={group.multi ? selected : undefined}
-                      className={`ui-fs-option${selected ? " ui-fs-option-on" : ""}`}
-                      onClick={() => setDraft((current) => toggleFilterValue(group, current, option.value))}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <FilterOptions group={group} draft={draft} id={`${baseId}-${group.id}`} onToggle={(value) => setDraft((current) => toggleFilterValue(group, current, value))} />
             </fieldset>
           ))}
         </form>

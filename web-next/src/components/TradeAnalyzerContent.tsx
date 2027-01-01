@@ -427,7 +427,7 @@ function VerdictCard({
           >
             {formatLineupPoints(verdict.lineup_model.points.ros_delta)}
             {lineupSigmaLabel(verdict.lineup_model) ? (
-              <span data-testid="lineup-sigma" title="Typical range around this estimate, in lineup points" style={{ color: "var(--color-text-muted)" }}>
+              <span data-testid="lineup-sigma" title="Typical range around this estimate, in lineup points" role="img" aria-label={`${lineupSigmaLabel(verdict.lineup_model)}, the typical range around this estimate, in lineup points`} style={{ color: "var(--color-text-muted)" }}>
                 {" "}
                 {lineupSigmaLabel(verdict.lineup_model)}
               </span>

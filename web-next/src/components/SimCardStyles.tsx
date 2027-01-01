@@ -38,6 +38,7 @@ import {
   type CardStyleRef,
   type CardStylesResponse,
 } from "@/lib/simCardStyles";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 const RING_MASK: CSSProperties = {
   WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
@@ -95,7 +96,7 @@ export function CardRing({ card, children }: { card: CardStyleRef | null | undef
 
 const corner: CSSProperties = { position: "absolute", top: 6, display: "inline-flex", alignItems: "center", justifyContent: "center" };
 
-function Tile({ option, teamName, onPick, busy }: { option: CardStyleOption; teamName: string; onPick: (id: string) => void; busy: boolean }) {
+function Tile({ option, teamName, onPick, busy, radio }: { option: CardStyleOption; teamName: string; onPick: (id: string) => void; busy: boolean; radio: { role: "radio"; "aria-checked": boolean; tabIndex: number } }) {
   const look = cardLook(option.id);
   const chosen = option.state === "chosen";
   const locked = option.state === "locked";
@@ -106,8 +107,7 @@ function Tile({ option, teamName, onPick, busy }: { option: CardStyleOption; tea
   return (
     <button
       type="button"
-      role="radio"
-      aria-checked={chosen}
+      {...radio}
       aria-disabled={!tileTappable(option) && !chosen ? true : undefined}
       aria-label={tileLabel(option)}
       data-testid="card-style-tile"
@@ -145,6 +145,16 @@ function Tile({ option, teamName, onPick, busy }: { option: CardStyleOption; tea
         <span className="text-caption" style={muted}>{tileCaption(option)}</span>
       </span>
     </button>
+  );
+}
+
+function TileGroup({ shown, teamName, onPick, busy }: { shown: CardStyleOption[]; teamName: string; onPick: (id: string) => void; busy: boolean }) {
+  // Choosing saves to the server, so the arrows only move focus; Space or Enter chooses.
+  const radios = useRadioGroup(shown.findIndex((o) => o.state === "chosen"), { selectOnMove: false });
+  return (
+    <div {...radios.group} aria-label={CARD_STYLE_TITLE} className="grid grid-cols-3 gap-3">
+      {shown.map((o, i) => <Tile key={o.id} option={o} teamName={teamName} onPick={onPick} busy={busy} radio={radios.item(i)} />)}
+    </div>
   );
 }
 
@@ -186,9 +196,7 @@ export function CardStylePicker({ teamName, onWorn }: { teamName: string; onWorn
     <section className="flex flex-col gap-3" data-testid="card-style-section" aria-label={CARD_STYLE_TITLE}>
       <SectionHeading note={CARD_STYLE_NOTE}>{CARD_STYLE_TITLE}</SectionHeading>
       <Surface>
-        <div role="radiogroup" aria-label={CARD_STYLE_TITLE} className="grid grid-cols-3 gap-3">
-          {shown.map((o) => <Tile key={o.id} option={o} teamName={teamName} onPick={pick} busy={busy} />)}
-        </div>
+        <TileGroup shown={shown} teamName={teamName} onPick={pick} busy={busy} />
         {error ? <p role="alert" className="mt-3 text-sm" style={muted}>{error}</p> : null}
       </Surface>
     </section>

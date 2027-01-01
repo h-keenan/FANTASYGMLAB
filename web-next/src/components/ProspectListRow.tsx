@@ -24,6 +24,7 @@ export function ProjectedScore({ prospect, size = "md" }: { prospect: CollegePro
     <span className="flex flex-col items-end" data-testid="prospect-projected-rating" title="Automated estimate, not a grade from scouts.">
       <span className={`${size === "sm" ? "text-xl" : "text-2xl"} font-extrabold leading-none tabular-nums`} style={{ color: "var(--color-accent)" }}>{rating.value}</span>
       <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>Projected</span>
+      <span className="sr-only">Automated estimate, not a grade from scouts.</span>
       {size === "md" ? <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{confidenceCaption(rating.confidence)}</span> : null}
     </span>
   );
@@ -87,7 +88,7 @@ export function ProspectListRow({
             <button
               type="button"
               onClick={onToggleWatchlist}
-              aria-label={prospect.on_watchlist ? "Unfollow" : "Follow"}
+              aria-label={`Follow ${prospect.name}`}
               aria-pressed={prospect.on_watchlist}
               className="inline-flex items-center justify-center"
               style={{ width: "var(--touch-target-min)", minHeight: "var(--touch-target-min)", color: prospect.on_watchlist ? "var(--color-premium)" : "var(--color-text-secondary)" }}
