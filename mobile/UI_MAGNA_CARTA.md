@@ -134,7 +134,7 @@ Glow is allowed but restrained. Appropriate: an active cyan control, a key OVR/v
 
 ## 16. Radius system
 
-Use canonical radius tokens. Typical hierarchy: large radius → major cards/sheets, medium radius → controls/metric groups, pill radius → badges/filters/segmented controls. Do not invent different corner radii per page.
+Use canonical radius tokens. Typical hierarchy: large radius → major cards/sheets, medium radius → controls/metric groups, pill radius → buttons (the capsule family), badges/filters/segmented controls. Do not invent different corner radii per page.
 
 ## 17. Button hierarchy
 
