@@ -92,6 +92,25 @@ def zoned_clock(row: Mapping[str, Any]) -> tuple[ZoneInfo, str] | None:
     return zone, f"{parts[0]:02d}:{parts[1]:02d}"
 
 
+def pending_clock(name: Any) -> dict[str, str] | None:
+    """What a NEW friends league keeps from the commissioner's device zone before its first game is scheduled: just the zone (the wall clock is
+    not known until the first game is, see ``with_first_game``). None for a missing or bad name, so the league stays on UTC as before."""
+
+    zone = zone_info(name)
+    return {"tz": zone.key} if zone is not None else None
+
+
+def with_first_game(league: Mapping[str, Any], first_due: datetime) -> dict[str, Any] | None:
+    """The league's ``settings`` with its wall clock filled in from the time its first game really runs, or None when it has no zone waiting.
+    Every later game then keeps that local time of day across daylight saving (half-hour zones included)."""
+
+    settings = league.get("settings") if isinstance(league.get("settings"), Mapping) else {}
+    raw = settings.get("game_clock")
+    if not isinstance(raw, Mapping) or raw.get("local") or (zone := zone_info(raw.get("tz"))) is None:
+        return None
+    return {**settings, "game_clock": {"tz": zone.key, "local": first_due.astimezone(zone).strftime("%H:%M")}}
+
+
 def _resolve(day: date, hhmm: str, zone: ZoneInfo) -> datetime:
     """The UTC instant of ``hhmm`` on a calendar day in ``zone``. A time the clocks skip (spring forward) runs after the gap; a doubled time
     (fall back) runs at its first pass. So every day has exactly one game time."""

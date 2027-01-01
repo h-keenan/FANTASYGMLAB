@@ -1,4 +1,5 @@
 import type { DeskLive, DeskMoves, GameKeyPlayers } from './deskTypes';
+import { simDeviceTimeZone } from './deviceTimeZone';
 import { createBasketballClient } from './basketball';
 import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupError } from './badDayCopy';
 import type { WaiverBoard } from './waiverBoard';
@@ -4906,8 +4907,9 @@ export const api = {
     lobbyCall<SimLobbyEnvelope>(code, "/join", { method: 'POST', jsonBody: seat ? { seat, ...(birth ?? {}) } : { team_name: teamName, ...(birth ?? {}) } }),
   leaveSimLobby: (code: string) =>
     lobbyCall<SimLobbyEnvelope>(code, "/leave", { method: "POST", jsonBody: {} }),
+  // The starter's own IANA time zone goes with the start, so a new friends league keeps its game time on the wall clock through daylight saving.
   startSimLobby: (code: string) =>
-    lobbyCall<SimLobbyEnvelope>(code, "/start", { method: "POST", jsonBody: {} }),
+    lobbyCall<SimLobbyEnvelope>(code, "/start", { method: "POST", jsonBody: simDeviceTimeZone() }),
   enterSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>

@@ -139,3 +139,44 @@ def test_the_timer_schedules_the_next_game_on_the_wall_clock_after_a_change():
     scheduled = parse_time(claimed["next_due_at"])
     clock.after_tick(env.store, claimed, {"locked_until": "1970-01-01T00:00:00Z"}, scheduled, scheduled + timedelta(seconds=40))
     assert local(due(env, lid)) == "Sun 20:00" and due(env, lid) - scheduled == 167 * H
+
+
+# ---- a NEW league gets its zone when it starts
+
+def _started(**body):
+    from tests.test_sim_friend_leagues import code_of, join, make_app, run_pass
+
+    env = make_app()
+    code = code_of(env)
+    for user, team in (("ann", "Ann FC"), ("ben", "Ben FC")):
+        assert join(env, code, user, team)["ok"]
+    out = env.client.post(f"/v1/sim/lobbies/{code}/start", json=body, headers=hdr("host")).json()
+    assert out["ok"], out
+    lid = out["lobby"]["league_id"]
+    assert run_pass(env, env.clock[0])["errors"] == []
+    return env, code, lid
+
+
+def test_with_first_game_fills_the_wall_clock_from_the_first_game_including_half_hour_zones():
+    first = datetime(2027, 3, 1, 14, 30, tzinfo=UTC)  # 20:00 in Kolkata
+    league = {"settings": {"game_clock": clock.pending_clock("Asia/Kolkata"), "oneseason_v": 1}}
+    out = clock.with_first_game(league, first)
+    assert out["game_clock"] == {"tz": "Asia/Kolkata", "local": "20:00"} and out["oneseason_v"] == 1
+    assert clock.zoned_clock({"settings": out})[1] == "20:00"
+    assert clock.with_first_game({"settings": out}, first) is None  # already filled in: never rewritten
+    assert clock.with_first_game({"settings": {"oneseason_v": 1}}, first) is None  # no zone: nothing to do
+    assert clock.pending_clock("Nowhere/City") is None and clock.pending_clock(None) is None
+
+
+def test_a_new_friends_league_started_with_a_zone_keeps_its_first_games_wall_clock():
+    env, code, lid = _started(time_zone="America/New_York")
+    row = env.store.get(lid)
+    zone, local = clock.zoned_clock(row)
+    assert zone.key == "America/New_York"
+    assert local == parse_time(row["next_due_at"]).astimezone(NY).strftime("%H:%M")
+
+
+def test_a_new_friends_league_without_a_zone_or_with_a_bad_one_stays_on_utc():
+    for kw in ({}, {"time_zone": "Nowhere/City"}, {"time_zone": 7}):
+        env, code, lid = _started(**kw)
+        assert "game_clock" not in env.store.get(lid)["settings"]

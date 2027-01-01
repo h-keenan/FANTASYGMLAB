@@ -290,8 +290,11 @@ def finish_live(store: LeagueStore, league: Mapping[str, Any], state: GameState,
         first_due = parse_time(league["starts_at"]) + timedelta(hours=int(league["cadence_hours"]))  # the real calendar decides when week 1 settles
     else:
         first_due = now + timedelta(hours=int(league["cadence_hours"]))  # a friend league plays its first week a week length after the draft
+    from modules.sim import friend_clock  # late: it reads league_core
+
+    settings = None if league.get("real_season") is not None else friend_clock.with_first_game(league, first_due)  # the commissioner's zone keeps this time of day
     store.set_league(lid, {"status": "playing", "started_at": iso(now), "tick_no": 0, "current_week": state.week, "next_due_at": iso(first_due),
-                           "locked_until": EPOCH}, where={"status": "open"})
+                           "locked_until": EPOCH, **({"settings": settings} if settings else {})}, where={"status": "open"})
 
 
 # --------------------------------------------------------------------------- opening, and the timer
