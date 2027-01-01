@@ -39,9 +39,9 @@ from contextlib import contextmanager
 from modules import injury_status as injury_table
 from modules import live_injury
 from modules import notification_decider, notification_events, notification_prefs, partner_context
-from modules import playoff_bracket
-from modules import web_push
-from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
+from modules import playoff_bracket, roster_ownership
+from modules import push_delivery, web_push
+from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_settings_check, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
 
 
 PLAYERS_DB_PATH = "data/players.db"
@@ -253,32 +253,73 @@ def fetch_archived_league_ids(config: PushTriggerConfig, user_ids: list[str]) ->
     return archived
 
 
-def fan_out_web_push(config: PushTriggerConfig, user_id: str, *, title: str, body: str, data: dict[str, Any]) -> None:
-    """Best-effort browser delivery alongside the Expo send. No-op unless web push is
-    enabled; never raises and never affects the Expo result or dedup logging."""
+def fetch_web_push_subscriptions(config: PushTriggerConfig) -> dict[str, list[dict[str, str]]]:
+    """user_id -> that account's browser subscriptions (service-role). {} without a request unless web push is switched
+    on, so with it off the sweep reads and sends exactly what it always did."""
 
-    if not web_push.enabled() or not config.configured or not user_id:
-        return
+    if not web_push.enabled() or not config.configured:
+        return {}
     try:
         response = supabase_http.get(
             f"{config.url}/rest/v1/{web_push.SUBSCRIPTIONS_TABLE}",
             headers=_headers(config),
-            params={"select": "endpoint,p256dh,auth", "user_id": f"eq.{user_id}"},
+            params={"select": "user_id,endpoint,p256dh,auth"},
             timeout=15,
         )
         if response.status_code >= 400:
-            return
-        subs = [r for r in response.json() if isinstance(r, dict)]
-        result = web_push.send_web_push(subs, title=title, body=body, data=data)
-        for endpoint in result.get("expired") or []:
+            return {}
+        rows = response.json()
+    except Exception:
+        return {}
+    subs: dict[str, list[dict[str, str]]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, Mapping):
+            continue
+        user_id = _safe_text(row.get("user_id"))
+        sub = {key: _safe_text(row.get(key)) for key in ("endpoint", "p256dh", "auth")}
+        if user_id and all(sub.values()):
+            subs.setdefault(user_id, []).append(sub)
+    return subs
+
+
+def fan_out_web_push(config: PushTriggerConfig, subscriptions: Any, *, title: str, body: str, data: Mapping[str, Any]) -> dict[str, Any]:
+    """The browser channel of a delivery: send, then forget the endpoints the push service says are gone."""
+
+    result = web_push.send_web_push(list(subscriptions), title=title, body=body, data=data)
+    for endpoint in result.get("expired") or []:
+        try:
             supabase_http.delete(
                 f"{config.url}/rest/v1/{web_push.SUBSCRIPTIONS_TABLE}",
                 headers=_headers(config, prefer="return=minimal"),
                 params={"endpoint": f"eq.{endpoint}"},
                 timeout=15,
             )
-    except Exception:
-        return
+        except Exception:
+            continue
+    return result
+
+
+def deliver_push(
+    config: PushTriggerConfig,
+    user_id: str,
+    tokens: list[str],
+    web_subscriptions: list[dict[str, str]] | None,
+    *,
+    title: str,
+    body: str,
+    data: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The one way a sweep sends to a person: phone and browser together (modules.push_delivery.deliver)."""
+
+    return push_delivery.deliver(
+        tokens,
+        web_subscriptions or [],
+        title=title,
+        body=body,
+        data=data,
+        send_expo=push_tokens.send_expo_push_notifications,
+        send_web=lambda subs, **kw: fan_out_web_push(config, subs, **kw),
+    )
 
 
 def fetch_sleeper_usernames(config: PushTriggerConfig, user_ids: list[str]) -> dict[str, str]:
@@ -313,6 +354,15 @@ def fetch_sleeper_usernames(config: PushTriggerConfig, user_ids: list[str]) -> d
     return usernames
 
 
+# Each person's answers to "Check your league settings" from the latest fetch_push_settings read ({user_id: {league_key:
+# answers}}). They sit in the same user_settings row, so the sweep takes them from that one read instead of asking again.
+_LAST_READ_ANSWERS: dict[str, dict[str, dict[str, Any]]] = {}
+
+
+def answers_from_last_settings_read() -> dict[str, dict[str, dict[str, Any]]]:
+    return dict(_LAST_READ_ANSWERS)
+
+
 def fetch_push_settings(
     config: PushTriggerConfig, user_ids: list[str]
 ) -> tuple[dict[str, dict[str, bool]], dict[str, dict[str, Any]]] | None:
@@ -331,6 +381,7 @@ def fetch_push_settings(
     table and no extra round trip.
     """
     ids = [uid for uid in (_safe_text(u) for u in user_ids) if uid]
+    _LAST_READ_ANSWERS.clear()
     if not config.configured or not ids:
         return {}, {}
     try:
@@ -359,6 +410,9 @@ def fetch_push_settings(
         if not user_id:
             continue
         settings = row.get("settings") if isinstance(row.get("settings"), Mapping) else {}
+        found_answers = league_settings_check.answers_by_league(settings)
+        if found_answers:
+            _LAST_READ_ANSWERS[user_id] = found_answers
         categories = settings.get("push_categories") if isinstance(settings.get("push_categories"), Mapping) else {}
         preferences[user_id] = {
             category: bool(categories.get(category, category not in DEFAULT_OFF_PUSH_CATEGORIES))
@@ -1028,12 +1082,10 @@ def record_notifications(config: PushTriggerConfig, *, user_id: str, entries: li
 
 def resolve_roster_for_sleeper_user(rosters: list[dict], sleeper_user_id: str) -> dict | None:
     """Faithful port of services/mobile_api_service.py's _resolve_my_roster
-    matching step (owner_id == sleeper_user_id) — see module docstring."""
+    matching step (owner or co-owner, modules.roster_ownership); see module docstring."""
 
-    for roster in rosters or ():
-        if _safe_text(roster.get("owner_id")) == sleeper_user_id:
-            return roster
-    return None
+    mine = roster_ownership.roster_for_user(rosters, sleeper_user_id)
+    return dict(mine) if mine is not None else None
 
 
 def load_valued_players(lens: str, league_settings: Mapping[str, Any] | None) -> tuple[pd.DataFrame, str]:
@@ -1830,6 +1882,10 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
         return stats
 
     recipients = fetch_push_recipients(config)
+    # Browser subscriptions count as recipients too (a person with no phone app still gets alerts); {} when web push is off.
+    web_subscriptions = fetch_web_push_subscriptions(config)
+    for web_user in web_subscriptions:
+        recipients.setdefault(web_user, [])
     if shards > 1:
         recipients = {uid: toks for uid, toks in recipients.items() if user_shard(uid, shards) == shard_index}
     if not recipients:
@@ -1837,7 +1893,10 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
 
     usernames = fetch_sleeper_usernames(config, list(recipients.keys()))
     archived_leagues = fetch_archived_league_ids(config, list(recipients.keys()))
+    # Each person's own answers to "Check your league settings" (their league type changes the lens this sweep values on)
+    # come out of the same read as their notification settings.
     fetched_settings = fetch_push_settings(config, list(recipients.keys()))
+    answers_by_user = answers_from_last_settings_read()
     if fetched_settings is None:
         # Fail closed: without readable opt-outs, send nothing this run.
         stats["ok"] = False
@@ -1856,25 +1915,31 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
     games_holder: dict[str, pd.DataFrame | None] = {}
     # Per-run league cache: friends share leagues, and every detector needs the
     # same payload + rosters, so each is fetched once per league per run.
-    league_cache: dict[str, tuple[dict[str, Any], list[dict] | None, str]] = {}
-    # Per-run team profiles, one build per (league, lens) however many users share it.
-    profile_cache: dict[tuple[str, str], Mapping[str, Any] | None] = {}
+    # Keyed by league and by the answering person's answers (empty for nearly everyone), so one person's answers never reach
+    # another person who shares the league.
+    league_cache: dict[tuple[str, str], tuple[dict[str, Any], list[dict] | None, str]] = {}
+    # Per-run team profiles, one build per (league, lens, answers) however many users share it.
+    profile_cache: dict[tuple[str, str, str], Mapping[str, Any] | None] = {}
 
-    def league_snapshot(league_id: str) -> tuple[dict[str, Any], list[dict] | None, str]:
-        if league_id not in league_cache:
+    def league_snapshot(
+        league_id: str, answers: Mapping[str, Any] | None = None
+    ) -> tuple[dict[str, Any], list[dict] | None, str]:
+        cache_key = (league_id, league_settings_check.signature(answers))
+        if cache_key not in league_cache:
             payload: dict[str, Any] = {}
             rosters: list[dict] | None = None
             problems: list[str] = []
             try:
-                payload = sleeper.get_league(league_id) or {}
+                with league_settings_check.bound_answers({league_id: answers} if answers else None):
+                    payload = sleeper.get_league(league_id) or {}
             except Exception as exc:
                 problems.append(f"league fetch failed ({exc})")
             try:
                 rosters = sleeper.get_rosters(league_id)
             except Exception as exc:
                 problems.append(f"roster fetch failed ({exc})")
-            league_cache[league_id] = (payload, rosters, "; ".join(problems))
-        return league_cache[league_id]
+            league_cache[cache_key] = (payload, rosters, "; ".join(problems))
+        return league_cache[cache_key]
 
     order = sweep_user_order(list(recipients.keys()), _utcnow())
     for position, user_id in enumerate(order):
@@ -1922,34 +1987,40 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                 continue
             # Each league is valued on ITS lens (redraft -> Non-Dynasty), the
             # same one server-side decision the app and web open on.
-            league_lens = league_value_settings.default_lens_for_league(league)
+            league_answers = (answers_by_user.get(user_id) or {}).get(league_id) or {}
+            league_lens = league_value_settings.default_lens_for_league(
+                league_settings_check.apply_answers(league, league_answers) if league_answers else league
+            )
             if league_lens not in players_cache:
                 players_cache[league_lens] = load_valued_players(league_lens, None)
             players_df, score_field = players_cache[league_lens]
             if players_df.empty:
                 continue
             stats["leagues_checked"] += 1
-            league_payload, league_rosters, snapshot_problem = league_snapshot(league_id)
+            league_payload, league_rosters, snapshot_problem = league_snapshot(league_id, league_answers)
             if snapshot_problem:
                 stats["errors"].append(f"{user_id}/{league_id}: {snapshot_problem}")
-            if (league_id, league_lens) not in profile_cache:
-                profile_cache[(league_id, league_lens)] = league_team_profiles_for_sweep(
-                    league_id, league_lens, league_payload, league_rosters
-                )
+            profile_key = (league_id, league_lens, league_settings_check.signature(league_answers))
+            if profile_key not in profile_cache:
+                with league_settings_check.bound_answers({league_id: league_answers} if league_answers else None):
+                    profile_cache[profile_key] = league_team_profiles_for_sweep(
+                        league_id, league_lens, league_payload, league_rosters
+                    )
             try:
-                push_items = league_briefing_push_items(
-                    league_id=league_id,
-                    sleeper_user_id=sleeper_user_id,
-                    players_df=players_df,
-                    score_field=score_field,
-                    untouchable_player_ids=tuple(
-                        sorted((gm_untouchable_ids or {}).get(user_id, {}).get(league_id, ()))
-                    ),
-                    trade_ideas_allowed=gm_untouchable_ids is not None,
-                    league=league_payload,
-                    rosters=league_rosters,
-                    team_profiles=profile_cache[(league_id, league_lens)],
-                )
+                with league_settings_check.bound_answers({league_id: league_answers} if league_answers else None):
+                    push_items = league_briefing_push_items(
+                        league_id=league_id,
+                        sleeper_user_id=sleeper_user_id,
+                        players_df=players_df,
+                        score_field=score_field,
+                        untouchable_player_ids=tuple(
+                            sorted((gm_untouchable_ids or {}).get(user_id, {}).get(league_id, ()))
+                        ),
+                        trade_ideas_allowed=gm_untouchable_ids is not None,
+                        league=league_payload,
+                        rosters=league_rosters,
+                        team_profiles=profile_cache[profile_key],
+                    )
             except Exception as exc:
                 stats["errors"].append(f"{user_id}/{league_id}: briefing failed ({exc})")
                 continue
@@ -2116,7 +2187,7 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
             continue
 
         now = _utcnow()
-        tz_name = user_prefs.get("timezone") or timezones.get(user_id, "")
+        tz_name = notification_prefs.resolve_timezone(timezones.get(user_id, ""), user_prefs.get("timezone"))
         tz_known = bool(tz_name)
         tz_name = tz_name or DEFAULT_TIMEZONE
         sent_count_holder: dict[str, int | None] = {}
@@ -2161,18 +2232,18 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
             item["deep_link"] = notification_decider.deep_link_for(item)
         batch_id = notification_events.new_batch_id()
         title, body, notification_data = build_batched_message(allowed, notification_id=batch_id)
-        result = push_tokens.send_expo_push_notifications(
-            tokens, title=title, body=body, data=notification_data
+        result = deliver_push(
+            config, user_id, tokens, web_subscriptions.get(user_id), title=title, body=body, data=notification_data
         )
-        fan_out_web_push(config, user_id, title=title, body=body, data=notification_data)
         if result.get("invalid_tokens"):
             delete_invalid_push_tokens(config, list(result["invalid_tokens"]))
-        # Expo can accept the request yet reject every device ticket (all
-        # tokens dead): that is NOT a delivery, so it must not be dedup-logged.
-        accepted = int(result.get("sent") or 0) - len(result.get("ticket_errors") or [])
-        if result.get("ok") and accepted > 0:
-            # Only dedup-log a delivered push: a transient Expo outage must
-            # not permanently swallow these notifications.
+        # Delivered when ANY channel (phone or browser) accepted it. Expo can accept the request yet reject every
+        # device ticket (all tokens dead): that is NOT a delivery, so it must not be dedup-logged.
+        if result.get("ok") and int(result.get("accepted") or 0) > 0:
+            # Only dedup-log a delivered push: a transient outage must not permanently swallow these notifications.
+            # A browser push that went out is logged even when the phone one failed, so nothing repeats.
+            if result.get("phone") == push_delivery.CHANNEL_FAILED:
+                stats["errors"].append(f"{user_id}: phone push failed ({result.get('phone_error')}); browser push delivered")
             record_notifications(
                 config,
                 user_id=user_id,
@@ -2306,6 +2377,7 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
         return stats
 
     recipients = fetch_push_recipients(config)
+    web_subscriptions = fetch_web_push_subscriptions(config)
     fetched_settings = fetch_push_settings(config, [_safe_text(r.get("user_id")) for r in pending])
     if fetched_settings is None:
         # Fail closed: nothing is sent or marked, the next run retries.
@@ -2322,7 +2394,7 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
         if not outcome_id or not user_id:
             continue
         tokens = recipients.get(user_id) or []
-        if not tokens:
+        if not tokens and not web_subscriptions.get(user_id):
             mark_trade_outcome_followup_pushed(config, outcome_id=outcome_id)
             continue
         if not push_item_allowed(preferences, user_id=user_id, category="trade_followup"):
@@ -2331,7 +2403,7 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
             continue
         user_prefs = user_notification_prefs.get(user_id) or notification_prefs.default_prefs()
         now = _utcnow()
-        tz_name = user_prefs.get("timezone") or timezones.get(user_id, "")
+        tz_name = notification_prefs.resolve_timezone(timezones.get(user_id, ""), user_prefs.get("timezone"))
         tz_known = bool(tz_name)
         tz_name = tz_name or DEFAULT_TIMEZONE
 
@@ -2364,8 +2436,11 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
         # Generic copy: the partner team name is not put in push text (no
         # server-side privacy flag exists; see INCLUDE_LEAGUE_NAMES_IN_PUSH_TEXT).
         try:
-            result = push_tokens.send_expo_push_notifications(
+            result = deliver_push(
+                config,
+                user_id,
                 tokens,
+                web_subscriptions.get(user_id),
                 title=PUSH_TITLE_BY_CATEGORY["trade_followup"],
                 body="You shared a trade recently. Tell us if it went through.",
                 data={
@@ -2379,10 +2454,9 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
         except Exception as exc:
             stats["errors"].append(f"{user_id}: trade outcome push failed ({exc})")
             continue  # not marked: a failed delivery is retried at the next sweep
-        accepted = int(result.get("sent") or 0) - len(result.get("ticket_errors") or [])
         if result.get("invalid_tokens"):
             delete_invalid_push_tokens(config, list(result["invalid_tokens"]))
-        if result.get("ok") and accepted > 0:
+        if result.get("ok") and int(result.get("accepted") or 0) > 0:
             mark_trade_outcome_followup_pushed(config, outcome_id=outcome_id)
             stats["pushes_sent"] += 1
             sent_counts[user_id] = sent_this_week + 1

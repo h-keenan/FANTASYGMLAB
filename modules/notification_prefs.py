@@ -117,6 +117,20 @@ def normalize_prefs(raw: Any, *, valid_categories: Any = None) -> dict[str, Any]
     return prefs
 
 
+def resolve_timezone(device_timezone: Any, saved_timezone: Any) -> str:
+    """The time zone quiet hours and the digest are read in. ONE rule, used by every sender.
+
+    The zone of the person's most recently registered phone wins: the app refreshes it every time it starts, so it is
+    where the person is now. The zone saved with the preferences is only a snapshot from the last time a quiet-hours or
+    digest control was edited (there is no screen where a person picks a zone on purpose), so it is the fallback for
+    someone with no phone registered, and the settings screens refresh it when they open and it differs.
+    "" when neither is known (the sender then reads the clock in US Eastern, see UNKNOWN_TZ_QUIET_PADDING_HOURS)."""
+
+    from modules import push_tokens
+
+    return push_tokens.normalize_timezone(device_timezone) or push_tokens.normalize_timezone(saved_timezone)
+
+
 def prefs_from_settings(settings: Any, *, valid_categories: Any = None) -> dict[str, Any]:
     blob = settings.get(SETTINGS_KEY) if isinstance(settings, Mapping) else None
     return normalize_prefs(blob, valid_categories=valid_categories)

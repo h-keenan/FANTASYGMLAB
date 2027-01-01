@@ -36,6 +36,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
+from modules import season_clock
 from modules.nfl_teams import NFL_TEAM_CODES, TEAM_CODE_ALIASES, canonical_team
 from modules.player_identity import ensure_identity_columns, normalize_player_id
 from modules.player_names import GENERATIONAL_SUFFIXES, loose_name_key, normalize_player_name
@@ -840,7 +841,7 @@ def default_season() -> int:
 
         return int(sleeper.default_player_stats_season())
     except Exception:
-        return time.gmtime().tm_year
+        return season_clock.current_season()
 
 
 def validate_player_ids(player_ids: Any, index: PlayerIndex | None = None) -> list[str]:
@@ -1131,6 +1132,7 @@ MANUAL_SUPPORTED_ROUTES: tuple[str, ...] = (
     "/alerts/read",
     "/team-stance",  # the person's own declared Team Situation (contender / rebuild ...); the only posture a lone roster can have
     "/draft-picks",  # answers with an empty list and reason manual_not_supported
+    "/settings-check",  # shows what the person typed (source "you"); nothing to ask
     "/save",
 )
 _SUPPORTED_DYNAMIC_ROUTES = (re.compile(r"^/players/[^/]+/rank$"),)

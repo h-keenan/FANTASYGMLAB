@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { AccountContent } from "./AccountContent";
@@ -239,5 +239,23 @@ describe("AccountContent grouped layout", () => {
     expect(screen.getByText("Experience level")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/legal/privacy");
     expect(screen.getByTestId("help-link")).toBeInTheDocument();
+  });
+});
+
+describe("a guest's Account page", () => {
+  it("offers an account first and asks properly before the guest's leagues are lost", async () => {
+    const onGuestLeave = vi.fn().mockResolvedValue(undefined);
+    const props = renderContent({ guest: true, onGuestLeave });
+    expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(onGuestLeave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out and lose guest data" }));
+    await waitFor(() => expect(onGuestLeave).toHaveBeenCalledWith("sign-out"));
+    expect(props.onSignOut).not.toHaveBeenCalled();
+  });
+
+  it("a real account sees none of it", () => {
+    renderContent();
+    expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
   });
 });

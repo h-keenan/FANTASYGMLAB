@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   assignSlot,
+  awayTakenText,
+  awayWarning,
   canReportRow,
   commandBody,
   commandOutcome,
@@ -12,6 +14,8 @@ import {
   gameTimeLabel,
   groupLeagues,
   isLeaguesOff,
+  LEAGUE_AI_RUNNING,
+  LEAGUE_HELD,
   leagueScreen,
   leaguesEntryVisible,
   lineupDirty,
@@ -21,6 +25,7 @@ import {
   nextFreeAgentPage,
   ordinal,
   refreshDelay,
+  sendOnce,
   signupClosed,
   slotCandidates,
   type LeagueDayResponse,
@@ -112,6 +117,40 @@ describe("commands", () => {
     expect(ids.idFor("cut:y")).not.toBe(first);
     ids.settle("cut:x");
     expect(ids.idFor("cut:x")).not.toBe(first);
+  });
+  it("sends a retried write under the id of the first try until the server answers", async () => {
+    let n = 0;
+    const ids = createCommandIds(() => `id-number-${++n}`);
+    const seen: string[] = [];
+    const lost = () => Object.assign(new Error("Failed to fetch"), { status: 0 });
+    await expect(sendOnce("accept:t1", async (id) => { seen.push(id); throw lost(); }, ids)).rejects.toThrow();
+    await expect(sendOnce("accept:t1", async (id) => { seen.push(id); throw Object.assign(new Error("Server error"), { status: 503 }); }, ids)).rejects.toThrow();
+    expect(await sendOnce("accept:t1", async (id) => { seen.push(id); return { ok: true }; }, ids)).toEqual({ ok: true });
+    expect(new Set(seen).size).toBe(1); // three tries, one id
+    await sendOnce("accept:t1", async (id) => { seen.push(id); return { ok: true }; }, ids);
+    expect(seen[3]).not.toBe(seen[0]); // an answer ended it: the next tap is a new action
+    await expect(sendOnce("cut:p", async (id) => { seen.push(id); throw Object.assign(new Error("no"), { status: 422 }); }, ids)).rejects.toThrow();
+    await sendOnce("cut:p", async (id) => { seen.push(id); return { ok: true }; }, ids);
+    expect(seen[4]).not.toBe(seen[5]); // a 4xx is an answer too
+    await sendOnce("claim:x", async (id) => { seen.push(id); return { ok: false, reason: "busy" }; }, ids);
+    await sendOnce("claim:x", async (id) => { seen.push(id); return { ok: true }; }, ids);
+    expect(seen[6]).toBe(seen[7]); // "busy" asks to be tried again with the same id
+  });
+  it("warns after a missed week, calmly and truthfully, and says what the AI GM does once it runs the team", () => {
+    const away = { missed: 1, after: 2, takeover: true, ai_runs: false, taken_over: false };
+    const warn = awayWarning(away)!;
+    expect(warn.title).toBe("You missed a week");
+    expect(warn.line).toContain("One more missed week and an AI GM runs your team");
+    for (const word of ["lineup", "claims and drops", "injured list", "trade"]) expect(warn.line).toContain(word);
+    expect(warn.button).toBe("I'm here");
+    expect(awayWarning({ ...away, missed: 0 })).toBeNull();
+    expect(awayWarning({ ...away, takeover: false })).toBeNull(); // the commissioner switched it off: nothing is lost by being away
+    expect(awayWarning({ ...away, taken_over: true, ai_runs: true })).toBeNull();
+    expect(awayWarning(undefined)).toBeNull(); // an older server says nothing
+    expect(awayTakenText({ ai_runs: true })).toContain("injured list");
+    expect(awayTakenText({ ai_runs: false })).toContain("Nobody is running your team");
+    expect(awayTakenText(undefined)).toBe(LEAGUE_AI_RUNNING);
+    for (const t of [warn.line, LEAGUE_AI_RUNNING, LEAGUE_HELD]) expect(t).not.toMatch(/[\u2014\u2013]/);
   });
   it("sends the week and the id", () => {
     expect(commandBody({ kind: "cut", player: "p1" }, 4, "abcdefgh")).toEqual({ kind: "cut", player: "p1", command_id: "abcdefgh", expected_week: 4 });

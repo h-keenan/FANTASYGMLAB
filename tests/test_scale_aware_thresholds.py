@@ -21,6 +21,8 @@ from modules import trade_ideas as ti
 from modules import value_scale
 from tests import scale_aware_support as support
 
+pytestmark = pytest.mark.usefixtures("mid_season_2026")
+
 FIXTURES = Path(__file__).parent / "fixtures"
 FLAG = support.FLAG
 

@@ -267,6 +267,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
       <View style={styles.content}>
           <PremiumLock
             title={discovery.upsell?.title || 'Draft with real-time recommendations'}
+            cta={discovery.upsell?.cta}
             description={
               discovery.upsell?.body ||
               'Live Draft is a Pro feature: Best Available/Best Fit picks, a live roster-strength board, and positional-run alerts while your draft is actually happening.'

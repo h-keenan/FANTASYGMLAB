@@ -85,7 +85,10 @@ ERROR_MESSAGES = {
         "to value the rosters accurately."
     ),
 }
-FEATURE_SUPPORT = features_for(MFL_LABEL, espn_leagues.ESPN_FEATURE_SUPPORT, espn_leagues.ESPN_NOT_AVAILABLE_MESSAGE)
+FEATURE_SUPPORT = features_for(
+    MFL_LABEL, espn_leagues.ESPN_FEATURE_SUPPORT, espn_leagues.ESPN_NOT_AVAILABLE_MESSAGE,
+    players_note="Player values for your lineup slots. MFL's scoring and league type aren't read, so values assume PPR scoring and a dynasty league.",
+)
 
 # MFL team abbreviations that differ from Sleeper's (ESPN's aliases cover JAC, OAK, ...).
 _MFL_TEAM_ALIASES = {"GBP": "GB", "KCC": "KC", "NEP": "NE", "NOS": "NO", "SFO": "SF", "TBB": "TB", "LVR": "LV", "SDC": "LAC"}
@@ -102,6 +105,7 @@ _SLOT = {
 }
 _OFFENSE_FLEX_ONLY = {"RB", "WR", "TE", "RB+WR", "WR+TE", "RB+WR+TE"}
 _STARTER_ORDER = ["QB", "RB", "WR", "TE", "WRRB_FLEX", "REC_FLEX", "FLEX", "SUPER_FLEX", "K", "DEF", "DL", "LB", "DB", "IDP_FLEX"]
+_MAX_QB_RANGE_SLOTS = 2  # a QB range never adds more than this many superflex slots
 _NAME_SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
 _STATUS_SLOT = {"INJURED_RESERVE": "RESERVE", "TAXI_SQUAD": "TAXI"}
 
@@ -248,10 +252,12 @@ def normalize_team_abbreviation(raw: Any) -> str:
 def roster_positions_from_league(league: dict[str, Any]) -> list[str]:
     """Lineup slots from MFL's per-position ``limit`` ("min" or "min-max").
 
-    Only the guaranteed minimum of each position is a fixed slot. Starters MFL
-    counts beyond those minimums can be filled by any ranged position; when
-    every ranged position is a skill position (RB/WR/TE), the remainder is a
-    FLEX slot, otherwise it is left out rather than guessed."""
+    Only the guaranteed minimum of each position is a fixed slot. A QB range
+    ("1-2") means the league can start a second quarterback: one QB plus a
+    SUPER_FLEX slot for each extra one allowed (taken out of the starters MFL
+    counts beyond the minimums). Starters left over can be filled by any other
+    ranged position; when every one of those is a skill position (RB/WR/TE),
+    the remainder is a FLEX slot, otherwise it is left out rather than guessed."""
 
     starters = league.get("starters") if isinstance(league.get("starters"), dict) else {}
     counts: dict[str, int] = {}
@@ -266,9 +272,12 @@ def roster_positions_from_league(league: dict[str, Any]) -> list[str]:
         low = safe_int(low_text, 0)
         high = safe_int(high_text, low) if high_text else low
         minimum_total += low
-        if high > low:
-            ranged.append(name)
         token = _SLOT.get(name)
+        if name == "QB" and low > 0 and high > low:
+            counts["SUPER_FLEX"] = counts.get("SUPER_FLEX", 0) + min(high - low, _MAX_QB_RANGE_SLOTS)
+            minimum_total += min(high - low, _MAX_QB_RANGE_SLOTS)
+        elif high > low:
+            ranged.append(name)
         if token and low > 0:
             counts[token] = counts.get(token, 0) + low
     leftover = safe_int(starters.get("count"), 0) - minimum_total

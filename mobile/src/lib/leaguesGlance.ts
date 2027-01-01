@@ -74,7 +74,7 @@ export interface LeaguesGlanceResponse {
   lens: string;
   leagues: LeagueGlance[];
   failed_leagues: LeagueGlanceFailedLeague[];
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   cache_ttl_seconds: number;
 }
 

@@ -1,7 +1,6 @@
 import { InteractionManager, Platform } from 'react-native';
 import Purchases, {
   INTRO_ELIGIBILITY_STATUS,
-  PURCHASES_ERROR_CODE,
   type PurchasesError,
   type PurchasesOffering,
   type PurchasesPackage,
@@ -20,6 +19,8 @@ import {
   type SyncOutcome,
 } from './purchaseSync';
 import { announcePlanChanged } from './planChange';
+import { createLatePlanWatcher } from './latePlanChange';
+import { isPurchaseCancel, isPurchasePending, purchaseErrorMessage } from './purchaseErrors';
 import { resolveEligibility, type IntroEligibility } from './freeTrial';
 import {
   FREE,
@@ -75,21 +76,17 @@ export function configureRevenueCat(): void {
 }
 
 // A purchase can complete outside the Paywall (the store finishing a pending or "ask to buy" charge later, a purchase made on
-// another device). The SDK tells us when the customer's entitlements change; when Pro appears that we have not announced,
-// say so through the same plan-changed step the purchase helpers use.
-let lastSeenTier: EntitlementTier | null = null;
+// another device). The SDK tells us when the customer's entitlements change; when Pro appears that we have not announced, the
+// watcher asks the server to confirm the plan and then says so through the same plan-changed step the purchase helpers use
+// (lib/latePlanChange.ts, tested without the SDK).
+const latePlan = createLatePlanWatcher({ sync: () => syncPurchasesNow(), announce: announcePlanChanged });
 function watchForLatePlanChange(): void {
   try {
     void Purchases.getCustomerInfo()
-      .then((info) => {
-        if (lastSeenTier === null) lastSeenTier = resolveEntitlementTier(info);
-      })
+      .then((info) => latePlan.seed(resolveEntitlementTier(info)))
       .catch(() => {});
     Purchases.addCustomerInfoUpdateListener((info) => {
-      const tier = resolveEntitlementTier(info);
-      const before = lastSeenTier;
-      lastSeenTier = tier;
-      if (before !== null && !isAtLeast(before, PRO) && isAtLeast(tier, PRO)) announcePlanChanged();
+      void latePlan.onTier(resolveEntitlementTier(info));
     });
   } catch {
     // Never let a listener problem break configuration.
@@ -243,7 +240,9 @@ export interface PurchaseOutcome {
   purchased: boolean;
   /** True if the user backed out of the store sheet — not an error, don't show one. */
   cancelled: boolean;
-  /** Set only for a genuine failure the user should be told about. */
+  /** True when the store is waiting for someone to approve the purchase (Ask to Buy): not a failure, Pro unlocks on its own later. */
+  pending?: boolean;
+  /** Plain words for what happened, set when the person should be told (a failure, or a purchase waiting for approval). */
   errorMessage?: string;
   /** The resolved tier after the purchase, when one completed. Front Office
    * has no purchasable store products yet, so this is 'pro' for every
@@ -269,15 +268,16 @@ export async function purchasePackage(pack: PurchasesPackage): Promise<PurchaseO
     // The store charged. Whatever the SDK's own view says, ask the server to confirm (or apply) the plan.
     const followUp = followUpAfterSync(await syncPurchasesNow());
     const purchased = isAtLeast(tier, PRO) || followUp === 'unlocked';
-    lastSeenTier = tier;
+    latePlan.record(tier);
     if (purchased) announcePlanChanged();
     return { purchased, cancelled: false, tier, followUp };
   } catch (e) {
     const error = e as PurchasesError;
-    if (error.code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) {
+    if (isPurchaseCancel(error.code)) {
       return { purchased: false, cancelled: true };
     }
-    return { purchased: false, cancelled: false, errorMessage: error.message ?? 'Purchase failed.' };
+    // Ask to Buy and the like: the store holds the purchase for approval and the late-plan watcher unlocks it when it lands.
+    return { purchased: false, cancelled: false, pending: isPurchasePending(error.code), errorMessage: purchaseErrorMessage(error.code) };
   }
 }
 
@@ -296,7 +296,7 @@ export async function restorePurchases(): Promise<RestoreOutcome> {
   const active = isAtLeast(resolveEntitlementTier(info), PRO);
   if (!active) return { active: false, followUp: null };
   const followUp = followUpAfterSync(await syncPurchasesNow());
-  lastSeenTier = resolveEntitlementTier(info);
+  latePlan.record(resolveEntitlementTier(info));
   announcePlanChanged();
   return { active: true, followUp };
 }

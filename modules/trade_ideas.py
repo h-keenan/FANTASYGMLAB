@@ -39,7 +39,7 @@ from modules.team_eval import (
     team_strategy_label,
     team_strategy_mode,
 )
-from modules import manager_start_rate, posture_model, season_clock
+from modules import manager_start_rate, posture_model, roster_ownership, season_clock
 from modules import roster_value_model
 from modules.roster_needs import SHALLOW_POSITIONS, assessment_from_model, room_records, true_shallow_position_needs
 from modules.rankings import (
@@ -103,6 +103,9 @@ PICK_TIER_BASE_VALUES = {
     3: {"early": 1600, "mid": 1450, "late": 1350},
     4: {"early": 850, "mid": 650, "late": 500},
 }
+# The league's own rookie-draft length decides which rounds exist; this only bounds a startup-style draft setting (25+ rounds)
+# so the pick list stays a sane size. Rounds past 4 are priced by _round_tier_base_value's existing curve.
+MAX_PICK_ROUNDS = 10
 PICK_TIER_MULTIPLIERS = {
     "early": 1.10,
     "mid": 1.0,
@@ -713,7 +716,7 @@ def pick_value_components(
     if next_draft_year:
         years_out = max(0, season - int(next_draft_year))
     else:
-        years_out = max(0, season - (season_clock.calendar_year() + 1))
+        years_out = max(0, season - season_clock.upcoming_draft_year())
     projection = _pick_range_projection(
         float_or_default_any(context.get("slot_percentile"), 0.5),
         years_out,
@@ -799,10 +802,10 @@ def _build_roster_pick_assets(
     platform_adapter = adapter or get_sleeper_adapter()
     league = platform_adapter.get_league(league_id)
     draft_rounds = _safe_int(league.get("settings", {}).get("draft_rounds"), 4) or 4
-    draft_rounds = max(1, min(draft_rounds, 6))
+    draft_rounds = max(1, min(draft_rounds, MAX_PICK_ROUNDS))
 
     traded_picks = platform_adapter.get_traded_picks(league_id)
-    league_year = _safe_int(league.get("season"), season_clock.calendar_year()) or season_clock.calendar_year()
+    league_year = _safe_int(league.get("season"), season_clock.current_season()) or season_clock.current_season()
     draft_context = draft_status if isinstance(draft_status, dict) else {}
     current_pick_year = _safe_int(draft_context.get("draft_year"), league_year) or league_year
     # Redraft defaults to post-draft (no invented current-year board) unless
@@ -4781,6 +4784,29 @@ class _TradePipelineProfile:
 
 
 @runtime_trace.traced("trade_board_generation", phase="trade_generation")
+def _managers_of(row) -> frozenset:
+    getter = getattr(row, "get", None)
+    if getter is None:
+        return frozenset()
+    return roster_ownership.managers_of_row(getter("owner_id"), getter("co_owner_ids"))
+
+
+def _my_managers(df_summary, my_roster_key: int) -> frozenset:
+    """Everyone who manages my roster (owner and co-owners)."""
+
+    for _, row in df_summary.iterrows():
+        if _safe_int(row.get("roster_id")) == my_roster_key:
+            return _managers_of(row)
+    return frozenset()
+
+
+def _partner_is_me(partner_row, my_managers: frozenset) -> bool:
+    """A roster that shares a manager with mine (someone who owns one team and co-owns another)
+    is not a trade partner: that would be a trade with yourself."""
+
+    return bool(my_managers & _managers_of(partner_row))
+
+
 def _partner_is_managed(partner_row) -> bool:
     """False for an orphan team: Sleeper reports ``owner_id`` null when nobody
     manages the roster, so no one could ever see or accept an offer to it.
@@ -5622,10 +5648,11 @@ def _build_trade_ideas_impl(
     alternative_ideas: List[Dict[str, Any]] = []
     alternative_keys: set = set()
     partner_rows = []
+    my_managers = _my_managers(df_summary, my_roster_key)
     for _, partner_row in df_summary.iterrows():
         if _safe_int(partner_row["roster_id"]) == my_roster_key:
             continue
-        if not _partner_is_managed(partner_row):
+        if not _partner_is_managed(partner_row) or _partner_is_me(partner_row, my_managers):
             continue
         partner_rows.append(partner_row)
     start_rates = _start_rates_for(league_id, df_players)
@@ -8251,9 +8278,10 @@ def _build_my_player_fallback_ideas(
         limit=8,
     )
 
+    my_managers = _my_managers(df_summary, my_roster_key)
     for _, partner_row in df_summary.iterrows():
         partner_roster_id = _safe_int(partner_row.get("roster_id"))
-        if partner_roster_id <= 0 or partner_roster_id == my_roster_key:
+        if partner_roster_id <= 0 or partner_roster_id == my_roster_key or _partner_is_me(partner_row, my_managers):
             continue
         if not _partner_is_managed(partner_row):
             diagnostics["partners_skipped_orphan"] = _safe_int(diagnostics.get("partners_skipped_orphan"), 0) + 1

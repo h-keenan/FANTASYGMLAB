@@ -76,7 +76,9 @@ def say(reason: str, **extra: Any) -> dict[str, Any]:
 
 # --------------------------------------------------------------------------- caches and limits
 
-_ROOMS = core._Lru(16)  # league id -> a state that is never mutated (the log folded to some seq); only an accelerator, the log decides
+# league id -> a state that is never mutated (the log folded to some seq); only an accelerator, the log decides. As many as snapshots: a room that
+# falls out is read from its first event again on every poll. About 25 KB each.
+_ROOMS = core._Lru(core.LEAGUES_IN_MEMORY)
 _SEEN: dict[tuple[str, str], int] = {}
 _SEEN_LOCK = threading.Lock()
 
@@ -383,10 +385,10 @@ def touch(store: LeagueStore, lid: str, user_id: str, now: datetime) -> None:
         if at - _SEEN.get((lid, user_id), -10 ** 12) < TOUCH_EVERY:
             return
         _SEEN[(lid, user_id)] = at
-    row = {"league_id": lid, "user_id": user_id, "seen_at": iso(now)}
-    ok, err = store.b.insert(DRAFT_PRESENCE, row)
-    if not ok and err == CONFLICT:
-        _, err = store.b.update(DRAFT_PRESENCE, filters={"league_id": lid, "user_id": user_id}, values={"seen_at": row["seen_at"]})
+    keys, seen = {"league_id": lid, "user_id": user_id}, {"seen_at": iso(now)}
+    rows, err = store.b.update(DRAFT_PRESENCE, filters=keys, values=seen)  # the row is there on every visit but the first
+    if not rows and not err:
+        store.b.insert(DRAFT_PRESENCE, {**keys, **seen})  # a conflict means another process just wrote it: they are here either way
 
 
 def here_now(store: LeagueStore, lid: str, now: datetime) -> set[str] | None:
@@ -410,8 +412,10 @@ def _member(store: LeagueStore, league: Mapping[str, Any], user_id: str) -> Mapp
 def gate(store: LeagueStore, league_id: str, user_id: str, *, host: bool = False):
     """(league, member, None) or (None, None, the reply). A stranger gets the one ``league_not_found`` a league that does not exist gets."""
 
+    from modules.sim import real_week  # late: it builds on this package's league core
+
     row = store.get(league_id)
-    if row is None or row.get("variant") != "private":
+    if row is None or row.get("variant") != "private" or (row.get("real_season") is not None and not real_week.real_enabled()):
         return None, None, say("league_not_found")
     me = _member(store, row, user_id)
     if me is None:

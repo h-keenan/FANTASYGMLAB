@@ -8,6 +8,7 @@ import type { DraftSignalRow } from './draftSignals';
 import type { PlayoffBracket } from './playoffBracket';
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from './apiDefaults';
 import type { SimNotificationsResponse } from './simNotifications';
+import { usableCheck, type SettingsCheck, type SettingValue } from './leagueSettingsCheck';
 import { AppState } from 'react-native';
 import type { VerdictAssumptions, VerdictFeedbackReason } from './verdictTrust';
 import type { reportBody } from './reportProblem';
@@ -149,6 +150,8 @@ async function performRequest<T>(
       method: init?.method ?? 'GET',
       headers: {
         Authorization: `Bearer ${accessToken}`,
+        // Says what this client is, so locked cards only talk about an app trial to the app.
+        'X-Dgm-Client': 'app',
         ...(init?.jsonBody !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
       // Privacy mode is display-only: masked labels never go back to the server.
@@ -295,7 +298,6 @@ export interface SleeperLeagueLookupResponse {
   partial?: boolean;
   partial_message?: string;
   /** Present only when a pending ref code was sent. `pending_verification`: guest/unverified, keep the code. */
-  referral?: { attempted?: boolean; ok?: boolean; pending_verification?: boolean; message?: string };
 }
 
 export type SaveLeagueReason =
@@ -393,6 +395,8 @@ export interface EspnLeaguePreviewResponse {
     unmapped_players?: Array<{ name: string; position: string; team: string; fantasy_team: string; reason: string }>;
   };
   features?: Array<{ feature: string; status: 'available' | 'not_available'; note: string }>;
+  /** Questions the platform could not answer (lib/leagueSettingsCheck.ts). Absent on an older server. */
+  settings_check?: SettingsCheck;
 }
 
 export interface SaveLeagueResponse {
@@ -574,7 +578,7 @@ export interface PlayoffOddsResponse {
   season?: string;
   /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 // Games (Season Simulator + Pick'em) — GET/POST .../games/*, see
@@ -615,7 +619,7 @@ export interface GamesSeasonSimResponse {
   ok: boolean;
   reason: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   my_roster_id?: string;
   my_team: GamesOddsRow | null;
   teams: GamesSimTeam[];
@@ -634,7 +638,7 @@ export interface GamesWhatIfResponse {
   ok: boolean;
   reason: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   baseline?: GamesOddsRow;
   scenario?: GamesOddsRow;
   change?: {
@@ -737,7 +741,7 @@ export interface TradeOddsEffectResponse {
   /** Top-level not-ready state: premium_required, offseason, no_games_left, ... */
   reason: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   results: TradeOddsEffectItem[];
 }
 
@@ -856,6 +860,9 @@ export interface RookieAdpBoard {
   rows: RookieAdpBoardRow[];
   source: AdpSource | null;
   est_sf_note?: string | null;
+  /** True before the NFL draft: the listed rookies would be last season's class, so none are sent. */
+  class_pending?: boolean;
+  class_year?: number | null;
 }
 
 export interface QuickViewAdp {
@@ -879,7 +886,7 @@ export interface DraftCenterResponse {
   partner_cards: DraftCard[];
   /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 export interface WaiverTeamDefenseContext {
@@ -2132,7 +2139,7 @@ export interface GmPlanResponse {
   trade_window?: TradeWindow;
   /** Free callers get quiet: true with is_premium: false (GM Plan is Premium). */
   is_premium?: boolean;
-  upsell?: { title?: string; body?: string } | null;
+  upsell?: { title?: string; body?: string; cta?: string } | null;
 }
 
 export interface TradeCounterAction {
@@ -2476,8 +2483,10 @@ export interface PendingTradeOutcomesResponse {
  * ever present once a real signal exists; `verdict`/`verdict_label` are null
  * whenever status is 'insufficient_data', never a fabricated call. */
 export interface TradeOutcomeResultSummary {
-  status: 'ready' | 'insufficient_data';
+  status: 'ready' | 'insufficient_data' | 'waiting';
   reason: string;
+  /** Plain words for a 'waiting' result (no games since the trade yet). */
+  message?: string;
   verdict: 'worked_out' | 'didnt_pan_out' | 'mixed' | 'neutral' | null;
   verdict_label?: string;
   confidence?: 'low' | 'medium' | 'high';
@@ -2617,7 +2626,7 @@ export interface RoundupResponse {
   season: RoundupSeasonTally | null;
   method: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
 }
 
 /** In-app twin of the weekly roundup push, on the Alerts feed. */
@@ -2698,6 +2707,9 @@ export interface TradeOutcomeHistoryResponse {
   outcomes: PastTradeOutcome[];
   /** True when the server could not read the table: the empty list is not an answer. */
   could_not_read?: boolean;
+  /** Older trades remain: ask again with `next_offset`. */
+  has_more?: boolean;
+  next_offset?: number | null;
 }
 
 export interface RecapTradeAsset {
@@ -3047,7 +3059,7 @@ export interface UsageGate {
   gated: true;
   required: 'pro';
   unlocks: string[];
-  upsell: { title: string; body: string };
+  upsell: { title: string; body: string; cta?: string };
 }
 
 export interface UsageProfile {
@@ -3242,6 +3254,12 @@ export interface ScheduleResponse {
   ok: true;
   team: string | null;
   season?: number;
+  /** "current" (this or the coming season), "finished" (last season, the next is not out), "not_published". */
+  season_state?: "current" | "finished" | "not_published";
+  /** The season in words, e.g. "2026 season (finished)". */
+  heading?: string;
+  /** Plain line under the heading, e.g. "The 2027 schedule is not out yet." Empty when there is nothing to add. */
+  notice?: string;
   weeks: ScheduleWeek[];
 }
 
@@ -3426,7 +3444,7 @@ export interface CollegeProspectsResponse {
   own_lists_available?: boolean;
   /** The list is free; `false` only means grading and following are Pro. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
   /** Rows matching the query before paging, and the whole catalog. Absent from older servers. */
   total?: number;
   total_all?: number;
@@ -3926,6 +3944,7 @@ export interface PortfolioFailedLeague {
 export interface PortfolioUpsell {
   title: string;
   body: string;
+  cta?: string;
 }
 
 export interface PortfolioResponse {
@@ -3991,7 +4010,7 @@ export interface PortfolioExposureResponse {
   lens: string;
   exposure: PortfolioExposure | null;
   skipped_leagues: PortfolioFailedLeague[];
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   reason?: string;
 }
 
@@ -4316,7 +4335,7 @@ export interface TradeFinderResponse extends Omit<TradeHubResponse, 'ideas'> {
   search?: TradeFinderSearch;
   /** Pro-only feature: false (with `upsell`) when the server withheld the ideas. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 export interface AllTradesEntitlement {
@@ -4350,6 +4369,8 @@ const MAX_PLAYER_IDS_PER_REQUEST = 300;
 export interface PremiumUpsell {
   title: string;
   body: string;
+  /** The button word for this person ("Upgrade", "Resubscribe", ...). Older servers omit it. */
+  cta?: string;
 }
 
 export interface LiveDraftSummary {
@@ -4874,7 +4895,7 @@ export const api = {
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
     lobbyCall<SimLobbyEnvelope>(code, "", { method: "DELETE" }),
-  // Friend leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
+  // Friends leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
   // Real NFL leagues (REAL_LEAGUES_ENABLED): the options page answers 404 while the flag is off, so the choice never appears.
   getRealLeagueOptions: () => authorizedRequest<RealOptions>("/v1/sim/real-leagues/options"),
   createRealLeague: async (body: SimLobbyCreateBody & { birth_month?: number; birth_year?: number }) =>
@@ -5480,13 +5501,9 @@ export const api = {
     authorizedFetch<CareerResponse>(`/v1/players/${encodeURIComponent(playerId)}/career`),
   getPlayerSchedule: (playerId: string) =>
     authorizedFetch<ScheduleResponse>(`/v1/players/${encodeURIComponent(playerId)}/schedule`),
-  // `referralCode`: pending invite code (lib/referralCapture.ts); the server
-  // credits the referrer when the username resolves.
-  lookupSleeperLeagues: (username: string, referralCode?: string) => {
-    const params: string[] = [];
-    if (username) params.push(`username=${encodeURIComponent(username)}`);
-    if (referralCode) params.push(`referral_code=${encodeURIComponent(referralCode)}`);
-    const query = params.length ? `?${params.join('&')}` : '';
+  // A read: it saves nothing and credits nobody (an invite is redeemed by `redeemReferral`).
+  lookupSleeperLeagues: (username: string) => {
+    const query = username ? `?username=${encodeURIComponent(username)}` : '';
     return authorizedFetch<SleeperLeagueLookupResponse>(`/v1/sleeper/leagues${query}`);
   },
   // Cap-enforced server-side (free vs. premium) — check `reason === 'at_cap'`
@@ -5498,6 +5515,8 @@ export const api = {
     makeDefault?: boolean;
     /** ESPN leagues only: the team the user picked as theirs. */
     rosterId?: string;
+    /** Imported leagues: the answers to the import step's settings questions (lib/leagueSettingsCheck.ts). */
+    settingsAnswers?: Record<string, SettingValue>;
   }) =>
     authorizedPost<SaveLeagueResponse>('/v1/leagues/save', {
       league_id: input.leagueId,
@@ -5505,12 +5524,33 @@ export const api = {
       league_name: input.leagueName ?? '',
       make_default: input.makeDefault ?? false,
       roster_id: input.rosterId ?? '',
+      ...(input.settingsAnswers ? { settings_answers: input.settingsAnswers } : {}),
     }),
+  /** The league settings check. A 404 or a body without rows (an older server) answers null: show nothing. Other failures throw. */
+  getLeagueSettingsCheck: async (leagueId: string): Promise<SettingsCheck | null> => {
+    try {
+      return usableCheck(await authorizedFetch<unknown>(`/v1/leagues/${encodeURIComponent(leagueId)}/settings-check`));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+  /** Saves answers (a null clears one) or "not now" (`later`), and answers the fresh check. */
+  saveLeagueSettingsCheck: async (
+    leagueId: string,
+    input: { answers: Record<string, SettingValue | null>; later?: boolean },
+  ): Promise<SettingsCheck | null> =>
+    usableCheck(
+      await authorizedPost<unknown>(`/v1/leagues/${encodeURIComponent(leagueId)}/settings-check`, {
+        answers: input.answers,
+        later: input.later === true,
+      }),
+    ),
   getLeagueWarmupStatus: (leagueId: string) =>
     authorizedFetch<import('./leagueWarmup').WarmupStatus>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/warmup-status`,
     ),
-  previewImportedLeague: (platform: 'fleaflicker' | 'mfl', leagueId: string, season: number) =>
+  previewImportedLeague: (platform: 'fleaflicker' | 'mfl', leagueId: string, season: number | null) =>
     authorizedPost<EspnLeaguePreviewResponse>('/v1/import/preview', { platform, league_id: leagueId, season }),
   getYahooStatus: () => authorizedFetch<YahooStatusResponse>('/v1/yahoo/status'),
   /** Yahoo's authorize URL for the signed-in user (signed state). 'app' returns to the fantasygmlab://yahoo deep link. */
@@ -5530,7 +5570,7 @@ export const api = {
       season: input.season ?? 0,
     }),
   deleteEspnCredentials: () => authorizedDelete<EspnCredentialsResponse>('/v1/espn/credentials'),
-  previewEspnLeague: (leagueId: string, season: number) =>
+  previewEspnLeague: (leagueId: string, season: number | null) =>
     authorizedPost<EspnLeaguePreviewResponse>('/v1/espn/leagues/preview', { league_id: leagueId, season }),
   getGmTargets: (leagueId: string) =>
     authorizedFetch<GmTargetsResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/gm-targets`),
@@ -5650,7 +5690,7 @@ export const api = {
       theme_mode: body.themeMode,
       last_league_id: body.lastLeagueId,
       last_league_name: body.lastLeagueName,
-    }),
+    }).then(requireSettingsOk),
   markAlertRead: (leagueId: string, alertKey: string) =>
     authorizedPost<{ ok: boolean; reason: string }>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/alerts/read`,
@@ -5822,7 +5862,8 @@ export const api = {
     authorizedDelete<{ ok: boolean }>(`/v1/community/shared-trades/${encodeURIComponent(id)}`),
   reportSharedCommunityTrade: (id: string, reason = '') =>
     authorizedPost<{ ok: boolean }>(`/v1/community/shared-trades/${encodeURIComponent(id)}/report`, { reason }),
-  getTradeOutcomeHistory: () => authorizedFetch<TradeOutcomeHistoryResponse>('/v1/trade-outcomes/history'),
+  getTradeOutcomeHistory: (offset = 0) =>
+    authorizedFetch<TradeOutcomeHistoryResponse>(`/v1/trade-outcomes/history${offset > 0 ? `?offset=${offset}` : ''}`),
   // Decision Memory: "Your track record" (basic free, advanced Pro) + decision log write (fails soft server-side).
   getTrackRecord: () => authorizedFetch<TrackRecordResponse>('/v1/decisions/track-record'),
   recordDecision: (body: RecordDecisionBody) =>
@@ -5833,6 +5874,9 @@ export const api = {
       { outcome },
     ),
   getMyReferralCode: () => authorizedFetch<ReferralStatusResponse>('/v1/referrals/my-code'),
+  /** Credit the inviter for this account (POST /v1/referrals/redeem). `settled` true: the stored code may be forgotten. */
+  redeemReferral: (code: string) =>
+    authorizedPost<{ ok: boolean; status: string; settled: boolean; message: string }>('/v1/referrals/redeem', { code }),
   getGuessThePlayerLeaderboard: (leagueId: string) =>
     authorizedFetch<GuessThePlayerLeaderboardResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/guess-the-player/leaderboard`,

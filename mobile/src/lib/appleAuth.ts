@@ -26,10 +26,9 @@ export async function signInWithApple(opts: { linkGuest?: boolean } = {}): Promi
     const rawNonce = Crypto.randomUUID();
     const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
     const credential = await AppleAuthentication.signInAsync({
-      requestedScopes: [
-        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-        AppleAuthentication.AppleAuthenticationScope.EMAIL,
-      ],
+      // Email only: the app never reads or stores the name Apple can hand over (display names are typed by the person),
+      // so it is not requested and not declared in the App Privacy answers.
+      requestedScopes: [AppleAuthentication.AppleAuthenticationScope.EMAIL],
       nonce: hashedNonce,
     });
     if (!credential.identityToken) {
@@ -56,7 +55,7 @@ export async function signInWithApple(opts: { linkGuest?: boolean } = {}): Promi
  * Fresh single-use authorizationCode for Sign in with Apple token revocation
  * at account deletion (Apple App Review Guideline 5.1.1(v)). Apple codes expire
  * in minutes, so this re-prompts the user. Returns null if unavailable/cancelled;
- * deletion still proceeds (the server just skips revocation).
+ * deletion still proceeds (the server just skips revocation; the app says nothing about Apple either way).
  */
 export async function getAppleAuthorizationCodeForRevocation(): Promise<string | null> {
   if (!(await isAppleAuthAvailable())) return null;

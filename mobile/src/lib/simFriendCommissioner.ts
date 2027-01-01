@@ -182,8 +182,8 @@ const REASON_TEXT: Record<string, string> = {
   not_active_member: "That person is not an active manager in this league.",
   cannot_transfer_self: "You are already the commissioner.",
   commissioner_unavailable: "Commissioner tools are not set up yet.",
-  friend_leagues_unavailable: "Friend leagues are not available right now. Try again later.",
-  sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
+  friend_leagues_unavailable: "Friends leagues are not available right now. Try again later.",
+  sim_storage_unavailable: "Friends leagues are not available yet. Try again later.",
 };
 
 /** A plain sentence for a commissioner reason. The server's own message wins when it sent one (it knows the numbers). */

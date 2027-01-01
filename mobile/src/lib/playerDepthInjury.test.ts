@@ -70,3 +70,10 @@ test('an untracked current season is flagged so the body never claims no missed 
   assert.equal(injurySeasonUntracked({ ...ir, current: null }), false);
   assert.equal(injurySeasonUntracked(null), false);
 });
+
+test('on January 1 with no season from the server the injury fallback still means the season just played', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 1, 12) });
+  const ir = { ...record, current_season: undefined, seasons: [{ season: 2026, games_missed: 3, stints: [] }], current_season_tracked: false, current: { ...record.current!, unavailable: true, line: 'Knee · Injured Reserve' } } as unknown as InjuryRecordData;
+  assert.equal(injurySeasonUntracked(ir), false);
+  assert.equal(injurySeasonUntracked({ ...ir, seasons: [] }), true);
+});

@@ -31,6 +31,7 @@ PLAYERS = {
 BOARD = {
     "week": 8,
     "season": 2026,
+    "season_type": "regular",
     "teams": {
         "JAX": {"state": "in", "status_name": "STATUS_IN_PROGRESS", "opponent": "WAS", "is_home": True},
         "WAS": {"state": "in", "status_name": "STATUS_IN_PROGRESS", "opponent": "JAX", "is_home": False},
@@ -39,7 +40,7 @@ BOARD = {
 
 
 def _board(state):
-    b = {"week": 8, "season": 2026, "teams": {k: dict(v, state=state) for k, v in BOARD["teams"].items()}}
+    b = {"week": 8, "season": 2026, "season_type": "regular", "teams": {k: dict(v, state=state) for k, v in BOARD["teams"].items()}}
     return b
 
 

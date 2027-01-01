@@ -160,3 +160,33 @@ def roster_bracket_status(league_id: str, roster_id: Any, league: Mapping[str, A
     except Exception:
         logger.warning("playoff bracket status unavailable (league=%s)", league_id, exc_info=True)
         return unknown()
+
+
+def field_roster_ids(winners: Any) -> set[str]:
+    """Roster ids that appear in the winners bracket: the teams that really made the playoffs."""
+
+    ids: set[str] = set()
+    for match in _matches(winners):
+        for slot in ("t1", "t2"):
+            rid = _rid(match.get(slot))
+            if rid is not None:
+                ids.add(str(rid))
+    return ids
+
+
+def league_playoff_field(league_id: str, league: Mapping[str, Any] | None) -> set[str] | None:
+    """The real playoff field of a FINISHED league (None while it is live, when the bracket cannot be
+    read, or when it is empty): the standings then show who was really in, not a re-derived guess."""
+
+    try:
+        if not isinstance(league, Mapping) or str(league.get("status") or "").lower() != "complete":
+            return None
+        if not league_id or not str(league_id).isdigit():
+            return None
+        from modules import sleeper
+
+        field = field_roster_ids(sleeper.get_winners_bracket(str(league_id)))
+        return field or None
+    except Exception:
+        logger.warning("playoff field unavailable (league=%s)", league_id, exc_info=True)
+        return None

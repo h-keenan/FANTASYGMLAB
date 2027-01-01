@@ -24,6 +24,11 @@ import { TodayUpdatingPill } from "@/components/TodayUpdatingPill";
 import { OFFLINE_SNAPSHOT_MAX_AGE_MS, setTodayShownAt } from "@/lib/offlineToday";
 import { useOnline } from "@/lib/useOnline";
 import { useRouter } from "@/lib/useAppRouter";
+import { usableCheck, type SettingsCheck } from "@/lib/leagueSettingsCheck";
+import { isEspnLeagueId } from "@/lib/leaguePlatform";
+
+/** The longest Today waits for the settings check before it paints without it. */
+const SETTINGS_WAIT_MS = 2500;
 
 export default function DashboardPage() {
   const params = useParams<{ leagueId: string }>();
@@ -42,7 +47,7 @@ function DashboardPageBody() {
 
   const leagueId = decodeURIComponent(params.leagueId);
   const leagueName = searchParams.get("name") || UNNAMED_LEAGUE;
-  const { lens, lensReady } = useValuationLens(leagueId);
+  const { lens, lensReady, redetect } = useValuationLens(leagueId);
   // The effect below needs to know WHO is signed in, not which session object: the lazy auth client replaces the object (same
   // user, same token) when it loads on idle, and keying the fetches on the object re-sent the whole first-paint set a second
   // time once the first answers had already landed (api.ts reads the token itself, per request).
@@ -83,6 +88,12 @@ function DashboardPageBody() {
   const [teamRankings, setTeamRankings] = useState<Promise<LeagueTeamRankingsResponse> | null>(null);
   const [prefetch, setPrefetch] = useState<TeamStatusPrefetch | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The one-time "Check your league settings" read, started with the page's other reads. Today waits for it (at most
+  // SETTINGS_WAIT_MS) so the card is there with the rest of the page and never pushes it down seconds later. An older server
+  // (404) or a failed read means no card. Only an imported league can have a guessed setting: a Sleeper league never asks or waits.
+  const [settings, setSettings] = useState<{ leagueId: string; check: SettingsCheck | null } | null>(null);
+  const mayAskSettings = isEspnLeagueId(leagueId);
+  const settingsSettled = !mayAskSettings || settings?.leagueId === leagueId;
   // Bumped by the "Try again" button below — included in the fetch effect's
   // deps so a retry re-runs it without a full page reload (see
   // ErrorState.tsx for why this exists: a backgrounded-Safari timeout
@@ -128,6 +139,19 @@ function DashboardPageBody() {
     const needs = api.getMyTeamNeeds(leagueId, lens);
     matchup.then((value) => writeTodaySnapshot(userId, leagueId, lens, { matchup: value })).catch(() => {});
     needs.then((value) => writeTodaySnapshot(userId, leagueId, lens, { needs: value })).catch(() => {});
+    let settingsTimer: ReturnType<typeof setTimeout> | undefined;
+    if (mayAskSettings) {
+      const settingsRead = new Promise<SettingsCheck | null>((resolve) => {
+        settingsTimer = setTimeout(() => resolve(null), SETTINGS_WAIT_MS);
+        Promise.resolve()
+          .then(() => api.getLeagueSettingsCheck(leagueId))
+          .then(resolve, () => resolve(null));
+      });
+      void settingsRead.then((check) => {
+        clearTimeout(settingsTimer);
+        if (!cancelled) setSettings({ leagueId, check: usableCheck(check) });
+      });
+    }
     void Promise.resolve().then(() => {
       if (cancelled) return;
       setTeamRankings(rankings);
@@ -212,13 +236,13 @@ function DashboardPageBody() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, signedIn, userId, leagueId, lens, router, retryToken, armBelowFold, settleBelowFold]);
+  }, [authLoading, signedIn, userId, leagueId, lens, router, retryToken, armBelowFold, settleBelowFold, mayAskSettings]);
 
   if (authLoading && !data) {
     return <LoadingScreen label="Today" layout="dashboard" />;
   }
 
-  if ((!data && !error) || !lensReady) {
+  if ((!data && !error) || !lensReady || (!settingsSettled && !error && !lastKnown)) {
     // Show what is ready first: the page frame with height-reserving
     // skeletons, and League Pulse as soon as its own request lands, instead
     // of a splash until the slowest request finishes.
@@ -263,6 +287,14 @@ function DashboardPageBody() {
         tradeIdeasFailed={tradeIdeasFailed}
         userId={session?.user?.id}
         accountCreatedAt={session?.user?.created_at}
+        settingsCheck={settings?.leagueId === leagueId ? settings.check : null}
+        onSettingsSaved={() => {
+          // The answers change values and advice: drop the stored copies of Today, read the league's type again, and load Today again.
+          clearTodaySnapshot(userId, leagueId, "Dynasty");
+          clearTodaySnapshot(userId, leagueId, "Non-Dynasty");
+          redetect();
+          setRetryToken((token) => token + 1);
+        }}
       />
       {lastKnown || !online || refreshFailed ? (
         <TodayUpdatingPill

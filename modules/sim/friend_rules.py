@@ -43,6 +43,8 @@ _SWITCH_LABEL = {"ai_takeover": "AI GM takes over for people who are away", "bes
                  "free_pickups": "Free pickups after waivers"}
 _SWITCH_DETAIL = {
     "ai_takeover": "On: an AI GM runs a team after its manager misses two weeks in a row, or when the manager leaves. "
+                   "It sets the lineup, claims and drops players, moves hurt players to the injured list and can trade with AI teams. "
+                   "A manager who is back takes the team back with one tap, and what the AI GM already did stays. "
                    "Off: nobody touches a team whose manager is away or gone, so it makes no pickups, drops or trades until its manager is back, "
                    "a new manager takes it over, or the commissioner hands it to an AI GM.",
     "best_lineup": "On: if a manager sets no lineup for a week, the best available players start (hurt players and players on a bye do not). "
@@ -92,6 +94,14 @@ def season_weeks(teams: int, playoff_teams: int | None = None) -> int:
     """Weeks in a season of this size and playoff field (regular weeks plus playoff rounds)."""
 
     return GameSettings.parse({"teams": teams}).regular_weeks + playoff_rounds(playoff_teams or default_playoff_teams(teams))
+
+
+def trade_deadline_week(row: Mapping[str, Any], regular_weeks: int) -> int:
+    """The last week people may trade in a private league: the commissioner's deadline, or the last regular season week when the
+    commissioner chose none. The one answer every screen, reminder and trade check reads (``friend_trades.phase_closed`` judges the same rule)."""
+
+    deadline = stored(row)["trade_deadline"]
+    return int(regular_weeks) if deadline == NO_DEADLINE else int(deadline)
 
 
 def stored(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -268,6 +278,6 @@ def options(teams: int) -> dict[str, Any]:
 
 
 __all__ = ["DRAFT_ORDERS", "PLAYOFF_CHOICES", "TEAM_COUNTS", "default_playoff_teams", "playoff_choices", "member_ref", "season_weeks", "stored",
-           "say", "parse_playoff_teams", "parse_draft_order", "options", "default_trade_deadline", "trade_deadline_choices", "parse_trade_deadline",
+           "trade_deadline_week", "say", "parse_playoff_teams", "parse_draft_order", "options", "default_trade_deadline", "trade_deadline_choices", "parse_trade_deadline",
            "parse_trade_review", "TRADE_REVIEWS", "NO_DEADLINE", "waiver_of", "waiver_text", "parse_waiver", "WAIVER_MODES", "WAIVER_BUDGETS",
            "SWITCHES", "REAL_ONLY_SWITCHES", "switches_of", "switch_text", "switch_label", "emit_switches", "switch_view", "parse_switch"]

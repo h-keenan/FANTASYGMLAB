@@ -1,171 +1,164 @@
 import Link from "next/link";
 
-import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { ButtonLink } from "@/components/Button";
+import { LandingConnectLink } from "@/components/LandingConnectLink";
 import { LandingCreateLink } from "@/components/LandingCreateLink";
 import { LandingPlatforms } from "@/components/LandingPlatforms";
-import { LandingSimCarousel } from "@/components/LandingSimCarousel";
-import {
-  LANDING_SCREEN_SLIDES,
-  LANDING_COMPARE,
-  LANDING_PLATFORMS,
-  LANDING_PLATFORM_LEGEND,
-  LANDING_STEPS,
-  LANDING_TERMS,
-} from "@/lib/landingContent";
-import { PLAY_LABEL, SIM_LABEL } from "@/lib/onboardingFlow";
 import { SIM_QUICKSTART_PATH } from "@/lib/connectFlow";
-import { GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
-import { HUB_PATH, TRADE_ANALYZER_PUBLIC_PATH } from "@/lib/seo/site";
+import { LANDING_COMPARE, LANDING_EXAMPLE, LANDING_PLATFORM_NOTE, LANDING_PLATFORMS } from "@/lib/landingContent";
 import { SAMPLE_ROUTE } from "@/lib/sampleLeague";
 
 export const LANDING_HERO_CTA_ID = "lv2-hero-cta";
 
+/** A made-up player's initials. The landing shows no real player, so there is no photo to show. */
+function Initials({ name, tone }: { name: string; tone: "wr" | "rb" }) {
+  return (
+    <span className="lv3-initials" data-tone={tone} aria-hidden="true">
+      {name.split(/[.\s]+/).map((part) => part[0]).join("")}
+    </span>
+  );
+}
+
+function Meter({ label, percent, strong = false }: { label: string; percent: number; strong?: boolean }) {
+  return (
+    <div className="lv3-meter" data-strong={strong ? "true" : undefined}>
+      <div>
+        <span>{label}</span>
+        <b>{percent}%</b>
+      </div>
+      <i aria-hidden="true">
+        <i style={{ width: `${percent}%` }} />
+      </i>
+    </div>
+  );
+}
+
 export function LandingHero() {
+  const { start, winChance } = LANDING_EXAMPLE;
   return (
     <header className="lv2-hero lp-marketing">
       <div className="lv2-hero-copy">
         {/* For utm_campaign=share_card the h1 swaps to the shared-analysis line via a pre-paint flag (lib/landingShare.ts). */}
         <h1 className="lv2-h1">
-          <span className="lp-default-only">Fantasy football advice for your exact roster.</span>
+          <span className="lp-default-only">Fantasy football advice for your exact team.</span>
           <span className="lp-share-only">Someone shared a FantasyDesk trade verdict. Get yours for your own league.</span>
         </h1>
-        <p className="lv2-lede">
-          Connect your league from Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague. See who to start, where your team stands and
-          whether a trade is fair. New to fantasy? Play a practice season first.
-        </p>
+        <p className="lv2-lede">Who to start, who to pick up, and whether that trade is fair. Ready every week.</p>
         <div className="lv2-cta-row" id={LANDING_HERO_CTA_ID}>
           <LandingCreateLink testId="landing-create" />
-          <ButtonLink href={SAMPLE_ROUTE} variant="ghost" fullWidth data-testid="sample-league-link">
-            Try a sample league, no account needed
+          <ButtonLink href={SIM_QUICKSTART_PATH} variant="secondary" fullWidth data-testid="practice-season-link">
+            I&apos;m new, let me practice
           </ButtonLink>
         </div>
-        <p className="lv2-fine">Read-only. We never ask for your Sleeper or Yahoo password and never change your lineup.</p>
+        <Link href={SAMPLE_ROUTE} className="tap-link lv3-sample" data-testid="sample-league-link">
+          Or look around a sample league
+        </Link>
+        <p className="lv2-fine lv3-fine">No card needed. We never change your lineup.</p>
+        <ul className="lv3-platforms" aria-label="Works with" data-testid="landing-platform-status">
+          {LANDING_PLATFORMS.map((name) => (
+            <li key={name}>
+              <LandingConnectLink className="lv2-chip lv3-platform">{name}</LandingConnectLink>
+            </li>
+          ))}
+        </ul>
+        <p className="lv2-fine lv3-fine">{LANDING_PLATFORM_NOTE}</p>
       </div>
+      <figure className="lv3-example" aria-label="Example of the advice FantasyDesk gives">
+        <div className="onboarding-glass lv3-card lv3-card--lead">
+          <div className="lv3-eyebrow">Do this first</div>
+          <div className="lv3-row">
+            <Initials name={start.player} tone="wr" />
+            <div>
+              <b className="lv3-lead-title">Start {start.player}</b>
+              <span>{start.instead}</span>
+            </div>
+            <em className="lv3-good">{start.gain}</em>
+          </div>
+          <Meter label="Your win chance" percent={winChance} strong />
+          <p>{start.why}</p>
+        </div>
+        <figcaption className="lv3-caption">Example team, made-up players</figcaption>
+      </figure>
     </header>
   );
 }
 
-export function LandingConnectStrip() {
+export function LandingAnswers() {
+  const { trade, pickup, playoffChance } = LANDING_EXAMPLE;
   return (
-    <section aria-labelledby="lv2-connect-h" className="lv2-sec">
-      <div className="lv2-eyebrow">Connect your league</div>
-      <h2 id="lv2-connect-h" className="lv2-h2">
-        Bring your league from any major platform.
+    <section aria-labelledby="lv3-answers-h" className="lv2-sec">
+      <h2 id="lv3-answers-h" className="lv2-h2">
+        Answers, not just numbers.
       </h2>
-      <ul className="lv2-pgrid" data-testid="landing-platform-status">
-        {LANDING_PLATFORMS.map((pf) => (
-          <li key={pf.name} className="lv2-pl onboarding-glass" data-full={pf.full ? "true" : "false"}>
-            <b>{pf.name}</b>
-            <i className={`lv2-dot ${pf.full ? "lv2-dot-full" : "lv2-dot-part"}`} aria-hidden="true" />
-            <span>{pf.note}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="lv2-fine">
-        <i className="lv2-dot lv2-dot-full" aria-hidden="true" /> {LANDING_PLATFORM_LEGEND.full}
-        &nbsp;&nbsp;
-        <i className="lv2-dot lv2-dot-part" aria-hidden="true" /> {LANDING_PLATFORM_LEGEND.partial}
-      </p>
-    </section>
-  );
-}
-
-export function LandingBeats() {
-  return (
-    <section aria-labelledby="lv2-beats-h" className="lv2-sec">
-      <div className="lv2-eyebrow">What you get</div>
-      <h2 id="lv2-beats-h" className="lv2-h2">
-        One place that knows your team.
-      </h2>
-      <LandingSimCarousel slides={LANDING_SCREEN_SLIDES} label="FantasyDesk screens" eagerFirst />
-      <p className="lv2-fine lv2-fine--center">These screens are drawn illustrations, not live data.</p>
-    </section>
-  );
-}
-
-export function LandingNewToFantasy() {
-  return (
-    <section aria-labelledby="lpx-new-heading" className="lv2-sec" data-testid="landing-new-to-fantasy">
-      <div className="lv2-eyebrow">New to fantasy?</div>
-      <h2 id="lpx-new-heading" className="lv2-h2">
-        Start with a team you like. We explain the rest.
-      </h2>
-      <ol className="lv2-steps">
-        {LANDING_STEPS.map((s, i) => (
-          <li key={s.title} className="lv2-step onboarding-glass">
-            <span className="lv2-step-n" aria-hidden="true">
-              {i + 1}
-            </span>
+      <div className="lv3-three">
+        <div className="onboarding-glass lv3-card">
+          <h3 className="lv3-eyebrow">Is this trade fair?</h3>
+          <div className="lv3-row lv3-row--split">
             <div>
-              <h3 className="lv2-h3 lv2-h3--sm">{s.title}</h3>
-              <p>{s.body}</p>
+              <span>You give</span>
+              <b>{trade.give}</b>
             </div>
-          </li>
-        ))}
-      </ol>
-      <p className="lv2-learn" data-testid="landing-learn-links">
-        Want to read first? See{" "}
-        <Link href={GUIDE_WEB_PATH}>how to start your first league</Link>, check{" "}
-        <Link href={TRADE_ANALYZER_PUBLIC_PATH}>whether a trade is fair</Link>, browse the{" "}
-        <Link href={HUB_PATH}>free player rankings and tools</Link>, or learn{" "}
-        <Link href="/methodology">how we value players</Link>.
-      </p>
-    </section>
-  );
-}
-
-export function LandingSim() {
-  return (
-    <section aria-labelledby="lv2-sim-h" className="lv2-sec">
-      <div className="lv2-eyebrow">{SIM_LABEL}</div>
-      <h2 id="lv2-sim-h" className="lv2-h2 lv2-h2--icon">
-        <span className="lv2-sim-glyph" aria-hidden="true">
-          <NavDestinationGlyph name="fantasySim" size={28} />
-        </span>
-        Practice season. Your first one is free.
-      </h2>
-      <div className="onboarding-glass lv2-game" data-testid="landing-sim-card">
-        <div className="lv2-game-head">
-          <span className="lv2-game-label">
-            <NavDestinationGlyph name="fantasySim" size={20} /> {SIM_LABEL}
-          </span>
-          <span className="lv2-chip lv2-chip--gold">1 free season</span>
+            <div>
+              <span>You get</span>
+              <b>{trade.get}</b>
+            </div>
+          </div>
+          <em className="lv3-good">You win this one</em>
+          <p>With the reason, for your roster.</p>
         </div>
-        <p className="lv2-lede lv2-lede--sec">
-          Draft a team, run your lineup, make trades and play every week to a final grade. A safe way to learn before you play for real.
-        </p>
-        <LandingSimCarousel />
-        <div className="lv2-chips">
-          <span className="lv2-chip">Draft, every week, playoffs, final grade</span>
-          <span className="lv2-chip">Pro adds more seasons and dynasty</span>
+        <div className="onboarding-glass lv3-card">
+          <h3 className="lv3-eyebrow">Who should I pick up?</h3>
+          <div className="lv3-row">
+            <Initials name={pickup.player} tone="rb" />
+            <div>
+              <b>{pickup.player}, RB</b>
+              <span>{pickup.why}</span>
+            </div>
+            <em className="lv3-good">Best fit</em>
+          </div>
+          <p>Ranked by what your team needs. For Sleeper leagues today.</p>
         </div>
-        <div className="lv2-cta-row">
-          <ButtonLink href={SIM_QUICKSTART_PATH} variant="primary" fullWidth data-testid="practice-season-link">
-            {PLAY_LABEL}
-          </ButtonLink>
+        <div className="onboarding-glass lv3-card">
+          <h3 className="lv3-eyebrow">Where do I stand?</h3>
+          <Meter label="Playoff chance" percent={playoffChance} />
+          <p>Your rank, your weak spots and what to do next.</p>
         </div>
-        <p className="lv2-fine">Fantasy Sim uses generated players, not real NFL players.</p>
       </div>
     </section>
   );
 }
 
-export function LandingPlainTerms() {
+export function LandingPlay() {
+  return (
+    <section aria-label="Play in FantasyDesk" className="lv2-sec lv3-two">
+      <div className="onboarding-glass lv3-card lv3-play" data-testid="landing-friends">
+        <h2 className="lv2-h2">Play with friends.</h2>
+        <p>
+          Start a league, send a code, draft live and play a full season in weeks. Any time of year. Empty seats are filled by AI teams.
+        </p>
+        <p className="lv3-small">Joining is free. Starting one needs Pro. Players are made up.</p>
+        <ButtonLink href="/sim-lobby" variant="secondary" fullWidth data-testid="friends-league-link">
+          Start or join a league
+        </ButtonLink>
+      </div>
+      <div className="onboarding-glass lv3-card lv3-play" data-testid="landing-new-to-fantasy">
+        <h2 className="lv2-h2">New to fantasy?</h2>
+        <p>Pick a team you like and play a practice season in Fantasy Sim. We suggest every pick and explain it in plain words.</p>
+        <p className="lv3-small">Your first season is free. It uses made-up players.</p>
+        <ButtonLink href={SIM_QUICKSTART_PATH} variant="secondary" fullWidth>
+          Play a practice season
+        </ButtonLink>
+      </div>
+    </section>
+  );
+}
+
+export function LandingPlans() {
   return (
     <section aria-labelledby="lv2-terms-h" className="lv2-sec">
-      <div className="lv2-eyebrow">Plain terms</div>
       <h2 id="lv2-terms-h" className="lv2-h2">
-        Free to start. Pro when you want the full picture.
+        Free to start.
       </h2>
-      <div className="lv2-trust">
-        {LANDING_TERMS.map((t) => (
-          <div key={t.title} className="onboarding-glass lv2-trust-card">
-            <h3 className="lv2-h3 lv2-h3--sm">{t.title}</h3>
-            <p>{t.body}</p>
-          </div>
-        ))}
-      </div>
       <div className="onboarding-glass lv2-cmp">
         <table>
           <thead>
@@ -188,21 +181,8 @@ export function LandingPlainTerms() {
           </tbody>
         </table>
       </div>
-    </section>
-  );
-}
-
-export function LandingFinal() {
-  return (
-    <section aria-labelledby="lv2-final-h" className="lv2-sec lv2-final">
-      <h2 id="lv2-final-h" className="lv2-h2">
-        See what FantasyDesk says about your team.
-      </h2>
       <div className="lv2-cta-row">
         <LandingCreateLink />
-        <ButtonLink href={SAMPLE_ROUTE} variant="ghost" fullWidth>
-          Try a sample league
-        </ButtonLink>
       </div>
       <LandingPlatforms />
     </section>

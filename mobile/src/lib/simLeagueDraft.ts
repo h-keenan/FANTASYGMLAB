@@ -20,6 +20,8 @@ export interface RoomPlayer {
   team: string | null;
   age?: number | null;
   projection?: number;
+  /** A real league's overall rank in the pool (it has no projection). */
+  overall_rank?: number | null;
   bye_week?: number | null;
   status?: "healthy" | "out" | "bye";
   weeks_out?: number;
@@ -139,6 +141,8 @@ export interface DraftRoom extends DraftEnvelope {
   best?: RoomBest;
   commissioner?: RoomCommissioner;
   league_started?: boolean;
+  /** Only a real NFL league sends it: no projection, grade or ADP value exists there (the same flags the game's capabilities carry). */
+  caps?: { real?: boolean; projections?: boolean; grades?: boolean };
 }
 
 export interface DraftPoll extends DraftEnvelope {
@@ -338,6 +342,7 @@ export function roomPlayer(p: RoomPlayer): RoomRowPlayer {
     grade_range: p.grade_range ?? null,
     grade_uncertain: p.grade_uncertain ?? false,
     ...(p.fits === undefined ? {} : { fits: p.fits }),
+    ...(p.overall_rank == null ? {} : { overall_rank: p.overall_rank }),
   } as RoomRowPlayer;
 }
 
@@ -482,16 +487,31 @@ export function mergePoll(room: DraftRoom, poll: DraftPoll): PollMerge {
   if (from === 0 && have.length > fresh.length) needRoom = true; // a pick was taken back
   const picks = from === 0 ? fresh : [...have.slice(0, from), ...fresh];
   const you = poll.you?.team_id ?? room.you?.team_id ?? null;
-  if (fresh.some((p) => p.auto || (you && p.team_id === you))) needRoom = true;
+  // A pick made for an AI GM, or for somebody already on autopick, says everything by itself. One the clock made for a person can have
+  // switched their autopick on, which only the room says.
+  const teamOf = new Map((room.teams ?? []).map((t) => [t.team_id, t]));
+  const clockMade = (p: RoomPick) => {
+    const team = teamOf.get(p.team_id);
+    return p.auto && (!team || (!team.is_ai && !team.auto));
+  };
+  if (fresh.some((p) => clockMade(p) || (you && p.team_id === you))) needRoom = true;
   next = { ...next, picks, my_queue: poll.my_queue ?? room.my_queue, picks_made: picks.length };
   if (room.you && poll.you) {
     const roster = picks.filter((p) => p.team_id === you).map((p) => p.player);
     next = { ...next, you: { ...room.you, auto: poll.you.auto, roster, on_the_clock: Boolean(poll.clock && you && poll.clock.team_id === you) } };
   }
+  if (room.teams) {
+    const made = new Map<string, number>();
+    for (const p of picks) made.set(p.team_id, (made.get(p.team_id) ?? 0) + 1);
+    next = { ...next, teams: room.teams.map((t) => ({ ...t, picks_made: made.get(t.team_id) ?? 0 })) };
+  }
   if (next.best) {
     const taken = new Set(picks.map((p) => p.player.id));
     const items = next.best.items.filter((p) => !taken.has(p.id));
-    next = { ...next, best: { ...next.best, items, total: Math.max(0, next.best.total - (next.best.items.length - items.length)) } };
+    const total = Math.max(0, next.best.total - (next.best.items.length - items.length));
+    // Picks thin out the page of players the room sent: read it again once half of it is gone and there are more to show.
+    if (items.length < next.best.page_size / 2 && total > (next.best.page - 1) * next.best.page_size + items.length) needRoom = true;
+    next = { ...next, best: { ...next.best, items, total } };
   }
   return { room: next, needRoom };
 }

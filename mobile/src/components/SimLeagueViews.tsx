@@ -52,7 +52,8 @@ import {
   LEAGUES_TITLE,
   MY_LEAGUES_EMPTY,
   MY_LEAGUES_TITLE,
-  LEAGUE_AI_RUNNING,
+  awayTakenText,
+  awayWarning,
   LEAGUE_FIND_PLAYERS,
   LEAGUE_JOIN_NOTE,
   LEAGUE_LOAD_ERROR,
@@ -531,13 +532,14 @@ function DayView({ id, day, friend, trades, chat, onChat, reload, onLineup, onPl
   const opp = day.tonight?.opponent ?? null;
   const you = day.you;
   const ai = you.mode === 'autopilot';
+  const warning = ai ? null : awayWarning(you.away);
   const rx = useReactions(id, day.reactions, reload);
   const lastWeek = day.last_result?.week ?? null;
 
   const takeBack = async () => {
     const out = await cmd.run({ kind: 'check_in' }, day.league.week);
     if (!out) return;
-    if (out.kind === 'done') notify('You are back in control.', 'success');
+    if (out.kind === 'done') notify(ai ? 'You are back in control.' : 'Got it. You are here.', 'success');
     else notify(out.message, 'error');
     if (out.kind !== 'retry') reload();
   };
@@ -569,11 +571,20 @@ function DayView({ id, day, friend, trades, chat, onChat, reload, onLineup, onPl
           {you.name_hidden ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{LEAGUE_NAME_HIDDEN_NOTE}</AppText> : null}
           {ai ? (
             <View style={styles.stack} testID="ai-seat">
-              <AppText style={styles.body} accessibilityLiveRegion="polite">{LEAGUE_AI_RUNNING}</AppText>
+              <AppText style={styles.body} accessibilityLiveRegion="polite">{awayTakenText(you.away)}</AppText>
               <Button label={LEAGUE_TAKE_BACK} loading={cmd.busy} disabled={closed} disabledReason={closed ? 'Moves are closed until game time passes.' : undefined} onPress={() => void takeBack()} />
             </View>
           ) : (
-            <AppText style={styles.body}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</AppText>
+            <>
+              {warning ? (
+                <View style={styles.stack} testID="away-warning">
+                  <AppText style={styles.strong}>{warning.title}</AppText>
+                  <AppText style={styles.body} accessibilityLiveRegion="polite">{warning.line}</AppText>
+                  <Button label={warning.button} loading={cmd.busy} disabled={closed} disabledReason={closed ? 'Moves are closed until game time passes.' : undefined} onPress={() => void takeBack()} />
+                </View>
+              ) : null}
+              <AppText style={styles.body}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</AppText>
+            </>
           )}
           <Button label={LEAGUE_REVIEW_LINEUP} variant={ai ? 'secondary' : 'primary'} onPress={onLineup} />
           {ai ? null : <Button label={LEAGUE_FIND_PLAYERS} variant="secondary" onPress={onPlayers} />}
@@ -647,7 +658,7 @@ function FinalView({ id, day, friend, trades, chat, onChat, result, reload, onLe
           {pool ? null : <AppText style={styles.cardTitle}>{championLine(day)}</AppText>}
           <AppText style={styles.strong} testID="your-finish">{finishLine(day)}</AppText>
           {day.you.name_hidden ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{LEAGUE_NAME_HIDDEN_NOTE}</AppText> : null}
-          {mates && !pool ? <AppText style={styles.body}>{FRIEND_NOT_RANKED}</AppText> : null}
+          {mates && !pool && !day.league.real ? <AppText style={styles.body}>{FRIEND_NOT_RANKED}</AppText> : null}
           {pool || !onSeason ? null : <Button label="Your season in review" onPress={onSeason} />}
           <Button label={pool ? GAUNTLET_TITLE : mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE} variant="secondary" onPress={pool ? onOpenGauntlet : onLeft} />
         </View>

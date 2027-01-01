@@ -11,11 +11,17 @@ import { OnboardingShell } from "@/components/OnboardingShell";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { SleeperImportForm } from "@/components/SleeperImportForm";
 import { SignInForm } from "@/components/SignInForm";
+import { Sheet } from "@/components/ui/Sheet";
 import { trackFeatureUse, trackUse } from "@/lib/analytics";
 import { setLandingPending, setLandingSignedIn } from "@/lib/landingPending";
 import { leagueHomePath } from "@/lib/leaguePlatform";
 import { analyzerBridgePath, bridgePickerPath, consumePendingBridge, pathAfterLeagueChosen } from "@/lib/tradeBridge";
-import { consumeProtectedReturnPath, consumeProtectedReturnPathForNewAccount } from "@/lib/protectedRouteReturn";
+import {
+  consumeProtectedReturnPath,
+  consumeProtectedReturnPathForNewAccount,
+  discardProtectedReturnPath,
+  returnPathIsNotTheirs,
+} from "@/lib/protectedRouteReturn";
 import { api } from "@/lib/api";
 import { hasPendingLandingOverride, readLastLeague } from "@/lib/lastLeagueHint";
 import { supabase } from "@/lib/supabase";
@@ -50,6 +56,12 @@ function subscribeHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
 }
+/** Drop #sign-in once the log in pop-up is closed, so it stays closed and a later link to it opens it again. */
+function clearSignInHash() {
+  if (landingEntryFromHash(window.location.hash) !== "signin") return;
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  window.dispatchEvent(new Event("hashchange"));
+}
 const readLandingEntry = () => landingEntryFromHash(window.location.hash) ?? "";
 
 export function LandingAuthSlotPlaceholder() {
@@ -75,7 +87,7 @@ export function LandingAuthSlotPlaceholder() {
  * redirected still sees only the loading screen, never the marketing copy.
  */
 export function LandingAuthIsland() {
-  const { session, loading } = useAuth();
+  const { session, loading, callbackNotice } = useAuth();
   // True once Connect started a disposable guest session on THIS page view: the connect form stays mounted (no carousel,
   // no saved-leagues redirect) so the one-field flow finishes in place. A returning guest still gets the redirect.
   const [guestFlow, setGuestFlow] = useState(false);
@@ -201,8 +213,9 @@ export function LandingAuthIsland() {
           // consumed here, never for a brand-new signup still going
           // through the carousel/paywall below (that branch never reaches
           // this far) -- see protectedRouteReturn.ts's own comment.
+          // Read once and dropped either way. A friend's league link is not for someone who is not in that league.
           const returnPath = consumeProtectedReturnPath();
-          if (returnPath) {
+          if (returnPath && !returnPathIsNotTheirs(returnPath, leagues.map((row) => row.league_id))) {
             router.replace(returnPath);
             return;
           }
@@ -293,6 +306,8 @@ export function LandingAuthIsland() {
     // A trade carried over from the public Trade Analyzer opens in this
     // league's analyzer; otherwise the usual league home.
     const destination = pathAfterLeagueChosen(leagueId, leagueName);
+    // They have their own league now: a link remembered from before sign-in (a friend's league page) no longer applies.
+    discardProtectedReturnPath();
     // Paywall AFTER connect AND after the first league view (owner decision
     // 2026-11): no wall here. Arm the dismissible trial-offer card that the
     // league's Today view shows (components/FirstValueOfferCard.tsx), once.
@@ -315,14 +330,22 @@ export function LandingAuthIsland() {
   // view, or the visitor chose Connect (LANDING_CONNECT_EVENT). Signed-in accounts keep the original rule.
   const [connectSeen, setConnectSeen] = useState(false);
   // The connect flow is collapsed under the hero (one screen: headline, platform buttons, New to fantasy, one connect
-  // line) and opens only when asked: "Connect it", "Mac & Windows", the header's Sign in, or a #get-started deep link.
+  // line) and opens only when asked: "Connect it", "Mac & Windows", or a #get-started deep link.
   const [connectAsked, setConnectOpen] = useState(false);
   const hashEntry = useSyncExternalStore(subscribeHash, readLandingEntry, () => "");
-  const hashAsked = hashEntry !== "";
+  const hashAsked = hashEntry === "connect";
   const connectOpen = connectAsked || hashAsked;
+  // Log in is a pop-up over the page (header button or a #sign-in link), separate from the connect section.
   const [signInAsked, setSignInRequested] = useState(false);
-  const signInRequested = signInAsked || hashEntry === "signin";
-  // A deep link (#get-started / #sign-in) scrolls to the form once, when it first renders.
+  // Back from Apple, Google or an email link that did not finish: the pop-up opens by itself, because the form says why.
+  const [noticeClosed, setNoticeClosed] = useState(false);
+  const signInOpen = signInAsked || hashEntry === "signin" || (Boolean(callbackNotice) && !noticeClosed);
+  const closeSignIn = () => {
+    setSignInRequested(false);
+    setNoticeClosed(true);
+    clearSignInHash();
+  };
+  // A #get-started deep link scrolls to the form once, when it first renders.
   const hashScrolled = useRef(false);
   const scrollOnOpen = useRef(false);
   const heroRef = useRef<HTMLDivElement | null>(null);
@@ -333,10 +356,7 @@ export function LandingAuthIsland() {
       setConnectOpen(true);
       setConnectSeen(true);
     };
-    const openSignIn = () => {
-      setSignInRequested(true);
-      open();
-    };
+    const openSignIn = () => setSignInRequested(true);
     window.addEventListener(LANDING_CONNECT_EVENT, open);
     window.addEventListener(LANDING_SIGNIN_EVENT, openSignIn);
     return () => {
@@ -393,10 +413,33 @@ export function LandingAuthIsland() {
     );
   }
 
-  if (showHero && !connectOpen) return null;
+  const logInSheet =
+    showHero && signInOpen ? (
+      <Sheet
+        open
+        onClose={closeSignIn}
+        title="Log in"
+        description="New here? The same steps create your free account."
+        size="sm"
+        testId="log-in"
+      >
+        <SignInForm
+          embedded
+          onSignedIn={() => {
+            closeSignIn();
+            setGuestFlow(false);
+            setAccountReady(true);
+          }}
+        />
+      </Sheet>
+    ) : null;
+
+  if (showHero && !connectOpen) return logInSheet;
 
   if (showHero) {
     return (
+      <>
+      {logInSheet}
       <div ref={heroRef} className="onboarding-connect flex flex-col gap-3" data-testid="connect-hero">
         <header className="flex flex-col gap-1">
           {/* h2: the landing's one h1 is the hero headline above. */}
@@ -409,7 +452,6 @@ export function LandingAuthIsland() {
           onStartSession={() => {
             setGuestFlow(true);
           }}
-          openAccount={signInRequested}
           accountSlot={
             <SignInForm
               onSignedIn={() => {
@@ -421,6 +463,7 @@ export function LandingAuthIsland() {
         />
         </ConnectModeTabs>
       </div>
+      </>
     );
   }
 

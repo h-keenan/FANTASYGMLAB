@@ -297,7 +297,13 @@ export function DraftCenterContent({
       ) : null}
           {!proLock && !notReady ? (
             <>
-              <RookieAdpBoard board={data.rookie_adp_board} />
+              <RookieAdpBoard
+                board={data.rookie_adp_board}
+                onOpenProspects={() => {
+                  setTab("prospects");
+                  onTabChange?.("prospects");
+                }}
+              />
               <DraftCardSection id="decision-signals-heading" title="League Draft Decision Signals" cards={decisionCards} myRosterId={myRosterId} leagueId={leagueId} />
               <DraftCardSection id="partner-discovery-heading" title="Draft Partner Discovery" cards={partnerCards} myRosterId={myRosterId} leagueId={leagueId} />
             </>

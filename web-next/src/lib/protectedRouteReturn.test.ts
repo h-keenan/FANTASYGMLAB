@@ -1,7 +1,14 @@
+import { readdirSync, existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  LEAGUE_PAGE_ROOTS,
   clearProtectedReturnPath,
+  consumeProtectedReturnPath,
+  discardProtectedReturnPath,
+  leagueIdOfReturnPath,
+  returnPathIsNotTheirs,
   readProtectedReturnPath,
   safeProtectedPath,
   storeProtectedReturnPath,
@@ -77,5 +84,40 @@ describe("store/read/clearProtectedReturnPath", () => {
     const storage = memStorage();
     storage.setItem("fd_protected_route_return_path", "{not json");
     expect(readProtectedReturnPath(storage)).toBeNull();
+  });
+});
+
+
+describe("a remembered link that is not the person's", () => {
+  it("names the league of a league page, and nothing for other pages", () => {
+    expect(leagueIdOfReturnPath("/matchup/123?week=4")).toBe("123");
+    expect(leagueIdOfReturnPath("/players/espn%3A9%3A2026/p1")).toBe("espn:9:2026");
+    expect(leagueIdOfReturnPath("/premium")).toBeNull();
+    expect(leagueIdOfReturnPath("/join/ABCD")).toBeNull();
+    expect(leagueIdOfReturnPath("//evil.test/matchup/1")).toBeNull();
+  });
+
+  it("is not theirs only when it is a league page of a league they are not in", () => {
+    expect(returnPathIsNotTheirs("/matchup/999", ["123"])).toBe(true);
+    expect(returnPathIsNotTheirs("/matchup/123", ["123", "456"])).toBe(false);
+    expect(returnPathIsNotTheirs("/premium", ["123"])).toBe(false);
+    expect(returnPathIsNotTheirs("/join/ABCD", [])).toBe(false);
+  });
+
+  it("lists every page folder that takes a league id (so a new one cannot be forgotten)", () => {
+    const app = path.join(process.cwd(), "src/app");
+    const folders = readdirSync(app, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(path.join(app, entry.name, "[leagueId]")))
+      .map((entry) => entry.name)
+      .filter((name) => name !== "fantasy-sim")
+      .sort();
+    expect([...LEAGUE_PAGE_ROOTS].sort()).toEqual(folders);
+  });
+
+  it("is dropped once the person connects their own league", () => {
+    window.localStorage.clear();
+    storeProtectedReturnPath(window.localStorage, "/matchup/999");
+    discardProtectedReturnPath();
+    expect(consumeProtectedReturnPath()).toBeNull();
   });
 });

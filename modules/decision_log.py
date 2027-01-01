@@ -32,6 +32,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
 from modules import supabase_http
+from modules import trade_outcome_results
 
 from modules import trade_outcome_results as tor
 
@@ -143,7 +144,7 @@ def items_from_trades(trade_rows: list[Mapping[str, Any]]) -> list[dict[str, Any
     for row in trade_rows:
         if row.get("outcome") != "yes":
             continue
-        result = row.get("result_summary") if isinstance(row.get("result_summary"), Mapping) else None
+        result = trade_outcome_results.current_result_summary(row.get("result_summary"))
         prod = result.get("production") if result and result.get("status") == "ready" else None
         if not isinstance(prod, Mapping) or prod.get("net_points_ppr") is None:
             continue

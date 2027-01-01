@@ -29,12 +29,11 @@ as "no bye", never invented). Offseason (no fantasy week) returns
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any, Iterable, Mapping
 
 import pandas as pd
 
-from modules import nfl_schedule
+from modules import nfl_schedule, season_clock
 from modules.rankings import injury_level, is_ruled_out
 from modules.team_eval import _lineup_slots, lineup_open_slots, suggest_optimal_lineup
 
@@ -60,7 +59,7 @@ def bye_player_ids(df: pd.DataFrame, week: int, season: int | None = None) -> se
 
     if df is None or df.empty or "player_id" not in df.columns or "team" not in df.columns or week <= 0:
         return set()
-    season = season or date.today().year
+    season = season or season_clock.current_season()
     by_team: dict[str, bool] = {}
     out: set[str] = set()
     for pid, team in zip(df["player_id"].astype(str).tolist(), df["team"].tolist()):

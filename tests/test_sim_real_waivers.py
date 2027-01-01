@@ -530,7 +530,8 @@ def test_a_claim_and_a_trade_that_touch_the_same_player_end_in_one_result_whiche
     assert accept(lg, "ben", made["trade_id"], SATURDAY)["status"] == "held"
     # a claim queued after the trade was agreed cannot drop a player who is in it
     blocked = lg.cmd("ann", "claim", SATURDAY, add=lg.free("WR"), drop=brown)
-    assert blocked["reason"] == "player_in_trade" and "A.J. Brown is in a trade that goes through when the week settles" in blocked["message"]
+    assert blocked["reason"] == "player_in_trade" and "A.J. Brown is in a trade that was already agreed" in blocked["message"]
+    assert lg.cmd("ben", "cut", SATURDAY, player=swift)["reason"] == "player_in_trade"  # and the other side's player cannot simply be cut either
     lg.settle(6)
     state = lg.state()
     assert swift in state.rosters[ann] and brown in state.rosters[ben]  # the trade moved both, once

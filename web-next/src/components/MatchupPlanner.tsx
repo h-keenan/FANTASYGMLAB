@@ -365,7 +365,7 @@ export function SwapSheet({
   );
 }
 
-/** Controls above the lineup table: Edit lineup, or while editing the win
+/** Controls above the lineup table: Plan lineup, or while editing the win
  * change, Reset to suggested, Open in Sleeper and Done. */
 export function PlannerBar({
   editing,
@@ -393,7 +393,7 @@ export function PlannerBar({
   if (!editing) {
     return (
       <Button variant="secondary" size="sm" onClick={onEdit}>
-        Edit lineup
+        Plan lineup
       </Button>
     );
   }

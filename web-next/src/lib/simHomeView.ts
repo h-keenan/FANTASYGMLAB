@@ -818,18 +818,20 @@ export function simCoverRowView(p: FaceLike & { projection: number | null | unde
 /** An injured player: the injury line as the chip, and "In your lineup" or the engine's note under the name. */
 export function simInjuryRowView(i: { player: FaceLike & { injury?: string | null }; out_weeks: number; starting: boolean; note: string }): SimPlayerRowView {
   const title = simRowName(i.player);
-  const badge = i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`;
+  const nfl = (i.player as { nfl_status?: string }).nfl_status; // a real league: the NFL's own word (Out, Doubtful, Injured reserve), the same the lineup shows
+  const badge = nfl && nfl !== "Active" ? nfl : i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`;
   const subtitle = i.starting ? "In your lineup" : i.note;
   return { title, subtitle, badge, spoken: `${title}, ${badge}. ${subtitle}. Open player details` };
 }
 
 /** A hot or cold player: last week's points as the value, the swing against the projection under the name. */
-export function simTrendRowView(t: Pick<SimTrendRow, "player" | "last_week" | "delta">): SimPlayerRowView {
+export function simTrendRowView(t: Pick<SimTrendRow, "player" | "last_week" | "delta"> & Partial<Pick<SimTrendRow, "basis">>): SimPlayerRowView {
   const trend = simTrendText(t.delta);
   const swing = [trend.arrow, trend.text].filter(Boolean).join(" ");
   const title = simRowName(t.player);
   const value = simFmtPts(t.last_week);
-  return { title, subtitle: `${posTeam(t.player)} · ${swing} vs proj`, value, valueLabel: "last week", spoken: `${title}, ${value} points last week, ${swing} against the projection. Open player details` };
+  const [short, long] = t.basis === "season_average" ? ["vs his average", "his season average"] : ["vs proj", "the projection"];
+  return { title, subtitle: `${posTeam(t.player)} · ${swing} ${short}`, value, valueLabel: "last week", spoken: `${title}, ${value} points last week, ${swing} against ${long}. Open player details` };
 }
 
 /** The "Trade to know" row: headline, the story line, the week. */

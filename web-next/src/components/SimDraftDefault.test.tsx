@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetSharedCount } from "@/components/friends/useFriends";
+import { resetAccountCaches } from "@/lib/accountCaches";
 import { LOBBY_RULES_AS_HOST, LOBBY_RULES_AS_MEMBER } from "@/lib/simFriendCommissionerFixtures";
 import { FRIEND_LOBBY_OPTIONS, LOBBY_AS_HOST } from "@/lib/simFriendFixtures";
 import type { DraftPlan } from "@/lib/simLeagueDraft";
@@ -41,6 +42,7 @@ const answer = (lobby: SimLobby) => ({ ok: true, reason: "", lobby });
 beforeEach(() => {
   vi.clearAllMocks();
   resetSharedCount();
+  resetAccountCaches(); // a half-filled form is kept in memory on purpose: no test starts with the one before it
   apiMock.getLeagueDraftOptions.mockResolvedValue(DRAFT_OPTIONS);
   apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
   apiMock.getSimLobbyDraftQueue.mockResolvedValue({ ok: true, reason: "", pids: [], locked: false });

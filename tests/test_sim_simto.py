@@ -472,3 +472,58 @@ def test_lineup_change_ids_are_none_for_empty_slots():
     pid = r.state.lineups[r.snap.user_team.tid][0][1]
     out = simto._lineup_changes(r.snap, 1, [(slot, None)], [(slot, pid)])
     assert out == [{"week": 1, "slot": slot, "out": None, "in": r.snap.players[pid].name, "out_id": None, "in_id": pid}]
+
+
+def _finished_season(client):
+    gid = new_game(client)["game"]["id"]
+    finish_draft(client, gid)
+    quiet = {"offers": False, "injuries": False, "starters": False, "deadline": False, "roster": False}
+    from_seq = None
+    for _ in range(12):
+        out = client.post(f"/v1/sim/games/{gid}/sim-to", json={"target": "season_end", "force_first": True, "auto_set": True,
+                                                               "stops": quiet}, headers=hdr()).json()
+        from_seq = from_seq or out["from_seq"]
+        if out["game"]["status"] == "complete":
+            return gid, from_seq
+    raise AssertionError("season did not finish")
+
+
+def test_undo_after_a_finished_season_clears_the_stored_result_and_grade():
+    client, backend, _ = make_app()
+    gid, from_seq = _finished_season(client)
+    first = client.get(f"/v1/sim/games/{gid}/result", headers=hdr()).json()
+    assert first["result"]["grade"] and first["game"]["grade_letter"]
+    row = backend.select("sim_games", user_id="pro", filters={"id": gid})[0][0]
+    assert row["result"] and row["grade_letter"]
+    undo = client.post(f"/v1/sim/games/{gid}/undo-sim", json={"from_seq": from_seq}, headers=hdr()).json()
+    assert undo["undone"] and undo["game"]["grade_letter"] is None
+    row = backend.select("sim_games", user_id="pro", filters={"id": gid})[0][0]
+    assert row["result"] is None and row["grade_letter"] is None
+    assert client.get(f"/v1/sim/games", headers=hdr()).json()["games"][0]["grade_letter"] is None
+
+
+def test_a_stored_result_from_a_season_since_replayed_is_not_served():
+    client, backend, _ = make_app()
+    gid, _ = _finished_season(client)
+    good = client.get(f"/v1/sim/games/{gid}/result", headers=hdr()).json()["result"]
+    stale = json.loads(json.dumps(good))
+    stale["final_standings"][0]["wins"] += 3  # a result saved for another run of the log (what an older undo left)
+    stale["grade"]["letter"] = "A+"
+    backend.update("sim_games", user_id="pro", filters={"id": gid}, values={"result": stale, "grade_letter": "A+"})
+    served = client.get(f"/v1/sim/games/{gid}/result", headers=hdr()).json()
+    assert served["result"]["final_standings"] == good["final_standings"] and served["result"]["grade"]["letter"] == good["grade"]["letter"]
+    # a result that still fits is served untouched, not rebuilt
+    kept = json.loads(json.dumps(good))
+    kept["grade"]["letter"] = "C-"
+    backend.update("sim_games", user_id="pro", filters={"id": gid}, values={"result": kept, "grade_letter": "C-"})
+    assert client.get(f"/v1/sim/games/{gid}/result", headers=hdr()).json()["result"]["grade"]["letter"] == "C-"
+
+
+def test_opening_the_result_does_not_move_the_games_updated_at():
+    # A Daily Season row finished by the lazy sync is dated by updated_at: reading (and so saving) the result must not change it.
+    client, backend, _ = make_app()
+    gid, _ = _finished_season(client)
+    before = backend.select("sim_games", user_id="pro", filters={"id": gid})[0][0]["updated_at"]
+    assert client.get(f"/v1/sim/games/{gid}/result", headers=hdr()).json()["result"]["grade"]
+    assert backend.select("sim_games", user_id="pro", filters={"id": gid})[0][0]["result"]
+    assert backend.select("sim_games", user_id="pro", filters={"id": gid})[0][0]["updated_at"] == before

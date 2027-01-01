@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { AlertItem, AlertsResponse } from "@/lib/api";
 import { markAlertReadSynced, overlayPendingAlertReads, reconcileAlertReads } from "@/lib/alertReadSync";
+import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
@@ -20,6 +21,7 @@ import {
   relativeTime,
   rosterRelationshipColorVar,
 } from "@/lib/alertsPresentation";
+import { usePlayerQuickView, type PlayerQuickViewIdentity } from "@/context/PlayerQuickViewContext";
 import { trackUse } from "@/lib/analytics";
 import { leagueRecapsHref } from "@/lib/newsLinks";
 import { useRouter } from "@/lib/useAppRouter";
@@ -63,6 +65,19 @@ import { Icon } from "@/components/ui/Icon";
 // `relative z-10` so it paints above that overlay and intercepts its own
 // taps first — tapping the chip opens the player card, tapping anywhere
 // else on the row still hits the row's own link/button underneath.
+/** The player an alert is about, or null when the feed matched none. */
+function alertPlayer(alert: AlertItem): PlayerQuickViewIdentity | null {
+  if (!alert.matched_player_id) return null;
+  return {
+    player_id: alert.matched_player_id,
+    name: alert.matched_player,
+    position: alert.matched_player_position,
+    team: alert.matched_player_team,
+    tier: alert.matched_player_tier,
+    sourceLabel: "Alerts",
+  };
+}
+
 function AlertIdentityChip({ alert }: { alert: AlertItem }) {
   const row = (
     <>
@@ -82,19 +97,13 @@ function AlertIdentityChip({ alert }: { alert: AlertItem }) {
       </span>
     </>
   );
-  if (!alert.matched_player_id) {
+  const player = alertPlayer(alert);
+  if (!player) {
     return <div className="flex items-center gap-2 mt-1">{row}</div>;
   }
   return (
     <PlayerIdentityTrigger
-      identity={{
-        player_id: alert.matched_player_id,
-        name: alert.matched_player,
-        position: alert.matched_player_position,
-        team: alert.matched_player_team,
-        tier: alert.matched_player_tier,
-        sourceLabel: "Alerts",
-      }}
+      identity={player}
       className="flex items-center gap-2 mt-1 relative z-10"
     >
       {row}
@@ -103,6 +112,8 @@ function AlertIdentityChip({ alert }: { alert: AlertItem }) {
 }
 
 export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: AlertItem) => void }) {
+  const { openPlayer } = usePlayerQuickView();
+  const player = alertPlayer(alert);
   const relationship = alert.roster_relationship;
   const sourceBit = alert.source ? `Source: ${alert.source}` : null;
   const time = relativeTime(alert.published_ts);
@@ -146,7 +157,7 @@ export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: 
             {time}
           </span>
         ) : null}
-        {hasLink ? (
+        {hasLink || player ? (
           <span style={{ color: "var(--color-text-muted)" }} aria-hidden="true">
             <Icon name="arrow-right" size="md" />
           </span>
@@ -217,15 +228,18 @@ export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: 
     );
   }
 
-  // No article to open: the whole row marks the alert read. Same "stretched" layout as the link row: the row's own button is a
+  // No article to open: the row opens the player it is about (and marks it read), or only marks it read when there is no player. Same "stretched" layout as the link row: the row's own button is a
   // sibling overlay, so the player chip is not nested inside another button (invalid, and its taps / Enter would also fire the row's).
   return (
     <AccentCard accent={alert.read ? "var(--color-border-strong)" : accent} compact className="relative" style={rowStyle}>
       {body}
       <button
         type="button"
-        onClick={() => onOpen(alert)}
-        aria-label={alert.read ? `${alert.title ?? "Alert"}, read` : `Mark as read: ${alert.title ?? "alert"}`}
+        onClick={() => {
+          onOpen(alert);
+          if (player) openPlayer(player);
+        }}
+        aria-label={player ? `${alert.title ?? "Alert"}. Open ${player.name}` : alert.read ? `${alert.title ?? "Alert"}, read` : `Mark as read: ${alert.title ?? "alert"}`}
         className="absolute inset-0 cursor-pointer"
         style={{ background: "transparent", border: 0 }}
       />
@@ -290,6 +304,7 @@ export function AlertsFeed({
   };
 
   const groups = groupAlertsByType(items);
+  const unread = items.filter((row) => !row.read);
 
   return (
     <div className="flex flex-col gap-3">
@@ -308,6 +323,12 @@ export function AlertsFeed({
             </p>
           </AccentCard>
         </Link>
+      ) : null}
+
+      {unread.length > 1 ? (
+        <div className="flex justify-end">
+          <Button variant="ghost" size="sm" onClick={() => unread.forEach(openAndMarkRead)}>Mark all read</Button>
+        </div>
       ) : null}
 
       {groups.length === 0 ? (

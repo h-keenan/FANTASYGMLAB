@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetSharedCount } from "@/components/friends/useFriends";
+import { resetAccountCaches } from "@/lib/accountCaches";
 import {
   FRIEND_EXTRAS,
   FRIEND_LOBBY_OPTIONS,
@@ -71,6 +72,7 @@ function lobbyAnswer(l: SimLobby) {
 beforeEach(() => {
   vi.clearAllMocks();
   resetSharedCount(); // the header count is shared for a few seconds: no test reads the one before it
+  resetAccountCaches(); // a half-filled form is kept in memory on purpose: no test starts with the one before it
   vi.useRealTimers();
   Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
   apiMock.getSimPoolPlayers.mockResolvedValue({ ok: true, reason: "", players: PLAYERS, total: 2, page: 1, page_size: 20 });
@@ -148,8 +150,8 @@ describe("create a friend lobby", () => {
 
   it.each([
     ["premium_required", "Creating a league needs Pro. Joining is free."],
-    ["friend_leagues_unavailable", "Friend leagues are not available right now. Try again later."],
-    ["sim_storage_unavailable", "Friend leagues are not available yet. Try again later."],
+    ["friend_leagues_unavailable", "Friends leagues are not available right now. Try again later."],
+    ["sim_storage_unavailable", "Friends leagues are not available yet. Try again later."],
   ])("says %s in plain words and stays on the form", async (reason, text) => {
     apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
     apiMock.createSimLobby.mockResolvedValue({ ok: false, reason });

@@ -10,7 +10,7 @@ import { SimHomeTab } from "@/components/SimGameHome";
 import { SimMyTeamSettings, SimUntouchableToggle } from "@/components/SimMyTeamSettings";
 import { SimBlockToggle, SimFinalView, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
 import { SimLeagueRecapEntry } from "@/components/SimLeagueRecap";
-import { SimRealWeekNote } from "@/components/SimRealWeek";
+import { SimRealCredit, SimRealWeekNote } from "@/components/SimRealWeek";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/Button";
@@ -33,7 +33,7 @@ import {
 } from "@/lib/simGame";
 import type { SimTab } from "@/lib/simGameFlow";
 import { tradeLinkFrom, tradesPathWith } from "@/lib/simFriendTrades";
-import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from "@/lib/simLeagues";
+import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel } from "@/lib/simLeagues";
 import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings } from "@/lib/simMySettings";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from "@/lib/simSource";
@@ -68,16 +68,24 @@ export function SimLeagueClock({ caps }: { caps: SimCaps }) {
   );
 }
 
-/** While an AI GM plays this seat (or nobody does, because this person turned the AI off): say so, and give the seat back with one tap (any move does the same). */
+/**
+ * Two notes about being away, each with one tap that counts as being here (any move does the same; only looking at the league does not):
+ * after a missed week, a calm warning that an AI GM takes the team after one more; once an AI GM runs the seat, what it does and the way back.
+ */
 function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: number; caps: SimCaps; onBack: () => void }) {
   const cmd = useLeagueCommand(id);
-  if (caps.seat_mode !== "autopilot") return null;
+  const taken = caps.seat_mode === "autopilot";
+  const warn = taken ? null : awayWarning(caps.away);
+  if (!taken && !warn) return null;
   const mine = hasMySettings(caps.my_settings) ? caps.my_settings : null;
+  // This person switched the AI off for their own team, so nobody runs it: say that, not that an AI GM does.
+  const heldByChoice = mine != null && !mine.ai_cover.on && !mine.ai_cover.by_commissioner;
   return (
     <Surface variant="primary">
-      <div className="flex flex-col gap-2" data-testid="ai-seat">
-        <p className="text-sm" role="status">{mine && !mine.ai_running ? MY_SETTINGS_AWAY_NO_AI : LEAGUE_AI_RUNNING}</p>
-        <Button fullWidth loading={cmd.busy} disabled={caps.closed} disabledReason={caps.closed ? "Moves are closed until game time passes." : undefined} onClick={async () => { const out = await cmd.run({ kind: "check_in" }, week); if (out && out.kind !== "retry") onBack(); }}>{LEAGUE_TAKE_BACK}</Button>
+      <div className="flex flex-col gap-2" data-testid={taken ? "ai-seat" : "away-warning"}>
+        {warn ? <p className="text-base font-semibold">{warn.title}</p> : null}
+        <p className="text-sm" role="status">{warn ? warn.line : heldByChoice ? MY_SETTINGS_AWAY_NO_AI : awayTakenText(caps.away)}</p>
+        <Button fullWidth loading={cmd.busy} disabled={caps.closed} disabledReason={caps.closed ? "Moves are closed until game time passes." : undefined} onClick={async () => { const out = await cmd.run({ kind: "check_in" }, week); if (out && out.kind !== "retry") onBack(); }}>{warn ? warn.button : LEAGUE_TAKE_BACK}</Button>
         {mine ? <ButtonLink href={`${leagueTabPath(id, "team")}#my-team-settings`} variant="ghost" size="sm" data-testid="ai-seat-settings">{MY_SETTINGS_LINK}</ButtonLink> : null}
       </div>
     </Surface>
@@ -171,7 +179,8 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
   if (phase === "loading" || !game || !ctx) return frame(<SkeletonCard lines={6} />);
   // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
   const over = game.status === "complete" && caps.can_review;
-  if (screen === "season" ? !over : !playing) return <>{fallback}</>;
+  // A finished real league keeps its League page: the final standings, never a dead end.
+  if (screen === "season" ? !over : screen === "league" && game.status === "complete" && caps.real ? false : !playing) return <>{fallback}</>;
 
   const onTab = (tab: SimTab) => router.push(leagueTabPath(id, tab));
   // Trading with one player or team in mind: the trades screen opens with the partner (and the player) already chosen, as in the solo game.
@@ -181,7 +190,7 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
       <SimOpenersProvider ctx={ctx}>
         <div className="flex flex-col gap-3" data-testid="league-game">
           <SimLeagueClock caps={caps} />
-          <SimRealWeekNote caps={caps} />
+          <SimRealWeekNote caps={caps} screen={screen === "home" ? "home" : screen === "players" ? "players" : "other"} />
           {screen === "season" ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />}
           <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
@@ -198,6 +207,7 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
             <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTradeWith({ partner: player.owner?.team_id ?? undefined, get: player.id })} />
           ) : null}
           {screen === "trades" ? (caps.real ? <SimLeagueTradesPeople id={id} /> : <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} />) : null}
+          {screen === "season" ? null : <SimRealCredit caps={caps} />}
         </div>
         {sheetPlayer ? (
           <SimPlayerSheet

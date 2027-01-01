@@ -58,7 +58,7 @@ describe("public lobby list", () => {
   it("joins by code only once six letters are typed", async () => {
     apiMock.listSimLobbies.mockResolvedValue({ ok: true, reason: "", lobbies: [] });
     render(<SimLobbyHub />);
-    const input = await screen.findByLabelText("Join with a code");
+    const input = await screen.findByLabelText("Have a friend's code?");
     const find = screen.getByRole("button", { name: "Find league" });
     expect(find).toBeDisabled();
     fireEvent.change(input, { target: { value: "k7q-x2m" } });
@@ -95,12 +95,16 @@ describe("create form", () => {
     expect(screen.getByPlaceholderText("Sunday Scaries")).toHaveValue("Sunday Scaries");
   });
 
-  it("blocks Create when the free season is spent", async () => {
+  it("says a league needs Pro before any form, and still offers a friend's code", async () => {
     apiMock.getSimLobbyOptions.mockResolvedValue({ ...options, free_season_used: true, can_create: false });
     render(<SimLobbyCreate />);
-    fireEvent.change(await screen.findByPlaceholderText("Sunday Scaries"), { target: { value: "Name" } });
-    expect(screen.getByRole("button", { name: "Create league" })).toBeDisabled();
-    expect(screen.getByText("Free season: used")).toBeInTheDocument();
+    expect(await screen.findByText("Free season: used")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/premium");
+    expect(screen.queryByPlaceholderText("Sunday Scaries")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create league" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Have a friend's code?"), { target: { value: "K7QX2M" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find league" }));
+    expect(push).toHaveBeenCalledWith("/sim-lobby/K7QX2M");
   });
 
   it("offers no storyline, chat or draft-night controls that have no backend", async () => {

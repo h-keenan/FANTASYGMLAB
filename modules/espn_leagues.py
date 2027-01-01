@@ -38,6 +38,7 @@ import time
 from typing import Any, Callable
 
 import pandas as pd
+from modules import league_settings_check
 from modules.coerce import float_or_default
 
 ESPN_PLATFORM = "espn"
@@ -496,6 +497,8 @@ def build_snapshot(
         },
         "scoring_settings": _scoring_settings(settings),
         "roster_positions": roster_positions,
+        # ESPN has no league type setting: it is inferred from the keeper count, so it is a guess.
+        "settings_provenance": {"league_type": "guess"},
     }
     unmatched_examples = [
         {key: _safe_text(item.get(key)) for key in ("name", "position", "team")}
@@ -834,4 +837,5 @@ def preview_payload(snapshot: dict[str, Any]) -> dict[str, Any]:
         "teams": list(snapshot["teams"]),
         "diagnostics": dict(snapshot["diagnostics"]),
         "features": [dict(item) for item in ESPN_FEATURE_SUPPORT],
+        "settings_check": league_settings_check.build_check(league, include_league_id=False, label="ESPN"),
     }

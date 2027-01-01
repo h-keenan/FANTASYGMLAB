@@ -2,11 +2,26 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../lib/api';
+import { reconcileChoice, saveChoice, type ChoiceStore } from '../lib/pendingChoice';
+import { userStorage } from '../lib/userStorage';
 
 export type UiDensity = 'guided' | 'compact';
 
 const KEY = 'fgl:ui-density';
 const DEFAULT_DENSITY: UiDensity = 'guided';
+// A choice that did not reach the server stays here, under this account, until it is saved (see lib/pendingChoice.ts).
+const PENDING_KEY = 'fgl:ui-density:not-saved';
+
+function asDensity(raw: string | null): UiDensity | null {
+  return raw === 'guided' || raw === 'compact' ? raw : null;
+}
+
+const densityStore: ChoiceStore<UiDensity> = {
+  readPending: async () => asDensity(await userStorage.get(PENDING_KEY)),
+  writePending: (value) => userStorage.set(PENDING_KEY, value),
+  clearPending: () => userStorage.remove(PENDING_KEY),
+  save: (value) => api.updateDevicePreferences({ uiDensity: value }),
+};
 
 interface DensityContextValue {
   density: UiDensity;
@@ -16,9 +31,10 @@ interface DensityContextValue {
   /**
    * For AuthContext only: apply a value fetched from the durable
    * /v1/preferences store without re-writing it back (avoids a redundant
-   * round trip and can't loop). Local-only signed-out use never calls this.
+   * round trip and can't loop). A choice that is not saved yet wins over the
+   * server's older answer and is saved now. Local-only signed-out use never calls this.
    */
-  syncDensityFromServer: (density: UiDensity) => void;
+  syncDensityFromServer: (density: UiDensity | null) => Promise<void>;
 }
 
 const DensityContext = createContext<DensityContextValue | undefined>(undefined);
@@ -56,12 +72,16 @@ export function DensityProvider({ children }: { children: React.ReactNode }) {
   const setDensity = (next: UiDensity) => {
     setDensityState(next);
     AsyncStorage.setItem(KEY, next).catch(() => {});
-    api.updateDevicePreferences({ uiDensity: next }).catch(() => {});
+    // A failed save keeps the "not saved yet" mark, so it is sent again at the next sign-in or start.
+    void saveChoice(densityStore, next);
   };
 
-  const syncDensityFromServer = (next: UiDensity) => {
-    setDensityState(next);
-    AsyncStorage.setItem(KEY, next).catch(() => {});
+  const syncDensityFromServer = async (server: UiDensity | null) => {
+    const shown = await reconcileChoice(densityStore, server);
+    if (shown) {
+      setDensityState(shown);
+      AsyncStorage.setItem(KEY, shown).catch(() => {});
+    }
   };
 
   const value = useMemo<DensityContextValue>(

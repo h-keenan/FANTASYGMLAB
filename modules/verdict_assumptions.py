@@ -41,9 +41,32 @@ def _format_value(settings: Mapping[str, Any]) -> tuple[str, str]:
         parts.append(scoring)
     if settings.get("te_premium"):
         parts.append("TE premium")
+    kinds = settings.get("_source_kinds") if isinstance(settings.get("_source_kinds"), Mapping) else None
+    if kinds:
+        # Imported or corrected leagues say, per setting, whether it was read, chosen by the person, or guessed. Only the
+        # first two may be called "your league settings"; a guess is called assumed.
+        guessed = [name for key, name in _ASSUMABLE if kinds.get(key) == "guess"]
+        if not guessed:
+            return ", ".join(parts), "your league settings"
+        if len(guessed) == len(_ASSUMABLE):
+            return ", ".join(parts), "defaults (settings not detected)"
+        return ", ".join(parts), f"your league settings; {_join_words(guessed)} assumed"
     sources = settings.get("_sources") if isinstance(settings.get("_sources"), Mapping) else {}
     detected = any(_clean(sources.get(key)).lower() not in ("", "default") for key in ("qb_format", "scoring_format", "te_premium"))
     return ", ".join(parts), "your league settings" if detected else "defaults (settings not detected)"
+
+
+# Detector setting -> words, in the order they are listed.
+_ASSUMABLE = (
+    ("league_format", "league type"),
+    ("scoring_format", "scoring"),
+    ("te_premium", "tight end bonus"),
+    ("qb_format", "quarterbacks"),
+)
+
+
+def _join_words(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
 
 
 def _weeks(value: float) -> str:

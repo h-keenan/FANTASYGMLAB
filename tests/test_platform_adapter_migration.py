@@ -1,10 +1,13 @@
 import unittest
+import pytest
 from unittest.mock import patch
 
 import pandas as pd
 
 from modules import team_eval
 from modules import trade_ideas
+
+pytestmark = pytest.mark.usefixtures("mid_season_2026")
 
 
 class FakeAdapter:

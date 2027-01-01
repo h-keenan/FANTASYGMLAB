@@ -1,0 +1,66 @@
+// App Review rejected "Done"/"Skip" that looked dead (2.1(a), build 62). Every way out of the first-run cards must name a real place.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { ALL_ROUTES } from '../navigation/routeTable.ts';
+import { isFriendCreateUrl, joinCodeFromUrl } from './friendLeagues.ts';
+import { GUIDE_APP_ROUTE } from './firstLeagueGuide.ts';
+import { ADVANCED_STEPS, BEGINNER_STEPS, PRACTICE_APP_URL } from './onboardingFlow.ts';
+import { leaveOnboarding } from './onboardingExit.ts';
+import { isSimQuickStartUrl } from './simDeepLink.ts';
+import { tryTabFromUrl } from './tryDeepLink.ts';
+
+const screen = readFileSync(join(process.cwd(), 'src/screens/OnboardingScreen.tsx'), 'utf8');
+
+test('Skip, Done and Finish always reset to a registered route, replay or not', () => {
+  for (const canGoBack of [true, false]) for (const isReplay of [true, false]) {
+    const moves: string[] = [];
+    leaveOnboarding({ canGoBack: () => canGoBack, goBack: () => moves.push('back'), reset: (s: { routes: { name: string }[] }) => moves.push(`reset:${s.routes[0].name}`) }, { isReplay });
+    assert.equal(moves.length, 1, 'exactly one move, never none');
+    if (moves[0].startsWith('reset:')) assert.ok(ALL_ROUTES.includes(moves[0].slice(6)));
+  }
+});
+
+test('the exits in the screen: Skip, Next/Finish and the Done of a replay all leave through leaveOnboarding', () => {
+  const skip = screen.slice(screen.indexOf('const onSkip'), screen.indexOf('const finish'));
+  assert.ok(skip.includes('leaveOnboarding(navigation, { isReplay: true })'));
+  assert.ok(skip.includes('leaveOnboarding(navigation, { isReplay: false, complete: completeOnboarding })'));
+  const fin = screen.slice(screen.indexOf('const finish'), screen.indexOf('const finishAndOpen'));
+  assert.ok(fin.includes('leaveOnboarding(navigation, { isReplay: true })'));
+  assert.ok(fin.includes('leaveOnboarding(navigation, { isReplay: false, complete })'));
+  // The primary button on the last card finishes; every other card moves on.
+  const primary = screen.slice(screen.indexOf('const onPrimary'), screen.indexOf('const onMomentumScrollEnd'));
+  assert.equal((primary.match(/if \(isLast\) finish\(\)/g) ?? []).length, 2);
+});
+
+test('every navigate() in the screen names a registered route, and every link it opens is one the app handles', () => {
+  for (const m of screen.matchAll(/navigation\.navigate\('(\w+)'/g)) assert.ok(ALL_ROUTES.includes(m[1]), m[1]);
+  assert.ok(ALL_ROUTES.includes(GUIDE_APP_ROUTE));
+  assert.match(screen, /navigation\.navigate\(GUIDE_APP_ROUTE\)/);
+  const sample = /const SAMPLE_APP_URL = '([^']+)'/.exec(screen)?.[1];
+  assert.ok(sample);
+  assert.ok(tryTabFromUrl(sample), 'the sample link opens the sample league');
+  assert.ok(isSimQuickStartUrl(PRACTICE_APP_URL), 'the practice link opens the practice season');
+  assert.ok(isFriendCreateUrl('fantasygmlab://friends/new'));
+  assert.ok(joinCodeFromUrl('fantasygmlab://join/ABC123'));
+  for (const m of screen.matchAll(/finishAndOpen\(([^)]*)\)/g)) {
+    assert.match(m[1], /_URL|`fantasygmlab:\/\/join\/\$\{code\}`/, m[1]);
+  }
+});
+
+test('the last card of every path has its own way out, and no earlier card is a dead end', () => {
+  for (const steps of [BEGINNER_STEPS, ADVANCED_STEPS]) {
+    assert.equal(steps[steps.length - 1], 'connect');
+    // The connect card has no footer button, so its own buttons are the way out: connect, sample / practice link, practice, Skip.
+    const connect = screen.slice(screen.indexOf("case 'connect':"));
+    assert.ok(connect.includes('finish(completeOnboardingToAddLeague)'));
+    assert.ok(connect.includes('startPractice'));
+    assert.ok(connect.includes('finishAndOpen(SAMPLE_APP_URL)'));
+    // Plans (the other card without a footer button) continues to the next card, which exists because it is not last.
+    assert.notEqual(steps[steps.length - 1], 'plans');
+    assert.ok(steps.indexOf('plans') < steps.length - 1);
+  }
+  assert.match(screen, /currentKey !== 'connect' && currentKey !== 'plans' && !modeCard/);
+});

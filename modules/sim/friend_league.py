@@ -1,4 +1,4 @@
-"""Friend leagues on the shared engine: one league everybody plays in, with settings the host chooses.
+"""Friends leagues on the shared engine: one league everybody plays in, with settings the host chooses.
 
 A friend lobby (modules/sim/lobby.py) used to give every member their own save of the same league. With ``SIM_FRIEND_SHARED_ENABLED`` on,
 starting a lobby makes ONE shared league instead (modules/sim/league_core.py): the members hold the real seats, AI GMs hold the empty ones,
@@ -33,7 +33,7 @@ from modules.sim.game_state import Emitter, clear_seat_prefs, switch_on
 from modules.sim.game_types import ONESEASON_VERSION
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import CHANGES, EPOCH, GONE, LEAGUES, LeagueStore, iso
-from modules.sim.lobby import MIN_START_MEMBERS, UPSELL_HOST, LobbyStore, reply
+from modules.sim.lobby import MIN_START_MEMBERS, UPSELL_HOST, LobbyStore, reply, seated
 from modules.sim.store import CONFLICT, SimStoreError
 
 ENV_FLAG = "SIM_FRIEND_SHARED_ENABLED"
@@ -325,14 +325,14 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         "id": lid, "name": str(row["name"])[:40], "variant": "private", "ranked": False, "status": "open", "cadence_hours": t["week_hours"],
         "teams": t["teams"], "season_days": friend_rules.season_weeks(t["teams"], rules["playoff_teams"]), "opens_at": iso(now), "starts_at": iso(now),
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
-        "host_user_id": str(row["host_user_id"]), "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1},  # a NEW league's AI drafts ignore age; older rows replay as they did
+        "host_user_id": str(row["host_user_id"]) if row.get("host_user_id") else None, "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1},  # a NEW league's AI drafts ignore age; older rows replay as they did
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })
-    for m in lobbies.members([lid])[lid]:
+    for m in seated(lobbies.members([lid])[lid], int(t["teams"])):  # never more people than teams
         leagues.add_member({"league_id": lid, "user_id": str(m["user_id"]), "team_name": str(m["team_name"]), "tid": None, "status": "active",
                             "draft_queue": list(m.get("draft_queue") or []), "name_review": "none", "joined_at": str(m["joined_at"])})
-    here = {str(m["user_id"]) for m in lobbies.members([lid])[lid]}
+    here = {str(m["user_id"]) for m in seated(lobbies.members([lid])[lid], int(t["teams"]))}
     for m in leagues.members([lid])[lid]:  # somebody left the lobby while it was being copied: they are not in the league
         if str(m["user_id"]) not in here and m.get("tid") is None:
             leagues.remove_member(lid, str(m["user_id"]))
@@ -398,6 +398,38 @@ def settle_hosts(leagues: LeagueStore, now: datetime) -> int:
     for league in leagues._rows(LEAGUES, filters={"variant": "private", "host_user_id": "is.null", "status": "in.(open,playing)"}):
         if settle_host(leagues, league, now, ACCOUNT_REMOVED):
             n += 1
+    return n
+
+
+def settle_lobby_hosts(leagues: LeagueStore, now: datetime) -> int:
+    """Timer step: lobbies whose commissioner's account was deleted (docs/supabase_sim_host_deleted.sql keeps the row, with no commissioner).
+    A started league's lobby takes the league's commissioner (the league has its own, ``settle_hosts``). A lobby that has not started goes to
+    the member who has been in it longest and the change is logged, the same rule a commissioner who leaves a started league follows. With nobody
+    left in it the lobby is closed (there is no member to hand it to or to tell). Returns how many lobbies this changed."""
+
+    lobbies = LobbyStore(leagues.b)
+    n = 0
+    for row in lobbies.without_host():
+        lid = str(row["id"])
+        if row.get("started_at") and is_shared(row):
+            league = leagues.get(lid)
+            host = str(league.get("host_user_id") or "") if league else ""
+            if host and lobbies.set_host(lid, host):
+                n += 1
+            continue  # a league that has no commissioner yet gets one from settle_hosts first; this runs again next minute
+        members = lobbies.members([lid])[lid]
+        if not members:
+            if not row.get("started_at"):
+                lobbies.delete_lobby(lid)
+                n += 1
+            continue
+        new = str(sorted(members, key=lambda m: (str(m["joined_at"]), str(m["user_id"])))[0]["user_id"])
+        if lobbies.set_host(lid, new):
+            n += 1
+            try:
+                append_change(leagues, lid, "host_changed", None, {"from_user": None, "to_user": new, "reason": ACCOUNT_REMOVED}, now)
+            except SimStoreError:
+                pass
     return n
 
 
@@ -570,6 +602,10 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
     out = {"kind": "friends", "is_host": host == user_id, "host_team": _name(host_row, user_id),
            "settings": {**fs.summary(t), "current": t, "editable": False}, "changes": changes,
            "rules": rules_view(league, state, editable=host == user_id and league.get("status") == "playing")}
+    if league.get("real_season") is not None:  # the NFL's own weeks: the sim's week length is not a setting of this league
+        shown = out["settings"]
+        out["settings"] = {**shown, "items": [i for i in shown["items"] if i["key"] != "week_hours"], "headline": shown["headline"].replace(f"{t['week_hours']}-hour weeks", "NFL weeks"),
+                           "current": {k: v for k, v in t.items() if k != "week_hours"}}
     if snap is not None and state is not None and now is not None:
         from modules.sim import friend_commissioner  # late: it reads this module
 
@@ -577,5 +613,5 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
     return out
 
 
-__all__ = ["enabled", "is_shared", "start", "edit_settings", "leave_started", "decorate", "league_extras", "settle_host", "settle_hosts",
+__all__ = ["enabled", "is_shared", "start", "edit_settings", "leave_started", "decorate", "league_extras", "settle_host", "settle_hosts", "settle_lobby_hosts",
            "set_queue", "read_queue", "parse_create", "append_change", "read_changes", "require_log", "ENGINE", "ENV_FLAG"]

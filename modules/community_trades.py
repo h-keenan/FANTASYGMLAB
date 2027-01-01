@@ -214,6 +214,7 @@ def fetch_interesting_trade_outcomes(config: CommunityFeedConfig) -> list[dict[s
                 "select": "id,user_id,trade_summary,outcome_recorded_at,shared_at,result_summary,result_computed_at",
                 "outcome": "eq.yes",
                 "result_summary->>status": "eq.ready",
+                "result_summary->>basis_version": "not.is.null",
                 "result_summary->>confidence": f"eq.{INTERESTING_CONFIDENCE}",
                 "result_summary->>verdict": f"in.({verdicts})",
                 "order": "result_computed_at.desc",

@@ -45,6 +45,7 @@ export function SimHub({
   onDelete,
   onStart,
   onCustomize,
+  onCheckIn,
 }: {
   games: SimGameLite[];
   options: SimGameOptionsResponse | null;
@@ -64,7 +65,10 @@ export function SimHub({
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
   onCustomize: (seed: SimSetupState) => void;
+  /** "I'm here" on a missed-week item: sends the league's check_in (the page says how it went and clears the item). */
+  onCheckIn?: (leagueId: string, week: number) => Promise<void>;
 }) {
+  const [checkingIn, setCheckingIn] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -74,7 +78,13 @@ export function SimHub({
   const model = useMemo(() => simHomeModel(games, home, expanded), [games, home, expanded]);
 
   const go = (target: HomeTarget) => {
-    if (target.type === "game") onOpen(target.id);
+    if (target.type === "here") {
+      if (!onCheckIn) onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}`);
+      else if (checkingIn === null) {
+        setCheckingIn(target.id);
+        void onCheckIn(target.id, target.week).finally(() => setCheckingIn(null));
+      }
+    } else if (target.type === "game") onOpen(target.id);
     else if (target.type === "league") onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}`);
     else if (target.type === "trades") onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}/trades`);
     else if (target.type === "lineup") onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}/lineup`);
@@ -99,7 +109,7 @@ export function SimHub({
               <span className="truncate text-sm font-bold">{item.title}</span>
               <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{item.line}</span>
             </span>
-            <Button size="sm" onClick={() => go(item.target)} aria-label={`${item.button}: ${item.title}`}>{item.button}</Button>
+            <Button size="sm" loading={item.target.type === "here" && checkingIn === item.target.id} onClick={() => go(item.target)} aria-label={`${item.button}: ${item.title}`}>{item.button}</Button>
           </div>
         ))}
       </Surface>

@@ -339,6 +339,7 @@ function VetoBuilder({ leagueId, lens, pool, styles }: { leagueId: string; lens:
         <PremiumLock
           feature="commissioner"
           title={result.upsell?.title || 'Check a trade before it processes'}
+          cta={result.upsell?.cta}
           description={result.upsell?.body || 'The trade veto calculator is a Pro feature: it grades a proposed trade for both whole rosters.'}
         />
       );

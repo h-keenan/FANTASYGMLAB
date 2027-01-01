@@ -52,7 +52,7 @@ from modules.sim.game_ai import check_untouchable
 from modules.sim.game_state import Emitter, GameState, untouchable
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import SINGLETON_POSITIONS, GameError, GameSnapshot
-from modules.sim.league_store import CHANGES, EVENT_PAGE, GONE, TRADES, LeagueStore, iso, parse_time
+from modules.sim.league_store import CHANGES, EPOCH, EVENT_PAGE, GONE, TRADES, LeagueStore, iso, parse_time
 from modules.sim.lobby import reply
 from modules.sim.store import CONFLICT, SimStoreError
 from modules.sim.types import is_pick_id
@@ -76,7 +76,7 @@ FAIR_LEAN = 0.30  # below it "leans toward", above it "clearly favors"
 
 MESSAGES = {
     "league_not_found": "That league was not found.",
-    "friend_leagues_unavailable": "Friend leagues are not available.",
+    "friend_leagues_unavailable": "Friends leagues are not available.",
     "not_available": "Trades between people are not open yet.",
     "people_trades_not_available": "Trades between people are only in friend leagues.",
     "league_not_playing": "Trades open once the season has started.",
@@ -634,8 +634,11 @@ def settle(ctx: Ctx, now: datetime, *, apply: bool) -> None:
     for row in live:
         status = row["status"]
         if status == APPLYING:
-            _heal(ctx, row, state, now)
-        elif status == OPEN:
+            row = _heal(ctx, row, state, now)
+            if row is None:
+                continue
+            status = row["status"]  # a claim the timer lost is a waiting trade again, and due now
+        if status == OPEN:
             bad = invalid_reason(ctx, row, state, expiry=True)
             if bad:
                 _close(ctx, row, OPEN, bad[0], bad[1], now)
@@ -659,11 +662,40 @@ def settle(ctx: Ctx, now: datetime, *, apply: bool) -> None:
                     apply_row(ctx, row, from_status=REVIEW, how=how, now=now, actor_tid=None, actor_user=None)
 
 
-def _heal(ctx: Ctx, row: dict[str, Any], state: GameState, now: datetime) -> None:
+def _heal(ctx: Ctx, row: dict[str, Any], state: GameState, now: datetime) -> dict[str, Any] | None:
+    """Finish or give back a claim that nobody is working on. Returns the row as it is now when it is a waiting trade again (so the caller can
+    release it), else None.
+
+    A request's claim (an accept or an approval) is given back after a short while. The timer's claim is given back only when it is certain no
+    timer owns it: the league's lease is free and is held here while the row changes, and the claim is older than a lease. That is a timer that lost
+    the race for the week, or died: the week was written without this trade, and left alone it would be applied by the next week's timer, a full week
+    after the screens said it would go through. It is made due now (its review time is this moment), so the same pass that gives it back releases it
+    through the ordinary path: the commissioner can still veto it first, and it is checked against the log as it is."""
+
     if applied_in_log(ctx, row):
         _finish(ctx, row, str(row.get("applying_how") or ("auto" if row.get("applying_from") == REVIEW else "none")), state, now, None)
-    elif row.get("applying_by") == "request" and row.get("applying_at") and now - parse_time(row["applying_at"]) > timedelta(seconds=STALE_CLAIM_SECONDS):
-        _set(ctx.leagues, str(row["id"]), {"status": APPLYING}, {"status": row.get("applying_from") or OPEN, "applying_at": None, "applying_by": None})
+        return None
+    claimed_at = parse_time(row["applying_at"]) if row.get("applying_at") else None
+    if claimed_at is None:
+        return None
+    back = {"status": row.get("applying_from") or OPEN, "applying_at": None, "applying_by": None}
+    if row.get("applying_by") == "request":
+        if now - claimed_at > timedelta(seconds=STALE_CLAIM_SECONDS):
+            _set(ctx.leagues, str(row["id"]), {"status": APPLYING}, back)
+        return None
+    if row.get("applying_by") != "tick" or row.get("applying_from") != REVIEW or now - claimed_at <= timedelta(seconds=2 * core.LEASE_SECONDS):
+        return None
+    held = str(ctx.league.get("locked_until") or EPOCH)
+    mine = now + timedelta(seconds=core.LEASE_SECONDS)
+    if parse_time(held) > now or not ctx.leagues.renew_lease(ctx.lid, held, mine):  # a timer holds the league, or took it first: it is theirs
+        return None
+    added_back = max(0, clock.pause_used(ctx.league) - int(row.get("pause_used_at_accept") or 0))  # so review_due holds from this moment
+    try:
+        if not _set(ctx.leagues, str(row["id"]), {"status": APPLYING, "applying_by": "tick"}, {**back, "review_until": iso(now - timedelta(seconds=added_back))}):
+            return None
+    finally:
+        ctx.leagues.renew_lease(ctx.lid, iso(mine), parse_time(held))
+    return row_of(ctx.leagues, ctx.lid, str(row["id"]))
 
 
 def review_release(ctx: Ctx, row: Mapping[str, Any], now: datetime) -> str | None:
@@ -760,22 +792,28 @@ def after_week(leagues: LeagueStore, league: Mapping[str, Any], done: Sequence[d
 
 
 def sweep(leagues: LeagueStore, now: datetime) -> int:
-    """Timer step: settle every playing friend league that has trade rows still alive (expiry, seat changes, due reviews). Returns the leagues done."""
+    """Timer step: settle every playing friend league that has trade rows still alive (expiry, seat changes, due reviews), several side by side like
+    the weeks themselves (it is mostly waiting for the database). One league failing never stops the others. Returns the leagues done."""
 
-    n = 0
     try:
         # Trades with a clock of their own (a review that is due, a claim to finish) are read apart, so many open offers never crowd them out.
         live = [r for statuses in ("review,applying", "open")
                 for r in leagues._rows(TRADES, filters={"status": f"in.({statuses})"}, order="created_at.asc", limit=EVENT_PAGE)]
     except SimStoreError:
         return 0
-    for lid in sorted({str(r["league_id"]) for r in live}):
-        league = leagues.get(lid)
-        if league is None or league.get("variant") != "private" or league["status"] != "playing" or not clock.available(league):
-            continue
-        settle(load_ctx(leagues, league), now, apply=True)
-        n += 1
-    return n
+
+    def one(lid: str) -> int:
+        try:
+            league = leagues.get(lid)
+            if league is None or league.get("variant") != "private" or league["status"] != "playing" or not clock.available(league):
+                return 0
+            settle(load_ctx(leagues, league), now, apply=True)
+            return 1
+        except Exception:  # noqa: BLE001 - the next pass, a minute later, tries this league again
+            logging.getLogger(__name__).exception("trade sweep failed league=%s", lid)
+            return 0
+
+    return sum(core._side_by_side(one, sorted({str(r["league_id"]) for r in live}), core.PASS_WORKERS))
 
 
 # ---------------------------------------------------------------------- commands
@@ -880,6 +918,17 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
     closed = phase_closed(ctx.snap, state, ctx.rules)
     if closed:
         return say(closed)
+    live = rows_of(leagues, ctx.lid, statuses=LIVE)
+    if counter_of is None and (same := _same_open_offer(live, row_deal(mine, partner, give, get, drops))) is not None:
+        # the same offer to the same person is the one already made (a second device, a retry whose first try got through): unless its players
+        # have since moved or been tied up in another deal, which is refused exactly as a new offer would be
+        if not players_ok(state, {**same, "from_drops": []}):
+            return say("players_moved")
+        if (held := lock_refusal(ctx, state, dict(same), (), now)) is not None:
+            return held
+        if any(p in _others_locked([r for r in live if r["id"] != same["id"]], "") for p in (*give, *get)):
+            return say("already_in_trade")
+        return _answer_existing(ctx, same)
     if other is None:  # an AI team: the solo rules, the season cap and "one offer per week", before anything is stored
         from modules.sim import friend_ai_trades as fai  # late: it reads this module
 
@@ -899,7 +948,6 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
         return reply(exc.code, message=str(exc), **exc.detail)
     if (held := lock_refusal(ctx, state, row, (), now)) is not None:
         return held
-    live = rows_of(leagues, ctx.lid, statuses=LIVE)
     if any(p in _others_locked(live, "") for p in (*give, *get)):
         return say("already_in_trade")
     opens = [r for r in live if r["status"] == OPEN and r["id"] != (str(counter_of["id"]) if counter_of else "")]
@@ -925,6 +973,30 @@ def _alert_offer(ctx: Ctx, row: Mapping[str, Any]) -> None:
     league_alerts.after_offer(ctx.leagues, ctx.league, ctx.snap, ctx.members, row, datetime.now(timezone.utc))
 
 
+def row_deal(from_tid: str, to_tid: str, give: Sequence[str], get: Sequence[str], drops: Sequence[str]) -> tuple[Any, ...]:
+    """What makes two offers the same offer: the same team to the same team, the same players each way and the same drops, in any order."""
+
+    return (from_tid, to_tid, frozenset(give), frozenset(get), frozenset(drops))
+
+
+def _same_open_offer(rows: Sequence[Mapping[str, Any]], deal: tuple[Any, ...]) -> dict[str, Any] | None:
+    """The oldest open offer that is exactly ``deal`` (the earliest wins, so two copies that landed together settle on one)."""
+
+    twins = [dict(r) for r in rows if r["status"] == OPEN and row_deal(str(r["from_tid"]), str(r["to_tid"]), r["give"], r["get"], r.get("from_drops") or []) == deal]
+    return min(twins, key=lambda r: (str(r["created_at"]), str(r["id"]))) if twins else None
+
+
+def _answer_existing(ctx: Ctx, made: Mapping[str, Any]) -> dict[str, Any]:
+    """The answer to an offer that was already made: the same success a double tap gets, with the existing offer's id."""
+
+    extra: dict[str, Any] = {}
+    if ai_side(made) == "to":
+        from modules.sim import friend_ai_trades as fai  # late: it reads this module
+
+        extra = fai.reply_extras(ctx.league, made)
+    return reply(trade_id=made["id"], status=OPEN, duplicate=True, week=int(made["week"]), expires_after_week=int(made["expires_week"]) - 1, **extra)
+
+
 def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
     """Insert the prepared row. The id is a fixed function of (league, team, command id), so a double tap is the same row."""
 
@@ -941,6 +1013,21 @@ def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
         raise SimStoreError(err)
     made = row_of(ctx.leagues, ctx.lid, str(row["id"]))
     return reply(trade_id=row["id"], status=made["status"] if made else OPEN, duplicate=True, **extra)
+
+
+def _settle_twins(ctx: Ctx, row: Mapping[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
+    """Two requests with the same deal that arrived together both passed the check before either was stored. Once both are stored the
+    earlier one stays and the later one removes itself and answers with the earlier one's id, so the pair is never used up twice. (Only
+    narrowly missed when the later one was stored and counted before the earlier one was written: the next send says it is already made.)"""
+
+    if answer.get("duplicate") or row.get("counter_of"):
+        return answer
+    deal = row_deal(str(row["from_tid"]), str(row["to_tid"]), row["give"], row["get"], row.get("from_drops") or [])
+    first = _same_open_offer(rows_of(ctx.leagues, ctx.lid, statuses=LIVE), deal)
+    if first is None or first["id"] == row["id"]:
+        return answer
+    ctx.leagues.b.delete(TRADES, filters={"id": str(row["id"]), "status": OPEN})
+    return _answer_existing(ctx, first)
 
 
 def _repeat(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -965,7 +1052,7 @@ def make_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping
     if isinstance(prepared, dict):
         return prepared
     mark_here(prepared[0], prepared[1]["from_tid"], now)  # before the row: an offer never stands on a team an AI GM still runs
-    return _store_offer(*prepared)
+    return _settle_twins(prepared[0], prepared[1], _store_offer(*prepared))
 
 
 def counter(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:

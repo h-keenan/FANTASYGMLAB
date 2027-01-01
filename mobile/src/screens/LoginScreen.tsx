@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +23,7 @@ import ContentSections, { type ContentSection } from '../components/ContentSecti
 import GridBackground from '../components/GridBackground';
 import ScoreboardHero from '../components/ScoreboardHero';
 import legalContent from '../data/legalContent.json';
+import { legalPagesFor, type LegalContentFile } from '../lib/legalPages';
 import { useAuth } from '../context/AuthContext';
 import { hasPassedAgeGate } from '../lib/ageGate';
 import { isAppleAuthAvailable, signInWithApple } from '../lib/appleAuth';
@@ -33,10 +35,14 @@ import { continueWithEmail, PASSWORD_HINT } from '../lib/emailSignIn';
 import { useGoogleSignIn } from '../lib/useGoogleSignIn';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
+import JoinWithCode from '../components/JoinWithCode';
+import { Sheet } from '../components/Sheet';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
-import Input from '../components/Input';
+import { closeOverlaysThen } from '../lib/afterOverlays';
+import { JOIN_LEAGUE_COPY } from '../lib/simLobby';
+import Input, { PasswordInput } from '../components/Input';
 
-const LEGAL_PAGES = (legalContent as { pages: Record<string, { title: string; sections: ContentSection[] }> }).pages;
+const LEGAL_PAGES = legalPagesFor(legalContent as LegalContentFile<{ title: string; sections: ContentSection[] }>, Platform.OS);
 
 function TextLink({ label, onPress, block = false, accent = false }: { label: string; onPress: () => void; block?: boolean; accent?: boolean }) {
   const { colors } = useThemeMode();
@@ -64,7 +70,7 @@ export default function LoginScreen() {
   const { signIn, signUp, resetPassword, sessionEnded } = useAuth();
   const { colors, isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation<{ navigate: (name: string) => void }>();
+  const navigation = useNavigation<{ navigate: (name: string, params?: object) => void }>();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -73,6 +79,7 @@ export default function LoginScreen() {
   // First screen: a large visual, one headline, one line, "Get started" and a plain account link. Nothing at the top.
   const [welcome, setWelcome] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
   const [resetMode, setResetMode] = useState(false);
   const [resetSubmitting, setResetSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -217,6 +224,18 @@ export default function LoginScreen() {
         <AppText style={styles.legalLink}>Privacy Policy</AppText>
       </Pressable>
     </View>
+  );
+
+  // A friend's code needs no account to look at: the invite screen shows the league first.
+  const codeSheet = (
+    <Sheet open={codeOpen} onClose={() => setCodeOpen(false)} title={JOIN_LEAGUE_COPY.signedOut} description={JOIN_LEAGUE_COPY.signedOutLine} size="sm" testID="login-code">
+      <JoinWithCode
+        onFind={(code) => {
+          setCodeOpen(false);
+          closeOverlaysThen(() => navigation.navigate('FriendInvite', { code }));
+        }}
+      />
+    </Sheet>
   );
 
   const legalModal = (
@@ -367,6 +386,7 @@ export default function LoginScreen() {
             <Button label="Continue" variant="secondary" onPress={() => setStep('password')} disabled={!email.trim()} style={styles.button} />
             {/* A way to look around above the fold: no account wall before any value (first-time-user audit F2). */}
             <TextLink label={SAMPLE_TRY_LABEL} onPress={() => navigation.navigate('SampleLeague')} />
+            <TextLink label={JOIN_LEAGUE_COPY.signedOut} onPress={() => setCodeOpen(true)} />
           </>
         ) : step === 'check-email' ? (
           <>
@@ -389,10 +409,9 @@ export default function LoginScreen() {
             <TextLink block label={`\u2190 ${email.trim()}`} onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
             <AppText style={styles.hint}>{PASSWORD_HINT}</AppText>
             <AppText style={styles.fieldLabel}>Password</AppText>
-            <Input
+            <PasswordInput
               style={styles.input}
               accessibilityLabel="Password"
-              secureTextEntry
               textContentType="password"
               autoComplete="password"
               returnKeyType="go"
@@ -416,6 +435,7 @@ export default function LoginScreen() {
         </ScrollView>
       </KeyboardAvoid>
 
+      {codeSheet}
       {legalModal}
     </View>
   );

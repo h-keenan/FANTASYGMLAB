@@ -1,6 +1,6 @@
 // Theme contrast guard ("route-overflow" CI job): renders REAL pages at 390px in light AND dark (prefers-color-scheme) and runs axe-core's
 // color-contrast rule on them, so a surface or text pinned to one theme (black page in light mode, unreadable grey text) fails here and
-// not only in the token table (lib/contrast.test.ts). Pages need no account: landing, pricing, sign-in (header Sign in), onboarding first steps,
+// not only in the token table (lib/contrast.test.ts). Pages need no account: landing, pricing, sign-in (header Log in), onboarding first steps,
 // the sample league Today, and the signed-out Account page. It also asserts the page background really follows the theme.
 //   PW_CORE=.../playwright-core/index.mjs AXE_CORE=.../axe.min.js BASE=http://localhost:3231 node scripts/sim_layout_playwright/theme_contrast.mjs
 import fs from "fs";
@@ -19,9 +19,9 @@ const click = (text) => async (page) => {
 const STEPS = [
   { name: "landing", path: "/" },
   { name: "pricing", path: "/pricing" },
-  { name: "sign-in", path: "/", act: click("Sign in") },
-  { name: "onboarding-1", path: "/", act: click("Get started free") },
-  { name: "onboarding-2", path: "/", act: async (page) => { await click("Get started free")(page); await click("Get started")(page); } },
+  { name: "sign-in", path: "/", act: click("Log in") },
+  { name: "onboarding-1", path: "/", act: click("Connect my league, free") },
+  { name: "onboarding-2", path: "/", act: async (page) => { await click("Connect my league, free")(page); await click("Get started")(page); } },
   { name: "sample-league-today", path: "/sample-league" },
   { name: "account", path: "/account" },
 ];

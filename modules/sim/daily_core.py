@@ -218,7 +218,7 @@ def _theme(day_key: str, mode: str, tier: str, info: Mapping[str, Any]) -> dict[
                 "mode": mode, "mode_label": MODES[mode]["label"], "seat": dict(info)}
     titles = TITLES[tier]
     diff = info["points_vs_average"]
-    gap = "right at the average" if abs(diff) < 0.5 else f"{abs(round(diff)):d} points a week {'above' if diff > 0 else 'below'} the average"
+    gap = "right at the average" if abs(diff) < 0.5 else f"{int(abs(diff) + 0.5):d} points a week {'above' if diff > 0 else 'below'} the average"
     text = f"Your team starts {_ordinal(info['rank'])} of {info['teams']} on projected points, {gap}. {CALLS[tier]}"
     return {"title": titles[_pick(day_key, "title", len(titles))], "description": text, "tier": tier, "mode": mode,
             "mode_label": MODES[mode]["label"], "strength": dict(info)}

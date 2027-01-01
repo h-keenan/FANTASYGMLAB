@@ -27,6 +27,7 @@ import { SimGameOrb } from "@/components/SimGameOrb";
 import { requestSimPlayerSearchFocus } from "@/lib/simSearchFocus";
 import { SimDailyCard } from "@/components/SimDaily";
 import { SimHub } from "@/components/SimHub";
+import { commandBody, commandOutcome, sendOnce } from "@/lib/simLeagues";
 import { EMPTY_SOURCES, startHomeReads, type HomeSources } from "@/lib/simHomePage";
 import { publishHomeOffers } from "@/lib/simSignals";
 import { Sheet } from "@/components/ui/Sheet";
@@ -221,6 +222,22 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
     [],
   );
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
+  // "I'm here" on Your turn: the league's check_in, sent once however many times a lost connection makes it go out (lib/simLeagues.ts sendOnce).
+  const checkIn = useCallback(async (leagueId: string, week: number) => {
+    try {
+      const out = commandOutcome(await sendOnce(`${leagueId}:check_in:home`, (commandId) => api.sendLeagueCommand(leagueId, commandBody({ kind: "check_in" }, week, commandId))));
+      if (out.kind === "done") {
+        setHomeSources((cur) => {
+          const rest = { ...cur.away };
+          delete rest[leagueId];
+          return { ...cur, away: rest };
+        });
+        setNotice({ message: "Got it. You are here.", tone: "success" });
+      } else setNotice({ message: out.message, tone: "warning" });
+    } catch {
+      setNotice({ message: "Could not reach the server. Try again.", tone: "warning" });
+    }
+  }, []);
 
   // One overlay at a time (lib/overlayStack.ts): a player card opened from a trade picker / claim sheet replaces it on screen
   // and shows "‹ Back to ..." itself. `stackedUnder` (card opened from another pop-up) hides the card's trade shortcut.
@@ -735,6 +752,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         onDelete={deleteSaved}
         onStart={(body) => void createGame(body)}
         onCustomize={(seed) => { setSetupSeed(seed); dispatch({ type: "setup" }); }}
+        onCheckIn={checkIn}
       />
     </Shell>
   );

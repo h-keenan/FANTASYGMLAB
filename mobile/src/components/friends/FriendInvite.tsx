@@ -136,7 +136,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
   useEffect(() => {
     if (!session || !preview || resumed.current) return;
     const pending = takePendingJoin();
-    if (pending && pending.code === code) {
+    if (pending && pending.code === code && !pending.reopen) {
       resumed.current = true;
       setTeamName(pending.teamName);
       void join(pending.teamName);
@@ -233,7 +233,15 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
       <NoteRow glyph="shield">{NO_MONEY_NOTE}</NoteRow>
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       <Button label={`Join ${leagueName}`} loading={busy} disabled={needAge} onPress={() => void join()} />
-      {session || !onSignIn ? null : <Button label={JOIN_SIGN_IN} variant="ghost" onPress={onSignIn} />}
+      {session || !onSignIn ? null : <Button
+          label={JOIN_SIGN_IN}
+          variant="ghost"
+          onPress={() => {
+            // Signing in swaps the whole navigator: remember the invite so it opens again on the other side.
+            setPendingJoin({ code, teamName: '', reopen: true });
+            onSignIn();
+          }}
+        />}
     </FriendScroll>
   );
 }

@@ -159,6 +159,19 @@ def test_a_choice_counts_as_being_here_and_gives_the_seat_back_from_an_ai_gm():
     assert out["ok"] and state_of(env, lid).seats[ann]["mode"] == "human" and out["settings"]["ai_running"] is False
 
 
+def test_the_missed_week_warning_follows_the_persons_own_choice():
+    """Nobody takes the team over when its person switched the AI off, so the warning must not say one will."""
+
+    for cover in (True, False):
+        env, code, lid = started()
+        if not cover:
+            assert mine(env, "ann", lid, ai_cover=False)["ok"]
+        next_week(env, lid)
+        if not cover:  # the change itself counted as being here that week
+            next_week(env, lid)
+        assert game_caps(env, "ann", lid)["away"]["takeover"] is cover
+
+
 def test_it_works_while_the_draft_is_on():
     # the command asks only for a league that is playing and a seat; the game state being "drafting" (a live draft room) changes nothing for it
     env, code, lid = started()

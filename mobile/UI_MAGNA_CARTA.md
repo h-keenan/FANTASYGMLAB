@@ -77,7 +77,7 @@ These elements are canonical application-wide components and should not be reinv
 
 ## 8. GM orb rule
 
-The GM orb is permanent application chrome. On phones it lives inside the smart footer pill (same disc, same look, 44 instead of 48; it floats on tablets). It should: use one canonical size, use one canonical visual treatment, remain within safe areas, avoid covering important content, retain consistent placement behavior, open the canonical navigation/intelligence experience.
+The GM orb is permanent application chrome. On phones it lives inside the smart footer pill (same disc, same look, 44 instead of 48; the same on an iPad, centred). It should: use one canonical size, use one canonical visual treatment, remain within safe areas, avoid covering important content, retain consistent placement behavior, open the canonical navigation/intelligence experience.
 
 Page designs must accommodate the orb. The orb should not be moved simply because a page has a card in its usual location — the page should adapt around it.
 

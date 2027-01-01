@@ -3,6 +3,8 @@ one failing league stops nobody, and what a pass did not reach waits for the nex
 
 from __future__ import annotations
 
+import threading
+import time
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -11,6 +13,7 @@ import pytest
 
 from modules.sim import league_core as core
 from modules.sim.league_store import EPOCH, LEAGUES, InMemoryLeagueBackend, LeagueStore, iso, parse_time
+from modules.sim.store import SimStoreError
 
 T0 = datetime(2027, 1, 4, 12, 0, tzinfo=timezone.utc)
 
@@ -57,13 +60,13 @@ def ticks(store):
 
 
 def run(store, slow, **kw):
-    return core.run_pass(store, slow.t, lambda s: None, open_weekly=False, clock=slow.now, **kw)
+    return core.run_pass(store, slow.t, lambda s: None, open_weekly=False, clock=slow.now, workers=1, **kw)  # one hand-moved clock: one league at a time
 
 
 def test_three_hundred_due_leagues_and_a_second_pass_in_the_middle_play_each_league_once(monkeypatch):
     store, slow = world(300, monkeypatch)
     inner: list[dict] = []
-    slow.hooks[200] = lambda: inner.append(core.run_pass(store, slow.t, lambda s: None, open_weekly=False, clock=slow.now, budget_seconds=10**6))
+    slow.hooks[200] = lambda: inner.append(core.run_pass(store, slow.t, lambda s: None, open_weekly=False, clock=slow.now, budget_seconds=10**6, workers=1))
     first = run(store, slow, budget_seconds=10**6)  # 300 seconds of work: longer than a lease
     assert first["errors"] == [] and inner[0]["errors"] == []
     assert len(slow.calls) == 300 and len(set(slow.calls)) == 300, "a league was played twice or not at all"
@@ -121,3 +124,54 @@ def test_a_lease_close_to_lapsing_is_renewed_before_the_league_is_played_and_los
     slow.t = T0 + timedelta(seconds=core.LEASE_SECONDS - 10)
     assert store.renew_lease(held["id"], held["locked_until"], slow.t + timedelta(seconds=core.LEASE_SECONDS))
     assert not store.renew_lease(held["id"], held["locked_until"], slow.t + timedelta(seconds=5)), "a lease that is not the one taken cannot be renewed"
+
+
+def test_leagues_are_played_side_by_side_each_once_and_reported_in_the_order_they_were_due(monkeypatch):
+    store, _ = world(40, monkeypatch)
+    order = [r["id"] for r in sorted(store.b.tables[LEAGUES], key=lambda r: r["next_due_at"])]
+    lock, now_playing, most, calls = threading.Lock(), [0], [0], []
+
+    def tick(store, league, now):
+        with lock:
+            now_playing[0] += 1
+            most[0] = max(most[0], now_playing[0])
+            calls.append(league["id"])
+        time.sleep(0.02)  # the database
+        with lock:
+            now_playing[0] -= 1
+        if league["id"] == order[7]:
+            raise RuntimeError("boom")
+        store.set_league(league["id"], {"tick_no": 1, "next_due_at": iso(now + timedelta(days=1)), "locked_until": EPOCH})
+        return "ran"
+
+    monkeypatch.setattr(core, "run_tick", tick)
+    got = core.run_pass(store, T0, lambda s: None, open_weekly=False)
+    assert 1 < most[0] <= core.PASS_WORKERS
+    assert len(calls) == 40 and len(set(calls)) == 40
+    assert [e["league"] for e in got["errors"]] == [order[7]]
+    assert [t["league"] for t in got["ticked"]] == [i for i in order if i != order[7]]
+
+
+def test_storage_going_away_in_the_middle_lets_the_leagues_being_played_finish(monkeypatch):
+    store, _ = world(30, monkeypatch)
+    finished = []
+
+    def tick(store, league, now):
+        time.sleep(0.02)
+        finished.append(league["id"])
+        store.set_league(league["id"], {"tick_no": 1, "next_due_at": iso(now + timedelta(days=1)), "locked_until": EPOCH})
+        return "ran"
+
+    monkeypatch.setattr(core, "run_tick", tick)
+    claim, asked = store.claim_due, []
+
+    def claim_twice(*a, **k):
+        asked.append(1)
+        if len(asked) > 2:
+            raise SimStoreError("Could not reach Supabase table storage.")
+        return claim(*a, **k)
+
+    store.claim_due = claim_twice
+    with pytest.raises(SimStoreError):
+        core.run_pass(store, T0, lambda s: None, open_weekly=False)
+    assert len(finished) == 2 * core.CLAIM_BATCH and ticks(store) == Counter({1: 20, 0: 10})

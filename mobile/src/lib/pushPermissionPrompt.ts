@@ -42,3 +42,9 @@ export function shouldShowPushPrePrompt(input: {
   if (input.permission !== 'undetermined') return false;
   return !isPushPromptCoolingDown(input.dismissedAt, input.now);
 }
+
+/** The Account page's one-line state. It never says "on" while this phone delivers nothing. */
+export function pushSummary(permission: PushPermissionState | null, on: number, total: number): string {
+  if (permission === 'denied' || permission === 'undetermined') return 'Off on this phone';
+  return `${on} of ${total} on`;
+}

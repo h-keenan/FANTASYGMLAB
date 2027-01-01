@@ -55,3 +55,35 @@ describe("CommunityTab opt-out", () => {
     expect(screen.queryByText(/No standout trades yet/)).not.toBeInTheDocument();
   });
 });
+
+describe("CommunityTab reactions", () => {
+  it("undoes a reaction that did not save and says so", async () => {
+    vi.mocked(api.getCommunityPreferences).mockReset().mockResolvedValue({ ok: true, opted_out: false });
+    vi.mocked(api.getSharedCommunityTrades).mockReset().mockResolvedValue({ ok: true, available: false, trades: [] } as never);
+    vi.mocked(api.getCommunityTrades).mockReset().mockResolvedValue({
+      ok: true,
+      reaction_emoji: ["\u{1F525}"],
+      trades: [
+        {
+          id: "t1",
+          occurred_at: null,
+          verdict: "worked_out",
+          verdict_label: "Worked out",
+          confidence: "high",
+          production: null,
+          value: null,
+          send: [],
+          receive: [],
+          reactions: {},
+          my_reactions: [],
+        },
+      ],
+    } as never);
+    (api as unknown as { reactToCommunityTrade: unknown }).reactToCommunityTrade = vi.fn().mockRejectedValue(new Error("offline"));
+    render(<CommunityTab />);
+    const button = await screen.findByRole("button", { name: /Tap to react/ });
+    fireEvent.click(button);
+    expect(await screen.findByText("Could not save your reaction. It was undone.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Tap to react/ })).toHaveAttribute("aria-pressed", "false"));
+  });
+});

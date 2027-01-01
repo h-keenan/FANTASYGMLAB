@@ -17,6 +17,15 @@ describe("paid-page preview on the Pro wall", () => {
     expect(screen.getByRole("link", { name: /Upgrade/ })).toHaveAttribute("href", "/premium");
   });
 
+  it("uses the button word the server chose for this person, and Upgrade when it sent none", () => {
+    const { rerender } = render(
+      <PremiumUpsellCard kicker="Playoff Odds" bare upsell={{ title: "t", body: "b", cta: "Resubscribe" }} fallbackTitle="t" fallbackBody="b" />,
+    );
+    expect(screen.getByRole("link", { name: /Resubscribe/ })).toHaveAttribute("href", "/premium");
+    rerender(<PremiumUpsellCard kicker="Playoff Odds" bare upsell={{ title: "t", body: "b" }} fallbackTitle="t" fallbackBody="b" />);
+    expect(screen.getByRole("link", { name: /Upgrade/ })).toBeInTheDocument();
+  });
+
   it("shows a real example only when the page supplies one", () => {
     const { rerender } = render(
       <PremiumUpsellCard kicker="Playoff Odds" bare upsell={null} fallbackTitle="t" fallbackBody="b" />,
