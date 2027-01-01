@@ -1722,10 +1722,20 @@ def retention_summary(
 
     now_ts = float(now if now is not None else time.time())
     day = 86400.0
+    reset_last_read_meta()
     rows = read_events(path=path)
+    if last_read_meta().get("durable_read_failed"):
+        # The host-local fallback is a different dataset: say so instead of returning small numbers that look real.
+        return {
+            "available": False,
+            "reason": "The durable event log could not be read; retention is not available.",
+            "definition": {},
+        }
     from modules import analytics_metrics  # lazy: analytics_metrics imports this module
 
-    rows = [r for r in rows if _safe_text(r.get("environment")).casefold() != "test"]
+    # Same cleaning as the audience numbers: test rows, then the single-page bot rule, then once-per-day repeats.
+    rows, _bots = analytics_metrics.clean_rows(rows)
+    rows, _repeats = analytics_metrics.collapse_daily_repeats(rows)
     links = analytics_metrics.build_identity_links(rows)
     by_day: dict[str, set[str]] = defaultdict(set)
     meaningful_day: dict[str, set[str]] = defaultdict(set)
@@ -1787,6 +1797,7 @@ def retention_summary(
 
     sessions = sum(len(items) for items in sessions_by_id.values())
     return {
+        "available": True,
         "dau": len(dau),
         "wau": len(wau),
         "mau": len(mau),

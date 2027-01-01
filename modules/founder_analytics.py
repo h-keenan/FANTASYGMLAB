@@ -1002,6 +1002,13 @@ def _data_freshness(
     }
 
 
+def _row_ts(row: Mapping[str, Any]) -> float:
+    try:
+        return float(row.get("ts") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _unavailable_report(
     *, window_key: str, error: str, enabled: bool, local_path: Path
 ) -> dict[str, Any]:
@@ -1053,12 +1060,17 @@ def build_report(
     local_path = path or la.analytics_path()
     enabled = la.analytics_enabled() if writes_enabled is None else bool(writes_enabled)
     since = window_since_ts(window_key, now=now)
+    # The bot rule and the DAU/WAU/MAU windows are decided over at least the last 30 days whatever window was asked for,
+    # so the same person is never a bot in the 24h report and a visitor in the 30d report, and MAU in a 7d report is a
+    # real 30-day MAU. Every other count below is then cut back to the asked window (audit 2026-12-31, finding 14).
+    audience_now_ts = float(now if now is not None else time.time())
+    read_since = since if since is None else min(since, audience_now_ts - 30 * 86400.0)
     # Supabase-first, local-JSONL-fallback — see
     # modules.launch_analytics.read_events_with_source. Fetch once and reuse
     # the same rows for adoption/health below rather than issuing a second
     # (and third) Supabase round trip for the same report.
     la.reset_last_read_meta()
-    rows, source = la.read_events_with_source(path=path, since_ts=since)
+    rows, source = la.read_events_with_source(path=path, since_ts=read_since)
     read_meta = la.last_read_meta()
     if read_meta.get("durable_read_failed") and path is None:
         return _unavailable_report(
@@ -1072,6 +1084,9 @@ def build_report(
     test_rows_excluded = rows_read - len(rows)
     rows, bot_filtered_sessions = _filter_bot_like_sessions(rows)
     rows, repeats_collapsed = analytics_metrics.collapse_daily_repeats(rows)
+    audience_rows = rows
+    if since is not None:
+        rows = [r for r in rows if _row_ts(r) >= since]
     lifecycle_rows: list[dict[str, Any]] = []
     billing_lifecycle: dict[str, Any] | None = None
     billing_unavailable = False
@@ -1093,11 +1108,11 @@ def build_report(
     audience_now = float(now if now is not None else time.time())
     # history: only for the full-retention window, where every historical MAU day has its 30 days of rows.
     audience = analytics_metrics.compute_audience_metrics(
-        rows, now=audience_now, history_days=60 if window_key == "all" else 0
+        audience_rows, now=audience_now, history_days=60 if window_key == "all" else 0
     )
     audience["window_note"] = (
-        "DAU/WAU/MAU are trailing calendar windows over the rows in THIS report window; use window_key=30d or all "
-        "for a full MAU."
+        "DAU/WAU/MAU are trailing UTC calendar windows over at least the last 30 days of rows whatever report window was "
+        "asked for; the bot rule is decided over the same rows, so the numbers do not change with the window."
     )
     sample_funnel = analytics_metrics.sample_league_funnel(rows)
     try_funnel = analytics_metrics.try_link_funnel(rows)

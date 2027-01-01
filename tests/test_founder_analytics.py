@@ -576,3 +576,37 @@ def test_popup_events_are_accepted_and_events_nothing_sends_read_not_tracked(tmp
     premium = {r["event"]: r for r in report["premium"]}
     assert premium["portal_opened"]["status"] == "not_tracked"
     assert premium["premium_viewed"]["count"] == 0 and "status" not in premium["premium_viewed"]
+
+
+def test_audience_and_bot_rule_do_not_change_with_the_report_window(tmp_path):
+    now = 1_800_000_000.0
+    path = tmp_path / "w.jsonl"
+    rows = [
+        # a real person: one SEO page view in the last day, but real activity ten days ago
+        {"event": "page_view", "ts": now - 10 * 86400, "anon_id": "real", "environment": "production", "props": {"route": "/my-team/:id"}},
+        {"event": "page_view", "ts": now - 3600, "anon_id": "real", "environment": "production", "props": {"route": "/"}},
+        # a crawler: a single SEO page view, nothing else
+        {"event": "page_view", "ts": now - 3000, "anon_id": "bot", "environment": "production", "props": {"route": "/"}},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    day = founder_analytics.build_report(window_key="24h", path=path, now=now)
+    month = founder_analytics.build_report(window_key="30d", path=path, now=now)
+    assert day["audience"]["dau"] == month["audience"]["dau"] == 1
+    assert day["audience"]["mau"] == month["audience"]["mau"] == 1
+    assert day["bot_filtered_sessions"] == month["bot_filtered_sessions"] == 1
+    assert day["event_count"] == 1 and month["event_count"] == 2  # the event count is still cut to the asked window
+
+
+def test_retention_uses_the_same_bot_rule_and_reports_a_failed_read(tmp_path, monkeypatch):
+    now = 1_800_000_000.0
+    path = tmp_path / "r.jsonl"
+    rows = [
+        {"event": "page_view", "ts": now - 60, "anon_id": "bot", "environment": "production", "props": {"route": "/"}},
+        {"event": "page_view", "ts": now - 60, "anon_id": "p", "environment": "production", "props": {"route": "/my-team/:id"}},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    assert la.retention_summary(path=path, now=now)["dau"] == 1
+    monkeypatch.setattr(la, "load_analytics_supabase_config", lambda: la.AnalyticsSupabaseConfig(url="https://x.supabase.co", service_role_key="k"))
+    monkeypatch.setattr(la, "_fetch_events_supabase_meta", lambda *a, **k: ([], False, False))
+    out = la.retention_summary(now=now)
+    assert out["available"] is False and "dau" not in out
