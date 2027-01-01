@@ -64,7 +64,6 @@ export default function ReportProblemSheet({ open, onClose, screen }: { open: bo
       {status === 'sent' ? (
         <View style={styles.stack}>
           <AppText style={styles.thanks}>{REPORT_COPY.thanks}</AppText>
-          <Button label="Close" variant="secondary" size="sm" onPress={close} />
         </View>
       ) : (
         <View style={styles.stack}>

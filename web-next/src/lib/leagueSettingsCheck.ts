@@ -193,7 +193,7 @@ export const SETTINGS_COPY = {
   todayTitle: "Check your league settings",
   save: "Save",
   notNow: "Not now",
-  addLeague: "Add this league",
+  addLeague: "Add league",
   guessAnyway: "I'm not sure, use your best guess",
   pageTitle: "League settings",
   change: "Change",

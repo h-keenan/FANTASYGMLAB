@@ -5,7 +5,11 @@
  * mobile/src/lib/connectFlow.ts so web and the app never disagree on copy, defaults or what a save outcome means.
  */
 
-export const CONNECT_PRIMARY_LABEL = "Connect";
+/** Step wording, the same on every platform's steps (web and app): Continue moves forward until the last step, which names the action. Back goes one step back; the X closes. */
+export const CONNECT_CONTINUE_LABEL = "Continue";
+export const CONNECT_STEP_BACK_LABEL = "Back";
+export const CONNECT_ADD_LABEL = "Add league";
+export const CONNECT_PRIMARY_LABEL = CONNECT_CONTINUE_LABEL;
 export const CONNECT_FIELD_LABEL = "Sleeper username";
 export const CONNECT_PLACEHOLDER = "e.g. gridiron_gm";
 /** The one trust line (the longer explanation stays one tap away under "What is Sleeper?"). */
@@ -84,7 +88,7 @@ export function toggleLeague(selected: ReadonlyArray<string>, id: string): strin
 
 export function connectCtaLabel(count: number): string {
   if (count <= 0) return "Pick a league";
-  return count === 1 ? "Connect 1 league" : `Connect ${count} leagues`;
+  return count === 1 ? "Add 1 league" : `Add ${count} leagues`;
 }
 
 export function leagueMeta(l: Pick<ConnectLeague, "season" | "total_rosters">): string {

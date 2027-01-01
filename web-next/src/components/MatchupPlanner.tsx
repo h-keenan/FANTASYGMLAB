@@ -414,10 +414,10 @@ export function PlannerBar({
             Open in {leaguePlatformName(leagueId)}
           </a>
         ) : null}
-        <Button variant="ghost" size="sm" onClick={onDone} className="ml-auto">
-          Done
-        </Button>
       </div>
+      <Button fullWidth onClick={onDone}>
+        Done
+      </Button>
       {error && onRetry ? (
         <RefreshFailedStrip text={error} onRetry={onRetry} testId="planner-failed" />
       ) : error ? (

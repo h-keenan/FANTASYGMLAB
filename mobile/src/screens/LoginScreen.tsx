@@ -383,7 +383,7 @@ export default function LoginScreen() {
               value={email}
               onChangeText={setEmail}
             />
-            <Button label="Continue" variant="secondary" onPress={() => setStep('password')} disabled={!email.trim()} style={styles.button} />
+            <Button label="Continue" variant="secondary" onPress={() => setStep('password')} disabled={!email.trim()} disabledReason={!email.trim() ? 'Enter your email to continue' : undefined} style={styles.button} />
             {/* A way to look around above the fold: no account wall before any value (first-time-user audit F2). */}
             <TextLink label={SAMPLE_TRY_LABEL} onPress={() => navigation.navigate('SampleLeague')} />
             <TextLink label={JOIN_LEAGUE_COPY.signedOut} onPress={() => setCodeOpen(true)} />
@@ -419,7 +419,7 @@ export default function LoginScreen() {
               value={password}
               onChangeText={setPassword}
             />
-            <Button label="Continue" onPress={submit} disabled={!email.trim() || !password} loading={submitting} style={styles.button} />
+            <Button label="Continue" onPress={submit} disabled={!email.trim() || !password} disabledReason={!email.trim() ? 'Enter your email to continue' : !password ? 'Enter your password to continue' : undefined} loading={submitting} style={styles.button} />
             <TextLink
               label="Forgot password?"
               onPress={() => {

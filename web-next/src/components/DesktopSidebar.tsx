@@ -46,7 +46,7 @@ export function DesktopSidebar() {
   const pathname = usePathname();
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();
-  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
+  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE, pathname);
   const leagueName = searchParams.get("name") || (leagueId ? UNNAMED_LEAGUE : "");
   const { coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations } = useNavDestinations(leagueId, leagueName, collegeInterest);
   const showProMarkers = useIsPro() === false;

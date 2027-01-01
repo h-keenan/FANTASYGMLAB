@@ -384,8 +384,8 @@ export function PlannerBar({
     <View style={styles.bar}>
       <View style={styles.barRow}>
         <ConfirmInPlace label="Reset to suggested" buttonVariant="secondary" disabled={busy} onConfirm={onReset} style={styles.barButton} />
-        <Button label="Done" variant="ghost" onPress={onDone} />
       </View>
+      <Button label="Done" onPress={onDone} />
       {platformUrl ? (
         <PressableScale
           onPress={() => void Linking.openURL(platformUrl)}

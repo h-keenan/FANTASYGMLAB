@@ -493,10 +493,10 @@ export default function MultiTeamTradePanel({
         label={analyzing ? 'Analyzing…' : `Analyze ${participants.length}-team trade${assets.length ? ` (${assets.length} assets)` : ''}`}
         onPress={analyze}
         disabled={Boolean(issue)}
+        disabledReason={issue?.message}
         loading={analyzing}
         style={styles.analyze}
       />
-      {issue ? <AppText style={styles.muted}>{issue.message}</AppText> : null}
 
       {analyzing ? (
         <View style={styles.results} testID="multi-team-skeleton" accessibilityLabel="Grading the trade for every team">

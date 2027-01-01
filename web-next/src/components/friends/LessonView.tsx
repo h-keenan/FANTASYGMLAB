@@ -22,7 +22,11 @@ import {
   type LessonPlayer,
 } from "@/lib/beginnerLessons";
 import { useRouter } from "@/lib/useAppRouter";
+import { useGoBack } from "@/lib/useBackTrail";
+import { shellParent } from "@/lib/shellNav";
 import { muted } from "./FriendParts";
+
+const isLessonPath = (path: string) => path.startsWith("/learn/");
 
 function PlayerLine({ p, last }: { p: LessonPlayer; last?: boolean }) {
   const sub = [p.pos, p.team, p.note].filter(Boolean).join(" · ");
@@ -99,6 +103,7 @@ function Example({ lesson }: { lesson: Lesson }) {
 /** One lesson, any of the five: reads its data block from lib/beginnerLessons.ts. Mobile twin: mobile/src/components/friends/LessonView.tsx. */
 export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagueCode?: string | null }) {
   const router = useRouter();
+  const leave = useGoBack((leagueCode ? shellParent("/learn/x", { leagueId: null, leagueName: "", simCode: leagueCode })?.href : null) ?? "/leagues", isLessonPath);
   const lesson = lessonByKey(lessonKey);
   const [picked, setPicked] = useState<string | null>(null);
   // Said when the answer could not be saved: the lesson itself still works, but the person should know it will not show as done.
@@ -122,10 +127,8 @@ export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagu
   };
   const advance = () => {
     if (next) router.push(`/learn/${next}${query}`);
-    else if (leagueCode) router.push(`/friends/${encodeURIComponent(leagueCode)}`);
-    // Opened directly (a new tab, a shared link) there is no page behind this one to go back to: do not leave the site.
-    else if (typeof window !== "undefined" && window.history.length > 1) router.back();
-    else router.push("/leagues");
+    // The last lesson leaves the flow: back to the page the lessons were opened from (the same Back as the header), else the lesson's parent.
+    else leave();
   };
 
   return (

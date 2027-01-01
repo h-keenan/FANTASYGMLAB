@@ -40,7 +40,7 @@ function ShellBarInner() {
   const pathname = usePathname();
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();
-  const { leagueId, leagueName } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
+  const { leagueId, leagueName } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE, pathname);
   // The More tab carries no count: the only one it ever had came from the Sim bell, which exists only on a Sim page where the bell already shows it.
   // The bar follows the place (lib/headerPlace.ts): a real league keeps Today / Team / Trades / League; "All your leagues", the Fantasy Sim
   // home and a shared Sim league each have their own. A solo game draws its own bar, so here it reads as the Sim home.

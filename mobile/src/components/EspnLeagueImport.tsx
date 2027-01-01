@@ -12,7 +12,7 @@ import TeamAvatar from './TeamAvatar';
 import Button from './Button';
 import LeagueReplacePanel from './LeagueReplacePanel';
 import { needsReplace, replaceFailedMessage, type LeagueSlots } from '../lib/leagueSlots';
-import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatformNotice, type ImportStepKey } from '../lib/connectFlow';
+import { CONNECT_ADD_LABEL, CONNECT_CONTINUE_LABEL, IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatformNotice, type ImportStepKey } from '../lib/connectFlow';
 import { ApiError, api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from '../lib/api';
 import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import YahooConnectStep from './YahooConnectStep';
@@ -86,7 +86,7 @@ export default function EspnLeagueImport({
   platform = 'espn',
   onSaved,
   onCapReached,
-  onCancel,
+  onStepBackChange,
   onTrySample,
   slots,
   onOpenLeague,
@@ -101,7 +101,8 @@ export default function EspnLeagueImport({
   platform?: ImportPlatform;
   onSaved: (leagueId: string, leagueName: string) => void;
   onCapReached: (cap: number) => void;
-  onCancel: () => void;
+  /** Tells the step header what its Back does here: one step back inside this form, or null on the first step (Back then returns to the platforms). */
+  onStepBackChange?: (back: (() => void) | null) => void;
   /** Opens the existing SampleLeague screen; offered next to the private-league help. */
   onTrySample?: () => void;
 }) {
@@ -124,6 +125,29 @@ export default function EspnLeagueImport({
   const [loginRefused, setLoginRefused] = useState(false);
   // The ID step comes first; the season step runs the lookup; the team step is the preview.
   const [formStep, setFormStep] = useState<'id' | 'season'>('id');
+  // The step header owns the one Back (and Android's Back button): team step -> season step -> ID step -> the platforms.
+  const backKind = preview ? 'team' : canConnect ? 'login' : formStep === 'season' ? 'season' : null;
+  useEffect(() => {
+    if (!onStepBackChange) return;
+    onStepBackChange(
+      backKind === 'team'
+        ? () => {
+            setPreview(null);
+            setMessage(null);
+            setRosterId('');
+            setPicks({});
+          }
+        : backKind === 'login'
+          ? () => setCanConnect(false)
+          : backKind === 'season'
+            ? () => {
+                setFormStep('id');
+                setMessage(null);
+              }
+            : null,
+    );
+    return () => onStepBackChange(null);
+  }, [backKind, onStepBackChange]);
   // A just-saved league the server is still warming: show the real progress (same as the Sleeper path) before opening it cold.
   const [warming, setWarming] = useState<{ key: string; name: string } | null>(null);
 
@@ -367,20 +391,9 @@ export default function EspnLeagueImport({
         ) : null}
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <View style={styles.actions}>
-          <Button
-            label="Back"
-            variant="ghost"
-            disabled={busy}
-            onPress={() => {
-              setPreview(null);
-              setMessage(null);
-              setRosterId('');
-              setPicks({});
-            }}
-          />
           {preview.ok && !(slots?.kind === 'full' && needsReplace(slots, [preview.league.league_key])) ? (
             <Button
-              label={askedRows.length > 0 ? SETTINGS_COPY.addLeague : 'Add league'}
+              label={askedRows.length > 0 ? SETTINGS_COPY.addLeague : CONNECT_ADD_LABEL}
               loading={busy}
               disabled={!rosterId || (askedRows.length > 0 && !allAnswered(askedRows, picks))}
               onPress={() => void save()}
@@ -408,9 +421,6 @@ export default function EspnLeagueImport({
             void findLeague();
           }}
         />
-        <View style={styles.actions}>
-          <Button label="Use a different league" variant="ghost" onPress={() => setCanConnect(false)} />
-        </View>
       </View>
     );
   }
@@ -420,9 +430,6 @@ export default function EspnLeagueImport({
       <View>
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <YahooConnectStep onPick={pickYahooLeague} disabled={busy} />
-        <View style={styles.actions}>
-          <Button label="Cancel" variant="ghost" onPress={onCancel} disabled={busy} />
-        </View>
       </View>
     );
   }
@@ -454,10 +461,7 @@ export default function EspnLeagueImport({
           maxLength={12}
         />
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
-        <Button label="Next" onPress={goToSeason} />
-        <View style={styles.actions}>
-          <Button label="Cancel" variant="ghost" onPress={onCancel} />
-        </View>
+        <Button label={CONNECT_CONTINUE_LABEL} onPress={goToSeason} />
       </View>
     );
   }
@@ -495,18 +499,7 @@ export default function EspnLeagueImport({
       {isPrivate ? (
         <Button label="Try again" variant="ghost" onPress={() => void findLeague()} disabled={busy} accessibilityLabel="Retry" />
       ) : null}
-      <View style={styles.actions}>
-        <Button
-          label="Change league ID"
-          variant="ghost"
-          onPress={() => {
-            setFormStep('id');
-            setMessage(null);
-          }}
-          disabled={busy}
-        />
-        <Button label="Find league" loading={busy} onPress={() => void findLeague()} />
-      </View>
+      <Button label={CONNECT_CONTINUE_LABEL} loading={busy} onPress={() => void findLeague()} />
     </View>
   );
 }

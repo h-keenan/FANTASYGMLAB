@@ -214,7 +214,7 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
                 })}
               </Surface>
             )}
-            <Button variant="ghost" onClick={() => setOpen(false)}>Done</Button>
+            <Button fullWidth onClick={() => setOpen(false)}>Done</Button>
           </>
         )}
       </div>

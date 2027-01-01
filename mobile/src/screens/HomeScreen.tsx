@@ -65,6 +65,7 @@ import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
 import TeamAvatar from '../components/TeamAvatar';
 import {
   CONNECT_BACK_LABEL,
+  CONNECT_CONTINUE_LABEL,
   CONNECT_TRUST_LINE,
   CONNECT_FIND_USERNAME,
   connectCtaLabel,
@@ -120,6 +121,7 @@ import { leagueCapMessage } from '../lib/leagueCap';
 import Input from '../components/Input';
 import HelpLink from '../components/HelpLink';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
+import { SheetHeader } from '../components/SheetChrome';
 import ErrorState from '../components/ErrorState';
 import { ESPN_SAVE_FAILURE_COPY } from '../lib/leaguePlatform';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -250,6 +252,23 @@ export default function HomeScreen({ navigation, route }: Props) {
     setAddCapMessage(null);
     setShowNoLeagueHelp(false);
     setAddSelected([]);
+  };
+
+  // Back goes ONE step back (the X closes everything; Android's Back button does the same as Back until the first step).
+  // A platform form (ESPN and siblings) registers what its Back does; Sleeper's list of found leagues goes back to the username.
+  const stepBackRef = useRef<(() => void) | null>(null);
+  const registerStepBack = useCallback((back: (() => void) | null) => {
+    stepBackRef.current = back;
+  }, []);
+  const goBackOneStep = () => {
+    if (stepBackRef.current) stepBackRef.current();
+    else if (addPlatform === 'sleeper' && addOptions) {
+      setAddOptions(null);
+      setAddSelected([]);
+      setAddPartial(false);
+      setAddNote(null);
+      setAddMessage(null);
+    } else choosePlatform(null);
   };
 
   // Tiles <-> one platform's step. Each switch clears the previous step's messages and closes its help.
@@ -1022,7 +1041,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         }}
       />
 
-      <ModalFormCard visible={addOpen} onClose={closeAddLeague} handleOnly dirty={addPlatform !== null}>
+      <ModalFormCard visible={addOpen} onClose={closeAddLeague} onBack={addPlatform === null || warmingLeague ? closeAddLeague : goBackOneStep} handleOnly dirty={addPlatform !== null}>
             {warmingLeague ? (
               <LeagueWarmupProgress
                 leagueId={warmingLeague.leagueId}
@@ -1032,20 +1051,19 @@ export default function HomeScreen({ navigation, route }: Props) {
               />
             ) : (
             <>
-            <ModalFormTitle>Add a league</ModalFormTitle>
+            <View style={styles.addTitle}>
+              <SheetHeader title="Add a league" onClose={closeAddLeague} closeLabel="Close" />
+            </View>
             {addPlatform === null ? (
               <>
                 <PlatformPicker onChange={choosePlatform} />
                 <ModalFormHint>{CONNECT_TRUST_LINE}</ModalFormHint>
                 <Button label={SAMPLE_TRY_LABEL} variant="secondary" onPress={openSampleLeague} style={styles.sampleLeagueButton} />
-                <PressableScale accessibilityRole="button" onPress={closeAddLeague} hitSlop={8} style={styles.noLeagueToggle}>
-                  <AppText style={styles.noLeagueToggleText}>Cancel</AppText>
-                </PressableScale>
               </>
             ) : (
             <>
             <View style={styles.stepHeader}>
-              <PressableScale accessibilityRole="button" accessibilityLabel={CONNECT_BACK_LABEL} onPress={() => choosePlatform(null)} hitSlop={8} style={styles.stepBack}>
+              <PressableScale accessibilityRole="button" accessibilityLabel={CONNECT_BACK_LABEL} onPress={goBackOneStep} hitSlop={8} style={styles.stepBack}>
                 <Icon name="chevron-left" size="md" color={colors.accent} />
                 <AppText style={styles.stepBackText}>Back</AppText>
               </PressableScale>
@@ -1084,7 +1102,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                 <EspnLeagueImport
                   key={addPlatform}
                   platform={addPlatform}
-                  onCancel={closeAddLeague}
+                  onStepBackChange={registerStepBack}
                   onTrySample={openSampleLeague}
                   onCapReached={(cap) => setAddCapMessage(capMessageFor(cap))}
                   slots={slots}
@@ -1225,9 +1243,7 @@ export default function HomeScreen({ navigation, route }: Props) {
             ) : null}
 
             <ModalFormActions
-              onCancel={closeAddLeague}
-              cancelDisabled={addBusy}
-              confirmLabel={addOptions && addOptions.length > 1 ? connectCtaLabel(addSelected.length) : 'Connect'}
+              confirmLabel={addOptions && addOptions.length > 1 ? connectCtaLabel(addSelected.length) : CONNECT_CONTINUE_LABEL}
               confirmDisabled={addOptions != null && addOptions.length > 1 && (addSelected.length === 0 || needsReplace(slots, addSelected))}
               onConfirm={() => void (addOptions && addOptions.length > 1 ? connectSelected() : findLeagues())}
               confirmLoading={addBusy}
@@ -1386,6 +1402,7 @@ function createStyles(colors: ThemeColors) {
   },
   addOptionText: { flex: 1, marginHorizontal: spacing.sm },
   addOptionRowOn: { borderColor: colors.accent },
+  addTitle: { marginBottom: spacing.sm },
   stepHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepBack: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   stepBackText: { fontSize: FS.body, fontWeight: '700', color: colors.accent },

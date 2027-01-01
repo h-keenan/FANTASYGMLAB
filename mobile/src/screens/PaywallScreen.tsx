@@ -455,7 +455,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
             </View>
           </View>
 
-          <Button variant="secondary" label="Done" onPress={exit} style={styles.doneButton} />
+          <Button label="Done" onPress={exit} style={styles.doneButton} />
           <HelpLink context={{ topic: 'paywall' }} />
         </ScrollView>
       </View>

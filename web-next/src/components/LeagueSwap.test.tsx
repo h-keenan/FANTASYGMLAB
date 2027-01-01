@@ -24,7 +24,7 @@ async function openPicker(onChosen = vi.fn()) {
   render(<SleeperImportForm onLeagueChosen={onChosen} />);
   fireEvent.click(screen.getByRole("button", { name: /^sleeper/i }));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "harryhard" } });
-  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await screen.findByTestId("league-picker");
   return onChosen;
 }

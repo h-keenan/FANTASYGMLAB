@@ -279,7 +279,8 @@ export function SetupStepper({ active, onSelect }: { active: number; onSelect: (
 }
 
 /** Sticky action bar: stays above the safe area while the form scrolls. */
-export function SetupStickyBar({ children, warning }: { children: ReactNode; warning?: string | null }) {
+/** `quiet` is the one secondary action under the row (starting before the last step); the row holds Back and the step's one primary. */
+export function SetupStickyBar({ children, warning, quiet }: { children: ReactNode; warning?: string | null; quiet?: ReactNode }) {
   return (
     <div
       className="sticky bottom-0 z-10 -mx-4 px-4 pt-3 flex flex-col gap-2"
@@ -293,6 +294,7 @@ export function SetupStickyBar({ children, warning }: { children: ReactNode; war
     >
       {warning ? <p className="text-label" role="status" style={{ color: "var(--color-warning)" }}>{warning}</p> : null}
       <div className="flex items-center gap-2">{children}</div>
+      {quiet ? <div className="flex justify-center">{quiet}</div> : null}
     </div>
   );
 }

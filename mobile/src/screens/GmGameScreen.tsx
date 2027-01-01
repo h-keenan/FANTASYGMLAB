@@ -1239,11 +1239,18 @@ function SetupForm({
         ) : null}
       </ScrollView>
       </KeyboardAvoid>
-      <SetupStickyBar warning={block}>
+      {/* One primary per step: Next until the last step, then the start. Starting early stays one tap away as the quiet action under the row. */}
+      <SetupStickyBar
+        warning={block}
+        quiet={step < lastStep ? <Button variant="ghost" label={league ? 'Start the season' : 'Start the draft'} loading={creating} disabled={Boolean(block)} onPress={() => onCreate(simSetupBody(state))} /> : undefined}
+      >
         <Button variant="ghost" label="Back" onPress={step > 0 ? () => setStep(step - 1) : onBack} />
-        {step < lastStep ? <Button variant="secondary" label={`Next: ${SIM_SETUP_STEPS[step + 1].title}`} onPress={() => setStep(step + 1)} style={barStacked ? styles.grow : undefined} /> : null}
         <View style={barStacked ? styles.barFull : styles.grow}>
-          <Button label={league ? 'Start the season' : 'Start the draft'} loading={creating} disabled={Boolean(block)} onPress={() => onCreate(simSetupBody(state))} />
+          {step < lastStep ? (
+            <Button label={`Next: ${SIM_SETUP_STEPS[step + 1].title}`} onPress={() => setStep(step + 1)} />
+          ) : (
+            <Button label={league ? 'Start the season' : 'Start the draft'} loading={creating} disabled={Boolean(block)} onPress={() => onCreate(simSetupBody(state))} />
+          )}
         </View>
       </SetupStickyBar>
     </View>

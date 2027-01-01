@@ -28,3 +28,9 @@ test('"How to find" is a heading under the info button, not a link-coloured line
   assert.doesNotMatch(source, /styles\.link\b/);
   assert.match(source, /InfoToggle/);
 });
+
+test('no Cancel, Next or second Back inside the import steps: the sheet has the X, the header has the one Back', () => {
+  const source = readFileSync(join(ROOT, 'components/EspnLeagueImport.tsx'), 'utf8');
+  assert.doesNotMatch(source, /label="(Cancel|Next|Back|Change league ID|Use a different league)"/);
+  assert.match(source, /onStepBackChange/);
+});

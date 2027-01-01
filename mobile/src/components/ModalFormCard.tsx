@@ -20,6 +20,7 @@ export default function ModalFormCard({
   onClose,
   handleOnly = false,
   dirty = false,
+  onBack,
   children,
 }: {
   visible: boolean;
@@ -31,12 +32,14 @@ export default function ModalFormCard({
    * then it does nothing (swipe down, Back, the X and Cancel still close), so typed text is never thrown away by a stray tap.
    */
   dirty?: boolean;
+  /** Android's Back button. A form with steps goes one step back here; without it the button closes the card like the X. */
+  onBack?: () => void;
   children: React.ReactNode;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <SheetModal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
+    <SheetModal visible={visible} animationType="fade" transparent onRequestClose={onBack ?? onClose}>
       {/* A Modal is not resized for the keyboard: lift the card (a form here used to sit under it). */}
       <KeyboardAvoid style={styles.backdrop}>
         <PopupBackdrop onPress={onClose} enabled={!dirty} label="Close" />
@@ -70,7 +73,8 @@ export function ModalFormActions({
   confirmDisabled = false,
   confirmLoading = false,
 }: {
-  onCancel: () => void;
+  /** Omit when the card's header has an X (and steps have Back): a Cancel beside Back is two ways to leave. */
+  onCancel?: () => void;
   cancelLabel?: string;
   cancelDisabled?: boolean;
   confirmLabel: string;
@@ -82,7 +86,7 @@ export function ModalFormActions({
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.actions}>
-      <Button label={cancelLabel} variant="ghost" onPress={onCancel} disabled={cancelDisabled} />
+      {onCancel ? <Button label={cancelLabel} variant="ghost" onPress={onCancel} disabled={cancelDisabled} /> : null}
       <Button label={confirmLabel} onPress={onConfirm} disabled={confirmDisabled} loading={confirmLoading} />
     </View>
   );
