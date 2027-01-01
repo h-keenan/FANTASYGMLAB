@@ -83,7 +83,7 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
           setVisible(SIM_WINDOW_STEP);
         }}
       />
-      <AppText style={common.muted} accessibilityLiveRegion="polite">
+      <AppText style={common.muted} accessibilityLiveRegion="polite" announce={false}>
         {entries.length} {entries.length === 1 ? 'player' : 'players'}
         {onlyBlock ? ' on a trade block' : pos === 'ALL' ? '' : ` at ${pos}`}, best first
       </AppText>

@@ -20,6 +20,8 @@ export default function Input({
   return (
     <TextInput
       placeholderTextColor={colors.textTertiary}
+      // The name stays after typing: a placeholder is gone once there is text, and Voice Control needs a name to say ("Tap Sleeper username").
+      accessibilityLabel={rest.placeholder}
       {...rest}
       style={[styles.input, invalid && styles.invalid, style]}
     />

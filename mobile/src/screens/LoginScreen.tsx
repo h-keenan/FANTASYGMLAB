@@ -306,8 +306,8 @@ export default function LoginScreen() {
                 : 'Create your account or sign in'}
         </AppText>
 
-        {shownError ? <AppText style={styles.error}>{shownError}</AppText> : null}
-        {notice || sessionEnded ? <AppText style={styles.notice}>{notice ?? SESSION_ENDED_NOTICE}</AppText> : null}
+        {shownError ? <AppText style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">{shownError}</AppText> : null}
+        {notice || sessionEnded ? <AppText style={styles.notice} accessibilityLiveRegion="polite">{notice ?? SESSION_ENDED_NOTICE}</AppText> : null}
 
         {resetMode ? (
           <>

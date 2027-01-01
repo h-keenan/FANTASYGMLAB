@@ -98,7 +98,7 @@ export default function PlaceSwitcherSheet({ open, onClose, place }: { open: boo
         </View>
       ) : null}
       {model.noMatch ? (
-        <AppText style={styles.noMatch} accessibilityLiveRegion="polite">{`Nothing matches “${query.trim()}”.`}</AppText>
+        <AppText style={styles.noMatch} accessibilityLiveRegion="polite" announce="Nothing matches your search.">{`Nothing matches “${query.trim()}”.`}</AppText>
       ) : null}
       <View style={styles.group}>
         <GlassCard padding="none">

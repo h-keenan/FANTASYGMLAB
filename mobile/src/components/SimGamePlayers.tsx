@@ -229,7 +229,7 @@ export function SimPlayerBrowser({
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
           {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
-          <AppText style={common.muted} accessibilityLiveRegion="polite">
+          <AppText style={common.muted} accessibilityLiveRegion="polite" announce={false}>
             {total} player{total === 1 ? '' : 's'}
           </AppText>
           {rows.shown.map((player) => (

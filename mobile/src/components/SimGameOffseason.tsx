@@ -435,7 +435,7 @@ function RookieStage({
     <>
       {classChip ? <SimRookieNoticeGate gameId={ctx.gameId} /> : null}
       <HoldWhileClosing>{notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}</HoldWhileClosing>
-      <AppText style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} accessibilityLiveRegion="polite" testID="rookie-clock">{simRookieClockLine(d)}</AppText>
+      <AppText style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} accessibilityLiveRegion="polite" announce={false} testID="rookie-clock">{simRookieClockLine(d)}</AppText>
       <CompactModule
         id="rookie.clock"
         title="Rookie draft"
