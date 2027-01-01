@@ -7170,7 +7170,11 @@ def _project_usage_trend(row: pd.Series) -> dict[str, Any] | None:
 
 
 def _project_usage_profile(
-    row: pd.Series, players_df: pd.DataFrame | None = None, *, pro: bool = False
+    row: pd.Series,
+    players_df: pd.DataFrame | None = None,
+    *,
+    pro: bool = False,
+    pools: player_quick_view.PositionPools | None = None,
 ) -> dict[str, Any]:
     """Rolling last-4/last-8 usage and role flags (modules.usage_trends).
 
@@ -7194,7 +7198,9 @@ def _project_usage_profile(
         # Each pool metric carries its explorer key (so the tap opens the same
         # percentile pop-up as every other stat) and, when the position pool is
         # large enough, its percentile with the season/sample stated.
-        percentiles = percentile_explorer.usage_metric_percentiles(players_df, row)
+        percentiles = percentile_explorer.usage_metric_percentiles(
+            players_df, row, eligible=pools.eligible if pools is not None else None
+        )
         for metric in profile.get("metrics", []):
             explorer_key = usage_trends.EXPLORER_KEYS.get(metric["key"])
             if explorer_key:
@@ -11759,7 +11765,11 @@ def _quick_view_stats_dict(stats: player_quick_view.PlayerQuickViewStats) -> dic
 
 
 def _project_player_model(
-    row: pd.Series, players_df: pd.DataFrame | None = None, *, pro: bool = False
+    row: pd.Series,
+    players_df: pd.DataFrame | None = None,
+    *,
+    pro: bool = False,
+    pools: player_quick_view.PositionPools | None = None,
 ) -> dict[str, Any]:
     """The web dossier's "Model" grid (``usage_trend`` is Pro: null for Free) — market/opportunity/scarcity/role/age/
     confidence/workload-trend — ported from app.py's player-card assembly
@@ -11809,11 +11819,11 @@ def _project_player_model(
         "workload_trend": _clean_json_value(row.get("workload_trend")),
         "usage_trend": _project_usage_trend(row) if pro else None,
         "depth_chart_note": _project_depth_chart_note(row),
-        "usage_profile": _project_usage_profile(row, players_df, pro=pro),
-        "decision_fit_narrative": player_quick_view.decision_fit_narrative(players_df, row),
+        "usage_profile": _project_usage_profile(row, players_df, pro=pro, pools=pools),
+        "decision_fit_narrative": player_quick_view.decision_fit_narrative(players_df, row, pools),
         **{
             key: _clean_json_value(value)
-            for key, value in player_quick_view.sub_ratings(players_df, row).items()
+            for key, value in player_quick_view.sub_ratings(players_df, row, pools).items()
         },
     }
 
@@ -11860,7 +11870,8 @@ def get_player_quick_view(
     row = matches.iloc[0]
     # The full frame (not `matches`) is the percentile pool: build_stats_view
     # ranks this player against their position inside it.
-    stats = player_quick_view.build_stats_view(row, players_df)
+    pools = player_quick_view.pools_for(players_df)
+    stats = player_quick_view.build_stats_view(row, players_df, pools)
     if stats.position.upper() == "K":
         stats = _with_kicking_stats(player_id, stats)
     bio = player_quick_view.build_executive_snapshot(row)
@@ -11870,7 +11881,7 @@ def get_player_quick_view(
         "bio": dataclasses.asdict(bio),
         "league_ppg": _quick_view_league_ppg(row, league_id),
         "adp": _quick_view_adp(row, players_df, is_rookie=bool(bio.is_rookie)),
-        "model": _project_player_model(row, players_df, pro=_is_pro_caller(user)),
+        "model": _project_player_model(row, players_df, pro=_is_pro_caller(user), pools=pools),
         "identity": _quick_view_identity(player_id, row),
         "reason": "",
     }

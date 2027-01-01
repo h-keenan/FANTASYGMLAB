@@ -193,7 +193,7 @@ export default function PlayerQuickViewSheet({
   const scheduleQuery = useQuery({
     queryKey: queryKeys.playerSchedule(player.player_id),
     queryFn: () => api.getPlayerSchedule(player.player_id),
-    enabled: showNextGame && detailQuery.isSuccess,
+    enabled: showNextGame,
     retry: false,
   });
   const awardsQuery = useQuery({
@@ -207,17 +207,17 @@ export default function PlayerQuickViewSheet({
   const historyQuery = useQuery({
     queryKey: queryKeys.playerRatingHistory(player.player_id),
     queryFn: () => api.getPlayerRatingHistory(player.player_id),
-    enabled: detailQuery.isSuccess,
+    enabled: remote,
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
 
-  // News is lazy and independent: it starts once the quick view has loaded
-  // (never competes with it) and never gates the sheet.
+  // News is lazy and independent: it starts together with the quick view (it needs only the player id, as on web)
+  // and never gates the sheet.
   const newsQuery = useQuery({
     queryKey: [...queryKeys.playerQuickView(player.player_id), 'news'],
     queryFn: () => api.getPlayerNews(player.player_id, 3, { groupDuplicates: true }),
-    enabled: detailQuery.isSuccess && realWorld.fetchNews,
+    enabled: remote && realWorld.fetchNews,
     staleTime: 2 * 60 * 1000,
   });
   const newsLoading = detailQuery.isSuccess && realWorld.fetchNews && newsQuery.isPending;
@@ -226,14 +226,14 @@ export default function PlayerQuickViewSheet({
   const depthQuery = useQuery({
     queryKey: [...queryKeys.playerQuickView(player.player_id), 'depth-chart'],
     queryFn: () => api.getPlayerDepthChart(player.player_id),
-    enabled: detailQuery.isSuccess && realWorld.fetchDepthChart,
+    enabled: remote && realWorld.fetchDepthChart,
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
   const injuryQuery = useQuery({
     queryKey: [...queryKeys.playerQuickView(player.player_id), 'injury-history'],
     queryFn: () => api.getPlayerInjuryHistory(player.player_id),
-    enabled: detailQuery.isSuccess && realWorld.fetchInjuryHistory,
+    enabled: remote && realWorld.fetchInjuryHistory,
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
