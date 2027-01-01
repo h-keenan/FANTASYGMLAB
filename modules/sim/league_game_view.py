@@ -79,6 +79,7 @@ def viewer_state(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[
     new.offers = []
     new.block = dict(state.block)  # the trade block is public: every seat sees whose players are on it (the solo builders read only the viewer's own as "yours")
     new.queue = []
+    new.backups = {t: v for t, v in state.backups.items() if t == tid}  # a backup is its own person's choice: nobody else's is in a view
     new.draft_clock = None
     new.auto_draft = None
     others = [t for t in state.seats if t != tid]
@@ -197,7 +198,7 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
         "variant": row.get("variant"), "seat_mode": seat.get("mode"), "paused": bool(row.get("paused_at")),
     }
     if row.get("variant") == "private" and row.get("status") != "complete":  # a friend league's own-seat choices (never anyone else's; none once the season is over); absent in ranked, Gauntlet and solo
-        out["my_settings"] = seat_settings(state, tid)
+        out["my_settings"] = seat_settings(state, tid, snap, autosub=row.get("real_season") is None)
         everyone = sorted({p for seat in state.seats.values() for p in seat.get("untouchable") or ()})
         if everyone:  # public on purpose: people must know not to ask for them
             out["untouchable"] = everyone

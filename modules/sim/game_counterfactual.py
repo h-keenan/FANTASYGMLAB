@@ -30,7 +30,7 @@ from typing import Any, Mapping, Sequence
 from modules.sim.analysis import PLAYOFF_VALUE
 from modules.sim.game_engine import bracket_slots, play_round, rank_teams
 from modules.sim.game_eval import Evaluator
-from modules.sim.game_state import GameState, _record_games, apply_event
+from modules.sim.game_state import GameState, _record_games, apply_event, effective_lineup
 from modules.sim.game_types import GameSnapshot
 from modules.sim.lineup import SlotPlan, _eligible, carry_lineup
 from modules.sim.types import is_pick_id
@@ -80,7 +80,7 @@ def record_tape(snap: GameSnapshot, events: Sequence[Mapping[str, Any]], final: 
             week = state.week
             pts = ev["payload"]["points"]
             tape.team_scores[week] = {
-                tid: round(sum(float(pts.get(pid) or 0.0) for _, pid in state.lineups[tid] if pid), 2) for tid in snap.tids
+                tid: round(sum(float(pts.get(pid) or 0.0) for _, pid in effective_lineup(state, tid) if pid), 2) for tid in snap.tids
             }
             if week >= first_week:
                 view = snap.view_for(state)
@@ -88,7 +88,7 @@ def record_tape(snap: GameSnapshot, events: Sequence[Mapping[str, Any]], final: 
                 roster = list(state.rosters[user])
                 names = [*roster, *sorted(extra - set(roster))]
                 tape.weeks[week] = WeekTape(
-                    lineup=[(slot, pid) for slot, pid in state.lineups[user]], roster=roster,
+                    lineup=[(slot, pid) for slot, pid in effective_lineup(state, user)], roster=roster,
                     proj={pid: evaluator.proj(pid, week) for pid in names},
                     status={pid: evaluator.status(pid, week) for pid in names},
                 )

@@ -226,7 +226,7 @@ def test_switching_both_ways_mid_season_counts_from_the_next_game_and_replays_th
     play(env, lid, 1)
     assert state_of(env, lid).seats[ann]["missed"] == 1
     out = post(env, "host", lid, "rules", ai_takeover=False)
-    assert out["ok"] and out["changed"] and out["switches"] == {"ai_takeover": False, "best_lineup": True}
+    assert out["ok"] and out["changed"] and out["switches"] == {"ai_takeover": False, "best_lineup": True, "autosub": True}
     assert out["takes_effect"] == {"ai_takeover": "It counts from the next game that runs."}
     assert post(env, "host", lid, "rules", ai_takeover=False)["changed"] is False
     assert log(env, lid)[-1] == "The commissioner turned AI GM takes over for people who are away off. It counts from the next game that runs." and no_dashes(log(env, lid)[-1])
@@ -256,7 +256,7 @@ def test_only_the_commissioner_changes_switches_and_a_real_only_switch_is_refuse
     assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/rules", json={"free_pickups": False}, headers=hdr("host")).status_code == 422
     assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/rules", json={}, headers=hdr("host")).status_code == 422
     friend = home(env, lid)["friend"]
-    assert friend["commissioner"]["tools"]["rules"]["keys"] == ["ai_takeover", "best_lineup"]
+    assert friend["commissioner"]["tools"]["rules"]["keys"] == ["ai_takeover", "best_lineup", "autosub"]  # autosub is the third switch (real NFL leagues do not have it)
     assert friend["rules"]["ai_takeover"]["editable"] is True and home(env, lid, "ann")["friend"]["rules"]["ai_takeover"]["editable"] is False
 
 

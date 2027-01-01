@@ -36,6 +36,7 @@ from modules.sim.game_engine import finish_draft, run_week
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_scoring import default_model
 from modules.sim.game_setup import build_snapshot, pick_round
+from modules.sim import game_autosub
 from modules.sim.game_state import SEAT_CHOICES, SEAT_CHOICE_LEAGUE_SWITCH, Emitter, GameState, marks_of, seat_pref, seat_settings, switch_on, untouchable
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import GameError, GameSettings, GameSnapshot, ONESEASON_VERSION
@@ -65,7 +66,7 @@ MIN_START_HUMANS = 1
 REPORT_REASONS = ("offensive", "sexual", "hate", "harassment", "impersonation", "spam", "other")
 REPORTS_TO_HIDE = 3  # this many different people hide a name for everyone until a founder looks at it (league_moderation)
 DISABLED_COMMANDS = ("advance", "sim_to", "undo", "revert", "realism_upgrade")
-COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue", "pickup", "block", "my_settings", "untouchable")
+COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue", "pickup", "block", "my_settings", "untouchable", "backup")
 COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")  # it goes into a storage filter: nothing that could change the query
 
 PoolLoader = Callable[[GameSettings], Any]
@@ -730,12 +731,26 @@ def _cmd_my_settings(em, snap, state, tid, seed, args):
     if not all(isinstance(v, bool) for v in asked.values()):
         raise ValueError("Each setting must be true or false.")
     for key in asked:
-        if key in SEAT_CHOICE_LEAGUE_SWITCH and not switch_on(state, SEAT_CHOICE_LEAGUE_SWITCH[key]):
+        if key in SEAT_CHOICE_LEAGUE_SWITCH and not switch_on(state, SEAT_CHOICE_LEAGUE_SWITCH[key], snap):
             raise GameError("commissioner_off", "The Commissioner turned this off for the whole league, so it cannot be changed here.")
     change = {k: v for k, v in asked.items() if seat_pref(state, tid, k) != v}
     if change:
         em.emit(state.week, tid, "seat_prefs", tid=tid, set=change)
-    return {"settings": seat_settings(state, tid), "changed": sorted(change)}
+    return {"settings": seat_settings(state, tid, snap, autosub=game_autosub.available(snap, state) and not game_autosub.is_real_league(state)), "changed": sorted(change)}
+
+
+def _cmd_backup(em, snap, state, tid, seed, args):
+    """Pick (or clear) the bench player who fills in for one of your starters if he does not play. ``starter`` is the player, ``backup`` the bench player or null."""
+
+    starter = str(args.get("starter") or "")
+    backup = args.get("backup")
+    if not starter:
+        raise ValueError("starter is required.")
+    if backup is not None and not isinstance(backup, str):
+        raise ValueError("backup must be a player id or null.")
+    if starter not in snap.players or (backup and backup not in snap.players):
+        raise ValueError("Unknown player.")
+    return game_autosub.set_backup(em, tid, starter, backup or None)
 
 
 def _cmd_untouchable(em, snap, state, tid, seed, args):
@@ -755,7 +770,7 @@ def _cmd_untouchable(em, snap, state, tid, seed, args):
     return {"untouchable": list(marks_of(state, tid)), "changed": True}
 
 
-_COMMAND_FNS = {"untouchable": _cmd_untouchable, "my_settings": _cmd_my_settings, "block": _cmd_block, "check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
+_COMMAND_FNS = {"backup": _cmd_backup, "untouchable": _cmd_untouchable, "my_settings": _cmd_my_settings, "block": _cmd_block, "check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
 
 
 REMOVING_COMMANDS = ("cut", "claim", "pickup", "trade_offer")  # the commands that can take a player off the sender's roster
@@ -802,6 +817,10 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
         return reply("not_available", message="The trade block is only in friend leagues.")
     if kind == "pickup" and league.get("real_season") is None:  # free pickups are a real NFL league's: a simulated league's waivers run as they always did
         return reply("not_available", message="Free pickups are only in real NFL leagues. Put in a claim instead.")
+    if kind == "backup" and (league.get("variant") != "private" or league.get("real_season") is not None):  # backups are a friend league's (not real NFL, not ranked or Gauntlet)
+        return reply("not_available", message="Backups are only in friend leagues that play simulated weeks.")
+    if kind == "my_settings" and "autosub" in body and league.get("real_season") is not None:
+        return reply("not_available", message="Real NFL leagues never put a substitute in.")
     if kind in ("my_settings", "untouchable") and league.get("variant") != "private":  # a friend league's (real NFL friend leagues too); ranked, Gauntlet and solo games have none
         return reply("not_available", message="Team settings are only in friend leagues.")
     if kind in ("my_settings", "untouchable") and league.get("status") == "complete":

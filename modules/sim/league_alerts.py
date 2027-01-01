@@ -35,7 +35,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping, Sequence
 from urllib import request as urlrequest
 
-from modules.sim import draft_config
+from modules.sim import draft_config, game_autosub
 from modules.sim import draft_room as room_rules
 from modules.sim import league_core as core
 from modules.sim import league_views as views
@@ -217,7 +217,8 @@ def game_alerts(store: LeagueStore, league: Mapping[str, Any], now: datetime, *,
         if not mine:
             continue  # a bye
         verb = {"win": "won", "loss": "lost", "tie": "tied"}[mine["result"]]
-        body = f"You {verb} {score} against {mine['opponent']}." + extra
+        sub = game_autosub.alert_sentence(snap, state, tid)  # "Autosub put Keller in for Ross." (nothing when nobody was swapped in)
+        body = f"You {verb} {score} against {mine['opponent']}." + (f" {sub}" if sub else "") + extra
         day = ran[:10]
         out.append(Alert(uid, f"simalert:game:{lid}:{week}", "game", "Your game was played", body, lid, ran,
                          f"/sim-leagues/{lid}", "SimLeagueDetail", {"id": lid}, mine["result"], claim=f"simalert:away:{day}" if away else ""))

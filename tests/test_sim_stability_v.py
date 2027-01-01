@@ -193,7 +193,7 @@ def test_a_stability_1_dynasty_upgrades_to_2_at_the_next_offseason_and_replays()
 
     from tests import test_sim_realism_update as ru
 
-    mid = replace(GameSettings.parse({"mode": "dynasty", "seasons": 4, "start_year": 2026, "rookie_rounds": 2, "scoring": "ppr", "user_slot": 4}), stability_v=1)
+    mid = replace(GameSettings.parse({"mode": "dynasty", "seasons": 4, "start_year": 2026, "rookie_rounds": 2, "scoring": "ppr", "user_slot": 4}), stability_v=1, autosub_v=1)  # autosub already on: only the stability step is left to offer
     assert rules.pending_flags(mid, []) == {"stability_v": 4}
     snap, state, em = ru._dynasty((1, "offseason"), 4, ru.MODEL, mid)
     plain = ru._dynasty(None, 4, ru.MODEL, mid)[0]

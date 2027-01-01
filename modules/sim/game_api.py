@@ -29,6 +29,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from modules.sim import game_actions as act
+from modules.sim import game_autosub as autosub
 from modules.sim import game_dynasty as dyn
 from modules.sim import game_dynasty_view as dview
 from modules.sim import game_draft as draft
@@ -62,6 +63,7 @@ from modules.sim.game_store import GameConflict, GameLimitReached, GameStore, pu
 from modules.sim.game_mode import DEFAULT_ROOKIE_ROUNDS, DEFAULT_SEASONS, PICK_YEARS, ROOKIE_ROUNDS, SEASON_CHOICES, mode_options
 from modules.sim.game_types import (
     DEFAULT_WATCH_TRADES,
+    AUTOSUB_VERSION,
     ONESEASON_VERSION,
     DEFAULT_WATCH_WAIVERS,
     WATCH_TRADES,
@@ -230,6 +232,11 @@ class SimToBody(BaseModel):
 
 class AutoManageBody(BaseModel):
     on: bool
+
+
+class BackupBody(BaseModel):
+    starter: str
+    backup: str | None = None
 
 
 class UndoSimBody(BaseModel):
@@ -701,7 +708,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 raw["user_slot"] = int(WorldRng(seed).stream(0, "gsetup", 7).integers(1, n + 1))
             if raw.get("mode") == "dynasty" and not raw.get("start_year"):
                 raw["start_year"] = default_start_year()
-            settings = GameSettings.parse({**raw, "oneseason_v": ONESEASON_VERSION})  # a new one-season game: its AI drafts ignore age
+            settings = GameSettings.parse({**raw, "oneseason_v": ONESEASON_VERSION, "autosub_v": AUTOSUB_VERSION})  # a new one-season game: its AI drafts ignore age; a new game has autosub
         if not pro and (current or (picked.mode if start == START_LEAGUE else settings.mode) == "dynasty"):
             return _premium(None, UPSELL_PRO_START)  # Free's one season is a standard league from the preseason
         store = ctx.store_for(user)
@@ -1058,6 +1065,26 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         """The "Auto-manage my lineup" switch. It only changes the game's own state; a real league lineup is never touched."""
 
         return _mutate(user, game_id, lambda em, *_: act.set_auto_manage(em, body.on), lineup=True)
+
+    @router.put("/games/{game_id}/backup")
+    @guarded
+    def put_backup(game_id: str, body: BackupBody, user: dict[str, Any] = Depends(require_user)):
+        """Pick (or clear, with a null ``backup``) the bench player who fills in for one starter if he does not play. Autosub games only."""
+
+        def run(em, snap, state, row, seed):
+            for pid in (body.starter, body.backup):
+                if pid and pid not in snap.players:
+                    raise ValueError("Unknown player.")
+            return autosub.set_backup(em, snap.user_team.tid, body.starter, body.backup or None)
+
+        return _mutate(user, game_id, run, lineup=True)
+
+    @router.put("/games/{game_id}/autosub")
+    @guarded
+    def put_autosub(game_id: str, body: AutoManageBody, user: dict[str, Any] = Depends(require_user)):
+        """The "Autosub" switch of a solo game that has it (from its creation, or the Realism update). It counts from the next week that is played."""
+
+        return _mutate(user, game_id, lambda em, *_: autosub.set_solo_switch(em, body.on), lineup=True)
 
     # ------------------------------------------------------ waivers and cuts
 

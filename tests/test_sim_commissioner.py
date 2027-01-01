@@ -787,7 +787,7 @@ def test_trades_between_people_are_not_faked_and_no_commissioner_tool_changes_th
     offer = env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "trade_offer", "command_id": "tradecmd1", "expected_week": 1, "partner": ben,
                                                                      "give": ["x"], "get": ["y"]}, headers=hdr("ann")).json()
     assert offer["reason"] == "people_trades_not_available" and ann != ben
-    assert env.store.get(lid)["settings"].keys() == {"oneseason_v", "seat_reserve_v", "scoring", "te_premium", "superflex", "wr_slots", "flex_type", "include_k", "include_def", "tiebreaker", "bench", "difficulty"}
+    assert env.store.get(lid)["settings"].keys() == {"oneseason_v", "seat_reserve_v", "autosub_v", "scoring", "te_premium", "superflex", "wr_slots", "flex_type", "include_k", "include_def", "tiebreaker", "bench", "difficulty"}
 
 
 def test_scoring_and_lineup_settings_cannot_change_after_the_draft_by_any_route():

@@ -37,10 +37,11 @@ _REVIEW_TEXT = {"none": "Trades go through when both managers agree", "commissio
 # The commissioner's live switches. All default ON, and a lobby or league stores one only when it is OFF, so every answer that never changed one is
 # exactly what it was. Unlike the rules above they can change after the start: the log carries each change (``league_switch``, game_state.py) and
 # the new value counts from the next game that runs. ``free_pickups`` exists only in a real NFL league.
-SWITCHES = ("ai_takeover", "best_lineup", "free_pickups")
+SWITCHES = ("ai_takeover", "best_lineup", "autosub", "free_pickups")
 REAL_ONLY_SWITCHES = ("free_pickups",)
+NOT_REAL_SWITCHES = ("autosub",)  # a real NFL league never swaps a starter: it has no such switch
 _SWITCH_LABEL = {"ai_takeover": "AI GM takes over for people who are away", "best_lineup": "Best lineup every week",
-                 "free_pickups": "Free pickups after waivers"}
+                 "autosub": "Autosub", "free_pickups": "Free pickups after waivers"}
 _SWITCH_DETAIL = {
     "ai_takeover": "On: an AI GM runs a team after its manager misses two weeks in a row, or when the manager leaves. "
                    "It sets the lineup, claims and drops players, moves hurt players to the injured list and can trade with AI teams. "
@@ -49,12 +50,16 @@ _SWITCH_DETAIL = {
                    "a new manager takes it over, or the commissioner hands it to an AI GM.",
     "best_lineup": "On: if a manager sets no lineup for a week, the best available players start (hurt players and players on a bye do not). "
                    "Off: their last lineup stays as it was. A lineup a manager sets for the week always counts.",
+    "autosub": "On: when a starter does not play his game (hurt, on a bye, inactive), a bench player at the same position who did play takes his spot and his points count. "
+               "A manager can pick a backup for any starter, and can turn it off for their own team. A starter who gets hurt during the game keeps his spot and his points. "
+               "A league that was already running keeps it off until the commissioner turns it on, and it counts from the next week that runs.",
     "free_pickups": "On: after each weekly waiver run, anyone can add a player nobody owns, first come first served, until that player's game kicks off. "
                     "A player who was just dropped stays on waivers until the next run and can only be claimed. Off: claims only, all week.",
 }
 _SWITCH_TEXT = {
     "ai_takeover": {True: "An AI GM runs a team when its manager is away or leaves", False: "Nobody runs a team whose manager is away or gone"},
     "best_lineup": {True: "Best lineup starts every week", False: "A manager's last lineup stays if they set none"},
+    "autosub": {True: "A bench player takes the spot of a starter who does not play", False: "A starter who does not play scores nothing"},
     "free_pickups": {True: "Free pickups after waivers", False: "Claims only, all week"},
 }
 
@@ -117,9 +122,9 @@ def stored(row: Mapping[str, Any]) -> dict[str, Any]:
            "draft_order": {"mode": mode, "order": [str(r) for r in order.get("order") or []] if mode == "set" else []},
            "trade_deadline": deadline if deadline in trade_deadline_choices(teams) and not isinstance(deadline, bool) else default_trade_deadline(teams),
            "trade_review": raw.get("trade_review") if raw.get("trade_review") in TRADE_REVIEWS else "none"}
-    for key in SWITCHES:  # stored only when OFF, so a league that never changed one has exactly the rules it always had
-        if switches_of(row)[key] is False:
-            out[key] = False
+    for key, on in switches_of(row).items():  # stored only when it differs from the default (OFF for the others), so a league that never changed one has exactly the rules it always had
+        if on != switch_default(row, key):
+            out[key] = on
     waiver = waiver_of(row)
     if waiver["mode"] != "worst":  # only a league that chose a waiver rule carries one
         out["waiver"] = {k: v for k, v in waiver.items() if v is not None}
@@ -129,11 +134,19 @@ def stored(row: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def switch_default(row: Mapping[str, Any], key: str) -> bool:
+    """What a switch is when its rules do not say: ON, except ``autosub`` in a league row made before it (no ``autosub_v`` in its settings), where it is OFF until the commissioner turns it on."""
+
+    if key == "autosub" and "variant" in row:  # a league row (a lobby row has no variant: what it starts is a new league)
+        return bool((row.get("settings") or {}).get("autosub_v"))
+    return True
+
+
 def switches_of(row: Mapping[str, Any]) -> dict[str, bool]:
-    """The three switches a lobby or league row plays: ``True`` (the default) unless its rules say ``False``."""
+    """The switches a lobby or league row plays: the default unless its rules say otherwise."""
 
     raw = row.get("rules") or {}
-    return {key: raw.get(key) is not False for key in SWITCHES}
+    return {key: raw[key] if isinstance(raw.get(key), bool) else switch_default(row, key) for key in SWITCHES}
 
 
 def emit_switches(em: Any, league: Mapping[str, Any] | None) -> None:
@@ -143,8 +156,8 @@ def emit_switches(em: Any, league: Mapping[str, Any] | None) -> None:
     if league is None or league.get("variant") != "private":
         return
     for key, on in switches_of(league).items():
-        if not on:
-            em.emit(0, "engine", "league_switch", key=key, value=False)
+        if on != switch_default(league, key):
+            em.emit(0, "engine", "league_switch", key=key, value=on)
 
 
 def switch_label(key: str) -> str:
@@ -163,7 +176,7 @@ def switch_view(row: Mapping[str, Any], *, editable: bool | None = None, real: b
     cur = {**switches_of(row), **(current or {})}  # ``current``: what the league's log says now (it is the truth once the season is on)
     out: dict[str, Any] = {}
     for key in SWITCHES:
-        if key in REAL_ONLY_SWITCHES and not real:
+        if (key in REAL_ONLY_SWITCHES and not real) or (key in NOT_REAL_SWITCHES and real):
             continue
         item: dict[str, Any] = {"label": _SWITCH_LABEL[key], "current": cur[key], "text": switch_text(key, cur[key])}  # the long ``detail`` is in ``options``
         if editable is not None:
@@ -178,6 +191,8 @@ def parse_switch(key: str, value: Any, *, real: bool) -> bool:
         raise ValueError(f"{key} must be true or false.")
     if key in REAL_ONLY_SWITCHES and not real:
         raise ValueError(f"{key} only applies to real NFL leagues.")
+    if key in NOT_REAL_SWITCHES and real:
+        raise ValueError(f"{key} does not apply to real NFL leagues.")
     return bool(value)
 
 
@@ -272,7 +287,7 @@ def options(teams: int) -> dict[str, Any]:
                                "default": default_trade_deadline(teams)},
             "trade_review": {"choices": [{"id": m, "text": _REVIEW_TEXT[m]} for m in TRADE_REVIEWS], "default": "none"},
             "switches": {k: {"label": _SWITCH_LABEL[k], "detail": _SWITCH_DETAIL[k], "default": True,
-                             "choices": [{"id": v, "text": switch_text(k, v)} for v in (True, False)], "real_only": k in REAL_ONLY_SWITCHES} for k in SWITCHES},
+                             "choices": [{"id": v, "text": switch_text(k, v)} for v in (True, False)], "real_only": k in REAL_ONLY_SWITCHES, **({"not_real": True} if k in NOT_REAL_SWITCHES else {})} for k in SWITCHES},
             "waiver": {"choices": [{"id": m, "text": _WAIVER_TEXT[m], "detail": _WAIVER_DETAIL[m]} for m in WAIVER_MODES], "default": "worst",
                        "budgets": list(WAIVER_BUDGETS), "default_budget": DEFAULT_WAIVER_BUDGET}}
 
@@ -280,4 +295,4 @@ def options(teams: int) -> dict[str, Any]:
 __all__ = ["DRAFT_ORDERS", "PLAYOFF_CHOICES", "TEAM_COUNTS", "default_playoff_teams", "playoff_choices", "member_ref", "season_weeks", "stored",
            "trade_deadline_week", "say", "parse_playoff_teams", "parse_draft_order", "options", "default_trade_deadline", "trade_deadline_choices", "parse_trade_deadline",
            "parse_trade_review", "TRADE_REVIEWS", "NO_DEADLINE", "waiver_of", "waiver_text", "parse_waiver", "WAIVER_MODES", "WAIVER_BUDGETS",
-           "SWITCHES", "REAL_ONLY_SWITCHES", "switches_of", "switch_text", "switch_label", "emit_switches", "switch_view", "parse_switch"]
+           "SWITCHES", "REAL_ONLY_SWITCHES", "NOT_REAL_SWITCHES", "switch_default", "switches_of", "switch_text", "switch_label", "emit_switches", "switch_view", "parse_switch"]

@@ -143,7 +143,7 @@ def test_ten_seasons_stay_stationary(new):
 def test_a_rookie_v_0_dynasty_upgrades_at_the_next_offseason_and_replays():
     from tests import test_sim_realism_update as ru
 
-    old = replace(GameSettings.parse({"mode": "dynasty", "seasons": 4, "start_year": 2026, "rookie_rounds": 2, "scoring": "ppr", "user_slot": 4}), rookie_v=0)
+    old = replace(GameSettings.parse({"mode": "dynasty", "seasons": 4, "start_year": 2026, "rookie_rounds": 2, "scoring": "ppr", "user_slot": 4}), rookie_v=0, autosub_v=1)  # a save with autosub already on: only the rookie rule is left to offer
     assert rules.pending_flags(old, []) == {"rookie_v": 1}
     snap, state, em = ru._dynasty((1, "offseason"), 4, ru.MODEL, old)
     plain = ru._dynasty(None, 4, ru.MODEL, old)[0]

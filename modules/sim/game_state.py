@@ -137,6 +137,13 @@ class GameState:
         # Real NFL leagues: the players released (cut, or dropped by a claim or a trade) since the last weekly run. They stay on waivers until the next run and
         # can only be claimed (league_rules: free pickups). Derived from the log; display-grade, so it is never part of the digest.
         self.waived: list[str] = []
+        # Autosub (modules/sim/game_autosub.py), all inert (and out of the digest) while empty. ``week_subs`` is the week being scored: {tid: [[slot, out, in, reason], ...]},
+        # written by the ``autosub`` event just before ``week_scored`` and emptied by ``week_advanced``, so a swap never carries into the next week. ``backups`` is each
+        # team's chosen backups, {tid: {starter: backup}}. ``autosub`` is a solo game's own switch (None = on when the game has it).
+        self.week_subs: dict[str, list[list[Any]]] = {}
+        self.real_league = False  # True once a real NFL week or its data was folded (display and guard only, never part of the digest)
+        self.backups: dict[str, dict[str, str]] = {}
+        self.autosub: bool | None = None
 
     # --------------------------------------------------------------- views
 
@@ -247,11 +254,17 @@ class GameState:
             del raw["wire"]
         if not raw["switches"]:
             del raw["switches"]
+        raw.pop("real_league", None)  # a marker for the autosub guard: never part of the fingerprint
         del raw["waived"]  # derived from the log (the week's released players): never part of the fingerprint
         if raw["room"] is None:
             del raw["room"]
         if raw["auto_manage"] is None:
             del raw["auto_manage"]
+        for key in ("week_subs", "backups"):
+            if not raw.get(key):
+                raw.pop(key, None)
+        if raw.get("autosub") is None:
+            raw.pop("autosub", None)
         for key in ("draft_clock", "auto_draft"):  # wall-clock stamp and a UI choice: never part of the fingerprint
             del raw[key]
         if not raw["manual_lineup_week"]:
@@ -453,6 +466,49 @@ def _auto_manage_set(state, snap, week, p):
     state.auto_manage = bool(p["on"])
 
 
+def _autosub_set(state, snap, week, p):
+    state.autosub = bool(p["on"])
+
+
+def _autosub(state, snap, week, p):
+    """The week's swaps for one team (``team``, ``swaps``: [slot, out, in, reason] rows). Read by the scoring that follows; emptied by ``week_advanced``."""
+
+    state.week_subs[str(p["team"])] = [[str(r[0]), r[1], str(r[2]), str(r[3])] for r in p["swaps"]]
+
+
+def _backup_set(state, snap, week, p):
+    """A team's chosen backup for one starter (``backup`` None clears it). Nothing is stored for an empty choice."""
+
+    team, starter = str(p["team"]), str(p["starter"])
+    mine = dict(state.backups.get(team) or {})
+    if p.get("backup"):
+        mine[starter] = str(p["backup"])
+    else:
+        mine.pop(starter, None)
+    if mine:
+        state.backups[team] = mine
+    else:
+        state.backups.pop(team, None)
+
+
+def apply_swaps(lineup, swaps) -> list[list[Any]]:
+    """A copy of ``lineup`` with each swap ([slot, out, in, reason]) made: the sub takes the spot of the player who did not play (or the empty one)."""
+
+    out = [list(r) for r in lineup]
+    for slot, was, inn, _reason in swaps or ():
+        for row in out:
+            if row[0] == slot and row[1] == was:
+                row[1] = inn
+                break
+    return out
+
+
+def effective_lineup(state, tid: str) -> list[list[Any]]:
+    """The lineup the week being scored counts for ``tid``: the set lineup with this week's autosub swaps in (the same lineup when there are none)."""
+
+    return apply_swaps(state.lineups[tid], state.week_subs.get(tid))
+
+
 def auto_manage_on(snap, state) -> bool:
     """Is the user's lineup auto-managed (the runtime switch, else the game's ``auto_lineup`` setting)?"""
 
@@ -598,6 +654,8 @@ def _week_scored(state, snap, week, p):
     kind = p["kind"]
     games = p["games"]
     played = p["points"]
+    if "real" in p:
+        state.real_league = True
     state.week = week + 1  # next week to play (out-week counters tick below)
     for pid, ra in (p.get("roles") or {}).items():
         state.role_hist.setdefault(pid, {})[str(week)] = [float(ra[0]), float(ra[1])]
@@ -621,7 +679,10 @@ def _week_scored(state, snap, week, p):
         pl["alive"] = list(p["alive_next"])
         pl["rounds"].append({"round": p["round"], "week": week, "games": games})
         pl["results"].update(p["eliminated"])
-    state.history.append({"week": week, "kind": kind, "round": p.get("round"), "games": games})
+    entry = {"week": week, "kind": kind, "round": p.get("round"), "games": games}
+    if state.week_subs:  # autosub: who was swapped in this week (the ``autosub`` events just before); absent from every week without one
+        entry["subs"] = {t: [list(r) for r in rows] for t, rows in state.week_subs.items()}
+    state.history.append(entry)
 
 
 def _record_games(state: GameState, games: Iterable[Mapping[str, Any]]) -> None:
@@ -891,6 +952,7 @@ def _real_teams(state, snap, week, p):
     team today, ``opened`` says this is a week opening (the teams then are the teams the week opened with), ``locked`` lists the players whose game had
     already started and ``out`` the public injury list. ``locked`` and ``out`` replace the old lists."""
 
+    state.real_league = True
     state.real_teams.update({str(k): str(v) for k, v in (p.get("now") or {}).items()})
     if p.get("opened"):
         state.real_opened = dict(state.real_teams)
@@ -929,6 +991,7 @@ def _real_recap(state, snap, week, p):
     """Real leagues: the claim results of the waiver run that opened the next week go into the recap of the week that just settled (additive: the
     recap row keeps every key it had, ``waivers`` and ``transactions`` just stop being empty)."""
 
+    state.real_league = True
     rc = state.recaps.get(str(p["week"]))
     if isinstance(rc, dict):
         rc = state.recaps[str(p["week"])] = dict(rc)  # a copy: the recap object is also the payload of the ``week_advanced`` event, which must not change
@@ -958,9 +1021,12 @@ def _clock_shift(state, snap, week, p):
     """Marker only: a shared league's week was extended (the server missed its tick). The wall clock lives in the league row, never in the fold."""
 
 
-def switch_on(state: GameState, key: str) -> bool:
-    """A commissioner switch (modules/sim/league_rules.py): on unless the log turned it off. The log decides, so a replay reads the same value."""
+def switch_on(state: GameState, key: str, snap: Any = None) -> bool:
+    """A commissioner switch (modules/sim/league_rules.py): on unless the log turned it off. The log decides, so a replay reads the same value.
+    ``autosub`` is the exception: it is on only in a league made with it (``settings.autosub_v``) unless the log says otherwise, so ``snap`` is needed to read it."""
 
+    if key == "autosub":
+        return state.switches.get(key, bool(snap.settings.autosub_v) if snap is not None else True)
     return state.switches.get(key, True)
 
 
@@ -990,17 +1056,19 @@ def untouched(state: GameState, tid: str, *, league_only: bool = False) -> bool:
     return bool(seat) and seat["mode"] == "autopilot" and not ai_runs(state, tid, league_only=league_only)
 
 
-SEAT_CHOICES = ("ai_cover", "ai_trades", "best_lineup")  # a person's own choices for their seat, all on unless the log says off
-SEAT_CHOICE_LEAGUE_SWITCH = {"ai_cover": "ai_takeover", "best_lineup": "best_lineup"}  # the commissioner's switch for everyone that a choice sits under
+SEAT_CHOICES = ("ai_cover", "ai_trades", "best_lineup", "autosub")  # a person's own choices for their seat, all on unless the log says off
+SEAT_CHOICE_LEAGUE_SWITCH = {"ai_cover": "ai_takeover", "best_lineup": "best_lineup", "autosub": "autosub"}  # the commissioner's switch for everyone that a choice sits under
 
 
-def seat_settings(state, tid: str) -> dict[str, Any]:
+def seat_settings(state, tid: str, snap: Any = None, *, autosub: bool = False) -> dict[str, Any]:
     """What a person sees of their own seat's choices: each value as chosen, whether the Commissioner's league-wide switch turned it off for everyone
     (then it is off and cannot be edited), and whether an AI GM is running the seat now. Only ever read for the person's own seat."""
 
     out: dict[str, Any] = {}
     for key in SEAT_CHOICES:
-        league_off = key in SEAT_CHOICE_LEAGUE_SWITCH and not switch_on(state, SEAT_CHOICE_LEAGUE_SWITCH[key])
+        if key == "autosub" and not autosub:  # only a friends league that is not a real NFL league has it (the caller says so)
+            continue
+        league_off = key in SEAT_CHOICE_LEAGUE_SWITCH and not switch_on(state, SEAT_CHOICE_LEAGUE_SWITCH[key], snap)
         out[key] = {"on": seat_pref(state, tid, key) and not league_off, "by_commissioner": league_off}
     out["ai_running"] = ai_runs(state, tid)
     if marks_of(state, tid):  # the person's own marked players (everyone's are in ``capabilities.untouchable``)
@@ -1083,10 +1151,17 @@ def best_lineup_for(state: GameState, tid: str) -> bool:
 def _league_switch(state, snap, week, p):
     """The commissioner turned a switch off or on again (``key``, ``value``). From this event on, in the log, every decision reads the new value."""
 
+    key = str(p["key"])
+    if key == "autosub":  # the one switch whose default depends on the league: ON in a league made with autosub, OFF in one that never had it (stored only when it differs)
+        if bool(p["value"]) == bool(snap.settings.autosub_v):
+            state.switches.pop(key, None)
+        else:
+            state.switches[key] = bool(p["value"])
+        return
     if p["value"]:
-        state.switches.pop(str(p["key"]), None)
+        state.switches.pop(key, None)
     else:
-        state.switches[str(p["key"])] = False
+        state.switches[key] = False
 
 
 def _week_advanced(state, snap, week, p):
@@ -1095,6 +1170,7 @@ def _week_advanced(state, snap, week, p):
         state.awards.append({"season_no": state.season_no, "week": int(p["week"]), "items": copy.deepcopy(p["awards"])})
         del state.awards[:-MAX_AWARD_WEEKS]
     state.week = int(p["next_week"])
+    state.week_subs = {}  # a sub never carries into the next week: the starter is back in his spot
     state.waived = []  # the weekly run starts here: what was released before it is up for claims in it, then free
     state.claims = []
     state.offer_keys = []
@@ -1111,7 +1187,7 @@ _HANDLERS = {
     "draft_pick": _draft_pick, "draft_queue": _draft_queue, "draft_clock": _draft_clock, "draft_auto_set": _draft_auto_set, "draft_complete": _draft_complete,
     "league_rosters": _league_rosters, "league_start": _draft_complete,
     "league_midseason": _league_midseason, "midseason_start": _midseason_start,
-    "lineup_set": _lineup_set, "auto_manage_set": _auto_manage_set, "waiver_claim": _waiver_claim, "waiver_cancel": _waiver_cancel,
+    "lineup_set": _lineup_set, "auto_manage_set": _auto_manage_set, "autosub": _autosub, "autosub_set": _autosub_set, "backup_set": _backup_set, "waiver_claim": _waiver_claim, "waiver_cancel": _waiver_cancel,
     "waiver_result": _waiver_result, "cut": _cut, "drop": _cut, "trade": _trade,
     "trade_reject": _offer_key, "trade_counter": _offer_key, "inbox_offer": _inbox_offer,
     "inbox_response": _inbox_response, "injury": _injury, "week_scored": _week_scored,

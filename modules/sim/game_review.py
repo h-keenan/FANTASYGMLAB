@@ -16,7 +16,7 @@ from typing import Any, Mapping, Sequence
 
 from modules.sim.game_awards import season_award_tally
 from modules.sim.game_engine import _brief
-from modules.sim.game_state import GameState, apply_event
+from modules.sim.game_state import GameState, apply_event, effective_lineup
 from modules.sim.game_trade_roundup import trade_roundup_for
 from modules.sim.game_types import GameSnapshot
 
@@ -74,7 +74,7 @@ class _Replayer:
             kind, p = ev["type"], ev["payload"]
             if kind == "week_scored":
                 played = p["points"]
-                for _, pid in state.lineups[user]:
+                for _, pid in effective_lineup(state, user):
                     if pid and pid in played:
                         self.started[pid] = self.started.get(pid, 0.0) + float(played[pid])
                 for pid in state.rosters[user]:
