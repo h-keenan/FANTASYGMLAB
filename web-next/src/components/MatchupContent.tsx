@@ -42,6 +42,7 @@ import { playerCardFromStarter } from "@/lib/playerCard";
 import { PositionBadge } from "@/components/PositionBadge";
 import { StatStrip } from "@/components/StatStrip";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { ExpandChevron } from "@/components/ui/ExpandHeader";
 import { MatchupHeroCard, MatchupLiveSectionsView, PlayersLeftModule, SwingPlayers, WinOddsModule, type MatchupLiveSections } from "@/components/ui/MatchupModule";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { bandColorVar } from "@/lib/verdictToneCss";
@@ -673,6 +674,7 @@ function MoveOverLine({ move }: { move: MatchupSuggestedMove }) {
 function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: string }) {
   const tone = signedTone(move.gain);
   const gainColor = tone === "positive" ? bandColorVar("good") : "var(--color-text-muted)";
+  const [rangeOpen, setRangeOpen] = useState(false);
   // No range data for either player: no "Weekly range" toggle (it would open onto nothing).
   const rangeRows = rangeDisplayRows(
     [
@@ -756,9 +758,10 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
         </p>
       ) : null}
       {rangeRows.length > 0 ? (
-        <details className="text-xs">
-          <summary className="flex min-h-11 cursor-pointer items-center font-bold" style={{ color: "var(--color-text-muted)" }}>
+        <details className="text-xs" open={rangeOpen} onToggle={(event) => setRangeOpen(event.currentTarget.open)}>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 font-bold" style={{ color: "var(--color-text-muted)" }}>
             Weekly range
+            <ExpandChevron open={rangeOpen} />
           </summary>
           <div className="pt-2">
             <RangeCompare rows={rangeRows} lean={move.range?.lean ?? null} hideLean hideCaption />
