@@ -49,6 +49,8 @@ function loadChat(id: string) {
     if (on) {
       chats = { ...chats, [id]: true };
       emit();
+    } else {
+      chatAsked.delete(id); // off, or the read failed: the next visit to the league asks again
     }
   });
 }

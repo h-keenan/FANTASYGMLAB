@@ -8,7 +8,7 @@ export const SIM_MENU_GLYPH: Record<string, NavDestination["glyph"]> = { leagues
 const SIM_MENU_SUBTITLE: Record<string, string> = {
   sim: "Your games and leagues",
   home: "",
-  leagues: "Friends and ranked leagues",
+  leagues: "Leagues you play in",
   daily: "Today's one-try season",
   gauntlet: "The season-long knockout",
   team: "Your lineup",
