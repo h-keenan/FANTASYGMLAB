@@ -27,6 +27,7 @@ def steps(out):
 
 
 def test_sequential_funnel_stitches_guest_to_registered_and_requires_order():
+    # Definition changed 2026-12-31: sign-up is measured beside the chain, not inside it.
     rows = [
         # p1: full path; guest (anon only) imports first, then registers (anon+acct row), then views a league as the account.
         row("page_view", D0 + 1, anon="a1", route="/", utm_source="tiktok"),
@@ -40,7 +41,7 @@ def test_sequential_funnel_stitches_guest_to_registered_and_requires_order():
         row("page_view", D0 + 1, anon="a2", route="/"),
         row("league_import_started", D0 + 2, anon="a2", provider="espn"),
         row("league_import_failed", D0 + 3, anon="a2", provider="espn", reason="private_league"),
-        # p3: views a league BEFORE signing up: counted in ever_reached but not sequentially after signup.
+        # p3: views a league BEFORE signing up: still counts as viewed (sign-up is no longer a chain step).
         row("page_view", D0 + 1, anon="a3", route="/pricing"),
         row("league_import_started", D0 + 2, anon="a3", provider="sleeper"),
         row("league_import_completed", D0 + 3, anon="a3", provider="sleeper"),
@@ -53,7 +54,8 @@ def test_sequential_funnel_stitches_guest_to_registered_and_requires_order():
     assert s["import_started"]["persons"] == 3
     assert s["import_completed"]["persons"] == 2
     assert s["signup_completed"]["persons"] == 2
-    assert s["first_league_view"]["persons"] == 1  # p3's view precedes their signup
+    assert s["signup_completed"]["in_chain"] is False
+    assert s["first_league_view"]["persons"] == 2  # p1 and p3 (p3 viewed before registering)
     assert s["first_league_view"]["ever_reached_any_order"] == 2
     branch = {b["step"]: b["persons"] for b in out["onboarding_branch"]}
     assert branch == {"onboarding_started": 1, "onboarding_connect": 1, "import_started": 1, "import_completed": 1}
@@ -128,7 +130,7 @@ def _auth_user(created, provider="email", anonymous=False):
     return user
 
 
-def test_signup_before_import_is_zero_strict_but_counted_any_order():
+def test_signup_before_import_is_counted_on_its_own_and_any_order():
     rows = [
         row("page_view", D0 + 1, anon="a1", route="/"),
         row("signup_completed", D0 + 2, anon="a1", acct="acct_1", signup_method="email"),
@@ -136,7 +138,7 @@ def test_signup_before_import_is_zero_strict_but_counted_any_order():
         row("league_import_completed", D0 + 4, acct="acct_1", provider="sleeper"),
     ]
     out = of.build_onboarding_conversion(rows, now=D0 + 100, window_key="all")
-    assert steps(out)["signup_completed"]["persons"] == 0  # strict meaning unchanged
+    assert steps(out)["signup_completed"]["persons"] == 1  # measured on its own (definition change 2026-12-31)
     assert steps(out)["signup_completed"]["ever_reached_any_order"] == 1
     assert out["signups_any_order"]["signed_up_before_import"] == 1
     assert out["signups_any_order"]["persons_total"] == 1
@@ -148,7 +150,7 @@ def test_signup_without_import_counts_as_never_imported():
         row("signup_completed", D0 + 2, anon="a1", acct="acct_1", signup_method="google"),
     ]
     out = of.build_onboarding_conversion(rows, now=D0 + 100, window_key="all")
-    assert steps(out)["signup_completed"]["persons"] == 0
+    assert steps(out)["signup_completed"]["persons"] == 1
     assert out["signups_any_order"] == {**out["signups_any_order"], "signed_up_never_imported": 1,
                                         "signed_up_before_import": 0, "signed_up_after_import": 0}
 
