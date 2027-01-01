@@ -11,6 +11,8 @@ import { Suspense, useEffect, useRef, useState, type ComponentProps } from "reac
 
 import { AlertsBell } from "@/components/AlertsDropdown";
 import { Button, ButtonLink } from "@/components/Button";
+import { TrackedCtaLink } from "@/components/TrackedCtaLink";
+import { publicHeaderStartHref, showsPublicHeaderStart } from "@/lib/publicHeaderStart";
 import { useAuth } from "@/context/AuthContext";
 import { LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { BRAND_NAME } from "@/lib/brand";
@@ -93,6 +95,12 @@ function WidePlaceControl() {
 const PUBLIC_PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
   "sample-league": "Sample league",
   methodology: "Methodology",
+  contact: "Contact",
+  support: "Support",
+  terms: "Terms",
+  privacy: "Privacy",
+  refund: "Refunds",
+  "start-your-first-league": "First league",
   "dynasty-tools": "Dynasty tools",
   "dynasty-rankings": "Rankings",
   "dynasty-trade-value-chart": "Trade values",
@@ -101,6 +109,7 @@ const PUBLIC_PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
 
 function HeaderPageTitle() {
   const pathname = usePathname();
+  const { session, loading } = useAuth();
   const segment = (pathname || "").split("/").filter(Boolean)[0] || "";
   const title = PAGE_TITLE_BY_SEGMENT[segment];
   const template = headerTemplateFor(pathname);
@@ -108,8 +117,10 @@ function HeaderPageTitle() {
     // Public pages (no league nav destination) still say where you are, compactly; they own their own <h1>.
     const publicTitle = PUBLIC_PAGE_TITLE_BY_SEGMENT[segment];
     if (!publicTitle || template === "immersive") return null;
+    // Signed out on a phone the row holds Log in and Start free, and the page's own <h1> is right below: the small repeat gives way.
+    const roomForStart = !session && !loading && showsPublicHeaderStart(pathname);
     return (
-      <span className="flex items-center min-w-0 text-xs font-bold  leading-tight break-words" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }} data-testid="header-public-title">
+      <span className={`flex items-center min-w-0 text-xs font-bold leading-tight break-words${roomForStart ? " max-sm:hidden" : ""}`} style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }} data-testid="header-public-title">
         {publicTitle}
       </span>
     );
@@ -236,7 +247,7 @@ export function AppHeader() {
         <HeaderPageTitle />
       </div>
 
-      <div className="flex items-center shrink-0">
+      <div className="flex items-center shrink-0 ml-auto">
         {minimal ? null : (
           <Suspense fallback={null}>
             <HeaderIconActions />
@@ -261,6 +272,13 @@ export function AppHeader() {
               Log in
             </ButtonLink>
           )
+        ) : null}
+
+        {/* One quiet way in on every public page that is not itself the connect flow or the landing (which has its own big button). */}
+        {!session && !loading && showsPublicHeaderStart(pathname) ? (
+          <TrackedCtaLink href={publicHeaderStartHref()} surface="public_header" destination="connect_league" variant="primary" size="sm" className="mr-1 whitespace-nowrap" data-testid="header-start-free">
+            Start free
+          </TrackedCtaLink>
         ) : null}
 
         <Menu

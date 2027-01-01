@@ -1351,6 +1351,12 @@ a {
   flex-direction: column;
   gap: var(--space-xs);
   min-width: 0;
+  container-type: inline-size;
+}
+/* The name shrinks just enough for its longest word to fit its column (about 0.62em a letter), so a surname never splits in two. */
+.pp-hero-name {
+  font-size: clamp(1rem, calc(100cqi / (var(--longest-word, 1) * 0.62)), var(--text-headline));
+  overflow-wrap: break-word;
 }
 .pp-hero-chips {
   display: flex;
@@ -1371,6 +1377,7 @@ a {
     padding: var(--space-lg);
     gap: var(--space-lg);
   }
+  .pp-hero-name { font-size: clamp(1rem, calc(100cqi / (var(--longest-word, 1) * 0.62)), var(--text-display)); }
 }
 /* Phone reading order: hero, stat strip, value trend, rows, then the primary action. The columns dissolve into the one
    flex column and each block carries its slot; from 1024 the columns return and the order only sorts inside them. */
@@ -6008,21 +6015,15 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv3-fine {
   margin-top: 0;
 }
-.lv3-platforms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 14px 0 10px;
-  padding: 0;
-  list-style: none;
+.lv3-works {
+  margin: 4px 0 0;
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
 }
-.lv3-platform {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-target-min);
-  border-color: var(--color-border);
-  font-weight: 600;
-  color: var(--color-text-primary);
+.lv3-works-link {
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .lv3-example {
   min-width: 0;
@@ -6205,6 +6206,9 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 }
 
 .onboarding-content--hero { padding-top: 0; padding-left: 0; padding-right: 0; }
+.onboarding-topbar--welcome { position: absolute; z-index: 3; top: max(var(--space-md), env(safe-area-inset-top)); right: max(var(--space-lg), env(safe-area-inset-right)); }
+/* Over the picture the pill is solid, so the word stays readable on any part of it in light and dark. */
+.onboarding-topbar--welcome .onboarding-skip { background: var(--color-bg); backdrop-filter: none; }
 .onboarding-welcome { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
 .onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }

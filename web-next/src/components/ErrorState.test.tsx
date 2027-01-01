@@ -21,7 +21,7 @@ describe("Free league cap", () => {
 describe("ErrorState raw exception text", () => {
   it("replaces a raw exception with friendly copy and keeps it behind Details", () => {
     render(<ErrorState message="rankingsResult.players is not iterable" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load this");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load this");
     expect(screen.getByRole("alert")).not.toHaveTextContent("not iterable");
     expect(screen.getByTestId("error-details")).toHaveTextContent("rankingsResult.players is not iterable");
   });
@@ -35,6 +35,26 @@ describe("ErrorState", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The request timed out");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ErrorState one layout", () => {
+  it("says what could not be loaded as the headline, with the cause under it and one Try again", () => {
+    render(<ErrorState title="Couldn't load your players" message="The request timed out." onRetry={vi.fn()} />);
+    const card = screen.getByTestId("error-state");
+    expect(card).toHaveTextContent("Couldn't load your players");
+    expect(card).toHaveTextContent("The request timed out.");
+    expect(card).not.toHaveTextContent("Something went wrong");
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+    expect(screen.getByTestId("help-link")).toBeInTheDocument();
+  });
+
+  it("uses the same card inline (compact) without the Tell us link, and without a generic headline", () => {
+    render(<ErrorState compact message="Could not load your saved leagues" onRetry={vi.fn()} />);
+    const card = screen.getByTestId("error-state-compact");
+    expect(card).toHaveTextContent("Could not load your saved leagues");
+    expect(card).not.toHaveTextContent("Something went wrong");
+    expect(screen.queryByTestId("help-link")).toBeNull();
   });
 });
 

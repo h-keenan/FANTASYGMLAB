@@ -6,13 +6,13 @@ import { FeatureIncludedGlyph, PlanTierGlyph } from "@/components/PremiumGlyph";
 import { Button, ButtonLink } from "@/components/Button";
 import { PhotoRow } from "@/components/ui/PhotoRow";
 import { Collapse } from "@/components/ui/Presence";
-import { PRO_PAGE_COPY, haveRows, proGroups, type ProRowInput } from "@/lib/proPageView";
+import { PRO_PAGE_COPY, haveRows, moreRowsStartOpen, proGroups, type ProRowInput } from "@/lib/proPageView";
 import { APPLE_SUBSCRIPTIONS_URL, BILLING_COPY, GOOGLE_SUBSCRIPTIONS_URL, manageBilling } from "@/lib/billingSource";
 
 /**
  * The Pro page glass modules (twin of the app's PaywallScreen sections; every sentence, grouping and order comes
  * from lib/proPageView.ts). Free: ONE compact header folded into the first glass card (title, one line of copy, the
- * weekly rows with Free against Pro), the rest of what the server gates behind "Show more". Subscriber: the status
+ * weekly rows with Free against Pro), the rest of what the server gates listed in full when it is short, otherwise behind "Show more". Subscriber: the status
  * card and a "What you have" list. No prices or purchase logic live here.
  */
 
@@ -26,10 +26,11 @@ function Chevron({ open }: { open: boolean }) {
 
 /** Free pitch: the hero line and the weekly rows in one glass card; the other gated rows expand in place. */
 export function ProUnlocks({ rows }: { rows: ProRowInput[] }) {
-  const [open, setOpen] = useState(false);
   const groups = proGroups(rows);
   const weekly = groups.find((g) => g.key === "weekly");
   const more = groups.find((g) => g.key === "more");
+  // A long list folds behind "Show more" (closed until tapped); a short one is shown in full with no toggle at all.
+  const [open, setOpen] = useState(false);
   return (
     <section className="glass-surface flex flex-col gap-2 p-4" aria-label={PRO_PAGE_COPY.unlocksTitle} data-testid="pro-preview">
       <div className="flex flex-col gap-1">
@@ -55,9 +56,20 @@ export function ProUnlocks({ rows }: { rows: ProRowInput[] }) {
           </ul>
         </div>
       ) : null}
-      {more ? (
+      {more && moreRowsStartOpen(more) ? (
+        // A short list is just more of the same list: no toggle to tap, no second heading.
+        <div data-testid="pro-comparison">
+          <ul className="m-0 flex flex-col p-0" style={{ listStyle: "none" }}>
+            {more.rows.map((row, i) => (
+              <li key={row.key}>
+                <PhotoRow title={row.title} subSecondary={row.freeLine} trailingTag={{ label: row.proText, tone: "accent" }} last={i === more.rows.length - 1} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : more ? (
         <div className="flex flex-col" data-testid="pro-comparison">
-          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 text-body-sm font-semibold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", cursor: "pointer" }}>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-2 text-body-sm font-semibold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", cursor: "pointer" }}>
             <span>{open ? PRO_PAGE_COPY.moreHide : `${PRO_PAGE_COPY.moreShow}: ${more.title}`}</span>
             <Chevron open={open} />
           </button>

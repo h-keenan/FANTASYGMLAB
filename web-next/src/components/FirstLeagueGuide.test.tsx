@@ -4,10 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const trackFeatureUse = vi.fn();
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: (...a: unknown[]) => trackFeatureUse(...a) }));
 
+let mockSession: { user: { id: string } } | null = null;
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: mockSession }) }));
+
 import { FirstLeagueGuide } from "./FirstLeagueGuide";
 
 describe("FirstLeagueGuide", () => {
-  beforeEach(() => trackFeatureUse.mockClear());
+  beforeEach(() => {
+    trackFeatureUse.mockClear();
+    mockSession = null;
+  });
 
   it("sends guide_viewed once on open", () => {
     render(<FirstLeagueGuide />);
@@ -19,6 +25,21 @@ describe("FirstLeagueGuide", () => {
     render(<FirstLeagueGuide />);
     expect(screen.getByTestId("guide-signin")).toHaveAttribute("href", "/#sign-in");
     for (const k of ["place", "redraft", "create", "people", "connect"]) expect(screen.getByTestId(`guide-step-${k}`)).toBeInTheDocument();
+  });
+
+  it("signed in: no Sign in button and no second FantasyDesk bar, the guide itself is unchanged", () => {
+    mockSession = { user: { id: "u1" } };
+    render(<FirstLeagueGuide />);
+    expect(screen.queryByTestId("guide-signin")).toBeNull();
+    expect(screen.queryByTestId("guide-signed-out-bar")).toBeNull();
+    expect(screen.getByTestId("guide-step-place")).toBeInTheDocument();
+    expect(screen.getByTestId("guide-connect")).toBeInTheDocument();
+  });
+
+  it("shows a link label, not the raw address", () => {
+    render(<FirstLeagueGuide />);
+    expect(screen.queryByText(/support\.sleeper\.com/)).toBeNull();
+    expect(screen.getAllByText("Opens in your browser").length).toBeGreaterThan(0);
   });
 
   it("sends guide_step_opened with the step key when a step opens, not when it closes", () => {

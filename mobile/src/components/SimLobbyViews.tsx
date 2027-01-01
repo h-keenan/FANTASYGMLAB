@@ -40,6 +40,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import {
   JOIN_LEAGUE_COPY,
   LOBBY_TABS,
+  showLobbyTabs,
   LOBBY_WHO,
   LOBBY_OPEN_LABEL,
   LOBBY_START_LABEL,
@@ -215,7 +216,7 @@ export function SimLobbyHubView({ onOpen, onCreate, onOpenLeague }: { onOpen: (c
       </View>
       <JoinWithCode onFind={onOpen} />
       <AppText style={styles.cardTitle} accessibilityRole="header">{JOIN_LEAGUE_COPY.open}</AppText>
-      <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setError(null); setTab(key); }} />
+      {showLobbyTabs(tab, lobbies) ? <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setError(null); setTab(key); }} /> : null}
       {error && lobbies !== null ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
       {error && lobbies === null ? (
         <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />

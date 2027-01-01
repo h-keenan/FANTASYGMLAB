@@ -1,10 +1,9 @@
-import Link from "next/link";
+import { PublicPageHeader } from "@/components/PublicPageHeader";
 
 import { DataSourcesSection } from "@/components/DataSourcesSection";
 import { VerdictScorecard } from "@/components/VerdictScorecard";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import methodologyContent from "@/data/methodologyContent.json";
-import { Icon } from "@/components/ui/Icon";
 import { SCORECARD_COPY } from "@/lib/verdictScorecard";
 
 /**
@@ -39,16 +38,7 @@ const CONTENT = methodologyContent as MethodologyContent;
 export default function MethodologyPage() {
   return (
     <main className="page-shell page-shell-prose">
-      <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold  inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
-          <Icon name="arrow-left" size="sm" /> FantasyDesk
-        </Link>
-        <p className="text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
-          {CONTENT.kicker}
-        </p>
-        <h1 style={{ font: "var(--font-page-title)" }}>{CONTENT.title}</h1>
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{CONTENT.note}</p>
-      </div>
+      <PublicPageHeader title={CONTENT.title} kicker={CONTENT.kicker} lede={CONTENT.note} />
 
       <div className="flex flex-col gap-6">
         {CONTENT.sections.map((section) => (

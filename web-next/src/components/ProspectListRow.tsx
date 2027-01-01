@@ -15,7 +15,6 @@ export function ProjectedScore({ prospect, size = "md" }: { prospect: CollegePro
   if (!rating) {
     return (
       <span className="flex flex-col items-end" data-testid="prospect-projected-rating">
-        <span className="text-2xl font-extrabold tabular-nums" style={{ color: "var(--color-text-muted)" }}>N/A</span>
         <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>No stats yet</span>
       </span>
     );

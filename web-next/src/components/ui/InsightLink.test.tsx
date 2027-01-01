@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -6,6 +9,13 @@ import { StatStrip } from "@/components/StatStrip";
 import { InsightLink } from "./InsightLink";
 
 const league = { id: "42", name: "Dynasty Dudes" };
+
+describe("InsightLink chevron room", () => {
+  it("reserves a right-hand column for the corner chevron so the tile's content never runs under it", () => {
+    const css = readFileSync(join(__dirname, "ui.css"), "utf8");
+    expect(css).toMatch(/\.ui-insight:has\(> \.ui-insight-chevron\) > \.glass-surface\s*\{\s*padding-inline-end:/);
+  });
+});
 
 describe("InsightLink", () => {
   it("renders a real link with the destination in its accessible name and a visible chevron", () => {

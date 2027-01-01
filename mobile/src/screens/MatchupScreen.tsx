@@ -7,6 +7,7 @@ import { CaveatChip, WeatherNoteLine } from '../components/CaveatChip';
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from '../lib/computedSurface';
 import { AppState, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import TeamNameLink from '../components/TeamNameLink';
+import { ExpandChevron } from '../components/ExpandHeader';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
@@ -952,6 +953,14 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
   const tone = signedTone(move.gain);
   const gainColor = toneColor(colors, tone);
   const [showRange, setShowRange] = useState(false);
+  // No range data for either player: no "Weekly range" toggle (it would open onto nothing).
+  const rangeRows = rangeDisplayRows(
+    [
+      { key: 'start', label: 'Start', range: move.range?.start ?? null },
+      { key: 'over', label: 'Over', range: move.range?.over ?? null },
+    ],
+    move.range?.lean?.favors ?? null,
+  );
   const overParts = moveOverParts(move);
   return (
     <View style={styles.moveCard}>
@@ -1054,23 +1063,13 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
           {move.range.lean.why}
         </AppText>
       ) : null}
-      <PressableScale onPress={() => setShowRange((open) => !open)} hitSlop={LINK_HIT_SLOP} accessibilityRole="button" accessibilityState={{ expanded: showRange }}>
-        <AppText style={styles.rangeToggle}>{showRange ? 'Hide weekly range' : 'Weekly range'}</AppText>
-      </PressableScale>
-      {showRange ? (
-        <RangeCompare
-          rows={rangeDisplayRows(
-            [
-              { key: 'start', label: 'Start', range: move.range?.start ?? null },
-              { key: 'over', label: 'Over', range: move.range?.over ?? null },
-            ],
-            move.range?.lean?.favors ?? null,
-          )}
-          lean={move.range?.lean ?? null}
-          hideLean
-          hideCaption
-        />
+      {rangeRows.length > 0 ? (
+        <PressableScale style={styles.rangeRow} onPress={() => setShowRange((open) => !open)} hitSlop={LINK_HIT_SLOP} accessibilityRole="button" accessibilityState={{ expanded: showRange }}>
+          <AppText style={styles.rangeToggle}>Weekly range</AppText>
+          <ExpandChevron open={showRange} />
+        </PressableScale>
       ) : null}
+      {showRange && rangeRows.length > 0 ? <RangeCompare rows={rangeRows} lean={move.range?.lean ?? null} hideLean hideCaption /> : null}
     </View>
   );
 }
@@ -1174,6 +1173,7 @@ function createStyles(colors: ThemeColors) {
     edgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     edgeValue: { marginLeft: 'auto', fontSize: FS.bodySm, fontWeight: '800' },
     footnote: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },
+    rangeRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs },
     rangeToggle: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary },
     emptyNote: { fontSize: FS.bodySm, color: colors.textTertiary, textAlign: 'center', paddingVertical: spacing.md },
     lineupControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/Button";
 import { TabGlyph } from "@/components/TabGlyph";
 import { ValueChip } from "@/components/ui/ExpandHeader";
 import { ExpandRow } from "@/components/ui/ExpandRow";
+import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import {
@@ -14,7 +15,6 @@ import {
   GUIDE_COPY,
   GUIDE_EVENTS,
   GUIDE_STEPS,
-  displayUrl,
   type GuidePlatform,
   type GuideSource,
   type GuideStep,
@@ -43,7 +43,7 @@ function SourceLinks({ links }: { links: readonly GuideSource[] }) {
           <a href={l.url} target="_blank" rel="noopener noreferrer" className="break-words text-sm font-bold" style={{ color: "var(--color-accent)" }}>
             {l.label}
           </a>
-          <span className="break-all text-xs" style={{ color: "var(--color-text-muted)" }}>{displayUrl(l.url)}</span>
+          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{GUIDE_COPY.linkNote}</span>
         </li>
       ))}
     </ul>
@@ -128,18 +128,22 @@ function GuideStepCard({ step, index }: { step: GuideStep; index: number }) {
 
 /** "Start your first league": five tap-to-expand steps built from lib/firstLeagueGuide.ts (shared with the app). */
 export function FirstLeagueGuide() {
+  // Signed in, the app shell already has the brand and the account: the guide's own bar and Sign in button would be a second header.
+  const { session } = useAuth();
   useEffect(() => {
     track(GUIDE_EVENTS.viewed);
   }, []);
 
   return (
     <div className="flex flex-col gap-4" data-testid="first-league-guide">
-      <div className="flex items-center justify-between gap-3">
-        <Link href="/" className="text-body font-bold" style={{ color: "var(--color-text-primary)" }}>FantasyDesk</Link>
-        <Link href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()} className="onboarding-signin inline-flex items-center" data-testid="guide-signin">
-          {GUIDE_COPY.signIn}
-        </Link>
-      </div>
+      {session ? null : (
+        <div className="flex items-center justify-between gap-3" data-testid="guide-signed-out-bar">
+          <Link href="/" className="text-body font-bold" style={{ color: "var(--color-text-primary)" }}>FantasyDesk</Link>
+          <Link href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()} className="onboarding-signin inline-flex items-center" data-testid="guide-signin">
+            {GUIDE_COPY.signIn}
+          </Link>
+        </div>
+      )}
       <div className="guide-hero flex flex-col gap-2">
         <p className="m-0 text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.eyebrow}</p>
         <h1 style={{ font: "var(--font-page-title)" }}>{GUIDE_COPY.title}</h1>

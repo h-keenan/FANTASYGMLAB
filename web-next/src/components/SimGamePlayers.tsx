@@ -12,8 +12,8 @@ import { SimScoutingSections } from "@/components/SimScoutingSections";
 import { WeeklyPointsPanel } from "@/components/WeeklyPointsChartLazy";
 import type { PlayerQuickViewIdentity } from "@/context/PlayerQuickViewContext";
 import { EmptyState } from "@/components/EmptyState";
-import { Input, Select } from "@/components/Input";
-import { PillRow } from "@/components/PillRow";
+import { Input } from "@/components/Input";
+import { FilterSheet } from "@/components/ui/FilterSheet";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { SimDraftRow } from "@/components/SimDraftBoard";
 import { subscribeSimPlayerSearchFocus, takeSimPlayerSearchFocus } from "@/lib/simSearchFocus";
@@ -32,6 +32,9 @@ import {
   SIM_SORT_OPTIONS,
   simStatusOptions,
   simDefaultFilter,
+  simFilterGroups,
+  simFilterSummary,
+  simFilterValues,
   simFilterQuery,
   simFilterReducer,
   simFmtPts,
@@ -52,6 +55,7 @@ import {
   type SimPosFilter,
 } from "@/lib/simGame";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { singleValue } from "@/lib/filterSheet";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 /**
@@ -169,60 +173,43 @@ export function SimPlayerBrowser({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, query, refreshKey, attempt, pageRetry]);
 
+  const filterGroups = useMemo(
+    () => simFilterGroups({ positions, sorts, statuses: showStatusFilter && !fixedStatus ? simStatusOptions(blockEnabled) : null, defaultSort: initial?.sort ?? "projection" }),
+    [positions, sorts, showStatusFilter, fixedStatus, blockEnabled, initial?.sort],
+  );
+  const filterValues = useMemo(() => simFilterValues(filterGroups, filter), [filterGroups, filter]);
+  const filterSummary = simFilterSummary(filterGroups, filterValues);
   const state: "loading" | "ready" | "error" = answer.key !== windowKey ? "loading" : answer.status;
   const suppressed = simSuppressedBadges(items);
   const rows = simWindow(items, wide ? items.length : visible);
   return (
     <section className="flex flex-col gap-3" aria-label="Players">
-      <Input
-        key={`search-${focusNonce}`}
-        autoFocus={focusNonce > 0}
-        type="search"
-        inputMode="search"
-        placeholder="Search players or NFL teams"
-        aria-label="Search players"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        className="w-full"
-      />
-      <PillRow
-        ariaLabel="Position filter"
-        variant="scroll"
-        options={[{ label: "All", value: "" }, ...positions]}
-        active={filter.pos}
-        onSelect={(value) => dispatch({ type: "pos", value: value as SimPosFilter | "" })}
-      />
-      <div className="flex gap-2">
-        {showStatusFilter && !fixedStatus ? (
-          <label className="flex flex-1 flex-col gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-            Show
-            <Select
-              aria-label="Status filter"
-              value={filter.status}
-              onChange={(event) => dispatch({ type: "status", value: event.target.value as SimPlayerStatusFilter })}
-            >
-              {simStatusOptions(blockEnabled).map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        ) : null}
-        <label className="flex flex-1 flex-col gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-          Sort by
-          <Select
-            aria-label="Sort players"
-            value={filter.sort}
-            onChange={(event) => dispatch({ type: "sort", value: event.target.value as SimPlayerSort })}
-          >
-            {sorts.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </label>
+      {/* One control row: search and one Filters button (position, show and sort live in the sheet, like the Players page). */}
+      <div className="flex items-center gap-2" data-testid="sim-players-controls">
+        <Input
+          key={`search-${focusNonce}`}
+          autoFocus={focusNonce > 0}
+          type="search"
+          inputMode="search"
+          placeholder="Search players or NFL teams"
+          aria-label="Search players"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          className="min-w-0 flex-1"
+        />
+        <FilterSheet
+          groups={filterGroups}
+          values={filterValues}
+          showChips={false}
+          testId="sim-players-filters"
+          onApply={(next) => {
+            dispatch({ type: "pos", value: singleValue(filterGroups[0], next) as SimPosFilter | "" });
+            const status = filterGroups.find((g) => g.id === "status");
+            if (status) dispatch({ type: "status", value: singleValue(status, next) as SimPlayerStatusFilter });
+            const sort = filterGroups.find((g) => g.id === "sort");
+            if (sort) dispatch({ type: "sort", value: singleValue(sort, next) as SimPlayerSort });
+          }}
+        />
       </div>
       {state === "loading" && items.length === 0 ? (
         <SkeletonRows count={6} />
@@ -240,6 +227,7 @@ export function SimPlayerBrowser({
           {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
           <p className="text-xs pb-1" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
             {total} player{total === 1 ? "" : "s"}
+            {filterSummary ? `, ${filterSummary}` : ""}
           </p>
           {rows.shown.map((player) => (
             <SimDraftRow

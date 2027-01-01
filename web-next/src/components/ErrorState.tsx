@@ -2,10 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { AccentCard } from "@/components/AccentCard";
-import { Button } from "@/components/Button";
-import { HelpLink } from "@/components/HelpLink";
-import { EmptyStateGlyph, StateIconRing } from "@/components/EmptyState";
+import { ErrorCard } from "@/components/ErrorCard";
 import { trackClientError } from "@/lib/analytics";
 import { onDataRefresh } from "@/lib/dataRefresh";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
@@ -43,7 +40,7 @@ export function looksTechnical(message: string): boolean {
  * had its own copy of a bare `<p role="alert">{error}</p>` with no retry
  * affordance at all — this is that block, with a real "Try again" button.
  *
- * A warning-railed AccentCard with the shared icon ring. Messages written for
+ * One layout (ErrorCard): a warning-railed card with the shared icon ring. Messages written for
  * the user show as is; a raw exception string ("x.players is not iterable")
  * is replaced by friendly copy and kept behind a "Details" disclosure.
  *
@@ -56,8 +53,11 @@ export function ErrorState({
   onRetry,
   bare = false,
   compact = false,
+  title,
 }: {
   message: string;
+  /** Plain words for what could not be loaded ("Couldn't load your players"); without it the message is the headline. */
+  title?: string;
   onRetry?: () => void;
   /** Render as a section inside a page that already has its own <main>. */
   bare?: boolean;
@@ -94,30 +94,20 @@ export function ErrorState({
       />
     );
   }
+  const pageClass = bare || compact ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto";
   // A saved Yahoo / private ESPN league whose login ended: "Try again" cannot fix it, so offer the connect step itself.
   // The connect flow ends by opening the league again, which loads it fresh.
   if (loginPlatform) {
     const copy = LOGIN_NEEDED_COPY[loginPlatform];
     return (
-      <Wrapper className={bare || compact ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto"}>
-        <AccentCard accent="var(--color-warning)" as="div">
-          <div className="flex items-start gap-3" data-testid={`error-state-login-${loginPlatform}`}>
-            <StateIconRing accent="var(--color-warning)">
-              <EmptyStateGlyph name="alert" />
-            </StateIconRing>
-            <div className="flex min-w-0 flex-1 flex-col gap-1 items-start">
-              <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-                {copy.title}
-              </p>
-              <p role="alert" className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-                {copy.body}
-              </p>
-              <Button size="sm" onClick={() => window.location.assign(`/connect-league?platform=${loginPlatform}`)} className="mt-2">
-                {copy.action}
-              </Button>
-            </div>
-          </div>
-        </AccentCard>
+      <Wrapper className={pageClass}>
+        <ErrorCard
+          testId={`error-state-login-${loginPlatform}`}
+          title={copy.title}
+          body={copy.body}
+          actionLabel={copy.action}
+          onAction={() => window.location.assign(`/connect-league?platform=${loginPlatform}`)}
+        />
       </Wrapper>
     );
   }
@@ -132,80 +122,41 @@ export function ErrorState({
       }
     };
     return (
-      <Wrapper className={bare || compact ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto"}>
-        <AccentCard accent="var(--color-warning)" as="div">
-          <div className="flex items-start gap-3" data-testid={session ? "error-state-session" : "error-state-league-gone"}>
-            <StateIconRing accent="var(--color-warning)">
-              <EmptyStateGlyph name="alert" />
-            </StateIconRing>
-            <div className="flex min-w-0 flex-1 flex-col gap-1 items-start">
-              <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-                {session ? SESSION_EXPIRED_TITLE : LEAGUE_GONE_TITLE}
-              </p>
-              <p role="alert" className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-                {session ? SESSION_EXPIRED_BODY : LEAGUE_GONE_BODY}
-              </p>
-              <Button size="sm" onClick={goBack} className="mt-2">
-                {session ? SESSION_EXPIRED_ACTION : LEAGUE_GONE_ACTION}
-              </Button>
-            </div>
-          </div>
-        </AccentCard>
+      <Wrapper className={pageClass}>
+        <ErrorCard
+          testId={session ? "error-state-session" : "error-state-league-gone"}
+          title={session ? SESSION_EXPIRED_TITLE : LEAGUE_GONE_TITLE}
+          body={session ? SESSION_EXPIRED_BODY : LEAGUE_GONE_BODY}
+          actionLabel={session ? SESSION_EXPIRED_ACTION : LEAGUE_GONE_ACTION}
+          onAction={goBack}
+        />
       </Wrapper>
     );
   }
-  if (compact) {
-    return (
-      <section>
-        <AccentCard accent="var(--color-warning)" as="div">
-          <div className="flex items-center gap-3" data-testid="error-state-compact">
-            <StateIconRing accent="var(--color-warning)">
-              <EmptyStateGlyph name="alert" />
-            </StateIconRing>
-            <p role="alert" className="min-w-0 flex-1 text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-              {technical ? "Couldn't load this" : message}
-            </p>
-            {onRetry ? (
-              <Button size="sm" onClick={onRetry}>
-                Try again
-              </Button>
-            ) : null}
-          </div>
-        </AccentCard>
-      </section>
-    );
-  }
+  // The one layout: what could not be loaded (the page's own words; a raw exception becomes "Couldn't load this" with the
+  // exception behind Details), then Try again, then the Tell us link where the page has one (not on a small inline module).
+  const headline = title ?? (technical ? "Couldn't load this" : message);
+  const cause = title ? (technical ? "Try again in a moment." : message) : technical ? "Try again in a moment." : null;
   return (
-    <Wrapper className={bare ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto"}>
-      <AccentCard accent="var(--color-warning)" as="div">
-        <div className="flex items-start gap-3" data-testid="error-state">
-          <StateIconRing accent="var(--color-warning)">
-            <EmptyStateGlyph name="alert" />
-          </StateIconRing>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 items-start">
-            <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-              Something went wrong
-            </p>
-            <p role="alert" className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-              {technical ? "We couldn't load this. Try again in a moment." : message}
-            </p>
-            {technical ? (
-              <details className="text-xs w-full" style={{ color: "var(--color-text-muted)" }}>
-                <summary className="cursor-pointer font-semibold">Details</summary>
-                <p className="mt-1 break-words" data-testid="error-details">
-                  {message}
-                </p>
-              </details>
-            ) : null}
-            {onRetry ? (
-              <Button size="sm" onClick={onRetry} className="mt-2">
-                Try again
-              </Button>
-            ) : null}
-            <HelpLink context={{ topic: "error_state", detail: technical ? null : message }} className="mt-1" />
-          </div>
-        </div>
-      </AccentCard>
+    <Wrapper className={pageClass}>
+      <ErrorCard
+        testId={compact ? "error-state-compact" : "error-state"}
+        title={headline}
+        body={cause}
+        extra={
+          technical && !compact ? (
+            <details className="text-xs w-full" style={{ color: "var(--color-text-muted)" }}>
+              <summary className="cursor-pointer font-semibold">Details</summary>
+              <p className="mt-1 break-words" data-testid="error-details">
+                {message}
+              </p>
+            </details>
+          ) : null
+        }
+        actionLabel={onRetry ? "Try again" : undefined}
+        onAction={onRetry}
+        help={compact ? undefined : { topic: "error_state", detail: technical ? null : message }}
+      />
     </Wrapper>
   );
 }

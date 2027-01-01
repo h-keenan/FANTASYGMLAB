@@ -12,7 +12,9 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
+import { Icon } from "@/components/ui/Icon";
 import { ListRow, Surface } from "@/components/ui/kit";
+import { Menu } from "@/components/ui/Menu";
 import { Sheet } from "@/components/ui/Sheet";
 import { Tag } from "@/components/ui/Tag";
 import type { FriendGlyphName } from "@/lib/friendGlyphs";
@@ -148,7 +150,7 @@ export function SimHub({
         <EmptyState title="No games yet" subtitle={simHubEmptyHint(presetNames)} />
       ) : (
         <>
-          {managing ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Tap the trash can on a game to delete it.</p> : null}
+          {managing ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Open the menu on a game to delete it.</p> : null}
           <Surface padding="none">
             {model.shown.map((row, i) => (
               <div key={row.key} className="relative flex items-stretch" style={i > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}>
@@ -169,6 +171,15 @@ export function SimHub({
                   <ConfirmInPlace
                     variant="icon"
                     overlay="parent"
+                    // Delete lives in the row's menu (no red box glued to the row's edge); its Delete item opens the same confirm step in place.
+                    renderTrigger={(arm) => (
+                      <Menu
+                        label={`Game options: ${simGameLiteLine(row.game!)}`}
+                        testId="sim-game-menu"
+                        trigger={<Icon name="more" size="md" />}
+                        items={[{ key: "delete", label: "Delete game", destructive: true, disabled: deletingId !== null, onSelect: arm }]}
+                      />
+                    )}
                     label={`Delete game: ${simGameLiteLine(row.game)}`}
                     prompt={simGameDeletePrompt(isPremium, options?.free_season_used)}
                     confirmLabel="Delete"

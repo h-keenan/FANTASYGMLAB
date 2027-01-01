@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { NavDestinationGlyph, type NavGlyphName } from "@/components/NavDestinationGlyph";
-import { TrackedCtaLink } from "@/components/TrackedCtaLink";
+import { TrackedCtaLink, TrackedTextLink } from "@/components/TrackedCtaLink";
+import { LANDING_CONNECT_PATH } from "@/lib/landingEntry";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import {
   FANTASY_SIM_QUICKSTART_PATH,
@@ -49,6 +50,28 @@ export function Breadcrumbs({ crumbs }: { crumbs: readonly Crumb[] }) {
   );
 }
 
+/**
+ * An offseason page with nothing to rank: says so once, then where to look instead (real pages, each a 44px link).
+ */
+export function NothingToRank({ text, links }: { text: string; links: readonly { href: string; label: string }[] }) {
+  return (
+    <section className="glass-surface flex flex-col gap-2 p-4" data-testid="seo-nothing-to-rank">
+      <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        {text}
+      </p>
+      <ul className="flex flex-col">
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href} className="tap-link text-sm font-bold underline" style={{ color: "var(--color-accent)" }}>
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Links to every spoke; rendered at the bottom of each SEO page. */
 export function SpokeNav({ className = "" }: { className?: string }) {
   const moment = seasonMoment();
@@ -81,11 +104,43 @@ export function SpokeNav({ className = "" }: { className?: string }) {
   );
 }
 
+/** The landing's connect entry with this page's campaign tags (the UTM query goes before the #get-started hash). */
+export function connectHref(campaign: string, content?: string): string {
+  const [path, hash = ""] = LANDING_CONNECT_PATH.split("#");
+  return `${withUtm(path, "seo", campaign, content)}#${hash}`;
+}
+
 /**
- * Conversion block for every public SEO page. The primary action is the no-account sample league
- * (value before signup), then Fantasy Sim quickstart and the app itself. Links carry UTM tags
- * (utm_medium=site_cta, utm_campaign=`campaign`, utm_content=`content`) and clicks are counted as
- * `seo_cta_clicked`; site_cta tags never override a real acquisition touch (lib/attribution.ts).
+ * One slim line high on a public SEO page: what connecting a league gives on THIS page, and one button into the connect entry
+ * (the same place the landing's main button goes). Free, no card: the landing says the same. Clicks count as `seo_cta_clicked`
+ * with destination `connect_league`. The bottom AppCta keeps the fuller pitch.
+ */
+export function ConnectNudge({
+  text,
+  campaign = "seo_page",
+  content,
+  className = "",
+}: {
+  text: string;
+  campaign?: string;
+  content?: string;
+  className?: string;
+}) {
+  return (
+    <aside aria-label="Connect your league" className={`glass-surface flex items-center justify-between gap-3 px-3 py-2 ${className}`.trim()} data-testid="seo-connect-nudge">
+      <p className="min-w-0 flex-1 text-sm font-semibold">{text}</p>
+      <TrackedCtaLink href={connectHref(campaign, content)} surface={`${campaign}_top`} destination="connect_league" variant="primary" size="sm" className="shrink-0 whitespace-nowrap">
+        Connect free
+      </TrackedCtaLink>
+    </aside>
+  );
+}
+
+/**
+ * Conversion block at the bottom of every public SEO page: ONE primary action (connect your league, free) and two quiet text links
+ * (the no-account sample league, the Fantasy Sim quickstart). Links carry UTM tags (utm_medium=site_cta, utm_campaign=`campaign`,
+ * utm_content=`content`) and clicks are counted as `seo_cta_clicked`; site_cta tags never override a real acquisition touch
+ * (lib/attribution.ts).
  */
 export function AppCta({
   title,
@@ -105,25 +160,25 @@ export function AppCta({
       <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {body}
       </p>
-      <TrackedCtaLink href={link(SAMPLE_LEAGUE_PATH)} surface={campaign} destination="sample_league" variant="primary" fullWidth>
-        Try a sample league
+      <TrackedCtaLink href={connectHref(campaign, content)} surface={campaign} destination="connect_league" variant="primary" fullWidth>
+        Connect my league, free
       </TrackedCtaLink>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <TrackedCtaLink href={link(FANTASY_SIM_QUICKSTART_PATH)} surface={campaign} destination="fantasy_sim_quickstart" variant="secondary" fullWidth>
+      <div className="flex flex-wrap items-center gap-x-4">
+        <TrackedTextLink href={link(SAMPLE_LEAGUE_PATH)} surface={campaign} destination="sample_league">
+          Try a sample league
+        </TrackedTextLink>
+        <TrackedTextLink href={link(FANTASY_SIM_QUICKSTART_PATH)} surface={campaign} destination="fantasy_sim_quickstart">
           Play a quick Fantasy Sim game
-        </TrackedCtaLink>
-        <TrackedCtaLink href={link("/")} surface={campaign} destination="open_app" variant="secondary" fullWidth>
-          Open FantasyDesk
-        </TrackedCtaLink>
+        </TrackedTextLink>
       </div>
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        No account or card needed for the sample league or Fantasy Sim.
+        Connecting is free and needs no card. The sample league and Fantasy Sim need no account.
       </p>
     </section>
   );
 }
 
-/** Shared page frame: breadcrumbs, H1, intro, last-updated line, body, CTA-free footer links, credit. */
+/** Shared page frame: breadcrumbs, H1, intro, last-updated line, optional connect line, body, footer links, credit. */
 export function SeoPageShell({
   crumbs,
   kicker,
@@ -134,6 +189,7 @@ export function SeoPageShell({
   children,
   headless = false,
   wide = false,
+  nudge,
 }: {
   crumbs: readonly Crumb[];
   kicker: string;
@@ -146,6 +202,8 @@ export function SeoPageShell({
   headless?: boolean;
   /** App-width frame instead of the prose width (pages with a two-column desktop layout). */
   wide?: boolean;
+  /** The slim connect line right under the title block (ConnectNudge): what connecting gives on this page. */
+  nudge?: { text: string; campaign: string; content?: string };
 }) {
   return (
     <main className={`page-shell page-shell-prose${wide ? " pp-wide" : ""}`}>
@@ -169,6 +227,7 @@ export function SeoPageShell({
           </p>
         ) : null}
       </div>
+      {nudge ? <ConnectNudge {...nudge} /> : null}
       {children}
       <SpokeNav />
       {/* FantasyCalc Terms of Usage: visible credit linking to fantasycalc.com on every page showing

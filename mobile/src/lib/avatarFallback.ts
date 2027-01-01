@@ -49,10 +49,12 @@ export function monogramFromName(name: string | null | undefined): string {
   return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
-/** The label drawn in the monogram: the caller's label, else initials from the name, else the team code, else "?". */
+/** The label drawn in the monogram: the caller's short label (or initials made from a longer one), else initials from the name, else the team code, else "?". */
 export function avatarMonogram(input: AvatarFallbackInput): string {
   const label = input.label?.trim();
-  if (label) return label;
+  // Initials or a team code (up to 3 letters, no spaces) are drawn as given. A caller that passed a whole name ("Test Q", "Aaron")
+  // gets its initials instead: a name never overflows the circle.
+  if (label) return label.length <= 3 && !/\s/.test(label) ? label : monogramFromName(label);
   if (input.name?.trim()) return monogramFromName(input.name);
   if (input.team?.trim()) return input.team.trim().toUpperCase().slice(0, 3);
   return "?";

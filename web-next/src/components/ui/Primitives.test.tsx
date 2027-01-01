@@ -70,4 +70,12 @@ describe("batch-1 primitives", () => {
     const pill = screen.getByTestId("segmented-control").querySelector("span[aria-hidden]") as HTMLElement;
     expect(pill.className).toContain("motion-reduce:transition-none");
   });
+
+  it("SegmentedControl sizes to its labels: equal columns that grow to the longest label, and no label wraps", () => {
+    render(<SegmentedControl options={[{ key: "a", label: "Last season" }, { key: "b", label: "This season" }]} active="a" onChange={() => {}} />);
+    const track = screen.getByRole("tablist");
+    expect(track.className).toContain("auto-cols-fr");
+    expect(track.className).not.toMatch(/\bw-\d|\bflex\b/);
+    for (const tab of screen.getAllByRole("tab")) expect(tab.className).toContain("whitespace-nowrap");
+  });
 });

@@ -94,6 +94,17 @@ describe("public dynasty player page", () => {
     expect(screen.getByTestId("player-trend-note")).toHaveTextContent(/not available/i);
   });
 
+  it("has one slim connect line high on the page, naming the player, before the bottom block", async () => {
+    await renderPage(null);
+    const nudge = screen.getByTestId("seo-connect-nudge");
+    expect(nudge).toHaveTextContent("See what Ja'Marr Chase is worth in your league");
+    const link = within(nudge).getByRole("link", { name: "Connect free" });
+    expect(link.getAttribute("href")).toContain("utm_campaign=player_page");
+    expect(link.getAttribute("href")).toMatch(/#get-started$/);
+    const region = screen.getByRole("region", { name: "Open FantasyDesk" });
+    expect(nudge.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("keeps the CTAs with their UTM tags and the scouting text in the HTML", async () => {
     await renderPage(null);
     const cta = screen.getByRole("region", { name: "Open FantasyDesk" });
