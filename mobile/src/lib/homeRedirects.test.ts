@@ -30,6 +30,11 @@ test('Playoff Odds redirects to the League Rankings Playoff Odds tab', () => {
   });
 });
 
+test('Play folded into the Fantasy Sim home', () => {
+  assert.equal(isLegacyRedirectRoute('Play'), true);
+  assert.deepEqual(resolveLegacyRedirect('Play', league), { name: 'GmGame', params: {} });
+});
+
 test('real routes are not redirected', () => {
   assert.equal(resolveLegacyRedirect('Dashboard', league), null);
   assert.equal(resolveLegacyRedirect('GmPlan', league), null);

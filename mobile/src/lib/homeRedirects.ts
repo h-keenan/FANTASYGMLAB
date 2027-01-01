@@ -12,7 +12,7 @@
 export type GmPlanTab = 'overview' | 'trades' | 'core' | 'watching';
 
 export interface LegacyRedirect {
-  name: 'Dashboard' | 'GmPlan' | 'Teams' | 'DraftCenter' | 'Home' | 'News' | 'Players';
+  name: 'Dashboard' | 'GmPlan' | 'Teams' | 'DraftCenter' | 'Home' | 'News' | 'Players' | 'GmGame';
   params: Record<string, unknown>;
 }
 
@@ -29,6 +29,8 @@ const TARGETS: Record<string, (params: RedirectParams) => LegacyRedirect> = {
   Alerts: (p) => ({ name: 'Dashboard', params: { ...p, focus: 'alerts' } }),
   // The live draft room is the "Live room" tab of Draft Center (falls back to Overview when no draft is live).
   LiveDraft: (p) => ({ name: 'DraftCenter', params: { ...p, tab: 'live' } }),
+  // Play folded into the Fantasy Sim home (Solo game, Friends leagues with Join and Start, Daily Season) and League > Games.
+  Play: () => ({ name: 'GmGame', params: {} }),
   // Portfolio is the "Your standing" section of Home (no league needed).
   Portfolio: () => ({ name: 'Home', params: { focus: 'standing' } }),
   // League Recaps is News > My League; its own sub-tab (Recaps/Roundup/History/Storylines) rides along as recapsTab.
