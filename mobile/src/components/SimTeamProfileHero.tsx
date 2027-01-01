@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import AppText from './AppText';
 import Delta from './Delta';
@@ -23,6 +23,8 @@ import { FS, spacing, type ThemeColors } from '../theme';
 export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; roster: SimGamePlayer[]; weekLine?: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // A narrow phone (320) steps the three big numbers down one size so "Out −2" and "1-4-1" stay whole.
+  const statSize = useWindowDimensions().width < 360 ? FS.headline : FS.display;
   const { gameId, game } = ctx;
   const [home, setHome] = useState<SimHomeResponse | null>(null);
   const [league, setLeague] = useState<SimLeagueResponse | null>(null);
@@ -57,15 +59,15 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
         </View>
         <View style={[styles.strip, { borderTopColor: colors.border }]}>
           <View style={styles.stat}>
-            <AppText style={styles.statValue}>{hero.record ?? '-'}</AppText>
+            <AppText style={[styles.statValue, { fontSize: statSize }]}>{hero.record ?? '-'}</AppText>
             <AppText style={styles.statLabel}>Record</AppText>
           </View>
           <View style={[styles.stat, styles.statBorder, { borderLeftColor: colors.border }]}>
-            {typeof diff === 'number' && diff !== 0 ? <Delta value={diff} size={FS.display} testID="sim-team-diff" /> : <AppText style={styles.statValue}>{typeof diff === 'number' ? '0' : '-'}</AppText>}
+            {typeof diff === 'number' && diff !== 0 ? <Delta value={diff} size={statSize} testID="sim-team-diff" /> : <AppText style={styles.statValue}>{typeof diff === 'number' ? '0' : '-'}</AppText>}
             <AppText style={styles.statLabel}>Point diff</AppText>
           </View>
           <View style={[styles.stat, styles.statBorder, { borderLeftColor: colors.border }]}>
-            <AppText style={[styles.statValue, hero.playoff ? { color: simToneColor(hero.playoff.tone, colors) } : null]}>{hero.playoff ? hero.playoff.label : '-'}</AppText>
+            <AppText style={[styles.statValue, { fontSize: statSize }, hero.playoff ? { color: simToneColor(hero.playoff.tone, colors) } : null]}>{hero.playoff ? hero.playoff.label : '-'}</AppText>
             <AppText style={styles.statLabel}>Playoff cut</AppText>
           </View>
         </View>
@@ -119,7 +121,7 @@ function createStyles(colors: ThemeColors) {
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     bold: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
     strip: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, marginTop: spacing.sm },
-    stat: { flex: 1, alignItems: 'center', paddingVertical: spacing.md, gap: 2 },
+    stat: { flex: 1, minWidth: 0, paddingHorizontal: spacing.xs, alignItems: 'center', paddingVertical: spacing.md, gap: 2 },
     statBorder: { borderLeftWidth: StyleSheet.hairlineWidth },
     statValue: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
     statLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },

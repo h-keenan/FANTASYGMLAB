@@ -3237,6 +3237,8 @@ export interface PlayerWeekProjection {
   opponent: string | null;
   /** Forecast weather and its adjustment; absent when no forecast is available. */
   weather?: PlayerWeekWeather | null;
+  /** Present only when his chance to play really lowered the estimate (Questionable, Doubtful); absent otherwise. */
+  availability?: { applied: boolean; chance: number; label: string | null } | null;
 }
 
 export interface ScheduleWeek {

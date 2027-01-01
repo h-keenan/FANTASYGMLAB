@@ -1,6 +1,6 @@
 "use client";
 
-import { ProjectionWeatherChip } from "@/components/WeatherReasonChip";
+import { ProjectionAvailabilityNote, ProjectionWeatherChip } from "@/components/WeatherReasonChip";
 import { useEffect, useState } from "react";
 
 import { api, type ScheduleWeek } from "@/lib/api";
@@ -91,6 +91,7 @@ function ScheduleRow({ week, projLabel }: { week: ScheduleWeek; projLabel: strin
           </span>
         )}
         <ProjectionWeatherChip weather={week.projection?.weather} />
+        <ProjectionAvailabilityNote availability={week.projection?.availability} />
       </div>
       {projection.value ? (
         <div className="flex flex-col items-end shrink-0">

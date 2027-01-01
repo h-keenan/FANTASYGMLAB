@@ -168,7 +168,7 @@ function LeaderboardRow({
     <View style={[styles.row, entry.is_viewer && styles.rowMine, !last && styles.divider]}>
       <AppText style={[styles.rank, entry.rank === 1 && { color: colors.accent }]}>{entry.rank}</AppText>
       <View style={styles.nameWrap}>
-        <AppText style={styles.name} numberOfLines={1}>
+        <AppText style={styles.name}>
           {entry.display_name}
         </AppText>
         {entry.is_viewer ? <ToneBadge label="You" color={colors.success} size="xs" /> : null}

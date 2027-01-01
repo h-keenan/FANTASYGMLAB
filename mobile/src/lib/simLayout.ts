@@ -5,7 +5,6 @@
  */
 
 /** Persisted open/closed state key for a collapsible section. */
-import type { TabIconName } from "./tabIcons";
 
 export const SIM_OPEN_KEY_PREFIX = "fgl:sim-open:";
 

@@ -29,10 +29,13 @@ export default function PlayerMetaLine({ parts, trailing, testID = 'row-meta' }:
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [width, setWidth] = useState<number | null>(null);
-  const shown = fitMetaParts(parts, width, 12 * Math.min(PixelRatio.getFontScale(), 1.6));
+  const fontPx = 12 * Math.min(PixelRatio.getFontScale(), 1.6);
+  const shown = fitMetaParts(parts, width, fontPx);
+  // Widest part that never leaves (about 0.62em a character): below this the grade drops under it instead of covering it.
+  const minParts = Math.ceil(Math.max(0, ...shown.map((p) => p.text.length)) * fontPx * 0.62);
   return (
     <View style={styles.row} testID={testID}>
-      <View style={styles.parts} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View style={[styles.parts, { minWidth: minParts }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {shown.map((part, i) => (
           <AppText key={part.key} style={[styles.meta, part.tone ? { color: toneColor(part.tone, colors) } : null, part.tone === 'warning' || part.key === 'proj' ? { fontWeight: '700' } : null]}>
             <Money>{part.text}</Money>
@@ -47,8 +50,8 @@ export default function PlayerMetaLine({ parts, trailing, testID = 'row-meta' }:
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-    parts: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap' },
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 6 },
+    parts: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', flexWrap: 'wrap' },
     meta: { fontSize: FS.caption, color: colors.textTertiary, flexShrink: 0 },
   });
 }

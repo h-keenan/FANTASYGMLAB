@@ -12538,7 +12538,25 @@ def _projection_summary_dict(result: dict[str, Any]) -> dict[str, Any]:
                 "confidence": result.get("confidence"),
             }
         )
+        chance = _availability_chance(result)
+        if chance is not None:
+            summary["availability"] = chance
     return summary
+
+
+def _availability_chance(result: dict[str, Any]) -> dict[str, Any] | None:
+    """Present only when the estimate was really scaled by his chance to play
+    (a game-time designation such as Questionable: 0 < multiplier < 1), so a
+    client may say so. A confirmed-out zero, or a healthy player, returns None."""
+
+    basis = result.get("basis")
+    adj = basis.get("availability") if isinstance(basis, dict) else None
+    if not isinstance(adj, dict) or not adj.get("applied"):
+        return None
+    multiplier = adj.get("multiplier")
+    if not isinstance(multiplier, (int, float)) or not 0.0 < float(multiplier) < 1.0:
+        return None
+    return {"applied": True, "chance": round(float(multiplier), 2), "label": adj.get("injury_label")}
 
 
 def _weekly_projection_for_player(

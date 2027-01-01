@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import ToneBadge from './ToneBadge';
-import type { MatchupWeatherNote, PlayerWeekWeather, WeatherStatus } from '../lib/api';
+import type { MatchupWeatherNote, PlayerWeekProjection, PlayerWeekWeather, WeatherStatus } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
 
 import { FS } from '../theme';
@@ -61,6 +61,17 @@ export function ProjectionWeatherChip({ weather }: { weather: PlayerWeekWeather 
     <View style={styles.list} testID="weather-reason">
       <StatusLine status={weather.status} label={weather.label} applied={weather.applied} />
     </View>
+  );
+}
+
+/** One plain line under a player's own projection, only when his chance to play really lowered it. Web twin: same name. */
+export function ProjectionAvailabilityNote({ availability }: { availability: PlayerWeekProjection['availability'] }) {
+  const { colors } = useThemeMode();
+  if (!availability?.applied) return null;
+  return (
+    <AppText style={[styles.text, { color: colors.textSecondary, flex: 0 }]} testID="availability-note">
+      Lowered because he may not play.
+    </AppText>
   );
 }
 

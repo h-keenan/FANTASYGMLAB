@@ -1,5 +1,5 @@
 import { ToneBadge } from "@/components/ToneBadge";
-import type { MatchupWeatherNote, PlayerWeekWeather, WeatherStatus } from "@/lib/api";
+import type { MatchupWeatherNote, PlayerWeekProjection, PlayerWeekWeather, WeatherStatus } from "@/lib/api";
 
 const BADGE: Record<WeatherStatus, string> = {
   outdoor: "Weather",
@@ -57,5 +57,15 @@ export function ProjectionWeatherChip({ weather }: { weather: PlayerWeekWeather 
     <ul className="flex flex-col gap-0.5 min-w-0" data-testid="weather-reason">
       <WeatherStatusLine status={weather.status} label={weather.label} applied={weather.applied} />
     </ul>
+  );
+}
+
+/** One plain line under a player's own projection, only when his chance to play really lowered it. Mobile twin: same name. */
+export function ProjectionAvailabilityNote({ availability }: { availability: PlayerWeekProjection["availability"] }) {
+  if (!availability?.applied) return null;
+  return (
+    <p className="text-xs break-words min-w-0" style={{ color: "var(--color-text-secondary)" }} data-testid="availability-note">
+      Lowered because he may not play.
+    </p>
   );
 }

@@ -8,6 +8,7 @@ import { TapScopeContext, usePlayerOpener } from "@/components/ui/PlayerOpenCont
 import type { PlayerRef } from "@/lib/playerAnatomy";
 import { canOpenPlayer, playerOpenLabel } from "@/lib/playerTap";
 import { PRIMITIVE_TEST_IDS } from "@/lib/uiPrimitives";
+import { glueFacts } from "@/lib/textGlue";
 
 import "./ui.css";
 
@@ -88,7 +89,7 @@ export function ListRow({
       ) : null}
       <span className="kit-row-main">
         <span className="kit-row-title">{title}{titleExtra ? <span className="kit-row-title-extra">{titleExtra}</span> : null}</span>
-        {subtitle ? <span className="kit-row-subtitle">{subtitle}</span> : null}
+        {subtitle ? <span className="kit-row-subtitle">{glueFacts(subtitle)}</span> : null}
       </span>
       {trailing || value ? (
         <span className="kit-row-trailing">

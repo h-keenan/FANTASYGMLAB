@@ -109,7 +109,7 @@ export default function PortfolioSharePreviewModal({ visible, onClose, leagues }
           <Button label="Share image" onPress={onShareImage} loading={capturing} style={styles.primaryButton} />
           {imageFailed ? (
             <AppText style={styles.failedText} accessibilityRole="alert" testID="portfolio-share-failed">
-              Couldn't share the image. Try again, or share as text.
+              Couldn&apos;t share the image. Try again, or share as text.
             </AppText>
           ) : null}
           <PressableScale style={styles.secondaryButton} onPress={onShareText}>
