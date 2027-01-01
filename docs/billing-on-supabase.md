@@ -17,7 +17,7 @@ Stripe  --webhook-->  stripe-webhook         --service role-->  public.profiles 
 RevenueCat --webhook-> revenuecat-webhook    --service role-->  public.profiles (entitlement, revenuecat_*, trial_ends_at)
                        (both also write public.billing_webhook_events = idempotency/audit log)
 
-web / mobile --Supabase JWT--> create-checkout-session --> Stripe Checkout (embedded)
+web / mobile --Supabase JWT--> create-checkout-session --> Stripe Checkout (embedded_page, Stripe-Version pinned in _shared/stripe_api.ts)
 web / mobile --Supabase JWT--> billing-portal-session  --> Stripe Billing Portal
 web (anon or JWT)  ----------> billing-plans           --> Stripe Prices (display), publishable key, trial copy
 
