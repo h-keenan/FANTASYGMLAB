@@ -1894,7 +1894,13 @@ def add_lobby_routes(
                 hidden |= {(str(a["user_id"]), str(a["team_name"])) for a in DailyStore(ls.b).hidden_attempts()}
             except SimStoreError:
                 pass  # storage for reports not set up: nothing is flagged
-        invite = lobby.invite_view(row, members, frozenset(hidden))
+        open_now = 0 if friend_on() else None  # None: friends leagues are off, the card carries no seats or rules
+        if open_now is not None and row.get("started_at") and friend_on() and friend_league.is_shared(row) and league_backend_factory is not None:
+            try:
+                open_now = friend_commissioner.open_seat_count(leagues(), row)
+            except SimStoreError:
+                pass  # the league tables are down: the card shows no open team rather than a wrong one
+        invite = lobby.invite_view(row, members, frozenset(hidden), open_now)
         if invite["status"] == "not_found":
             return {"ok": False, "reason": "lobby_not_found", "invite": invite}
         return {"ok": True, "reason": "", "invite": invite}

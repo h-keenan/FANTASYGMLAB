@@ -392,7 +392,19 @@ INVITE_SEASON = "Full season with playoffs"
 INVITE_NOT_FOUND = {"status": "not_found"}
 
 
-def invite_view(row: Mapping[str, Any], members: list[dict[str, Any]], hidden: frozenset[tuple[str, str]] = frozenset()) -> dict[str, Any]:
+def invite_rules(row: Mapping[str, Any]) -> list[str]:
+    """The league's main rules for the signed-out card, in two short lines: teams, pace and scoring, then the draft. Words only, no account data."""
+
+    from modules.sim import draft_config, friend_settings
+
+    try:
+        rest = friend_settings.summary(friend_settings.terms(row))["headline"].split(", ")[2:]  # the teams and the week length are shown on their own lines
+        return [f"Scoring: {', '.join(rest)}", draft_config.say(draft_config.stored_of(row))]
+    except (KeyError, ValueError, TypeError):
+        return []
+
+
+def invite_view(row: Mapping[str, Any], members: list[dict[str, Any]], hidden: frozenset[tuple[str, str]] = frozenset(), open_seats: int | None = None) -> dict[str, Any]:
     """What a signed-out person sees when they open an invite link: the league, who saved the seat and how full it is. Nothing else.
 
     Never a user id, an email or a real name: team names only, and a team name that is under review (``hidden`` holds the
@@ -416,6 +428,8 @@ def invite_view(row: Mapping[str, Any], members: list[dict[str, Any]], hidden: f
         return None if (str(m.get("user_id")), name) in hidden or not name_allowed(name) else name
 
     name = str(row.get("name") or "")
+    seats_open = max(0, teams - len(members)) if not started else max(0, int(open_seats or 0))  # a started league: the teams its commissioner opened
+    friend = {"seats_open": seats_open, "rules": invite_rules(row)} if open_seats is not None else {}  # only where friends leagues are on: the card of a lobby without them is as it was
     status = "started" if started else "full" if len(members) >= teams else "open"
     return {
         "status": status,
@@ -428,6 +442,7 @@ def invite_view(row: Mapping[str, Any], members: list[dict[str, Any]], hidden: f
         "week_hours": hours,
         "week_text": f"A new week {WEEK_WORDS.get(hours, f'every {hours} hours')}",
         "season_text": INVITE_SEASON,
+        **friend,
     }
 
 

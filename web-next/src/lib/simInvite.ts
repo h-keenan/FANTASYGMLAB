@@ -19,6 +19,10 @@ export interface SimInvite {
   host_team?: string | null;
   teams?: number;
   seats_filled?: number;
+  /** Teams a person could take: the empty seats of a lobby, or the teams a started league's commissioner opened. */
+  seats_open?: number;
+  /** The league's main rules in two short lines (scoring, draft). */
+  rules?: string[];
   seats?: SimInviteSeat[];
   starts_text?: string;
   week_hours?: number;
@@ -47,6 +51,7 @@ export type InviteView = "open" | "full" | "started" | "gone" | "offline" | "bus
 
 export function inviteView(p: SimInvitePreview): InviteView {
   if (p.ok && p.invite) {
+    if (p.invite.status === "started" && (p.invite.seats_open ?? 0) > 0) return "open"; // the commissioner opened a team of a running league
     if (p.invite.status === "open" || p.invite.status === "full" || p.invite.status === "started") return p.invite.status;
     return "gone";
   }
@@ -113,10 +118,12 @@ export function inviteFacts(invite: SimInvite): InviteFact[] {
   const total = invite.teams ?? 0;
   const season = invite.season_text ?? "Full season with playoffs";
   const week = invite.week_text ? `, ${invite.week_text.charAt(0).toLowerCase()}${invite.week_text.slice(1)}` : "";
+  const rules: InviteFact[] = (invite.rules ?? []).slice(0, 2).filter((r) => r.trim()).map((text) => ({ glyph: "trophy", text }));
   return [
     { glyph: "people", strong: `${filled} of ${total}`, text: "seats taken" },
     { glyph: "clock", text: invite.starts_text ?? "Starts when the commissioner starts it" },
     { glyph: "trophy", text: `${season}${week}` },
+    ...rules,
   ];
 }
 

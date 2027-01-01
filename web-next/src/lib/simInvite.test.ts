@@ -95,4 +95,10 @@ describe("what the card says", () => {
     expect(c.body).not.toMatch(/under way|draft/i);
     expect(c.body).toMatch(/commissioner opens/);
   });
+  it("a started league with a team the commissioner opened offers the join, and the rules show as lines", () => {
+    const started = invite({ status: "started", seats_open: 1, rules: ["Scoring: PPR", "Automatic, the computer drafts"] });
+    expect(inviteView({ ok: true, reason: "", invite: started })).toBe("open");
+    expect(inviteView({ ok: true, reason: "", invite: invite({ status: "started", seats_open: 0 }) })).toBe("started");
+    expect(inviteFacts(started).slice(3).map((f) => f.text)).toEqual(["Scoring: PPR", "Automatic, the computer drafts"]);
+  });
 });

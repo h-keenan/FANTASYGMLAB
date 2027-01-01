@@ -631,6 +631,16 @@ def invite_back(leagues: LeagueStore, league_id: str, user_id: str, tid: str, no
     return reply(team_id=str(tid))
 
 
+def open_seat_count(leagues: LeagueStore, row: Mapping[str, Any]) -> int:
+    """How many seats a person with the code could take right now in this started league (0 when it is not playing)."""
+
+    league = leagues.get(str(row["id"]))
+    if league is None or not clock.available(league) or league["status"] != "playing":
+        return 0
+    members = leagues.members([str(row["id"])])[str(row["id"])]
+    return len([t for t in _open_list(league) if _holder(members, t) is None])
+
+
 def take_open_seat(leagues: LeagueStore, row: Mapping[str, Any], user_id: str, body: Mapping[str, Any] | None, now: datetime) -> dict[str, Any]:
     """A new person joins a started friend league with its code: they take an open seat over as it stands (the roster, the record, the name).
     ``seat`` (a team id) picks one when several are open, else the lowest. One insert or update decides who gets a seat. Repeating the call
