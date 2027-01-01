@@ -4,7 +4,7 @@ import { shellLeagueContext } from "@/lib/shellNav";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 
-import { NavSheet } from "@/components/NavSheet";
+import { LazyNavSheet, warmNavSheet } from "@/components/NavSheetLazy";
 import { usePathname, useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 
@@ -77,6 +77,7 @@ export function GmOrb() {
       <div className="bottom-rail md:hidden">
       <button
         type="button"
+        onPointerDown={warmNavSheet}
         onClick={() => {
           setFocusSearch(false);
           setOpen(true);
@@ -119,7 +120,7 @@ export function GmOrb() {
       </>
       ) : null}
 
-      <NavSheet open={open} onClose={closeSheet} leagueId={leagueId} leagueName={leagueName} focusSearch={focusSearch} />
+      <LazyNavSheet open={open} onClose={closeSheet} leagueId={leagueId} leagueName={leagueName} focusSearch={focusSearch} />
     </>
   );
 }

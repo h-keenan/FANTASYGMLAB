@@ -71,31 +71,34 @@ function mockAuth(session: MockSession | null) {
  * covered separately in tests/test_mobile_api_service.py.
  */
 describe("GmOrb founder gating", () => {
-  it("does not show Founder Analytics for an ordinary signed-in account", () => {
+  it("does not show Founder Analytics for an ordinary signed-in account", async () => {
     mockAuth({ user: { id: "user-1" } });
     render(<GmOrb />);
 
     fireEvent.click(screen.getByLabelText("Open GM menu"));
+    await screen.findByLabelText("Search destinations and players");
 
     expect(screen.queryByText("Founder Analytics")).not.toBeInTheDocument();
   });
 
-  it("does not show Founder Analytics for an account with only a client-editable user_metadata flag", () => {
+  it("does not show Founder Analytics for an account with only a client-editable user_metadata flag", async () => {
     // Guards against ever reading the wrong metadata bag — user_metadata is
     // editable by the account itself, unlike app_metadata.
     mockAuth({ user: { id: "user-1", app_metadata: {} } });
     render(<GmOrb />);
 
     fireEvent.click(screen.getByLabelText("Open GM menu"));
+    await screen.findByLabelText("Search destinations and players");
 
     expect(screen.queryByText("Founder Analytics")).not.toBeInTheDocument();
   });
 
-  it("shows Founder Analytics for a session whose app_metadata carries founder_ops", () => {
+  it("shows Founder Analytics for a session whose app_metadata carries founder_ops", async () => {
     mockAuth({ user: { id: "founder-1", app_metadata: { founder_ops: true } } });
     render(<GmOrb />);
 
     fireEvent.click(screen.getByLabelText("Open GM menu"));
+    await screen.findByLabelText("Search destinations and players");
 
     expect(screen.getByText("Founder Analytics")).toBeInTheDocument();
   });
@@ -117,11 +120,12 @@ describe("GmOrb founder gating", () => {
  * for coverage of the client module itself.
  */
 describe("GmOrb analytics wiring", () => {
-  it("fires gm_orb_opened every time the orb is opened", () => {
+  it("fires gm_orb_opened every time the orb is opened", async () => {
     mockAuth({ user: { id: "user-1" } });
     render(<GmOrb />);
 
     fireEvent.click(screen.getByLabelText("Open GM menu"));
+    await screen.findByLabelText("Search destinations and players");
 
     expect(trackFeatureUse).toHaveBeenCalledWith("gm_orb_opened", {
       leagueId: "league-1",
@@ -143,6 +147,7 @@ describe("GmOrb search", () => {
     render(<GmOrb />);
 
     fireEvent.click(screen.getByLabelText("Open GM menu"));
+    await screen.findByLabelText("Search destinations and players");
     fireEvent.change(screen.getByLabelText("Search destinations and players"), { target: { value: "kelce" } });
 
     const playerRow = await screen.findByRole("button", { name: /Travis Kelce/ });
@@ -155,12 +160,13 @@ describe("GmOrb search", () => {
     );
   });
 
-  it("filters destinations without fetching players for a one-letter query", () => {
+  it("filters destinations without fetching players for a one-letter query", async () => {
     mockAuth({ user: { id: "user-1" } });
     vi.mocked(api.searchLeaguePlayers).mockClear();
     render(<GmOrb />);
 
     fireEvent.click(screen.getByLabelText("Open GM menu"));
+    await screen.findByLabelText("Search destinations and players");
     fireEvent.change(screen.getByLabelText("Search destinations and players"), { target: { value: "w" } });
 
     expect(screen.getByText("Waivers")).toBeInTheDocument();

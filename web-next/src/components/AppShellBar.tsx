@@ -3,7 +3,7 @@
 import { useParams, usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { NavSheet } from "@/components/NavSheet";
+import { LazyNavSheet } from "@/components/NavSheetLazy";
 import { BottomDock } from "@/components/ui/BottomDock";
 import { BottomTabBar } from "@/components/ui/BottomTabBar";
 import { isSelectionAction } from "@/lib/bottomNav";
@@ -83,7 +83,7 @@ function ShellBarInner() {
           }}
         />
       </BottomDock>
-      <NavSheet open={moreOpen} onClose={() => setMoreOpen(false)} leagueId={leagueId} leagueName={leagueName} />
+      <LazyNavSheet open={moreOpen} onClose={() => setMoreOpen(false)} leagueId={leagueId} leagueName={leagueName} />
     </>
   );
 }

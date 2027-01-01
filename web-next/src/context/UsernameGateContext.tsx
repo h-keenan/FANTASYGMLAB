@@ -3,10 +3,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { AccountFirstSheet } from "@/components/AccountFirstSheet";
-import { UsernamePopup } from "@/components/UsernamePopup";
+import dynamic from "next/dynamic";
 import { api } from "@/lib/api";
+import { loadWithRetry, warmChunks } from "@/lib/lazyChunk";
 import { createGate, createUsernameSession, type GateResult } from "@/lib/simUsername";
+
+// This provider wraps every page, but the sign-in sheet and the username pop-up only exist once a tap asks for them, so their code (and the
+// sign-in form) loads on demand: fetched when the browser is idle, so the pop-up still opens at once. A failed download is asked for again
+// once, then the page's error screen offers "Try again".
+const loadAccountSheet = loadWithRetry(() => import("@/components/AccountFirstSheet"));
+const loadUsernamePopup = loadWithRetry(() => import("@/components/UsernamePopup"));
+const AccountFirstSheet = dynamic(() => loadAccountSheet().then((m) => m.AccountFirstSheet), { ssr: false });
+const UsernamePopup = dynamic(() => loadUsernamePopup().then((m) => m.UsernamePopup), { ssr: false });
 
 type Require = <T>(action: () => T | Promise<T>, buttonLabel: string) => Promise<GateResult<T>>;
 
@@ -60,6 +68,7 @@ export function UsernameGateProvider({ children }: { children: ReactNode }) {
   // Another person on this device is asked on their own account, never judged by the last one.
   const userId = session?.user?.id ?? null;
   useEffect(() => core.session.reset(), [core, userId]);
+  useEffect(() => warmChunks(loadAccountSheet, loadUsernamePopup), []);
   const accountMissing = !loading && (!session || isGuest);
   useEffect(() => core.know(accountMissing), [core, accountMissing]);
   const done = (saved: boolean) => {
@@ -71,8 +80,8 @@ export function UsernameGateProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={core.gate as Require}>
       {children}
-      <AccountFirstSheet open={accountOpen} onClose={() => core.settleAccount(false)} />
-      <UsernamePopup open={label !== null} buttonLabel={label ?? ""} onDone={done} />
+      {accountOpen ? <AccountFirstSheet open onClose={() => core.settleAccount(false)} /> : null}
+      {label !== null ? <UsernamePopup open buttonLabel={label} onDone={done} /> : null}
     </Ctx.Provider>
   );
 }

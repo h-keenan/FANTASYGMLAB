@@ -2,6 +2,7 @@
 
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { shellLeagueContext } from "@/lib/shellNav";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import Link from "next/link";
@@ -16,14 +17,12 @@ import { LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { BRAND_NAME } from "@/lib/brand";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
 import { PAGE_INFO_SLOT_ID } from "@/components/PageTitle";
-import { GuestSignOutSheet } from "@/components/GuestSignOutSheet";
 import { Menu } from "@/components/ui/Menu";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { pathOwnsPhoneChrome } from "@/lib/bottomNav";
 import { WideHeaderBack } from "@/components/HeaderBack";
 import { PlaceButton } from "@/components/PlaceButton";
 import { SocialIcon } from "@/components/friends/SocialIcon";
-import { PlaceSwitcherPopover } from "@/components/PlaceSwitcher";
 import { PlaceTracker } from "@/components/PlaceTracker";
 import { ShellHeader } from "@/components/ShellHeader";
 import { headerSlotsFor, headerTemplateFor, headerTitleFor } from "@/lib/appHeader";
@@ -31,6 +30,15 @@ import { useShellNav } from "@/lib/useShellNav";
 import { usePlace } from "@/lib/usePlace";
 import { useRouter } from "@/lib/useAppRouter";
 import { useBackTrailTracker } from "@/lib/useBackTrail";
+import { loadWithRetry, warmChunks, warmNow } from "@/lib/lazyChunk";
+
+// Both only matter after a tap (the wide place menu, the guest sign-out question), so their code (and the sign-in form the second one
+// carries) loads on demand instead of in every route's first-load JS. They are fetched when the browser is idle and on touch/hover, so
+// the tap opens at once; a failed download is asked for again once, then the page's error screen offers "Try again".
+const loadPlaceSwitcher = loadWithRetry(() => import("@/components/PlaceSwitcher"));
+const loadGuestSheet = loadWithRetry(() => import("@/components/GuestSignOutSheet"));
+const PlaceSwitcherPopover = dynamic(() => loadPlaceSwitcher().then((m) => m.PlaceSwitcherPopover), { ssr: false });
+const GuestSignOutSheet = dynamic(() => loadGuestSheet().then((m) => m.GuestSignOutSheet), { ssr: false });
 
 const LEGAL_LINKS: { pageKey: string; label: string }[] = [
   { pageKey: "about_disclaimer", label: "About / Disclaimer" },
@@ -53,14 +61,16 @@ function WidePlaceControl() {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const signedIn = Boolean(session);
+  useEffect(() => (signedIn ? warmChunks(loadPlaceSwitcher) : undefined), [signedIn]);
   // A page change closes the menu (the same page never changes by opening or closing it).
   useEffect(() => setOpen(false), [pathname]); // eslint-disable-line react-hooks/set-state-in-effect
   if (!session && place.kind !== "league") return null;
   const savedSport = (saved.rows.find((r) => place.kind === "league" && r.league_id === place.leagueId) as { sport?: string | null } | undefined)?.sport;
   return (
-    <div ref={anchor} className="wide-place-control relative min-w-0" data-testid="wide-place-control">
+    <div ref={anchor} className="wide-place-control relative min-w-0" data-testid="wide-place-control" onPointerEnter={() => warmNow(loadPlaceSwitcher)} onTouchStart={() => warmNow(loadPlaceSwitcher)}>
       <PlaceButton place={place} open={open} onOpen={() => setOpen((v) => !v)} sport={savedSport} />
-      <PlaceSwitcherPopover open={open} onClose={() => setOpen(false)} place={place} anchorRef={anchor} />
+      {open ? <PlaceSwitcherPopover open onClose={() => setOpen(false)} place={place} anchorRef={anchor} /> : null}
     </div>
   );
 }
@@ -189,6 +199,7 @@ export function AppHeader() {
   // Immersive pages (landing, onboarding, paywall, connect, live draft) get the minimal bar: brand + account, no league identity / search / bell.
   const slots = headerSlotsFor(headerTemplateFor(pathname));
   const minimal = !slots.identity && !slots.actions;
+  useEffect(() => (isGuest ? warmChunks(loadGuestSheet) : undefined), [isGuest]);
 
   return (
     <>
@@ -286,7 +297,7 @@ export function AppHeader() {
       </div>
       </div>
     </header>
-    <GuestSignOutSheet open={guestLeaving} onClose={() => setGuestLeaving(false)} onLeave={() => signOut().then(() => router.replace("/"))} />
+    {guestLeaving ? <GuestSignOutSheet open onClose={() => setGuestLeaving(false)} onLeave={() => signOut().then(() => router.replace("/"))} /> : null}
     </>
   );
 }
