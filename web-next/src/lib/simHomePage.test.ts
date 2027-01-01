@@ -40,6 +40,7 @@ const off: HomeSources = {
   myLobbies: { status: "off" },
   offers: {},
   gaps: {},
+  away: {},
 };
 const on = <T,>(data: T) => ({ status: "on" as const, data });
 
@@ -185,4 +186,17 @@ it("an answer that lands after the page closes is ignored", async () => {
   stop();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(n, 0);
+});
+
+it("a missed week is the first thing on Your turn, with one tap that checks in", () => {
+  const lg = leagueSummary({ id: "F9", name: "Sunday", ranked: false, status: "playing", kind: "friends", is_member: true } as Partial<LeagueSummary>);
+  const away = { missed: 1, after: 2, takeover: true, ai_runs: false, taken_over: false };
+  const turn = simHomeModel([], { ...off, leagues: on([lg]), gaps: { F9: 2 }, away: { F9: { away, week: 5 } } }, false).turn;
+  assert.equal(turn[0]!.key, "away:F9");
+  assert.equal(turn[0]!.button, "I'm here");
+  assert.equal(turn[0]!.line, "You missed a week. One more missed week and an AI GM runs your team.");
+  assert.deepEqual(turn[0]!.target, { type: "here", id: "F9", week: 5 });
+  assert.equal(turn.length, 2); // the lineup item is still there
+  assert.equal(simHomeModel([], { ...off, leagues: on([lg]), away: { F9: { away: { ...away, takeover: false }, week: 5 } } }, false).turn.length, 0);
+  assert.equal(simHomeModel([], { ...off, leagues: on([{ ...lg, is_member: false }]), away: { F9: { away, week: 5 } } }, false).turn.length, 0);
 });

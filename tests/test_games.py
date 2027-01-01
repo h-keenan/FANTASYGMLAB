@@ -256,6 +256,35 @@ def test_pickem_view_shows_my_picks_and_leaderboard_falls_back_to_me(client, mon
     assert body["leaderboard_scope"] == "you" and body["leaderboard"] == []
 
 
+def test_pickem_grades_the_last_week_once_the_season_is_over(client, monkeypatch):
+    """Sleeper keeps leg at the final week after the season: that week is final and graded, not "locked" for good."""
+
+    c, svc = client
+    _pickem_setup(svc, monkeypatch, points=(120.5, 98.0, 80.0, 90.0))
+    monkeypatch.setattr(
+        svc.sleeper, "get_league",
+        lambda _id: {"season": "2026", "status": "complete", "settings": {"leg": 17, "playoff_week_start": 15}},
+    )
+    mine = [{"user_id": "user-1", "week": 17, "matchup_id": "1", "picked_roster_id": "1", "picker_roster_id": "1"}]
+    monkeypatch.setattr(svc.games, "fetch_my_picks", lambda *_a, **_k: mine)
+    monkeypatch.setattr(svc.games, "fetch_league_picks", lambda *_a, **_k: mine)
+    body = c.get("/v1/leagues/999/games/pickem").json()
+    assert body["week"] == 17 and body["phase"] == "final"
+    assert body["matchups"][0]["correct"] is True
+    assert body["season_record"] == {"correct": 1, "graded": 1}
+    assert body["weeks"][-1] == 17
+
+
+def test_pickem_before_the_new_season_has_nothing_to_pick(client, monkeypatch):
+    c, svc = client
+    _pickem_setup(svc, monkeypatch)
+    monkeypatch.setattr(
+        svc.sleeper, "get_league",
+        lambda _id: {"season": "2027", "status": "pre_draft", "settings": {"leg": 1, "playoff_week_start": 15}},
+    )
+    assert c.get("/v1/leagues/999/games/pickem").json()["reason"] == "offseason"
+
+
 def test_pick_is_saved_before_lock_and_rejected_after(client, monkeypatch):
     c, svc = client
     _pickem_setup(svc, monkeypatch)

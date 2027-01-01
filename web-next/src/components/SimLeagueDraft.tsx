@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
+import { Surface } from "@/components/ui/kit";
 import { EmptyState } from "@/components/EmptyState";
 import { PillRow } from "@/components/PillRow";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
@@ -13,7 +14,8 @@ import { SimDraftGlyph } from "@/components/SimDraftGlyphs";
 import { SimDraftGrid } from "@/components/SimDraftGrid";
 import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip } from "@/components/SimDraftOverview";
 import { SimDraftRecapView } from "@/components/SimGameDraft";
-import { SimIconButton, SimPlayerChip, SimPlayerLine, SimSectionTitle, SimToneBadge } from "@/components/SimGameParts";
+import { SimIconButton, SimPlayerChip, SimPlayerLine, SimRealContext, SimSectionTitle, SimToneBadge } from "@/components/SimGameParts";
+import { simShowsProjections } from "@/lib/simSource";
 import { useLeagueToast } from "@/components/SimLeagueHooks";
 import { RoomDraftCard } from "@/components/SimDraftCard";
 import { SimLeagueDraftCommissioner, SimLeagueDraftTeams, SimLeagueScheduled } from "@/components/SimLeagueDraftParts";
@@ -104,7 +106,10 @@ export function SimLeagueDraft({ id }: { id: string }) {
   }
   return (
     <Shell>
-      <DraftRoomView id={id} room={room} offsetMs={offsetMs} behind={status.problem ? status.message : ""} onRefresh={(roomToo) => feed.current?.refresh({ room: roomToo })} />
+      {/* The room's own capabilities decide it: a real NFL league has no projection, grade or ADP value, so no row, bar or sheet draws one. */}
+      <SimRealContext.Provider value={room.caps?.real === true}>
+        <DraftRoomView id={id} room={room} offsetMs={offsetMs} behind={status.problem ? status.message : ""} onRefresh={(roomToo) => feed.current?.refresh({ room: roomToo })} />
+      </SimRealContext.Provider>
     </Shell>
   );
 }
@@ -296,7 +301,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
   const loadBest = useCallback(
     async (query: string, signal: AbortSignal) => {
       const q = new URLSearchParams(query);
-      const params = new URLSearchParams({ page: q.get("page") ?? "1", page_size: q.get("page_size") ?? "25" });
+      const params = new URLSearchParams({ page: q.get("page") ?? "1", page_size: q.get("page_size") ?? "25", only: "players" });
       if (q.get("q")) params.set("q", q.get("q") as string);
       if (q.get("pos")) params.set("pos", q.get("pos") as string);
       const body = await api.getLeagueDraft(id, params.toString(), signal);
@@ -311,7 +316,15 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
     return (
       <>
         {toast.node}
-        <SimDraftRecapView recap={roomRecap(room)} youTeamId={you?.team_id} onStart={() => router.push(friendLeaguePath(id))} startLabel={DRAFT_GO_TO_LEAGUE} heading="Your team is set." />
+        {room.caps?.real ? (
+          // No projection exists in a real league, so no team is graded and no pick is a steal or a reach: the board and the way on are all it shows.
+          <Surface>
+            <h2 className="text-base font-bold">Your team is set.</h2>
+            <div className="mt-3"><Button fullWidth onClick={() => router.push(friendLeaguePath(id))}>{DRAFT_GO_TO_LEAGUE}</Button></div>
+          </Surface>
+        ) : (
+          <SimDraftRecapView recap={roomRecap(room)} youTeamId={you?.team_id} onStart={() => router.push(friendLeaguePath(id))} startLabel={DRAFT_GO_TO_LEAGUE} heading="Your team is set." />
+        )}
         <SimDraftGrid draft={draft} teams={teamCount} onOpen={(p) => setSheet(p as RoomRowPlayer)} />
         <LeaguePlayerSheet player={sheet} onClose={() => setSheet(null)} />
       </>
@@ -429,7 +442,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
         )}
       </section>
       <section className="flex flex-col gap-2" aria-label="Pick log">
-        <SectionHeading note="Newest first. Steal and reach compare a pick to its ADP.">Pick log</SectionHeading>
+        <SectionHeading note={simShowsProjections(room.caps) ? "Newest first. Steal and reach compare a pick to its ADP." : "Newest first."}>Pick log</SectionHeading>
         {recent.length === 0 ? (
           <EmptyState title="No picks yet" subtitle="Picks show up here as the draft moves." />
         ) : (
@@ -660,6 +673,8 @@ function LeaguePlayerSheet({
   onToggleQueue?: (player: RoomRowPlayer) => void;
 }) {
   const grade = player ? simGradeOf(player) : null;
+  const real = useContext(SimRealContext);
+  const rank = (player as (RoomRowPlayer & { overall_rank?: number | null }) | null)?.overall_rank;
   return (
     <Sheet open={Boolean(player)} onClose={onClose} title={player?.name ?? "Player"} size="sm" testId="league-draft-player">
       {player ? (
@@ -668,9 +683,9 @@ function LeaguePlayerSheet({
           <dl className="m-0 grid grid-cols-2 gap-2 text-sm" aria-label="Player facts">
             {[
               ["Team", player.team ?? "Free agent"],
-              ["Age", player.age != null ? String(Math.floor(player.age)) : "Not listed"],
-              ["Bye week", player.bye_week != null ? `Week ${player.bye_week}` : "Not listed"],
-              ["Projection", player.projection ? `${player.projection.toFixed(1)} a game` : "Not listed"],
+              ...(real && player.age == null ? [] : [["Age", player.age != null ? String(Math.floor(player.age)) : "Not listed"]]),
+              ...(real && player.bye_week == null ? [] : [["Bye week", player.bye_week != null ? `Week ${player.bye_week}` : "Not listed"]]),
+              ...(real ? (rank ? [["Overall rank", `#${rank}`]] : []) : [["Projection", player.projection ? `${player.projection.toFixed(1)} a game` : "Not listed"]]),
               ["Status", player.status === "out" ? (player.out_weeks > 0 ? `Out ${player.out_weeks} weeks` : "Out") : "Healthy"],
             ].map(([label, value]) => (
               <div key={label} className="flex flex-col">

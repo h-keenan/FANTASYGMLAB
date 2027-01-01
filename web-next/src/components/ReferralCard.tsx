@@ -5,7 +5,7 @@ import { useState } from "react";
 import { trackFeatureUse } from "@/lib/analytics";
 import type { ReferralStatusResponse } from "@/lib/api";
 import { SkeletonText } from "@/components/Skeleton";
-import { referralHasData, referralProgressCopy, referralRewardCopy } from "@/lib/referralCopy";
+import { REFERRAL_COUNTED_LABEL, referralHasData, referralProgressCopy, referralRewardCopy } from "@/lib/referralCopy";
 
 /**
  * Account page (2026-10-19) — the referral program's own invite surface.
@@ -115,7 +115,7 @@ export function ReferralCard({
 
           <dl className="flex flex-col gap-2 text-sm">
             <div className="flex items-center justify-between gap-3">
-              <dt style={{ color: "var(--color-text-secondary)" }}>Friends joined</dt>
+              <dt style={{ color: "var(--color-text-secondary)" }}>{REFERRAL_COUNTED_LABEL}</dt>
               <dd className="font-semibold">
                 {referral.connected_count === 0 ? "None yet, share your link" : referral.connected_count}
               </dd>

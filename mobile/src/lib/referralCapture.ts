@@ -6,9 +6,8 @@ import { parseReferralCode } from './referralCode';
 /**
  * Mobile twin of web-next/src/lib/attribution.ts' referral capture. An invite
  * link (`.../?ref=CODE`, or the app scheme `fantasygmlab://...?ref=CODE`) that
- * opens the app is remembered here and sent as `referral_code` with the first
- * Sleeper username lookup, which is the server-side moment a referral is
- * credited. App analytics stay off: this only stores the code on-device.
+ * opens the app is remembered here until the server says it is settled
+ * (lib/referralRedeem.ts, POST /v1/referrals/redeem). App analytics stay off: this only stores the code on-device.
  */
 const KEY = 'fgl:pending-referral-code';
 

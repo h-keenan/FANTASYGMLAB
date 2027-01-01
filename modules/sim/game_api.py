@@ -47,7 +47,7 @@ from modules.sim.game_ai import TradeDesk
 from modules.sim.game_rules import rules_info
 from modules.sim.game_engine import advance, ensure_rank_movement, finish_draft, start_from_league
 from modules.sim.game_eval import Evaluator
-from modules.sim.game_result import DECISIONS_VERSION, MAX_DECISIONS, _draft_from_state, all_decisions, build_result
+from modules.sim.game_result import DECISIONS_VERSION, MAX_DECISIONS, _draft_from_state, all_decisions, build_result, result_fits_state
 from modules.sim.game_wrapped import build_wrapped
 from modules.sim.game_watch_report import build_watch_report
 from modules.sim.game_review import build_review
@@ -1165,7 +1165,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         store, uid, _, snap, state = load(user, gid)
         events = store.load_events(uid, gid, max(0, int(state.seq) - notif.EVENT_WINDOW))
         items = _ach(store, uid, gid, snap, state).get("items")
-        return {**_env(pro, state), **notif.derive(snap, state, events, max(0, int(since)), achievements=items)}
+        stamps = store.event_stamps(uid, gid, max(0, int(state.seq) - notif.EVENT_WINDOW))
+        return {**_env(pro, state), **notif.derive(snap, state, events, max(0, int(since)), achievements=items, stamps=stamps)}
 
     @router.post("/games/{game_id}/inbox/{item_id}/respond")
     @guarded
@@ -1473,6 +1474,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         if state.status == "drafting" or snap.settings.dynasty:
             return {**_env(pro, state, "wrong_phase")}
         result = store.get_result(uid, gid) if state.status == "complete" else None
+        if result is not None and not result_fits_state(result, snap, state):
+            result = None
         events = store.load_events(uid, gid, 0)
         return {**_env(pro, state), "wrapped": build_wrapped(snap, state, events, result, is_pro=pro)}
 
@@ -1519,6 +1522,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 return {**_env(pro, state), "result": result, "game": game_json(row, snap, state, pro),
                         "achievements": _ach(store, uid, gid, snap, state)}
             result = store.get_result(uid, gid)
+            if result is not None and not result_fits_state(result, snap, state):
+                result = None  # left from a season that was undone and played again: build it from the log as it is now
             if result is None:
                 with ctx.compute() as ok:
                     if not ok:
@@ -1680,6 +1685,23 @@ def add_lobby_routes(
             raise SimStoreError("Supabase tables are not set up yet.")
         return LeagueStore(league_backend_factory())
 
+    def hosting_leagues() -> LeagueStore | None:
+        """The league store when started leagues can be told from finished ones (the shared engine is on), else None."""
+
+        return leagues() if friend_on() and league_backend_factory is not None else None
+
+    def hosting_left(s: lobby.LobbyStore, uid: str, pro: bool) -> int:
+        try:
+            return s.hosting_left(uid, pro, hosting_leagues())
+        except SimStoreError:  # the league tables are down: count every started lobby, the answer before this rule
+            return s.hosting_left(uid, pro, None)
+
+    def lost_race(s: lobby.LobbyStore, lobby_id: str, uid: str, pro: bool) -> bool:
+        try:
+            return s.lost_hosting_race(lobby_id, uid, pro, hosting_leagues())
+        except SimStoreError:
+            return s.lost_hosting_race(lobby_id, uid, pro, None)
+
     def view_of(row: dict[str, Any], members: list[dict[str, Any]], uid: str, loaded: dict[str, Any] | None = None) -> dict[str, Any]:
         out = lobby.lobby_view(row, members, uid)
         if not friend_on():
@@ -1715,8 +1737,14 @@ def add_lobby_routes(
     def lobby_options(user: dict[str, Any] = Depends(require_user)):
         pro = bool(is_pro(user))
         used = False if pro else bool(free_season_used(user))
+        uid = str(user.get("id") or "")
+        try:
+            left = hosting_left(store(), uid, pro)  # a person at the limit is told here, before they fill in a form
+        except SimStoreError:
+            left = 1  # the options never needed the lobby tables: a create that cannot be counted is not refused here (the create itself says so)
         return {"ok": True, "reason": "", "is_premium": pro, "free_season_used": used,
-                "can_create": pro or not used, "upsell": None if pro or not used else lobby.UPSELL_HOST,
+                "can_create": (pro or not used) and left > 0, "upsell": None if pro or not used else lobby.UPSELL_HOST,
+                **({"why_not": "lobby_limit_reached", "message": lobby.limit_message(pro)} if (pro or not used) and left <= 0 else {}),
                 "week_hours": [{"hours": h, "label": lobby.WEEK_LABELS[h], "season_days": lobby.season_days(h)} for h in lobby.WEEK_HOURS],
                 "default_week_hours": lobby.DEFAULT_WEEK_HOURS, "team_counts": list(TEAM_COUNTS), "default_teams": lobby.DEFAULT_TEAMS,
                 "name_max": lobby.NAME_MAX, "team_name_max": lobby.TEAM_NAME_MAX,
@@ -1791,9 +1819,12 @@ def add_lobby_routes(
         if not pro and free_season_used(user):
             return lobby.reply("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
         s = store()
-        if s.hosted_count(uid) >= (lobby.MAX_HOSTED_PRO if pro else lobby.MAX_HOSTED_FREE):
-            return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST)
+        if hosting_left(s, uid, pro) <= 0:
+            return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         row = s.create(uid, name=name, visibility=visibility, week_hours=hours, teams=teams, team_name=team_name, settings=host_settings, rules=start_rules)
+        if lost_race(s, str(row["id"]), uid, pro):  # two creates at once both passed the count: the later one gives way
+            s.delete_lobby(str(row["id"]))
+            return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         return lobby.reply(lobby=one(s, row["code"], uid), is_premium=pro)
 
     @router.get("/lobbies/{code}")
@@ -1861,22 +1892,30 @@ def add_lobby_routes(
             s.add_member(lid, uid, team_name)
         except SimStoreError:
             fresh = s.by_code(clean)  # a shared lobby's seats freeze at the start: a join that lost that race is "started", not an outage
+            now_in = s.members([lid])[lid]
+            if any(str(m["user_id"]) == uid for m in now_in):  # a double tap: the other one got the seat
+                return lobby.reply("already_joined", lobby=view_of(fresh or row, now_in, uid))
             if fresh is not None and fresh.get("started_at"):
-                return lobby.reply("lobby_started", lobby=view_of(fresh, existing, uid))
+                return lobby.reply("lobby_started", lobby=view_of(fresh, now_in, uid))
+            if len(now_in) >= int(row["teams"]):  # the database's own seat rule: the last seat went to somebody else
+                return lobby.reply("lobby_full", lobby=view_of(row, now_in, uid))
             raise
         after = s.members([lid])[lid]
-        if len(after) > int(row["teams"]):  # lost a race for the last seat: give it back
-            s.remove_member(lid, uid)
-            return lobby.reply("lobby_full", lobby=view_of(row, [m for m in after if str(m["user_id"]) != uid], uid))
-        same = [m for m in after if name_key(m["team_name"]) == name_key(team_name)]
-        if len(same) > 1 and min(same, key=lambda m: (str(m.get("joined_at") or ""), str(m["user_id"])))["user_id"] != uid:  # two joins with one name at once: the earlier keeps it
-            s.remove_member(lid, uid)
-            others = [m for m in after if str(m["user_id"]) != uid]
-            if asked:
-                return lobby.reply("team_name_taken", message=TEAM_NAME_TAKEN, lobby=view_of(row, others, uid))
-            retry = free_variant("Your Team", {name_key(m["team_name"]) for m in others}, lobby.TEAM_NAME_MAX)
-            s.add_member(lid, uid, retry)
+        for _ in range(5):  # normally one look; more only when several people took the same name at the same moment
+            kept = lobby.seated(after, int(row["teams"]))
+            if not any(str(m["user_id"]) == uid for m in kept):  # lost a race for the last seat: give it back
+                s.remove_member(lid, uid)
+                return lobby.reply("lobby_full", lobby=view_of(row, kept, uid))
+            name = lobby.name_for(kept, uid, "Your Team")
+            if name == team_name:
+                break
+            if asked:  # two joins with one name at once: the earlier keeps it
+                s.remove_member(lid, uid)
+                return lobby.reply("team_name_taken", message=TEAM_NAME_TAKEN, lobby=view_of(row, [m for m in kept if str(m["user_id"]) != uid], uid))
+            team_name = name
+            s.set_member_name(lid, uid, team_name)
             after = s.members([lid])[lid]
+        after = lobby.seated(after, int(row["teams"]))
         return lobby.reply(lobby=view_of(row, after, uid))
 
     @router.post("/lobbies/{code}/leave")

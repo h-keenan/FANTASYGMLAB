@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
-import Input from './Input';
+import Input, { PasswordInput } from './Input';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from './ModalFormCard';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useAuth } from '../context/AuthContext';
@@ -139,10 +139,10 @@ export default function GuestCreateAccountModal({
         onChangeText={setEmail}
         editable={!submitting}
       />
-      <Input
+      <PasswordInput
         style={styles.input}
         placeholder="Password"
-        secureTextEntry
+        accessibilityLabel="Password"
         textContentType="newPassword"
         autoComplete="new-password"
         value={password}

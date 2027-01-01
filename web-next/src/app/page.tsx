@@ -7,13 +7,10 @@ import { LandingAuthIsland, LandingAuthSlotPlaceholder } from "@/components/Land
 import { LandingStickyCta } from "@/components/LandingStickyCta";
 import {
   LANDING_HERO_CTA_ID,
-  LandingBeats,
-  LandingConnectStrip,
-  LandingFinal,
+  LandingAnswers,
   LandingHero,
-  LandingNewToFantasy,
-  LandingPlainTerms,
-  LandingSim,
+  LandingPlans,
+  LandingPlay,
 } from "@/components/LandingSections";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { ValuesCredit } from "@/components/ValuesCredit";
@@ -45,7 +42,7 @@ import { LANDING_PENDING_SCRIPT, LANDING_ROOT_ID } from "@/lib/landingPending";
  */
 const TITLE = "FantasyDesk: roster-aware dynasty trades, waivers and rankings";
 const DESCRIPTION =
-  "Fantasy football advice for your exact roster. Connect Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague, or try a sample league with no account.";
+  "Fantasy football advice for your exact team. Connect Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague, or try a sample league with no account.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -79,12 +76,9 @@ export default function LandingPage() {
         <div className="lp lv2">
           <LandingHero />
           <div className="lp-marketing lv2-flow">
-            <LandingConnectStrip />
-            <LandingBeats />
-            <LandingNewToFantasy />
-            <LandingSim />
-            <LandingPlainTerms />
-            <LandingFinal />
+            <LandingAnswers />
+            <LandingPlay />
+            <LandingPlans />
           </div>
 
           <section id="get-started" aria-label="Connect your league" className="lp-section lp-start">

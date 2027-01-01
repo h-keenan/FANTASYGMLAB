@@ -762,3 +762,213 @@ def export_account_data(config: dict, access_token: str, *, user_id: str) -> dic
         rows, error = fetch_rows(config, access_token, table, user_id=user_id)
         tables[table] = rows if not error else {"error": error}
     return tables
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# Fantasy Sim data. Every Fantasy Sim table is service role only (row level security on, no policy), so the export above, which reads with the
+# person's own token, cannot see any of it. This collects it on the server, by the person's own id, one section per kind of data. Each section
+# is read on its own: one that fails is named in the answer with its error and never stops the others. A long list is cut at SIM_EXPORT_CAP rows
+# (the newest) and says so (``capped`` and ``count``). Only ever this person's own rows, and only the columns listed: never another person's
+# message, a report about them, an email or an account id of somebody else. Other people appear only as the username or team name the person
+# already sees in the app.
+# ---------------------------------------------------------------------------------------------------------------------------------
+
+SIM_EXPORT_CAP = 1000
+_IN_CHUNK = 50
+
+# section -> what it holds, for the answer's own ``about`` line (a person reading the file sees what each part is)
+SIM_EXPORT_SECTIONS = {
+    "username": "Your Fantasy Sim username.",
+    "age_answer": "Your answer to the age question (a result, never a date of birth).",
+    "free_season": "Your free Fantasy Sim season, if you started it.",
+    "friends_lobbies": "Friends leagues you made or joined that have not started or are listed with a code, with your team there.",
+    "friends_leagues": "Friends leagues you play or played in, with your team there.",
+    "trade_offers": "Trade offers you made or received in friends leagues.",
+    "chat_messages": "Messages you wrote in league chat.",
+    "friends": "Your friends, by their username.",
+    "blocks": "People you blocked, by their username.",
+    "daily_results": "Your Daily Season results.",
+}
+
+
+class _Read(Exception):
+    """A table that could not be read; the message goes into the export, against that section."""
+
+
+def _rows(backend: Any, table: str, *, filters: dict[str, str], order: str = "", limit: int = 0) -> list[dict[str, Any]]:
+    rows, error = backend.select(table, filters=filters, order=order, limit=limit)
+    if error:
+        raise _Read(f"{table}: {error}")
+    return rows
+
+
+def _pick(row: dict[str, Any], columns: tuple[str, ...]) -> dict[str, Any]:
+    return {c: row.get(c) for c in columns}
+
+
+def _section(rows: list[dict[str, Any]], *, cap: int = SIM_EXPORT_CAP) -> dict[str, Any]:
+    capped = len(rows) > cap
+    shown = rows[:cap]
+    return {"count": len(shown), "capped": capped, "limit": cap, "rows": shown}
+
+
+def _in_list(ids: list[str]) -> list[str]:
+    ids = list(dict.fromkeys(i for i in ids if i))
+    return [f"in.({','.join(ids[i:i + _IN_CHUNK])})" for i in range(0, len(ids), _IN_CHUNK)]
+
+
+def _by_ids(backend: Any, table: str, key: str, ids: list[str]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for chunk in _in_list(ids):
+        out += _rows(backend, table, filters={key: chunk})
+    return out
+
+
+def _usernames_of(backend: Any, user_ids: list[str]) -> dict[str, str]:
+    """What the app shows for each of these people: their username, or "Player" while a founder has the name hidden. Nobody's id is returned."""
+
+    out: dict[str, str] = {}
+    for row in _by_ids(backend, "sim_usernames", "user_id", user_ids):
+        if row.get("user_id") and row.get("status", "active") == "active":
+            out[str(row["user_id"])] = "Player" if row.get("review") == "hidden" else str(row.get("display") or "")
+    return out
+
+
+def _sim_username(backend: Any, uid: str) -> dict[str, Any]:
+    rows = _rows(backend, "sim_usernames", filters={"user_id": uid}, limit=1)
+    return {"rows": [_pick(r, ("display", "status", "chosen_at", "changed_at")) for r in rows], "count": len(rows), "capped": False, "limit": 1}
+
+
+def _sim_age(backend: Any, uid: str) -> dict[str, Any]:
+    rows = _rows(backend, "sim_age_checks", filters={"user_id": uid}, limit=1)
+    return {"rows": [_pick(r, ("result", "checked_on", "rule_version")) for r in rows], "count": len(rows), "capped": False, "limit": 1}
+
+
+def _sim_free_season(backend: Any, uid: str) -> dict[str, Any]:
+    rows = _rows(backend, "sim_free_season_claims", filters={"user_id": uid}, limit=1)
+    return {"rows": [_pick(r, ("game_id", "claimed_at")) for r in rows], "count": len(rows), "capped": False, "limit": 1}
+
+
+def _sim_lobbies(backend: Any, uid: str) -> dict[str, Any]:
+    mine = _rows(backend, "sim_lobby_members", filters={"user_id": uid}, order="joined_at.desc", limit=SIM_EXPORT_CAP + 1)
+    lobbies = {str(r["id"]): r for r in _by_ids(backend, "sim_lobbies", "id", [str(m["lobby_id"]) for m in mine])}
+    out = []
+    for m in mine:
+        lobby = lobbies.get(str(m["lobby_id"]))
+        out.append({**_pick(m, ("team_name", "joined_at")),
+                    **(_pick(lobby, ("name", "code", "visibility", "week_hours", "teams", "created_at")) | {"you_are_commissioner": str(lobby.get("host_user_id") or "") == uid} if lobby else {"league": "no longer exists"})})
+    return _section(out)
+
+
+def _sim_leagues(backend: Any, uid: str) -> dict[str, Any]:
+    mine = _rows(backend, "sim_league_members", filters={"user_id": uid}, order="joined_at.desc", limit=SIM_EXPORT_CAP + 1)
+    leagues = {str(r["id"]): r for r in _by_ids(backend, "sim_leagues", "id", [str(m["league_id"]) for m in mine])}
+    out = []
+    for m in mine:
+        league = leagues.get(str(m["league_id"]))
+        out.append({"league_id": m["league_id"], **_pick(m, ("team_name", "tid", "status", "joined_at")),
+                    **(_pick(league, ("name", "variant", "ranked", "status", "teams", "cadence_hours", "created_at", "started_at")) | {"you_are_commissioner": str(league.get("host_user_id") or "") == uid} if league else {"league": "no longer exists"})})
+    return _section(out)
+
+
+def _sim_trades(backend: Any, uid: str) -> dict[str, Any]:
+    made = _rows(backend, "sim_league_trades", filters={"from_user": uid}, order="created_at.desc", limit=SIM_EXPORT_CAP + 1)
+    got = _rows(backend, "sim_league_trades", filters={"to_user": uid}, order="created_at.desc", limit=SIM_EXPORT_CAP + 1)
+    rows = sorted([(r, "made") for r in made] + [(r, "received") for r in got], key=lambda p: (str(p[0].get("created_at")), str(p[0].get("id"))), reverse=True)
+    league_ids = list(dict.fromkeys(str(r["league_id"]) for r, _ in rows))
+    team_names: dict[tuple[str, str], str] = {}
+    for m in _by_ids(backend, "sim_league_members", "league_id", league_ids):  # a team's name as everybody in the league sees it
+        if m.get("tid") is not None and m.get("name_review") != "hidden":
+            team_names[(str(m["league_id"]), str(m["tid"]))] = str(m.get("team_name") or "")
+    out = []
+    for r, role in rows:
+        lid = str(r["league_id"])
+        out.append({**_pick(r, ("id", "league_id", "give", "get", "from_drops", "to_drops", "status", "week", "created_at", "closed_at", "closed_reason", "accepted_at")),
+                    "you": role, "from_team": team_names.get((lid, str(r["from_tid"]))) or f"Team {r['from_tid']}", "to_team": team_names.get((lid, str(r["to_tid"]))) or f"Team {r['to_tid']}"})
+    return _section(out)
+
+
+def _sim_chat(backend: Any, uid: str) -> dict[str, Any]:
+    rows = _rows(backend, "sim_chat_messages", filters={"user_id": uid}, order="id.desc", limit=SIM_EXPORT_CAP + 1)
+    return _section([_pick(r, ("id", "league_id", "body", "created_at", "deleted_at")) for r in rows])  # a deleted message's text is gone after 30 days: ``body`` is then empty
+
+
+def _sim_friends(backend: Any, uid: str) -> dict[str, Any]:
+    pairs = _rows(backend, "sim_friendships", filters={"a_id": uid}, limit=SIM_EXPORT_CAP + 1) + _rows(backend, "sim_friendships", filters={"b_id": uid}, limit=SIM_EXPORT_CAP + 1)
+    others = {str(r["b_id"] if str(r["a_id"]) == uid else r["a_id"]): r for r in pairs}
+    names = _usernames_of(backend, list(others))
+    rows = sorted(({"username": names.get(o) or "A person without a username", "since": r.get("created_at")} for o, r in others.items()), key=lambda r: str(r["since"]), reverse=True)
+    return _section(rows)
+
+
+def _sim_blocks(backend: Any, uid: str) -> dict[str, Any]:
+    rows = _rows(backend, "sim_chat_blocks", filters={"blocker_id": uid}, order="created_at.desc", limit=SIM_EXPORT_CAP + 1)
+    names = _usernames_of(backend, [str(r["blocked_id"]) for r in rows[:SIM_EXPORT_CAP]])
+    return _section([{"username": names.get(str(r["blocked_id"])) or "A person without a username", "blocked_at": r.get("created_at")} for r in rows])
+
+
+def _sim_daily(backend: Any, uid: str) -> dict[str, Any]:
+    rows = _rows(backend, "sim_daily_attempts", filters={"user_id": uid}, order="day_key.desc", limit=SIM_EXPORT_CAP + 1)
+    return _section([_pick(r, ("day_key", "mode", "status", "team_name", "started_at", "finished_at", "finish", "wins", "losses", "ties", "points")) for r in rows])
+
+
+_SIM_BUILDERS = {
+    "username": _sim_username, "age_answer": _sim_age, "free_season": _sim_free_season, "friends_lobbies": _sim_lobbies, "friends_leagues": _sim_leagues,
+    "trade_offers": _sim_trades, "chat_messages": _sim_chat, "friends": _sim_friends, "blocks": _sim_blocks, "daily_results": _sim_daily,
+}
+
+
+def export_sim_data(backend: Any, *, user_id: str) -> dict[str, Any]:
+    """The person's own Fantasy Sim data, read with the service role (``backend`` has ``select``) by their id: one section per kind of data, each
+    with an ``about`` line. A section that cannot be read says so (``error``); the rest are still there. Without a backend every section says why."""
+
+    out: dict[str, Any] = {}
+    for key, about in SIM_EXPORT_SECTIONS.items():
+        if backend is None:
+            out[key] = {"about": about, "error": "Fantasy Sim storage is not set up on this server."}
+            continue
+        try:
+            out[key] = {"about": about, **_SIM_BUILDERS[key](backend, user_id)}
+        except _Read as exc:
+            out[key] = {"about": about, "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - one failing section never breaks the export
+            _settings_logger.warning("Fantasy Sim export section %s failed: %s", key, type(exc).__name__)
+            out[key] = {"about": about, "error": f"{key}: could not be read."}
+    return out
+
+
+class ServiceRows:
+    """Reads Fantasy Sim tables with the service role (they have row level security and no policy). Same ``select`` shape as the sim's own
+    backend, so ``export_sim_data`` runs on either. Read only: it has no write method."""
+
+    def __init__(self, url: str, service_role_key: str) -> None:
+        self.url = (url or "").rstrip("/")
+        self.key = service_role_key or ""
+
+    @property
+    def ready(self) -> bool:
+        return bool(self.url and self.key)
+
+    def select(self, table: str, *, filters: dict[str, str] | None = None, order: str = "", limit: int = 0) -> tuple[list[dict], str]:
+        if not self.ready:
+            return [], "Fantasy Sim storage is not set up on this server."
+        parts = [f"{k}={v if str(v).startswith(('in.(', 'is.')) else 'eq.' + quote(str(v), safe='')}" for k, v in (filters or {}).items()]
+        if order:
+            parts.append(f"order={order}")
+        if limit:
+            parts.append(f"limit={int(limit)}")
+        try:
+            response = supabase_http.get(
+                f"{self.url}/rest/v1/{table}?{'&'.join(parts)}",
+                headers={"apikey": self.key, "Authorization": f"Bearer {self.key}"},
+                timeout=15,
+            )
+        except Exception:  # noqa: BLE001 - any transport failure is "could not be read"
+            return [], "could not reach storage"
+        if response.status_code >= 400:
+            return [], f"could not be read ({response.status_code})"
+        try:
+            rows = response.json()
+        except Exception:  # noqa: BLE001
+            return [], "storage sent an unreadable answer"
+        return (rows if isinstance(rows, list) else []), ""

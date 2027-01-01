@@ -159,6 +159,22 @@ test("a poll adds only the new picks, and a taken-back pick or a pick of mine as
   assert.equal(same.room.now, 972);
 });
 
+test("a computer's own pick needs no whole-room read; the clock picking for a person does, and the counts stay right", () => {
+  const poll = (n: number, teamId: string, auto: boolean) => ({ ok: true, reason: "", state: "live" as const, seq: 6, now: 971, changed: true, picks_from: 1, picks: [pick(n, teamId, player("p9"), { auto })], you: { team_id: "b", auto: false } });
+  const ai = mergePoll(room(), poll(2, "c", true));
+  assert.equal(ai.needRoom, false);
+  assert.deepEqual(ai.room.teams?.map((t) => t.picks_made), [1, 0, 1]);
+  assert.equal(mergePoll(room(), poll(2, "a", true)).needRoom, true); // it may have switched their autopick on
+  assert.equal(mergePoll(room({ teams: [team("a", { auto: true }), team("b", { is_you: true })] }), poll(2, "a", true)).needRoom, false);
+  assert.equal(mergePoll(room({ teams: undefined }), poll(2, "a", true)).needRoom, true);
+});
+
+test("the list of players is read again once half the page is taken, and not when there is nothing more to show", () => {
+  const merged = (total: number) => mergePoll(room({ best: { items: [player("p9"), player("p8")], total, page: 1, page_size: 4 } }), { ok: true, reason: "", state: "live", seq: 6, now: 971, changed: true, picks_from: 1, picks: [pick(2, "c", player("p9"), { auto: true })], you: { team_id: "b", auto: false } });
+  assert.equal(merged(40).needRoom, true);
+  assert.equal(merged(2).needRoom, false);
+});
+
 test("players taken by others leave the best available list at once", () => {
   const base = room({ best: { items: [player("p9"), player("p8")], total: 40, page: 1, page_size: 25 } });
   const merged = mergePoll(base, { ok: true, reason: "", state: "live", seq: 6, now: 971, changed: true, picks_from: 1, picks: [pick(2, "c", player("p9"))], you: { team_id: "b", auto: false } });

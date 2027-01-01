@@ -231,8 +231,10 @@ def season_clock(today: date | None = None) -> SeasonClock:
 
 
 def calendar_year(today: date | None = None) -> int:
-    """The calendar year, from the one injectable "today" (UTC) for callers that
-    need a year rather than a season (pick years, fallbacks). Use this instead of
+    """The calendar year, from the one injectable "today" (UTC), for the few callers
+    that really mean the calendar (an external API's year parameter). Anything that
+    means "which season is it" uses ``current_season`` instead: the calendar year
+    flips on January 1, the season at kickoff. Use this instead of
     ``datetime.now().year`` so tests can freeze the date."""
 
     return (today or _today_utc()).year
@@ -240,6 +242,33 @@ def calendar_year(today: date | None = None) -> int:
 
 def current_season(today: date | None = None) -> int:
     return season_clock(today).season
+
+
+def sleeper_lookup_seasons(today: date | None = None) -> list[int]:
+    """League years to ask Sleeper for, newest first.
+
+    Sleeper lists next season's leagues from the offseason on, so outside the
+    regular season the next season is asked for too (an empty answer is cheap);
+    the two seasons before it stay in so a league that has not rolled over, or
+    skipped a season, is still found.
+    """
+
+    clock = season_clock(today)
+    if clock.phase == PHASE_REGULAR:
+        return [clock.season, clock.season - 1]
+    return [clock.season + 1, clock.season, clock.season - 1]
+
+
+def import_season_candidates(today: date | None = None) -> list[int]:
+    """Seasons to try, in order, for an imported league (ESPN, MFL, Fleaflicker) when the person did not pick one.
+
+    Those platforms roll leagues over during the offseason, so outside the regular season the next season is tried first and
+    the season just played second. During the regular season there is only one: no extra outside call."""
+
+    clock = season_clock(today)
+    if clock.phase == PHASE_REGULAR:
+        return [clock.season]
+    return [clock.season + 1, clock.season]
 
 
 def prior_season(today: date | None = None) -> int:
@@ -259,6 +288,19 @@ def upcoming_draft_year(today: date | None = None) -> int:
     if when.year == clock.season + 1 and when.month >= DRAFT_COMPLETE_MONTH:
         return clock.season + 2
     return clock.season + 1
+
+
+def coming_rookie_class(today: date | None = None) -> tuple[int, bool]:
+    """``(class year, is_in)``: the rookie class a league's next rookie draft selects from, and whether it is in the NFL yet.
+
+    Until the NFL kickoff the coming class is this calendar year's (it is drafted in late April); after kickoff it is next
+    year's. The class is "in" once the NFL draft has happened (``DRAFT_COMPLETE_MONTH`` of its year). Before that, players
+    Sleeper still lists as rookies are last season's class, not the coming one. Calendar rule only, so it does not depend on
+    which source the season clock is reading."""
+
+    when = today or _clock_today()
+    year = when.year if when < nfl_kickoff(when.year) else when.year + 1
+    return year, when >= date(year, DRAFT_COMPLETE_MONTH, 1)
 
 
 def nfl_week(today: date | None = None) -> int:

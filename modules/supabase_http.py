@@ -31,7 +31,7 @@ def _session() -> requests.Session:
         with _SESSION_LOCK:
             if _SESSION is None:
                 session = requests.Session()
-                adapter = HTTPAdapter(pool_connections=4, pool_maxsize=32, max_retries=0)
+                adapter = HTTPAdapter(pool_connections=4, pool_maxsize=100, max_retries=0)  # one per request thread (REQUEST_THREADS)
                 session.mount("https://", adapter)
                 session.mount("http://", adapter)
                 _SESSION = session

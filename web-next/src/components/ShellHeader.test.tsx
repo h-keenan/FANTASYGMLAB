@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("@/lib/useShellNav", () => ({ useShellNav: () => ({ enabled: true, barVisible: true }) }));
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: { user: { id: "u1" } }, loading: false }) }));
 vi.mock("@/lib/supabase", () => ({ supabase: { from: vi.fn() } }));
 vi.mock("@/context/ValuationLensContext", async () => {
   const actual = await vi.importActual<typeof import("@/context/ValuationLensContext")>("@/context/ValuationLensContext");

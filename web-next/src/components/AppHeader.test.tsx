@@ -115,14 +115,14 @@ describe("AppHeader (wide / signed-out bar)", () => {
   });
 });
 
-describe("AppHeader signed-out landing Sign in", () => {
-  it("shows a labeled Sign in button on the signed-out landing that opens the connect flow", async () => {
+describe("AppHeader signed-out landing Log in", () => {
+  it("shows a labeled Log in button on the signed-out landing that opens the log in pop-up", async () => {
     nav.pathname = "/";
     const heard = vi.fn();
     window.addEventListener(LANDING_SIGNIN_EVENT, heard);
     render(<AppHeader />);
-    const button = await screen.findByRole("button", { name: "Sign in" });
-    expect(button).toHaveTextContent("Sign in");
+    const button = await screen.findByRole("button", { name: "Log in" });
+    expect(button).toHaveTextContent("Log in");
     fireEvent.click(button);
     expect(heard).toHaveBeenCalledTimes(1);
     window.removeEventListener(LANDING_SIGNIN_EVENT, heard);
@@ -132,7 +132,7 @@ describe("AppHeader signed-out landing Sign in", () => {
     for (const path of ["/news", "/methodology", "/sample-league", "/premium"]) {
       nav.pathname = path;
       const { unmount } = render(<AppHeader />);
-      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/#sign-in");
+      expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/#sign-in");
       unmount();
     }
   });
@@ -156,6 +156,31 @@ describe("AppHeader signed-out landing Sign in", () => {
     nav.pathname = "/";
     vi.mocked(useAuth).mockReturnValue({ ...vi.mocked(useAuth)(), session: { user: { id: "u" } } } as never);
     render(<AppHeader />);
-    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
+  });
+});
+
+describe("signing out from the header", () => {
+  const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "Account" }));
+
+  it("a guest gets the full question before anything is lost", () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useAuth).mockReturnValue({ session: { user: { id: "g" } }, loading: false, isGuest: true, signOut } as never);
+    render(<AppHeader />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByText("Sign out of guest mode?")).toBeInTheDocument();
+  });
+
+  it("an account keeps the two-tap sign out", () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useAuth).mockReturnValue({ session: { user: { id: "a" } }, loading: false, isGuest: false, signOut } as never);
+    render(<AppHeader />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Tap again to confirm" }));
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });

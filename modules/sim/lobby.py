@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, Protocol
 
 from modules.sim.game_types import MAX_GAMES_PRO, TEAM_COUNTS
+from modules.sim.names import free_variant, name_key
 from modules.sim.store import CONFLICT, SimStoreError
 
 LOBBIES = "sim_lobbies"
@@ -36,6 +37,11 @@ CODE_LENGTH = 6
 MAX_HOSTED_FREE = 1
 MAX_HOSTED_PRO = MAX_GAMES_PRO
 PUBLIC_LIST_LIMIT = 50
+
+
+def hosting_limit(pro: bool) -> int:
+    return MAX_HOSTED_PRO if pro else MAX_HOSTED_FREE
+
 MIN_START_MEMBERS = 2
 
 WEEK_LABELS = {24: "Fast", 48: "Standard", 72: "Slow"}
@@ -44,6 +50,17 @@ UPSELL_HOST = {
     "title": "Creating a league needs Pro",
     "body": "Joining is free. You get 1 free sim season to try it, then Pro to keep creating leagues.",
 }
+
+
+def limit_message(pro: bool) -> str:
+    """Why creating is blocked at the limit and what the person can do (each thing here works: a finished league stops counting, the
+    Commissioner role can be handed on, a league that has not started can be deleted)."""
+
+    if pro:
+        return (f"You run {MAX_HOSTED_PRO} leagues right now, the most Pro allows at once. A league stops counting when its season ends. "
+                "You can also hand the Commissioner role to someone in a league, or delete a league that has not started.")
+    return ("A Free account runs one league. Delete the one you have if it has not started, or get Pro to run up to "
+            f"{MAX_HOSTED_PRO} at once.")
 
 
 class LobbyBackend(Protocol):
@@ -69,6 +86,8 @@ def _match(row_value: Any, expr: str) -> bool:
 
 class InMemoryLobbyBackend:
     """Test/dev backend with the same contract as the service-role one."""
+
+    seats_enforced = True  # the database's seat rule (docs/supabase_sim_lobby_seats.sql); False = a database where it is not run yet
 
     def __init__(self, *, fail: bool = False) -> None:
         self.tables: dict[str, list[dict[str, Any]]] = {}
@@ -103,6 +122,9 @@ class InMemoryLobbyBackend:
             if table == MEMBERS and any(  # the twin of the trigger in docs/supabase_sim_lobby.sql: a shared lobby's seats freeze at the start
                     r["id"] == row.get("lobby_id") and r.get("started_at") and r.get("engine") == "shared" for r in self.tables.get(LOBBIES, [])):
                 return False, "lobby_started"
+            if table == MEMBERS and self.seats_enforced and any(
+                    r["id"] == row.get("lobby_id") and r.get("teams") and sum(m["lobby_id"] == r["id"] for m in rows) >= int(r["teams"]) for r in self.tables.get(LOBBIES, [])):
+                return False, "lobby_full"
             for keys in (self._KEYS.get(table, ()), self._UNIQUE.get(table, ())):
                 if keys and all(row.get(k) is not None for k in keys) and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
                     return False, CONFLICT
@@ -147,6 +169,30 @@ def normalize_code(raw: Any, length: int = CODE_LENGTH) -> str:
     return code
 
 
+def seated(members: list[dict[str, Any]], teams: int) -> list[dict[str, Any]]:
+    """The members who hold a seat: the first ``teams`` to join (a tie goes by user id). Everybody who joins at the same moment works out the
+    same list, so exactly the free seats fill and only the people after them step back."""
+
+    return sorted(members, key=lambda m: (str(m.get("joined_at") or ""), str(m["user_id"])))[:teams]
+
+
+def name_for(kept: list[dict[str, Any]], user_id: str, fallback: str) -> str:
+    """The team name this member ends up with: their own when no earlier member has it, else the next free "``fallback`` 2". Worked out for
+    everybody in joining order, so people who picked the same name at the same moment each get a different one."""
+
+    used = {name_key(m["team_name"]) for m in kept}
+    held: set[str] = set()
+    for m in kept:
+        name, key = str(m["team_name"]), name_key(m["team_name"])
+        if key in held:
+            name = free_variant(fallback, used, TEAM_NAME_MAX)
+            used.add(name_key(name))
+        held.add(name_key(name))
+        if str(m["user_id"]) == user_id:
+            return name
+    return ""
+
+
 class LobbyStore:
     def __init__(self, backend: LobbyBackend) -> None:
         self.b = backend
@@ -170,7 +216,48 @@ class LobbyStore:
         return out
 
     def hosted_count(self, user_id: str) -> int:
+        """Every lobby row this person ever made. It is the Free rule (one league, for good); Pro's limit is ``running_hosted``."""
+
         return len(self._rows(LOBBIES, filters={"host_user_id": user_id}))
+
+    def running_hosted(self, user_id: str, leagues: Any = None) -> list[tuple[str, str]]:
+        """The leagues this person runs NOW, as ``(created_at, id)`` oldest first: a lobby still waiting, a league drafting or in season.
+        A finished league is not counted, and neither is one the commissioner role has passed to somebody else. ``leagues`` is the league
+        store; without it a started lobby cannot be told apart from a finished one, so it counts (the old answer)."""
+
+        out: dict[str, str] = {}
+        for row in self._rows(LOBBIES, filters={"host_user_id": user_id}):
+            lid = str(row["id"])
+            if not row.get("started_at") or leagues is None or row.get("engine") != "shared":
+                out[lid] = str(row.get("created_at") or "")
+                continue
+            league = leagues.get(lid)
+            if league is None:  # started a moment ago and the league row is not written yet
+                out[lid] = str(row.get("created_at") or "")
+            elif str(league.get("host_user_id") or "") == user_id and league.get("status") in ("open", "playing"):
+                out[lid] = str(league.get("created_at") or row.get("created_at") or "")
+        if leagues is not None:  # a league handed to this person (the lobby row still names the first commissioner)
+            for league in leagues.running_hosted(user_id):
+                out.setdefault(str(league["id"]), str(league.get("created_at") or ""))
+        return sorted(((at, lid) for lid, at in out.items()))
+
+    def hosting_slots(self, user_id: str, pro: bool, leagues: Any = None) -> list[tuple[str, str]]:
+        """What counts against the hosting limit: Free keeps its rule (every league ever made), Pro counts the ones running now."""
+
+        if pro:
+            return self.running_hosted(user_id, leagues)
+        return sorted((str(r.get("created_at") or ""), str(r["id"])) for r in self._rows(LOBBIES, filters={"host_user_id": user_id}))
+
+    def hosting_left(self, user_id: str, pro: bool, leagues: Any = None) -> int:
+        return max(0, hosting_limit(pro) - len(self.hosting_slots(user_id, pro, leagues)))
+
+    def lost_hosting_race(self, lobby_id: str, user_id: str, pro: bool, leagues: Any = None) -> bool:
+        """After a create: True when this new lobby is not among the first ``limit`` the person has, so a second create that landed at the
+        same moment (both passed the count before either wrote) is the one that gives way. Both see the same oldest-first order, so exactly
+        the later one loses. The caller then deletes its row."""
+
+        slots = self.hosting_slots(user_id, pro, leagues)
+        return lobby_id not in [lid for _, lid in slots[:hosting_limit(pro)]]
 
     def create(self, host_id: str, *, name: str, visibility: str, week_hours: int, teams: int, team_name: str,
                settings: Mapping[str, Any] | None = None, rules: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -195,6 +282,11 @@ class LobbyStore:
         ok, err = self.b.insert(MEMBERS, {"lobby_id": lobby_id, "user_id": user_id, "team_name": team_name,
                                           "joined_at": datetime.now(timezone.utc).isoformat()})
         if not ok:
+            raise SimStoreError(err)
+
+    def set_member_name(self, lobby_id: str, user_id: str, team_name: str) -> None:
+        _, err = self.b.update(MEMBERS, filters={"lobby_id": lobby_id, "user_id": user_id}, values={"team_name": team_name})
+        if err:
             raise SimStoreError(err)
 
     def remove_member(self, lobby_id: str, user_id: str) -> None:
@@ -230,6 +322,20 @@ class LobbyStore:
 
         rows, err = self.b.update(LOBBIES, filters={"id": lobby_id, "started_at": "is.null", "settings_rev": str(expected_rev)},
                                   values={**values, "settings_rev": expected_rev + 1})
+        if err:
+            raise SimStoreError(err)
+        return bool(rows)
+
+    def without_host(self) -> list[dict[str, Any]]:
+        """Lobbies whose commissioner's account was deleted. Only exists once docs/supabase_sim_host_deleted.sql is run (before it a deleted
+        host takes the lobby row with them), so on a database without it this is simply empty."""
+
+        return self._rows(LOBBIES, filters={"host_user_id": "is.null"})
+
+    def set_host(self, lobby_id: str, user_id: str, *, was: str | None = None) -> bool:
+        """Name the lobby's commissioner, only if it still has the commissioner ``was`` (None = none); True when this call changed it."""
+
+        rows, err = self.b.update(LOBBIES, filters={"id": lobby_id, "host_user_id": was if was else "is.null"}, values={"host_user_id": user_id})
         if err:
             raise SimStoreError(err)
         return bool(rows)

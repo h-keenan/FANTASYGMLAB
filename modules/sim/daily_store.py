@@ -139,7 +139,7 @@ class RoutedGameStore:
     own saves, so a daily season is invisible to all of them."""
 
     PER_GAME = ("get_snapshot", "get_result", "save_result", "touch", "append_events", "load_events", "delete_events_from",
-                "delete_checkpoints_after", "save_checkpoint", "latest_checkpoint", "load_state", "load_game", "commit",
+                "delete_checkpoints_after", "event_stamps", "save_checkpoint", "latest_checkpoint", "load_state", "load_game", "commit",
                 "cached_checkpoint_week")
 
     _KNOWN: "OrderedDict[str, bool]" = OrderedDict()  # game id -> is a daily game (process wide; every route reads the game row first)

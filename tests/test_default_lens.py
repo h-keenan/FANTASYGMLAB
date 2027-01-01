@@ -83,8 +83,10 @@ def test_trade_outcome_sweep_without_a_stored_lens_uses_the_leagues_own_lens():
     response = Mock(status_code=200)
     response.json.return_value = [row({})]  # no stored valuation_lens
     valued_df = pd.DataFrame({"player_id": ["1", "2"], "value_score": [900.0, 1400.0]})
+    # Games played after the trade: without any there is no verdict yet, and no valuation to load.
+    games = {pid: {"weekly": [{"week": week, "fantasy_points_ppr": 10.0} for week in (1, 2, 3)]} for pid in ("1", "2")}
     with patch("requests.get", return_value=response), patch("requests.patch"), patch(
-        "modules.sleeper.get_season_player_stats", return_value={}
+        "modules.sleeper.get_season_player_stats", return_value=games
     ), patch("modules.sleeper.get_league", return_value={"settings": {"type": 0}}), patch.object(
         tor, "load_valued_players_for_result", return_value=(valued_df, "value_score")
     ) as mock_load:

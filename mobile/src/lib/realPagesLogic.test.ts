@@ -22,7 +22,7 @@ function walk(node: unknown, visit: (key: string, value: unknown) => void): void
 describe('what a real league answers, as the app reads it', () => {
   const moments = Object.keys(REAL_ANSWERS);
   it('has every moment the page tests use', () => {
-    assert.deepEqual(moments.sort(), ['before', 'ended', 'mid', 'settled']);
+    assert.deepEqual(moments.sort(), ['before', 'ended', 'lobby', 'mid', 'settled']);
   });
   for (const moment of Object.keys(REAL_ANSWERS)) {
     it(`carries no number of the simulated model in the ${moment} answers`, () => {

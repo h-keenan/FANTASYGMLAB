@@ -150,6 +150,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
         feature="commissioner"
         leagueName={leagueName}
         title={data.upsell?.title || 'Spot tanking and lineup problems early'}
+        cta={data.upsell?.cta}
         description={data.upsell?.body || 'League integrity is a Pro feature: lineup efficiency, tanking signals with the evidence behind them, repeated lopsided trades and inactive managers.'}
       />
     );

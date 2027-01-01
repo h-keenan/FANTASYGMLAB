@@ -12,7 +12,8 @@ item it drops so the decision is auditable:
                       relevance: never alert about someone you do not own).
 3. ``league_muted`` / ``league_critical_only`` - per-league override.
 4. ``digest``       - category is in digest mode and the user's digest
-                      window is not open. HELD, not dropped (nothing is
+                      window is not open (the window opens at the chosen
+                      hour, or the first non-quiet hour after it). HELD, not dropped (nothing is
                       logged as sent, so the next in-window run re-derives
                       it). Critical categories are never digested.
 5. quiet hours      - user-editable window in the user's timezone. The whole
@@ -85,6 +86,33 @@ def digest_window_open(local_hour: int, digest_hour: int) -> bool:
     return local_hour in {(digest_hour + i) % 24 for i in range(notification_prefs.DIGEST_WINDOW_HOURS)}
 
 
+def quiet_window(prefs: Mapping[str, Any], *, tz_known: bool = True) -> tuple[bool, int, int]:
+    """(enabled, start, end) of the user's quiet hours as the sweep reads them (end padded when the zone is unknown)."""
+
+    end = int(prefs.get("quiet_end", 8))
+    if not tz_known:
+        end = (end + UNKNOWN_TZ_QUIET_PADDING_HOURS) % 24
+    return bool(prefs.get("quiet_hours_enabled", True)), int(prefs.get("quiet_start", 22)), end
+
+
+def digest_start_hour(prefs: Mapping[str, Any], *, tz_known: bool = True) -> int:
+    """The hour the daily digest opens: the chosen hour, or the first hour after it that is not quiet.
+
+    A digest whose hours fall inside quiet hours used to be held by both rules and never sent. It now arrives at the
+    first allowed hour after the quiet hours end, once (what is sent is logged, so the later hour of the window finds
+    nothing left). The settings screens say the same hour (digestDeliveryHour in lib/notificationControls.ts)."""
+
+    hour = int(prefs.get("digest_hour", 8)) % 24
+    enabled, start, end = quiet_window(prefs, tz_known=tz_known)
+    if not enabled:
+        return hour
+    for _ in range(24):
+        if not in_quiet_hours(hour, start, end):
+            return hour
+        hour = (hour + 1) % 24
+    return hour
+
+
 def cap_filter(items: list[dict[str, Any]], *, sent_this_week: int, cap: int) -> list[dict[str, Any]]:
     """One slot is reserved for critical categories: others stop at cap-1."""
 
@@ -133,7 +161,7 @@ def decide(
         live.append(item)
 
     # Digest: held (not dropped) until the user's digest window opens.
-    window_open = digest_window_open(local_hour, int(prefs.get("digest_hour", 8)))
+    window_open = digest_window_open(local_hour, digest_start_hour(prefs, tz_known=tz_known))
     ready: list[dict[str, Any]] = []
     digest_held = 0
     for item in live:
@@ -146,12 +174,8 @@ def decide(
         decision.held = "digest" if digest_held else "nothing_left"
         return decision
 
-    quiet_end = int(prefs.get("quiet_end", 8))
-    if not tz_known:
-        quiet_end = (quiet_end + UNKNOWN_TZ_QUIET_PADDING_HOURS) % 24
-    quiet = bool(prefs.get("quiet_hours_enabled", True)) and in_quiet_hours(
-        local_hour, int(prefs.get("quiet_start", 22)), quiet_end
-    )
+    quiet_enabled, quiet_start, quiet_end = quiet_window(prefs, tz_known=tz_known)
+    quiet = quiet_enabled and in_quiet_hours(local_hour, quiet_start, quiet_end)
     if quiet:
         if prefs.get("critical_breaks_quiet"):
             ready = [item for item in ready if item.get("category") in CRITICAL]

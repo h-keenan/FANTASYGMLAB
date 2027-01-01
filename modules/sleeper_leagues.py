@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Dict, List, Literal, Optional
 from urllib.parse import quote
 
+from modules import season_clock
 from modules import sleeper as _sleeper
 from modules import sleeper_budget
 
@@ -137,10 +138,7 @@ def lookup_user_leagues(username: str, season: Optional[int] = None) -> LeagueLo
         log_league_import_diagnostic(stage="username_lookup", status="user_not_found")
         return LeagueLookupResult([], "user_not_found")
 
-    if season is None:
-        season = datetime.now().year
-
-    seasons_to_try = [season, season - 1]
+    seasons_to_try = [season, season - 1] if season is not None else season_clock.sleeper_lookup_seasons()
     transport_error = False
     rate_limited = False
     merged: List[Dict] = []

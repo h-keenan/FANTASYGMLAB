@@ -118,7 +118,7 @@ export function PremiumUpsellCard({
           </div>
         ) : null}
         <ButtonLink href="/premium" variant="primary" onClick={() => trackUse(gateFeature, "upsell_tapped", { tier: "free" })}>
-          Upgrade <Icon name="arrow-right" size="sm" />
+          {upsell?.cta || "Upgrade"} <Icon name="arrow-right" size="sm" />
         </ButtonLink>
       </AccentCard>
     </Wrapper>

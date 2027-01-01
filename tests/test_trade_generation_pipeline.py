@@ -1,6 +1,9 @@
+import pytest
 import pandas as pd
 
 from modules import performance, trade_ideas
+
+pytestmark = pytest.mark.usefixtures("mid_season_2026")
 
 
 class FakeAdapter:

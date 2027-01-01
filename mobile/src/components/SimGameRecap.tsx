@@ -47,6 +47,7 @@ import {
   type SimGameResult,
   type SimWeekRecap,
 } from '../lib/simGame';
+import { ordinal } from '../lib/simLeagues';
 import { realSeasonNote } from '../lib/simReal';
 import { buildReviewShareModel, buildSimReviewSections } from '../lib/simReview';
 import { SIM_REVIEW_COLLAPSED_ON_PHONE, SIM_REVIEW_VIEWS, simReviewViewFor, type SimReviewView } from '../lib/simLayout';
@@ -337,6 +338,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   const tone = simGradeTone(view.letter);
   const toneColor = simToneColor(tone, colors);
   const mine = view.mine;
+  const finalPlace = ctx.caps?.real && mine?.rank ? ordinal(mine.rank) : '';
   const youWon = Boolean(view.championId && view.championId === mine?.team_id);
   const record = mine ? `${mine.wins}-${mine.losses}${mine.ties ? `-${mine.ties}` : ''}` : '';
   const shareModel = buildReviewShareModel({
@@ -358,9 +360,12 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
       <AccentCard accent={toneColor}>
         <AppText style={styles.kicker}>Season in review</AppText>
         <SimPopIn style={common.row}>
-          <AppText style={[styles.grade, { color: toneColor }]} accessibilityLabel={`Grade ${view.letter}`}>
-            {view.letter || '-'}
-          </AppText>
+          {/* A real league has no letter grade: its big mark is the final place; with neither there is no box at all. */}
+          {view.letter || (ctx.caps?.real && finalPlace) ? (
+            <AppText style={[styles.grade, { color: toneColor }]} accessibilityLabel={view.letter ? `Grade ${view.letter}` : `Finished ${finalPlace}`}>
+              {view.letter || finalPlace}
+            </AppText>
+          ) : null}
           <View style={common.grow}>
             <View style={common.wrapRow}>
               {record ? <AppText style={common.title}>{record}</AppText> : null}

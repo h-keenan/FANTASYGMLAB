@@ -121,6 +121,10 @@ def preview_league(platform: str, league_id: Any, season: Any) -> dict[str, Any]
     return module.preview_payload(snapshot)
 
 
+# Open for every imported league and typed-in team, outside the per-page route lists (which the web and app mirror): the
+# settings check exists precisely because an imported league's settings are partly guessed.
+ALWAYS_OPEN_ROUTES = ("/settings-check",)
+
 _LEAGUE_PATH_PATTERN = re.compile(r"^/v1/(?:leagues|portfolio/leagues)/((?:espn|fleaflicker|mfl|yahoo|manual):[^/]*)(/.*)?$")
 
 
@@ -131,6 +135,8 @@ def gated_league_path(path: str) -> bool:
     if not match or path.startswith("/v1/portfolio/"):
         return False
     suffix = match.group(2) or ""
+    if suffix.rstrip("/") in ALWAYS_OPEN_ROUTES:
+        return False
     if platform_of(match.group(1)) == manual_leagues.MANUAL_PLATFORM:
         return not manual_leagues.is_supported_league_route(suffix)
     return not espn_leagues.is_supported_league_route(suffix)

@@ -100,7 +100,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     // Draft ended while the room was open: fall back to Overview.
     if (tab === 'live' && !liveDraft) setTab('overview');
   }, [tab, liveDraft]);
-  const [locked, setLocked] = useState<{ title: string; body: string } | null>(null);
+  const [locked, setLocked] = useState<{ title: string; body: string; cta?: string } | null>(null);
   // Free callers only get Overview and Prospects: a requested Picks or Live room tab lands on Overview.
   useEffect(() => {
     if (locked) setTab((current) => resolveDraftTab(current, false, true) as DraftTab);
@@ -299,6 +299,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
               feature="draft_center"
               leagueName={leagueName}
               title={locked.title || 'Know where you stand on draft capital'}
+              cta={locked?.cta}
               description={
                 locked.body ||
                 'Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Go Pro to unlock them.'
@@ -435,7 +436,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
 
         {tab === 'overview' && !locked ? (
           <>
-            <RookieAdpBoard board={rookieBoard} />
+            <RookieAdpBoard board={rookieBoard} onOpenProspects={() => setTab('prospects')} />
 
             <SectionHeading title="League Draft Decision Signals" topGap={16} />
             {decisionCards.map((card) => (

@@ -37,17 +37,16 @@ import math
 import threading
 from bisect import bisect_left
 from dataclasses import dataclass, field
-from datetime import date
 from itertools import count, product
 from typing import Any, Iterable, Mapping, Sequence
 
 import pandas as pd
 
-from modules import age_profile, nfl_schedule, player_projections, posture_model, trade_reason_text, value_scale
+from modules import age_profile, nfl_schedule, player_projections, posture_model, season_clock, trade_reason_text, value_scale
 from modules.frame_records import frame_records
 from modules.injury_status import category as injury_level, is_ruled_out
 from modules.rankings import age_multiplier
-from modules.team_eval import _lineup_slots, normalize_team_strategy
+from modules.team_eval import _lineup_slots, fill_lineup, normalize_team_strategy
 from modules.trade_grade import (
     CURRENT_SEASON_VALUE_SHARE,
     FANTASY_SEASON_WEEKS,
@@ -331,7 +330,7 @@ def build_context(
     settings = dict(lineup_settings or {})
     slots = _lineup_slots(settings)
     scoring = scoring_profile(settings)
-    season = int(season or settings.get("season") or date.today().year)
+    season = int(season or settings.get("season") or season_clock.current_season())
     league_size = int(float_finite_or_default(settings.get("league_size"), params.league_size) or params.league_size)
     frame = all_players_df if all_players_df is not None else pd.DataFrame()
 
@@ -552,35 +551,33 @@ def solve_lineup(
 ) -> tuple[float, list[tuple[str, str, float, str]], dict[str, int]]:
     """Best lineup for one week. ``candidates``: (player_id, position, points).
 
-    Dedicated slots take the best at their position, then the flex slots from
-    narrowest to widest take the best remaining eligible: optimal for this
-    nested slot structure (an exchange argument), and what
-    ``team_eval.suggest_optimal_lineup`` does. Returns (points, starters as
+    The same fill as ``team_eval.suggest_optimal_lineup``
+    (``modules.lineup_assignment``): dedicated slots, then flex slots from
+    narrowest to widest, and a true best assignment when flex slots overlap.
+    Returns (points, starters as
     (id, position, points, slot), open slot counts)."""
 
-    order = sorted(candidates, key=lambda c: (-c[2], c[0]))
-    used: set[str] = set()
+    order: list[tuple[str, str, float]] = []
+    seen_ids: set[str] = set()
+    for cand in sorted(candidates, key=lambda c: (-c[2], c[0])):
+        # A player counts once (his best row), as the earlier fill did.
+        if cand[2] > 0 and cand[0] not in seen_ids:
+            seen_ids.add(cand[0])
+            order.append(cand)
+    slot_order = (*SCORED_POSITIONS, *_FLEX_ORDER)
+    # The one lineup fill (a true best assignment even when flex slots overlap).
+    filled = fill_lineup(((pid, pos) for pid, pos, _ in order), slots, slot_order)
     starters: list[tuple[str, str, float, str]] = []
     open_slots: dict[str, int] = {}
-
-    def take(eligible: Iterable[str], slot_name: str, limit: int) -> None:
-        eligible = tuple(eligible)
+    for name in slot_order:
         got = 0
         for pid, pos, pts in order:
-            if got >= limit:
-                break
-            if pid in used or pos not in eligible or pts <= 0:
-                continue
-            used.add(pid)
-            starters.append((pid, pos, pts, slot_name))
-            got += 1
+            if filled.get(pid) == name:
+                starters.append((pid, pos, pts, name))
+                got += 1
+        limit = int(slots.get(name, 0) or 0)
         if got < limit:
-            open_slots[slot_name] = open_slots.get(slot_name, 0) + (limit - got)
-
-    for pos in SCORED_POSITIONS:
-        take((pos,), pos, int(slots.get(pos, 0) or 0))
-    for name in _FLEX_ORDER:
-        take(_FLEX_ELIGIBLE[name], name, int(slots.get(name, 0) or 0))
+            open_slots[name] = open_slots.get(name, 0) + (limit - got)
     return sum(s[2] for s in starters), starters, open_slots
 
 

@@ -185,6 +185,12 @@ export function matchupSwapView(move: MatchupMoveLike, slotLabel: string): Match
   };
 }
 
+/** Whose lineup the comparison shows: a choice inside the lineup section, not a second row of tabs. */
+export const LINEUP_VIEW_OPTIONS: readonly { value: "suggested" | "actual"; label: string }[] = [
+  { value: "suggested", label: "Suggested lineup" },
+  { value: "actual", label: "Actual lineup" },
+];
+
 /**
  * Which lineup the Matchup table shows: the person's own pick when they made one, otherwise the real lineup once games have
  * started (the page can stay open through kickoff) and the suggested one before. A pick is never overridden by a kickoff.

@@ -16,9 +16,22 @@ import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatform
 import { ApiError, api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from '../lib/api';
 import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import YahooConnectStep from './YahooConnectStep';
+import SettingsQuestions from './SettingsQuestions';
+import {
+  SETTINGS_COPY,
+  allAnswered,
+  importAnswers,
+  importIntro,
+  initialPicks,
+  questionRows,
+  readOnlyLine,
+  thingsToCheckTitle,
+  usableCheck,
+  type SettingPicks,
+} from '../lib/leagueSettingsCheck';
 import { yahooNeedsConnect, yahooReasonMessage } from '../lib/yahooConnect';
 import { trackImport, trackUse } from '../lib/analytics';
-import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions } from '../lib/leaguePlatform';
+import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions, IMPORT_SEASON_AUTO } from '../lib/leaguePlatform';
 
 export type ImportPlatform = 'espn' | 'fleaflicker' | 'mfl' | 'yahoo';
 
@@ -97,11 +110,13 @@ export default function EspnLeagueImport({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const seasons = useMemo(() => espnSeasonOptions(), []);
   const [leagueId, setLeagueId] = useState('');
-  const [season, setSeason] = useState(String(seasons[0]));
+  const [season, setSeason] = useState<string>(IMPORT_SEASON_AUTO);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [preview, setPreview] = useState<EspnLeaguePreviewResponse | null>(null);
   const [rosterId, setRosterId] = useState('');
+  // Answers to the settings questions (lib/leagueSettingsCheck.ts); started again for every league that is looked up.
+  const [picks, setPicks] = useState<SettingPicks>({});
   const [isPrivate, setIsPrivate] = useState(false);
   const [canConnect, setCanConnect] = useState(false);
   const [loginSaved, setLoginSaved] = useState(false);
@@ -144,6 +159,7 @@ export default function EspnLeagueImport({
         return null;
       }
       setPreview(result);
+      setPicks(initialPicks(questionRows(usableCheck(result.settings_check))));
       if (!result.ok) setMessage(result.message);
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
@@ -172,8 +188,8 @@ export default function EspnLeagueImport({
     try {
       const result =
         platform === 'espn'
-          ? await api.previewEspnLeague(clean, Number(season))
-          : await api.previewImportedLeague(platform, clean, Number(season));
+          ? await api.previewEspnLeague(clean, season === IMPORT_SEASON_AUTO ? null : Number(season))
+          : await api.previewImportedLeague(platform, clean, season === IMPORT_SEASON_AUTO ? null : Number(season));
       if (!result.league) {
         const espnPrivate = platform === 'espn' && result.reason === 'private_league';
         const refused = platform === 'espn' && result.reason === 'espn_login_rejected';
@@ -186,6 +202,7 @@ export default function EspnLeagueImport({
         return;
       }
       setPreview(result);
+      setPicks(initialPicks(questionRows(usableCheck(result.settings_check))));
       if (!result.ok) setMessage(result.message);
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
@@ -197,16 +214,21 @@ export default function EspnLeagueImport({
   };
 
   const [saveFlight] = useState(() => createSingleFlight());
-  const save = async (replace?: { id: string; name: string }) => {
-    await saveFlight.run(() => saveOnce(replace));
+  /** `bestGuess`: add the league with only the answers given (no question is required). `replace`: every spot is used, so this saved league makes room. */
+  const save = async (bestGuess = false, replace?: { id: string; name: string }) => {
+    await saveFlight.run(() => saveOnce(bestGuess, replace));
   };
-  const saveOnce = async (replace?: { id: string; name: string }) => {
+  // The questions the platform could not answer, asked once the team is picked (an older server sends none: nothing is asked).
+  const settingsCheck = usableCheck(preview?.settings_check);
+  const askedRows = preview?.ok ? questionRows(settingsCheck) : [];
+  const saveOnce = async (bestGuess: boolean, replace?: { id: string; name: string }) => {
     if (!preview?.league || !rosterId) return;
+    if (!bestGuess && askedRows.length > 0 && !allAnswered(askedRows, picks)) return;
     const { league_key: key, name } = preview.league;
     setBusy(true);
     setMessage(null);
     try {
-      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true, replaceLeagueId: replace?.id });
+      const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true, replaceLeagueId: replace?.id, settingsAnswers: importAnswers(askedRows, picks) });
       trackUse('league_connect', result.ok ? 'completed' : 'failed', { props: { source_surface: platform } });
       trackImport(result.ok ? 'completed' : 'failed', platform, { reason: result.ok ? '' : result.reason, leagueId: key });
       if (result.ok) {
@@ -297,7 +319,7 @@ export default function EspnLeagueImport({
             </ScrollView>
           </>
         ) : null}
-        {available.length > 0 || unavailable.length > 0 ? (
+        {(preview.features ?? []).length > 0 ? (
           <View style={styles.featureCard}>
             {available.length > 0 ? (
               <AppText style={styles.featureText}>
@@ -311,6 +333,24 @@ export default function EspnLeagueImport({
                 {unavailable.map((item) => item.feature).join(', ')}.
               </AppText>
             ) : null}
+            {(preview.features ?? [])
+              .filter((item) => item.note)
+              .map((item) => (
+                <AppText key={item.feature} style={styles.featureText} testID="feature-note">
+                  <AppText style={styles.featureStrong}>{item.feature}: </AppText>
+                  {item.note}
+                </AppText>
+              ))}
+          </View>
+        ) : null}
+        {preview.ok && rosterId && askedRows.length > 0 ? (
+          <View style={styles.featureCard} testID="import-settings-check">
+            <AppText accessibilityRole="header" style={styles.checkTitle}>
+              {thingsToCheckTitle(askedRows.length)}
+            </AppText>
+            <AppText style={styles.featureText}>{importIntro(settingsCheck?.platform_label || copy.label)}</AppText>
+            {readOnlyLine(settingsCheck) ? <AppText style={styles.hintSmall}>{readOnlyLine(settingsCheck)}</AppText> : null}
+            <SettingsQuestions rows={askedRows} picks={picks} onChange={setPicks} disabled={busy} />
           </View>
         ) : null}
         {preview.ok && slots?.kind === 'full' && needsReplace(slots, [preview.league.league_key]) ? (
@@ -319,7 +359,7 @@ export default function EspnLeagueImport({
             newLeagueName={rosterId ? preview.league.name : null}
             busy={busy}
             error={null}
-            onReplace={(id, name) => void save({ id, name })}
+            onReplace={(id, name) => void save(true, { id, name })}
             onOpen={(id, name) => onOpenLeague?.(id, name)}
             onUpgrade={() => onUpgrade?.()}
             onManageArchived={() => onManageArchived?.()}
@@ -335,10 +375,21 @@ export default function EspnLeagueImport({
               setPreview(null);
               setMessage(null);
               setRosterId('');
+              setPicks({});
             }}
           />
-          {preview.ok && !(slots?.kind === 'full' && needsReplace(slots, [preview.league.league_key])) ? <Button label="Add league" loading={busy} disabled={!rosterId} onPress={() => void save()} /> : null}
+          {preview.ok && !(slots?.kind === 'full' && needsReplace(slots, [preview.league.league_key])) ? (
+            <Button
+              label={askedRows.length > 0 ? SETTINGS_COPY.addLeague : 'Add league'}
+              loading={busy}
+              disabled={!rosterId || (askedRows.length > 0 && !allAnswered(askedRows, picks))}
+              onPress={() => void save()}
+            />
+          ) : null}
         </View>
+        {preview.ok && rosterId && askedRows.length > 0 && !(slots?.kind === 'full' && needsReplace(slots, [preview.league.league_key])) ? (
+          <Button label={SETTINGS_COPY.guessAnyway} variant="ghost" disabled={busy} onPress={() => void save(true)} testID="import-best-guess" />
+        ) : null}
       </View>
     );
   }
@@ -349,7 +400,7 @@ export default function EspnLeagueImport({
         <EspnLoginPanel
           refused={loginRefused}
           leagueId={leagueId.trim()}
-          season={Number(season)}
+          season={season === IMPORT_SEASON_AUTO ? undefined : Number(season)}
           onConnected={() => {
             setLoginSaved(true);
             setLoginRefused(false);
@@ -416,7 +467,7 @@ export default function EspnLeagueImport({
       <StepProgress step="season" styles={styles} accent={colors.accent} border={colors.border} />
       <AppText style={styles.kicker}>{importStepTitle('season', copy.label)}</AppText>
       <SegmentedTabBar<string>
-        options={seasons.map((option) => ({ key: String(option), label: String(option) }))}
+        options={[{ key: IMPORT_SEASON_AUTO, label: 'Latest' }, ...seasons.map((option) => ({ key: String(option), label: String(option) }))]}
         active={season}
         onChange={setSeason}
       />
@@ -507,6 +558,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
+    checkTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+    hintSmall: { fontSize: FS.caption, color: colors.textTertiary },
     featureText: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19 },
     featureStrong: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, marginBottom: spacing.md, lineHeight: 18 },

@@ -333,7 +333,9 @@ export function deskHeadline(input: DeskHeadlineInput): DeskHeadline {
   }
 
   if (live?.state === 'offseason') {
-    return { kind: 'offseason', title: 'No games this week', lead: null, detail: leagues.length ? 'Your leagues are waiting for the season.' : 'Connect a league or play a practice season while you wait.', flashTeam: null };
+    const inPlay = live.phase === 'postseason' || live.phase === 'preseason';
+    const waiting = leagues.length ? 'Your leagues are waiting for the season.' : 'Connect a league or play a practice season while you wait.';
+    return { kind: 'offseason', title: 'No games this week', lead: null, detail: inPlay && live.message ? live.message : waiting, flashTeam: null };
   }
   if (leagues.length === 0) {
     return { kind: 'connect', title: 'Connect your first league', lead: null, detail: 'Bring in a league, try the sample league, or play a practice season.', flashTeam: null };

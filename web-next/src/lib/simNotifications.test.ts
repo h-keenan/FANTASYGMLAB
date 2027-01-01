@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { simNotifBadge, simNotifCursorKey, simNotifGroups, simNotifKey, simNotifMarkAllRead, simNotifParseCursor, simNotifTargetTab, simNotifTime, simNotifUnread, simBannerAdvanceCursor, simBannerCursorKey, simWaiverBannerItems, simWaiverNotice, type SimNotification } from "./simNotifications";
+import { simNotifBadge, simNotifCursorKey, simNotifGroups, simNotifKey, simNotifMarkAllRead, simNotifParseCursor, simNotifReconcile, simNotifTargetTab, simNotifTime, simNotifUnread, simBannerAdvanceCursor, simBannerCursorKey, simWaiverBannerItems, simWaiverNotice, type SimNotification } from "./simNotifications";
 
 const n = (seq: number, week: number, screen: SimNotification["target"]["screen"] = "home"): SimNotification => ({ id: `k:${seq}`, seq, week, kind: "k", icon: "trade", headline: `h${seq}`, target: { screen } });
 
@@ -72,5 +72,26 @@ describe("waiver results on the banner", () => {
     const old = simWaiverNotice({ ...claim(23, "claim_lost"), player: undefined, reason: undefined });
     expect(old.title).toBe("Claim lost: Ja'Marr Chase");
     expect(old.line).toBeUndefined();
+  });
+});
+
+describe("simNotifReconcile (Undo rewrites the log, the replay reuses its seq numbers)", () => {
+  const recap = (seq: number, at?: string) => ({ seq, at });
+
+  it("drops the cursor to just before the first replayed item and leaves what was read, read", () => {
+    // read up to seq 50 at T5; undo back to seq 20; the replay wrote seq 20..30 at T9
+    const items = [recap(30, "T9"), recap(20, "T9"), recap(10, "T1")];
+    expect(simNotifReconcile(50, "T5", items, { seq: 31, at: "T9" })).toBe(19);
+  });
+
+  it("is steady: the same answer again, and no change when nothing was replayed", () => {
+    const items = [recap(30, "T9"), recap(20, "T9"), recap(10, "T1")];
+    expect(simNotifReconcile(19, "T5", items, { seq: 31, at: "T9" })).toBe(19);
+    expect(simNotifReconcile(50, "T5", [recap(40, "T4"), recap(10, "T1")], { seq: 51, at: "T4" })).toBe(50);
+  });
+
+  it("without a stamp falls back to resetting a cursor that is above the newest number", () => {
+    expect(simNotifReconcile(50, "", [recap(30), recap(20)], { seq: 31 })).toBe(31);
+    expect(simNotifReconcile(20, "", [recap(30)], { seq: 31 })).toBe(20);
   });
 });

@@ -191,4 +191,17 @@ describe("searchNavDestinations", () => {
     expect(tabs("games")).not.toContain(TERMS.seasonForecast);
     expect(TERMS.seasonForecast).not.toBe(TERMS.whatIfSimulator);
   });
+
+  it("lists Moves and NFL games in the menu, with or without a league, as plain rows with no tabs", () => {
+    for (const nav of [useNavDestinations(null, ""), useNavDestinations("L 1", "My League")]) {
+      const moves = nav.generalDestinations.find((d) => d.label === "Moves");
+      const games = nav.generalDestinations.find((d) => d.label === "NFL games");
+      expect(moves?.path).toBe("/moves");
+      expect(games?.path).toBe("/nfl-games");
+      expect(moves?.tabs).toBeUndefined();
+      expect(games?.tabs).toBeUndefined();
+    }
+    expect(PAGE_TITLE_BY_SEGMENT.moves).toBe("Moves");
+    expect(PAGE_TITLE_BY_SEGMENT["nfl-games"]).toBe("NFL games");
+  });
 });

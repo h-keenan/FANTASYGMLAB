@@ -11,7 +11,7 @@ def _trade(outcome="yes", source="advice", net=30.0, per_week=7.5, conf="high", 
     return {
         "outcome": outcome,
         "trade_summary": {"source": source, "confidence": conf},
-        "result_summary": {"status": status, "production": {"net_points_ppr": net, "avg_net_per_week": per_week, "weeks_counted": 4}},
+        "result_summary": {"status": status, "basis_version": 2, "production": {"net_points_ppr": net, "avg_net_per_week": per_week, "weeks_counted": 4}},
     }
 
 

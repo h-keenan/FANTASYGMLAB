@@ -29,7 +29,7 @@ function response(prefs: Record<string, unknown> = {}) {
       quiet_hours_enabled: true,
       quiet_start: 22,
       quiet_end: 8,
-      timezone: "",
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       weekly_cap: null,
       league_overrides: {},
       category_modes: {},
@@ -72,6 +72,27 @@ describe("NotificationControls", () => {
     const start = await screen.findByLabelText("Quiet hours start");
     fireEvent.change(start, { target: { value: "8" } });
     expect(await screen.findByRole("alert")).toHaveTextContent(/different start and end/i);
+  });
+
+  it("refreshes an old saved zone once when it differs from the browser's, and does not write when it matches", async () => {
+    mocks.get.mockResolvedValue(response({ timezone: "Pacific/Honolulu" }));
+    const { unmount } = render(<NotificationControls />);
+    await screen.findByText("Quiet hours");
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+    unmount();
+    mocks.update.mockClear();
+    mocks.get.mockResolvedValue(response());
+    render(<NotificationControls />);
+    await screen.findByText("Quiet hours");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("says when the digest really comes when its hour falls inside quiet hours", async () => {
+    mocks.get.mockResolvedValue(
+      response({ quiet_end: 10, digest_hour: 8, category_modes: Object.fromEntries(["top_priority", "watch", "recap", "weekly_roundup", "team_situation"].map((c) => [c, "digest"])) }),
+    );
+    render(<NotificationControls />);
+    expect(await screen.findByTestId("digest-delivery-note")).toHaveTextContent("Your quiet hours cover 8 AM, so it arrives around 10 AM instead.");
   });
 
   it("shows the server defaults: quiet hours on, Standard cap", async () => {

@@ -3,7 +3,8 @@
 import { shortPlayerName } from "@/lib/playerNameDisplay";
 import { AdpCredit, AdpInline } from "@/components/AdpInline";
 import { CompactModule } from "@/components/ui/CompactModule";
-import { deltaText, ROOKIE_BOARD_NO_ADP_NOTE, ROOKIE_BOARD_TITLE, rookieBoardSummaryParts } from "@/lib/adpPresentation";
+import { Icon } from "@/components/ui/Icon";
+import { deltaText, ROOKIE_BOARD_NO_ADP_NOTE, ROOKIE_BOARD_PENDING_ACTION, ROOKIE_BOARD_TITLE, rookieBoardPendingNote, rookieBoardSummaryParts } from "@/lib/adpPresentation";
 import type { RookieAdpBoard as RookieAdpBoardData } from "@/lib/api";
 
 const VERDICT_LABEL: Record<string, string> = {
@@ -17,7 +18,27 @@ const VERDICT_LABEL: Record<string, string> = {
  * Calculator) with value-vs-ADP, sample size and trend in the read line. Rookie ADP only
  * exists in the rookie-draft season; with no feed rows it says so instead of inventing any.
  */
-export function RookieAdpBoard({ board }: { board: RookieAdpBoardData | undefined }) {
+export function RookieAdpBoard({ board, onOpenProspects }: { board: RookieAdpBoardData | undefined; onOpenProspects?: () => void }) {
+  if (board?.class_pending) {
+    return (
+      <CompactModule id="draft.rookie-adp-board" title={ROOKIE_BOARD_TITLE} persist={false} defaultOpen parts={[{ key: "pending", text: "New class not in yet", tone: "muted" }]}>
+        <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="rookie-board-pending">
+          {rookieBoardPendingNote(board.class_year)}
+        </p>
+        {onOpenProspects ? (
+          <button
+            type="button"
+            onClick={onOpenProspects}
+            className="glass-nested flex items-center justify-between gap-2 px-4 text-left text-base font-bold"
+            style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)" }}
+          >
+            {ROOKIE_BOARD_PENDING_ACTION}
+            <Icon name="arrow-right" size="md" />
+          </button>
+        ) : null}
+      </CompactModule>
+    );
+  }
   if (!board || board.rows.length === 0) return null;
   const withAdp = board.rows.filter((row) => row.adp != null);
   return (

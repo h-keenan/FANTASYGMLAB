@@ -147,3 +147,56 @@ export function consumeProtectedReturnPathForNewAccount(): string | null {
   if (!returnPathNeedsNoLeague(readProtectedReturnPath(safeLocalStorage()))) return null;
   return consumeProtectedReturnPath();
 }
+
+/**
+ * Pages whose second path segment is one league's id (src/app/<root>/[leagueId]). A remembered link to one of these is
+ * only useful to someone who is in that league: a friend's shared link is not theirs once they connect their own.
+ * (Fantasy Sim's [leagueId] is its own game, not a saved league, so it is not listed.)
+ */
+export const LEAGUE_PAGE_ROOTS = [
+  "alerts",
+  "commissioner",
+  "dashboard",
+  "draft-center",
+  "games",
+  "gm-plan",
+  "gm-targets",
+  "guess-the-player-leaderboard",
+  "league-rankings",
+  "league-recaps",
+  "live-draft",
+  "matchup",
+  "my-team",
+  "player-compare",
+  "players",
+  "team-situation",
+  "trade-analyzer",
+  "trade-finder",
+  "trade-hub",
+  "trade-offer",
+  "waivers",
+] as const;
+
+/** The league a remembered path points at ("/matchup/123?x=1" -> "123"), or null when it is not a league page. */
+export function leagueIdOfReturnPath(path: string | null | undefined): string | null {
+  const safe = safeProtectedPath(path);
+  if (!safe) return null;
+  const [root, id] = safe.split(/[?#]/)[0].split("/").filter(Boolean);
+  if (!root || !id || !(LEAGUE_PAGE_ROOTS as readonly string[]).includes(root)) return null;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return id;
+  }
+}
+
+/** True when the path is a league page of a league that is not one of the person's own. Other pages are always theirs. */
+export function returnPathIsNotTheirs(path: string | null | undefined, ownLeagueIds: readonly string[]): boolean {
+  const leagueId = leagueIdOfReturnPath(path);
+  return leagueId !== null && !ownLeagueIds.includes(leagueId);
+}
+
+/** Forgets any remembered destination: the person connected their own league, so an old link no longer applies. */
+export function discardProtectedReturnPath(): void {
+  clearProtectedReturnPath(safeLocalStorage());
+}

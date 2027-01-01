@@ -11,6 +11,13 @@ resolver that uses the identifiers we really hold:
 * a unique name matches on name alone (the previous behaviour);
 * more than ``max_candidates`` distinct players still fails closed.
 
+One matcher answers "is this article about this player?" for alerts, My news,
+the player page's news and the news pushes (`concerns_player`,
+`resolve_namesake_players`): ids the feed carries first, then the name (first-name
+nicknames and "J. Allen" initials included) and, when two active players share
+it, team and position evidence in the text (`resolve_among`). A shared name the
+text cannot settle matches nobody.
+
 GSIS ids come from the Sleeper dump already on disk
 (``modules.gsis_crosswalk`` built from ``data/sleeper_players.json``).
 Nothing here fetches a network resource or writes any file; the players
@@ -22,6 +29,8 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import unicodedata
+import weakref
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
@@ -29,6 +38,7 @@ from typing import Any, Iterable, Mapping
 import pandas as pd
 
 from modules import news_signal
+from modules.player_names import NICKNAMES
 
 # Sleeper team abbreviation -> city / nickname spellings seen in headlines.
 TEAM_ALIASES: dict[str, tuple[str, ...]] = {
@@ -163,6 +173,220 @@ def _with_method(match: PlayerMatch, method: str) -> PlayerMatch:
     return PlayerMatch(match.player_id, match.name, match.team, match.position, method)
 
 
+# Position words an article uses -> the position group they describe.
+_POSITION_PHRASES: dict[str, tuple[str, ...]] = {
+    "QB": ("quarterback", "qb"),
+    "RB": ("running back", "runningback", "halfback", "tailback", "rb"),
+    "WR": ("wide receiver", "wideout", "receiver", "wr"),
+    "TE": ("tight end", "te"),
+    "K": ("kicker", "placekicker"),
+    "LB": ("linebacker", "lb"),
+    "DL": ("defensive end", "defensive tackle", "defensive lineman", "edge rusher", "pass rusher", "nose tackle", "de", "dt"),
+    "DB": ("cornerback", "safety", "defensive back", "cb"),
+}
+_POSITION_GROUP = {
+    "QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE", "K": "K", "PK": "K",
+    "LB": "LB", "OLB": "LB", "ILB": "LB", "MLB": "LB",
+    "DL": "DL", "DE": "DL", "DT": "DL", "NT": "DL", "EDGE": "DL",
+    "DB": "DB", "CB": "DB", "S": "DB", "SS": "DB", "FS": "DB",
+}
+_JOINING = re.compile(r"[\'\u2018\u2019\u02bc`.]")
+_NON_ALNUM = re.compile(r"[^a-z0-9]+")
+
+
+def position_group(position: str) -> str:
+    return _POSITION_GROUP.get(str(position or "").strip().upper(), "")
+
+
+def _article_position_groups(raw_text: str) -> set[str]:
+    lowered = raw_text.lower()
+    found: set[str] = set()
+    for group, phrases in _POSITION_PHRASES.items():
+        for phrase in phrases:
+            if re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", lowered):
+                found.add(group)
+                break
+    return found
+
+
+def _tokens(text: str) -> list[str]:
+    folded = unicodedata.normalize("NFKD", str(text or ""))
+    folded = "".join(ch for ch in folded if not unicodedata.combining(ch)).casefold()
+    return _NON_ALNUM.sub(" ", _JOINING.sub("", folded)).split()
+
+
+def canon_name(name: str) -> str:
+    """Normalized name (no suffix) with the first name folded through the nickname table:
+    "Mike Williams Jr." and "Michael Williams" read the same."""
+
+    tokens = news_signal.normalize_player_name(name).split()
+    if len(tokens) > 1:
+        tokens[0] = NICKNAMES.get(tokens[0], tokens[0])
+    return " ".join(tokens)
+
+
+def _canon_text(raw_text: str) -> str:
+    """The article as ` token token `, every nickname token folded, for phrase tests."""
+
+    tokens = [NICKNAMES.get(t, t) for t in _tokens(raw_text)]
+    return " " + " ".join(tokens) + " "
+
+
+def _initial_last(name: str) -> tuple[str, str]:
+    parts = news_signal.normalize_player_name(name).split()
+    if len(parts) < 2:
+        return "", ""
+    return parts[0][0], parts[-1]
+
+
+def resolve_among(raw_text: str, candidates: Iterable[PlayerMatch]) -> PlayerMatch | None:
+    """Which of several same-named players an article is about, from the text alone.
+
+    A team named in the text (abbreviation, city or nickname) settles it when it is
+    exactly one candidate's team; several candidates on the named teams are told apart
+    by a position word. With no team named, a position word alone can settle it. Anything
+    else (no evidence, or evidence for two) is None: the article is about nobody here."""
+
+    cands = list(candidates)
+    if not cands:
+        return None
+    lowered = raw_text.lower()
+    by_team = [c for c in cands if team_mentioned(lowered, c.team) or _abbr_mentioned(raw_text, c.team)]
+    groups = _article_position_groups(raw_text)
+    pool = by_team if by_team else cands
+    if len(by_team) == 1:
+        return by_team[0]
+    if groups:
+        by_position = [c for c in pool if position_group(c.position) in groups]
+        if len(by_position) == 1:
+            return by_position[0]
+    return None
+
+
+class NamesakeDirectory:
+    """Active players grouped by canonical name and by first initial plus surname."""
+
+    def __init__(self, players_df: pd.DataFrame | None):
+        self.by_canon: dict[str, list[PlayerMatch]] = defaultdict(list)
+        self.by_initial_last: dict[tuple[str, str], list[PlayerMatch]] = defaultdict(list)
+        self.by_last: dict[str, list[PlayerMatch]] = defaultdict(list)
+        if players_df is None or getattr(players_df, "empty", True):
+            return
+        if "player_id" not in players_df.columns or "name" not in players_df.columns:
+            return
+        has_status = "status" in players_df.columns
+        for record in players_df.to_dict("records"):
+            pid = str(record.get("player_id") or "").strip()
+            name = str(record.get("name") or "").strip()
+            if not pid or not name:
+                continue
+            if has_status and str(record.get("status") or "").strip().lower() in {"inactive", "retired"}:
+                continue
+            ref = PlayerMatch(
+                pid, name, str(record.get("team") or "").strip().upper(), str(record.get("position") or "").strip().upper(), ""
+            )
+            self.by_canon[canon_name(name)].append(ref)
+            key = _initial_last(name)
+            if key[0]:
+                self.by_initial_last[key].append(ref)
+                self.by_last[key[1]].append(ref)
+
+    def surname_mates(self, player: PlayerMatch) -> list[PlayerMatch]:
+        """Other active players with the same surname (a surname alone cannot tell them apart)."""
+
+        return [c for c in self.by_last.get(_initial_last(player.name)[1], []) if c.player_id != player.player_id]
+
+    def namesakes(self, player: PlayerMatch) -> list[PlayerMatch]:
+        return [c for c in self.by_canon.get(canon_name(player.name), []) if c.player_id != player.player_id]
+
+
+_DIRECTORY_CACHE: dict[str, Any] = {"frame": None, "value": None}
+
+
+def namesake_directory(players_df: pd.DataFrame | None) -> NamesakeDirectory:
+    """A directory for a frame, remembered for the last frame so one request builds it once.
+
+    The frame is remembered by a weak reference, not by its id: a new day's frame can land on the
+    freed address of the old one, and then an id would hand back yesterday's teams."""
+
+    held = _DIRECTORY_CACHE["frame"]
+    if players_df is not None and held is not None and held() is players_df:
+        return _DIRECTORY_CACHE["value"]
+    value = NamesakeDirectory(players_df)
+    if players_df is not None:
+        _DIRECTORY_CACHE.update(value=value, frame=weakref.ref(players_df))
+    return value
+
+
+_ID_KEYS = ("matched_player_id", "player_id", "sleeper_id")
+
+
+def item_ids(item: Mapping[str, Any]) -> set[str]:
+    ids = {str(item.get(k) or "").strip() for k in _ID_KEYS}
+    for entry in item.get("matched_players") or []:
+        if isinstance(entry, Mapping):
+            ids.add(str(entry.get("matched_player_id") or "").strip())
+    ids.discard("")
+    return ids
+
+
+def _name_text(item: Mapping[str, Any]) -> str:
+    """Where a name counts: anywhere in a normal story, the headline-level fields only in a game recap."""
+
+    if news_signal.is_game_story(item):
+        return " ".join(str(item.get(k) or "") for k in ("title", "summary", "description"))
+    return news_signal.article_text(item)
+
+
+def concerns_player(
+    item: Mapping[str, Any],
+    player: PlayerMatch,
+    directory: NamesakeDirectory | None,
+) -> bool:
+    """Is this article about ``player``? Ids on the item decide first; otherwise the name
+    (nicknames and initials included) and, for a shared name, team and position evidence."""
+
+    ids = item_ids(item)
+    if ids:
+        return player.player_id in ids
+    raw = _name_text(item)
+    if _canon_phrase(raw, canon_name(player.name)):
+        namesakes = directory.namesakes(player) if directory is not None else []
+        if not namesakes:
+            return True
+        chosen = resolve_among(raw, [player, *namesakes])
+        return chosen is not None and chosen.player_id == player.player_id
+    initial, last = _initial_last(player.name)
+    if initial and re.search(rf"(?<![A-Za-z]){initial}\.\s?{re.escape(last)}(?![A-Za-z])", raw, re.IGNORECASE):
+        cands = directory.by_initial_last.get((initial, last), []) if directory is not None else []
+        cands = [c for c in cands if c.player_id != player.player_id]
+        if not cands:
+            return True
+        chosen = resolve_among(raw, [player, *cands])
+        return chosen is not None and chosen.player_id == player.player_id
+    return False
+
+
+def _canon_phrase(raw_text: str, canon: str) -> bool:
+    return bool(canon) and f" {canon} " in _canon_text(raw_text)
+
+
+def resolve_namesake_players(item: Mapping[str, Any], directory: NamesakeDirectory) -> list[PlayerMatch]:
+    """Players an article is about among names several active players share: the one
+    the text settles, never a guess. Empty when the text cannot tell them apart."""
+
+    raw = _name_text(item)
+    canon_text = _canon_text(raw)
+    out: dict[str, PlayerMatch] = {}
+    for canon, cands in directory.by_canon.items():
+        if len(cands) < 2 or f" {canon} " not in canon_text:
+            continue
+        chosen = resolve_among(raw, cands)
+        if chosen is not None:
+            out.setdefault(chosen.player_id, _with_method(chosen, METHOD_NAME_PLUS_TEAM))
+    return list(out.values())
+
+
 def match_article_players(
     item: Mapping[str, Any],
     index: IdentityIndex,
@@ -203,11 +427,9 @@ def match_article_players(
         if len(candidates) == 1:
             found.setdefault(candidates[0].player_id, _with_method(candidates[0], METHOD_UNIQUE_NAME))
             continue
-        teamed = [
-            c for c in candidates if team_mentioned(text_lower, c.team) or _abbr_mentioned(raw_text, c.team)
-        ]
-        if len(teamed) == 1:
-            found.setdefault(teamed[0].player_id, _with_method(teamed[0], METHOD_NAME_PLUS_TEAM))
+        chosen = resolve_among(raw_text, candidates)
+        if chosen is not None:
+            found.setdefault(chosen.player_id, _with_method(chosen, METHOD_NAME_PLUS_TEAM))
         else:
             ambiguous.append(norm_name)
     matches = list(found.values())
@@ -222,32 +444,17 @@ def article_names_player(
     player_name: str,
     players_df: pd.DataFrame | None,
 ) -> bool:
-    """Does this article concern ``player_id``? Name phrase must appear, and
-    when another player shares that name the article must also mention this
-    player's team (else it is not attributed to either)."""
+    """Does this article concern ``player_id``? See `concerns_player`: the same matcher
+    the alerts, My news and the news pushes use."""
 
-    text = news_signal.article_text(item)
-    if not news_signal.item_names_player(item, player_name):
-        return False
-    if players_df is None or getattr(players_df, "empty", True) or "name" not in players_df.columns:
-        return True
-    norm = news_signal.normalize_player_name(player_name)
-    try:
-        same = players_df[players_df["name"].astype(str).map(news_signal.normalize_player_name) == norm]
-    except Exception:  # noqa: BLE001
-        return True
-    if len(same) <= 1:
-        return True
-    rows = same[same["player_id"].astype(str) == str(player_id)]
-    team = str(rows.iloc[0].get("team") or "").strip().upper() if len(rows) else ""
-    if not team:
-        return False
-    other_teams: Iterable[str] = {
-        str(t or "").strip().upper() for t in same["team"].tolist()
-    } - {team} if "team" in same.columns else set()
-    mine = team_mentioned(text.lower(), team) or _abbr_mentioned(text, team)
-    others = any(team_mentioned(text.lower(), t) or _abbr_mentioned(text, t) for t in other_teams if t)
-    return mine and not others
+    directory = namesake_directory(players_df) if players_df is not None else None
+    team, position = "", ""
+    if players_df is not None and not getattr(players_df, "empty", True) and "player_id" in players_df.columns:
+        rows = players_df[players_df["player_id"].astype(str) == str(player_id)]
+        if len(rows):
+            team = str(rows.iloc[0].get("team") or "").strip().upper()
+            position = str(rows.iloc[0].get("position") or "").strip().upper()
+    return concerns_player(item, PlayerMatch(str(player_id), player_name, team, position, ""), directory)
 
 
 _INDEX_CACHE: dict[str, Any] = {"key": None, "value": None}

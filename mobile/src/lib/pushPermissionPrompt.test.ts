@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, test } from 'node:test';
 
 import {
   PUSH_PROMPT_COOLDOWN_MS as CD,
   isPushPromptCoolingDown,
   parseDismissedAt,
+  pushSummary,
   shouldShowPushPrePrompt,
 } from './pushPermissionPrompt.ts';
 
@@ -46,4 +47,10 @@ describe('cooldown helpers', () => {
     assert.equal(parseDismissedAt('0'), null);
     assert.equal(parseDismissedAt(String(now)), now);
   });
+});
+
+test('the notification summary never says "on" while the phone delivers nothing', () => {
+  assert.equal(pushSummary('undetermined', 11, 11), 'Off on this phone');
+  assert.equal(pushSummary('denied', 11, 11), 'Off on this phone');
+  assert.equal(pushSummary('granted', 9, 11), '9 of 11 on');
 });
