@@ -171,7 +171,7 @@ export type RootStackParamList = {
   DraftCenter: { leagueId: string; leagueName: string; tab?: 'overview' | 'picks' | 'live' };
   FantasySim: { leagueId: string; leagueName: string };
   PickDetail: { pick: DraftPickAsset; leagueId: string; leagueName: string };
-  MyTeam: { leagueId: string; leagueName: string };
+  MyTeam: { leagueId: string; leagueName: string; tab?: 'needs' };
   /** `plan`: open the lineup planner on that move (`swap`, with `out` and `in` player ids) or on every suggested move (`all`); from Today's Swap / Fix all. */
   Matchup: { leagueId: string; leagueName: string; plan?: 'swap' | 'all'; out?: string; in?: string };
   Alerts: { leagueId: string; leagueName: string };

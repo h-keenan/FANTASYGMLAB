@@ -131,9 +131,10 @@ const TEAM_RANKING: TeamRanking = {
   health_flag: "Stable",
 };
 
-/** Switch to the Needs view (position strength, rank bars, value split). */
+/** The Needs section (position strength, rank bars, value split) is on the page under the roster: there is no tab to switch to. */
 function needsTab() {
-  fireEvent.click(screen.getByRole("tab", { name: "Needs" }));
+  expect(screen.queryByRole("tab", { name: "Needs" })).toBeNull();
+  expect(screen.getByTestId("needs-tab")).toBeInTheDocument();
 }
 
 beforeEach(() => window.localStorage.clear());
@@ -216,15 +217,29 @@ describe("MyTeamContent hero and rank bars", () => {
 });
 
 describe("MyTeamContent", () => {
-  it("has one hero, one Roster / Needs switch, and no collapsed module that is an empty header", () => {
+  it("has one hero, no second tab row (Needs is a section under the roster), and no collapsed module that is an empty header", () => {
     const { container } = render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
     expect(screen.getAllByTestId("team-hero")).toHaveLength(1);
-    expect(screen.getAllByRole("tablist")).toHaveLength(1);
-    expect(screen.getByRole("tab", { name: "Roster" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryAllByRole("tablist")).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "Needs" })).toBeInTheDocument();
     expect(collapsedModuleProblems(container)).toEqual([]);
     needsTab();
     expect(container.querySelectorAll('button[aria-expanded="false"]').length).toBeGreaterThan(2);
     expect(collapsedModuleProblems(container)).toEqual([]);
+  });
+
+  it("an old link to the Needs view scrolls to the Needs section", () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} scrollToNeeds />);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toBe(document.getElementById("needs"));
+  });
+
+  it("a failed needs read keeps the roster and says so", () => {
+    render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={null} teamRanking={null} leagueSize={10} onRetrySupplements={() => {}} />);
+    expect(screen.getByTestId("myteam-supplements-failed")).toBeInTheDocument();
+    expect(screen.getByTestId("roster-tab")).toBeInTheDocument();
   });
 
   it("renders real starters and bench as photo rows with short names and a plain overall number", () => {

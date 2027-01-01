@@ -35,14 +35,14 @@ import { buildStrengthTiles, valueSplitLine } from '../lib/myTeamCompact';
 import { buildRoomStrength } from '../lib/myTeamRooms';
 import { PositionStrength, RankBarsModule, RoomStrength, ValueSplit } from '../components/MyTeamCompact';
 import { RosterSection, TeamHero } from '../components/MyTeamRoster';
-import SegmentedControl from '../components/SegmentedControl';
+import SectionHeading from '../components/SectionHeading';
 import { HeroEnter } from '../components/Enter';
 import { LargeTitle } from '../components/TitleKit';
 import InfoMark from '../components/InfoMark';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { myTeamHelpLines } from '../lib/beginnerScreenHelp';
 import { espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueServes } from '../lib/leaguePlatform';
-import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, heroPrimaryAction, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from '../lib/myTeamView';
+import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, heroPrimaryAction, isOffseasonNeed, tradeIdeasLabel } from '../lib/myTeamView';
 import { ExpandRow, ExpandRowGroup } from '../components/ExpandRow';
 import Button from '../components/Button';
 import { toUserErrorMessage } from '../lib/errorMessages';
@@ -93,7 +93,12 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const footerScroll = useFooterScrollHandler(); // hide/show of the footer decided on the UI thread
   useScrollToTop(scrollRef);
   const { colors } = useThemeMode();
-  const [tab, setTab] = useState<MyTeamTab>('roster');
+  // An old link to the Needs view (`tab: 'needs'`) scrolls to the Needs section under the roster once it has been laid out.
+  const [needsY, setNeedsY] = useState<number | null>(null);
+  const wantsNeeds = (route.params as { tab?: string }).tab === 'needs';
+  useEffect(() => {
+    if (wantsNeeds && needsY !== null) scrollRef.current?.scrollTo({ y: Math.max(0, needsY - 8), animated: true });
+  }, [wantsNeeds, needsY]);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
   const queryClient = useQueryClient();
@@ -339,22 +344,11 @@ export default function MyTeamScreen({ route, navigation }: Props) {
         ) : null}
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 
-        {/* ONE header row: the large title left, the Roster / Needs switch right. */}
+        {/* ONE header row: the large title. Needs is a section under the roster, not a second tab row. */}
         <View style={styles.titleRow} testID="myteam-title-row">
           <View style={styles.titleWithInfo}>
             <LargeTitle>{MY_TEAM_COPY.title}</LargeTitle>
             <InfoMark label="My Team and value tiers" beginnerOnly lines={myTeamHelpLines(copy)} />
-          </View>
-          <View style={styles.titleSwitch}>
-            <SegmentedControl<MyTeamTab>
-              testID="myteam-tabs"
-              options={[
-                { key: 'roster', label: MY_TEAM_COPY.roster },
-                { key: 'needs', label: MY_TEAM_COPY.needs },
-              ]}
-              active={tab}
-              onChange={setTab}
-            />
           </View>
         </View>
 
@@ -371,8 +365,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
           />
         </HeroEnter>
 
-        {tab === 'roster' ? (
-          <>
+        <>
             <View style={styles.roomsGap}>
               <HeroEnter scope="my-team-rooms">
                 <RoomStrength bars={roomBars} />
@@ -410,9 +403,10 @@ export default function MyTeamScreen({ route, navigation }: Props) {
                 <AppText style={styles.linkRowText}>{'Account \u2192'}</AppText>
               </PressableScale>
             ) : null}
-          </>
-        ) : (
-          <>
+        </>
+
+        <View onLayout={(e) => setNeedsY(e.nativeEvent.layout.y)} testID="needs-section" style={styles.needsSection}>
+            <SectionHeading title={MY_TEAM_COPY.needs} topGap={spacing.lg} />
             {tiles.length > 0 ? (
               <PositionStrength
                 tiles={tiles}
@@ -430,8 +424,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
               {`Team value ${Math.round(teamValue).toLocaleString()}${!bestBall && starters.length > 0 ? ` \u00B7 Starters ${Math.round(startersValue).toLocaleString()}` : ''}`}
             </AppText>
             {composition.length > 1 ? <ValueSplit segments={composition} line={valueSplitLine(composition)} colorFor={colorFor} /> : null}
-          </>
-        )}
+        </View>
         <ValuesCredit freshness={['values', 'injuries']} />
       </Animated.ScrollView>
     </View>
@@ -522,7 +515,7 @@ function createStyles(colors: ThemeColors) {
   tabBar: { marginBottom: spacing.md },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm, marginBottom: TITLE_BLOCK_GAP },
-  titleSwitch: { width: 176 },
+  needsSection: { gap: spacing.sm },
   teamValueLine: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.xs },
   notShownLine: { fontSize: FS.caption, color: colors.textTertiary, paddingHorizontal: spacing.xs },
   skeletonList: { padding: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
