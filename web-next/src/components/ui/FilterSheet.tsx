@@ -104,7 +104,7 @@ export function FilterSheet({ title = "Filters", groups, values, onApply, result
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
             <path d="M2 4h12M4.5 8h7M7 12h2" />
           </svg>
-          <span>Filters</span>
+          <span className="ui-fs-trigger-label">Filters</span>
           {count ? (
             <span className="ui-fs-badge" aria-hidden="true">
               {count}

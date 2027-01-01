@@ -220,7 +220,6 @@ export function PillRow({
         {options.map((option, index) => {
           const isActive = option.value === active;
           const tabbable = isActive || (!hasActive && index === 0);
-          const hasIcon = Boolean(option.icon || option.glyph);
           const className = `${segment} relative flex items-center justify-center whitespace-nowrap text-center`;
           const style = {
             // Icon tabs keep the full 44px touch target even in the sticky bar.
