@@ -9,6 +9,7 @@ preview and the real send agree and re-rolling an offer changes nothing.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from itertools import combinations
 from typing import Any, Iterable, Sequence
@@ -198,6 +199,7 @@ class TradeDesk:
         self.week = week if week is not None else ev.state.week
         self._base: dict[str, float] = {}
         self._noise: dict[str, float] = {}
+        self._offer_noise: dict[tuple, float] = {}
         self._params: dict[str, TeamParams] = {}
         self._cover: list[str] | None = None
         self._levels: dict[str, list[dict[str, Any]]] | None = None
@@ -220,9 +222,19 @@ class TradeDesk:
             self._base[tid] = self.ev.lineup_total([*self.state.rosters[tid], *self.cover()])
         return self._base[tid]
 
-    def noise(self, tid: str) -> float:
-        """Per (week, team), not per offer."""
+    def noise(self, tid: str, give: Sequence[str] | None = None, get: Sequence[str] | None = None) -> float:
+        """Per (week, team), not per offer. steady_v 1: an answer to an offer from the user (``give`` / ``get`` are the user's two sides) is keyed to the
+        season, the team and those assets, so the same offer is judged by the same noise every week of the season; the answer still moves when the
+        rosters, injuries or standings move, but never for the week's sake alone."""
 
+        if self.snap.settings.steady_v and give is not None and get is not None:
+            key = (tid, tuple(sorted(give)), tuple(sorted(get)))
+            if key not in self._offer_noise:
+                digest = hashlib.sha1("|".join((tid, ",".join(key[1]), ",".join(key[2]))).encode()).digest()
+                slot = (1 << 20) + int.from_bytes(digest[:4], "big") % (1 << 30)  # far above the per-team keys (100 + seat) the weekly streams use
+                z = WorldRng(self.seed).stream(self.state.season_no, "gtrade", slot).standard_normal()
+                self._offer_noise[key] = self.params(tid).noise_sd * float(z)
+            return self._offer_noise[key]
         if tid not in self._noise:
             sd = self.params(tid).noise_sd
             z = WorldRng(self.seed).stream(self.week, "gtrade", 100 + _idx(self.snap, tid)).standard_normal()
@@ -277,7 +289,7 @@ class TradeDesk:
         params = self.params(ai)
         util, dval, need = self.utility(ai, user_gets, user_gives)
         loss = self.linear_loss(ai, user_gets, user_gives)
-        margin = util + self.noise(ai) - params.accept_threshold
+        margin = util + self.noise(ai, user_gives, user_gets) - params.accept_threshold
         ok = margin >= 0 and loss <= floor_tolerance(params) and not self.below_market(ai, user_gives, user_gets)
         return ok, margin, dval, need, loss
 

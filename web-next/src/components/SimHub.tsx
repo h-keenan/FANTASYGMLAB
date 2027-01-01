@@ -5,6 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { FriendGlyph, GlyphWell } from "@/components/friends/FriendGlyph";
+import { NavProMarker } from "@/components/NavProMarker";
 import { PillRow } from "@/components/PillRow";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
@@ -19,7 +20,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Tag } from "@/components/ui/Tag";
 import type { FriendGlyphName } from "@/lib/friendGlyphs";
 import { GAUNTLET_PATH } from "@/lib/simGauntlet";
-import { simCanManageGames, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from "@/lib/simGame";
+import { simCanManageGames, simFreeSeasonLine, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from "@/lib/simGame";
 import { HOME_LIST_TITLE, HOME_PLAY_TITLE, HOME_SEE_ALL, HOME_SEE_LESS, HOME_TURN_TITLE, simHomeModel, type HomeIcon, type HomeSources, type HomeTag, type HomeTarget, type HomeTile, type HomeTileKey } from "@/lib/simHomePage";
 import { simHubEmptyHint, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from "@/lib/simHubPresets";
 
@@ -303,6 +304,7 @@ function NewGameSheet({
   const [picked, setPicked] = useState<SimPresetId>("quick");
   const preset = presets.find((p) => p.id === picked) ?? presets[0];
   const chips = simHubPresetChips(preset);
+  const freeLine = simFreeSeasonLine(options);
   return (
     <Sheet open={open} onClose={onClose} title="New game" size="sm" testId="sim-new-game-sheet">
       <div className="flex flex-col gap-3">
@@ -310,17 +312,19 @@ function NewGameSheet({
           <PillRow
             ariaLabel="Game preset"
             variant="fill"
-            options={presets.map((p) => ({ label: p.label, value: p.id }))}
+            options={presets.map((p) => ({ label: p.label, value: p.id, icon: p.pro ? <NavProMarker /> : undefined }))}
             active={preset.id}
             onSelect={(value) => setPicked(value as SimPresetId)}
           />
         ) : null}
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{preset.blurb}</p>
         <div className="flex flex-wrap items-center gap-1.5" data-testid="sim-preset-chips">
+          {preset.pro ? <NavProMarker /> : null}
           {chips.map((chip) => (
             <ToneBadge key={chip} label={chip} color="var(--color-accent)" size="xs" />
           ))}
         </div>
+        {freeLine ? <p className="text-xs" data-testid="sim-free-season-line" style={{ color: "var(--color-text-muted)" }}>{freeLine}</p> : null}
         <Button fullWidth disabled={creating} onClick={() => onStart(simSetupBody(preset.state))}>
           {creating ? "Starting..." : preset.action}
         </Button>

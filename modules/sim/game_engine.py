@@ -33,7 +33,7 @@ from modules.sim.game_ai import (
     ai_waiver_claim,
     offer_message,
 )
-from modules.sim.game_ai_depth import ai_waiver_claims, depth_adds
+from modules.sim.game_ai_depth import ai_waiver_claims, depth_adds, holes
 from modules.sim.game_draft import draft_recap
 from modules.sim import game_moves
 from modules.sim import game_wire as wire
@@ -41,7 +41,8 @@ from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
 from modules.sim.game_state import apply_swaps as autosub_swaps
-from modules.sim.game_state import Emitter, GameState, auto_manage_on, best_lineup_for, managed_tids, no_ai_trades, untouchable
+from modules.sim.game_lineup_plan import auto_sets
+from modules.sim.game_state import Emitter, GameState, managed_tids, no_ai_trades, untouchable
 from modules.sim import game_watch as watch
 from modules.sim.game_usage import group_factors
 from modules.sim.game_types import GameError, GameSnapshot, headshot_id, slot_positions
@@ -480,6 +481,41 @@ def _post_trade_cover(em: Emitter, snap: GameSnapshot, state: GameState, seed: i
             ev = Evaluator(snap, state)
 
 
+def _cover_user_holes(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W: int) -> list[dict[str, Any]]:
+    """fill_v 1: Auto-manage fills a starting slot it cannot fill from your own roster (a lone kicker on his bye, a hurt TE with no backup) with the best free
+    agent, by the rule the AI teams use (``ai_waiver_claims``, emergency only), so a passive player's lineup never goes out with an empty spot the league would
+    have covered. Only when the game sets the lineup this week (``auto_sets``), only for a hole in THIS week, and only for a position where one of your own players is away that week (on a bye or out): a hole you made on purpose, like cutting every player of a position, stays yours. A player who could start in the coming
+    weeks is never the one dropped, and a player marked untouchable never is. Returns the recap rows (each says in plain words what was done and why)."""
+
+    user = snap.user_team.tid
+    ev = Evaluator(snap, state)
+    if not any(w == W for w, _slot in holes(ev, state.rosters[user], W)):
+        return []
+    rows: list[dict[str, Any]] = []
+    limit = snap.settings.roster_limit
+    for c in ai_waiver_claims(ev, user, W, seed, (), emergency_only=True):
+        roster = state.rosters[user]
+        add, drop = c["add"], c.get("drop")
+        if not any(snap.players[x].pos == snap.players[add].pos and ev.status(x, W) != "healthy" for x in roster):
+            continue  # only a position where one of YOUR players is away this week (bye or out); a shape you chose, like cutting every player of a position, stays yours
+        if add in state.owner_map() or (drop is not None and drop not in roster) or len(roster) - (1 if drop else 0) + 1 > limit:
+            continue
+        if drop is not None:
+            soon = {pid for w in range(W, W + 3) for _slot, pid in ev.best_lineup(roster, w)[0] if pid}
+            if drop in soon or untouchable(state, user, drop):
+                continue  # never a player who starts in the next weeks, never one you marked
+        why = c.get("why", "injury")
+        em.emit(W, "engine", "waiver_result", team=user, add=add, drop=drop, ok=True, reason="", start_slot=None, claim_id=None, why=why, auto=True)
+        ev = Evaluator(snap, state)
+        p = snap.players[add]
+        cause = {"bye": "a starter is on his bye", "injury": "a starter is out"}.get(why, "a starting spot was empty")
+        rows.append({
+            "team_id": user, "name": snap.team(user).name, "is_you": True, "add": _brief(snap, add), "drop": _brief(snap, drop), "ok": True, "reason": "",
+            "auto": True, "note": f"Auto-manage added {p.name} ({p.pos}) because {cause} and nobody on your roster could fill the spot.",
+        })
+    return rows
+
+
 def _ai_trade_phase(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week: int) -> list[dict[str, Any]]:
     if week > snap.settings.trade_deadline_week or state.status != "in_season":
         return []
@@ -825,6 +861,10 @@ def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
     if S.ai_depth:  # a trade can open a hole: cover it before lineups lock
         _post_trade_cover(em, snap, state, seed, W)
 
+    # 3b. fill_v 1: Auto-manage covers a hole the roster cannot fill with the best free agent (after the AI teams' own claims, so the wire is what is left)
+    if S.fill_v and not shared and auto_sets(snap, state, user, W):
+        waiver_rows = [*waiver_rows, *_cover_user_holes(em, snap, state, seed, W)]
+
     # 4. lineups: AI sets its own, the user's empty slots are auto-filled
     ev = Evaluator(snap, state)
     for tid in snap.tids:
@@ -833,15 +873,15 @@ def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
         if S.reserves:
             ai_manage_reserves(em, ev, tid)
         em.emit(W, tid, "lineup_set", team=tid, slots=ai_lineup(ev, tid, W, seed), auto=True)
-    if S.watch_v and not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:  # the week's trades and adds are in: set the best lineup now
+    if S.watch_v and not shared and auto_sets(snap, state, user, W):  # the week's trades and adds are in: set the best lineup now
         slots, _ = ev.best_lineup(state.rosters[user], W)
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
     if shared:  # after waivers and trades, so a claimed player can start and a dropped starter never leaves a hole
         for tid in sorted(people):
-            if state.seats[tid]["manual_week"] == W or not best_lineup_for(state, tid):  # what a person set for the week wins; with "Best lineup" off the last lineup stays
-                fill_empty_slots(em, ev, tid, W)
-            else:
+            if auto_sets(snap, state, tid, W):
                 em.emit(W, "engine", "lineup_set", team=tid, slots=ev.best_lineup(state.rosters[tid], W)[0], auto=True)
+            else:  # what a person set for the week wins; with "Best lineup" off the last lineup stays
+                fill_empty_slots(em, ev, tid, W)
         auto_filled: list[str] = []
     else:
         auto_filled = fill_empty_slots(em, ev, user, W)
@@ -993,7 +1033,7 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
 
     # 1. the user's optional autopilot lineup
     # Auto-manage keeps the best healthy lineup each week, but a lineup the user set by hand THIS week is theirs.
-    if not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:
+    if not shared and auto_sets(snap, state, user, W):
         ev0 = Evaluator(snap, state)
         slots, _ = ev0.best_lineup(state.rosters[user], W)
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)

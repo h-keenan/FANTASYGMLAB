@@ -29,6 +29,7 @@ describe("trade scale model", () => {
     expect(steps.map((s) => s.label)).toEqual(["They would decline", "They would counter", "They would accept", "Checking their answer"]);
     expect(steps[0].position).toBeLessThan(steps[1].position);
     expect(steps[1].position).toBeLessThan(steps[2].position);
+    expect(simAcceptanceMeter("accept").tone).not.toBe("success"); // their yes is not a good-for-you sign
     for (const s of steps) {
       expect(s.edge).toBe(0);
       expect(`${s.label} ${s.description}`).not.toMatch(/\d/);

@@ -23,7 +23,7 @@ import ToneBadge from './ToneBadge';
 import { SimTradeMarket } from './SimTradeMarket';
 import SimTeamCard from './SimTeamCard';
 import { useSimPicks } from './SimGameDynastyParts';
-import { SimPlayerLine, SimPopIn, SimTeamLink, SimTeamOpenContext, createSimStyles, type SimCtx } from './SimGameParts';
+import { SimPlayerLine, SimPopIn, SimTeamLink, SimTeamOpenContext, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { simGroupByPosition, simTradeFit, type SimAssetGroup } from '../lib/simLayout';
@@ -81,6 +81,7 @@ import {
   simSeedBlockedSide,
   simTradeSideFullText,
   simCounterDeltaLine,
+  simLineupChangeLine,
   simTradeKey,
   simTradePayload,
   simTradeReducer,
@@ -440,6 +441,7 @@ function VerdictCard({ verdict, onUseCounter }: { verdict: SimTradeVerdict; onUs
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const chips = (verdict.chips ?? []).join(' \u00b7 ');
   const delta = simCounterDeltaLine(verdict.counter_delta);
+  const lineup = simLineupChangeLine(verdict.your_lineup);
   return (
     <SimPopIn>
       <View testID="trade-verdict" style={common.stack} accessibilityLiveRegion="polite">
@@ -447,6 +449,7 @@ function VerdictCard({ verdict, onUseCounter }: { verdict: SimTradeVerdict; onUs
           {verdict.reason}
           {chips ? <AppText style={[common.muted, { fontWeight: '800' }]}>{`  ${chips}`}</AppText> : null}
         </AppText>
+        {lineup ? <AppText style={[common.body, { fontWeight: '800', color: simToneColor(lineup.tone, colors) }]} testID="trade-lineup-line">{lineup.text}</AppText> : null}
         {verdict.decision === 'counter' && verdict.counter ? (
           <TradeCompactCard
             title="Their counter"

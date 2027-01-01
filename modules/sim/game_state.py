@@ -552,7 +552,7 @@ def _waiver_result(state, snap, week, p):
 
             game_wire.apply(state, snap, p)
         _tx(state, week, "waiver", team=tid, add=p["add"], drop=p.get("drop"), **({"why": p["why"]} if p.get("why") else {}),
-            **({"bid": p["paid"]} if p.get("paid") is not None else {}))
+            **({"auto": True} if p.get("auto") else {}), **({"bid": p["paid"]} if p.get("paid") is not None else {}))
 
 
 def _cut(state, snap, week, p):

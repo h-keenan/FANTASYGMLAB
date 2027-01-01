@@ -238,3 +238,35 @@ def test_real_outages_are_not_mistaken_for_a_missing_migration():
         GameStore(Down()).free_season_claim("u")
     with pytest.raises(gs.SimStoreError):
         GameStore(Down()).create_game("u", snapshot=_snapshot(), seed=1, max_games=1)
+
+
+def test_options_say_per_mode_and_start_point_what_needs_pro_and_what_free_includes():
+    client, _, _ = make_app(pro={"pro"})
+    for user in ("free", "pro"):
+        body = client.get("/v1/sim/games/options", headers=hdr(user)).json()
+        modes = {m["id"]: m["requires_pro"] for m in body["options"]["mode"]["modes"]}
+        assert modes == {"redraft": False, "dynasty": True}  # the same facts for both: the screen decides whom to show them to
+        assert body["free_plan"] == {"seasons": 1, "games": 1, "pro_games": 3, "pro_start_points": ["current"]}  # the enforced limits, not copy
+    out = client.post("/v1/sim/games", json={"mode": "dynasty", "seasons": 3, "rookie_rounds": 2}, headers=hdr("free")).json()
+    assert out["reason"] == "premium_required"  # what the options said is what the create route refuses
+
+
+def test_a_lapsed_pro_dynasty_says_it_is_paused_and_nothing_is_lost_not_that_the_free_season_is_complete():
+    pro = {"free"}
+    client, _, _ = make_app(pro=pro)
+    gid = _dynasty_to_offseason(client, pro)
+    out = client.post(f"/v1/sim/games/{gid}/advance", headers=hdr("free")).json()
+    assert out["reason"] == "premium_required"
+    assert out["upsell"]["title"] == "This game needs Pro to continue"
+    assert "paused in the offseason after season 1" in out["upsell"]["body"] and "Nothing is lost" in out["upsell"]["body"]
+    assert out["preview"]["paused"] == {"season_no": 1, "week": out["preview"]["paused"]["week"], "offseason": True}
+    assert "free season" not in out["upsell"]["body"].lower()
+    # a Free account's own finished season keeps its own words
+    client2, _, _ = make_app(pro=set())
+    gid2 = new_game(client2, user="free")["game"]["id"]
+    finish_draft(client2, gid2, "free")
+    for _ in range(40):
+        if advance(client2, gid2, "free")["reason"] == "season_complete":
+            break
+    done = client2.post(f"/v1/sim/games/{gid2}/advance", headers=hdr("free")).json()
+    assert done["reason"] == "season_complete" and "paused" not in (done.get("preview") or {})

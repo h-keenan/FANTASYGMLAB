@@ -4,7 +4,7 @@
  * existing setup state: `simSetupBody` still builds the create payload and "Customize everything" opens the full setup
  * form seeded with the preset, so no setup option is lost.
  */
-import { simSetupDefaults, simSetupModes, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from "./simGame";
+import { simModeNeedsPro, simSetupDefaults, simSetupModes, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from "./simGame";
 import { simSetupChips } from "./simSetupView";
 
 export type SimPresetId = "quick" | "standard" | "deep";
@@ -19,6 +19,8 @@ export interface SimPreset {
   action: string;
   /** The setup the preset starts from (every field present, ready for `simSetupBody`). */
   state: SimSetupState;
+  /** A Free account cannot start this one: the sheet marks it with the Pro mark. Never true for Pro or while the plan is not loaded. */
+  pro: boolean;
 }
 
 /** The dynasty season counts the options allow, smallest first. */
@@ -39,6 +41,7 @@ export function simHubPresets(options: SimGameOptionsResponse | null | undefined
     blurb: "One redraft season: draft, the regular season and the playoffs, then your grade.",
     action: "Start Quick game",
     state: { ...base, mode: "redraft" },
+    pro: simModeNeedsPro(options, "redraft"),
   };
   const dynasty = simSetupModes(options).some((m) => m.value === "dynasty");
   if (!dynasty) return [quick];
@@ -53,6 +56,7 @@ export function simHubPresets(options: SimGameOptionsResponse | null | undefined
       blurb: `Dynasty, ${short} seasons, with a rookie draft and offseason between them.`,
       action: "Start Standard game",
       state: { ...base, mode: "dynasty", seasons: short },
+      pro: simModeNeedsPro(options, "dynasty"),
     },
     {
       id: "deep",
@@ -60,6 +64,7 @@ export function simHubPresets(options: SimGameOptionsResponse | null | undefined
       blurb: `Dynasty, up to ${long} seasons: build a roster that lasts.`,
       action: "Start Deep dynasty game",
       state: { ...base, mode: "dynasty", seasons: long },
+      pro: simModeNeedsPro(options, "dynasty"),
     },
   ];
 }

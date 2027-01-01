@@ -670,3 +670,17 @@ def test_players_read_carries_the_queued_claims(season):
     client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[2]["id"]}, headers=hdr())
     assert client.post(f"/v1/sim/games/{gid}/advance", json={"week": 1}, headers=hdr()).status_code == 200
     assert client.get(f"/v1/sim/games/{gid}/players?page_size=1", headers=hdr()).json()["queued_claims"] == []
+
+
+def test_trade_verdict_carries_your_own_lineup_change_and_never_their_values(season):
+    client, _, gid = season
+    mine = client.get(f"/v1/sim/games/{gid}/players?status=mine&page_size=60", headers=hdr()).json()["items"]
+    theirs = client.get(f"/v1/sim/games/{gid}/teams/1", headers=hdr()).json()["players"]
+    give = next(p for p in mine if p["pos"] == "RB")
+    get = next(p for p in theirs if p["pos"] == "WR")
+    body = {"partner": "1", "give": [give["id"]], "get": [get["id"]]}
+    pre = client.post(f"/v1/sim/games/{gid}/trades/preview", json=body, headers=hdr()).json()["verdict"]
+    assert isinstance(pre["your_lineup"]["change"], float) and "counter_lineup" in pre
+    assert set(pre["your_lineup"]) == {"change"}  # points a week on your side only: no value, rating or margin of theirs
+    sent = client.post(f"/v1/sim/games/{gid}/trades", json=body, headers=hdr()).json()
+    assert sent["verdict"]["your_lineup"] == pre["your_lineup"]  # taken before the trade moves the roster

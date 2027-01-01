@@ -26,6 +26,7 @@ from modules.sim.game_names import rookie_name
 from modules.sim.season_label import season_label, season_label_for_year
 from modules.sim.game_eval import USER_PARAMS, Evaluator, team_params
 from modules.sim.game_setup import value_pool
+from modules.sim.game_wrapped_data import starter_totals
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_types import GamePlayer, GameSnapshot, headshot_id
 from modules.sim.rng import WorldRng
@@ -568,7 +569,10 @@ def season_archive(snap: GameSnapshot, state: GameState, champion: str = "") -> 
     me = next(r for r in rows if r["team_id"] == user)
     lost_to = last_playoff_loss(state, user)
     roster = state.rosters[user]
-    scorers = sorted(((sum(state.games_played(p)), p) for p in roster if p in snap.players), reverse=True)[:3]
+    if snap.settings.credit_v:  # credit_v 1: what a player scored FOR YOU (the weeks Wrapped counts), not the weeks he scored for another team or on your bench
+        scorers = sorted(((a["pts"], p) for p, a in starter_totals(state).items() if p in snap.players), key=lambda t: (-t[0], t[1]))[:3]
+    else:  # a save from before: every game he has played this season, as its archives were always written
+        scorers = sorted(((sum(state.games_played(p)), p) for p in roster if p in snap.players), reverse=True)[:3]
     ages = [snap.players[p].age for p in roster if p in snap.players]
     return {
         "season_no": state.season_no, "year": snap.settings.start_year + state.season_no - 1,

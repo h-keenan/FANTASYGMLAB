@@ -89,6 +89,7 @@ import {
   simSetupCountOptions,
   simSetupDefaults,
   simSetupDynastyNote,
+  simModeNeedsPro,
   simSetupModes,
   simSetupTaxiDefault,
   simStartNotice,
@@ -1100,7 +1101,7 @@ function SetupForm({
             <SetupCard id="format" summary={summaries.format} index={2} count={cardCount}>
               {modes.length > 1 ? (
                 <SetupField label="Game mode">
-                  <SegmentedTabBar<string> options={modes.map((m) => ({ key: m.value, label: m.label }))} active={state.mode} onChange={(key) => set('mode', key as SimMode)} />
+                  <SegmentedTabBar<string> options={modes.map((m) => ({ key: m.value, label: m.label, pro: simModeNeedsPro(options, m.value) }))} active={state.mode} onChange={(key) => set('mode', key as SimMode)} showPro />
                 </SetupField>
               ) : null}
               {dynasty ? (

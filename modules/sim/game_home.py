@@ -18,7 +18,8 @@ from typing import Any, Collection, Mapping, Sequence
 
 from modules.sim import game_block as blockmod
 from modules.sim import game_autosub, game_grades
-from modules.sim.game_ai import ai_lineup, trade_window
+from modules.sim.game_ai import trade_window
+from modules.sim.game_lineup_plan import auto_sets, planned_lineup
 from modules.sim.game_arc import arc_view
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_eval import Evaluator
@@ -129,10 +130,10 @@ def team_detail(snap: GameSnapshot, state: GameState, tid: str, seed: int = 0) -
     positions = _position_report(snap, ev)[tid] if roster else []
     lineup_slots, projected = ev.best_lineup(roster, week) if roster else ([], 0.0)
     if state.status in ("in_season", "playoffs") and tid != snap.user_team.tid:
-        lineup_slots = ai_lineup(ev, tid, week, seed)
+        lineup_slots = planned_lineup(snap, state, ev, tid, week, seed)
         projected = ev.lineup_projection(lineup_slots, week)
     elif tid == snap.user_team.tid and any(p for _, p in state.lineups[tid]):
-        lineup_slots = state.lineups[tid]
+        lineup_slots = planned_lineup(snap, state, ev, tid, week, seed) if state.status in ("in_season", "playoffs") else state.lineups[tid]
         projected = ev.lineup_projection(lineup_slots, week)
     moves = []
     for item in reversed(state.transactions):
@@ -241,8 +242,8 @@ def _matchup(snap: GameSnapshot, state: GameState, ev: Evaluator, rows: Sequence
     if opp is None:
         return {"week": state.week, "bye": True, "kind": "regular", "opponent": None, "rows": []}
     owners = state.owner_map()
-    mine = state.lineups[user]
-    theirs = ai_lineup(ev, opp["team_id"], week, seed)
+    mine = planned_lineup(snap, state, ev, user, week, seed)  # the lineup that will play, not the one set last week
+    theirs = planned_lineup(snap, state, ev, opp["team_id"], week, seed)
     slot_rows = []
     for i, (slot, pid) in enumerate(mine):
         opid = theirs[i][1] if i < len(theirs) else None
@@ -289,6 +290,7 @@ def _waiver_suggestions(snap: GameSnapshot, state: GameState, ev: Evaluator, wee
     labels = _pos_labels(ev, roster)
     base_lineup, base_total = ev.best_lineup(roster, week)
     base_starters = {pid for _, pid in base_lineup if pid}
+    set_now = planned_lineup(snap, state, ev, user, week) if auto_sets(snap, state, user, week) else state.lineups[user]  # what starts: the week's best lineup when the game sets it
     queued = {c["add"] for c in state.claims}
     ros_base = pick_lineup(ev.plan, [(_effective(ev, p), p, snap.players[p].pos) for p in roster])[1]
     full = len(roster) >= snap.settings.roster_limit
@@ -309,7 +311,7 @@ def _waiver_suggestions(snap: GameSnapshot, state: GameState, ev: Evaluator, wee
         reasons: list[str] = []
         # Starters you set who cannot play this week (out or bye) that this player could take over from.
         hole = next(
-            (p for slot, p in state.lineups[user]
+            (p for slot, p in set_now
              if p and ev.status(p, week) != "healthy" and pos in slot_positions(slot)),
             None,
         )
@@ -421,7 +423,7 @@ def bye_alerts(snap: GameSnapshot, state: GameState, ev: Evaluator, free: Sequen
 def _injuries(snap: GameSnapshot, state: GameState, ev: Evaluator, week: int) -> list[dict[str, Any]]:
     user = snap.user_team.tid
     owners = state.owner_map()
-    started = {pid for _, pid in state.lineups[user] if pid}
+    started = {pid for _, pid in (planned_lineup(snap, state, ev, user, week) if auto_sets(snap, state, user, week) else state.lineups[user]) if pid}
     news = {n["pid"]: n for n in state.news}
     rows = []
     for pid in state.rosters[user]:

@@ -297,6 +297,18 @@ def evaluate_decisions(snap: GameSnapshot, events: Sequence[Mapping[str, Any]], 
     return decisions
 
 
+def game_set_weeks(events: Sequence[Mapping[str, Any]]) -> set[int]:
+    """The weeks whose lineup the game set itself (Auto-manage, or Auto-set pressed) and the person never set by hand: a miss in one of them is not the
+    person's, so "points sat on your bench" is never said about it. A hand-set lineup in the same week wins."""
+
+    auto: set[int] = set()
+    hand: set[int] = set()
+    for e in events:
+        if e["type"] == "lineup_set":
+            (hand if (e.get("payload") or {}).get("auto") is False else auto).add(int(e["week"]))
+    return auto - hand
+
+
 def _lineup_decisions(worst: list[dict[str, Any]], final: GameState, snap: GameSnapshot) -> list[dict[str, Any]]:
     out = []
     for w in worst[:2]:
@@ -378,7 +390,8 @@ def all_decisions(
     if worst is None:
         worst = _efficiency(final)[1]
     decisions = evaluate_decisions(snap, events, final) if explain else []
-    decisions += _lineup_decisions(worst, final, snap)
+    game_set = game_set_weeks(events) if snap.settings.credit_v else set()  # credit_v 1: never blame the person for a lineup the game set (a save from before it is read as it was)
+    decisions += _lineup_decisions([w for w in worst if w["week"] not in game_set], final, snap)
     decisions.sort(key=lambda d: (-abs(d["impact"]["season_value"]), d["kind"], d.get("week") or 0, d["title"]))
     return decisions
 

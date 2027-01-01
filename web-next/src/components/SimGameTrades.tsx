@@ -10,7 +10,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { PillRow } from "@/components/PillRow";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimGlyph } from "@/components/SimGlyph";
-import { SimPlayerLine, SimTeamOpenContext, type SimCtx } from "@/components/SimGameParts";
+import { SimPlayerLine, SimTeamOpenContext, simToneInk, type SimCtx } from "@/components/SimGameParts";
 import { useSimPicks } from "@/components/SimGameDynastyParts";
 import { SimBlockView } from "@/components/SimTradeBlock";
 import { SimOfferCard, SimOfferSide } from "@/components/SimOfferCard";
@@ -77,6 +77,7 @@ import {
   simSeedBlockedSide,
   simTradeSideFullText,
   simCounterDeltaLine,
+  simLineupChangeLine,
   simTradeKey,
   simTradePayload,
   simTradeReducer,
@@ -421,12 +422,14 @@ function OfferCard({ item, index, count, busy, busyAction, canTrade, roomSpots, 
 function VerdictCard({ verdict, onUseCounter }: { verdict: SimTradeVerdict; onUseCounter?: () => void }) {
   const chips = (verdict.chips ?? []).join(" \u00b7 ");
   const delta = simCounterDeltaLine(verdict.counter_delta);
+  const lineup = simLineupChangeLine(verdict.your_lineup);
   return (
     <div data-testid="trade-verdict" className="enter-pop flex flex-col gap-2">
       <p className="text-sm" data-decision={verdict.decision}>
         {verdict.reason}
         {chips ? <span className="ml-1.5 text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>{chips}</span> : null}
       </p>
+      {lineup ? <p className="text-sm font-bold" data-testid="trade-lineup-line" style={{ color: simToneInk(lineup.tone) }}>{lineup.text}</p> : null}
       {verdict.decision === "counter" && verdict.counter ? (
         <TradeCompactCard
           title="Their counter"

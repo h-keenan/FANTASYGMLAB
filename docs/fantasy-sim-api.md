@@ -105,6 +105,23 @@ All fields optional (defaults above). Posture sets the win-now vs future
 horizon the auto-GM values players with; aggressiveness sets how often it
 looks for trades and how thin an edge it accepts.
 
+## Newer rules of new solo games
+
+Each is a version gate in the game's settings (`settings.credit_v`, `fill_v`, `steady_v`). They are set only when a NEW solo game is made: a save
+from before them, a Daily Season, Ranked and a friends league never have them, and every such log replays byte-identical.
+
+- `credit_v` 1: credit only for what is yours. The dynasty archive's `top_scorers` (offseason view and `dynasty_history`) add up only the weeks a
+  player was in YOUR lineup (the same weeks and the same numbers Wrapped's player lines use, `game_wrapped_data.starter_totals`), not the weeks he scored
+  for another team or on your bench. The result's "decisions that mattered" never says "points sat on your bench" about a week the game set the lineup
+  itself (Auto-manage, or Auto-set pressed); a week you set by hand can still say it.
+- `fill_v` 1: with Auto-manage on and the lineup not set by hand this week, a starting slot your roster cannot fill THIS week (a lone kicker on his bye, a
+  hurt TE with no backup) is filled with the best free agent by the rule the AI teams use (`ai_waiver_claims`, emergency only). Nobody who starts in the
+  next three weeks and nobody marked Untouchable is ever the drop. The recap's `waivers` gets a row for you with `auto: true` and a plain-word `note`
+  ("Auto-manage added X (K) because a starter is on his bye and nobody on your roster could fill the spot."); the league feed says "Auto-manage added X".
+- `steady_v` 1: an AI team's answer to the same offer does not flip from week to week for the week's sake. The trade noise a verdict uses is keyed to the
+  season, the team and the two sets of assets (not the week), so the same offer gets the same draw all season; it still moves when rosters, injuries or
+  standings move, and a different set of assets is a different draw. Counters are judged the same way, so a counter you send is accepted.
+
 ## Endpoints
 
 ### `GET /v1/sim/status`
@@ -368,6 +385,11 @@ or other user's game / malformed id; 422 bad input `{"ok": false, "error"}`; 503
   row in `sim_free_season_claims` (insert-only, survives deleting the game), so delete-and-recreate does not restart it;
   `GET /games/options` reports `free_season_used`. The game cap is enforced in the database: each save takes a
   `sim_games.slot` (unique per user), so two simultaneous creates cannot both fit under the cap.
+  `GET /games/options` also says what needs Pro BEFORE anyone starts: `options.mode.modes[*].requires_pro` (dynasty),
+  and `free_plan` = `{seasons, games, pro_games, pro_start_points: ["current"]}` (the enforced limits and the start points Free cannot use); the create route refuses exactly those starts. The New game sheet marks them with the Pro mark and shows one
+  line about the free season. A Pro game whose plan lapsed (season 2 or later, or the offseason) is PAUSED, not "free
+  season complete": its `premium_required` answer carries the upsell "This game needs Pro to continue" (paused at season N, week N;
+  nothing is lost; continues with Pro) and `preview.paused = {season_no, week, offseason}`. Nothing else changes.
 - HTTP 409 `{"ok": false, "reason": "conflict"}` when two writes raced on the
   same game; reload and retry. Writes are all-or-nothing.
 - Small mutating calls (lineup, lineup/auto, waivers, cut, roster/move, trades,
@@ -407,6 +429,12 @@ hole or upgrade a starter, each with `gain_now`, `gain_ros`, `reasons`, optional
 (starters on bye in the next 3 weeks with `covered_by` bench cover or free-agent `replacements`), `injuries`,
 `hot_cold` (`hot`, `cold`, `wire`), `standings` (rows, cut line `margin`) and `league` (`recent` moves + a
 `spotlight` trade). Everything is derived from the frozen snapshot and state; nothing is written.
+
+**The lineup that is shown is the lineup that is played** (`game_lineup_plan.planned_lineup`). When the game sets your lineup itself
+(Auto-manage on and not set by hand this week) the matchup rows, `you_projection`, `win_prob`, the lineup checklist item and
+warnings, `GET /lineup` (`slots`, `projected_total`, `warnings`), `this_week.your_projection` and your `teams/{id}` lineup are built
+on the week's best lineup, the same one the engine sets when you press Next, not on last week's lineup. A lineup you set by hand stays as
+set, with the autosub swaps it will get. An AI opponent's is the lineup its manager is about to set.
 
 ### `GET /v1/sim/games/{id}/teams/{team_id}`
 Scouting view of any team (yours included): `players` (unchanged), plus `team` (record, persona, power rank),
@@ -603,6 +631,8 @@ player of the right position (listed in the recap's `auto_filled_slots`), else t
              "counter_note": "They want a TE: asking for Dalton Kincaid (TE).", "counter_delta": {"user_net_change": -1 /* direction only: -1 | 0 | 1 */, "asked": ["pid"], "removed": [], "your_roster_after": 17, "their_roster_after": 18, "roster_limit": 18}, "counter": {"give": [player], "get": [player]} | null},   // set when decision = counter
  "executed": false, "trade": null}
 ```
+`verdict.your_lineup` = `{"change": -6.1}` is what the offer does to YOUR weekly lineup projection (points a week, + better, - worse; your side only,
+taken on the roster you had when you sent it) and `verdict.counter_lineup` the same for their counter (null without one). Never a trade value of theirs.
 `preview` never changes anything. `trades` returns the same verdict (identical to
 the preview: the decision is deterministic from the seed) and, on `accept`,
 executes immediately: `executed: true`, `trade: {...}`, plus `roster` and updated

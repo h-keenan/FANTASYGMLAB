@@ -405,7 +405,7 @@ describe("the pool stage (the picture)", () => {
 describe("knockout", () => {
   it("tonight: your place against the cut line, the last cut, who is still in, and one main button", async () => {
     await page(gauntletKnockout);
-    expect(apiMock.getGauntletNight).toHaveBeenCalledWith(2, 1, 1);
+    await waitFor(() => expect(apiMock.getGauntletNight).toHaveBeenCalledWith(2, 1, 1));
     expect(screen.getByTestId("gauntlet-eyebrow")).toHaveTextContent("Knockout night 2 · Free");
     expect(screen.getByTestId("gauntlet-headline")).toHaveTextContent("50 teams, 10 go on");
     expect(screen.getByTestId("gauntlet-field")).toHaveTextContent("50 teams still in: 41 people, 9 AI GMs");

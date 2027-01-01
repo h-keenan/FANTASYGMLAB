@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { Input, Select } from "@/components/Input";
 import { PageTitle } from "@/components/PageTitle";
+import { NavProMarker } from "@/components/NavProMarker";
 import { PillRow } from "@/components/PillRow";
 import { simWatchSliders } from "@/lib/simWatch";
 import { useSimCelebrations } from "@/lib/useSimCelebrations";
@@ -96,6 +97,7 @@ import {
   simSetupCountOptions,
   simSetupDefaults,
   simSetupDynastyNote,
+  simModeNeedsPro,
   simSetupModes,
   simSetupSummary,
   simSetupTaxiDefault,
@@ -942,7 +944,7 @@ function SetupForm({
           <SetupCard id="format" summary={summaries.format} index={2} count={cardCount}>
             {modes.length > 1 ? (
               <SetupField label="Game mode">
-                <PillRow ariaLabel="Game mode" variant="fill" options={modes} active={state.mode} onSelect={(value) => set("mode", value as SimMode)} />
+                <PillRow ariaLabel="Game mode" variant="fill" options={modes.map((m) => ({ ...m, icon: simModeNeedsPro(options, m.value) ? <NavProMarker /> : undefined }))} active={state.mode} onSelect={(value) => set("mode", value as SimMode)} />
               </SetupField>
             ) : null}
             {dynasty ? (
