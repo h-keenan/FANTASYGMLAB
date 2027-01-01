@@ -65,7 +65,6 @@ function useBackTarget(): BackTarget | null {
     if (seen === 0 || typeof window === "undefined" || !pathname) return null;
     return backTargetFor(trail, { path: pathname, pos: positionOf(window.history.state) });
     // `seen` is the trail's version: a new visit recomputes.
-     
   }, [seen, pathname]);
 }
 
