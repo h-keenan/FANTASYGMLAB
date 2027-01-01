@@ -15480,6 +15480,20 @@ def _project_briefing_item(item: Any) -> dict[str, Any]:
 FREE_DASHBOARD_VISIBLE_ITEMS = premium_benefits.FREE_NEXT_MOVE_ITEMS
 
 
+def _empty_roster_league_status(league_id: str) -> str:
+    """The league's Sleeper status ("pre_draft", "drafting", "in_season", "complete") for an empty roster's answer, or "" when unknown.
+
+    One read of the league through the cache the request has already filled (the league bundle and the rollover check read the same
+    league first), so this early return stays as cheap as it was; it never builds anything and never fails the request."""
+
+    if external_leagues.is_external_league_key(league_id):
+        return ""
+    try:
+        return str((sleeper.get_league_raw(league_id) or {}).get("status") or "").strip().lower()
+    except Exception:  # noqa: BLE001 - an unreadable status keeps the old "draft may be running" wording
+        return ""
+
+
 @app.get("/v1/leagues/{league_id}/dashboard")
 @_with_sleeper_as_of
 def get_league_dashboard(
@@ -15535,7 +15549,7 @@ def get_league_dashboard(
     # DashboardResponse) instead of drifting independently again.
     is_premium = _profile_is_pro(profile)
 
-    def _empty_dashboard_response(reason_value: str) -> dict[str, Any]:
+    def _empty_dashboard_response(reason_value: str, league_status: str = "") -> dict[str, Any]:
         return {
             "ok": True,
             "items": [],
@@ -15550,7 +15564,9 @@ def get_league_dashboard(
                 "hidden_count": 0,
                 "free_limit": FREE_DASHBOARD_VISIBLE_ITEMS,
             },
-            "this_week": this_week.not_ready_this_week(reason_value),
+            "this_week": this_week.not_ready_this_week(reason_value, league_status),
+            # Only an empty roster says it, so every other early answer is unchanged: the clients word "no players" by it.
+            **({"league_status": league_status} if league_status else {}),
         }
 
     my_roster, reason = _resolve_my_roster(user, league_id, profile=profile)
@@ -15568,7 +15584,7 @@ def get_league_dashboard(
     # response path no longer pays for work it never uses.
     roster_player_ids = {str(pid) for pid in (my_roster.get("players") or [])}
     if not roster_player_ids:
-        return _empty_dashboard_response("empty_roster")
+        return _empty_dashboard_response("empty_roster", league_status=_empty_roster_league_status(league_id))
 
     # Optional user-keyed SWR cache of the finished briefing (modules.dashboard_swr, env DASHBOARD_SWR_CACHE, default off).
     # Everything above (profile/entitlement, roster resolution, league touch) and the Free-tier gating at the end of
@@ -16053,7 +16069,12 @@ def _dashboard_this_week(
                         bye_ids.add(player_id)
                     elif matchup is not None and nfl_schedule.game_has_started(matchup) is True:
                         locked_ids.add(player_id)
+        over = False
+        if league_calendar.is_in_season(league):  # one-season-over rule, no Sleeper read before the playoffs start (modules.playoff_bracket)
+            over = bool(playoff_bracket.roster_standing(str(league.get("league_id") or ""), my_roster.get("roster_id"), league)["season_over"])
         return this_week.build_this_week(
+            season_over=over,
+            one_season=league_format_context.one_season_for_settings(league_value_settings.detect_league_value_settings_from_payload(league)),
             league=league,
             roster=my_roster,
             roster_rows=roster_rows,
@@ -17846,11 +17867,13 @@ def get_gm_plan(
     # Sleeper's real settings.trade_deadline drives the deadline phase
     # (modules.league_calendar), not the old hardcoded weeks 4-11.
     trade_window = league_calendar.trade_window(league)
+    standing = playoff_bracket.roster_standing(league_id, my_roster.get("roster_id"), league)
     season_phase = gm_plan.derive_season_phase(
         current_week,
         playoff_week_start,
         league_calendar.trade_deadline_week(league) if league_calendar.is_in_season(league) else None,
-        playoff_bracket.roster_bracket_status(league_id, my_roster.get("roster_id"), league)["status"],
+        standing["status"],
+        season_over=standing["season_over"],
     )
 
     declared_team_stance = _fetch_team_stance(config, user_id, access_token, league_id)

@@ -474,3 +474,29 @@ def test_a_starter_bids_more_of_the_pool_with_few_weeks_left_than_early():
     assert any("weeks left" in r or "week left" in r for r in late.reasons + early.reasons)
     assert faab.season_urgency(None) == (1.0, None)
     assert faab.season_urgency(17)[1] == 1
+
+
+def _bid(remaining, min_bid, **kw):
+    return faab.recommend_faab_guidance(
+        player_score=kw.pop("player_score", 4000), position="RB", is_starter=True, budget=100, league_settings={},
+        remaining_budget=remaining, min_bid=min_bid, week=10, waiver_mode="faab", available=kw.pop("available", True),
+    )
+
+
+def test_no_faab_left_says_so_and_a_zero_claim_is_named_when_the_league_allows_it():
+    zero = _bid(0, 0)
+    assert (zero.point_bid, zero.low_bid, zero.high_bid) == (0, 0, 0)
+    assert "$0 FAAB left" in zero.rationale and "$0 claim" in zero.rationale and "unavailable" not in zero.rationale
+    blocked = _bid(0, 1)
+    assert blocked.point_bid == 0 and "$0 FAAB left" in blocked.rationale and "minimum bid is $1" in blocked.rationale
+
+
+def test_a_minimum_bid_above_what_is_left_has_its_own_reason():
+    g = _bid(3, 5)
+    assert g.point_bid == 0 and g.rationale == "The minimum bid is $5 and you have $3 left, so you cannot bid."
+
+
+def test_an_unavailable_or_valueless_player_keeps_the_old_reason():
+    for g in (_bid(50, 0, available=False), _bid(50, 0, player_score=0), _bid(0, 0, available=False)):
+        assert g.rationale == "No bid: player is unavailable or has no usable dynasty value."
+    assert _bid(50, 0).point_bid > 0

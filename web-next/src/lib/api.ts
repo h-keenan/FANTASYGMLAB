@@ -1,4 +1,5 @@
 import type { DeskGlance, DeskLive, DeskMoves, GameKeyPlayers } from "./deskTypes";
+import { simDeviceTimeZone } from "./deviceTimeZone";
 import { createBasketballClient } from "./basketball";
 import type { DraftSignalRow } from "./draftSignals";
 import type { PlayoffBracket } from "./playoffBracket";
@@ -666,6 +667,8 @@ export interface DashboardResponse {
   sleeper_data_as_of?: string;
   /** Additive; absent on older servers, null when there is nothing real to show. */
   this_week?: ThisWeek | null;
+  /** Sleeper's league status, sent only with an empty roster so the page can tell a draft still running from a team with no players. */
+  league_status?: string;
   items: BriefingItem[];
   quiet: boolean;
   quiet_reason: string;
@@ -2600,6 +2603,7 @@ export type GmPlanSeasonPhase =
   | "trade_deadline_approach"
   | "post_deadline"
   | "playoff_push"
+  | "season_over"
   | "offseason_adjacent";
 
 export type GmPlanFocusStatus = "signal_found" | "no_signal";
@@ -5686,8 +5690,9 @@ export const api = {
     lobbyCall<SimLobbyEnvelope>(code, "/join", { method: "POST", jsonBody: seat ? { seat, ...(birth ?? {}) } : { team_name: teamName, ...(birth ?? {}) } }),
   leaveSimLobby: (code: string) =>
     lobbyCall<SimLobbyEnvelope>(code, "/leave", { method: "POST", jsonBody: {} }),
+  // The starter's own IANA time zone goes with the start, so a new friends league keeps its game time on the wall clock through daylight saving.
   startSimLobby: (code: string) =>
-    lobbyCall<SimLobbyEnvelope>(code, "/start", { method: "POST", jsonBody: {} }),
+    lobbyCall<SimLobbyEnvelope>(code, "/start", { method: "POST", jsonBody: simDeviceTimeZone() }),
   enterSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>

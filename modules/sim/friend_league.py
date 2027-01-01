@@ -27,6 +27,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
 from modules.sim import draft_config, friend_rules
+from modules.sim import friend_clock as clock
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
 from modules.sim.game_state import Emitter, clear_seat_prefs, switch_on
@@ -275,7 +276,7 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
 
 
 def start(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], user_id: str, *, pro: bool, game_store: Any, now: datetime,
-          kickoff: datetime | None = None) -> dict[str, Any]:
+          kickoff: datetime | None = None, time_zone: Any = None) -> dict[str, Any]:
     """The host starts the lobby on the shared engine (or repeats the call: every step below is safe to run again).
     Returns ``reply(row=<the started lobby row>)`` or a reason (``not_enough_members``, ``premium_required``)."""
 
@@ -305,11 +306,11 @@ def start(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], use
     row = lobbies.by_id(lid) or dict(row)
     if not is_shared(row):
         return reply("lobby_started")  # started by the own-copy start (the flag was off): nothing to do here
-    ensure_league(lobbies, leagues, row, now, kickoff)
+    ensure_league(lobbies, leagues, row, now, kickoff, time_zone)
     return reply(row=lobbies.by_id(lid) or row)
 
 
-def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], now: datetime, kickoff: datetime | None = None) -> None:
+def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], now: datetime, kickoff: datetime | None = None, time_zone: Any = None) -> None:
     """Make the shared league for a started lobby, or finish making it. Idempotent at every step (the league's id is the lobby's).
     A live draft with no time gets its concrete start here (the lobby's start plus a day, see ``draft_config.concrete_start``), so the league never has a null one."""
 
@@ -326,7 +327,8 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         "teams": t["teams"], "season_days": friend_rules.season_weeks(t["teams"], rules["playoff_teams"]), "opens_at": iso(now), "starts_at": iso(now),
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
         "host_user_id": str(row["host_user_id"]) if row.get("host_user_id") else None, "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1,
-                                                                                         **({} if row.get("real_season") is not None else {"autosub_v": AUTOSUB_VERSION})},  # autosub: a NEW league only, never a real NFL league  # a NEW league's AI drafts ignore age; older rows replay as they did
+                                                                                         **({} if row.get("real_season") is not None else {"autosub_v": AUTOSUB_VERSION}),
+                                                                                         **({"game_clock": zone} if row.get("real_season") is None and (zone := clock.pending_clock(time_zone)) else {})},  # autosub: a NEW league only, never a real NFL league  # a NEW league's AI drafts ignore age; older rows replay as they did
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })

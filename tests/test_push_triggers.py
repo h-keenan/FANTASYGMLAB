@@ -1238,7 +1238,7 @@ def _lineup_items(starters, **kwargs):
         league_id="L1", league_name="Secret League", league=kwargs.pop("league", _league()),
         my_roster={"players": ["p1", "p2", "p3"], "starters": starters},
         players_df=_lineup_players(), games=kwargs.pop("games", _games_frame()),
-        now=kwargs.pop("now", _NOW),
+        now=kwargs.pop("now", _NOW), **kwargs,
     )
 
 
@@ -1291,14 +1291,14 @@ def test_new_categories_are_toggleable_and_titled():
     assert push_triggers.push_item_allowed(prefs, user_id="u1", category="waiver_reminder")
 
 
-def _waiver_item(monkeypatch, *, now, league=None, need_fit=True, needed=("RB",), roster_settings=None):
+def _waiver_item(monkeypatch, *, now, league=None, need_fit=True, needed=("RB",), roster_settings=None, standing=None, fmt=None):
     players = pd.DataFrame(
         [
             {"player_id": "p1", "name": "Mine", "position": "WR", "team": "KC"},
             {"player_id": "fa1", "name": "Free", "position": "RB", "team": "BUF"},
         ]
     )
-    monkeypatch.setattr(push_triggers.league_value_settings, "detect_league_value_settings_from_payload", lambda lg: {})
+    monkeypatch.setattr(push_triggers.league_value_settings, "detect_league_value_settings_from_payload", lambda lg: {"league_format": fmt} if fmt else {})
     # The need model itself is covered in tests/test_roster_value_model.py; this
     # test is about the reminder's timing and its use of the result.
     monkeypatch.setattr(push_triggers.roster_value_model, "league_needs", lambda **k: league_needs({}))
@@ -1313,7 +1313,7 @@ def _waiver_item(monkeypatch, *, now, league=None, need_fit=True, needed=("RB",)
         league_id="L1", league_name="Secret League",
         league=league or _league(waiver_type=0, waiver_day_of_week=2),
         my_roster={"players": ["p1"], "settings": roster_settings or {}},
-        rosters=[{"players": ["p1"]}], players_df=players, score_field="dynasty_score", now=now,
+        rosters=[{"players": ["p1"]}], players_df=players, score_field="dynasty_score", now=now, standing=standing,
     )
 
 
@@ -1498,7 +1498,7 @@ def test_weekly_roundup_not_rebuilt_once_sent():
 # --- "steal available now" -----------------------------------------------------------------------
 
 
-def _steal_item(monkeypatch, *, acquisition="free_agent_now", steal=True, needed=("RB",)):
+def _steal_item(monkeypatch, *, acquisition="free_agent_now", steal=True, needed=("RB",), standing=None, fmt=None):
     players = pd.DataFrame(
         [
             {"player_id": "p1", "name": "Mine", "position": "WR", "team": "KC"},
@@ -1512,7 +1512,7 @@ def _steal_item(monkeypatch, *, acquisition="free_agent_now", steal=True, needed
         return out
 
     monkeypatch.setattr(push_triggers.acquisition_status, "annotate_league_wire", fake_annotate)
-    monkeypatch.setattr(push_triggers.league_value_settings, "detect_league_value_settings_from_payload", lambda lg: {})
+    monkeypatch.setattr(push_triggers.league_value_settings, "detect_league_value_settings_from_payload", lambda lg: {"league_format": fmt} if fmt else {})
     monkeypatch.setattr(push_triggers.roster_value_model, "league_needs", lambda **k: league_needs({}))
     monkeypatch.setattr(push_triggers.dashboard_engine, "build_team_needs_assessment", lambda *a, **k: object())
     monkeypatch.setattr(push_triggers.dashboard_engine, "get_needed_positions", lambda *a, **k: list(needed))
@@ -1524,8 +1524,16 @@ def _steal_item(monkeypatch, *, acquisition="free_agent_now", steal=True, needed
     return push_triggers.waiver_steal_push_item(
         league_id="L1", league_name="Secret League", league=_league(waiver_type=0),
         my_roster={"players": ["p1"]}, rosters=[{"players": ["p1"]}], players_df=players,
-        score_field="dynasty_score", now=_TUESDAY_3PM_ET,
+        score_field="dynasty_score", now=_TUESDAY_3PM_ET, standing=standing,
     )
+
+
+def test_steal_alert_is_silent_for_a_redraft_team_that_is_out_or_done_and_kept_in_dynasty(monkeypatch):
+    out = {"status": "eliminated", "season_over": False}
+    assert _steal_item(monkeypatch, standing=out, fmt="redraft") is None
+    assert _steal_item(monkeypatch, standing={"status": "champion", "season_over": True}, fmt="redraft") is None
+    for fmt in ("dynasty", "keeper"):
+        assert _steal_item(monkeypatch, standing=out, fmt=fmt) is not None
 
 
 def test_steal_alert_item_shape(monkeypatch):
@@ -1800,3 +1808,21 @@ def test_with_web_push_off_the_sweep_reads_no_browser_subscriptions(monkeypatch)
     with patch("modules.push_triggers.supabase_http.get") as get:
         assert push_triggers.fetch_web_push_subscriptions(_config()) == {}
     get.assert_not_called()
+
+
+def test_lineup_lock_is_silent_for_the_champion_and_a_finished_season_but_not_a_live_consolation():
+    args = dict(league=_league(), games=_games_frame(), now=_NOW)
+    assert _lineup_items(["p1", "p2", "p3"], season_over=True) == []
+    assert _lineup_items(["p1", "p2", "p3"], bracket_status="champion", season_over=True) == []
+    assert _lineup_items(["p1", "p2", "p3"], bracket_status="eliminated") == []
+    assert _lineup_items(["p1", "p2", "p3"], bracket_status="consolation") != []  # a live consolation game still gets its reminder
+    assert args["league"]
+
+
+def test_waiver_reminder_is_silent_for_a_redraft_team_that_is_out_and_kept_in_dynasty_and_keeper(monkeypatch):
+    out = {"status": "eliminated", "season_over": False}
+    assert _waiver_item(monkeypatch, now=_TUESDAY_3PM_ET, standing=out, fmt="redraft") is None
+    assert _waiver_item(monkeypatch, now=_TUESDAY_3PM_ET, standing={"status": "alive", "season_over": True}, fmt="redraft") is None
+    for fmt in ("dynasty", "keeper", None):
+        assert _waiver_item(monkeypatch, now=_TUESDAY_3PM_ET, standing=out, fmt=fmt) is not None, fmt
+    assert _waiver_item(monkeypatch, now=_TUESDAY_3PM_ET, standing={"status": "alive", "season_over": False}, fmt="redraft") is not None

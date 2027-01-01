@@ -47,6 +47,7 @@ import {
   commissionerRows,
   extendBody,
   gameTimeBody,
+  viewerTimeZone,
   gameTimeChoices,
   gameTimeLocalText,
   nextGameText,
@@ -168,7 +169,7 @@ function TimeForm({ c, now, busy, submit, error }: FormProps) {
       <AppText style={styles.body}>Games run at {gameTimeLocalText(tool.current, now)} now. Times here are in your time zone, and everyone sees their own.</AppText>
       <SegmentedTabBar<string> scrollable options={choices.map((o) => ({ key: o.key, label: o.label }))} active={pick} onChange={setPick} />
       <Problem text={error} />
-      <Button label={COMMISSIONER_TIME_LABEL} loading={busy} disabled={same} disabledReason="Pick a different time to save." onPress={() => submit('game-time', gameTimeBody(pick))} />
+      <Button label={COMMISSIONER_TIME_LABEL} loading={busy} disabled={same} disabledReason="Pick a different time to save." onPress={() => submit('game-time', gameTimeBody(pick, viewerTimeZone()))} />
     </View>
   );
 }

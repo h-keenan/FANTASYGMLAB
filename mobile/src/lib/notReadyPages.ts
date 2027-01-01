@@ -2,7 +2,7 @@
  * The per-page not-ready sentences and the button under them (mobile only; the shared classification is notReadyMessages.ts,
  * byte-identical with web). Each page words the "link your account" and "empty roster" reasons its own way, as the web pages do.
  */
-import { notReadyReasonMessage } from './notReadyMessages.ts';
+import { notReadyReasonMessage, todayEmptyRosterCopy } from './notReadyMessages.ts';
 import { ALERTS_LINK_ACCOUNT, ALERTS_USER_NOT_FOUND, MATCHUP_EMPTY_ROSTER, MATCHUP_LINK_ACCOUNT, MATCHUP_NOT_ON_TEAM, TRADE_HUB_EMPTY_ROSTER, TRADE_HUB_LINK_ACCOUNT } from './notReadyCopy.ts';
 
 const LEAGUE_LINK_REASONS = new Set(['no_sleeper_username_linked', 'sleeper_user_not_found', 'not_a_member_of_league']);
@@ -40,10 +40,10 @@ export const matchupReasonMessage = (reason: string, platform: string = ''): str
     ? MATCHUP_NOT_ON_TEAM
     : notReadyReasonMessage(reason, { linkAccount: MATCHUP_LINK_ACCOUNT, emptyRoster: MATCHUP_EMPTY_ROSTER }, platform);
 
-export const todayReasonMessage = (reason: string, platform: string = ''): string | null =>
+export const todayReasonMessage = (reason: string, platform: string = '', leagueStatus?: string | null): string | null =>
   notReadyReasonMessage(reason, {
     linkAccount: 'Connect your Sleeper account to see what to do today.',
-    emptyRoster: "Your roster doesn't have any players yet. This is expected if your draft is still in progress.",
+    emptyRoster: todayEmptyRosterCopy(leagueStatus),
   }, platform);
 
 /** League Rankings: why there are no teams to rank yet (the same three sentences as web's teamRankingsReasonMessage). */

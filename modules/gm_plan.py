@@ -48,6 +48,7 @@ PHASE_EARLY_SEASON = "early_season"
 PHASE_TRADE_DEADLINE_APPROACH = "trade_deadline_approach"
 PHASE_POST_DEADLINE = "post_deadline"
 PHASE_PLAYOFF_PUSH = "playoff_push"
+PHASE_SEASON_OVER = "season_over"
 PHASE_OFFSEASON_ADJACENT = "offseason_adjacent"
 
 SEASON_PHASES: tuple[str, ...] = (
@@ -55,6 +56,7 @@ SEASON_PHASES: tuple[str, ...] = (
     PHASE_TRADE_DEADLINE_APPROACH,
     PHASE_POST_DEADLINE,
     PHASE_PLAYOFF_PUSH,
+    PHASE_SEASON_OVER,
     PHASE_OFFSEASON_ADJACENT,
 )
 
@@ -63,6 +65,7 @@ PHASE_LABELS: dict[str, str] = {
     PHASE_TRADE_DEADLINE_APPROACH: "Trade Deadline Approaching",
     PHASE_POST_DEADLINE: "Past the Trade Deadline",
     PHASE_PLAYOFF_PUSH: "Playoff Push",
+    PHASE_SEASON_OVER: "Season Over",
     PHASE_OFFSEASON_ADJACENT: "Offseason-Adjacent",
 }
 
@@ -99,11 +102,15 @@ def derive_season_phase(
     playoff_week_start: Any = None,
     trade_deadline_week: Any = None,
     bracket_status: Any = None,
+    season_over: bool = False,
 ) -> str:
     """Season-arc phase; a roster the real playoff bracket has knocked out never reads as "Playoff Push"
-    (``bracket_status`` is a ``modules.playoff_bracket`` status, None or "unknown" changes nothing)."""
+    (``bracket_status`` is a ``modules.playoff_bracket`` status, None or "unknown" changes nothing). A finished fantasy season
+    (``season_over``, from ``playoff_bracket.roster_standing``) is its own phase, whatever Sleeper's league status still says."""
 
     phase = _derive_season_phase(current_week, playoff_week_start, trade_deadline_week)
+    if season_over and phase != PHASE_OFFSEASON_ADJACENT:
+        return PHASE_SEASON_OVER
     if phase == PHASE_PLAYOFF_PUSH and playoff_bracket.is_out(bracket_status):
         return PHASE_POST_DEADLINE
     return phase
@@ -179,6 +186,7 @@ PHASE_HEADLINES: dict[str, str] = {
     PHASE_TRADE_DEADLINE_APPROACH: "The trade market is most active right now.",
     PHASE_POST_DEADLINE: "The trade deadline has passed — lineups and waivers decide the rest of your season.",
     PHASE_PLAYOFF_PUSH: "Playoff push — decisions carry more weight from here.",
+    PHASE_SEASON_OVER: "Your fantasy season is over.",
     PHASE_OFFSEASON_ADJACENT: "No live week detected — this reads as an offseason-adjacent plan.",
 }
 
@@ -245,7 +253,12 @@ ROSTER_NO_SIGNAL_WATCH_FOR = "No roster construction ranking is available for th
 INJURY_EXPOSURE_LABEL = "Injury Exposure"
 
 
+SEASON_OVER_LOOK_AHEAD = "Your fantasy season is over. Use this time to look ahead to next season."
+
+
 def _headline(stance: str, phase: str, one_season: bool = False) -> str:
+    if phase == PHASE_SEASON_OVER:  # nothing left to win: no "win-now" or "this week's lineup" clause
+        return PHASE_HEADLINES[PHASE_SEASON_OVER] if one_season else SEASON_OVER_LOOK_AHEAD
     phase_text = PHASE_HEADLINES.get(phase, PHASE_HEADLINES[PHASE_OFFSEASON_ADJACENT])
     stance_text = (ONE_SEASON_STANCE_PLAN_CLAUSES if one_season else STANCE_PLAN_CLAUSES).get(stance, NO_STANCE_PLAN_CLAUSE)
     return f"{phase_text} {stance_text}"

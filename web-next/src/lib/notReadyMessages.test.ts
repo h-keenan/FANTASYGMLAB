@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { matchupReasonMessage } from "./matchupPresentation";
 import { myTeamReasonMessage } from "./myTeamPresentation";
-import { notReadyReasonMessage } from "./notReadyMessages";
+import { notReadyReasonMessage, todayEmptyRosterCopy } from "./notReadyMessages";
 import { tradeAnalyzerReasonMessage } from "./tradeAnalyzerPresentation";
 
 describe("notReadyReasonMessage by platform", () => {
@@ -24,5 +24,16 @@ describe("notReadyReasonMessage by platform", () => {
     }
     expect(myTeamReasonMessage("not_a_member_of_league")).toMatch(/Link your Sleeper account/);
     expect(matchupReasonMessage("not_a_member_of_league")).toMatch(/./);
+  });
+});
+
+describe("todayEmptyRosterCopy", () => {
+  it("only a league before or during its draft says the draft may still be running", () => {
+    for (const status of [undefined, null, "", "pre_draft", "drafting"]) expect(todayEmptyRosterCopy(status)).toMatch(/draft is still in progress/);
+    for (const status of ["in_season", "complete"]) {
+      const text = todayEmptyRosterCopy(status);
+      expect(text).toMatch(/no players/);
+      expect(text).not.toMatch(/draft|\u2014/);
+    }
   });
 });

@@ -397,9 +397,18 @@ export function weekLengthBody(hours: number): { week_hours: number } {
   return { week_hours: hours };
 }
 
-/** Game time goes out as a UTC hour. */
-export function gameTimeBody(hhmm: string): { game_hour: number } {
-  return { game_hour: gameHourOf(hhmm) };
+/** The person's own IANA time zone ("America/New_York"), or undefined when the device does not say. */
+export function viewerTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Game time goes out as a UTC hour, plus the person's own zone so the league keeps the same wall-clock time through daylight saving. */
+export function gameTimeBody(hhmm: string, timeZone?: string): { game_hour: number; time_zone?: string } {
+  return timeZone ? { game_hour: gameHourOf(hhmm), time_zone: timeZone } : { game_hour: gameHourOf(hhmm) };
 }
 
 // ----------------------------------------------------------------------------------------------------- the answer

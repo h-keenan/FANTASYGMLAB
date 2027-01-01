@@ -295,12 +295,17 @@ def week_length(leagues: LeagueStore, league_id: str, user_id: str, body: Mappin
 
 
 def game_time(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
-    """Change the time of day (UTC, on the hour) games run. Same promises as the week length."""
+    """Change the time of day (on the hour in UTC, as the person's own picker sends it) games run. Same promises as the week length.
+
+    An optional ``time_zone`` (an IANA name such as ``America/New_York``) makes it a wall-clock time in that zone from now on, so it stays the
+    same time of day across daylight saving. No zone, or a name that is not one, keeps the league on UTC exactly as before."""
 
     hour = body.get("game_hour")
     if isinstance(hour, bool) or not isinstance(hour, int) or hour not in clock.GAME_HOURS:
         raise ValueError("game_hour must be a whole hour from 0 to 23 (UTC).")
     hhmm = f"{hour:02d}:00"
+    zone = clock.zone_info(body.get("time_zone"))
+    local = clock.local_from_utc_hour(hour, zone, now) if zone is not None else None
     league, _, err = _gate(leagues, league_id, user_id)
     if err:
         return err
@@ -311,16 +316,24 @@ def game_time(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[
         league = _fresh(leagues, league_id) or league
         if (off := _clock_ready(league)) is not None:
             return off
-        old = clock.game_time(league)
-        if hhmm == old:
+        old = clock.game_time(league, now)
+        current = clock.zoned_clock(league)
+        if zone is not None:
+            unchanged = current is not None and current[0].key == zone.key and current[1] == local
+        else:
+            unchanged = current is None and hhmm == old
+        if unchanged:
             return reply(changed=False, next_due_at=league["next_due_at"])
-        due, note = clock.plan_game_time(league, hhmm, now)
-        values: dict[str, Any] = {"game_time": hhmm}
+        due, note = clock.plan_game_time(league, hhmm, now, zone, local)
+        settings = {k: v for k, v in (league.get("settings") or {}).items() if k != "game_clock"}
+        if zone is not None:
+            settings["game_clock"] = {"tz": zone.key, "local": local}
+        values: dict[str, Any] = {"game_time": hhmm, "settings": settings}
         if iso(due) != league["next_due_at"]:
             values["next_due_at"] = iso(due)
         done, why = _clock_write(leagues, league, values, now)
         if done:
-            _log(leagues, league_id, "game_time_changed", user_id,
+            _log(leagues, league_id, "game_time_changed", user_id,  # the UTC form is what the apps rewrite into the reader's own zone
                  f"The commissioner moved game time from {old} to {hhmm} UTC." + (f" {note}" if note else ""), now,
                  changes=[{"field": "game_time", "label": "Game time", "from_text": f"{old} UTC", "to_text": f"{hhmm} UTC"}], next_due_at=iso(due))
             return reply(changed=True, game_time_utc=hhmm, next_due_at=iso(due), moved=iso(due) != league["next_due_at"], note=note)
@@ -737,7 +750,7 @@ def tools(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
     t = {
         "rename": _tool(True, current=str(league["name"]), max_length=NAME_MAX),
         "week_length": _tool(not clock_why, clock_why, current=cur, choices=[{"hours": h, "label": fs.WEEK_LABELS[h]} for h in fs.WEEK_HOURS]),
-        "game_time": _tool(not clock_why, clock_why, current=clock.game_time(league), unit="UTC", choices=[f"{h:02d}:00" for h in clock.GAME_HOURS]),
+        "game_time": _tool(not clock_why, clock_why, current=clock.game_time(league, now), unit="UTC", choices=[f"{h:02d}:00" for h in clock.GAME_HOURS]),
         "extend": _tool(not clock_why and not inside and used < clock.EXTEND_MAX_HOURS, clock_why or ("too_late" if inside else "limit_reached"),
                         choices=[h for h in clock.EXTEND_CHOICES if used + h <= clock.EXTEND_MAX_HOURS], extended_hours=used),
         "pause": _tool(not why and not paused and not running and due is not None and clock.pause_left_s(league) > 0,
@@ -785,7 +798,7 @@ def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
         "seats": rows,
         "switches": friend_rules.switch_view(league, editable=host and league["status"] == "playing", current={k: switch_on(state, k, snap) for k in friend_rules.SWITCHES}),
         "clock": {"week_hours": int(league["cadence_hours"]), "week_label": fs.WEEK_LABELS.get(int(league["cadence_hours"]), ""),
-                  "game_time_utc": clock.game_time(league), "next_due_at": league.get("next_due_at"), "extended_hours": int(league.get("extended_hours") or 0)},
+                  "game_time_utc": clock.game_time(league, now), "next_due_at": league.get("next_due_at"), "extended_hours": int(league.get("extended_hours") or 0)},
         "pause": {"paused": paused, "since": league.get("paused_at"), "resumes_by": clock.pause_ends_by(league),
                   "max_hours": clock.PAUSE_MAX_HOURS, "budget_hours": clock.PAUSE_BUDGET_HOURS,
                   "days_left": round(clock.pause_left_s(league) / 86400, 1), "remaining_seconds": clock.pause_remaining(league) if paused else None},

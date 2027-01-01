@@ -1450,6 +1450,7 @@ def lineup_lock_push_items(
     games: pd.DataFrame | None,
     now: datetime,
     bracket_status: str | None = None,
+    season_over: bool = False,
 ) -> list[dict[str, Any]]:
     """Lineup-lock reminders for one league, from real data only.
 
@@ -1466,7 +1467,7 @@ def lineup_lock_push_items(
 
     if games is None or not league_calendar.is_in_season(league) or league_calendar.is_best_ball(league):
         return []
-    if bracket_status == playoff_bracket.ELIMINATED:
+    if bracket_status == playoff_bracket.ELIMINATED or season_over:  # out, or the final is decided / the bracket's weeks are past (the champion too)
         return []
     week = league_calendar.current_league_week(league)
     try:
@@ -1559,6 +1560,7 @@ def waiver_reminder_push_item(
     players_df: pd.DataFrame,
     score_field: str,
     now: datetime,
+    standing: Mapping[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """A waiver reminder only when both signals are real; otherwise None.
 
@@ -1577,6 +1579,8 @@ def waiver_reminder_push_item(
     """
 
     if not league_calendar.is_in_season(league):
+        return None
+    if playoff_bracket.waiver_push_quiet(league, standing):  # a redraft team that is out, or whose season is over (dynasty keeps these)
         return None
     settings = league.get("settings") if isinstance(league.get("settings"), Mapping) else {}
     mode = faab.sleeper_waiver_mode(league)
@@ -1647,6 +1651,7 @@ def waiver_steal_push_item(
     players_df: pd.DataFrame,
     score_field: str,
     now: datetime,
+    standing: Mapping[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """"A starter-level free agent can be added right now" (no claim, no bid), else None.
 
@@ -1659,6 +1664,8 @@ def waiver_steal_push_item(
     and the daily / weekly caps."""
 
     if not league_calendar.is_in_season(league):
+        return None
+    if playoff_bracket.waiver_push_quiet(league, standing):
         return None
     roster_ids = {str(pid) for pid in (my_roster.get("players") or [])}
     if not roster_ids or players_df is None or players_df.empty:
@@ -2066,6 +2073,7 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
             try:
                 if my_roster is not None and league_payload:
                     now = _utcnow()
+                    standing = playoff_bracket.roster_standing(league_id, my_roster.get("roster_id"), league_payload)
                     if league_calendar.is_in_season(league_payload) and push_item_allowed(
                         preferences, user_id=user_id, category="lineup_lock"
                     ):
@@ -2083,9 +2091,8 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                                 players_df=players_df,
                                 games=games_holder["games"],
                                 now=now,
-                                bracket_status=playoff_bracket.roster_bracket_status(
-                                    league_id, my_roster.get("roster_id"), league_payload
-                                )["status"],
+                                bracket_status=standing["status"],
+                                season_over=standing["season_over"],
                             )
                         )
                     if push_item_allowed(preferences, user_id=user_id, category="waiver_reminder"):
@@ -2098,6 +2105,7 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                             players_df=players_df,
                             score_field=score_field,
                             now=now,
+                            standing=standing,
                         )
                         if waiver_item:
                             push_items.append(waiver_item)
@@ -2110,6 +2118,7 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                             players_df=players_df,
                             score_field=score_field,
                             now=now,
+                            standing=standing,
                         )
                         if steal_item:
                             push_items.append(steal_item)

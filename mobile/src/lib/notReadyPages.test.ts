@@ -68,3 +68,12 @@ test('an imported league that lost your team says so in its own platform words a
   assert.match(String(myTeamReasonMessage('not_a_member_of_league')), /Link your Sleeper account/);
   assert.deepEqual(notReadyAction('not_a_member_of_league'), { kind: 'account', label: 'Open Account' });
 });
+
+test('an empty roster in a live or finished league never says the draft is in progress', () => {
+  for (const status of [undefined, null, '', 'pre_draft', 'drafting']) assert.match(String(todayReasonMessage('empty_roster', '', status)), /draft is still in progress/);
+  for (const status of ['in_season', 'complete']) {
+    const text = String(todayReasonMessage('empty_roster', '', status));
+    assert.match(text, /no players/);
+    assert.ok(!/draft|\u2014/.test(text));
+  }
+});

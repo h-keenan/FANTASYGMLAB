@@ -46,3 +46,13 @@ export function notReadyReasonMessage(
   }
   return null;
 }
+
+/**
+ * The Today page's line for an empty roster. Only a league before or during its draft can say the draft may still be running;
+ * a league in season or finished (`league_status` from the Dashboard answer) just says the team has no players.
+ */
+export function todayEmptyRosterCopy(leagueStatus?: string | null): string {
+  if (leagueStatus === "in_season") return "Your team has no players right now. Add some from the waiver wire.";
+  if (leagueStatus === "complete") return "This league is over and your team has no players.";
+  return "Your roster doesn't have any players yet. This is expected if your draft is still in progress.";
+}

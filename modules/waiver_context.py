@@ -14,7 +14,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from modules import injury_status
+from modules import injury_status, playoff_weeks
 from modules.coerce import float_nan_to_none
 
 # Positions where "the player directly behind my guy" is a real depth-chart idea.
@@ -164,21 +164,11 @@ def playoff_week_start(league: Mapping[str, Any] | None) -> int:
 
 
 def playoff_week_count(league: Mapping[str, Any] | None) -> int:
-    """Fantasy playoff rounds from the league's ``playoff_teams`` (2-4: 2 rounds,
-    5-8: 3, 9-16: 4); 3 when the league does not say."""
+    """NFL weeks the league's bracket takes (rounds from ``playoff_teams``, two-week
+    rounds counted); 3 when the league does not say."""
 
-    try:
-        teams = int(((league or {}).get("settings") or {}).get("playoff_teams") or 0)
-    except (TypeError, ValueError):
-        teams = 0
-    if teams <= 0:
-        return DEFAULT_PLAYOFF_WEEKS
-    size = 2
-    rounds = 1
-    while size < teams:
-        size *= 2
-        rounds += 1
-    return rounds
+    settings = (league or {}).get("settings")
+    return playoff_weeks.playoff_week_count(settings if isinstance(settings, Mapping) else {}, default_rounds=DEFAULT_PLAYOFF_WEEKS)
 
 
 def late_season(week: int, playoff_start: int) -> bool:
