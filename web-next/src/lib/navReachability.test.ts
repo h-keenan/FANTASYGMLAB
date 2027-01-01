@@ -136,4 +136,3 @@ describe("the header menu still reaches everything the switcher and the More she
     expect(playItems({ daily: true, gauntlet: false, chat: false }).map((i) => i.key)).toEqual(["home", "daily"]);
   });
 });
-
