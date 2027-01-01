@@ -2010,6 +2010,7 @@ export type GmPlanSeasonPhase =
   | 'trade_deadline_approach'
   | 'post_deadline'
   | 'playoff_push'
+  | 'season_over'
   | 'offseason_adjacent';
 
 export type GmPlanFocusStatus = 'signal_found' | 'no_signal';

@@ -16069,7 +16069,12 @@ def _dashboard_this_week(
                         bye_ids.add(player_id)
                     elif matchup is not None and nfl_schedule.game_has_started(matchup) is True:
                         locked_ids.add(player_id)
+        over = False
+        if league_calendar.is_in_season(league):  # one-season-over rule, no Sleeper read before the playoffs start (modules.playoff_bracket)
+            over = bool(playoff_bracket.roster_standing(str(league.get("league_id") or ""), my_roster.get("roster_id"), league)["season_over"])
         return this_week.build_this_week(
+            season_over=over,
+            one_season=league_format_context.one_season_for_settings(league_value_settings.detect_league_value_settings_from_payload(league)),
             league=league,
             roster=my_roster,
             roster_rows=roster_rows,
@@ -17862,11 +17867,13 @@ def get_gm_plan(
     # Sleeper's real settings.trade_deadline drives the deadline phase
     # (modules.league_calendar), not the old hardcoded weeks 4-11.
     trade_window = league_calendar.trade_window(league)
+    standing = playoff_bracket.roster_standing(league_id, my_roster.get("roster_id"), league)
     season_phase = gm_plan.derive_season_phase(
         current_week,
         playoff_week_start,
         league_calendar.trade_deadline_week(league) if league_calendar.is_in_season(league) else None,
-        playoff_bracket.roster_bracket_status(league_id, my_roster.get("roster_id"), league)["status"],
+        standing["status"],
+        season_over=standing["season_over"],
     )
 
     declared_team_stance = _fetch_team_stance(config, user_id, access_token, league_id)

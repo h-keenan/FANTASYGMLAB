@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Mapping
 
-from modules import league_calendar
+from modules import league_calendar, playoff_weeks
 
 logger = logging.getLogger(__name__)
 
@@ -190,3 +190,63 @@ def league_playoff_field(league_id: str, league: Mapping[str, Any] | None) -> se
     except Exception:
         logger.warning("playoff field unavailable (league=%s)", league_id, exc_info=True)
         return None
+
+
+# ---------------------------------------------------------------- "the fantasy season is over"
+#
+# One rule, never waiting for Sleeper to flip its league status: the season is over when the bracket's final has a winner, or the league's
+# week is past the last playoff week (``modules.playoff_weeks``: two-week rounds counted). A roster that is still in a live consolation game or
+# a two-week final is NOT over: both of those run inside the bracket's weeks and leave the final undecided.
+
+
+def final_decided(winners: Any) -> bool:
+    """The championship match (``p`` = 1) has a winner."""
+
+    return any(m.get("p") == 1 and _decided(m) for m in _matches(winners))
+
+
+def week_past_bracket(league: Mapping[str, Any] | None) -> bool:
+    """Pure: the league's current week is after the last week its bracket can run (no Sleeper call)."""
+
+    if not isinstance(league, Mapping) or not playoffs_started(league):
+        return False
+    settings = league.get("settings") if isinstance(league.get("settings"), Mapping) else {}
+    try:
+        start = int(settings.get("playoff_week_start") or 0)
+    except (TypeError, ValueError):
+        return False
+    week = league_calendar.current_league_week(league)
+    return bool(start > 0 and week and week > playoff_weeks.playoff_last_week(settings, start))
+
+
+def roster_standing(league_id: str, roster_id: Any, league: Mapping[str, Any] | None) -> dict[str, Any]:
+    """``roster_bracket_status`` plus ``season_over`` (see above). The same two cached bracket reads, and none before the playoffs start.
+    Never raises; on a read gap the week rule alone decides."""
+
+    over = week_past_bracket(league)
+    status = unknown()
+    try:
+        if league_id and str(league_id).isdigit() and playoffs_started(league):
+            from modules import sleeper
+
+            winners = sleeper.get_winners_bracket(str(league_id))
+            if winners:
+                status = derive_roster_status(winners, sleeper.get_losers_bracket(str(league_id)), roster_id)
+                over = over or final_decided(winners)
+    except Exception:
+        logger.warning("playoff standing unavailable (league=%s)", league_id, exc_info=True)
+    return {**status, "season_over": over or status["status"] == CHAMPION}
+
+
+def waiver_push_quiet(league: Mapping[str, Any] | None, standing: Mapping[str, Any] | None) -> bool:
+    """Waiver reminders and steals stay silent for a redraft team that is out of the bracket, or whose season is over: nothing carries to next
+    season, so a pickup is worth nothing. Dynasty and keeper leagues keep them (pickups hold value). No standing (unknown) changes nothing."""
+
+    if not standing or not (standing.get("season_over") or is_out(standing.get("status"))):
+        return False
+    from modules import league_format_context, league_value_settings
+
+    try:
+        return league_format_context.one_season_for_settings(league_value_settings.detect_league_value_settings_from_payload(league))
+    except Exception:
+        return False

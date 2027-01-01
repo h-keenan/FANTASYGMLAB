@@ -202,3 +202,13 @@ def test_an_empty_roster_in_a_league_past_its_draft_never_points_at_the_draft():
     for status in ("", "pre_draft", "drafting", "something_new"):
         assert this_week.not_ready_this_week("empty_roster", status)["next_action"]["route"] == "draft_center"
     assert this_week.not_ready_this_week("no_sleeper_username_linked", "in_season")["next_action"]["route"] == "connect_league"
+
+
+def test_a_finished_season_replaces_the_rows_in_a_league_sleeper_still_calls_in_season():
+    league = {"status": "in_season", "settings": {"leg": 17, "playoff_week_start": 14}}
+    kw = dict(league=league, roster={}, roster_rows={}, bye_player_ids=[], items=[], trade_records=[])
+    dynasty = this_week.build_this_week(season_over=True, one_season=False, **kw)
+    assert dynasty["mode"] == "next_action" and dynasty["rows"] == [] and "next season" in dynasty["next_action"]["headline"]
+    assert "playoff" not in str(dynasty).lower() and chr(0x2014) not in str(dynasty)
+    assert this_week.build_this_week(season_over=True, one_season=True, **kw) is None  # redraft: nothing to point at
+    assert (this_week.build_this_week(**kw) or {}).get("mode") != "next_action"  # the default is unchanged

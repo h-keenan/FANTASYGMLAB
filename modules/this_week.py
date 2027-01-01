@@ -342,11 +342,23 @@ def build_this_week(
     trade_records: list[Any] | None,
     stance: str = "",
     locked_player_ids: Iterable[str] = (),
+    season_over: bool = False,
+    one_season: bool = False,
 ) -> dict[str, Any] | None:
-    """The "This week" payload, or None when there is nothing real to show."""
+    """The "This week" payload, or None when there is nothing real to show.
+
+    ``season_over`` (``modules.playoff_bracket.roster_standing``: the final has a winner or the bracket's weeks are past) replaces the
+    three rows whatever Sleeper's status still says: a dynasty or keeper team is pointed at next season, a redraft team gets no strip."""
 
     if not league_calendar.is_in_season(league):
         return offseason_this_week(league)
+    if season_over:
+        return None if one_season else _next_action(
+            "Find trade targets",
+            "Your fantasy season is over. Trades are how you get ready for next season.",
+            "trade_hub",
+            "Look ahead to next season",
+        )
     league = league or {}
     week = league_calendar.current_league_week(league)
     item_list = list(items)
