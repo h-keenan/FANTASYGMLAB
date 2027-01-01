@@ -37,7 +37,6 @@ import PlayerIdentityRow from './PlayerIdentityRow';
 import PremiumLock from './PremiumLock';
 import SectionHeading from './SectionHeading';
 import ToneBadge from './ToneBadge';
-import ValuesCredit from './ValuesCredit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import {
@@ -67,6 +66,7 @@ import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { usePlanVersion } from '../lib/planChange';
+import { clockFromStamp } from '../lib/displayFormat';
 import { Collapse } from './Presence';
 
 
@@ -364,7 +364,6 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
             ) : null}
           </>
         )}
-        <ValuesCredit />
     </View>
   );
 }
@@ -557,7 +556,7 @@ function DraftBoard({
         <Button label="Refresh Draft" variant="secondary" onPress={onRefresh} loading={refreshing} disabled={refreshing} style={styles.flex} />
       </View>
       <AppText style={[styles.muted, styles.centerText]}>
-        Last updated: {state.last_updated} · Polls every 12s
+        Updated {clockFromStamp(state.last_updated)} · refreshes on its own
       </AppText>
     </View>
   );

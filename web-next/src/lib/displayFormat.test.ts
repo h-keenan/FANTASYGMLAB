@@ -5,7 +5,7 @@ import { formatDelta } from "./gamesPresentation";
 import { idpRowSummary } from "./idpPresentation";
 import { matchupHeroView } from "./matchupView";
 import { winPercent } from "./matchupPlanner";
-import { formatSigned, plural, winChancePercent } from "./displayFormat";
+import { clockFromStamp, formatSigned, plural, winChancePercent } from "./displayFormat";
 import { vsAvgLine } from "./playoffSosView";
 
 describe("displayFormat", () => {
@@ -48,5 +48,17 @@ describe("displayFormat", () => {
     expect(communityVerdictDetail({ production: { avg_net_per_week: -0.02 }, value: { net_delta_pct: -0.4 } } as never)).toBe(
       "0.0 PPR pts/wk edge since the trade · 0% value trend edge",
     );
+  });
+});
+
+describe("clockFromStamp", () => {
+  it("turns the server's UTC stamp into a clock time and never a raw date", () => {
+    const out = clockFromStamp("2027-01-01 15:18:21 UTC");
+    expect(out).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
+    expect(clockFromStamp("2027-01-01T15:18:21.048Z")).toBe(out);
+  });
+  it("hands back what it cannot read and an empty line for nothing", () => {
+    expect(clockFromStamp("soon")).toBe("soon");
+    expect(clockFromStamp(null)).toBe("");
   });
 });

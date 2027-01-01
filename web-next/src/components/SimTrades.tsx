@@ -38,7 +38,6 @@ import {
   TRADES_MAKER_TITLE,
   TRADES_MAKE_LABEL,
   TRADES_NEXT,
-  TRADES_NONE,
   TRADES_PARTNER_TITLE,
   TRADES_PICK_PLAYERS,
   TRADES_SEND_LABEL,
@@ -89,6 +88,8 @@ import {
   tradeReasonMessage,
   tradeRoute,
   tradeRulesLine,
+  tradeRulesShown,
+  tradesNoneLine,
   tradeSections,
   tradesBlocked,
   tradesClosedLine,
@@ -489,13 +490,13 @@ function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre
     <>
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-extrabold">{TRADES_TITLE}</h1>
-        <p className="text-sm" style={muted}>{tradeRulesLine(centre)}</p>
+        {tradeRulesShown(centre) ? <p className="text-sm" style={muted}>{tradeRulesLine(centre)}</p> : null}
       </div>
       {closed ? <Surface><p className="text-sm" role="status" data-testid="trades-closed">{closed}</p></Surface> : null}
       {paused ? <p className="text-sm" style={muted} data-testid="trades-paused">{paused}</p> : null}
       {canMakeOffer(centre) ? <Button fullWidth onClick={() => setMaker(EMPTY_DRAFT)}>{TRADES_MAKE_LABEL}</Button> : null}
       {noOffer ? <p className="text-sm" style={muted} data-testid="trades-no-offer">{noOffer}</p> : null}
-      {sections.length === 0 ? <p className="text-sm" style={muted} data-testid="trades-none">{TRADES_NONE}</p> : null}
+      {sections.length === 0 ? <p className="text-sm" style={muted} data-testid="trades-none">{tradesNoneLine(centre)}</p> : null}
       <TradeSectionList sections={sections} onOpen={(x) => setOpen(x.id)} />
       {offer ? (
         <OfferSheet

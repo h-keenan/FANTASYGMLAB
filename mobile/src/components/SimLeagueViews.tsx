@@ -664,7 +664,7 @@ function FinalView({ id, day, friend, trades, chat, onChat, result, reload, onLe
         </View>
       </Surface>
       <SimChatEntry leagueId={id} chat={chat} onOpen={onChat} />
-      {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}
+      {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} complete /> : null}
       {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} /> : null}
       <SectionHeading title="Final table" />
       <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />

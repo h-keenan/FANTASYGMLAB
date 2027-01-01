@@ -72,10 +72,10 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
           style={{ color: "inherit", minHeight: "var(--touch-target-min)" }}
         >
           {ring.mine != null ? (
-            <span className="flex items-baseline gap-2 tabular-nums" data-testid="today-matchup-score">
-              <TickNumber value={Number(ring.mine)} className="hero-numeral text-2xl font-bold leading-none min-[420px]:text-3xl" />
+            <span className="flex items-baseline gap-2 tabular-nums max-[359px]:gap-1" data-testid="today-matchup-score">
+              <TickNumber value={Number(ring.mine)} className="hero-numeral text-2xl font-bold leading-none max-[359px]:text-title-sm min-[420px]:text-3xl" />
               <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }}>vs</span>
-              <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-bold leading-none min-[420px]:text-3xl" />
+              <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-bold leading-none max-[359px]:text-title-sm min-[420px]:text-3xl" />
             </span>
           ) : (
             <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">{ring.beforeKickoff ? "Games have not started" : "Score not available yet"}</span>

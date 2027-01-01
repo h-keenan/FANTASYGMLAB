@@ -504,7 +504,7 @@ function FailedLeaguesNote({
             <AppText style={styles.failedNoteText} numberOfLines={1}>
               {league.league_name}
             </AppText>
-            {onRetry && league.reason === 'unavailable' ? (
+            {onRetry && (league.reason === 'unavailable' || league.reason === 'timed_out') ? (
               <PressableScale
                 onPress={() => onRetry(league.league_id)}
                 hitSlop={8}

@@ -11,7 +11,7 @@ import {
   expiresLineFor, joinNames, leaguePlayerOf, noOfferLine, offerBody, offerLine, offerRowLine, offerSideLists, offerSides, offerSheetTitle, offerTag, offerTitle, pruneDraft, reviewLine, reviewNote, reviewPillLabel,
   sideTotalText, simpleBody, startStep, stepAfter, summaryLines, toggleDrop, togglePlayer, tradeIntent, tradeOutcome, tradeReasonMessage, tradeRoute, tradeRulesLine, tradeSections, tradesBlocked,
   TRADES_AI_TAG, aiAnswerLine, outgoingLine, queuedLines, tradeLedger, tradeLinkFrom, tradesPathWith,
-  tradesClosedLine, tradesEmpty, tradesEntryBadge, tradesEntryLine, tradesEntryShown, tradesPath, tradesPausedLine,
+  tradeRulesShown, tradesNoneLine, tradesClosedLine, tradesEmpty, tradesEntryBadge, tradesEntryLine, tradesEntryShown, tradesPath, tradesPausedLine,
 } from "./simFriendTrades";
 import { ruleLines, rulesBody } from "./simFriendRules";
 import type { TradeDraft } from "./simFriendTrades";
@@ -139,6 +139,17 @@ describe("simFriendTrades", () => {
     EQ(reviewNote(CENTRE_REVIEW_COMMISSIONER, "t2"), "The commissioner is one of the two managers, so nobody reviews this trade.");
     EQ(reviewNote(CENTRE_PARTNER_IS_COMMISSIONER, "t2"), "The commissioner is one of the two managers, so nobody reviews this trade.");
     EQ(reviewNote(CENTRE_PARTNER_IS_COMMISSIONER, "t3"), "The commissioner looks at this trade first. If nobody answers, it goes through by itself after 24 hours.");
+  });
+
+  T("a finished season neither repeats the deadline nor invites an offer", () => {
+    const over = { ...CENTRE_CLOSED, open: false, closed: "league_complete" };
+    OK(!tradeRulesShown(over));
+    OK(tradeRulesShown(CENTRE_NORMAL));
+    EQ(tradesNoneLine(over), "No trades were made this season.");
+    EQ(tradesNoneLine(CENTRE_NORMAL), "No trades yet. Make an offer to another manager.");
+    EQ(tradesNoneLine({ open: false, closed: "trades_closed" }), "No trades yet.");
+    EQ(tradesEntryLine(COUNTERS_QUIET, false, true), "This season's trades");
+    EQ(tradesEntryLine(COUNTERS_NORMAL, false, true), "2 offers for you, 1 offer out");
   });
 
   T("the rules read in one line", () => {

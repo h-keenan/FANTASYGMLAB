@@ -24,3 +24,17 @@ export function winChancePercent(probability: number | null | undefined, decided
   const percent = Math.round(Math.min(1, Math.max(0, probability)) * 100);
   return decided ? percent : Math.min(99, Math.max(1, percent));
 }
+
+/**
+ * A server stamp ("2027-01-01 15:18:21 UTC" or an ISO time) as the person's own clock time ("3:18 PM"). A stamp that does not parse is
+ * returned as it came, so the line never goes blank.
+ */
+export function clockFromStamp(raw: string | null | undefined): string {
+  const text = (raw ?? "").trim();
+  if (!text) return "";
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?)\s*(UTC|Z)?$/.exec(text);
+  const t = m ? new Date(`${m[1]}T${m[2]}Z`) : new Date(text);
+  if (Number.isNaN(t.getTime())) return text;
+  const h = t.getHours();
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(t.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}

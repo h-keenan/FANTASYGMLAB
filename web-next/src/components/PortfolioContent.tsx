@@ -251,7 +251,7 @@ function FailedLeaguesNote({
       {leagues.map((league) => (
         <div key={league.league_id} className="flex items-center justify-between gap-2">
           <span style={{ color: "var(--color-text-secondary)" }}>{league.league_name}</span>
-          {onRetry && league.reason === "unavailable" ? (
+          {onRetry && (league.reason === "unavailable" || league.reason === "timed_out") ? (
             <Button variant="ghost" size="sm" onClick={() => onRetry(league.league_id)}>
               Try again
             </Button>
