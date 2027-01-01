@@ -386,8 +386,7 @@ or other user's game / malformed id; 422 bad input `{"ok": false, "error"}`; 503
   `GET /games/options` reports `free_season_used`. The game cap is enforced in the database: each save takes a
   `sim_games.slot` (unique per user), so two simultaneous creates cannot both fit under the cap.
   `GET /games/options` also says what needs Pro BEFORE anyone starts: `options.mode.modes[*].requires_pro` (dynasty),
-  `options.start_point.requires_pro` (`["current"]`) and `free_plan` = `{seasons, games, pro_games}` (the enforced
-  limits); the create route refuses exactly those starts. The New game sheet marks them with the Pro mark and shows one
+  and `free_plan` = `{seasons, games, pro_games, pro_start_points: ["current"]}` (the enforced limits and the start points Free cannot use); the create route refuses exactly those starts. The New game sheet marks them with the Pro mark and shows one
   line about the free season. A Pro game whose plan lapsed (season 2 or later, or the offseason) is PAUSED, not "free
   season complete": its `premium_required` answer carries the upsell "Your Pro plan ended" (paused at season N, week N;
   nothing is lost; continues with Pro) and `preview.paused = {season_no, week, offseason}`. Nothing else changes.

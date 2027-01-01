@@ -644,10 +644,10 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 "rookie_rounds": {"values": list(ROOKIE_ROUNDS), "default": DEFAULT_ROOKIE_ROUNDS},
                 # "Use my league as a starting point" only: where the game begins. "current" picks up at the real league's
                 # current week (real record, lineups and played weeks); it falls back to the preseason when there is none.
-                "start_point": {"values": list(START_POINTS), "default": START_POINT_PRESEASON, "requires_pro": list(PRO_ONLY_START_POINTS)},
+                "start_point": {"values": list(START_POINTS), "default": START_POINT_PRESEASON},
             },
             # What Free includes, so a screen can say it before anyone starts (the numbers are the enforced limits).
-            "free_plan": {"seasons": FREE_SEASONS, "games": MAX_GAMES_FREE, "pro_games": MAX_GAMES_PRO},
+            "free_plan": {"seasons": FREE_SEASONS, "games": MAX_GAMES_FREE, "pro_games": MAX_GAMES_PRO, "pro_start_points": list(PRO_ONLY_START_POINTS)},
             "dynasty": {"pick_years": PICK_YEARS, "max_seasons": max(SEASON_CHOICES), "start_year": default_start_year()},
             # Draft rounds are derived: roster size minus the spots left for the wire.
             "layout": {"base_slots": ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX"], "draft_spare_spots": DRAFT_SPARE_SPOTS},

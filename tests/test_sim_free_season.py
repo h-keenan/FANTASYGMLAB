@@ -246,8 +246,7 @@ def test_options_say_per_mode_and_start_point_what_needs_pro_and_what_free_inclu
         body = client.get("/v1/sim/games/options", headers=hdr(user)).json()
         modes = {m["id"]: m["requires_pro"] for m in body["options"]["mode"]["modes"]}
         assert modes == {"redraft": False, "dynasty": True}  # the same facts for both: the screen decides whom to show them to
-        assert body["options"]["start_point"]["requires_pro"] == ["current"]
-        assert body["free_plan"] == {"seasons": 1, "games": 1, "pro_games": 3}  # the enforced limits, not copy
+        assert body["free_plan"] == {"seasons": 1, "games": 1, "pro_games": 3, "pro_start_points": ["current"]}  # the enforced limits, not copy
     out = client.post("/v1/sim/games", json={"mode": "dynasty", "seasons": 3, "rookie_rounds": 2}, headers=hdr("free")).json()
     assert out["reason"] == "premium_required"  # what the options said is what the create route refuses
 

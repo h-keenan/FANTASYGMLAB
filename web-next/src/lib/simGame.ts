@@ -533,10 +533,10 @@ export interface SimGameOptionsResponse extends SimGameEnvelope {
     seasons?: { values: number[]; default: number };
     rookie_rounds?: { values: number[]; default: number };
     /** League start only: preseason (default) or the league's current week. */
-    start_point?: { values: SimStartPoint[]; default: SimStartPoint; requires_pro?: SimStartPoint[] };
+    start_point?: { values: SimStartPoint[]; default: SimStartPoint };
   };
   /** What Free includes (the enforced limits), so a screen can say it before anyone starts. */
-  free_plan?: { seasons: number; games: number; pro_games: number };
+  free_plan?: { seasons: number; games: number; pro_games: number; pro_start_points?: SimStartPoint[] };
   dynasty?: { pick_years: number; max_seasons: number; start_year: number };
   /** Lineup rule the setup form mirrors to show roster size and draft rounds. */
   layout?: { base_slots: SimSlot[]; draft_spare_spots: number };
