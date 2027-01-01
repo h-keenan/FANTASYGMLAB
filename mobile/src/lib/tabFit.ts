@@ -18,3 +18,10 @@ export function tabFontSize(width: number, labels: readonly string[]): number {
   const fit = room / (chars * CHAR_EM);
   return Math.max(TAB_FONT_MIN, Math.min(TAB_FONT_MAX, Math.floor(fit * 2) / 2));
 }
+
+/** True when the labels do not fit the row even at the smallest size: the row then scrolls sideways (each tab keeps its whole label). */
+export function tabsOverflow(width: number, labels: readonly string[]): boolean {
+  if (!(width > 0) || labels.length === 0) return false;
+  const chars = labels.reduce((sum, label) => sum + label.length, 0);
+  return chars * CHAR_EM * TAB_FONT_MIN + labels.length * TAB_CHROME > width;
+}

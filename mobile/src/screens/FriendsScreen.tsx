@@ -11,7 +11,7 @@ import { SocialChats } from '../components/friends/SocialChats';
 import { useFriendsCount, useFriendsStore } from '../components/friends/useFriends';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { FRIENDS_SHARE_LABEL } from '../lib/simFriends';
-import { NO_SOCIAL_COUNTS, SOCIAL_SHARE_LINK, SOCIAL_TITLE, socialTabFrom, socialTabs, socialTabText, type SocialTab } from '../lib/simSocial';
+import { NO_SOCIAL_COUNTS, SOCIAL_SHARE_LINK, socialTabFrom, socialTabs, socialTabText, type SocialTab } from '../lib/simSocial';
 import { useBottomPillContext } from '../lib/useBottomPillContext';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { CommunityBody } from './CommunityScreen';
@@ -42,10 +42,12 @@ export default function FriendsScreen({ navigation, route }: NativeStackScreenPr
   const canShare = live && tab === 'friends' && snap.phase === 'ready' && Boolean(snap.data);
   const header = (
     <View style={styles.head}>
+      {/* The header carries the page's title; the body only keeps the share action. */}
+      {canShare ? (
       <View style={styles.titleRow}>
-        <AppText style={styles.title} accessibilityRole="header">{SOCIAL_TITLE}</AppText>
-        {canShare ? <Button label={SOCIAL_SHARE_LINK} size="sm" variant="secondary" accessibilityLabel={FRIENDS_SHARE_LABEL} onPress={() => setLinkOpen(true)} testID="friends-share" /> : null}
+        <Button label={SOCIAL_SHARE_LINK} size="sm" variant="secondary" accessibilityLabel={FRIENDS_SHARE_LABEL} onPress={() => setLinkOpen(true)} testID="friends-share" />
       </View>
+      ) : null}
       {live && !pillOwnsTabs ? <SegmentedTabBar options={models.map((m) => ({ key: m.key, label: socialTabText(m) }))} active={tab} onChange={go} /> : null}
     </View>
   );
@@ -57,7 +59,6 @@ export default function FriendsScreen({ navigation, route }: NativeStackScreenPr
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     head: { gap: spacing.md },
-    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-    title: { flex: 1, fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.md },
   });
 }

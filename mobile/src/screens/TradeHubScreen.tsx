@@ -789,12 +789,11 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.hairline,
+    borderRadius: radii.pill,
+    backgroundColor: colors.glassInput,
   },
-  // Same selected-chip language as SegmentedTabBar's active segment (accentMuted fill + accent border).
-  chipActive: { backgroundColor: colors.accentMuted, borderColor: colors.accent },
+  // The shared filter look (components/Chip.tsx): soft pill, no border, the picked one a soft teal fill.
+  chipActive: { backgroundColor: colors.accentMuted },
   chipText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
   chipTextActive: { color: colors.accent },
   });

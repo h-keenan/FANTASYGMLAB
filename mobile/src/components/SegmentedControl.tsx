@@ -7,7 +7,7 @@ import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { SPRING } from '../lib/motion';
 import { PRIMITIVE_TEST_IDS } from '../lib/uiPrimitives';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { layout, radii, spacing, type ThemeColors, FS } from '../theme';
 
 export interface SegmentedControlOption<T extends string> {
   key: T;
@@ -96,9 +96,9 @@ function createStyles(colors: ThemeColors) {
     track: { padding: 2, borderRadius: radii.segment, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     inner: { flexDirection: 'row' },
     pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.segmentInner, backgroundColor: colors.segmentSelected, borderWidth: 1, borderColor: colors.accent },
-    segment: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segmentInner },
+    segment: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segmentInner },
     segmentSelected: { backgroundColor: colors.segmentSelected, borderWidth: 1, borderColor: colors.accent },
-    label: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+    label: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
     labelSelected: { color: colors.accent, fontWeight: '700' },
   });
 }

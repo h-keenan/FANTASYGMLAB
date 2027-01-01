@@ -12,8 +12,7 @@ import LeagueHeaderMenu from './LeagueHeaderMenu';
 import { SocialIcon } from './friends/SocialIcon';
 import PlaceButton from './PlaceButton';
 import PlaceSwitcherSheet from './PlaceSwitcherSheet';
-import Icon from './Icon';
-import PressableScale from './PressableScale';
+import RoundButton from './RoundButton';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { footerLeagueOf } from '../lib/appFooter';
 import { ribbonCollapsed, type HeaderChip, type HeaderChipTone } from '../lib/appHeader';
@@ -130,23 +129,18 @@ function DefaultHeaderRight({ params }: { params: object | undefined }) {
   return league ? <LeagueHeaderMenu leagueId={league.leagueId} leagueName={league.leagueName} /> : null;
 }
 
-/** The header's back button, for a page that has to decide itself where back goes. */
-export function HeaderBack({ tint, onPress }: { tint?: string; onPress: () => void }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+/** The header's back button, for a page that has to decide itself where back goes. The shared round button (44), arrow only. */
+export function HeaderBack({ onPress }: { tint?: string; onPress: () => void }) {
   return (
-    <PressableScale
-      style={styles.back}
-      accessibilityRole="button"
-      accessibilityLabel="Back"
+    <RoundButton
+      icon="chevron-left"
+      label="Back"
       testID="header-back"
       onPress={() => {
         haptic('select');
         onPress();
       }}
-    >
-      <Icon name="chevron-left" size="lg" color={tint ?? colors.textPrimary} />
-    </PressableScale>
+    />
   );
 }
 
@@ -173,7 +167,6 @@ export const renderAppHeader = (props: NativeStackHeaderProps) => <AppHeader {..
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', minHeight: HEADER_ROW_HEIGHT, gap: spacing.xs },
-    back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     title: { flex: 1, minWidth: 0, alignItems: 'flex-start', justifyContent: 'center' },
     titleText: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
     ribbon: { overflow: 'hidden' },

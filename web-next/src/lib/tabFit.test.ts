@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TAB_FONT_MAX, TAB_FONT_MIN, tabFontSize } from "@/lib/tabFit";
+import { TAB_FONT_MAX, TAB_FONT_MIN, tabFontSize, tabsOverflow } from "@/lib/tabFit";
 
 describe("tabFontSize", () => {
   it("keeps 15 when the labels fit", () => {
@@ -15,5 +15,10 @@ describe("tabFontSize", () => {
   });
   it("answers 15 before the row is measured", () => {
     expect(tabFontSize(0, ["Stats"])).toBe(TAB_FONT_MAX);
+  });
+  it("scrolls only when even 13 does not fit", () => {
+    expect(tabsOverflow(358, ["Overview", "Stats", "News"])).toBe(false);
+    expect(tabsOverflow(300, ["Overview", "Trades", "Waivers", "Standings", "Rankings", "History"])).toBe(true);
+    expect(tabsOverflow(0, ["Stats"])).toBe(false);
   });
 });

@@ -45,6 +45,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from '../lib/loadState';
 import { userStorage } from '../lib/userStorage';
 import { FS, spacing, type ThemeColors } from '../theme';
+import { LargeTitle } from '../components/TitleKit';
 
 /** `null` data is the "not available" answer; a failed refresh keeps the week on screen (lib/loadState.ts). */
 type Load = LoadState<BasketballWeek | null>;
@@ -199,7 +200,7 @@ export default function BasketballScreen() {
       {shell(
         <>
           <View style={styles.titleRow}>
-            <AppText style={styles.title} accessibilityRole="header">{BB_COPY.title}</AppText>
+            <LargeTitle>{BB_COPY.title}</LargeTitle>
             <Button label="How it works" variant="ghost" accessibilityLabel={BB_COPY.infoTitle} onPress={() => setInfo(true)} testID="basketball-info" />
           </View>
           {load.refreshFailed ? <RefreshFailedStrip onRetry={retryRefresh} /> : null}

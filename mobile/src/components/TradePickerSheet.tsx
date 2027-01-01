@@ -385,9 +385,9 @@ function FilterChip({ label, on, onPress, styles, colors }: { label: string; on:
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       accessibilityLabel={label}
-      style={[styles.filterChip, on && { backgroundColor: colors.accentMuted, borderColor: colors.accent }]}
+      style={[styles.filterChip, on && { backgroundColor: colors.accentMuted }]}
     >
-      <AppText style={[styles.filterChipText, on && { color: colors.textPrimary }]}>{label}</AppText>
+      <AppText style={[styles.filterChipText, on && { color: colors.accent }]}>{label}</AppText>
     </Pressable>
   );
 }
@@ -496,7 +496,7 @@ function createStyles(colors: ThemeColors) {
     filterGroup: { gap: spacing.sm },
     filterTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     filterChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    filterChip: { minHeight: 44, minWidth: 56, paddingHorizontal: spacing.lg, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+    filterChip: { minHeight: 44, minWidth: 56, paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.glassInput, alignItems: 'center', justifyContent: 'center' },
     filterChipText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textSecondary },
     footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     footerCount: { fontSize: FS.label, color: colors.textSecondary },
