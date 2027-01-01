@@ -478,19 +478,20 @@ describe("PlayerQuickView", () => {
   // link from this condensed modal to the full Player Profile page (mobile's
   // Stats/Trends/Schedule/Career/Model tabs), gated the same way the
   // Compare link already is (both need a league context to deep-link into).
-  it("renders an Open Full Profile link only when leagueId is provided", async () => {
+  it("renders the Full page and Compare pills only when leagueId is provided", async () => {
     vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
     vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
 
     const { rerender } = render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
     await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player detail/ })).not.toBeInTheDocument());
-    expect(screen.queryByText("Open Full Profile")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Full page" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Compare" })).not.toBeInTheDocument();
 
     rerender(
       <PlayerQuickView identity={identity({ leagueId: "league-1", leagueName: "My League" })} onClose={vi.fn()} />,
     );
-    const link = screen.getByText("Open Full Profile");
-    expect(link.closest("a")).toHaveAttribute("href", "/players/league-1/p1?name=My%20League");
+    expect(screen.getByRole("link", { name: "Full page" })).toHaveAttribute("href", "/players/league-1/p1?name=My%20League");
+    expect(screen.getByRole("link", { name: "Compare" })).toHaveAttribute("href", "/player-compare/league-1?a=p1&name=My%20League");
   });
 
   // coridian_, 2026-11-13: "inside of Fantasy Sim there should not be real news in there whatsoever."

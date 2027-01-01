@@ -16,7 +16,9 @@ import MetricCard from './MetricCard';
 import ModelRadarChart from './ModelRadarChart';
 import PercentileExplorerSheet from './PercentileExplorerSheet';
 import PlayerHero from './PlayerHero';
-import PlayerLeagueActions from './PlayerLeagueActions';
+import { usePlayerLeagueActions } from './PlayerLeagueActions';
+import ActionPills, { type ActionPill } from './ActionPills';
+import FloatingFooter from './FloatingFooter';
 import { LatestNewsSection } from './PlayerQuickViewNews';
 import { DepthChartSection } from './PlayerDepthInjury';
 import InjuryChip from './InjuryChip';
@@ -376,6 +378,32 @@ export default function PlayerQuickViewSheet({
     leaveQuickView(() => navigateInOpenTab('PlayerCompare', target));
   };
 
+  // The league actions (trade shortcuts, Watchlist): drawn as the Watch pill, the footer's main button and quiet buttons at the end.
+  const leagueActions = usePlayerLeagueActions({
+    player,
+    leagueId: actionsLeague && remote ? actionsLeague.leagueId : '',
+    leagueName: actionsLeague?.leagueName ?? '',
+    onNavigate: leaveQuickView,
+    hideAddToTrade: insideTradeAnalyzer(),
+  });
+  const pills: ActionPill[] = [
+    ...(leagueActions.watch
+      ? [{ key: 'watch', label: 'Watch', icon: 'eye' as const, onPress: leagueActions.watch.toggle, disabled: leagueActions.watch.busy, pressed: leagueActions.watch.watching }]
+      : []),
+    ...(target && remote
+      ? [
+          { key: 'compare', label: 'Compare', icon: 'compare' as const, onPress: openCompare },
+          { key: 'full', label: 'Full page', icon: 'expand' as const, onPress: openFullProfile },
+        ]
+      : []),
+  ];
+  // The ONE main action: View on Waivers for a player on the waiver list, else the first trade action. The rest stay as quiet buttons.
+  const mainAction = onWaivers
+    ? { label: 'View on Waivers', accessibilityLabel: 'View on Waivers', onPress: openWaivers }
+    : leagueActions.trade[0] ?? null;
+  const extraActions = onWaivers ? leagueActions.trade : leagueActions.trade.slice(1);
+  const [footerHeight, setFooterHeight] = useState(0);
+
   const shownBio = bio ? pqvBioForContext(bio, isSim) : null;
   const bioRowList = shownBio ? bioRows(shownBio) : [];
 
@@ -569,7 +597,7 @@ export default function PlayerQuickViewSheet({
             <SheetCloseButton label="Close" onClose={onClose} />
             </View>
           </View>
-          <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <SheetScrollView contentContainerStyle={[styles.content, mainAction ? { paddingBottom: footerHeight } : null]} showsVerticalScrollIndicator={false}>
             <PlayerHero
               flat
               compact={snap === 'peek'}
@@ -652,6 +680,12 @@ export default function PlayerQuickViewSheet({
               {usageCaption && snap === 'full' ? <AppText style={styles.note}>{usageCaption}</AppText> : null}
             </PlayerHero>
 
+            {pills.length > 0 ? (
+              <View style={styles.pillRow}>
+                <ActionPills pills={pills} />
+              </View>
+            ) : null}
+
             {/* Tab strip (not pinned; see styles.stickyTabs). */}
             <View
               style={styles.stickyTabs}
@@ -665,28 +699,23 @@ export default function PlayerQuickViewSheet({
             >{pqvTabs.bar}</View>
             {pqvTabs.panel}
 
-            {/* Actions row (web .pqv-actions): league actions, then the
-                profile / waivers destinations. */}
-            <View style={styles.actions}>
-              {actionsLeague && remote ? (
-                <PlayerLeagueActions
-                  player={player}
-                  leagueId={actionsLeague.leagueId}
-                  leagueName={actionsLeague.leagueName}
-                  onNavigate={leaveQuickView}
-                  hideAddToTrade={insideTradeAnalyzer()}
-                />
-              ) : null}
-              <View style={styles.actionButtons}>
-                {onWaivers ? (
-                  <Button label="View on Waivers" variant="secondary" onPress={openWaivers} style={styles.actionButton} />
-                ) : null}
-                {target && remote ? <Button label="Open Full Profile" variant="ghost" onPress={openFullProfile} style={styles.actionButton} /> : null}
-                {target && remote ? <Button label="Compare" variant="ghost" onPress={openCompare} style={styles.actionButton} /> : null}
+            {/* Quiet buttons for the other trade actions (web .pqv-actions); the main action is the floating footer. */}
+            {extraActions.length > 0 ? (
+              <View style={styles.actions}>
+                <View style={styles.actionButtons}>
+                  {extraActions.map((a) => (
+                    <Button key={a.key} label={a.label} variant="secondary" size="sm" onPress={a.onPress} accessibilityLabel={a.accessibilityLabel} style={styles.actionButton} />
+                  ))}
+                </View>
               </View>
-            </View>
+            ) : null}
             {customSections || sim?.noMarket ? null : <ValuesCredit freshness={['values', 'injuries']} />}
           </SheetScrollView>
+          {mainAction ? (
+            <FloatingFooter note={onWaivers ? 'Free agent in your league' : null} noteTone="ok" fade={colors.sheetBacking} onHeight={setFooterHeight}>
+              <Button label={mainAction.label} accessibilityLabel={mainAction.accessibilityLabel} onPress={mainAction.onPress} />
+            </FloatingFooter>
+          ) : null}
         </SwipeDismissCard>
       </TapOutside>
       {explorer ? (
@@ -737,18 +766,8 @@ function createStyles(colors: ThemeColors) {
     topActions: { position: 'absolute', top: 22, right: spacing.lg, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     // The two buttons float over scrolling content: each gets the header button's round opaque backing (a 32 disc in its 44 cell), so text never shows through them.
     actionCell: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
-    actionBacking: { position: 'absolute', width: 32, height: 32, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder },
+    actionBacking: { position: 'absolute', width: layout.roundButton, height: layout.roundButton, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder },
     kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
-    closeButton: {
-      width: 28,
-      height: 28,
-      borderRadius: radii.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: colors.glassBorder,
-      backgroundColor: colors.glassInset,
-    },
     rankLine: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: '600', color: colors.textSecondary },
     note: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     signalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
@@ -761,6 +780,7 @@ function createStyles(colors: ThemeColors) {
     adpLine: { fontSize: FS.label, color: colors.textSecondary },
     actionButtons: { flexDirection: 'row', gap: spacing.sm },
     actionButton: { flex: 1 },
+    pillRow: { marginTop: spacing.sm },
     actions: {
       gap: spacing.sm,
       borderTopWidth: StyleSheet.hairlineWidth,

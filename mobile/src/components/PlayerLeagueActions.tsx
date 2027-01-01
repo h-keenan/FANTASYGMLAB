@@ -1,8 +1,6 @@
 import { watchlistFullNotice } from '../lib/watchlistFull';
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNotice } from './NoticeToast';
-import { StyleSheet, View } from 'react-native';
-import { Button } from './kit';
 import { leagueActionLayout, type LeagueActionKey } from '../lib/playerHeroView';
 import { api, type RankedPlayer } from '../lib/api';
 import { tradeShortcutsFor } from '../lib/tradeShortcuts';
@@ -10,10 +8,9 @@ import { canBuildOffer } from '../lib/tradeOffer';
 import { leagueServes } from '../lib/leaguePlatform';
 import { useRosterOwnership } from '../lib/useRosterOwnership';
 import { navigateInOpenTab, navigationRef } from '../navigation/navigationRef';
-import { spacing } from '../theme';
 
 /**
- * The contextual league actions on Player Quick View (web twin:
+ * The contextual league actions on Player Quick View, as a hook (web twin:
  * PlayerLeagueActions.tsx): "Add to Trade" for any rostered player, "Find
  * trades" for the user's own, "Build an offer" (first, one primary button) for
  * a player on ANOTHER team, and "Add to Watchlist" (☆/★) for players not
@@ -21,7 +18,9 @@ import { spacing } from '../theme';
  * useRosterOwnership hook Player Detail uses; until it answers only nothing
  * shows, never a guess. `onNavigate` lets the sheet close itself first.
  */
-export default function PlayerLeagueActions({
+export type LeagueAction = { key: LeagueActionKey; label: string; accessibilityLabel: string; onPress: () => void };
+
+export function usePlayerLeagueActions({
   player,
   leagueId,
   leagueName,
@@ -35,9 +34,8 @@ export default function PlayerLeagueActions({
   onNavigate: (go: () => void) => void;
   /** Quick view opened inside the Trade Analyzer itself. */
   hideAddToTrade?: boolean;
-}) {
+}): { trade: LeagueAction[]; watch: { watching: boolean; busy: boolean; toggle: () => void } | null } {
   const notify = useNotice();
-  const styles = useMemo(() => createStyles(), []);
   const ownership = useRosterOwnership(leagueId);
   const shortcuts = tradeShortcutsFor(player.player_id, ownership);
   const showAddToTrade = shortcuts.canAddToTrade && !hideAddToTrade;
@@ -104,33 +102,17 @@ export default function PlayerLeagueActions({
     ...(showBuildOffer ? (['build_offer'] as const) : []),
     ...(showAddToTrade ? (['add_to_trade'] as const) : []),
     ...(shortcuts.canFindTrades && leagueServes(leagueId, '/trade-finder') ? (['find_trades'] as const) : []),
-    ...(watching !== null ? (['watch'] as const) : []),
   ];
-  if (available.length === 0) return null;
   const { primary, secondary } = leagueActionLayout(available);
   const name = player.name ?? 'this player';
-  const buttonFor = (key: LeagueActionKey) => {
-    const variant = key === primary ? 'primary' : 'secondary';
-    const style = key === primary ? styles.primary : styles.secondary;
-    if (key === 'build_offer') {
-      return <Button key={key} label="Build an offer" variant={variant} onPress={goBuildOffer} style={style} accessibilityLabel={`Build an offer for ${name}`} />;
-    }
-    if (key === 'add_to_trade') {
-      return <Button key={key} label="Add to Trade" variant={variant} onPress={() => goTrades('make')} style={style} accessibilityLabel={`Add ${name} to a trade`} />;
-    }
-    if (key === 'find_trades') {
-      return <Button key={key} label="Find trades" variant={variant} onPress={() => goTrades('search')} style={style} accessibilityLabel={`Find trades for ${name}`} />;
-    }
-    return <Button key={key} label={watching ? '★ Watching' : '☆ Add to Watchlist'} variant="secondary" onPress={toggleWatch} disabled={busy} style={style} />;
+  const actionFor = (key: LeagueActionKey): LeagueAction[] => {
+    if (key === 'build_offer') return [{ key, label: 'Build an offer', accessibilityLabel: `Build an offer for ${name}`, onPress: goBuildOffer }];
+    if (key === 'add_to_trade') return [{ key, label: 'Add to Trade', accessibilityLabel: `Add ${name} to a trade`, onPress: () => goTrades('make') }];
+    if (key === 'find_trades') return [{ key, label: 'Find trades', accessibilityLabel: `Find trades for ${name}`, onPress: () => goTrades('search') }];
+    return [];
   };
-  return <View style={styles.row}>{(primary ? [primary, ...secondary] : secondary).map(buttonFor)}</View>;
-}
-
-function createStyles() {
-  return StyleSheet.create({
-    row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    // One primary spans the row; the secondary actions sit two to a row.
-    primary: { flexBasis: '100%' },
-    secondary: { flexBasis: '47%', flexGrow: 1 },
-  });
+  return {
+    trade: (primary ? [primary, ...secondary] : secondary).flatMap(actionFor),
+    watch: watching === null ? null : { watching, busy, toggle: () => void toggleWatch() },
+  };
 }
