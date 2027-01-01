@@ -110,7 +110,7 @@ const REC_FILTER_OPTIONS: { label: string; value: WaiverRecFilter }[] = [
   { label: "Watch", value: "Watch" },
 ];
 
-function WaiverIdentity({ player, avatarSize = 40 }: { player: WaiverPlayer; avatarSize?: number }) {
+function WaiverIdentity({ player }: { player: WaiverPlayer }) {
   const injury = waiverInjuryDisplay(player.injury_status);
   const contextLine = freeAgentContextLine(player);
   const trending = trendingAddLabel(player);
@@ -122,7 +122,6 @@ function WaiverIdentity({ player, avatarSize = 40 }: { player: WaiverPlayer; ava
       position={player.position}
       tier={player.tier}
       injuryStatus={injury.label}
-      avatarSize={avatarSize}
       after={
         trending ? (
           <span className="text-xs font-bold" style={{ color: "var(--color-accent)" }}>

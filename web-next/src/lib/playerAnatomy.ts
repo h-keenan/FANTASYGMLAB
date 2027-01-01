@@ -30,6 +30,15 @@ export const AVATAR_SIZE: Record<AvatarTier, number> = {
   sheet: photoPx(AVATAR_BASE_SIZE.sheet),
 };
 
+/**
+ * Module 3 (player rows): every row where a player is a list item draws its photo at this ONE tier, so the same player is the
+ * same size on every page. Photo 44 design px (scaled by `photoPx`), name 16 semibold, one 13px meta line, ONE 17px bold number
+ * with a 12px label, at least 64 tall. The sizes themselves are the type ramp tokens (web `--text-body-lg` / `--text-label` /
+ * `--text-title-sm` / `--text-caption`, app `FS.bodyLg` / `FS.label` / `FS.titleSm` / `FS.caption`).
+ */
+export const PLAYER_ROW_TIER: AvatarTier = "card";
+export const PLAYER_ROW_MIN_HEIGHT = 64;
+
 export function avatarSize(tier: AvatarTier): number {
   return AVATAR_SIZE[tier];
 }

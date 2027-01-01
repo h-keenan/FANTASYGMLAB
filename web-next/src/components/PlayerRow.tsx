@@ -3,14 +3,16 @@ import type { ReactNode } from "react";
 import type { PlayerQuickViewIdentity } from "@/context/PlayerQuickViewContext";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
-import { PlayerMetaLine } from "@/components/PlayerInjuryBadge";
-import { PositionBadge } from "@/components/PositionBadge";
+import { PlayerInjuryBadge } from "@/components/PlayerInjuryBadge";
 import { PlayerName } from "@/components/PlayerName";
-import { posAccentStyle } from "@/lib/playerPresentation";
+import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
+import { AVATAR_BASE_SIZE, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER } from "@/lib/playerAnatomy";
+import { positionBadgeLabel } from "@/lib/playerPresentation";
+import { positionLeadParts, type MetaPart } from "@/lib/playerMetaFit";
 
 /**
- * The standard left half of every player row: position badge, 40px avatar,
- * bold name, then a muted subline with the injury pill beside it. Replaces
+ * The standard left half of every player row (module 3): the 44 photo, the 16 semibold name, then ONE 13px meta line that starts with
+ * the position in its colour ("QB · MIA · Age 23"), and the injury chip on its own line under it. No position pill. Replaces
  * the ten local copies that each restated this markup with slightly
  * different gaps. Wraps itself in `PlayerIdentityTrigger` (opens Player
  * Quick View) when `identity` is given; pass `disableQuickView` when the
@@ -25,13 +27,14 @@ export function PlayerIdentity({
   injuryStatus,
   muted = false,
   disableQuickView = false,
-  avatarSize = 40,
+  avatarSize = AVATAR_BASE_SIZE[PLAYER_ROW_TIER],
   fallbackLabel,
   leading,
   after,
   className = "min-w-0",
   shortName = false,
-  badgeBelow = false,
+  badgeBelow: _badgeBelow = false,
+  slotLabel,
   children,
 }: {
   /** Quick View payload. Omit for a non-interactive identity. */
@@ -59,23 +62,27 @@ export function PlayerIdentity({
   badgeBelow?: boolean;
   /** Subline content ("MIA · Age 23"). */
   children?: ReactNode;
+  /** A lineup slot label ("FLEX"): kept readable before the position on the meta line. */
+  slotLabel?: string | null;
 }) {
+  const lead: MetaPart[] = positionLeadParts(position, position ? positionBadgeLabel(position) : null, slotLabel);
+  const childText = typeof children === "string" && children ? children : null;
+  const childNode = childText ? null : children;
+  const metaParts: MetaPart[] = [...lead, ...(childText ? [{ key: "detail", text: childText }] : [])];
   const body = (
     <>
       {leading}
-      {badgeBelow ? null : <PositionBadge position={position} />}
       <PlayerAvatar playerId={playerId ?? undefined} tier={tier ?? undefined} size={avatarSize} name={name} position={position} fallbackLabel={fallbackLabel} />
       <div className="flex flex-col gap-0.5 min-w-0">
         <PlayerName
           name={name}
           short={shortName}
-
-          className="text-sm font-bold"
+          className="text-body-lg font-semibold"
           style={{ color: muted ? "var(--color-text-secondary)" : "var(--color-text-primary)" }}
         />
-        <PlayerMetaLine injuryStatus={injuryStatus} lead={badgeBelow && position ? <PositionBadge position={position} /> : undefined}>
-          {children}
-        </PlayerMetaLine>
+        {metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : null}
+        {childNode ? <span className="text-label leading-4" style={{ color: "var(--color-text-secondary)" }}>{childNode}</span> : null}
+        {injuryStatus ? <span className="flex"><PlayerInjuryBadge status={injuryStatus} /></span> : null}
         {after}
       </div>
     </>
@@ -107,8 +114,8 @@ export function PlayerRow({
 }) {
   return (
     <div
-      className={`pos-accent flex items-center justify-between gap-3 py-2 ${className}`.trim()}
-      style={{ ...posAccentStyle(identityProps.position), ...(bordered ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : null) }}
+      className={`flex items-center justify-between gap-3 py-2 ${className}`.trim()}
+      style={{ minHeight: PLAYER_ROW_MIN_HEIGHT, ...(bordered ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : null) }}
     >
       <PlayerIdentity {...identityProps} />
       {trailing ? <div className="flex items-center gap-2 shrink-0">{trailing}</div> : null}

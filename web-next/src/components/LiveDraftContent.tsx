@@ -135,7 +135,7 @@ function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; pr
           </div>
         </PlayerIdentityTrigger>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-sm font-extrabold" style={{ color: "var(--color-accent)" }}>
+          <span className="font-bold tabular-nums" style={{ fontSize: "var(--text-title-sm)", color: "var(--color-text-primary)" }}>
             {formatLiveDraftScore(rec.league_adjusted_draft_score)}
           </span>
           <OvrGauge rating={rec.overall_rating} size="sm" />

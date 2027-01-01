@@ -435,7 +435,6 @@ function SheetItemIdentity({ item, valueLabel }: { item: SheetItem; valueLabel?:
         position={item.position}
         tier={item.tier}
         injuryStatus={item.injury}
-        avatarSize={36}
         disableQuickView
         className="min-w-0 flex-1"
       >

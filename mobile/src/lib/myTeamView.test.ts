@@ -49,7 +49,7 @@ test('roster rows use J. Surname, a middle-dot subline, and a plain overall numb
   assert.equal(row.title, 'J. Hurts');
   assert.equal(row.sub, 'QB · PHI · Role rising');
   assert.equal(row.trailingValue, '94');
-  assert.equal(row.trailingLabel, 'overall');
+  assert.equal(row.trailingLabel, 'Overall'); // module 3: row labels are sentence case (Value, Overall, Projected)
   assert.equal(row.trailingTag, null);
 });
 

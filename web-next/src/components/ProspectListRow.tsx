@@ -2,10 +2,12 @@
 
 import { Icon } from "@/components/ui/Icon";
 import { PlayerName } from "@/components/PlayerName";
-import { PositionBadge } from "@/components/PositionBadge";
+import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
 import { ProspectAvatar } from "@/components/ProspectAvatar";
 import { ToneBadge } from "@/components/ToneBadge";
 import type { CollegeProspect } from "@/lib/api";
+import { positionLeadParts } from "@/lib/playerMetaFit";
+import { positionBadgeLabel } from "@/lib/playerPresentation";
 import { confidenceCaption, prospectListDetail, prospectStatColumns } from "@/lib/prospectProfile";
 import type { ProspectFit } from "@/lib/scoutingLens";
 
@@ -22,8 +24,8 @@ export function ProjectedScore({ prospect, size = "md", quietNoStats = false }: 
   }
   return (
     <span className="flex flex-col items-end" data-testid="prospect-projected-rating" title="Automated estimate, not a grade from scouts.">
-      <span className={`${size === "sm" ? "text-xl" : "text-2xl"} font-extrabold leading-none tabular-nums`} style={{ color: "var(--color-accent)" }}>{rating.value}</span>
-      <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>Projected</span>
+      <span className="font-bold leading-snug tabular-nums" style={{ fontSize: "var(--text-title-sm)", color: "var(--color-text-primary)" }} data-size={size}>{rating.value}</span>
+      <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>Projected</span>
       <span className="sr-only">Automated estimate, not a grade from scouts.</span>
       {size === "md" ? <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{confidenceCaption(rating.confidence)}</span> : null}
     </span>
@@ -60,11 +62,8 @@ export function ProspectListRow({
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 text-left" aria-label={`Open ${prospect.name}`} data-testid="prospect-player">
         <ProspectAvatar logo={prospect.school_logo_url} position={prospect.position} name={prospect.name} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <PlayerName name={prospect.name} short className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }} />
-            <PositionBadge position={prospect.position} />
-          </span>
-          <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>{prospectListDetail(prospect.school, prospect.class_year, prospect.draft_year)}</span>
+          <PlayerName name={prospect.name} short className="text-body-lg font-semibold" style={{ color: "var(--color-text-primary)" }} />
+          <PlayerMetaLine parts={[...positionLeadParts(prospect.position, prospect.position ? positionBadgeLabel(prospect.position) : null), { key: "detail", text: prospectListDetail(prospect.school, prospect.class_year, prospect.draft_year) }]} />
           <span className="flex flex-wrap items-center gap-1">
             {scouts > 0 ? <ToneBadge label={`Scouted by ${scouts}`} color="var(--color-text-muted)" size="xs" /> : null}
             {fit?.needsPosition ? <ToneBadge label="Fits your need" color="var(--color-success)" size="xs" /> : null}

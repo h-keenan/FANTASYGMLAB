@@ -386,7 +386,6 @@ export function WaiverExploreTable({ players, board, limit = 60 }: { players: Re
                     name={r.player.name || "Unknown player"}
                     position={r.player.position}
                     tier={r.player.tier}
-                    avatarSize={32}
                   >
                     {r.player.team || "FA"}
                   </PlayerIdentity>

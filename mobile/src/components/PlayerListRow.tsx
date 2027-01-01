@@ -6,7 +6,7 @@ import AppText from './AppText';
 import OvrGauge from './OvrGauge';
 import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
-import PositionBadge from './PositionBadge';
+import PlayerMetaLine from './PlayerMetaLine';
 import TapForWhy from './TapForWhy';
 import { LetterGrade } from './LetterGrade';
 import { PlayerBadges } from './PlayerBadge';
@@ -16,8 +16,6 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { ChipTone } from '../lib/playerCard';
 import type { WhyMetricId } from '../lib/tapForWhyContent';
 import {
-  PLAYER_LIST_DENSITY,
-  PLAYER_LIST_LONG_NAME,
   limitPlayerListTags,
   orderPlayerListStats,
   type PlayerListDensity,
@@ -25,8 +23,9 @@ import {
   type PlayerListStat,
   type PlayerListTag,
 } from '../lib/playerListRow';
-import { positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
-import Money from './Money';
+import { AVATAR_BASE_SIZE, avatarSize, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER } from '../lib/playerAnatomy';
+import { positionLeadParts, type MetaPart } from '../lib/playerMetaFit';
+import { fontWeights, positionBadgeLabel, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE player-list row (native twin of web-next/src/components/PlayerListRow.tsx):
@@ -109,11 +108,15 @@ export default function PlayerListRow({
   testID = 'player-list-row',
   selected = false,
 }: PlayerListRowProps) {
-  const { colors, isDark } = useThemeMode();
+  const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  // The founder's list density (2026-12-29): a 36pt photo (43 drawn) in the comfortable row, 28 in the compact one; the row height stays the 44pt touch target.
-  const dims = { ...PLAYER_LIST_DENSITY[density], avatar: density === 'compact' ? 28 : 36 };
-  const edge = positionColor(position ?? '', isDark, colors.borderStrong);
+  // Module 3: the photo is the one row size (44 design, scaled) in every density, and the row is at least 64 tall. `density` no longer changes the row.
+  void density;
+  const avatarPx = avatarSize(PLAYER_ROW_TIER);
+  const metaLine: MetaPart[] = [
+    ...positionLeadParts(position, position ? positionBadgeLabel(position) : null),
+    ...meta.map((part) => ({ key: part.key, text: part.text, tone: part.tone })),
+  ];
   const slots = orderPlayerListStats(stats);
   // The chip and the status-like tags are glyph badges (one strip after the name); only non-status tags stay text pills.
   const chipBadge = chip ? badgeFromTag({ label: chip.label }) : null;
@@ -143,29 +146,17 @@ export default function PlayerListRow({
 
   const identity = (
     <View style={styles.identity}>
-      <View style={styles.badgeSlot}>
-        <PositionBadge position={position ?? ''} />
-      </View>
-      <View style={{ width: dims.avatar, height: dims.avatar, alignItems: 'center', justifyContent: 'center' }}>
-        <PlayerAvatar playerId={headshotId ?? null} name={name} position={position} fallbackLabel={fallbackLabel} size={dims.avatar} />
+      <View style={{ width: avatarPx, height: avatarPx, alignItems: 'center', justifyContent: 'center' }}>
+        <PlayerAvatar playerId={headshotId ?? null} name={name} position={position} fallbackLabel={fallbackLabel} size={AVATAR_BASE_SIZE[PLAYER_ROW_TIER]} />
         {hurt ? <View style={styles.hurtDot} /> : null}
       </View>
       <View style={styles.nameCol}>
         <View style={styles.nameRow}>
-          <PlayerName name={name} style={[styles.name, name.length > PLAYER_LIST_LONG_NAME && { fontSize: FS.label }]} />
+          <PlayerName name={name} style={styles.name} />
           {chip && !chipBadge ? <ToneBadge label={chip.label.toUpperCase()} color={toneColor(chip.tone, colors, colors.textSecondary)} size="xs" /> : null}
           <PlayerBadges badges={[chipBadge, ...badges, ...tagBadges]} suppress={suppressBadges} />
         </View>
-        {meta.length > 0 ? (
-          <AppText style={styles.meta} testID="list-meta">
-            {meta.map((part, i) => (
-              <AppText key={part.key} style={[styles.meta, part.tone && { color: toneColor(part.tone, colors, colors.textTertiary) }, part.tone === 'warning' && { fontWeight: '700' }]}>
-                {i > 0 ? ' · ' : ''}
-                <Money>{part.text}</Money>
-              </AppText>
-            ))}
-          </AppText>
-        ) : null}
+        {metaLine.length > 0 ? <PlayerMetaLine parts={metaLine} testID="list-meta" /> : null}
         {extra}
       </View>
     </View>
@@ -175,7 +166,6 @@ export default function PlayerListRow({
     <Animated.View
       style={[
         styles.row,
-        { borderLeftColor: edge },
         selected && { backgroundColor: colors.accentMuted },
         done && { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 24] }) }] },
       ]}
@@ -184,11 +174,11 @@ export default function PlayerListRow({
     >
       <View style={styles.rowTop}>
         {onOpen ? (
-          <Pressable style={[styles.open, { minHeight: dims.minHeight }]} onPress={onOpen} accessibilityRole="button" accessibilityLabel={openLabel ?? `${name}${position ? `, ${position}` : ''}. Open player details`}>
+          <Pressable style={[styles.open, { minHeight: PLAYER_ROW_MIN_HEIGHT }]} onPress={onOpen} accessibilityRole="button" accessibilityLabel={openLabel ?? `${name}${position ? `, ${position}` : ''}. Open player details`}>
             {identity}
           </Pressable>
         ) : (
-          <View style={[styles.open, { minHeight: dims.minHeight }]}>{identity}</View>
+          <View style={[styles.open, { minHeight: PLAYER_ROW_MIN_HEIGHT }]}>{identity}</View>
         )}
         {onSimInfo && !done ? (
           <Pressable onPress={onSimInfo} accessibilityRole="button" accessibilityLabel="About simulated players" style={styles.simInfo} hitSlop={8}>
@@ -204,7 +194,7 @@ export default function PlayerListRow({
         ) : null}
       </View>
       {slots.length > 0 || shown.length > 0 || chipsExtra ? (
-        <View style={[styles.chips, { paddingLeft: 34 + dims.avatar + spacing.sm * 2 }]} testID="list-chips">
+        <View style={[styles.chips, { paddingLeft: avatarPx + spacing.sm }]} testID="list-chips">
           <View style={styles.chipGroup} testID="list-stats">
             {slots.map((stat) =>
               stat ? (
@@ -226,13 +216,13 @@ export default function PlayerListRow({
                   <TapForWhy key={stat.key} metric={stat.why as WhyMetricId} spoken={`${stat.label} ${stat.value}`}>
                     <View style={styles.pill}>
                       <AppText style={styles.pillLabel}>{stat.label}</AppText>
-                      <AppText style={[styles.pillValue, stat.label === 'Value' && { color: colors.accent }]}>{stat.value}</AppText>
+                      <AppText style={styles.pillValue}>{stat.value}</AppText>
                     </View>
                   </TapForWhy>
                 ) : (
                   <View key={stat.key} style={styles.pill}>
                     <AppText style={styles.pillLabel}>{stat.label}</AppText>
-                    <AppText style={[styles.pillValue, stat.label === 'Value' && { color: colors.accent }, stat.tone && { color: toneColor(stat.tone, colors, colors.textPrimary) }]}>{stat.value}</AppText>
+                    <AppText style={[styles.pillValue, stat.tone && stat.tone !== 'accent' && { color: toneColor(stat.tone, colors, colors.textPrimary) }]}>{stat.value}</AppText>
                   </View>
                 )
               ) : null,
@@ -254,9 +244,7 @@ export default function PlayerListRow({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: {
-      borderLeftWidth: 3,
-      paddingLeft: spacing.sm,
-      paddingRight: spacing.xs,
+      paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
@@ -264,12 +252,10 @@ function createStyles(colors: ThemeColors) {
     rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
     open: { flex: 1, minWidth: 0, justifyContent: 'center' },
     identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
-    badgeSlot: { width: 34, alignItems: 'center' },
     hurtDot: { position: 'absolute', top: 0, right: 0, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.surface },
     nameCol: { flex: 1, minWidth: 0 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
-    name: { flexShrink: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
-    meta: { fontSize: FS.caption, lineHeight: 16, color: colors.textTertiary },
+    name: { flexShrink: 1, minWidth: 0, fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary },
     actions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
     simInfo: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
     doneText: { fontSize: FS.caption, fontWeight: '800', color: colors.accent, paddingRight: spacing.xs },

@@ -4,8 +4,10 @@ import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { ListRow } from "@/components/ui/kit";
 import { SectionHeading } from "@/components/SectionHeading";
-import { PositionBadge } from "@/components/PositionBadge";
-import { posAccentStyle } from "@/lib/playerPresentation";
+import { injuryTone } from "@/lib/myTeamPresentation";
+import { PLAYER_ROW_TIER } from "@/lib/playerAnatomy";
+import { positionBadgeLabel } from "@/lib/playerPresentation";
+import { positionLeadParts, type MetaPart } from "@/lib/playerMetaFit";
 import type { DayLineupRow } from "@/lib/todayDay";
 
 /**
@@ -21,12 +23,12 @@ export function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineupRow> })
       <SectionHeading sentenceCase>Your lineup</SectionHeading>
       <div className="today-lineup-card glass-surface">
         {rows.map((r) => (
-          <div key={r.key} className="pos-accent" style={posAccentStyle(r.position)}>
           <ListRow
-            avatar={r.playerId ? <PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" nonInteractive="the row names the player" /> : <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{r.slot}</span>}
+            key={r.key}
+            avatar={r.playerId ? <PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier={PLAYER_ROW_TIER} nonInteractive="the row names the player" /> : <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{r.slot}</span>}
             title={r.name}
-            titleExtra={r.position ? <PositionBadge position={r.position} /> : undefined}
-            subtitle={[r.playerId ? r.slot : null, r.injury, r.sub].filter(Boolean).join(" \u00B7 ")}
+            metaParts={lineupMeta(r)}
+            statusNote={r.injury ? { text: r.injury, tone: injuryNoteTone(r.injury) } : null}
             value={r.value ?? undefined}
             valueLabel={r.valueKind === "points" ? "points" : r.valueKind === "projected" ? "projected" : undefined}
             // The whole row is the one visible, focusable target (chevron + keyboard); a slot with no player has nothing to open.
@@ -34,9 +36,21 @@ export function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineupRow> })
             ariaLabel={r.playerId ? `Open ${r.name}` : undefined}
             testId="today-lineup-row"
           />
-          </div>
         ))}
       </div>
     </section>
   );
+}
+
+/** Position first in its colour, a lineup slot ("FLEX") before it when the slot is not the position, then the game line. */
+function lineupMeta(r: DayLineupRow): MetaPart[] {
+  const parts = positionLeadParts(r.position, r.position ? positionBadgeLabel(r.position) : null, r.slot);
+  if (parts.length === 0 && r.slot) parts.push({ key: "slot", text: r.slot });
+  if (r.sub) parts.push({ key: "game", text: r.sub });
+  return parts;
+}
+
+function injuryNoteTone(injury: string): "danger" | "warning" | "muted" {
+  const tone = injuryTone(injury);
+  return tone === "danger" ? "danger" : tone === "warning" ? "warning" : "muted";
 }

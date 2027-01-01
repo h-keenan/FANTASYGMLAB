@@ -4,20 +4,20 @@ import { useCallback, useState, type ReactNode } from "react";
 
 import { Money } from "@/components/Money";
 import { PlayerName } from "@/components/PlayerName";
-import { PositionBadge } from "@/components/PositionBadge";
+import { RowValue } from "@/components/ui/RowValue";
 import { LetterGrade } from "@/components/ui/LetterGrade";
 import { ToneBadge } from "@/components/ToneBadge";
 import { PlayerBadges } from "@/components/ui/PlayerBadge";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { canOpenPlayer } from "@/lib/playerTap";
-import { posAccentStyle } from "@/lib/playerPresentation";
+import { positionBadgeLabel } from "@/lib/playerPresentation";
 import { positionRankLabel, type LineupRole } from "@/lib/computedSurface";
-import { nextOpenId, playerRowModel, type FactTone, type PlayerFactsInput, type PlayerFact } from "@/lib/playerAnatomy";
+import { nextOpenId, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER, playerRowModel, type FactTone, type PlayerFactsInput, type PlayerFact } from "@/lib/playerAnatomy";
 import type { BadgeInput } from "@/lib/playerBadges";
 import type { SimGradeInput } from "@/lib/simGrade";
 import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
-import { metaPartsFromStrings, type MetaPart } from "@/lib/playerMetaFit";
+import { metaPartsFromStrings, positionLeadParts, type MetaPart } from "@/lib/playerMetaFit";
 import { SkeletonPlayerRow } from "@/components/Skeleton";
 import { Collapse } from "@/components/ui/Presence";
 import { Icon } from "@/components/ui/Icon";
@@ -41,18 +41,22 @@ function RoleChip({ role }: { role: LineupRole }) {
 function TrailingCaption({ fact, position, rank }: { fact: PlayerFact; position?: string | null; rank?: number | null }) {
   const label = fact.key === "value" ? positionRankLabel(position, rank) : null;
   if (!label) {
-    return <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>;
+    return <span>{sentenceCase(fact.label)}</span>;
   }
   return (
     <span
-      className="text-caption font-extrabold tabular-nums px-1.5"
+      className="tabular-nums"
       data-testid="row-rank-chip"
-      style={{ borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text-primary) 8%, transparent)", color: "var(--color-text-secondary)", lineHeight: "1.125rem" }}
       aria-label={`${label} at his position, value`}
     >
       {label}
     </span>
   );
+}
+
+/** "VALUE" -> "Value": row labels are plain sentence case (Apple look, no small caps). */
+function sentenceCase(label: string) {
+  return label.charAt(0).toUpperCase() + label.slice(1).toLowerCase();
 }
 
 /** One open row at a time across a list: `const acc = usePlayerAccordion(); <PlayerAccordionRow open={acc.isOpen(id)} onToggle={() => acc.toggle(id)} />`. */
@@ -131,14 +135,16 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
   const { player } = input;
   const model = playerRowModel(input);
   const split = !nonInteractive && canOpenPlayer(player);
-  const metaLine: MetaPart[] = metaParts ?? metaPartsFromStrings(model.meta);
+  const rest: MetaPart[] = metaParts ?? metaPartsFromStrings(model.meta);
+  // Module 3: the position is the first word of the meta line, bold in its colour (no pill); a lineup slot ("FLEX") stays readable before it.
+  const metaLine: MetaPart[] = hidePosition ? rest : [...positionLeadParts(player.position, player.position ? positionBadgeLabel(player.position) : null, positionLabel), ...rest];
+  const trailingTone = model.trailing?.tone === "success" || model.trailing?.tone === "warning" || model.trailing?.tone === "danger" ? model.trailing.tone : "default";
   return (
     <div
-      className="pos-accent min-w-0"
+      className="min-w-0"
       data-testid={testId}
       data-open={open ? "true" : "false"}
       style={{
-        ...posAccentStyle(player.position),
         ...(open
           ? {
               background: "var(--glass-bg, var(--color-surface))",
@@ -153,7 +159,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
     >
       <div className="flex min-w-0 items-center gap-1.5">
         {split ? (
-        <div className="relative flex min-w-0 flex-1" style={{ minHeight: "var(--touch-target-min)" }}>
+        <div className="relative flex min-w-0 flex-1" style={{ minHeight: PLAYER_ROW_MIN_HEIGHT }}>
           <button
             type="button"
             onClick={onToggle}
@@ -164,11 +170,10 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
             style={{ background: "none", border: 0, padding: 0 }}
           />
           <div className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2.5">
-            <PlayerAvatarSlot player={player} tier="row" onOpen={onOpenPlayer} className="pointer-events-auto" />
+            <PlayerAvatarSlot player={player} tier={PLAYER_ROW_TIER} onOpen={onOpenPlayer} className="pointer-events-auto" />
           <span className="flex min-w-0 flex-1 flex-col">
             <PlayerTap player={player} onOpen={onOpenPlayer} className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left" minHeight={28}>
-              <PlayerName name={player.name} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
-              {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
+              <PlayerName name={player.name} className="min-w-0 text-body-lg font-semibold" style={{ color: "var(--color-text-primary)" }} />
               <PlayerBadges badges={badges} />
               {role ? <RoleChip role={role} /> : null}
             </PlayerTap>
@@ -181,10 +186,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
             {note}
           </span>
           {model.trailing && input.mode !== "sim" ? (
-            <span className="flex shrink-0 flex-col items-end" data-testid="row-trailing">
-              <span className="text-base font-extrabold tabular-nums leading-5" style={{ color: model.trailing.tone ? TONE[model.trailing.tone] : "var(--color-text-primary)" }}><Money>{model.trailing.value}</Money></span>
-              <TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} />
-            </span>
+            <RowValue value={model.trailing.value} tone={trailingTone} label={<TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} />} />
           ) : null}
           </div>
         </div>
@@ -215,12 +217,11 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
                 {selected ? <Icon name="check" size="sm" /> : null}
               </span>
             )}
-            <PlayerAvatarSlot player={player} tier="row" nonInteractive="the whole row button expands the row, no player tap" />
+            <PlayerAvatarSlot player={player} tier={PLAYER_ROW_TIER} nonInteractive="the whole row button expands the row, no player tap" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <PlayerName name={player.name} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
-                {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
-                <PlayerBadges badges={badges} />
+                <PlayerName name={player.name} className="min-w-0 text-body-lg font-semibold" style={{ color: "var(--color-text-primary)" }} />
+                  <PlayerBadges badges={badges} />
               {role ? <RoleChip role={role} /> : null}
               </span>
               {metaLine.length > 0 || gradeTile ? (
@@ -232,10 +233,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
               {note}
             </span>
             {model.trailing && input.mode !== "sim" ? (
-              <span className="flex shrink-0 flex-col items-end" data-testid="row-trailing">
-                <span className="text-base font-extrabold tabular-nums leading-5" style={{ color: model.trailing.tone ? TONE[model.trailing.tone] : "var(--color-text-primary)" }}>{model.trailing.value}</span>
-                <TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} />
-              </span>
+              <RowValue value={model.trailing.value} tone={trailingTone} label={<TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} />} />
             ) : null}
           </button>
         )}
