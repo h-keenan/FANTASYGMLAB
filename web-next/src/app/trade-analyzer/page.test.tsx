@@ -46,6 +46,16 @@ describe("/trade-analyzer public page", () => {
     expect(html).toContain('href="/dynasty-tools"');
   });
 
+  it("puts the tool before the how-to, and the how-to is one collapsed module that stays in the HTML", () => {
+    vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+    const html = renderToStaticMarkup(<TradeAnalyzerPublicPage />);
+    const tool = html.indexOf("1QB");
+    const howTo = html.indexOf('data-testid="trade-how-to"');
+    expect(howTo).toBeGreaterThan(tool);
+    expect(html).toMatch(/<details[^>]*data-testid="trade-how-to"(?![^>]*\bopen\b)/);
+    expect(html).toContain("Search for the players you would send");
+  });
+
   it("emits FAQPage, WebApplication and breadcrumb JSON-LD", () => {
     vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
     const { container } = render(<TradeAnalyzerPublicPage />);

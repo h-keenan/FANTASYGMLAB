@@ -83,28 +83,41 @@ export default function TradeAnalyzerPublicPage() {
       </noscript>
       <PublicTradeAnalyzer />
 
-      <section className="flex flex-col gap-2" aria-labelledby="how-it-works">
-        <h2 id="how-it-works" style={{ font: "var(--type-section-title)" }}>
-          How to use the trade analyzer
-        </h2>
-        <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          {STEPS.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          Values are FantasyDesk dynasty values for a default 12-team PPR league, refreshed daily. For the full list see
-          the{" "}
-          <Link href={CHART_PATH} className="underline" style={{ color: "var(--color-accent)" }}>
-            dynasty trade value chart
-          </Link>{" "}
-          or read{" "}
-          <Link href="/methodology" className="underline" style={{ color: "var(--color-accent)" }}>
-            how we value players
-          </Link>
-          .
-        </p>
-      </section>
+      {/* The tool comes first; the how-to is one collapsed module under it (native <details>: still in the HTML for crawlers and without JS). */}
+      <details className="glass-surface group p-4" data-testid="trade-how-to">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3" style={{ minHeight: "var(--touch-target-min)" }}>
+          <span className="flex min-w-0 flex-col">
+            <h2 id="how-it-works" className="m-0" style={{ font: "var(--type-section-title)" }}>
+              How to use the trade analyzer
+            </h2>
+            <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+              {STEPS.length} steps, and where the values come from
+            </span>
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-sm font-bold transition-transform group-open:rotate-180" style={{ color: "var(--color-accent)" }}>
+            &#9662;
+          </span>
+        </summary>
+        <div className="mt-3 flex flex-col gap-2">
+          <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+            {STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+            Values are FantasyDesk dynasty values for a default 12-team PPR league, refreshed daily. For the full list see
+            the{" "}
+            <Link href={CHART_PATH} className="underline" style={{ color: "var(--color-accent)" }}>
+              dynasty trade value chart
+            </Link>{" "}
+            or read{" "}
+            <Link href="/methodology" className="underline" style={{ color: "var(--color-accent)" }}>
+              how we value players
+            </Link>
+            .
+          </p>
+        </div>
+      </details>
 
       {/* One accordion (native <details>: the answers stay in the HTML for crawlers and work without JS). */}
       <details className="glass-surface group p-4" data-testid="trade-faq">
