@@ -169,16 +169,23 @@ const MANAGE_SUBSCRIPTION_ROUTE = '__manage_subscription__';
 
 function generalDestinations(colors: ThemeColors): Destination[] {
   return [
-    // Moves across every league, with the first-league guide for newcomers.
+    // Moves, NFL games and your players across every league.
     { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
     { label: 'NFL games', route: 'NflGames', icon: 'american-football-outline', color: colors.accent, subtitle: "This week's scores and key players" },
     { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: colors.accent, subtitle: 'Your players across leagues' },
-    { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: colors.accent, subtitle: 'A short guide to your first league' },
     // The league switcher; Account (below) owns settings.
     { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: colors.accent, subtitle: HOME_SUBTITLE },
     destinationFor(colors, navPage('gm-game')),
     destinationFor(colors, navPage('news')),
     destinationFor(colors, navPage('community')),
+  ];
+}
+
+/** The Getting started group (lib/navSheet.ts): what FantasyDesk can do, and the short guide to a first league. Same words as the website. */
+function startDestinations(colors: ThemeColors): Destination[] {
+  return [
+    { label: 'Features', route: 'Features', icon: 'information-circle-outline', color: colors.accent, subtitle: 'What FantasyDesk can do' },
+    { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: colors.accent, subtitle: 'A short guide to your first league' },
   ];
 }
 
@@ -230,6 +237,7 @@ function navGroups(colors: ThemeColors, leagueName: string | null, storeSubscrib
     core: coreLeagueDestinations(colors),
     tools: gmToolsDestinations(colors),
     general: sim ? generalDestinations(colors).filter((d) => d.pageKey !== 'gm-game') : generalDestinations(colors),
+    start: startDestinations(colors),
     account: accountDestinations(colors, storeSubscriber, founder),
   });
 }

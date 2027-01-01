@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { gameViews } from './deskView.ts';
@@ -23,10 +25,9 @@ test('a team is named by its nickname, with the code as the fallback, and an emp
   assert.equal(emptyGamesCopy(null).title, 'No games to show right now');
 });
 
-test('the screen is a menu page that opens the existing game page', async () => {
-  const { readFileSync } = await import('node:fs');
-  const screen = readFileSync(new URL('../screens/NflGamesScreen.tsx', import.meta.url), 'utf8');
+test('the screen is a menu page that opens the existing game page', () => {
+  const screen = readFileSync(join(import.meta.dirname, '../screens/NflGamesScreen.tsx'), 'utf8');
   assert.match(screen, /navigate\('GameDetail', \{ game: g\.game \}\)/);
-  const orb = readFileSync(new URL('../components/GmOrb.tsx', import.meta.url), 'utf8');
+  const orb = readFileSync(join(import.meta.dirname, '../components/GmOrb.tsx'), 'utf8');
   assert.match(orb, /label: 'NFL games', route: 'NflGames'/);
 });

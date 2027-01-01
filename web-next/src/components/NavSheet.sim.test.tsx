@@ -49,9 +49,9 @@ beforeEach(() => {
 });
 
 describe("the phone sheet inside the Fantasy Sim", () => {
-  it("leads with the Sim's own group, then General and Account, with no real-league groups and no open-a-league note", () => {
+  it("leads with the Sim's own group, then General, Getting started and Account, with no real-league groups and no open-a-league note", () => {
     render(<NavSheet open onClose={() => {}} leagueId={null} leagueName="" />);
-    expect(groupTitles()).toEqual(["Fantasy Sim", "General", "Account"]);
+    expect(groupTitles()).toEqual(["Fantasy Sim", "General", "Getting started", "Account"]);
     expect(screen.queryByText(NAV_SHEET_NO_LEAGUE_NOTE)).toBeNull();
     expect(rowsOf("Fantasy Sim")).toEqual(["Fantasy Sim home", "Leagues"]);
     // Its own home row is not listed a second time under General.
@@ -68,7 +68,7 @@ describe("the phone sheet inside the Fantasy Sim", () => {
   it("a shared Sim league: its pages including League standings, Chat only when chat is on", async () => {
     go("/sim-leagues/abc", { id: "abc" });
     const { unmount } = render(<NavSheet open onClose={() => {}} leagueId={null} leagueName="" />);
-    expect(groupTitles()).toEqual(["Fantasy Sim", "General", "Account"]);
+    expect(groupTitles()).toEqual(["Fantasy Sim", "General", "Getting started", "Account"]);
     expect(rowsOf("Fantasy Sim")).toEqual(SIM_LEAGUE_BASE);
     expect(screen.getByRole("link", { name: /League standings/ })).toHaveAttribute("href", "/sim-leagues/abc/league");
     unmount();
@@ -81,7 +81,7 @@ describe("the phone sheet inside the Fantasy Sim", () => {
   it("a solo game gets the Sim group too", () => {
     go("/gm-game", {}, "game=g1");
     render(<NavSheet open onClose={() => {}} leagueId={null} leagueName="" />);
-    expect(groupTitles()).toEqual(["Fantasy Sim", "General", "Account"]);
+    expect(groupTitles()).toEqual(["Fantasy Sim", "General", "Getting started", "Account"]);
   });
 
   it.each([
@@ -106,17 +106,20 @@ describe("the phone sheet inside the Fantasy Sim", () => {
 });
 
 describe("the sheet outside the Fantasy Sim", () => {
-  it("a real league keeps League, GM Tools, General, Account and no Sim group", () => {
+  it("a real league keeps League, GM Tools, General, Getting started, Account and no Sim group", () => {
     go("/dashboard/league-1", { leagueId: "league-1" }, "name=Revivalry");
     render(<NavSheet open onClose={() => {}} leagueId="league-1" leagueName="Revivalry" />);
-    expect(groupTitles()).toEqual(["Revivalry", "GM Tools", "General", "Account"]);
+    expect(groupTitles()).toEqual(["Revivalry", "GM Tools", "General", "Getting started", "Account"]);
     expect(screen.queryByText("Daily Season")).toBeNull();
   });
 
-  it("All your leagues keeps General and Account and the open-a-league note", () => {
+  it("All your leagues keeps General, Getting started and Account and the open-a-league note", () => {
     go("/leagues");
     render(<NavSheet open onClose={() => {}} leagueId={null} leagueName="" />);
-    expect(groupTitles()).toEqual(["General", "Account"]);
+    expect(groupTitles()).toEqual(["General", "Getting started", "Account"]);
     expect(screen.getByText(NAV_SHEET_NO_LEAGUE_NOTE)).toBeInTheDocument();
+    // Getting started: Features and the first league guide, each a plain link.
+    expect(screen.getByRole("link", { name: /Features/ })).toHaveAttribute("href", "/features");
+    expect(screen.getByRole("link", { name: /First league guide/ })).toHaveAttribute("href", "/start-your-first-league");
   });
 });

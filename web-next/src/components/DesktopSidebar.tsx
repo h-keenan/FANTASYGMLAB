@@ -47,7 +47,7 @@ export function DesktopSidebar() {
   const searchParams = useSearchParams();
   const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE, pathname);
   const leagueName = searchParams.get("name") || (leagueId ? UNNAMED_LEAGUE : "");
-  const { coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations } = useNavDestinations(leagueId, leagueName, collegeInterest);
+  const { coreLeagueDestinations, gmToolsDestinations, generalDestinations, startDestinations, accountDestinations } = useNavDestinations(leagueId, leagueName, collegeInterest);
   const showProMarkers = useIsPro() === false;
   // The side menu follows the place like the header button and the bar do: a Sim place adds its own group (lib/headerPlace.ts placeMenuGroup).
   const { place } = usePlace(false);
@@ -161,6 +161,8 @@ export function DesktopSidebar() {
       ) : null}
 
       <SidebarSection label="General" destinations={demoOnly ? demoUsableDestinations(general) : general} pathname={pathname} showPro={showProMarkers} />
+
+      <SidebarSection label="Getting started" destinations={demoOnly ? demoUsableDestinations(startDestinations) : startDestinations} pathname={pathname} showPro={showProMarkers} />
 
       <SidebarSection label="Account" destinations={demoOnly ? demoUsableDestinations(accountDestinations) : accountDestinations} pathname={pathname} showPro={showProMarkers} />
 
