@@ -37,4 +37,3 @@ describe("navSheetGroups inside the Fantasy Sim", () => {
     expect(navSheetNoLeagueNote(true, false)).toBeNull();
   });
 });
-

@@ -138,4 +138,3 @@ test('the app menu leaves out switched-off pages, and a real league or All your 
 test('a solo game lists the Sim home group', () => {
   assert.deepEqual(placeMenuRows({ kind: 'solo', gameId: 'G1' })?.rows.map((r) => r.key), ['home', 'leagues']);
 });
-

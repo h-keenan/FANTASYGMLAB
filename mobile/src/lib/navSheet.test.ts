@@ -32,4 +32,3 @@ test('the open-a-league note is only for a place with neither a league nor a Sim
   assert.equal(navSheetNoLeagueNote(false, true), null);
   assert.equal(navSheetNoLeagueNote(true, false), null);
 });
-
