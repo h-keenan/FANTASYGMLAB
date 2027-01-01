@@ -54,7 +54,7 @@ export function MenuGrid({ items, onClose, label }: { items: readonly MenuGridIt
               onClose();
             }}
             data-testid="menu-grid-cell"
-            className="relative flex min-h-14 min-w-0 flex-col items-center gap-1 px-1 py-2 text-center"
+            className="relative flex min-h-14 min-w-0 flex-col items-center gap-1 px-0.5 py-2 text-center"
             style={{ borderRadius: "var(--radius-control)", background: here ? "var(--color-accent-soft)" : undefined }}
           >
             <span aria-hidden="true" style={{ color: item.color }}>

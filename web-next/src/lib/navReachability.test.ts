@@ -83,14 +83,14 @@ describe("the header menu still reaches everything the switcher and the More she
   const sources = { ...EMPTY_SWITCHER_SOURCES, leagues: { status: "on" as const, data: [{ id: "S1", name: "Sim One", kind: "friends", status: "playing", is_member: true, teams: 4, week_label: "Week 1" }] } as never, games: { status: "on" as const, data: [{ id: "G1", status: "drafting", settings: { teams: 12 } }] } as never };
 
   it("every league page of the More sheet is a cell of the league grid", () => {
-    const nav = useNavDestinations("L1", "My League"); // eslint-disable-line react-hooks/rules-of-hooks -- a plain function of its args
+    const nav = useNavDestinations("L1", "My League");
     const keys = new Set(leagueCells().map((c) => c.key));
     for (const d of [...nav.coreLeagueDestinations, ...nav.gmToolsDestinations]) expect(keys.has(d.key as string), d.label).toBe(true);
-    expect(leagueCells().map((c) => c.label)).toEqual(["Today", "Team", "Matchup", "Waivers", "Trades", "Players", "Rankings", "Draft", "GM Plan", "Games", "Commissioner"]);
+    expect(leagueCells().map((c) => c.label)).toEqual(["Today", "Team", "Matchup", "Waivers", "Trades", "Players", "Rankings", "Draft", "GM Plan", "Games", "Commish"]);
   });
 
   it("every general, getting-started and account row of the More sheet has a place in the menu", () => {
-    const nav = useNavDestinations(null, ""); // eslint-disable-line react-hooks/rules-of-hooks
+    const nav = useNavDestinations(null, "");
     const across = acrossCells("web");
     const byLabel: Record<string, boolean> = {
       "Your leagues": true, // the "Your leagues" list and its "All your leagues" row

@@ -371,10 +371,10 @@ export function PlaceSwitcherPopover({ open, onClose, place, anchorRef }: { open
       role="dialog"
       aria-label="Switch league or game"
       data-testid="place-popover"
-      className="absolute left-0 top-full flex flex-col gap-3 overflow-y-auto p-3"
-      style={{ zIndex: "var(--z-overlay-menu, 60)", width: "24rem", maxWidth: "calc(100vw - 1rem)", maxHeight: "min(36rem, 80vh)", marginTop: 4, background: "var(--color-surface-primary, var(--color-surface-secondary))", border: "var(--border-width-default) solid var(--color-border)", borderRadius: "var(--radius-card, 12px)" }}
+      className="glass-surface absolute left-0 top-full flex flex-col gap-3 overflow-y-auto p-3"
+      style={{ zIndex: "var(--z-overlay-menu, 60)", width: "24rem", maxWidth: "calc(100vw - 1rem)", maxHeight: "min(36rem, 80vh)", marginTop: 4 }}
     >
-      <PlaceSwitcherBody place={place} onClose={onClose} />
+      <PlaceSwitcherBody place={place} onClose={onClose} variant="popover" />
     </div>
   );
 }

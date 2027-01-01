@@ -64,6 +64,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const button = () => screen.getByTestId("league-identity");
 const rows = () => screen.getAllByTestId("place-row");
+const simSide = () => fireEvent.click(screen.getByRole("tab", { name: "Fantasy Sim" }));
 const rowFor = (name: RegExp) => rows().find((r) => name.test(r.textContent ?? "")) as HTMLElement;
 
 describe("the header button, per place", () => {
@@ -103,36 +104,64 @@ describe("the header button, per place", () => {
     render(<ShellHeader actions={null} />);
     expect(screen.queryByTestId("league-identity")).toBeNull();
     fireEvent.click(screen.getByTestId("place-button-compact"));
-    expect(await screen.findByRole("dialog", { name: "Your leagues" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Menu" })).toBeInTheDocument();
   });
 });
 
 describe("the switcher", () => {
-  it("is one list in two groups: FantasyDesk then Fantasy Sim, with a check where you are", async () => {
+  it("is one menu with two sides: FantasyDesk (your leagues) and Fantasy Sim, a check where you are", async () => {
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await screen.findByRole("dialog", { name: "Your leagues" });
-    await waitFor(() => expect(rows().map((r) => r.querySelector(".kit-row-title")?.textContent ?? r.textContent)).toHaveLength(6));
-    expect(rows()[0]).toHaveTextContent("All your leagues");
-    expect(rows()[1]).toHaveTextContent("Corner Booth");
-    expect(rows()[2]).toHaveTextContent("Office League");
-    expect(rows()[3]).toHaveTextContent("Fantasy Sim home");
-    expect(rows()[4]).toHaveTextContent("Sunday Crew");
-    expect(rows()[4]).toHaveTextContent("Friends, week 6");
-    expect(rows()[5]).toHaveTextContent("Dynasty · 12 teams");
+    await screen.findByRole("dialog", { name: "Menu" });
+    // It opens on the side you are in.
+    expect(screen.getByRole("tab", { name: "FantasyDesk" })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(rows()[0]).toHaveTextContent("Corner Booth");
+    expect(rows()[1]).toHaveTextContent("Office League");
+    expect(rows()[2]).toHaveTextContent("All your leagues");
     expect(rows().filter((r) => r.querySelector("[data-icon='check']"))).toEqual([rowFor(/Corner Booth/)]);
     expect(rowFor(/Corner Booth/)).toHaveAttribute("aria-label", expect.stringContaining("you are here"));
     expect(screen.getByRole("link", { name: /Add a league/ })).toHaveAttribute("href", "/connect-league");
-    expect(screen.getByRole("link", { name: /Try the sample league/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Try the sample league/ })).toHaveAttribute("href", "/sample-league");
     // The real league's value view control is kept.
     expect(screen.getByRole("tablist", { name: "Value view" })).toBeInTheDocument();
+    // The other side: Play, then your Sim leagues and unfinished solo games.
+    simSide();
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(rows()[0]).toHaveTextContent("Fantasy Sim home");
+    expect(rows()[1]).toHaveTextContent("Sunday Crew");
+    expect(rows()[1]).toHaveTextContent("Friends, week 6");
+    expect(rows()[2]).toHaveTextContent("Dynasty · 12 teams");
+    expect(screen.getByRole("link", { name: "Create or join" })).toHaveAttribute("href", "/sim-leagues");
+    expect(screen.queryByRole("tablist", { name: "Value view" })).toBeNull();
+  });
+
+  it("inside a real league the menu has that league's page grid, the across-leagues grid and Getting started", async () => {
+    render(<ShellHeader actions={null} />);
+    fireEvent.click(button());
+    const inLeague = await screen.findByRole("navigation", { name: "In Corner Booth" });
+    expect(within(inLeague).getAllByTestId("menu-grid-cell").map((c) => c.getAttribute("aria-label"))).toEqual(["Today", "My Team", "Matchup", "Waivers", "Trade Hub", "Players", "League Rankings", "Draft", "GM Plan", "Games", "Commissioner"]);
+    expect(within(inLeague).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    expect(within(screen.getByRole("navigation", { name: "Across your leagues" })).getAllByTestId("menu-grid-cell")).toHaveLength(5);
+    expect(screen.getByRole("navigation", { name: "Getting started" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("menu-foot")).getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
+  });
+
+  it("outside a league there is no page grid of dead icons", async () => {
+    go("/leagues");
+    render(<ShellHeader actions={null} />);
+    fireEvent.click(button());
+    await screen.findByRole("navigation", { name: "Across your leagues" });
+    expect(screen.queryByRole("navigation", { name: /^In / })).toBeNull();
   });
 
   it("a dot marks what needs you: a draft pick, and trade offers the Sim home already read", async () => {
     publishHomeOffers({ S1: 2 });
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows()).toHaveLength(6));
+    await screen.findByRole("dialog", { name: "Menu" });
+    simSide();
+    await waitFor(() => expect(rows()).toHaveLength(3));
     expect(within(rowFor(/Sunday Crew/)).getByTestId("place-dot")).toBeInTheDocument();
     expect(within(rowFor(/Dynasty · 12 teams/)).getByTestId("place-dot")).toBeInTheDocument();
     expect(rowFor(/Sunday Crew/)).toHaveAttribute("aria-label", expect.stringContaining("needs you"));
@@ -146,27 +175,34 @@ describe("the switcher", () => {
     go("/gm-game");
     const first = render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows().length).toBeGreaterThan(3));
+    // On the Sim home it opens on the Fantasy Sim side.
+    await waitFor(() => expect(rows().length).toBeGreaterThan(2));
+    expect(screen.getByRole("tab", { name: "Fantasy Sim" })).toHaveAttribute("aria-selected", "true");
     expect(rows().filter((r) => r.querySelector("[data-icon='check']"))).toEqual([rowFor(/Fantasy Sim home/)]);
     first.unmount();
     resetSwitcherSources();
     go("/leagues");
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows().length).toBeGreaterThan(3));
+    await waitFor(() => expect(rows().length).toBeGreaterThan(2));
     expect(rows().filter((r) => r.querySelector("[data-icon='check']"))).toEqual([rowFor(/All your leagues/)]);
     // Value view belongs to a real league only.
     expect(screen.queryByRole("tablist", { name: "Value view" })).toBeNull();
   });
 
-  it("if the Fantasy Sim reads fail, real leagues still work and only Fantasy Sim home shows", async () => {
+  it("if the Fantasy Sim reads fail, real leagues still work and the Sim side says so with Try again", async () => {
     simReads("fail", "fail");
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
     await waitFor(() => expect(api.listSimGames).toHaveBeenCalled());
     await waitFor(() => expect(rows().map((r) => r.textContent).join("|")).toMatch(/Office League/));
+    expect(screen.queryByTestId("league-switcher-error")).toBeNull();
+    simSide();
+    expect(await screen.findByTestId("sim-switcher-error")).toHaveTextContent("Couldn't load your Fantasy Sim leagues");
     expect(rows().map((r) => r.textContent).join("|")).not.toMatch(/Sunday Crew|Dynasty · 12/);
     expect(rowFor(/Fantasy Sim home/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "FantasyDesk" }));
     fireEvent.click(rowFor(/Office League/));
     expect(nav.push).toHaveBeenCalledWith("/dashboard/L2?name=Office%20League");
   });
@@ -175,9 +211,11 @@ describe("the switcher", () => {
     saved([], { message: "boom" });
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent("Couldn't load your other leagues");
-    // Real leagues failing leaves the Fantasy Sim group usable.
+    expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent("Couldn't load your leagues");
+    // Real leagues failing leaves the Fantasy Sim side usable.
+    simSide();
     expect(await screen.findByRole("button", { name: /Fantasy Sim home/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "FantasyDesk" }));
     saved([{ league_id: "L1", league_name: "Corner Booth" }, { league_id: "L2", league_name: "Office League" }]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.queryByTestId("league-switcher-error")).toBeNull());
@@ -199,7 +237,7 @@ describe("the switcher", () => {
   it("with one sport nothing about sports is visible", async () => {
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows().length).toBeGreaterThan(3));
+    await waitFor(() => expect(rows().length).toBeGreaterThan(2));
     expect(screen.queryByRole("tablist", { name: "Sport" })).toBeNull();
     expect(screen.queryByTestId("sport-switcher")).toBeNull();
   });
@@ -212,11 +250,13 @@ describe("the switcher", () => {
       fireEvent.click(button());
       const sports = await screen.findByRole("tablist", { name: "Sport" });
       expect(within(sports).getByRole("tab", { name: "Football" })).toHaveAttribute("aria-selected", "true");
-      await waitFor(() => expect(rows().length).toBeGreaterThan(3));
+      await waitFor(() => expect(rows().length).toBeGreaterThan(1));
       expect(rows().map((r) => r.textContent).join("|")).not.toMatch(/Other Game/);
       fireEvent.click(within(sports).getByRole("tab", { name: "Fixture" }));
       await waitFor(() => expect(rows().map((r) => r.textContent).join("|")).toMatch(/Other Game/));
-      expect(rows().map((r) => r.textContent).join("|")).not.toMatch(/Fantasy Sim home/);
+      // Choosing the other sport hides its Fantasy Sim leagues (the Sim side itself stays reachable).
+      simSide();
+      expect(rows().map((r) => r.textContent).join("|")).not.toMatch(/Sunday Crew/);
     } finally {
       HEADER_SPORTS.pop();
     }
@@ -227,16 +267,16 @@ describe("switching and Back", () => {
   it("opening and closing the switcher never changes the page", async () => {
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await screen.findByRole("dialog", { name: "Your leagues" });
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Your leagues" }), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Your leagues" })).toBeNull());
+    await screen.findByRole("dialog", { name: "Menu" });
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Menu" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull());
     expect(nav.push).not.toHaveBeenCalled();
   });
 
   it("choosing the place you are in closes it and goes nowhere", async () => {
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows().length).toBeGreaterThan(3));
+    await waitFor(() => expect(rows().length).toBeGreaterThan(2));
     fireEvent.click(rowFor(/Corner Booth/));
     expect(nav.push).not.toHaveBeenCalled();
   });
@@ -246,7 +286,7 @@ describe("switching and Back", () => {
     rememberPage({ kind: "simHome", page: "leagues" }, "/sim-leagues");
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows().length).toBeGreaterThan(3));
+    await waitFor(() => expect(rows().length).toBeGreaterThan(2));
     fireEvent.click(rowFor(/Office League/));
     expect(nav.push).toHaveBeenCalledTimes(1);
     expect(nav.push).toHaveBeenCalledWith("/waivers/L2?name=Office%20League");
@@ -259,7 +299,11 @@ describe("switching and Back", () => {
       resetSwitcherSources();
       const view = render(<ShellHeader actions={null} />);
       fireEvent.click(button());
-      await waitFor(() => expect(rows().length).toBeGreaterThan(5));
+      await waitFor(() => expect(rows().length).toBeGreaterThan(2));
+      if (!/All your leagues/.test(String(label))) {
+        simSide();
+        await waitFor(() => expect(rows().length).toBeGreaterThan(2));
+      }
       fireEvent.click(rowFor(label));
       opened.push(nav.push.mock.calls[0]?.[0]);
       expect(nav.push).toHaveBeenCalledTimes(1);
@@ -273,7 +317,9 @@ describe("switching and Back", () => {
     rememberPage({ kind: "simLeague", id: "S1", section: "home" }, "/sim-leagues/S9/trades");
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows().length).toBeGreaterThan(5));
+    await screen.findByRole("dialog", { name: "Menu" });
+    simSide();
+    await waitFor(() => expect(rows().length).toBeGreaterThan(2));
     fireEvent.click(rowFor(/Sunday Crew/));
     expect(nav.push).toHaveBeenCalledWith("/sim-leagues/S1");
   });
@@ -288,8 +334,11 @@ describe("computers: the same button at the start of the top bar, opening a menu
     fireEvent.click(within(control).getByTestId("league-identity"));
     const menu = await screen.findByTestId("place-popover");
     expect(menu).toHaveAttribute("role", "dialog");
-    expect(screen.queryByRole("dialog", { name: "Your leagues" })).toBeNull();
-    await waitFor(() => expect(within(menu).getAllByTestId("place-row").length).toBeGreaterThan(3));
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+    await waitFor(() => expect(within(menu).getAllByTestId("place-row").length).toBeGreaterThan(2));
+    // The side menu already lists every page here, so the menu leaves the page grids out.
+    expect(within(menu).queryByRole("navigation", { name: "Across your leagues" })).toBeNull();
+    expect(within(menu).queryByRole("navigation", { name: /^In / })).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("place-popover")).toBeNull());
     fireEvent.click(within(control).getByTestId("league-identity"));
@@ -305,7 +354,8 @@ describe("computers: the same button at the start of the top bar, opening a menu
     const control = screen.getAllByTestId("wide-place-control")[0] as HTMLElement;
     fireEvent.click(within(control).getByTestId("league-identity"));
     const menu = await screen.findByTestId("place-popover");
-    await waitFor(() => expect(within(menu).getAllByTestId("place-row").length).toBeGreaterThan(3));
+    await waitFor(() => expect(within(menu).getAllByTestId("place-row").length).toBeGreaterThan(2));
+    fireEvent.click(within(menu).getByRole("tab", { name: "Fantasy Sim" }));
     fireEvent.click(within(menu).getAllByTestId("place-row").find((r) => /Fantasy Sim home/.test(r.textContent ?? "")) as HTMLElement);
     expect(nav.push).toHaveBeenCalledTimes(1);
     expect(nav.push).toHaveBeenCalledWith("/sim-leagues");
@@ -324,7 +374,7 @@ describe("the switcher rows, record and place", () => {
     const fetched = vi.spyOn(globalThis, "fetch");
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows()).toHaveLength(6));
+    await waitFor(() => expect(rows()).toHaveLength(3));
     expect(rowFor(/Corner Booth/)).toHaveTextContent("7-3, roster power #2");
     expect(rowFor(/Office League/)).not.toHaveTextContent("roster power");
     // Reading the snapshot is not a network call.
@@ -334,8 +384,19 @@ describe("the switcher rows, record and place", () => {
   it("without a snapshot the rows read exactly as before", async () => {
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    await waitFor(() => expect(rows()).toHaveLength(6));
+    await waitFor(() => expect(rows()).toHaveLength(3));
     expect(rowFor(/Corner Booth/)).not.toHaveTextContent("roster power");
     expect(rowFor(/Corner Booth/)).not.toHaveTextContent("7-3");
+  });
+});
+
+describe("the foot and the Pro marker follow the plan", () => {
+  it("Free sees See Pro and the gold Pro marker on paid pages", async () => {
+    vi.spyOn(api, "getMe").mockResolvedValue({ ok: true, user: { id: "u1", entitlement: "free", profile_status: "ok" } } as never);
+    render(<ShellHeader actions={null} />);
+    fireEvent.click(button());
+    const foot = await screen.findByTestId("menu-foot");
+    expect(await within(foot).findByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/premium");
+    expect(within(screen.getByRole("navigation", { name: "In Corner Booth" })).getByRole("link", { name: "Commissioner, Pro" })).toBeInTheDocument();
   });
 });

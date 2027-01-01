@@ -80,7 +80,7 @@ export function leagueCells(): MenuCell[] {
     fromCatalog("draft-center", "Draft"),
     fromCatalog("gm-plan", "GM Plan"),
     fromCatalog("games", "Games"),
-    fromCatalog("commissioner", "Commissioner"),
+    fromCatalog("commissioner", "Commish"),
   ];
 }
 

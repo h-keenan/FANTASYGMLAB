@@ -18,7 +18,7 @@ it("the switch names the two sides and opens on the side you are in", () => {
 });
 
 it("the grids keep the drawing's order and short names, with the full name for a screen reader", () => {
-  assert.deepEqual(leagueCells().map((c) => c.label), ["Today", "Team", "Matchup", "Waivers", "Trades", "Players", "Rankings", "Draft", "GM Plan", "Games", "Commissioner"]);
+  assert.deepEqual(leagueCells().map((c) => c.label), ["Today", "Team", "Matchup", "Waivers", "Trades", "Players", "Rankings", "Draft", "GM Plan", "Games", "Commish"]);
   const byKey = Object.fromEntries(leagueCells().map((c) => [c.key, c]));
   assert.equal(byKey["my-team"]!.name, "My Team");
   assert.equal(byKey["trade-hub"]!.name, "Trade Hub");
