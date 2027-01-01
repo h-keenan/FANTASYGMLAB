@@ -610,7 +610,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   const reloadLobby = () => api.getSimLobby(code).then((res) => res.lobby && setLobby(res.lobby)).catch(() => undefined);
   const { shown, hidden } = lobbyMembersShown(lobby.members, expanded);
   const deleteControl = (
-    <ConfirmInPlace label="Delete league" mode="sheet" keepLabel="Keep it" prompt={lobbyDeletePrompt(Math.max(0, lobby.seats_filled - 1))} confirmLabel="Delete" errorText="Could not delete the league."
+    <ConfirmInPlace label="Delete league" mode="sheet" keepLabel="Keep it" prompt={lobbyDeletePrompt(Math.max(0, lobby.seats_filled - 1))} confirmLabel="Delete league" errorText="Could not delete the league."
       onConfirm={async () => {
         const res = await api.deleteSimLobby(lobby.code);
         if (!res.ok) return false;
