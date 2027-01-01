@@ -24,9 +24,9 @@ async function walkToPractice() {
   next();
   await waitFor(() => expect(getSimLobbyOptions).toHaveBeenCalled());
   await act(async () => undefined);
-  next();
   fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
   next();
+  next(); // sports
   next(); // team
   next(); // roles
   next(); // how
@@ -99,9 +99,19 @@ describe("onboarding how to play step", () => {
     expect(screen.getByText(/Real players, made up scores/)).toBeInTheDocument();
     expect(screen.getByTestId("practice-note").textContent).toMatch(/real NFL players/);
     expect(screen.getByTestId("practice-note").textContent).not.toMatch(/own copy|2027|Retry/);
-    // "I already have a league" goes on to the existing connect card.
+    // "I already have a league" ends the cards: the page's own connect form is next.
     fireEvent.click(screen.getByTestId("onboarding-mode-have-league"));
-    expect(await screen.findByTestId("onboarding-guide-link")).toBeInTheDocument();
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("I already have a league goes to the connect card when the cards carry it", async () => {
+    getSimLobbyOptions.mockResolvedValue(LOBBY_ON);
+    const done = vi.fn();
+    render(<OnboardingCards onDone={done} connectSlot={<p>Connect form</p>} />);
+    await walkToPractice();
+    fireEvent.click(await screen.findByTestId("onboarding-mode-have-league"));
+    expect(await screen.findByText("Connect form")).toBeInTheDocument();
+    expect(done).not.toHaveBeenCalled();
   });
 
   it("Join with a code goes to the real invite page for that code", async () => {
@@ -119,6 +129,8 @@ describe("onboarding how to play step", () => {
     getSimLobbyOptions.mockResolvedValue(LOBBY_ON);
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
+    fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
+    next();
     expect(await screen.findByTestId("onboarding-sports-cards")).toBeInTheDocument();
     expect(document.querySelector(".onboarding-shell--friends")).not.toBeNull();
     expect(screen.queryByText(/coming soon/i)).toBeNull();
@@ -129,6 +141,8 @@ describe("onboarding how to play step", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
     await waitFor(() => expect(getSimLobbyOptions).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
+    next();
     expect(screen.queryByTestId("onboarding-sports-cards")).toBeNull();
     expect(document.querySelector(".onboarding-shell--friends")).toBeNull();
     expect(screen.getByRole("list", { name: "Sports" })).toBeInTheDocument();

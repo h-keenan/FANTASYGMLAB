@@ -376,7 +376,8 @@ export function OnboardingCards({
               <ModeChoice
                 onLeave={() => markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel")}
                 onPractice={startPractice}
-                onHaveLeague={() => go(steps.indexOf("connect"))}
+                // Without a connect card the page's own connect form comes next, so the cards are done.
+                onHaveLeague={() => (steps.includes("connect") ? go(steps.indexOf("connect")) : finish())}
               />
             ) : null}
 
