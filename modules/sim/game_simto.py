@@ -143,14 +143,14 @@ def stop_reason(snap: GameSnapshot, state: GameState, ev: Evaluator, *, pro: boo
         return _reason("starter_injured", W, f"Your starter {p.name} ({p.pos}) was hurt, out {h['weeks']} week{'s' if h['weeks'] != 1 else ''}.{tail}",
                        player_id=h["player"]["id"], auto_set=auto_set)
     if stops.starters:
-        covered: set[tuple[str, Any]] = set()
+        covered: list[list[Any]] = []
         if autosub.team_on(snap, state, user):  # autosub: a starter who is out or on a bye is no stop while a bench player can take his spot
             guess = {p for p in state.rosters[user] if ev.status(p, W) == "healthy" and not state.no_team(p)}
-            covered = {(r[0], r[1]) for r in autosub.plan_swaps(snap, state, ev, user, guess, W)}
+            covered = autosub.plan_swaps(snap, state, ev, user, guess, W)
         tail = " Nobody on your bench can take the spot." if autosub.team_on(snap, state, user) else ""
         for w in act.lineup_warnings(ev, state.lineups[user], W):
             slot, pid = w["slot"], w["player_id"]
-            if (slot, pid) in covered:
+            if autosub.take_swap(covered, slot, pid):
                 continue
             if pid is None:
                 return _reason("empty_slot", W, f"You have an empty {slot} slot.{tail}", slot=slot)

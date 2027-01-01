@@ -836,6 +836,28 @@ def test_lineup_read_shape_for_a_game_with_a_starter_out():
     assert "autosub" not in view.lineup_view(off_snap, off_state, 3) and all("sub" not in r for r in view.lineup_view(off_snap, off_state, 3)["slots"])
 
 
+def test_two_empty_spots_of_one_position_and_one_sub_show_and_cover_only_one_spot():
+    from modules.sim import game_simto as simto
+    from modules.sim import game_view as view
+
+    snap, state, em = new(3)
+    user = user_of(snap)
+    rows = [i for i, (slot, _) in enumerate(state.lineups[user]) if slot == "RB"]
+    assert len(rows) >= 2
+    gone = {state.lineups[user][i][1] for i in rows[:2]}
+    started = {p for _, p in state.lineups[user] if p}
+    spare = next(p for p in pool_by_pos(snap)["RB"] if p not in started and Evaluator(snap, state).status(p, 1) == "healthy")
+    for i in rows[:2]:
+        state.lineups[user][i][1] = None
+    for tid in snap.tids:
+        state.rosters[tid] = [p for p in state.rosters[tid] if p != spare]
+    state.rosters[user] = [p for p in state.rosters[user] if p not in gone and (p in started or snap.players[p].pos != "RB")] + [spare]
+    subs = [view.lineup_view(snap, state, 3)["slots"][i]["sub"] for i in rows[:2]]
+    assert [bool(s) for s in subs] == [True, False] and subs[0]["player"]["id"] == spare
+    got = simto.stop_reason(snap, state, Evaluator(snap, state), pro=True, paywalled=False)
+    assert got and got["code"] == "empty_slot" and "Nobody on your bench" in got["message"]
+
+
 def test_alert_sentence_is_plain_words_and_empty_without_a_swap():
     snap, state, em = new(3)
     user = user_of(snap)

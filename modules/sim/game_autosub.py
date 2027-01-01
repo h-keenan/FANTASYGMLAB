@@ -129,6 +129,15 @@ def plan_swaps(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str, pl
     return out
 
 
+def take_swap(swaps: list[list[Any]], slot: str, pid: Any) -> list[Any] | None:
+    """The swap for this lineup row, taken out of ``swaps``: two empty spots of one position are two rows, and one sub fills only one of them."""
+
+    for i, row in enumerate(swaps):
+        if row[0] == slot and row[1] == pid:
+            return swaps.pop(i)
+    return None
+
+
 def stale_backups(state: GameState, tid: str) -> list[str]:
     """The starters whose chosen backup (or who himself) is no longer on the active roster: traded, dropped, cut or on injured reserve."""
 
@@ -251,12 +260,11 @@ def lineup_block(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str, 
     # who would play now: the same two passes over the players known to be in (a starter already out, on a bye or missing)
     played_guess = {p for p in roster if ev.status(p, week) == "healthy" and not state.no_team(p)}
     swaps = plan_swaps(snap, state, ev, tid, played_guess, week) if on else []
-    subs = {(s[0], s[1]): s for s in swaps}
     for row, (slot, pid) in zip(rows, lineup):
-        hit = subs.get((slot, pid))
+        hit = take_swap(swaps, slot, pid)
         row["sub"] = {"id": hit[2], "reason": hit[3], "note": reason_text(state, pid, hit[3]) if pid else reason_text(state, "", "empty"), "for": pid} if hit else None
     return {"autosub": {"on": on, "by_commissioner": by_commissioner(snap, state)}, "slots": rows}
 
 
 __all__ = ["available", "team_on", "league_on", "by_commissioner", "is_real_league", "plan_swaps", "apply_autosubs", "recap_marks", "SubMarks", "set_backup",
-           "set_solo_switch", "alert_sentence", "lineup_block", "out_reason", "reason_text", "stale_backups", "REASONS"]
+           "set_solo_switch", "alert_sentence", "lineup_block", "out_reason", "reason_text", "stale_backups", "take_swap", "REASONS"]
