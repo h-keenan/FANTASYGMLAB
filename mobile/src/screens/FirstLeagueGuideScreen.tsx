@@ -17,7 +17,6 @@ import {
   GUIDE_COPY,
   GUIDE_EVENTS,
   GUIDE_STEPS,
-  displayUrl,
   type GuidePlatform,
   type GuideSource,
   type GuideStep,
@@ -54,11 +53,11 @@ function SourceLinks({ links, styles }: { links: readonly GuideSource[]; styles:
           key={l.url}
           onPress={() => openExternal(l.url)}
           accessibilityRole="link"
-          accessibilityLabel={`${l.label}. ${displayUrl(l.url)}`}
+          accessibilityLabel={`${l.label}. ${GUIDE_COPY.linkNote}`}
           style={styles.sourceLink}
         >
           <AppText style={styles.sourceText}>{l.label}</AppText>
-          <AppText style={styles.caption}>{displayUrl(l.url)}</AppText>
+          <AppText style={styles.caption}>{GUIDE_COPY.linkNote}</AppText>
         </PressableScale>
       ))}
     </>
