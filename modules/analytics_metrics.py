@@ -110,6 +110,43 @@ def clean_rows(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
         return kept, 0
 
 
+# Events that are "opened today" facts: one per person per UTC day (and league, and platform), however many API processes
+# wrote them and however often a process restarted. Rows the server wrote under a once-key carry props.daily_once; the
+# route-milestone events are included by name so rows written before that marker existed are collapsed the same way.
+DAILY_ONCE_EVENTS: frozenset[str] = frozenset(la.ROUTE_EVENT_MAP.values())
+
+
+def collapse_daily_repeats(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Keep the first row per (person, event, UTC day, league key, platform, feature, action) for once-per-day events.
+
+    Pure, stable across restarts and processes (it looks only at the stored rows), no database read of its own. Rows
+    are read oldest first, so the first stored row of each key wins. Returns (rows, collapsed_count)."""
+
+    links = build_identity_links(rows)
+    seen: set[tuple[str, ...]] = set()
+    kept: list[dict[str, Any]] = []
+    for row in rows:
+        event = la.normalize_event_name(_text(row.get("event")))
+        props = _props(row)
+        if event in DAILY_ONCE_EVENTS or props.get("daily_once") is True:
+            person = person_id(row, links)
+            if person:
+                key = (
+                    person,
+                    event,
+                    day_key(_ts(row)),
+                    _text(props.get("league_key")),
+                    _text(props.get("platform")).casefold(),
+                    _text(props.get("feature")),
+                    _text(props.get("action")),
+                )
+                if key in seen:
+                    continue
+                seen.add(key)
+        kept.append(row)
+    return kept, len(rows) - len(kept)
+
+
 def _is_engaged(row: Mapping[str, Any]) -> bool:
     props = _props(row)
     if props.get("demo") is True:

@@ -442,10 +442,20 @@ WEB_ROUTE_SEGMENT_ALIASES: dict[str, str] = {
 }
 
 
+# The app sends `mobile/<Screen>` page views (mobile/src/lib/analyticsCore.ts trackScreen; screen names are navigator route
+# names, see mobile/src/navigation/routeTable.ts). Dashboard is the league home (the Today tab root). Mapping it here, on the
+# server, also covers app versions that are already installed.
+MOBILE_ROUTE_ALIASES: dict[str, str] = {
+    "mobile/Dashboard": "dashboard",
+}
+
+
 def canonical_route_slug(route: str) -> str:
-    """Backend route slug for a web pathname, or the input unchanged."""
+    """Backend route slug for a web pathname or an app screen, or the input unchanged."""
 
     text = str(route or "").strip()
+    if text in MOBILE_ROUTE_ALIASES:
+        return MOBILE_ROUTE_ALIASES[text]
     if not text.startswith("/"):
         return text
     seg = text.strip("/").split("/", 1)[0].casefold()
@@ -471,6 +481,32 @@ ROUTE_EVENT_MAP: dict[str, str] = {
 
 _LOCK = threading.Lock()
 _SESSION_EMITTED: set[str] = set()
+# Write-time dedupe markers carry the UTC day, so a repeat is decided by person, event and UTC day (and league where the
+# caller knows it), not by how long this process has been up. The set is only an optimisation that avoids storing obvious
+# repeats: each of the API processes has its own, and a restart empties it, so the report ALSO collapses repeats at read
+# time (analytics_metrics.collapse_daily_repeats). Bounded: cleared when the UTC day changes or past the size cap.
+_EMITTED_DAY = ""
+_EMITTED_MAX = 200_000
+
+
+def _utc_day(ts: float | None = None) -> str:
+    return datetime.fromtimestamp(time.time() if ts is None else ts, tz=timezone.utc).strftime("%Y-%m-%d")
+
+
+def _claim_daily_marker(marker: str) -> bool:
+    """True when ``marker`` has not been seen on this UTC day in this process (and records it)."""
+
+    global _EMITTED_DAY
+    day = _utc_day()
+    with _LOCK:
+        if day != _EMITTED_DAY or len(_SESSION_EMITTED) >= _EMITTED_MAX:
+            _SESSION_EMITTED.clear()
+            _EMITTED_DAY = day
+        full = f"{day}:{marker}"
+        if full in _SESSION_EMITTED:
+            return False
+        _SESSION_EMITTED.add(full)
+        return True
 
 ENABLED = str(os.environ.get(ANALYTICS_ENV_KEY, "")).strip().casefold() in {
     "1",
@@ -931,7 +967,7 @@ def clear_emitted(*, prefix: str = "") -> None:
         if not marker:
             _SESSION_EMITTED.clear()
             return
-        doomed = [item for item in _SESSION_EMITTED if item.startswith(marker)]
+        doomed = [item for item in _SESSION_EMITTED if item.split(":", 1)[-1].startswith(marker)]
         for item in doomed:
             _SESSION_EMITTED.discard(item)
 
@@ -1159,12 +1195,8 @@ def track_event(
     if not _writes_enabled():
         return False
 
-    if once_key:
-        marker = f"{name}:{once_key}"
-        with _LOCK:
-            if marker in _SESSION_EMITTED:
-                return False
-            _SESSION_EMITTED.add(marker)
+    if once_key and not _claim_daily_marker(f"{name}:{once_key}"):
+        return False
 
     anon = anonymous_id(state)
     account_hash = ""
@@ -1197,6 +1229,9 @@ def track_event(
         "account_hash": account_hash,
         "props": _safe_props(props),
     }
+    if once_key:
+        # Tells the report this row was a once-per-day event, so stored repeats from other processes collapse.
+        payload["props"]["daily_once"] = True
     wrote_local = False
     try:
         target = analytics_path()
@@ -1251,7 +1286,7 @@ def track_page_view(
     # Prefer specific surface milestones when mapped — do not also emit page_view.
     if route_key in ROUTE_EVENT_MAP:
         return track_route_opened(
-            route_key, state=state, source_surface=source_surface, changed=True
+            route_key, state=state, source_surface=source_surface, changed=True, extra=extra
         )
     scope = anonymous_id(state)
     league = ""
@@ -1426,8 +1461,9 @@ def track_route_opened(
     state: MutableMapping[str, Any] | None = None,
     source_surface: str = "destination_navigation",
     changed: bool = True,
+    extra: Mapping[str, Any] | None = None,
 ) -> bool:
-    """Emit a route milestone once per meaningful navigation (not per rerun)."""
+    """Emit a route milestone once per person per UTC day (not per rerun, not per process)."""
 
     if not changed:
         return False
@@ -1446,9 +1482,9 @@ def track_route_opened(
     return track_event(
         event,
         props=build_context_props(
-            state, route=route_key, source_surface=source_surface, league_id=league
+            state, route=route_key, source_surface=source_surface, league_id=league, extra=extra
         ),
-        once_key=f"{scope}:{hash_league_id(league)}:{route_key}",
+        once_key=f"{scope}:{hash_league_id(league)}:{route_key}:{(extra or {}).get('platform', '')}",
         state=state,
     )
 

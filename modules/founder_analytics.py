@@ -967,6 +967,7 @@ def build_report(
     rows = [r for r in rows if str(r.get("environment") or "").strip().casefold() != "test"]
     test_rows_excluded = rows_read - len(rows)
     rows, bot_filtered_sessions = _filter_bot_like_sessions(rows)
+    rows, repeats_collapsed = analytics_metrics.collapse_daily_repeats(rows)
     lifecycle_rows: list[dict[str, Any]] = []
     billing_lifecycle: dict[str, Any] | None = None
     if path is None and source == "supabase":
@@ -1012,6 +1013,7 @@ def build_report(
             "rows_read": rows_read,
             "test_environment_rows": test_rows_excluded,
             "bot_like_sessions": bot_filtered_sessions,
+            "daily_repeats_collapsed": repeats_collapsed,
             "internal_traffic": "dropped at write time (modules.launch_analytics.is_internal_analytics_traffic); not countable",
         },
         accounts_available=accounts is not None,
