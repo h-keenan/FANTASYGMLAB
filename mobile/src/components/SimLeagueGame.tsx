@@ -9,6 +9,7 @@ import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { SimHomeTab } from './SimGameHome';
+import { SimMyTeamSettings, SimUntouchableToggle } from './SimMyTeamSettings';
 import { SimFinalView } from './SimGameRecap';
 import { SimLeagueRecapEntry } from './SimLeagueRecap';
 import { SimRealCredit, SimRealWeekNote } from './SimRealWeek';
@@ -42,6 +43,7 @@ import {
 import type { SimTab } from '../lib/simGameFlow';
 import type { TradeLink } from '../lib/simFriendTrades';
 import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel } from '../lib/simLeagues';
+import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings } from '../lib/simMySettings';
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from '../lib/simSource';
 import { useSimGameRequest } from '../lib/useSimGameRequest';
@@ -79,17 +81,20 @@ function useSimStyles() {
  * Two notes about being away, each with one tap that counts as being here (any move does the same; only looking at the league does not):
  * after a missed week, a calm warning that an AI GM takes the team after one more; once an AI GM runs the seat, what it does and the way back.
  */
-function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: number; caps: SimCaps; onBack: () => void }) {
+function SimLeagueSeatNote({ id, week, caps, onBack, onSettings }: { id: string; week: number; caps: SimCaps; onBack: () => void; onSettings: () => void }) {
   const cmd = useLeagueCommand(id);
   const common = useSimStyles();
   const taken = caps.seat_mode === 'autopilot';
   const warn = taken ? null : awayWarning(caps.away);
   if (!taken && !warn) return null;
+  const mine = hasMySettings(caps.my_settings) ? caps.my_settings : null;
+  // This person switched the AI off for their own team, so nobody runs it: say that, not that an AI GM does.
+  const heldByChoice = mine != null && !mine.ai_cover.on && !mine.ai_cover.by_commissioner;
   return (
     <Surface primary>
       <View style={common.stack} testID={taken ? 'ai-seat' : 'away-warning'}>
         {warn ? <AppText style={common.bodyStrong}>{warn.title}</AppText> : null}
-        <AppText style={common.small} accessibilityLiveRegion="polite">{warn ? warn.line : awayTakenText(caps.away)}</AppText>
+        <AppText style={common.small} accessibilityLiveRegion="polite">{warn ? warn.line : heldByChoice ? MY_SETTINGS_AWAY_NO_AI : awayTakenText(caps.away)}</AppText>
         <Button
           label={warn ? warn.button : LEAGUE_TAKE_BACK}
           loading={cmd.busy}
@@ -100,6 +105,7 @@ function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: numbe
             if (out && out.kind !== 'retry') onBack();
           }}
         />
+        {mine ? <Button label={MY_SETTINGS_LINK} variant="ghost" size="sm" onPress={onSettings} testID="ai-seat-settings" /> : null}
       </View>
     </Surface>
   );
@@ -222,7 +228,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
         <View style={{ gap: 12 }} testID="league-game">
           <SimLeagueClock caps={caps} />
           <SimRealWeekNote caps={caps} screen={screen === 'home' ? 'home' : screen === 'players' ? 'players' : 'other'} />
-          {screen === 'season' ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />}
+          {screen === 'season' ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} onSettings={() => onTab('team')} />}
           <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
           {screen === 'home' ? <SimLeagueRecapEntry ctx={ctx} onFixLineup={() => onTab('team')} /> : null}
@@ -230,6 +236,9 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
           {screen === 'season' ? <SimFinalView ctx={ctx} onNewGame={() => onTab('home')} onHub={() => onTab('home')} /> : null}
           {screen === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
+          {screen === 'team' && hasMySettings(caps.my_settings) ? (
+            <SimMyTeamSettings id={id} week={game.week} settings={caps.my_settings} closed={caps.closed} aiTrades={caps.ai_trades} onChanged={fetchGame} onFail={(message) => notify(message, 'warning')} />
+          ) : null}
           {screen === 'players' ? <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTab('trades', { partner: player.owner?.team_id ?? undefined, get: player.id })} /> : null}
           {screen === 'trades' ? <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} /> : null}
           {screen === 'season' ? null : <SimRealCredit caps={caps} />}
@@ -257,7 +266,21 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
                       }}
                     />
                   ) : null}
-                  {caps.block ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                  {caps.block && !sheetPlayer.untouchable ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                  {caps.my_settings && sheetPlayer.owner?.type === 'you' ? (
+                    <SimUntouchableToggle
+                      id={id}
+                      week={game.week}
+                      player={sheetPlayer}
+                      on={Boolean(sheetPlayer.untouchable)}
+                      onChanged={async (on) => {
+                        setSheetPlayer((p) => (p ? { ...p, untouchable: on } : p));
+                        await fetchGame();
+                        setTick((n) => n + 1);
+                      }}
+                      onFail={(message) => notify(message, 'warning')}
+                    />
+                  ) : null}
                 </>
               }
             />

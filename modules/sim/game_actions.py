@@ -28,7 +28,7 @@ from modules.sim.game_ai import (
 from modules.sim.game_ai_depth import cut_order
 from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
-from modules.sim.game_state import Emitter, GameState, ai_runs, switch_on
+from modules.sim.game_state import Emitter, GameState, ai_runs, switch_on, untouchable
 from modules.sim.types import is_pick_id
 from modules.sim.game_types import NON_TRADABLE, GameError, GameSnapshot, slot_positions
 
@@ -162,6 +162,8 @@ def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None,
         raise ValueError("That player is not on an NFL team right now, so he cannot be claimed.")
     if drop is not None and drop not in state.rosters[user]:
         raise ValueError("You can only drop players on your roster.")
+    if drop is not None and untouchable(state, user, drop):
+        raise GameError("untouchable_own", UNTOUCHABLE_OWN, player=drop)
     if start_slot is not None and snap.players[add].pos not in slot_positions(start_slot):
         raise ValueError(f"{snap.players[add].name} cannot play {start_slot}.")
     if start_slot is not None and start_slot not in snap.settings.slots:
@@ -201,6 +203,8 @@ def pickup_player(em: Emitter, add: str, drop: str | None, start_slot: str | Non
         raise GameError("no_team", f"{name} is not on an NFL team right now, so he cannot be signed.")
     if drop is not None and drop not in state.rosters[user]:
         raise ValueError("You can only drop players on your roster.")
+    if drop is not None and untouchable(state, user, drop):
+        raise GameError("untouchable_own", UNTOUCHABLE_OWN, player=drop)
     if start_slot is not None and (start_slot not in snap.settings.slots or snap.players[add].pos not in slot_positions(start_slot)):
         raise ValueError(f"{name} cannot play {start_slot}.")
     roster, limit = state.rosters[user], snap.settings.roster_limit
@@ -243,6 +247,8 @@ def cut_player(em: Emitter, pid: str) -> None:
         if pid in snap.players and pid not in state.owner_map():
             return  # already released (a double tap, or a retry after a lost response): the cut is done
         raise ValueError("You can only cut players on your roster.")
+    if untouchable(state, user, pid):
+        raise GameError("untouchable_own", UNTOUCHABLE_OWN, player=pid)
     em.emit(state.week, "user", "cut", team=user, pid=pid, reason="cut")
 
 
@@ -298,6 +304,7 @@ def check_move(snap: GameSnapshot, state: GameState, tid: str, pid: str, dst: st
     return src
 
 
+UNTOUCHABLE_OWN = "Take Untouchable off first."
 MAKE_ROOM_ACTIONS = ("cut", "ir", "taxi")
 
 
@@ -310,6 +317,8 @@ def _make_room(em: Emitter, user: str, make_room: str, make_room_to: str, *, exc
     banned = {exclude} if isinstance(exclude, str) else set(exclude)
     if make_room in banned or state.where(user, make_room) != "roster":
         raise ValueError("Pick a player on your active roster to make room.")
+    if make_room_to == "cut" and untouchable(state, user, make_room):
+        raise GameError("untouchable_own", UNTOUCHABLE_OWN, player=make_room)
     if make_room_to == "cut":
         em.emit(state.week, "user", "cut", team=user, pid=make_room, reason="cut")
     else:
@@ -368,7 +377,7 @@ def ai_manage_reserves(em: Emitter, ev: Evaluator, tid: str) -> list[dict[str, A
         if len(state.rosters[tid]) >= S.roster_limit:
             best, _ = ev.best_lineup(state.rosters[tid], state.week)
             starters = {p for _, p in best if p}
-            bench = sorted((p for p in state.rosters[tid] if p not in starters), key=lambda p: (ev.worth(params, p), p))
+            bench = sorted((p for p in state.rosters[tid] if p not in starters and not untouchable(state, tid, p)), key=lambda p: (ev.worth(params, p), p))
             if not bench or ev.worth(params, bench[0]) >= ev.worth(params, pid):
                 continue
             em.emit(state.week, tid, "drop", team=tid, pid=bench[0], reason="make_room")
@@ -425,13 +434,15 @@ def enforce_roster_cap(em: Emitter, ev: Evaluator, tid: str) -> list[str]:
     ev = Evaluator(snap, state)
     if snap.settings.pos_rules:  # pos_v 1: a team keeps one kicker / defense; a trade that gave it a second cuts the one it values less (the rule the deal was priced by)
         for pid in surplus_singletons(snap, ev, params, state.rosters[tid]):
+            if untouchable(state, tid, pid):
+                continue
             em.emit(state.week, tid, "drop", team=tid, pid=pid, reason="one_per_roster")
             cut.append(pid)
         ev = Evaluator(snap, state)
     if len(state.rosters[tid]) > snap.settings.roster_limit:
         ai_manage_reserves(em, ev, tid)  # IR and taxi first: they free spots without losing anyone
     while len(state.rosters[tid]) > snap.settings.roster_limit and snap.settings.ai_depth:
-        ordered = cut_order(Evaluator(snap, state), tid, state.rosters[tid], max(state.week, 1))
+        ordered = [p for p in cut_order(Evaluator(snap, state), tid, state.rosters[tid], max(state.week, 1)) if not untouchable(state, tid, p)]
         if not ordered:
             break
         em.emit(state.week, tid, "drop", team=tid, pid=ordered[0], reason="roster_limit")
@@ -440,7 +451,7 @@ def enforce_roster_cap(em: Emitter, ev: Evaluator, tid: str) -> list[str]:
         roster = state.rosters[tid]
         best, _ = ev.best_lineup(roster, state.week)
         starters = {pid for _, pid in best if pid}
-        bench = sorted((p for p in roster if p not in starters), key=lambda p: (ev.worth(params, p), p))
+        bench = sorted((p for p in roster if p not in starters and not untouchable(state, tid, p)), key=lambda p: (ev.worth(params, p), p))
         if not bench:
             break
         em.emit(state.week, tid, "drop", team=tid, pid=bench[0], reason="roster_limit")

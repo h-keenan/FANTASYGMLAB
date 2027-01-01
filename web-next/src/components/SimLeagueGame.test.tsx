@@ -156,3 +156,20 @@ describe("a shared league on the solo screens", () => {
     expect(screen.queryByTestId("solo-trades")).toBeNull();
   });
 });
+
+describe("My team settings visibility", () => {
+  const SETTINGS = { ai_cover: { on: true, by_commissioner: false }, ai_trades: { on: true, by_commissioner: false }, best_lineup: { on: true, by_commissioner: false }, ai_running: false };
+
+  it("draws the card on the team page while the league sends the settings", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: { ...LEAGUE_CAPS, my_settings: SETTINGS } });
+    render(<SimLeagueScreens id="L1" screen="team" fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("my-team-settings")).toBeInTheDocument();
+  });
+
+  it("does not draw it when the league sends none (a finished league, or a game that is not a friends league)", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: LEAGUE_CAPS });
+    render(<SimLeagueScreens id="L1" screen="team" fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("solo-team")).toBeInTheDocument();
+    expect(screen.queryByTestId("my-team-settings")).toBeNull();
+  });
+});

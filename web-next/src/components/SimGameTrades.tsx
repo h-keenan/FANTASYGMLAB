@@ -29,6 +29,7 @@ import { SimTradeWarning } from "./SimTradeWarning";
 import { simListStats } from "@/lib/simDraft";
 import { simTeamsByPower } from "@/lib/simLeagueRosters";
 import { simGroupsToSheetItems } from "@/lib/simTradeSheet";
+import { untouchableBuilderNote } from "@/lib/simMySettings";
 import { simAnswersLater, simLeagueIdOf, simTradeNamesDrops } from "@/lib/simSource";
 import {
   TRADES_AI_PREVIEW_NOTE,
@@ -610,8 +611,9 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
   // Only the active roster counts toward the limit: IR and taxi players neither fill a spot nor free one when traded away.
   const fit = simTradeFit(mine.filter((p) => (p.squad ?? "roster") === "roster").length, game.settings.roster_limit, giveSelected.filter((p) => !simIsPick(p) && (p.squad ?? "roster") === "roster").length, getSelected.filter((p) => !simIsPick(p)).length, soft);
   // The picker's groups: players by position, then a Picks group; the same shape feeds the page summaries.
+  const marksNote = untouchableBuilderNote([...mine, ...partnerRoster]);
   const groupsFor = (players: SimGamePlayer[], pickList: SimPickAsset[]): SimAssetGroup<SimTradeAsset>[] => {
-    const groups: SimAssetGroup<SimTradeAsset>[] = simGroupByPosition(players.filter((p) => simTradableIn(game.settings, p.pos)), simPositionsFor(game.settings.slots));
+    const groups: SimAssetGroup<SimTradeAsset>[] = simGroupByPosition(players.filter((p) => simTradableIn(game.settings, p.pos) && !p.untouchable), simPositionsFor(game.settings.slots)); // an Untouchable player is in no offer: he is not in the list
     if (pickList.length > 0) groups.push({ key: "PICK", label: "Picks", kind: "pick", items: pickList });
     return groups;
   };
@@ -652,6 +654,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
               <Button size="sm" variant="secondary" onClick={() => { setCounterOf(null); dispatch({ type: "partner", teamId: "" }); }}>Change partner</Button>
               <SimTeamScout teamId={partner.team_id} name={partner.name} />
             </div>
+            {marksNote ? <p className="text-label" role="note" data-testid="untouchable-note" style={{ color: "var(--color-text-secondary)" }}>{marksNote}</p> : null}
           </>
         ) : (
           <ul className="flex flex-col gap-2" aria-label="Teams">

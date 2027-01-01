@@ -29,7 +29,7 @@ from typing import Any, Mapping, Sequence
 from modules.sim import draft_config, friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
-from modules.sim.game_state import Emitter, switch_on
+from modules.sim.game_state import Emitter, clear_seat_prefs, switch_on
 from modules.sim.game_types import ONESEASON_VERSION
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import CHANGES, EPOCH, GONE, LEAGUES, LeagueStore, iso
@@ -447,10 +447,12 @@ def leave_started(leagues: LeagueStore, league_id: str, user_id: str, now: datet
         for _ in range(core.MAX_RETRIES):
             state = leagues.load_state(league_id, snap)
             seat = state.seats.get(tid)
-            if seat is None or seat["mode"] == "autopilot":
+            if seat is None or (seat["mode"] == "autopilot" and not seat.get("prefs")):
                 break
             em = Emitter(state, snap)
-            em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot")
+            clear_seat_prefs(em, state, tid)  # the person's own choices leave with them
+            if seat["mode"] != "autopilot":
+                em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot")
             try:
                 leagues.append_events(league_id, em.events)
                 break

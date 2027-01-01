@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from modules.sim import game_grades, game_wire
 from modules.sim import league_final, league_twists
 from modules.sim.game_engine import standing_rows
-from modules.sim.game_state import AUTOPILOT_AFTER, GameState, ai_runs, best_lineup_for, switch_on
+from modules.sim.game_state import AUTOPILOT_AFTER, GameState, ai_runs, best_lineup_for, seat_pref, switch_on
 from modules.sim.game_types import GameSnapshot, headshot_id
 from modules.sim.league_core import CUTOFF_MINUTES, SEASON_DAYS, signup_order
 from modules.sim.league_store import iso, parse_time
@@ -60,7 +60,7 @@ def away_info(row: Mapping[str, Any], state: GameState, tid: str | None, seat: M
     missed = int(seat.get("missed") or 0)
     if seat["mode"] == "human" and missed < 1:
         return None
-    return {"missed": missed, "after": AUTOPILOT_AFTER, "takeover": switch_on(state, "ai_takeover"), "ai_runs": ai_runs(state, tid),
+    return {"missed": missed, "after": AUTOPILOT_AFTER, "takeover": switch_on(state, "ai_takeover") and seat_pref(state, tid, "ai_cover"), "ai_runs": ai_runs(state, tid),
             "taken_over": seat["mode"] == "autopilot"}
 
 

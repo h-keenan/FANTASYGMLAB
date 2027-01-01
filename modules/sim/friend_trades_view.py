@@ -25,7 +25,7 @@ from modules.sim.store import SimStoreError
 CLOSED_TEXT = {
     "declined": "Declined.", "cancelled": "Cancelled by the manager who made it.", "countered": "Declined with a counter offer.",
     "vetoed": "The commissioner vetoed this trade.", "expired": "The offer ran out.", "seat_changed": ft.MESSAGES["seat_changed"],
-    "players_moved": ft.MESSAGES["players_moved"], "trade_deadline_passed": ft.MESSAGES["trade_deadline_passed"],
+    "players_moved": ft.MESSAGES["players_moved"], "untouchable": ft.MESSAGES["untouchable"], "trade_deadline_passed": ft.MESSAGES["trade_deadline_passed"],
     "trades_closed": ft.MESSAGES["trades_closed"],
 }
 RECENT = 15

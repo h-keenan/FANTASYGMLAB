@@ -48,7 +48,8 @@ from modules.sim import friend_rules
 from modules.sim import league_core as core
 from modules.sim import real_clock, real_locks
 from modules.sim.game_eval import USER_PARAMS, Evaluator
-from modules.sim.game_state import Emitter, GameState
+from modules.sim.game_ai import check_untouchable
+from modules.sim.game_state import Emitter, GameState, untouchable
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import SINGLETON_POSITIONS, GameError, GameSnapshot
 from modules.sim.league_store import CHANGES, EPOCH, EVENT_PAGE, GONE, TRADES, LeagueStore, iso, parse_time
@@ -89,6 +90,7 @@ MESSAGES = {
     "partner_not_a_person": "That team is run by an AI GM. Offer it a deal from the trade desk instead.",
     "partner_not_found": "That team is not in this league.",
     "players_moved": "Those players have moved, so the offer is off.",
+    "untouchable": "A player in this offer was marked Untouchable, so the offer is off.",
     "already_in_trade": "One of those players is already in a trade that is waiting for the commissioner.",
     "singleton_limit": "A team keeps one kicker and one defense. This trade would leave a team with two.",
     "roster_full": "That trade would put a roster over the limit. Name who is dropped.",
@@ -303,6 +305,8 @@ def invalid_reason(ctx: Ctx, row: Mapping[str, Any], state: GameState, *, expiry
         return "void", "seat_changed"
     if not players_ok(state, row):
         return "void", "players_moved"
+    if expiry and any(untouchable(state, str(row["from_tid"]), str(p)) for p in row["give"]) or expiry and any(untouchable(state, str(row["to_tid"]), str(p)) for p in row["get"]):
+        return "void", "untouchable"  # marked after the offer was made (a deal already accepted and waiting for review is not stopped by it)
     if expiry:
         if state.status == "complete" or state.week >= int(row["expires_week"]):
             return "expired", "expired"
@@ -351,6 +355,8 @@ def check_drops(ctx: Ctx, state: GameState, tid: str, leaving: Sequence[str], ar
     if not snap.settings.pos_rules and need["surplus"] and any(snap.players[p].pos in need["surplus"] for p in arriving):
         raise GameError("singleton_limit", f"{team} would end up with two {_noun(next(iter(need['surplus'])))}s and a team keeps one.", team_id=tid)
     pool = set(need["after"])
+    if any(untouchable(state, tid, d) for d in drops):
+        raise GameError("untouchable_own", "Take Untouchable off first.", team_id=tid)
     if len(set(drops)) != len(drops) or any(d not in pool for d in drops):
         raise GameError("drops_invalid", "Pick players to drop from that roster, each one once.", team_id=tid)
     short = need["required"] - len(drops)
@@ -936,6 +942,10 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
            **({} if other else {"pause_used_at_accept": clock.pause_used(ctx.league)})}  # (an offer to an AI team keeps the pause time so far: its answer clock stops while paused)
     if not players_ok(state, {**row, "from_drops": []}):  # (the drops are checked with the roster rules below)
         return say("players_moved")
+    try:
+        check_untouchable(ctx.snap, state, mine, partner, give, get)
+    except GameError as exc:
+        return reply(exc.code, message=str(exc), **exc.detail)
     if (held := lock_refusal(ctx, state, row, (), now)) is not None:
         return held
     if any(p in _others_locked(live, "") for p in (*give, *get)):

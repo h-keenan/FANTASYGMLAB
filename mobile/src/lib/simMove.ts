@@ -8,7 +8,7 @@
 import { badgeFromTag, type BadgeInput } from "./playerBadges";
 import { realRowLine, type RealPlayerWeek } from "./simReal";
 import { simBoardProjection, simDraftMeta, simDraftRowChips, simRowBadges } from "./simDraft";
-import { simBlockTag } from "./simGame";
+import { simBlockTag, simUntouchableTag } from "./simGame";
 import { simGradeOf, simGradeText, type SimGradeInput } from "./simGrade";
 import {
   simReserveActions,
@@ -180,7 +180,9 @@ export function simAccordionRowModel(
   badges.push(...simRowBadges(player));
   const textTags: SimAccordionRowModel["textTags"] = [];
   const block = simBlockTag(player);
-  for (const tag of [...(block ? [block] : []), ...(opts.tags ?? [])]) {
+  const marked = simUntouchableTag(player);
+  const given = opts.tags ?? [];
+  for (const tag of [...(block ? [block] : []), ...(marked && !given.some((t) => t.key === "untouchable") ? [marked] : []), ...given]) {
     const badge = badgeFromTag(tag);
     if (badge) badges.push(badge);
     else textTags.push(tag);

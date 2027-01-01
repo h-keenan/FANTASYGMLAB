@@ -35,7 +35,7 @@ from modules.sim import league_recaps as recaps
 from modules.sim.game_engine import ensure_rank_movement
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_result import build_result
-from modules.sim.game_state import GameState, h2h_from_history
+from modules.sim.game_state import GameState, h2h_from_history, seat_settings
 from modules.sim.game_types import GameSnapshot
 from modules.sim.game_wrapped import build_wrapped
 from modules.sim.league_core import CUTOFF_MINUTES, viewer_snapshot
@@ -196,6 +196,11 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
         "people_trades": bool(people_trades), "ai_trades": bool(people_trades), "block": bool(people_trades and snap.settings.block), "chat": dict(chat) if chat else None, "ranked": bool(row.get("ranked")),
         "variant": row.get("variant"), "seat_mode": seat.get("mode"), "paused": bool(row.get("paused_at")),
     }
+    if row.get("variant") == "private" and row.get("status") != "complete":  # a friend league's own-seat choices (never anyone else's; none once the season is over); absent in ranked, Gauntlet and solo
+        out["my_settings"] = seat_settings(state, tid)
+        everyone = sorted({p for seat in state.seats.values() for p in seat.get("untouchable") or ()})
+        if everyone:  # public on purpose: people must know not to ask for them
+            out["untouchable"] = everyone
     away = away_info(row, state, tid, state.seats.get(tid))  # only a friends league's person who missed a week or is covered by an AI GM; else no key
     if away is not None:
         out["away"] = away

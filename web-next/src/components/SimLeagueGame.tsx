@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ErrorState } from "@/components/ErrorState";
 import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/components/SimGameParts";
 import { SimHomeTab } from "@/components/SimGameHome";
+import { SimMyTeamSettings, SimUntouchableToggle } from "@/components/SimMyTeamSettings";
 import { SimBlockToggle, SimFinalView, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
 import { SimLeagueRecapEntry } from "@/components/SimLeagueRecap";
 import { SimRealCredit, SimRealWeekNote } from "@/components/SimRealWeek";
@@ -33,6 +34,7 @@ import {
 import type { SimTab } from "@/lib/simGameFlow";
 import { tradeLinkFrom, tradesPathWith } from "@/lib/simFriendTrades";
 import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel } from "@/lib/simLeagues";
+import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings } from "@/lib/simMySettings";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from "@/lib/simSource";
 import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
@@ -75,12 +77,16 @@ function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: numbe
   const taken = caps.seat_mode === "autopilot";
   const warn = taken ? null : awayWarning(caps.away);
   if (!taken && !warn) return null;
+  const mine = hasMySettings(caps.my_settings) ? caps.my_settings : null;
+  // This person switched the AI off for their own team, so nobody runs it: say that, not that an AI GM does.
+  const heldByChoice = mine != null && !mine.ai_cover.on && !mine.ai_cover.by_commissioner;
   return (
     <Surface variant="primary">
       <div className="flex flex-col gap-2" data-testid={taken ? "ai-seat" : "away-warning"}>
         {warn ? <p className="text-base font-semibold">{warn.title}</p> : null}
-        <p className="text-sm" role="status">{warn ? warn.line : awayTakenText(caps.away)}</p>
+        <p className="text-sm" role="status">{warn ? warn.line : heldByChoice ? MY_SETTINGS_AWAY_NO_AI : awayTakenText(caps.away)}</p>
         <Button fullWidth loading={cmd.busy} disabled={caps.closed} disabledReason={caps.closed ? "Moves are closed until game time passes." : undefined} onClick={async () => { const out = await cmd.run({ kind: "check_in" }, week); if (out && out.kind !== "retry") onBack(); }}>{warn ? warn.button : LEAGUE_TAKE_BACK}</Button>
+        {mine ? <ButtonLink href={`${leagueTabPath(id, "team")}#my-team-settings`} variant="ghost" size="sm" data-testid="ai-seat-settings">{MY_SETTINGS_LINK}</ButtonLink> : null}
       </div>
     </Surface>
   );
@@ -194,6 +200,9 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
           {screen === "season" ? <SimFinalView ctx={ctx} onNewGame={() => router.push(`/sim-leagues/${encodeURIComponent(id)}`)} onHub={() => router.push(`/sim-leagues/${encodeURIComponent(id)}`)} /> : null}
           {screen === "league" ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === "team" ? <SimTeamTab ctx={ctx} onTrade={() => onTab("trades")} /> : null}
+          {screen === "team" && hasMySettings(caps.my_settings) ? (
+            <SimMyTeamSettings id={id} week={game.week} settings={caps.my_settings} closed={caps.closed} aiTrades={caps.ai_trades} onChanged={fetchGame} onFail={(message) => notify(message, "warning")} />
+          ) : null}
           {screen === "players" ? (
             <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTradeWith({ partner: player.owner?.team_id ?? undefined, get: player.id })} />
           ) : null}
@@ -224,7 +233,17 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
                     Add to trade
                   </Button>
                 ) : null}
-                {caps.block ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                {caps.block && !sheetPlayer.untouchable ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                {caps.my_settings && sheetPlayer.owner?.type === "you" ? (
+                  <SimUntouchableToggle
+                    id={id}
+                    week={game.week}
+                    player={sheetPlayer}
+                    on={Boolean(sheetPlayer.untouchable)}
+                    onChanged={async (on) => { setSheetPlayer((p) => (p ? { ...p, untouchable: on } : p)); await fetchGame(); setTick((n) => n + 1); }}
+                    onFail={(message) => notify(message, "warning")}
+                  />
+                ) : null}
               </>
             }
           />

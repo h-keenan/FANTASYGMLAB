@@ -116,6 +116,8 @@ export interface SimGamePlayer {
   points?: number | null;
   /** Trade block (block_v 1+ games only). */
   block?: SimBlockMark;
+  /** A friends league: his person marked him Untouchable (public). Never cut, never traded by the AI, in no offer. Absent otherwise. */
+  untouchable?: boolean;
   /** Sleeper player id to fetch a photo with; null for defenses and synthetic players. */
   headshot_id?: string | null;
   name: string;
@@ -197,11 +199,18 @@ export function simBlockTag(player: { block?: SimBlockMark | null }): { key: str
   return { key: "block", label: b.mine ? "Your block" : "On block", tone: "accent" };
 }
 
-/** Tags for a Players-list row: the block chip, the owner, then the role chip (fill-in / backup). */
+/** The "Untouchable" chip a marked player carries (the row and the sheet draw it with a small shield). */
+export function simUntouchableTag(player: { untouchable?: boolean | null }): { key: string; label: string; tone: SimGameTone } | null {
+  return player.untouchable ? { key: "untouchable", label: "Untouchable", tone: "accent" } : null;
+}
+
+/** Tags for a Players-list row: the block chip, the Untouchable chip, the owner, then the role chip (fill-in / backup). */
 export function simPlayerTags(player: SimGamePlayer): { key: string; label: string; tone: SimGameTone }[] | undefined {
   const tags: { key: string; label: string; tone: SimGameTone }[] = [];
   const blockTag = simBlockTag(player);
   if (blockTag) tags.push(blockTag);
+  const marked = simUntouchableTag(player);
+  if (marked) tags.push(marked);
   if (player.owner) tags.push({ key: "owner", label: simOwnerLabel(player.owner), tone: simOwnerTone(player.owner) });
   const role = simRoleBadge(player);
   if (role) tags.push({ key: "role", label: role.label, tone: role.tone });

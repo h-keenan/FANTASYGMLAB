@@ -39,7 +39,7 @@ from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
-from modules.sim.game_state import Emitter, GameState, auto_manage_on, best_lineup_for, managed_tids
+from modules.sim.game_state import Emitter, GameState, auto_manage_on, best_lineup_for, managed_tids, no_ai_trades, untouchable
 from modules.sim import game_watch as watch
 from modules.sim.game_usage import group_factors
 from modules.sim.game_types import GameError, GameSnapshot, headshot_id, slot_positions
@@ -350,6 +350,8 @@ def _claim_reason(snap: GameSnapshot, state: GameState, tid: str, c: dict[str, A
         return "no_team"  # a real league: he was cut after the claim was put in
     if drop is not None and drop not in roster:
         return "drop_not_owned"
+    if drop is not None and untouchable(state, tid, drop):
+        return "untouchable"  # marked after the claim was put in: it does not run
     if len(roster) - (1 if drop else 0) + 1 > limit and not (
             snap.settings.soft_limit and len(roster) - (1 if drop else 0) + 1 <= len(roster)):
         return "roster_full"  # limit_v 1+: an add that does not grow an over-full roster (a swap) is fine
@@ -482,7 +484,7 @@ def _ai_trade_phase(em: Emitter, snap: GameSnapshot, state: GameState, seed: int
     rng = WorldRng(seed)
     n = len(snap.tids)
     order = rng.stream(week, "gtrade", 0).permutation(n)
-    people = managed_tids(snap, state)
+    people = managed_tids(snap, state) | no_ai_trades(state)  # a seat whose person kept AI trades off takes no part, on either side
     done: set[str] = set()
     made: list[dict[str, Any]] = []
     for ti in order:

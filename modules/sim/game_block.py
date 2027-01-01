@@ -17,7 +17,7 @@ from typing import Any, Collection, Mapping
 
 from modules.sim.game_ai import TradeDesk, trade_window
 from modules.sim.game_eval import USER_PARAMS, Evaluator, team_params
-from modules.sim.game_state import Emitter, GameState
+from modules.sim.game_state import Emitter, GameState, untouchable
 from modules.sim.game_types import NON_TRADABLE, GameError, GameSnapshot
 from modules.sim.rng import WorldRng
 from modules.sim.types import is_pick_id
@@ -64,6 +64,8 @@ def set_block(em: Emitter, asset_id: str, on: bool, looking_for: str | None = No
                 raise ValueError("You can only block picks you own.")
         elif asset_id not in snap.players or asset_id not in state.holdings(user):
             raise ValueError("You can only put your own players on the block.")
+        elif untouchable(state, user, asset_id):
+            raise GameError("untouchable_own", "An untouchable player cannot go on the block. Take Untouchable off first.", player=asset_id)
         elif snap.players[asset_id].pos in NON_TRADABLE and not snap.settings.pos_rules:  # before pos_v the block stays K/DEF-free; from pos_v 1 they are blockable like anyone
             raise ValueError("Kickers and defenses cannot be traded.")
         if asset_id not in user_block(snap, state) and len(user_block(snap, state)) >= MAX_BLOCK_ITEMS:

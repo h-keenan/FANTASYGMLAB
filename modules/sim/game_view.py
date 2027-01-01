@@ -12,7 +12,7 @@ from modules.sim import game_grades, scouting
 from modules.sim.game_story import depth_chart_view
 from modules.sim.injuries import out_label
 from modules.sim.game_actions import lineup_warnings
-from modules.sim.game_state import auto_manage_on
+from modules.sim.game_state import auto_manage_on, untouchable_anywhere
 from modules.sim.game_ai import ai_lineup, trade_window
 from modules.sim.game_dynasty import season_seed
 from modules.sim.game_draft import DraftContext, advice_reason, auto_draft_view, best_for_user, clock_view, hint_reason
@@ -101,6 +101,8 @@ def player_row(
         "taxi_eligible": taxi_ok(snap, pid), "rookie": bool(p.extra.get("is_rookie")), "generated": bool(p.extra.get("draft_year")),
         "last_week": state.last_points(pid), "season_points": round(sum(games), 1), "games": len(games),
         "ppg": round(sum(games) / len(games), 1) if games else None,
+        # a player his person marked Untouchable (public to the league: nobody may ask for him); the key is absent otherwise
+        **({"untouchable": True} if state.seats and untouchable_anywhere(state, pid) else {}),
     }
 
 

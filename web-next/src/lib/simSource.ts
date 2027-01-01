@@ -6,6 +6,7 @@
 // server sends (`capabilities`), never a branch on the kind in a screen.
 import type { SimBlockResponse, SimGameEnvelope, SimInboxResponse, SimLineupResponse, SimMakeRoomTo, SimPos, SimQueuedOffer, SimTradeResponse, SimWaiverClaim, SimWaiverResponse, SimCutResponse, SimGamePlayer } from "./simGame";
 import { commandBody, commandIntent, leagueReasonMessage, sendOnce, type LeagueAway } from "./simLeagues";
+import type { SimMySettings } from "./simMySettings";
 import { tradeReasonMessage, type TradeResponse } from "./simFriendTrades";
 import { realClaimsText, realKickoffText, type RealWeekState } from "./simReal";
 
@@ -70,6 +71,8 @@ export interface SimCaps {
   paused?: boolean;
   budget_total?: number;
   budget_left?: number;
+  /** A friends league only: this person's own choices for their seat ("My team settings"). Absent in a solo game. */
+  my_settings?: SimMySettings;
   /** Your players who are in a trade both sides agreed to that has not gone through (a private league): they cannot be dropped or traded. */
   in_trade?: string[];
   /** A league on real NFL players and real scores (REAL_LEAGUES_ENABLED): no projections, grades or live scores, each player locks at his own kickoff, people-only trades. */

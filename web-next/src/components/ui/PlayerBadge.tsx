@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/ui/Icon";
+import { SimGlyph } from "@/components/SimGlyph";
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import { Sheet } from "@/components/ui/Sheet";
@@ -44,7 +45,7 @@ export function PlayerBadge({ kind, detail, showDetail = false, testId, keyable 
         color: `color-mix(in srgb, ${color} 80%, var(--color-text-primary))`,
       }}
     >
-      <span aria-hidden="true">{spec.glyph}</span>
+      <span aria-hidden="true" className="inline-flex items-center">{kind === "untouchable" ? <SimGlyph name="shield" size={12} /> : spec.glyph}</span>
       {showDetail && detail ? (
         <span aria-hidden="true" className="font-bold">
           {detail}

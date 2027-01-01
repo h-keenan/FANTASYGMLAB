@@ -480,6 +480,7 @@ def _waiver_result(state, snap, week, p):
     if p["ok"]:
         if p.get("drop"):
             _unblock(state, snap, [p["drop"]])
+            _unmark(state, [p["drop"]])
             state.rosters[tid].remove(p["drop"])
             _remove_from_lineups(state, tid, [p["drop"]])
             state.waived.append(p["drop"])
@@ -500,6 +501,7 @@ def _waiver_result(state, snap, week, p):
 
 def _cut(state, snap, week, p):
     _unblock(state, snap, [p["pid"]])
+    _unmark(state, [p["pid"]])
     state._drop_everywhere(p["team"], p["pid"])
     _remove_from_lineups(state, p["team"], [p["pid"]])
     state.waived.append(p["pid"])
@@ -509,6 +511,7 @@ def _cut(state, snap, week, p):
 def _trade(state, snap, week, p):
     a, b = p["team_a"], p["team_b"]
     _unblock(state, snap, [*p["give"], *p["get"]])
+    _unmark(state, [*p["give"], *p["get"]])
     for pid in p["give"]:
         if is_pick_id(pid):
             state.pick_owner[pid] = b
@@ -711,6 +714,7 @@ def _season_complete(state, snap, week, p):
     state.seasons.append(copy.deepcopy(p["archive"]))
     gone = {str(x) for x in p.get("retired", ())}
     _unblock(state, snap, gone)
+    _unmark(state, gone)
     for tid in state.rosters:
         for squad in (state.rosters, state.ir, state.taxi):
             squad[tid] = [pid for pid in squad.get(tid, ()) if pid not in gone]
@@ -825,6 +829,38 @@ def _seat_join(state, snap, week, p):
     state.seats[str(p["tid"])] = {"mode": "human", "missed": 0, "active_week": 0, "manual_week": 0}
 
 
+def _seat_prefs(state, snap, week, p):
+    """A person's own choices for their seat (``set``: only the keys that changed; a value of True is the default and is dropped), or all cleared
+    (``clear``: the seat changed hands). Nothing is stored at the defaults."""
+
+    seat = state.seats.get(str(p["tid"]))
+    if seat is None:
+        return
+    prefs = dict(seat.get("prefs") or {})
+    if p.get("clear"):
+        prefs = {}
+        seat.pop("untouchable", None)
+    if p.get("untouchable"):
+        marked = [x for x in seat.get("untouchable") or () if x not in set(p["untouchable"].get("remove") or ())]
+        for pid in p["untouchable"].get("add") or ():
+            if pid not in marked:
+                marked.append(str(pid))
+                state.block.pop(str(pid), None)  # a player nobody may ask for is not on the trade block
+        if marked:
+            seat["untouchable"] = sorted(marked)
+        else:
+            seat.pop("untouchable", None)
+    for key, value in (p.get("set") or {}).items():
+        if value:
+            prefs.pop(str(key), None)
+        else:
+            prefs[str(key)] = False
+    if prefs:
+        seat["prefs"] = prefs
+    else:
+        seat.pop("prefs", None)
+
+
 def _seat_set(state, snap, week, p):
     """A seat plays by hand (``human``) or on ``autopilot`` (an AI GM sets its lineup and works the wire)."""
 
@@ -928,19 +964,104 @@ def switch_on(state: GameState, key: str) -> bool:
     return state.switches.get(key, True)
 
 
-def ai_runs(state: GameState, tid: str) -> bool:
-    """Does an AI GM move this seat (claims, drops, trades, its own lineup)? Yes for an autopilot seat unless the commissioner switched "AI GM takes over" off.
-    A seat the commissioner handed to an AI GM while the switch was off keeps its AI GM (``hand``). A team that never had a person is not a seat at all."""
+def seat_pref(state: GameState, tid: str, key: str) -> bool:
+    """One person's choice for their own seat (``ai_cover``, ``ai_trades``, ``best_lineup``): on unless the log stored it off. The seat dict carries a ``prefs``
+    key only while something is off, so a league nobody ever changed folds and fingerprints as before."""
+
+    return ((state.seats.get(tid) or {}).get("prefs") or {}).get(key, True)
+
+
+def ai_runs(state: GameState, tid: str, *, league_only: bool = False) -> bool:
+    """Does an AI GM move this seat (claims, drops, trades, its own lineup)? Yes for an autopilot seat unless the commissioner switched "AI GM takes over" off
+    or its person switched "AI runs my team when I'm away" off (the person's choice holds while they keep the seat; it is cleared when the seat changes hands).
+    A seat the commissioner handed to an AI GM while the switch was off keeps its AI GM (``hand``). A team that never had a person is not a seat at all.
+    ``league_only`` leaves the person's choice out (what the commissioner's own list may show)."""
 
     seat = state.seats.get(tid)
-    return bool(seat) and seat["mode"] == "autopilot" and (switch_on(state, "ai_takeover") or bool(seat.get("hand")))
+    return (bool(seat) and seat["mode"] == "autopilot" and (switch_on(state, "ai_takeover") or bool(seat.get("hand")))
+            and (league_only or seat_pref(state, tid, "ai_cover")))
 
 
-def untouched(state: GameState, tid: str) -> bool:
-    """A seat nobody moves: its person is away or gone, and the commissioner switched "AI GM takes over" off. It stays exactly as it is."""
+def untouched(state: GameState, tid: str, *, league_only: bool = False) -> bool:
+    """A seat nobody moves: its person is away or gone, and the commissioner switched "AI GM takes over" off (or the person switched their own cover off).
+    It stays exactly as it is."""
 
     seat = state.seats.get(tid)
-    return bool(seat) and seat["mode"] == "autopilot" and not ai_runs(state, tid)
+    return bool(seat) and seat["mode"] == "autopilot" and not ai_runs(state, tid, league_only=league_only)
+
+
+SEAT_CHOICES = ("ai_cover", "ai_trades", "best_lineup")  # a person's own choices for their seat, all on unless the log says off
+SEAT_CHOICE_LEAGUE_SWITCH = {"ai_cover": "ai_takeover", "best_lineup": "best_lineup"}  # the commissioner's switch for everyone that a choice sits under
+
+
+def seat_settings(state, tid: str) -> dict[str, Any]:
+    """What a person sees of their own seat's choices: each value as chosen, whether the Commissioner's league-wide switch turned it off for everyone
+    (then it is off and cannot be edited), and whether an AI GM is running the seat now. Only ever read for the person's own seat."""
+
+    out: dict[str, Any] = {}
+    for key in SEAT_CHOICES:
+        league_off = key in SEAT_CHOICE_LEAGUE_SWITCH and not switch_on(state, SEAT_CHOICE_LEAGUE_SWITCH[key])
+        out[key] = {"on": seat_pref(state, tid, key) and not league_off, "by_commissioner": league_off}
+    out["ai_running"] = ai_runs(state, tid)
+    if marks_of(state, tid):  # the person's own marked players (everyone's are in ``capabilities.untouchable``)
+        out["untouchable"] = list(marks_of(state, tid))
+    return out
+
+
+def marks_of(state: GameState, tid: str) -> tuple[str, ...]:
+    """The players this team's person marked Untouchable (public to the league). A throwaway copy made for a search may carry them aside in ``_marks``
+    (it empties ``seats`` so the solo search sees no people); everywhere else they live on the seat, which has the key only while any is marked."""
+
+    aside = state.__dict__.get("_marks")
+    if aside is not None:
+        return tuple(aside.get(tid, ()))
+    return tuple((state.seats.get(tid) or {}).get("untouchable") or ())
+
+
+def untouchable(state: GameState, tid: str, pid: str) -> bool:
+    """Is ``pid`` marked Untouchable by the person of team ``tid``? Never cut, never dropped by an AI GM, in no trade offer. Always False in a game without seats."""
+
+    return pid in marks_of(state, tid)
+
+
+def untouchable_anywhere(state: GameState, pid: str) -> str | None:
+    """The team whose person marked ``pid`` Untouchable, or None."""
+
+    aside = state.__dict__.get("_marks")
+    seats = aside if aside is not None else {t: v.get("untouchable") for t, v in state.seats.items()}
+    return next((t for t, marked in sorted(seats.items()) if marked and pid in marked), None)
+
+
+def _unmark(state, pids) -> None:
+    """A player who left a roster any way (cut, dropped, traded, retired) loses his Untouchable mark."""
+
+    if not state.seats:
+        return
+    gone = {str(p) for p in pids}
+    for seat in state.seats.values():
+        marked = seat.get("untouchable")
+        if marked and gone.intersection(marked):
+            left = [p for p in marked if p not in gone]
+            if left:
+                seat["untouchable"] = left
+            else:
+                del seat["untouchable"]
+
+
+def clear_seat_prefs(em: "Emitter", state: GameState, tid: str) -> bool:
+    """The seat changes hands (its person left, was removed or was deleted, or a new manager takes it): the choices were the person's, so they go. True when there was any."""
+
+    seat = state.seats.get(tid) or {}
+    if not (seat.get("prefs") or seat.get("untouchable")):
+        return False
+    em.emit(state.week, "engine", "seat_prefs", tid=tid, clear=True)
+    return True
+
+
+def no_ai_trades(state: GameState) -> set[str]:
+    """The seats an AI GM covers whose person switched "AI can trade my players while I'm away" off: no AI trade involves them, on either side."""
+
+    return {tid for tid, seat in state.seats.items() if seat.get("prefs") and not seat_pref(state, tid, "ai_trades") and ai_runs(state, tid)}
 
 
 def managed_tids(snap: GameSnapshot, state: GameState) -> set[str]:
@@ -956,7 +1077,7 @@ def best_lineup_for(state: GameState, tid: str) -> bool:
     """Does the week's best lineup start for this seat when its person set none? On unless the commissioner switched "Best lineup every week" off,
     in which case the last lineup stays. A lineup the person set for the week always wins (the caller checks ``manual_week``)."""
 
-    return switch_on(state, "best_lineup")
+    return switch_on(state, "best_lineup") and seat_pref(state, tid, "best_lineup")
 
 
 def _league_switch(state, snap, week, p):
@@ -996,7 +1117,7 @@ _HANDLERS = {
     "inbox_response": _inbox_response, "injury": _injury, "week_scored": _week_scored,
     "playoff_seeded": _playoff_seeded, "season_complete": _season_complete,
     "week_advanced": _week_advanced, "advance": _advance_requested,
-    "clock_shift": _clock_shift, "real_teams": _real_teams, "real_hold": real_hold, "real_recap": _real_recap, "seat_join": _seat_join, "seat_set": _seat_set, "league_switch": _league_switch, "lock_in": _lock_in,
+    "clock_shift": _clock_shift, "real_teams": _real_teams, "real_hold": real_hold, "real_recap": _real_recap, "seat_join": _seat_join, "seat_set": _seat_set, "seat_prefs": _seat_prefs, "league_switch": _league_switch, "lock_in": _lock_in,
     "slot_move": _slot_move, "block_set": _block_set, "realism_upgrade": _realism_upgrade, "posture": _posture, "rookie_draft_started": _rookie_draft_started, "rookie_pick": _rookie_pick,
     "rookie_draft_complete": _rookie_draft_complete, "season_started": _season_started, "depth_chart": _depth_chart,
 }
