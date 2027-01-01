@@ -129,14 +129,14 @@ export function PlayerBadges({
         <PlayerBadge key={b.kind} kind={b.kind} detail={b.detail} showDetail={showDetail} />
       ))}
       {r.overflow > 0 ? (
-        <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }} title={r.overflowLabels.join(", ")} aria-hidden="true">
+        <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }} title={r.overflowLabels.join(", ")} role="img" aria-label={`plus ${r.overflow} more: ${r.overflowLabels.join(", ")}`}>
           +{r.overflow}
         </span>
       ) : null}
     </>
   );
   return (
-    <span className="inline-flex shrink-0 items-center gap-1" data-testid={testId} role="img" aria-label={badgesAriaLabel(r)}>
+    <span className="inline-flex shrink-0 items-center gap-1" data-testid={testId} aria-label={badgesAriaLabel(r)}>
       {strip}
     </span>
   );
