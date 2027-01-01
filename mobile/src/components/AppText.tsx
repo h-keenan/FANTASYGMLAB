@@ -8,6 +8,8 @@ export type AppTextVariant = keyof typeof typography;
 interface AppTextProps extends TextProps {
   /** Shared typography role (theme.ts `typography`); explicit style still wins. */
   variant?: AppTextVariant;
+  /** Lets a screen-reader focus call reach the text (pop-up titles). */
+  ref?: React.Ref<Text>;
 }
 
 /**

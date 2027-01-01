@@ -333,6 +333,7 @@ export function SwipeDismissCard({
   handleOnly = false,
   enterFromBottom = false,
   exiting = false,
+  onEscape,
   style,
   testID,
   children,
@@ -345,6 +346,8 @@ export function SwipeDismissCard({
   enterFromBottom?: boolean;
   /** Slides back down (180ms) while true: the caller unmounts it afterwards. */
   exiting?: boolean;
+  /** The iOS VoiceOver "escape" gesture (two-finger Z). Defaults to `onDismiss`, the card's own close; pass the X's path where that differs. */
+  onEscape?: () => void;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
@@ -386,6 +389,7 @@ export function SwipeDismissCard({
         <Animated.View
           testID={testID}
           style={[style, animatedStyle]}
+          onAccessibilityEscape={onEscape ?? onDismiss}
           // Claims taps on the card's own blank space so they never reach a
           // tap-to-close backdrop behind it (what the old inner
           // <Pressable onPress={e => e.stopPropagation()}> did). Buttons
