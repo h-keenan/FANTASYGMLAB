@@ -42,7 +42,6 @@ import { simErrorText } from '../lib/simErrorText';
 import {
   DRAFT_AUTO_MISSED,
   DRAFT_AUTO_NOTE,
-  DRAFT_GONE,
   DRAFT_GO_TO_LEAGUE,
   DRAFT_LOAD_ERROR,
   DRAFT_ON_CLOCK,

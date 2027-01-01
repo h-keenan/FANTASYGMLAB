@@ -29,7 +29,7 @@ import { InfoMark } from "@/components/ui/InfoMark";
 import { Toast, ToastSlot } from "@/components/ui/Toast";
 import { useUndoableRemoval } from "@/components/ui/UndoToast";
 import { useEffect, useMemo, useState } from "react";
-import { GM_PLAN_TABS, type GmPlanTab, isGmPlanTab, TeamSituationCard } from "@/components/GmPlanSections";
+import { GM_PLAN_TABS, type GmPlanTab, isGmPlanTab, StancePicker, TeamSituationCard } from "@/components/GmPlanSections";
 import { deadlineBanner, type PlanSnapshotTile } from "@/lib/gmPlanSnapshot";
 import type { ReactNode } from "react";
 import {
@@ -715,7 +715,7 @@ export function GmPlanContent({
     pastDeadline,
     needs: countPlanNeeds(data.focus_areas ?? []),
   });
-  const planWhy = buildPlanWhy(stanceKey, facts, banner ? banner.week : null);
+
   const heroView = gmPlanHeroView({
     stance: stanceKey,
     deadlineWeek: banner ? banner.week : null,
@@ -756,6 +756,12 @@ export function GmPlanContent({
   ) : quiet ? (
     <EmptyState title="Not enough to build a GM Plan yet." subtitle="We need more of this league's data first." />
   ) : null;
+
+  // The hero's deadline chip is the one place the trade deadline shows (the card, the banner, the Why strip and the Why bullets leave it out
+  // while the hero is drawn); a Free plan has no hero, so its Team situation card keeps the deadline.
+  const heroDrawn = !planGate;
+  const stanceUnset = heroDrawn && Boolean(teamStance) && stanceKey === "";
+  const planWhy = buildPlanWhy(stanceKey, facts, heroDrawn ? null : banner ? banner.week : null);
 
   const rosterLine = (
     <button
@@ -826,6 +832,7 @@ export function GmPlanContent({
           {!planGate ? (
             <GmPlanHero
               view={heroView}
+              choices={stanceUnset ? <StancePicker stance={stance} onPick={onPickStance} /> : undefined}
               onPrimary={heroView.primary?.target === "trades" ? () => setTab("trades") : undefined}
               primaryHref={heroView.primary?.target === "waivers" && waiversHref ? waiversHref : undefined}
               why={
@@ -837,11 +844,12 @@ export function GmPlanContent({
                       ))}
                     </div>
                   ) : null}
+                  {stanceUnset ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>Tell us how you see this team right now. We lean trade-idea language toward that stance, and use it to shape your trade and lineup value adjustments too.</p> : null}
                   <StatStrip
                     topic="plan"
                     columns={3}
                     dense
-                    items={headerChips.map((chip) => ({ glyph: HEADER_GLYPH[chip.key], label: chip.label, value: chip.value, note: chip.note }))}
+                    items={headerChips.filter((chip) => chip.key !== "window" && !(chip.key === "posture" && stanceUnset)).map((chip) => ({ glyph: HEADER_GLYPH[chip.key], label: chip.label, value: chip.value, note: chip.note }))}
                   />
                   {statTiles.length > 0 ? (
                     <StatStrip topic="plan" columns={4} dense items={statTiles.map((t) => ({ glyph: t.glyph, label: t.label, value: t.value, note: t.note }))} />
@@ -862,12 +870,12 @@ export function GmPlanContent({
             />
           ) : null}
 
-          {teamStance ? (
+          {teamStance && !stanceUnset ? (
             <TeamSituationCard
               stance={stance}
               onPick={onPickStance}
-              banner={banner}
-              pastDeadline={pastDeadline}
+              banner={heroDrawn ? null : banner}
+              pastDeadline={heroDrawn ? false : pastDeadline}
               tradeHubHref={tradeHubHref}
             />
           ) : null}
