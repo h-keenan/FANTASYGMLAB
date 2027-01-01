@@ -32,8 +32,9 @@ test('Trade Finder is three collapsible modules with the website titles, then th
 
 test('Player page follows the website order and Compare no longer depends on the watch state', () => {
   const src = read('PlayerDetailScreen.tsx');
-  const at = (m: string) => src.indexOf(m, src.indexOf('Value trend, the stat tiles'));
-  const order = ['<PlayerTrendCard', 'key="strip"', 'key="tiles"', 'key="actions"', '<PlayerSectionRows'].map(at);
+  const at = (m: string) => src.indexOf(m, src.indexOf('Overview: value trend'));
+  // The action row sits right under the hero, then the trend, the ONE compact stat strip, the read and news, then the sections.
+  const order = ['overview.push(actionRowNode)', '<PlayerTrendCard', 'key="tiles"', 'key="actions"', '<PlayerSectionRows'].map(at);
   assert.ok(order.every((i) => i > 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(src.includes('showWatchToggle('));
