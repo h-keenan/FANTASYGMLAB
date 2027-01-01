@@ -101,11 +101,11 @@ describe("the autosub switch", () => {
   T("sits between best lineup and free pickups in the rules list and the switch list", () => {
     const rules: LobbyRules = { ...host, best_lineup: { ...sw(true), label: "Best lineup every week" }, autosub: sw(true), free_pickups: { ...sw(true), label: "Free pickups after waivers" } };
     EQ(switchList(rules).map((s) => s.key), ["best_lineup", "autosub", "free_pickups"]);
-    EQ(ruleLines(rules, M).filter((l) => ["best_lineup", "autosub", "free_pickups"].includes(l.key)).map((l) => l.key), ["best_lineup", "autosub", "free_pickups"]);
+    EQ(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => ["best_lineup", "autosub", "free_pickups"].includes(l.key)).map((l) => l.key), ["best_lineup", "autosub", "free_pickups"]);
   });
   T("is absent with no gap when the server does not send it (a real league, an older server)", () => {
     EQ(switchList({ ...host, best_lineup: { ...sw(true), label: "Best lineup every week" } }).map((s) => s.key), ["best_lineup"]);
-    EQ(ruleLines(host, M).some((l) => l.key === "autosub"), false);
+    EQ(ruleLines(host, LOBBY_RULES_AS_HOST.members).some((l) => l.key === "autosub"), false);
     EQ(switchList(undefined), []);
   });
   T("only a changed autosub switch is sent", () => {

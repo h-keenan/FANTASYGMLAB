@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { SimBidField } from './SimBidField';
 import { SimBackupLine, SimBackupSheet, SimSubLine } from './SimAutosubParts';
-import { AUTOSUB_LABEL, BACKUP_FAILED, autosubActive, autosubParts, autosubSwitchNote, backupChoices, slotAutosubLine, slotAutosubSpoken, type SimAutosubState } from '../lib/simAutosub';
+import { AUTOSUB_LABEL, BACKUP_FAILED, autosubActive, autosubSwitchNote, backupChoices, slotAutosubLine, slotAutosubSpoken, type SimAutosubState } from '../lib/simAutosub';
 import { SIM_NEGATIVE_TONE } from '../lib/simTone';
 import { bidFrom } from '../lib/simFriendWaivers';
 import { simAddLabel, simClaimQueuedLine, simClaimsNote, simClaimsShort, simShowsProjections } from '../lib/simSource';
@@ -325,7 +325,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         testID="sim-lineup-module"
         label="Lineup"
         title={<View style={common.row}><SimGlyph name="team" color={colors.accent} size={14} /><AppText style={styles.kicker}>Lineup</AppText></View>}
-        parts={[...simLineupParts({ slots, projected_total: lineup.projected_total, warnings }), ...autosubParts(slots, lineup.autosub)]}
+        parts={simLineupParts({ slots, projected_total: lineup.projected_total, warnings, autosub: lineup.autosub })}
         tone={warnings.length > 0 ? 'warning' : 'accent'}
         defaultOpen
         action={<Button label={saving ? 'Setting...' : 'Auto-set'} variant="secondary" size="sm" loading={saving} disabled={saving || lineup.locked} onPress={auto} accessibilityLabel="Auto-set best lineup" />}

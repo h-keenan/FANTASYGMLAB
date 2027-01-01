@@ -189,7 +189,7 @@ describe("autosub in the recap story", () => {
     expect(simRecapPageKeys(clean, { ...facts, lineupWarnings: 0 })).not.toContain("injuries");
   });
   it("a week with an autosub and nothing else flagged still gets the lineup page, where its story line lives", () => {
-    const sub = { ...starter("WR", p("k", "Keller", "WR"), 14), sub_for: p("m", "Ross", "WR"), sub_reason: "out", sub_note: "Out (ankle)" } as never;
+    const sub = { ...(starter("WR", p("k", "Keller", "WR"), 14) as object), sub_for: p("m", "Ross", "WR"), sub_reason: "out", sub_note: "Out (ankle)" } as never;
     const subbed = recap({ injuries: [], your_game: { ...clean.your_game!, starters: [sub] } });
     expect(simRecapPageKeys(subbed, { ...facts, lineupWarnings: 0 })).toContain("injuries");
   });

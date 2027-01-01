@@ -60,7 +60,7 @@ import {
   simOverLimitNote,
 } from "@/lib/simGame";
 import { SimBackupLine, SimBackupSheet, SimSubLine } from "@/components/SimAutosubParts";
-import { AUTOSUB_LABEL, BACKUP_FAILED, autosubActive, autosubParts, autosubSwitchNote, backupChoices, slotAutosubLine, type SimAutosubState } from "@/lib/simAutosub";
+import { AUTOSUB_LABEL, BACKUP_FAILED, autosubActive, autosubSwitchNote, backupChoices, slotAutosubLine, type SimAutosubState } from "@/lib/simAutosub";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 import { bidFrom } from "@/lib/simFriendWaivers";
@@ -295,7 +295,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         testId="sim-lineup-module"
         label="Lineup"
         title={<span className="inline-flex items-center gap-2"><SimGlyph name="team" size={14} />Lineup</span>}
-        parts={[...simLineupParts({ slots, projected_total: lineup.projected_total, warnings }), ...autosubParts(slots, lineup.autosub)]}
+        parts={simLineupParts({ slots, projected_total: lineup.projected_total, warnings, autosub: lineup.autosub })}
         wrapSummary
         tone={warnings.length > 0 ? "warning" : "accent"}
         defaultOpen

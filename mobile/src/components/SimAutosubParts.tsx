@@ -20,7 +20,7 @@ import {
   type SimRowAutosub,
   type SimSlotAutosub,
 } from '../lib/simAutosub';
-import { FS } from '../theme';
+import { FS, spacing } from '../theme';
 
 /**
  * Autosub pieces shared by the lineup and the recap. Everything they show comes from the server's words (lib/simAutosub.ts); a missing
@@ -32,7 +32,7 @@ export function SimSubLine({ line, starterName }: { line: SimRowAutosub; starter
   const { colors } = useThemeMode();
   return (
     <View
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, flexShrink: 1 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs, flexShrink: 1 }}
       accessible
       accessibilityLabel={slotAutosubSpoken(starterName, line)}
       testID="autosub-line"
@@ -48,7 +48,7 @@ export function SimBackupLine({ slot, starterName, locked, onChange }: { slot: S
   const { colors } = useThemeMode();
   const summary = backupSummary(slot);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%' }} testID="backup-line">
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, width: '100%' }} testID="backup-line">
       <View style={{ flexShrink: 1 }}>
         <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>{BACKUP_LABEL}</AppText>
         <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }} testID="backup-text">{summary.text}</AppText>
@@ -58,7 +58,7 @@ export function SimBackupLine({ slot, starterName, locked, onChange }: { slot: S
           accessibilityRole="button"
           accessibilityLabel={`${BACKUP_CHANGE} backup for ${starterName}`}
           onPress={onChange}
-          style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}
+          style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm }}
           testID="backup-change"
         >
           <AppText style={{ fontSize: FS.bodySm, fontWeight: '700', color: colors.accent }}>{BACKUP_CHANGE}</AppText>
@@ -103,7 +103,7 @@ export function SimRecapSubNote({ row }: { row: SimRecapSubFields }) {
   const auto = recapRowAutosub(row);
   if (!auto) return null;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingBottom: 4 }} testID="recap-sub-note">
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingBottom: spacing.xs }} testID="recap-sub-note">
       {auto.tag ? <SimToneBadge label={auto.tag} tone="success" /> : null}
       <AppText style={{ flexShrink: 1, fontSize: FS.label, fontWeight: '600', color: auto.tone === 'success' ? colors.success : colors.textSecondary }}>{auto.note}</AppText>
     </View>
