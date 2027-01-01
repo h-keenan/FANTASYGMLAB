@@ -28,7 +28,7 @@ from typing import Any, Mapping
 
 from modules.sim import age_check, chat_text, usernames
 from modules.sim.league_store import (
-    CHAT_BLOCKS, CHAT_MESSAGES, CHAT_MUTES, CHAT_PREFS, CHAT_RATE, CHAT_REPORTS, CHAT_STATE, GONE, MEMBERS, LeagueStore, _is_id, iso, parse_time,
+    CHAT_BLOCKS, CHAT_MESSAGES, CHAT_MUTES, CHAT_PREFS, CHAT_RATE, CHAT_REPORTS, CHAT_STATE, GONE, MEMBERS, LeagueStore, _is_id, iso, parse_time, together,
 )
 from modules.sim.name_flags import HIDDEN_NAME
 from modules.sim.names import name_allowed
@@ -142,13 +142,41 @@ def _upsert(store: LeagueStore, table: str, filters: Mapping[str, Any], values: 
 def _prefs(store: LeagueStore, user_id: str) -> dict[str, Any]:
     """The person's chat settings plus ``age``: what the ONE age answer for the account says (``age_check``): "13_plus", "under_13" or None."""
 
-    rows = _rows(store, CHAT_PREFS, filters={"user_id": user_id}, limit=1)
-    return {**(rows[0] if rows else {}), "age": age_check.stored(store.b, user_id)}
+    rows, age = together(lambda: _rows(store, CHAT_PREFS, filters={"user_id": user_id}, limit=1), lambda: age_check.stored(store.b, user_id))
+    return {**(rows[0] if rows else {}), "age": age}
+
+
+def _soft(read: Any) -> Any:
+    """A read that hands back its failure instead of raising it: asked early with the reads a check needs, raised only if it turns out to be needed."""
+
+    def run() -> Any:
+        try:
+            return read()
+        except Exception as exc:  # noqa: BLE001
+            return exc
+
+    return run
+
+
+def _need(value: Any) -> Any:
+    if isinstance(value, Exception):
+        raise value
+    return value
 
 
 def _state(store: LeagueStore, league_id: str, user_id: str) -> dict[str, Any]:
     rows = _rows(store, CHAT_STATE, filters={"league_id": league_id, "user_id": user_id}, limit=1)
     return rows[0] if rows else {}
+
+
+def _standing(store: LeagueStore, league_id: str, user_id: str, *more: Any) -> list[Any]:
+    """``[prefs, state, mute, *more]`` read side by side. ``mute`` (and each of ``more``) may be a failure handed back, to pass to ``_need`` only
+    where the answer needs it, so a refusal is decided exactly as it was when those were read later."""
+
+    rows, age, state, mute, *rest = together(
+        lambda: _rows(store, CHAT_PREFS, filters={"user_id": user_id}, limit=1), lambda: age_check.stored(store.b, user_id),
+        lambda: _state(store, league_id, user_id), _soft(lambda: _mute_row(store, league_id, user_id)), *(_soft(m) for m in more))
+    return [{**(rows[0] if rows else {}), "age": age}, state, mute, *rest]
 
 
 def _mute_row(store: LeagueStore, league_id: str, user_id: str) -> dict[str, Any] | None:
@@ -161,11 +189,16 @@ def hidden_users(store: LeagueStore, viewer: str, *, commissioner: bool = False)
     The commissioner of a friend league still sees people who blocked THEM in that league (a block must not hide abuse from the person who
     moderates it): for them only their own blocks count, one read."""
 
-    mine = _rows(store, CHAT_BLOCKS, filters={"blocker_id": viewer}, limit=500)
-    if commissioner:
-        return {str(r["blocked_id"]) for r in mine}
-    theirs = _rows(store, CHAT_BLOCKS, filters={"blocked_id": viewer}, limit=500)
-    return {str(r["blocked_id"]) for r in mine} | {str(r["blocker_id"]) for r in theirs}
+    return _blocked_from(*together(*_block_reads(store, viewer, commissioner)))
+
+
+def _block_reads(store: LeagueStore, viewer: str, commissioner: bool) -> list[Any]:
+    reads = [lambda: _rows(store, CHAT_BLOCKS, filters={"blocker_id": viewer}, limit=500)]
+    return reads if commissioner else [*reads, lambda: _rows(store, CHAT_BLOCKS, filters={"blocked_id": viewer}, limit=500)]
+
+
+def _blocked_from(mine: list[dict[str, Any]], theirs: list[dict[str, Any]] | None = None) -> set[str]:
+    return {str(r["blocked_id"]) for r in mine} | {str(r["blocker_id"]) for r in theirs or []}
 
 
 def _in(ids: list[Any]) -> str:
@@ -365,40 +398,63 @@ def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None,
     league, members, _, err = _gate(store, league_id, viewer)
     if err:
         return err
-    prefs, state = _prefs(store, viewer), _state(store, league_id, viewer)
+    prefs, state, mute_got = _standing(store, league_id, viewer)
     if (why := can_chat(league, prefs, state)) not in ("", "chat_off"):
         return say(why, **({"terms": {"version": TERMS_VERSION, "points": list(TERMS)}} if why.startswith("terms") else {}))
-    mute = _mute_row(store, league_id, viewer)
+    mute = _need(mute_got)
     base = {"can_send": can_chat(league, prefs, state, muted=mute is not None, sending=True) == "", "muted": mute is not None, "off": why == "chat_off",
-            "max_chars": chat_text.MAX_CHARS}
+            "max_chars": chat_text.MAX_CHARS,
+            "league": {"name": str(league.get("name") or ""), "status": league.get("status"), "commissioner": _is_commissioner(league, viewer)}}  # what the screen's header needs
     if why == "chat_off":
         return say(messages=[], gone=[], recent=[], unread=0, unread_more=False, has_more=False, next_before=None, latest=0, **base)
     page = _count(limit, PAGE, 1, MAX_PAGE)
     after = since if isinstance(since, int) and not isinstance(since, bool) and since >= 0 else None
-    window = _rows(store, CHAT_MESSAGES, filters={"league_id": league_id}, order="id.desc", limit=WINDOW)
+    commissioner = _is_commissioner(league, viewer)
+    paging: dict[str, Any] = {"league_id": league_id}
+    if after is None and isinstance(before, int) and not isinstance(before, bool) and before > 0:
+        paging["id"] = f"lt.{before}"
+    newest = after is None and "id" not in paging and page + 1 <= WINDOW  # the newest page is the top of the window just read: one read for both
+    blocks = _block_reads(store, viewer, commissioner)
+    wants_muted = after is None and commissioner
+    reads = [lambda: _rows(store, CHAT_MESSAGES, filters={"league_id": league_id}, order="id.desc", limit=WINDOW), *blocks,
+             _soft(lambda: {str(r["tid"]) for r in store.reports(league_id, reporter_id=viewer)})]
     if after is not None:
-        raw = _rows(store, CHAT_MESSAGES, filters={"league_id": league_id, "id": f"gt.{after}"}, order="id.asc", limit=page + 1)
+        reads.append(lambda: _rows(store, CHAT_MESSAGES, filters={"league_id": league_id, "id": f"gt.{after}"}, order="id.asc", limit=page + 1))
+    elif not newest:
+        reads.append(lambda: _rows(store, CHAT_MESSAGES, filters=paging, order="id.desc", limit=page + 1))
+    if wants_muted:
+        reads.append(lambda: _rows(store, CHAT_MUTES, filters={"league_id": league_id, "by_role": "commissioner"}, limit=MAX_MUTES))
+    if after is None:  # a poll that brings nothing new never needs it, so only a full read asks early
+        reads.append(lambda: _unread_rows(store, league_id, state))
+    got = together(*reads)
+    window, block_rows, tids_got = got[0], got[1:1 + len(blocks)], got[1 + len(blocks)]
+    rest = got[2 + len(blocks):]
+    if after is not None:
+        raw = rest.pop(0)
         has_more, raw = len(raw) > page, raw[:page]
         latest, cursor = (int(raw[-1]["id"]) if raw else after), None
     else:
-        filters: dict[str, Any] = {"league_id": league_id}
-        if isinstance(before, int) and not isinstance(before, bool) and before > 0:
-            filters["id"] = f"lt.{before}"
-        raw = _rows(store, CHAT_MESSAGES, filters=filters, order="id.desc", limit=page + 1)
+        raw = window[:page + 1] if newest else rest.pop(0)
         has_more, raw = len(raw) > page, raw[:page]
-        raw.reverse()
+        raw = list(reversed(raw))
         latest = int(raw[-1]["id"]) if raw else 0
         cursor = int(raw[0]["id"]) if raw and has_more else None
+    by_me_rows = rest.pop(0) if wants_muted else []
+    fresh = [r for r in rest.pop(0) if str(r["user_id"]) != viewer and not r.get("deleted_at")] if after is None else None
     seen = {int(r["id"]): r for r in [*window, *raw]}
-    blocked = hidden_users(store, viewer, commissioner=_is_commissioner(league, viewer))
-    reports = _rows(store, CHAT_REPORTS, filters={"message_id": _in(sorted(seen))}, limit=2000) if seen else []
-    reported_tids = {str(r["tid"]) for r in store.reports(league_id, reporter_id=viewer)} if (raw or window) else set()
+    blocked = _blocked_from(*block_rows)
+    second = ([lambda: _rows(store, CHAT_REPORTS, filters={"message_id": _in(sorted(seen))}, limit=2000)] if seen else []) + (
+        [lambda: _rows(store, CHAT_REPORTS, filters={"message_id": _in([r["id"] for r in fresh])}, limit=1000)] if fresh else [])
+    later = together(*second)  # the reports of what is shown and of what is new to this person, side by side
+    reports = later.pop(0) if seen else []
+    fresh_reports = later.pop(0) if fresh else ([] if fresh is not None else None)
+    reported_tids = _need(tids_got) if (raw or window) else set()  # what the reader reported, asked for early and raised only where it is used
     live = {int(m["id"]) for m in _shown(window, viewer, blocked, reports, members, reported_tids) if not m["deleted"]}
     gone = sorted(int(r["id"]) for r in window if int(r["id"]) not in live)
     out = dict(gone=gone, has_more=has_more, next_before=cursor, latest=latest, **base)
-    if after is None and _is_commissioner(league, viewer):
+    if wants_muted:
         # Only the commissioner is told who they muted (the teams, never the people), so the menu offers Mute or Let them chat again, not both.
-        by_me = {str(r["user_id"]) for r in _rows(store, CHAT_MUTES, filters={"league_id": league_id, "by_role": "commissioner"}, limit=MAX_MUTES)}
+        by_me = {str(r["user_id"]) for r in by_me_rows}
         out["muted_teams"] = sorted(str(m["tid"]) for m in members if m.get("tid") and str(m["user_id"]) in by_me)
     if after is not None:
         tail = sorted(window, key=lambda r: int(r["id"]))[-RECENT:]
@@ -408,16 +464,23 @@ def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None,
             return say(messages=[], unchanged=True, **out)
     shown = _shown(raw, viewer, blocked, reports, members, reported_tids)
     _with_names(store, viewer, seen, shown, out.get("recent"))
-    unread, more = _unread(store, league_id, viewer, state, blocked, members, reported_tids)
+    unread, more = _unread(store, league_id, viewer, state, blocked, members, reported_tids, fresh, fresh_reports)
     return say(messages=shown, unread=unread, unread_more=more, **out)
 
 
-def _unread(store: LeagueStore, league_id: str, viewer: str, state: Mapping[str, Any], blocked: set[str], members: list[Mapping[str, Any]],
-            reported_tids: set[str]) -> tuple[int, bool]:
+def _unread_rows(store: LeagueStore, league_id: str, state: Mapping[str, Any]) -> list[dict[str, Any]]:
     last = int(state.get("last_read_id") or 0)
-    rows = _rows(store, CHAT_MESSAGES, filters={"league_id": league_id, "id": f"gt.{last}"}, order="id.desc", limit=UNREAD_MAX + 1)
+    return _rows(store, CHAT_MESSAGES, filters={"league_id": league_id, "id": f"gt.{last}"}, order="id.desc", limit=UNREAD_MAX + 1)
+
+
+def _unread(store: LeagueStore, league_id: str, viewer: str, state: Mapping[str, Any], blocked: set[str], members: list[Mapping[str, Any]],
+            reported_tids: set[str], rows: list[dict[str, Any]] | None = None, reports: list[dict[str, Any]] | None = None) -> tuple[int, bool]:
+    """How many messages are new to this person. ``rows`` (and their ``reports``) are given when the read already asked for them."""
+
+    rows = _unread_rows(store, league_id, state) if rows is None else rows
     rows = [r for r in rows if str(r["user_id"]) != viewer and not r.get("deleted_at")]
-    reports = _rows(store, CHAT_REPORTS, filters={"message_id": _in([r["id"] for r in rows])}, limit=1000) if rows else []
+    if reports is None:
+        reports = _rows(store, CHAT_REPORTS, filters={"message_id": _in([r["id"] for r in rows])}, limit=1000) if rows else []
     count = sum(1 for m in _shown(rows, viewer, blocked, reports, members, reported_tids))
     return min(count, UNREAD_MAX), count > UNREAD_MAX or len(rows) > UNREAD_MAX
 
@@ -491,10 +554,11 @@ def send(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, An
     league, _, me, err = _gate(store, league_id, user_id)
     if err:
         return err
-    prefs, state, mute = _prefs(store, user_id), _state(store, league_id, user_id), _mute_row(store, league_id, user_id)
+    prefs, state, mute, earlier = _standing(store, league_id, user_id, lambda: _one(store, league_id, user_id, command_id))
+    mute = _need(mute)
     if why := can_chat(league, prefs, state, muted=mute is not None, sending=True):
         return say(why)
-    if (again := _one(store, league_id, user_id, command_id)) is not None:  # a double tap or a retry: the first answer, nothing sent twice
+    if (again := _need(earlier)) is not None:  # a double tap or a retry: the first answer, nothing sent twice
         return say(message=_mine(again, me), duplicate=True)
     text, why = chat_text.check(body.get("text"))
     if why:
