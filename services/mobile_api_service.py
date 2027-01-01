@@ -2476,6 +2476,34 @@ def link_sleeper_username(
     return {"ok": True, "sleeper_username": username}
 
 
+_ADOPT_ROWS_MAX = 8
+
+
+def _adopt_rows_by_roster(config: dict, access_token: str, user_id: str, username: str, new_id: str, rows: list[dict[str, Any]]) -> None:
+    """Rows saved before ids were stored (so they cannot be matched by id): a row is this person's only when the roster it was saved
+    for, in that league, is owned or co-owned by the new username's Sleeper id. Then the id and the new name are written. A missing
+    roster id, a roster owned by someone else or an unreadable league leaves the row alone: nothing is ever written on a guess."""
+
+    changed = False
+    for row in rows[:_ADOPT_ROWS_MAX]:
+        try:
+            league_id = str(row.get("league_id") or "")
+            saved_roster = str(row.get("roster_id") or row.get("team_id") or "").strip()
+            if not league_id or not saved_roster:
+                continue
+            roster = next((r for r in sleeper.get_rosters(league_id) or [] if str(r.get("roster_id")) == saved_roster), None)
+            if roster is None or not roster_ownership.user_has_roster(roster, new_id):
+                continue
+            ok, _err = account_store.patch_saved_league(
+                config, access_token, user_id=user_id, league_id=league_id, fields={"owner_id": new_id, "sleeper_username": username}
+            )
+            changed = changed or bool(ok)
+        except Exception:
+            logger.debug("saved league adoption failed", exc_info=True)
+    if changed:
+        _forget_saved_leagues_cache(user_id)
+
+
 def _refresh_saved_usernames(config: dict, access_token: str, user_id: str, username: str) -> None:
     """After "Change Sleeper username": point the saved leagues that belong to the same Sleeper user id at the new name.
 
@@ -2489,6 +2517,22 @@ def _refresh_saved_usernames(config: dict, access_token: str, user_id: str, user
         rows, error = _fetch_saved_leagues_cached(config, access_token, user_id, include_archived=True)
         if error:
             return
+        unproven = [
+            row
+            for row in rows or []
+            if not str(row.get("owner_id") or "").strip()
+            and str(row.get("roster_id") or row.get("team_id") or "").strip()
+            and str(row.get("sleeper_username") or "").strip().lower() != username.strip().lower()
+            and not external_leagues.is_external_league_key(str(row.get("league_id") or ""))
+            and str(row.get("sleeper_username") or "").strip()
+        ]
+        if unproven:
+            threading.Thread(
+                target=_adopt_rows_by_roster,
+                args=(config, access_token, user_id, username, new_id, unproven[:_ADOPT_ROWS_MAX]),
+                name="dgm-adopt-rows",
+                daemon=True,
+            ).start()
         changed = False
         for row in rows or []:
             if str(row.get("owner_id") or "").strip() != new_id or str(row.get("sleeper_username") or "") == username:

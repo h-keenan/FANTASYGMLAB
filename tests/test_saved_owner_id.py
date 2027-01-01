@@ -116,3 +116,47 @@ def test_league_glance_uses_a_saved_sleeper_id_without_any_name(monkeypatch):
     assert out == {"ok": False, "reason": "league_not_found"} and lookups == []
     out = league_glance.build_league_glance(league_id="L", lens="x", sleeper_username="", players_db_path="")
     assert out["reason"] == "no_sleeper_username_linked"
+
+
+def test_old_rows_without_an_id_are_claimed_only_when_their_saved_roster_is_owned_by_the_new_id(monkeypatch):
+    rosters = {
+        "A": [{"roster_id": 3, "owner_id": "U1"}],  # the saved roster is mine
+        "B": [{"roster_id": 5, "owner_id": "STRANGER"}],  # somebody else's now
+        "C": [{"roster_id": 2, "owner_id": "X", "co_owners": ["U1"]}],  # co-owned
+        "D": [{"roster_id": 9, "owner_id": "U1"}],  # the saved roster id is not in the league
+    }
+    monkeypatch.setattr(api.sleeper, "get_rosters", lambda league_id: rosters[league_id])
+    patched = []
+    monkeypatch.setattr(api.account_store, "patch_saved_league", lambda *a, **k: patched.append((k["league_id"], k["fields"])) or (True, ""))
+    monkeypatch.setattr(api, "_forget_saved_leagues_cache", lambda uid: None)
+    rows = [
+        {"league_id": "A", "roster_id": "3"},
+        {"league_id": "B", "roster_id": "5"},
+        {"league_id": "C", "roster_id": "2"},
+        {"league_id": "D", "roster_id": "4"},
+    ]
+    api._adopt_rows_by_roster({}, "t", "uid", "newname", "U1", rows)
+    assert patched == [("A", {"owner_id": "U1", "sleeper_username": "newname"}), ("C", {"owner_id": "U1", "sleeper_username": "newname"})]
+
+
+def test_relink_hands_only_id_less_rows_with_a_saved_roster_to_the_background_read(monkeypatch):
+    rows = [
+        {"league_id": "A", "sleeper_username": "old", "roster_id": "3"},
+        {"league_id": "B", "sleeper_username": "old", "roster_id": ""},
+        {"league_id": "C", "sleeper_username": "old", "roster_id": "1", "owner_id": "U9"},
+    ]
+    monkeypatch.setattr(api.sleeper_leagues, "resolve_sleeper_user_id", lambda n: "U1")
+    monkeypatch.setattr(api, "_fetch_saved_leagues_cached", lambda *a, **k: (rows, None))
+    monkeypatch.setattr(api.account_store, "patch_saved_league", lambda *a, **k: (True, ""))
+    seen = []
+
+    class Instant:
+        def __init__(self, target, args, **kw):
+            self.target, self.args = target, args
+
+        def start(self):
+            seen.append([r["league_id"] for r in self.args[5]])
+
+    monkeypatch.setattr(api.threading, "Thread", Instant)
+    api._refresh_saved_usernames({}, "t", "uid", "newname")
+    assert seen == [["A"]]
