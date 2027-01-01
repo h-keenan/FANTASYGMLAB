@@ -34,7 +34,7 @@ export function SimSubLine({ line, starterName }: { line: SimRowAutosub; starter
       data-kind={line.kind}
       style={{ color: line.kind === "sub" ? "var(--color-success)" : "var(--color-text-secondary)" }}
     >
-      {line.player ? <SimFace player={{ id: line.player.id, name: line.player.name, pos: line.player.pos as SimGamePlayer["pos"], team: line.player.team ?? null, headshot_id: line.player.headshot_id }} size={20} /> : null}
+      {line.player ? <span className="inline-flex shrink-0 max-[359px]:hidden"><SimFace player={{ id: line.player.id, name: line.player.name, pos: line.player.pos as SimGamePlayer["pos"], team: line.player.team ?? null, headshot_id: line.player.headshot_id }} size={24} /></span> : null}
       <span className="min-w-0 break-words">{line.text}</span>
     </span>
   );

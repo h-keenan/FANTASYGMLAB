@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -30,6 +30,7 @@ import { FS, spacing } from '../theme';
 /** The one extra line under a lineup row: "Sub: A. Keller Jr." (green), "Backup: E. Stone", or "No sub available". A small avatar names the player. */
 export function SimSubLine({ line, starterName }: { line: SimRowAutosub; starterName: string }) {
   const { colors } = useThemeMode();
+  const { width } = useWindowDimensions(); // under 360 the name needs the room more than the circle does (same as the website)
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs, flexShrink: 1 }}
@@ -37,7 +38,7 @@ export function SimSubLine({ line, starterName }: { line: SimRowAutosub; starter
       accessibilityLabel={slotAutosubSpoken(starterName, line)}
       testID="autosub-line"
     >
-      {line.player ? <SimFace player={{ id: line.player.id, name: line.player.name, pos: line.player.pos as SimGamePlayer['pos'], team: line.player.team ?? null, headshot_id: line.player.headshot_id }} size={20} /> : null}
+      {line.player && width >= 360 ? <SimFace player={{ id: line.player.id, name: line.player.name, pos: line.player.pos as SimGamePlayer['pos'], team: line.player.team ?? null, headshot_id: line.player.headshot_id }} size={24} /> : null}
       <AppText style={{ flexShrink: 1, fontSize: FS.label, fontWeight: '700', color: line.kind === 'sub' ? colors.success : colors.textSecondary }}>{line.text}</AppText>
     </View>
   );
