@@ -2410,6 +2410,9 @@ export interface AlertItem extends NewsItem {
   matched_player_tier: string | null;
   relevance_reason: string | null;
   roster_relationship: RosterRelationship;
+  /** Fantasy Sim friends league alerts only (lib/simAlerts.ts): the app screen the row opens, and its parameters. `link` is the web page. */
+  sim_screen?: string | null;
+  sim_params?: Record<string, string> | null;
 }
 
 export type AlertsReason =
@@ -4537,11 +4540,15 @@ export type PushCategory =
   | "waiver_reminder"
   | "trade_deadline"
   | "weekly_roundup"
-  | "sim_week_ready";
+  | "sim_week_ready"
+  | "sim_leagues";
+
+/** The on/off key of every push group. `sim_leagues` is there only while the server has Fantasy Sim alerts switched on. */
+export type PushCategories = Record<Exclude<PushCategory, "sim_leagues">, boolean> & { sim_leagues?: boolean };
 
 export interface PushPreferencesResponse {
   ok: boolean;
-  categories: Record<PushCategory, boolean>;
+  categories: PushCategories;
 }
 
 /** GET/POST /v1/notifications/preferences (modules.notification_prefs):
@@ -4576,7 +4583,7 @@ export interface NotificationCapPreset {
 
 export interface NotificationPreferencesResponse {
   ok: boolean;
-  categories: Record<PushCategory, boolean>;
+  categories: PushCategories;
   prefs: NotificationPrefs;
   default_weekly_cap: number;
   cap_presets: NotificationCapPreset[];

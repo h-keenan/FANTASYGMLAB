@@ -350,7 +350,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   }, [loadAlerts, alertsAttempt, rosterLeagueId]);
   // Pulling down shows the spinner until both reads settle (the page used to give no sign it had refreshed).
   const pull = usePullRefresh(() => Promise.all([load(), loadAlerts()]));
-  const hasRosterNews = (alerts?.items.length ?? 0) > 0;
+  const hasRosterNews = (alerts?.items.filter((item) => !item.sim_screen).length ?? 0) > 0;
 
   return (
     <NewsShell>
@@ -458,7 +458,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           {alertsFailed ? <RefreshFailedStrip text="Couldn't load news on your players." onRetry={() => setAlertsAttempt((n) => n + 1)} testID="news-roster-failed" /> : null}
           <NewsDigest
             filter={newsFilter}
-            alerts={alerts?.items ?? []}
+            alerts={(alerts?.items ?? []).filter((item) => !item.sim_screen)}
             general={items}
             reasonNote={alerts && alerts.items.length === 0 && alerts.reason ? NOT_READY_MESSAGES[alerts.reason] ?? null : null}
           />

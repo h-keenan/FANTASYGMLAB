@@ -129,7 +129,8 @@ class InMemoryLeagueBackend:
             RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",), CARD_STYLES: ("user_id",),
             NFL_GAMES: ("game_id",), NFL_WEEK_STATS: ("season", "week", "fingerprint"), NFL_PLAYER_STATUS: ("season", "week", "gsis_id"),
             DRAFT_PRESENCE: ("league_id", "user_id"), GAUNTLETS: ("id",), GAUNTLET_ENTRANTS: ("gauntlet_id", "user_id"), GAUNTLET_SCORES: ("gauntlet_id", "night", "pool_no", "tid"),
-            GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id"), "sim_age_checks": ("user_id",)}
+            GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id"), "sim_age_checks": ("user_id",),
+            "push_notification_log": ("user_id", "recommendation_id"), "mobile_alert_reads": ("user_id", "league_id", "alert_key")}  # (league_alerts.py: exactly-once claims and read marks)
     UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),), USERNAMES: (("user_id",),), GAUNTLETS: (("season",),),
               CHAT_MESSAGES: (("league_id", "user_id", "command_id"),), FRIEND_PREFS: (("link_token",),)}
     # ``create unique index ... where tid is not null and status = 'active'`` (docs/supabase_sim_commissioner.sql): a seat has one ACTIVE

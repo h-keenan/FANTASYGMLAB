@@ -129,3 +129,29 @@ test('injury push missing the player id falls back to the news feed, not Home', 
     leagueName: '',
   });
 });
+
+test('Fantasy Sim league alerts open the screen they name, and nothing else', () => {
+  assert.deepEqual(
+    resolvePushTapTarget({ category: 'sim_leagues', league_id: 'S1', screen: 'SimLeagueTrades', params: { id: 'S1' } }),
+    { screen: 'SimLeagueAlert', target: 'SimLeagueTrades', params: { id: 'S1' } },
+  );
+  assert.deepEqual(
+    resolvePushTapTarget({ category: 'sim_leagues', screen: 'SimLobbyDetail', params: { code: 'K7QX2M' } }),
+    { screen: 'SimLeagueAlert', target: 'SimLobbyDetail', params: { code: 'K7QX2M' } },
+  );
+  assert.deepEqual(
+    resolvePushTapTarget({ category: 'sim_leagues', screen: 'SimLeagueSeason', params: { id: 'S1' } }),
+    { screen: 'SimLeagueAlert', target: 'SimLeagueSeason', params: { id: 'S1' } },
+  );
+  assert.deepEqual(
+    resolvePushTapTarget({ category: 'sim_leagues', screen: 'Friends', params: { tab: 'friends' } }),
+    { screen: 'SimLeagueAlert', target: 'Friends', params: { tab: 'friends' } },
+  );
+  // an unknown screen, or none, lands on the leagues list
+  assert.deepEqual(resolvePushTapTarget({ category: 'sim_leagues', screen: 'Settings', params: { id: 'x' } }), {
+    screen: 'SimLeagueAlert',
+    target: 'SimLeagues',
+    params: {},
+  });
+  assert.deepEqual(resolvePushTapTarget({ category: 'sim_leagues' }), { screen: 'SimLeagueAlert', target: 'SimLeagues', params: {} });
+});

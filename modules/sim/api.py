@@ -32,6 +32,7 @@ from modules.sim import friends
 from modules.sim import game_api
 from modules.sim import real_league_api, real_week
 from modules.sim import usernames
+from modules.sim import league_alerts
 from modules.sim import league_core
 from modules.sim import daily_core
 from modules.sim import daily_play
@@ -182,6 +183,8 @@ class SimApiDeps:
     # (never read here: this package imports no real config module). ``lobby_backend`` overrides it (tests).
     lobby_service_role: Callable[[], dict] | None = None
     lobby_backend: Callable[[], Any] | None = None
+    # SIM_ALERTS_ENABLED: the service hands over a function that takes the alerts list's extra rows from the sim (it never imports the sim).
+    register_alert_source: Callable[[Callable[..., Any]], None] | None = None
     # Shared leagues (SIM_LEAGUES_ENABLED, default off) use the same service role. ``league_backend`` overrides it (tests).
     league_backend: Callable[[], Any] | None = None
     leagues_enabled: Callable[[], bool] | None = None
@@ -311,6 +314,8 @@ def build_router(deps: SimApiDeps) -> APIRouter:
         return ServiceRoleLeagueBackend(str(config["url"]), str(config["service_role_key"]))
 
     friend_on = deps.friend_shared_enabled or friend_league.enabled
+    if deps.register_alert_source is not None and league_alerts.enabled():
+        deps.register_alert_source(league_alerts.alert_source(league_backend, deps.league_now))
     game_api.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
                               free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
                               new_game=new_lobby_game, friend_enabled=friend_on, league_backend_factory=league_backend,

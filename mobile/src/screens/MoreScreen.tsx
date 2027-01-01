@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { EXPORT_DATA_LABEL } from '../lib/pageCopy';
+import { withSimLeaguesSetting } from '../lib/simAlerts';
 import Constants from 'expo-constants';
 import { getLastLeague } from '../lib/lastLeague';
 import { firstLeagueFor } from '../lib/leaguePlatform';
@@ -39,7 +40,7 @@ import { BB_COPY } from '../lib/basketballView';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
 import { SAMPLE_NOTIFICATION_FAILED, SAMPLE_NOTIFICATION_LABEL, SAMPLE_NOTIFICATION_SENT } from '../lib/sampleNotificationCopy';
-import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
+import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategories, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import LeagueSettingsList, { settingsCheckAbsent, useLeagueSettingsCheck } from '../components/LeagueSettingsList';
 import { planOf } from '../lib/plan';
@@ -191,7 +192,7 @@ export default function MoreScreen({ navigation, route }: Props) {
   const { mode: themeMode, setMode: setThemeMode, colors } = useThemeMode();
   const effects = useEffectsPrefs();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [pushCategories, setPushCategories] = useState<Record<PushCategory, boolean> | null>(null);
+  const [pushCategories, setPushCategories] = useState<PushCategories | null>(null);
   // A failed preferences read is its own state with a Retry row, not a section that quietly is not there.
   const [pushReadFailed, setPushReadFailed] = useState(false);
   const [pushReadAttempt, setPushReadAttempt] = useState(0);
@@ -623,7 +624,8 @@ export default function MoreScreen({ navigation, route }: Props) {
   const plan = planOf(me);
   const planName = me ? (plan === 'pro' ? 'Pro' : plan === 'free' ? 'Free' : 'Unavailable') : '—';
   const profileName = me?.sleeper_username || me?.email || session?.user?.email || 'Your account';
-  const pushOnCount = pushCategories ? PUSH_CATEGORY_LABELS.filter((item) => pushCategories[item.value]).length : 0;
+  const pushRows = withSimLeaguesSetting(PUSH_CATEGORY_LABELS, pushCategories);
+  const pushOnCount = pushCategories ? pushRows.filter((item) => pushCategories[item.value as PushCategory]).length : 0;
   const toggleRow = (key: string) => setOpenRow((prev) => (prev === key ? null : key));
   const experienceTitle = experienceLevel === null ? 'Not set' : EXPERIENCE_LEVEL_OPTIONS[experienceLevel].title;
   const densityTitle = DENSITY_OPTIONS.find((o) => o.value === density)?.label ?? '';
@@ -931,13 +933,13 @@ export default function MoreScreen({ navigation, route }: Props) {
                 icon="notifications-outline"
                 iconColor={colors.accent}
                 label="Push notifications"
-                value={pushSummary(pushPermission, pushOnCount, PUSH_CATEGORY_LABELS.length)}
+                value={pushSummary(pushPermission, pushOnCount, pushRows.length)}
                 chevronOpen={openRow === 'push'}
                 onPress={() => toggleRow('push')}
                 showDivider
               />
               {openRow === 'push'
-                ? PUSH_CATEGORY_LABELS.map((item) => (
+                ? pushRows.map((item) => (
                     <SettingsRow
                       key={item.value}
                       label={item.label}
@@ -945,7 +947,7 @@ export default function MoreScreen({ navigation, route }: Props) {
                       showDivider
                       right={
                         <Toggle
-                          value={pushCategories[item.value]}
+                          value={Boolean(pushCategories[item.value])}
                           onValueChange={(next) => onTogglePushCategory(item.value, next)}
                           disabled={updatingCategory === item.value}
                           label={item.label}

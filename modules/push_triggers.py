@@ -32,6 +32,7 @@ import pandas as pd
 from modules import supabase_http
 
 import hashlib
+import os
 import time
 from contextlib import contextmanager
 
@@ -56,6 +57,10 @@ TRADE_OUTCOME_FOLLOWUP_DELAY_HOURS = 20
 # Every push category a user can individually toggle off — the Notification
 # Settings screen (mobile) reads/writes exactly this key set.
 TOGGLEABLE_PUSH_CATEGORIES = ("top_priority", "watch", "recap", "injury", "team_situation", "trade_followup", "lineup_lock", "waiver_reminder", "trade_deadline", "weekly_roundup", "sim_week_ready")
+# "Fantasy Sim leagues" (game played, trade offer, draft, someone joined): its on/off key exists only while SIM_ALERTS_ENABLED is on at start, so with
+# the flag off the settings answers list exactly the keys they always did. The Fantasy Sim reads the key itself (default on).
+if os.environ.get("SIM_ALERTS_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}:
+    TOGGLEABLE_PUSH_CATEGORIES = (*TOGGLEABLE_PUSH_CATEGORIES, "sim_leagues")
 # Categories a user must opt IN to: a missing/unset toggle means OFF, not on.
 DEFAULT_OFF_PUSH_CATEGORIES = frozenset({"sim_week_ready"})
 # push item category -> the preference key that gates it. Only the two

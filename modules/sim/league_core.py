@@ -611,6 +611,10 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
     play = lambda league: _play_due(store, league, now, _one_at_a_time(pool_loader), gauntlet_on=gauntlet_on, real_on=real_on, real_source=real_source, real_pool_loader=real_pool_loader)  # noqa: E731
     for kind, entry in _side_by_side(play, due, workers):
         out[kind].append(entry)
+    from modules.sim import league_alerts  # late: it reads this module
+
+    if league_alerts.enabled():  # SIM_ALERTS_ENABLED: right after the nights were written, tell people their game was played (never stops a pass)
+        out["alerts"] = league_alerts.after_pass(store, now)
     if gauntlet_on:
         from modules.sim import gauntlet
 

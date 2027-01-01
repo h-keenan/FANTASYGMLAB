@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { AlertsFeed } from "./AlertsContent";
+import { AlertRow, AlertsFeed } from "./AlertsContent";
 import type { AlertItem, AlertsResponse } from "@/lib/api";
 import { api } from "@/lib/api";
 
@@ -169,5 +169,28 @@ describe("AlertsFeed", () => {
   it("shows no roundup card when the feed has none", () => {
     render(<AlertsFeed leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     expect(screen.queryByTestId("roundup-notice")).toBeNull();
+  });
+});
+
+describe("a Fantasy Sim league alert", () => {
+  it("opens its own page in place, marks itself read on tap, and has no player chip", () => {
+    const onOpen = vi.fn();
+    const sim = alert({
+      title: "You got a trade offer",
+      link: "/sim-leagues/S1/trades",
+      source: "Fantasy Sim leagues",
+      event_type: "league",
+      matched_player: null,
+      matched_player_id: null,
+      roster_relationship: null,
+      sim_screen: "SimLeagueTrades",
+      sim_params: { id: "S1" },
+    });
+    render(<AlertRow alert={sim} onOpen={onOpen} />);
+    const link = screen.getByRole("link", { name: "You got a trade offer" });
+    expect(link).toHaveAttribute("href", "/sim-leagues/S1/trades");
+    expect(link).not.toHaveAttribute("target");
+    fireEvent.click(link);
+    expect(onOpen).toHaveBeenCalledWith(sim);
   });
 });

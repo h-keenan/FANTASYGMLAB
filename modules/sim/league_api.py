@@ -22,7 +22,7 @@ from modules.sim import friend_trades as trades
 from modules.sim import friend_trades_view as trades_view
 from modules.sim import card_styles, gauntlet_rules, gauntlet_views
 from modules.sim import draft_config, live_draft, live_draft_view
-from modules.sim import league_chat
+from modules.sim import league_alerts, league_chat
 from modules.sim import league_core as core
 from modules.sim import league_final
 from modules.sim import league_reactions
@@ -112,6 +112,7 @@ def add_league_routes(
     @guarded
     def my_leagues(user: dict[str, Any] = Depends(require_user)):
         uid, s = uid_of(user), store()
+        league_alerts.maybe_catch_up(s, now())  # SIM_ALERTS_ENABLED: the spare timer, a no-op while the flag is off or the server timer runs
         rows = [r for r in s.by_ids([str(m["league_id"]) for m in s.memberships(uid)]) if r.get("variant") != "gauntlet"]  # a Gauntlet pool is reached from The Gauntlet
         mem = s.members([str(r["id"]) for r in rows])
         return core.reply(leagues=[views.summary(r, mem[str(r["id"])], uid) for r in rows])

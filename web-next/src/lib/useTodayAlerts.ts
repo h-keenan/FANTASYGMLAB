@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type AlertItem, type AlertsResponse } from "@/lib/api";
 import { overlayPendingAlertReads } from "@/lib/alertReadSync";
 import { alertsReasonMessage } from "@/lib/alertsPresentation";
+import { keepInRosterAlerts } from "@/lib/simAlerts";
 import { notAvailableMessage, rosterNewsAvailable } from "@/lib/leaguePlatform";
 
 /**
@@ -45,7 +46,7 @@ export function useTodayAlerts(leagueId: string, userId: string, enabled: boolea
 
   const notice = data?.reason ? alertsReasonMessage(data.reason) : null;
   const all: AlertItem[] = data && !notice ? overlayPendingAlertReads(userId, leagueId, data.items) : [];
-  const items = data && !notice ? all.filter((item) => item.matched_player_id && item.roster_relationship) : null;
+  const items = data && !notice ? all.filter(keepInRosterAlerts) : null;
   const unavailable = !hasFeed ? notAvailableMessage(leagueId) : failed ? "News could not load. Try again soon." : notice || null;
   return { data, items, unavailable, userId, reload: load, failed };
 }

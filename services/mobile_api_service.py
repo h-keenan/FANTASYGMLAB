@@ -9748,6 +9748,35 @@ def _sim_lobby_service_role() -> dict[str, str]:
     }
 
 
+# Extra rows for the alerts list from a feature that registers a source at startup (the Fantasy Sim friends leagues, SIM_ALERTS_ENABLED).
+# Nothing registers one while that flag is off, and then GET .../alerts answers exactly what it always did.
+_ALERT_SOURCES: list[Any] = []
+
+
+def _register_alert_source(source: Any) -> None:
+    _ALERT_SOURCES.append(source)
+
+
+MAX_EXTRA_ALERTS = 6
+
+
+def _with_extra_alerts(result: dict[str, Any], request: Request, league_id: str, user: dict[str, Any]) -> dict[str, Any]:
+    """Put the registered sources' rows ahead of the news. A source that fails adds nothing: the list never breaks because of it."""
+
+    ids = _alert_read_league_ids(league_id, str(request.path_params.get("league_id") or ""))
+    extra: list[dict[str, Any]] = []
+    for source in _ALERT_SOURCES:
+        try:
+            extra.extend(source(user, MAX_EXTRA_ALERTS, ids))
+        except Exception:  # noqa: BLE001
+            continue
+    if not extra:
+        return result
+    extra = sorted(extra, key=lambda row: row.get("published_ts") or 0, reverse=True)[:MAX_EXTRA_ALERTS]
+    # With rows to show the list is not "no roster": the notice would hide them.
+    return {**result, "items": [*extra, *result.get("items", [])], "reason": ""}
+
+
 # Fantasy Sim (docs/fantasy-sim-api.md): fully isolated under modules/sim, mounted
 # only when SIM_ENABLED is on (default off). The one place real code references it.
 if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}:
@@ -9765,7 +9794,7 @@ if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on
             supabase_config=auth_supabase.get_supabase_config,
             shared_odds=lambda league_id, roster_id, lens: _shared_playoff_odds_row(league_id, lens, roster_id),
             resolve_roster_id=lambda user, league_id: _sim_known_roster_id(user, league_id),
-            on_event=practice_funnel_emitter.emit, lobby_service_role=_sim_lobby_service_role,
+            on_event=practice_funnel_emitter.emit, lobby_service_role=_sim_lobby_service_role, register_alert_source=_register_alert_source,
         ),
     )
 
@@ -10097,6 +10126,11 @@ def get_league_alerts(
     limit: int = 12,
     user: dict[str, Any] = Depends(require_user),
 ) -> dict[str, Any]:
+    result = _league_alerts_core(request, league_id, limit, user)
+    return _with_extra_alerts(result, request, league_id, user) if _ALERT_SOURCES else result
+
+
+def _league_alerts_core(request: Request, league_id: str, limit: int, user: dict[str, Any]) -> dict[str, Any]:
     """Roster-relevant news alerts — "what happened that matters to me,"
     not a general feed (see GET /v1/news for that). Shares the exact same
     roster-news filtering and curation the web app uses
