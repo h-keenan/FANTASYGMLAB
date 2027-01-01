@@ -3585,7 +3585,7 @@ def save_league(
         access_token,
         saved_leagues.LEAGUES_TABLE,
         user_id=user_id,
-        extra_query="select=league_id,is_default",
+        extra_query="select=league_id,is_default,sleeper_username,owner_id",
     )
     if error:
         # Fail closed, same as add_gm_target: the write below targets the
@@ -3631,6 +3631,7 @@ def save_league(
             league_name=league_name,
             roster_id=roster_id,
             team_id=roster_id,
+            clear_owner_id=_saved_id_is_stale(existing, league_id, username),
             is_default=is_default,
         ),
     )
@@ -6253,6 +6254,20 @@ def _kick_owner_id_heal(config: dict, access_token: str, user_id: str, league_id
         name="dgm-owner-id-heal",
         daemon=True,
     ).start()
+
+
+def _saved_id_is_stale(rows: list[dict[str, Any]], league_id: str, username: str) -> bool:
+    """True when this league is already saved with a Sleeper id for a DIFFERENT username than the one being saved now, so the
+    stored id must be cleared in the same write (a same-username re-save keeps it; a brand-new row has none)."""
+
+    normalized = saved_leagues.normalize_league_id(league_id)
+    for row in rows or []:
+        if saved_leagues.normalize_league_id(row.get("league_id")) != normalized:
+            continue
+        if not str(row.get("owner_id") or "").strip():
+            return False
+        return str(row.get("sleeper_username") or "").strip().lower() != str(username or "").strip().lower()
+    return False
 
 
 def _sleeper_owner_id_for(username: str) -> str:
