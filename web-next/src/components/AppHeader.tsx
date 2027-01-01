@@ -295,7 +295,7 @@ export function AppHeader() {
           items={[
             { key: "methodology", label: "How We Evaluate", href: "/methodology" },
             // Account/Settings (coridian_, 2026-10-19): account chrome, not a feature page, so it lives in this menu.
-            ...(session ? [{ key: "account", label: "Account settings", href: "/account" }] : []),
+            ...(session ? [{ key: "account", label: "Account", href: "/account" }] : []),
             ...LEGAL_LINKS.map((item) => ({ key: item.pageKey, label: item.label, href: `/legal/${item.pageKey}` })),
             ...(session
               ? [
