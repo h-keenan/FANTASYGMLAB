@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
+import { useFieldError } from "@/lib/fieldError";
 import type { FriendGlyphName } from "@/lib/friendGlyphs";
 import { FriendGlyph } from "./FriendGlyph";
 import {
@@ -69,6 +70,7 @@ export function BirthdayCheck({ onPassed, onBlocked }: { onPassed: () => void; o
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fieldError = useFieldError(error);
 
   const submit = async () => {
     const problem = birthdayError(month, year);
@@ -104,14 +106,14 @@ export function BirthdayCheck({ onPassed, onBlocked }: { onPassed: () => void; o
         <div className="flex gap-2">
           <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
             Birth month
-            <Input className="min-w-0 w-full" value={month} inputMode="numeric" maxLength={2} autoComplete="off" placeholder="MM" onChange={(e) => setMonth(e.target.value.replace(/\D/g, ""))} />
+            <Input className="min-w-0 w-full" value={month} inputMode="numeric" maxLength={2} autoComplete="off" placeholder="MM" onChange={(e) => setMonth(e.target.value.replace(/\D/g, ""))} {...fieldError.field} />
           </label>
           <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
             Birth year
-            <Input className="min-w-0 w-full" value={year} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="YYYY" onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))} />
+            <Input className="min-w-0 w-full" value={year} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="YYYY" onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))} {...fieldError.field} />
           </label>
         </div>
-        {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
+        {error ? <p {...fieldError.error} className="text-sm" style={muted}>{error}</p> : null}
         <Button type="submit" fullWidth loading={busy}>{BIRTHDAY_CTA}</Button>
       </form>
     </Surface>

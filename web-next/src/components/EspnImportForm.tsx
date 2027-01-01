@@ -41,6 +41,7 @@ import {
   usableCheck,
   type SettingPicks,
 } from "@/lib/leagueSettingsCheck";
+import { useFieldError } from "@/lib/fieldError";
 import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /** A thrown request failure in plain words: a connection problem says so (same rule as the Sleeper step), never a raw error string. */
@@ -324,6 +325,8 @@ export function EspnImportForm({
   };
 
   // The questions the platform could not answer, asked once the team is picked (an older server sends none: nothing is asked).
+  // The message is about the league id box while that step is showing.
+  const idError = useFieldError(message);
   const teamRadios = useRadioGroup((preview?.teams ?? []).findIndex((team) => team.roster_id === rosterId));
   const settingsCheck = usableCheck(preview?.settings_check);
   const askedRows = preview?.ok ? questionRows(settingsCheck) : [];
@@ -565,10 +568,11 @@ export function EspnImportForm({
             placeholder={copy.placeholder}
             inputMode="numeric"
             autoComplete="off"
+            {...idError.field}
           />
         </label>
         {message ? (
-          <p role="alert" className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>
+          <p {...idError.error} className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>
             {message}
           </p>
         ) : null}

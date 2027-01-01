@@ -51,6 +51,7 @@ import {
 } from "@/lib/connectFlow";
 import { Icon } from "@/components/ui/Icon";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useFieldError } from "@/lib/fieldError";
 import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
@@ -315,6 +316,8 @@ function SleeperUsernameImport({
   // the sample-league and "no Sleeper account yet" paths (onboarding audit,
   // 2026-10-18; connect-failure analytics, 2026-10).
   const [connectError, setConnectError] = useState<SleeperConnectError | null>(null);
+  // The lookup error is about the username box (a network failure is not: it has its own Try again strip and the name may be fine).
+  const usernameError = useFieldError(connectError ? (connectError.kind === "network" ? null : connectError.message) : message);
   const [leagues, setLeagues] = useState<SleeperLeagueSummary[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   // The last lookup answered for only one of the two seasons: offer "Check again" beside the note.
@@ -647,7 +650,7 @@ function SleeperUsernameImport({
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-sm">
         {CONNECT_FIELD_LABEL}
-        <Input value={username} onChange={(event) => setUsername(event.target.value)} placeholder={CONNECT_PLACEHOLDER} autoCapitalize="none" autoCorrect="off" />
+        <Input value={username} onChange={(event) => setUsername(event.target.value)} placeholder={CONNECT_PLACEHOLDER} autoCapitalize="none" autoCorrect="off" {...usernameError.field} />
       </label>
       <Button type="submit" loading={loading}>
         {CONNECT_PRIMARY_LABEL}
@@ -664,7 +667,7 @@ function SleeperUsernameImport({
       {connectError && connectError.kind === "network" ? (
         <ErrorState bare message={connectError.message} onRetry={() => void handleSubmit()} />
       ) : connectError ? (
-        <div role="alert" className="flex flex-col gap-2 text-xs">
+        <div {...usernameError.error} className="flex flex-col gap-2 text-xs">
           <EmptyState title={connectError.message} subtitle={connectError.hint || undefined} icon={undefined} accent="var(--color-warning)" />
           {connectError.offerSleeperSignup ? (
             <p className="m-0" style={{ color: "var(--color-text-secondary)" }}>
@@ -679,7 +682,7 @@ function SleeperUsernameImport({
           <HelpLink context={{ topic: "connect_error", platform: "sleeper", detail: connectError.message }} />
         </div>
       ) : message ? (
-        <div role="alert" className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-warning)" }}>
+        <div {...usernameError.error} className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-warning)" }}>
           <p className="m-0">{message}</p>
         </div>
       ) : null}
