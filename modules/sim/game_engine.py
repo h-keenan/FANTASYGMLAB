@@ -1020,8 +1020,7 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
             continue
         role = ev.role_param(pid, W) if ev.roles_on else None
         if world:
-            r = ev.role(pid, W)
-            if r is not None and r.kind == "backup":  # a healthy quarterback behind the one who plays does not play
+            if ev.sits_behind(pid, W):  # a healthy quarterback behind the one who plays does not play
                 continue
             f = cut.get(pid)
             if f is not None and role is not None:
