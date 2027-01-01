@@ -207,7 +207,7 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
                 })}
               </Surface>
             )}
-            <Button label="Done" variant="ghost" onPress={() => setOpen(false)} />
+            <Button label="Done" onPress={() => setOpen(false)} />
           </>
         )}
       </View>

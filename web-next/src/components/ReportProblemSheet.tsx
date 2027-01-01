@@ -54,9 +54,6 @@ export function ReportProblemSheet({ open, onClose, screen }: { open: boolean; o
           <p role="status" className="m-0 text-sm" style={{ color: "var(--color-success)" }}>
             {REPORT_COPY.thanks}
           </p>
-          <Button variant="secondary" size="sm" onClick={close}>
-            Close
-          </Button>
         </div>
       ) : (
         <div className="flex flex-col gap-3">

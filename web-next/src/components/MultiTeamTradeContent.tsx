@@ -701,14 +701,9 @@ export function MultiTeamTradeContent({
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <Button onClick={analyze} disabled={Boolean(issue)} loading={analyzing}>
+        <Button onClick={analyze} disabled={Boolean(issue)} disabledReason={issue?.message} loading={analyzing}>
           {analyzing ? "Analyzing…" : `Analyze ${participants.length}-team trade${transfersCount ? ` (${transfersCount} assets)` : ""}`}
         </Button>
-        {issue ? (
-          <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            {issue.message}
-          </p>
-        ) : null}
       </div>
 
       <div ref={resultsRef} className="flex flex-col gap-3">

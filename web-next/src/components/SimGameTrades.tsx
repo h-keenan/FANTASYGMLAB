@@ -641,7 +641,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
         <AccentCard accent="var(--color-success)" compact as="div">
           <div className="flex flex-col gap-2" data-testid="trades-sent" role="status">
             {sent.map((line) => <p key={line} className="text-sm">{line}</p>)}
-            <div><Button size="sm" variant="secondary" onClick={() => setSent(null)}>Done</Button></div>
+            <Button fullWidth onClick={() => setSent(null)}>Done</Button>
           </div>
         </AccentCard>
       ) : null}
