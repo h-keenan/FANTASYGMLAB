@@ -5,9 +5,9 @@ One place for the rule, so no page counts playoff rounds on its own:
 * rounds come from ``playoff_teams`` (2: 1 round, 3-4: 2, 5-8: 3, 9-16: 4);
 * ``playoff_round_type`` is Sleeper's length of a round: 0 = one week per
   round, 1 = a two-week championship only, 2 = two weeks for every round.
-  The repo only tells us that 0 is the standard format (standings_order
-  reports every other value as unsupported); the 1 and 2 meanings are
-  Sleeper's own league settings. An unknown value is read as 0.
+  Sleeper does not document the values; three independent open source
+  Sleeper tools read them this way (checked 2027-01-01). An unknown value
+  is read as 0.
 """
 
 from __future__ import annotations

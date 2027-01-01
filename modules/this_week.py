@@ -355,7 +355,7 @@ def build_this_week(
     if season_over:
         return None if one_season else _next_action(
             "Find trade targets",
-            "Your fantasy season is over. Trades are how you get ready for next season.",
+            "Your fantasy season is over. Start planning your trades for next season.",
             "trade_hub",
             "Look ahead to next season",
         )
