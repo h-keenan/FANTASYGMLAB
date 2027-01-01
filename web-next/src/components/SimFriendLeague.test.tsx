@@ -330,7 +330,7 @@ describe("a lobby before the start", () => {
     expect(start).toBeDisabled();
     expect(start.className).toContain("btn-primary");
     expect(start.closest("[data-floating-footer]")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Share link" }).className).toContain("action-pill");
+    expect(screen.getByRole("button", { name: "Share link" }).className).toContain("quick-pill");
     unmount();
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
     render(<SimLobbyDetail code="K7QX2M" />);

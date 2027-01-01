@@ -2725,7 +2725,7 @@ a {
   --btn-shadow: 0 0 0 0 transparent;
   box-shadow: var(--btn-shadow);
 }
-.btn-plain.btn-sm { min-height: var(--button-height-compact); font-size: var(--text-body); }
+.btn-plain.btn-sm { min-height: var(--button-height-compact); font-size: var(--text-body-sm); padding-inline: var(--space-md); }
 .btn-plain:focus-visible { box-shadow: var(--focus-ring), var(--btn-shadow); }
 .btn-primary {
   background: linear-gradient(180deg, var(--btn-main-from), var(--btn-main-to));
@@ -2770,7 +2770,7 @@ a {
 
 /* Action pills (ActionPills.tsx): one row of icon + label pills, 44 tall, sharing the row equally. */
 .action-pills { display: flex; gap: var(--space-sm); }
-.action-pill {
+.quick-pill {
   flex: 1 1 0; min-width: 0;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm);
   min-height: var(--pill-action-height); padding: 0 var(--space-md);
@@ -2780,9 +2780,9 @@ a {
   cursor: pointer; -webkit-tap-highlight-color: transparent;
   transition: transform var(--motion-fast) var(--ease-out), filter var(--motion-fast) var(--ease-out);
 }
-.action-pill > svg { width: var(--space-lg); height: var(--space-lg); flex: none; color: var(--color-accent); }
-.action-pill:active { transform: scale(0.97); filter: brightness(0.92); }
-@media (prefers-reduced-motion: reduce) { .action-pill { transition: none; } .action-pill:active { transform: none; } }
+.quick-pill > svg { width: var(--space-lg); height: var(--space-lg); flex: none; color: var(--color-accent); }
+.quick-pill:active { transform: scale(0.97); filter: brightness(0.92); }
+@media (prefers-reduced-motion: reduce) { .quick-pill { transition: none; } .quick-pill:active { transform: none; } }
 
 /* Floating footer (FloatingFooter.tsx): the main action over a soft fade. Sticky at the bottom of its scroller, so it takes its own space and
    never covers the last content. Safe-area aware; on a page it sits above the bottom bar (--bottom-clearance, published by the dock) and

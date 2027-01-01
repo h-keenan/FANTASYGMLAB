@@ -142,7 +142,7 @@ describe("PlayerLeagueActions", () => {
     await act(async () => {});
     expect(screen.getByRole("link", { name: "Build an offer" }).className).toContain("btn-primary");
     expect(screen.getByRole("link", { name: "Add to Trade" }).className).toContain("btn-secondary");
-    expect(screen.getByRole("button", { name: "Watch" }).className).toContain("action-pill");
+    expect(screen.getByRole("button", { name: "Watch" }).className).toContain("quick-pill");
   });
 
   it("a free agent gets View on Waivers as the main button under the green note, and keeps Add to Trade", async () => {

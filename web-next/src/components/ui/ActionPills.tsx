@@ -33,11 +33,11 @@ export function ActionPills({ pills, label, trailing }: { pills: ActionPill[]; l
           </>
         );
         return p.href ? (
-          <a key={p.key} href={p.href} className="action-pill" aria-label={p.ariaLabel} data-testid={p.testId}>
+          <a key={p.key} href={p.href} className="quick-pill" aria-label={p.ariaLabel} data-testid={p.testId}>
             {inner}
           </a>
         ) : (
-          <button key={p.key} type="button" className="action-pill" onClick={p.onClick} disabled={p.disabled} aria-pressed={p.ariaPressed} aria-label={p.ariaLabel} data-testid={p.testId}>
+          <button key={p.key} type="button" className="quick-pill" onClick={p.onClick} disabled={p.disabled} aria-pressed={p.ariaPressed} aria-label={p.ariaLabel} data-testid={p.testId}>
             {inner}
           </button>
         );

@@ -19,7 +19,6 @@ import { SeasonStatsRows } from "@/components/SeasonStatsRows";
 import { HeadlineTiles } from "@/components/StatRows";
 import { byeTile, nextGameTile, type NextGameWeek } from "@/lib/playerPage";
 import { headlineRows, withNextGame } from "@/lib/statRowsPresentation";
-import { PlayerLeagueActions } from "@/components/PlayerLeagueActions";
 import { PlayerValueHistory } from "@/components/PlayerValueHistory";
 import { PlayerTrendsPanel } from "@/components/PlayerTrendsPanel";
 import { PercentileExplorerSheet } from "@/components/PercentileExplorerSheet";
@@ -53,7 +52,6 @@ import {
   overallRatingBand,
   ordinal,
   rookieBadge,
-  seasonStatGroups,
   statPercentileBand,
   tierOpportunityMismatchCaption,
   opportunityUsageCaption,
