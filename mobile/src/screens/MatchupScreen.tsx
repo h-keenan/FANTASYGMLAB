@@ -1,4 +1,6 @@
 import { importedPlatformLabel, leagueServes, leaguePlatformName } from '../lib/leaguePlatform';
+import NotReadyState from '../components/NotReadyState';
+import { LEAGUE_DELETED_MESSAGE, LEAGUE_DELETED_REASON } from '../lib/notReadyMessages';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { matchupReasonMessage } from '../lib/notReadyPages';
 import { matchupNoDataMessage } from '../lib/notReadyCopy';
@@ -311,6 +313,13 @@ export default function MatchupScreen({ route, navigation }: Props) {
       else if (next.action === 'connect') navigation.navigate('Home', { openAddLeague: true });
       else navigation.navigate('Dashboard', { leagueId, leagueName });
     };
+    if (reason === LEAGUE_DELETED_REASON) {
+      return (
+        <View style={[styles.center, { paddingTop: headerHeight }]}>
+          <NotReadyState reason={reason} message={LEAGUE_DELETED_MESSAGE} onRetry={() => void matchupQuery.refetch()} />
+        </View>
+      );
+    }
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <EmptyState

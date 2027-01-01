@@ -88,6 +88,7 @@ _FAILURE_TEXT = {
     "timed_out": "This league took too long to load.",
     "not_available": "This league is not available to read right now.",
     "not_a_member_of_league": "You are not on a team in this league.",
+    "league_deleted": "Sleeper says this league no longer exists.",
     "no_sleeper_username_linked": "No Sleeper account is linked for this league.",
     "sleeper_user_not_found": "The linked Sleeper account was not found.",
     "empty_roster": "This roster has no players yet.",

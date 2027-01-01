@@ -6267,6 +6267,23 @@ def _sleeper_owner_id_for(username: str) -> str:
         return ""
 
 
+LEAGUE_DELETED_REASON = "league_deleted"
+
+
+def _sleeper_says_league_is_gone(league_id: str) -> bool:
+    """True only when Sleeper ANSWERED that this league does not exist (an empty or 404 league read). A timeout, a 5xx, a rate
+    limit or an unreadable body raises its typed error (the page then says "try again") and a build without typed errors says
+    nothing, so a league is never called deleted on a bad moment. Asked only after the rosters came back empty."""
+
+    if not provider_errors.typed_errors_enabled():
+        return False
+    try:
+        sleeper.get_league_checked(league_id)
+    except provider_errors.LeagueNotFoundError:
+        return True
+    return False
+
+
 def _resolve_my_roster(
     user: dict[str, Any],
     league_id: str,
@@ -6363,6 +6380,8 @@ def _resolve_my_roster(
         failure = sleeper.diagnose_league_failure(league_id, "/rosters")
         if failure is not None:
             raise failure
+        if _sleeper_says_league_is_gone(league_id):
+            return None, LEAGUE_DELETED_REASON
     mine = roster_ownership.roster_for_user(rosters, sleeper_user_id)
     if mine is not None:
         # Only when the roster the name resolves to is the very roster the row was saved for: a name that was handed on to

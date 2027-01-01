@@ -877,6 +877,7 @@ LEAGUE_SUMMARY_SKIP_REASONS = frozenset(
         "no_sleeper_username_linked",
         "sleeper_user_not_found",
         "league_not_found",
+        "league_deleted",
         "not_a_member_of_league",
         "empty_roster",
         "no_player_data",

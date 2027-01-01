@@ -75,6 +75,8 @@ import { compareLineupSlots, type SlotSortMode } from "@/lib/lineupSlots";
 import { emptySlotsOf, plannerBase, plannerOpponentPlayers, slotIndexFor, winPercent } from "@/lib/matchupPlanner";
 import { parseMatchupPlan } from "@/lib/todayView";
 import { useRouter } from "@/lib/useAppRouter";
+import { RemoveLeagueAction } from "@/components/RemoveLeagueAction";
+import { LEAGUE_DELETED_REASON } from "@/lib/notReadyMessages";
 
 /**
  * Weekly Matchup, laid out to the owner's concept (2026-10-21): header with
@@ -920,6 +922,7 @@ export function MatchupContent({
 
   if (!ready) {
     const next = matchupNextAction(matchup.reason);
+    const deleted = matchup.reason === LEAGUE_DELETED_REASON;
     const onNext = () => {
       if (next.action === "retry") return onRefresh ? onRefresh() : router.refresh();
       if (next.action === "connect" || !leagueId) return router.push("/connect-league");
@@ -929,12 +932,21 @@ export function MatchupContent({
       <main className="page-shell page-shell-app">
         {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
         <MatchupHeader week={matchup.week} live={false} leagueName={leagueName} />
-        <EmptyState
-          title={matchupReasonMessage(matchup.reason, matchup.playoff_bracket, leaguePlatformName(leagueId))}
-          subtitle={next.subtitle}
-          actionLabel={matchupActionLabel(next.action)}
-          onAction={onNext}
-        />
+        {deleted && leagueId ? (
+          <>
+            <EmptyState title={matchupReasonMessage(matchup.reason, matchup.playoff_bracket, leaguePlatformName(leagueId))} />
+            <div className="flex justify-center">
+              <RemoveLeagueAction leagueId={leagueId} />
+            </div>
+          </>
+        ) : (
+          <EmptyState
+            title={matchupReasonMessage(matchup.reason, matchup.playoff_bracket, leaguePlatformName(leagueId))}
+            subtitle={next.subtitle}
+            actionLabel={matchupActionLabel(next.action)}
+            onAction={onNext}
+          />
+        )}
       </main>
     );
   }

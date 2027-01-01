@@ -26,3 +26,13 @@ describe("notReadyReasonMessage by platform", () => {
     expect(matchupReasonMessage("not_a_member_of_league")).toMatch(/./);
   });
 });
+
+describe("a league Sleeper says no longer exists", () => {
+  it("has its own honest sentence on every page, never the link-your-account one", () => {
+    const sentence = "Sleeper says this league no longer exists.";
+    expect(notReadyReasonMessage("league_deleted", { linkAccount: "x" })).toBe(sentence);
+    for (const message of [myTeamReasonMessage("league_deleted"), tradeAnalyzerReasonMessage("league_deleted"), matchupReasonMessage("league_deleted")]) {
+      expect(message).toBe(sentence);
+    }
+  });
+});

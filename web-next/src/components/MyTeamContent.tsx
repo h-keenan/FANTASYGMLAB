@@ -27,6 +27,8 @@ import { buildRosterComposition, buildTeamAnalysisRows } from "@/lib/myTeamAnaly
 import { useState, type ReactNode } from "react";
 import { PillRow } from "@/components/PillRow";
 import type { KeepersResponse, MyTeamNeedsResponse, MyTeamResponse, TeamRanking } from "@/lib/api";
+import { RemoveLeagueAction } from "@/components/RemoveLeagueAction";
+import { LEAGUE_DELETED_REASON } from "@/lib/notReadyMessages";
 import { usePageHelp } from "@/components/PageHelpLines";
 import { formatRank, rankFill } from "@/components/SnapshotTile";
 import {
@@ -136,6 +138,11 @@ export function MyTeamContent({
         <p className="py-8 text-center text-sm" style={{ color: "var(--color-text-muted)" }}>
           {notice}
         </p>
+        {leagueId && myTeam.reason === LEAGUE_DELETED_REASON ? (
+          <div className="flex justify-center">
+            <RemoveLeagueAction leagueId={leagueId} />
+          </div>
+        ) : null}
       </main>
     );
   }

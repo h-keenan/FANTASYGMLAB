@@ -11,6 +11,10 @@
  * cleanup pass) so only the page-specific copy for each reason still lives
  * at each call site.
  */
+/** The server's reason when Sleeper itself answered that the league does not exist (never a timeout or an outage). */
+export const LEAGUE_DELETED_REASON = "league_deleted";
+export const LEAGUE_DELETED_MESSAGE = "Sleeper says this league no longer exists.";
+
 const LEAGUE_LINK_REASONS = new Set([
   "no_sleeper_username_linked",
   "sleeper_user_not_found",
@@ -28,6 +32,7 @@ export function notReadyReasonMessage(
   copy: { linkAccount: string; emptyRoster?: string },
   platform: string = "",
 ): string | null {
+  if (reason === LEAGUE_DELETED_REASON) return LEAGUE_DELETED_MESSAGE;
   if (reason === "league_not_found") {
     return `We couldn't read this ${platform ? `${platform} ` : ""}league just now. Try again.`;
   }
