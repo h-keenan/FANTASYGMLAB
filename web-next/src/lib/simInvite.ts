@@ -105,7 +105,7 @@ export function inviteSeats(invite: SimInvite): InviteSeatDraw[] {
   return out;
 }
 
-export type InviteFactGlyph = "people" | "clock" | "trophy";
+export type InviteFactGlyph = "people" | "clock" | "trophy" | "star" | "sort";
 export interface InviteFact {
   glyph: InviteFactGlyph;
   /** The leading bold part ("4 of 10") and the rest ("seats taken"), so the words around a number can be styled alike on both screens. */
@@ -118,7 +118,7 @@ export function inviteFacts(invite: SimInvite): InviteFact[] {
   const total = invite.teams ?? 0;
   const season = invite.season_text ?? "Full season with playoffs";
   const week = invite.week_text ? `, ${invite.week_text.charAt(0).toLowerCase()}${invite.week_text.slice(1)}` : "";
-  const rules: InviteFact[] = (invite.rules ?? []).slice(0, 2).filter((r) => r.trim()).map((text) => ({ glyph: "trophy", text }));
+  const rules: InviteFact[] = (invite.rules ?? []).slice(0, 2).filter((r) => r.trim()).map((text, i) => ({ glyph: i === 0 ? "star" : "sort", text }));
   return [
     { glyph: "people", strong: `${filled} of ${total}`, text: "seats taken" },
     { glyph: "clock", text: invite.starts_text ?? "Starts when the commissioner starts it" },
