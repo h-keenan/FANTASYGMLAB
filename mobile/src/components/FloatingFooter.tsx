@@ -41,7 +41,7 @@ export default function FloatingFooter({
   const onLayout = (e: LayoutChangeEvent) => onHeight?.(e.nativeEvent.layout.height);
   return (
     <View style={[styles.wrap, { bottom: keyboard > 0 ? keyboard : lift }]} pointerEvents="box-none" onLayout={onLayout}>
-      <LinearGradient colors={['transparent', base]} locations={[0, 0.46]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <LinearGradient colors={['transparent', base]} locations={[0, 0.46]} style={[StyleSheet.absoluteFill, { bottom: keyboard > 0 ? 0 : -lift }]} pointerEvents="none" />
       <View style={[styles.body, { paddingBottom: keyboard > 0 || lift > 0 ? spacing.lg : spacing.lg + insets.bottom }]}>
         {note ? <AppText style={[styles.note, noteTone === 'ok' && styles.ok]}>{note}</AppText> : null}
         {children}

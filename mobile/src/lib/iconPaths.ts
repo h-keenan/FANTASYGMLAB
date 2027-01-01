@@ -77,7 +77,8 @@ export const ICON_PATHS: Record<IconName, IconElement[]> = {
   ],
   chat: [{ tag: "path", attrs: { d: "M4 5h16v11H9l-5 4z" } }],
   settings: [
-    { tag: "circle", attrs: { cx: 12, cy: 12, r: 3 } },
-    { tag: "path", attrs: { d: "M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" } },
+    { tag: "path", attrs: { d: "M4 7.5h7.5M18.5 7.5h1.5M4 16.5h1.5M12.5 16.5h7.5" } },
+    { tag: "circle", attrs: { cx: 15, cy: 7.5, r: 2.5 } },
+    { tag: "circle", attrs: { cx: 9, cy: 16.5, r: 2.5 } },
   ],
 };

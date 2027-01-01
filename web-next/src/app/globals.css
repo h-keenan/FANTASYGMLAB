@@ -2733,7 +2733,7 @@ a {
   --btn-shadow: inset 0 1px 0 var(--btn-main-edge), 0 8px 24px var(--btn-main-glow);
 }
 .btn-secondary { background: transparent; color: var(--color-text-primary); border: var(--border-width-default) solid var(--color-border-strong); }
-.btn-ghost { background: transparent; color: var(--color-accent); }
+.btn-ghost { background: transparent; color: var(--color-accent); font-size: var(--text-body-sm); }
 .btn-danger { background: var(--color-danger); color: var(--color-on-accent); }
 .btn-plain:disabled, .btn-plain[aria-disabled="true"] { cursor: not-allowed; color: var(--color-text-muted); --btn-shadow: inset 0 0 0 var(--border-width-default) var(--color-border-strong); }
 .btn-primary:disabled, .btn-danger:disabled { background: var(--glass-input-bg); }
@@ -2795,10 +2795,19 @@ a {
   display: flex; flex-direction: column; gap: var(--space-sm);
   margin-top: auto;
   padding: var(--space-3xl) var(--space-lg) var(--space-lg);
-  background: linear-gradient(to bottom, transparent, var(--floating-footer-fade, var(--color-bg)) 46%);
   pointer-events: none;
 }
-.pqv-scroll > .floating-footer, .onboarding-content > .floating-footer { --floating-footer-lift: env(safe-area-inset-bottom, 0px); --floating-footer-kb: 0px; }
+/* The fade. On a page it runs to the page edges and down behind the bottom bar, so it never ends in a box over the moving background. */
+.floating-footer::before {
+  content: ""; position: absolute; z-index: -1;
+  inset: 0 calc(-1 * var(--floating-footer-bleed, var(--space-lg))) calc(-1 * var(--floating-footer-drop, var(--bottom-clearance, 0px)));
+  background: linear-gradient(to bottom, transparent, var(--floating-footer-fade, var(--color-bg)) 46%);
+}
+@media (min-width: 768px) {
+  .floating-footer::before { mask-image: linear-gradient(to right, transparent, #000 var(--space-3xl), #000 calc(100% - var(--space-3xl)), transparent); }
+}
+.pqv-scroll > .floating-footer, .onboarding-content > .floating-footer { --floating-footer-lift: env(safe-area-inset-bottom, 0px); --floating-footer-kb: 0px; --floating-footer-bleed: 0px; --floating-footer-drop: 0px; }
+.pqv-scroll > .floating-footer::before, .onboarding-content > .floating-footer::before { mask-image: none; }
 .floating-footer > * { pointer-events: auto; }
 .floating-footer > .btn-plain { align-self: stretch; }
 .floating-footer__note { text-align: center; font-size: var(--text-body-sm); font-weight: var(--font-weight-button); color: var(--color-text-secondary); }

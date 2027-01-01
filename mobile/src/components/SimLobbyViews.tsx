@@ -690,12 +690,14 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
     >
       {inviteFriends ? <InviteFriendsSheet code={lobby.code} open={inviteOpen} onClose={() => setInviteOpen(false)} onShareLink={() => closeOverlaysThen(() => void share())} onFindFriends={() => closeOverlaysThen(() => navigation.navigate('Friends'))} /> : null}
       <View style={styles.titleRow}>
-        <AppText style={[styles.pageTitle, styles.flex]} accessibilityRole="header">{lobby.name}</AppText>
-        <View style={styles.chips}>
-          <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? 'positive' : 'neutral'} />
-          <Tag label={isRealLobby(lobby) ? REAL_CHIP : lobbyWeekChip(lobby.week_hours)} tone="accent" />
-          {commissionerOpen ? <RoundButton icon="settings" label={COMMISSIONER_TITLE} onPress={() => navigation.navigate('SimLobbyCommissioner', { code: lobby.code })} testID="commissioner-entry" /> : null}
+        <View style={styles.titleText}>
+          <AppText style={styles.pageTitle} accessibilityRole="header">{lobby.name}</AppText>
+          <View style={styles.chips}>
+            <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? 'positive' : 'neutral'} />
+            <Tag label={isRealLobby(lobby) ? REAL_CHIP : lobbyWeekChip(lobby.week_hours)} tone="accent" />
+          </View>
         </View>
+        {commissionerOpen ? <RoundButton icon="settings" label={COMMISSIONER_TITLE} onPress={() => navigation.navigate('SimLobbyCommissioner', { code: lobby.code })} testID="commissioner-entry" /> : null}
       </View>
       {isRealLobby(lobby) && lobby.real.status !== 'started' ? <AppText style={styles.body} testID="real-start-line">{realStartLine(lobby.real)}</AppText> : null}
       {drafting ? <FriendDrafting room={lobby.rules?.draft?.type === 'live' && lobby.league_id ? { onOpen: () => navigation.navigate('SimLeagueDraft', { id: lobby.league_id as string }), when: draftPlanLine(lobby.rules.draft) } : undefined} /> : null}
@@ -799,6 +801,7 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { paddingHorizontal: spacing.lg, gap: spacing.md },
     flex: { flex: 1 },
+    titleText: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.sm, rowGap: spacing.xs },
     chips: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },

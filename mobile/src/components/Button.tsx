@@ -86,7 +86,7 @@ export default function Button({
         </View>
       ) : null}
       <View style={[styles.labelRow, loading && styles.labelHidden]}>
-        <AppText style={[styles.text, size === 'sm' && styles.textSm, { color: inkColor }]}>{label}</AppText>
+        <AppText style={[styles.text, (size === 'sm' || variant === 'ghost') && styles.textSm, { color: inkColor }]}>{label}</AppText>
         {trailingIcon ? <Icon name={trailingIcon} size="sm" color={inkColor} /> : null}
       </View>
       {loading ? <ActivityIndicator color={inkColor} style={styles.spinner} /> : null}

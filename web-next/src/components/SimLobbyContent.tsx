@@ -680,12 +680,14 @@ export function SimLobbyDetail({ code }: { code: string }) {
       <>
       {inviteFriends ? <InviteFriendsSheet code={lobby.code} open={inviteOpen} onClose={() => setInviteOpen(false)} onShareLink={() => void share()} /> : null}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold">{lobby.name}</h1>
-        <div className="flex items-center gap-2">
-          <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? "positive" : "neutral"} />
-          <Tag label={isRealLobby(lobby) ? REAL_CHIP : lobbyWeekChip(lobby.week_hours)} tone="accent" />
-          {commissionerOpen ? <RoundLink icon="settings" label={COMMISSIONER_TITLE} href={`/sim-lobby/${encodeURIComponent(lobby.code)}/commissioner`} testId="commissioner-entry" /> : null}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h1 className="min-w-0 text-xl font-extrabold">{lobby.name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? "positive" : "neutral"} />
+            <Tag label={isRealLobby(lobby) ? REAL_CHIP : lobbyWeekChip(lobby.week_hours)} tone="accent" />
+          </div>
         </div>
+        {commissionerOpen ? <RoundLink icon="settings" label={COMMISSIONER_TITLE} href={`/sim-lobby/${encodeURIComponent(lobby.code)}/commissioner`} testId="commissioner-entry" /> : null}
       </div>
       {isRealLobby(lobby) && lobby.real.status !== "started" ? <p className="text-sm" style={muted} data-testid="real-start-line">{realStartLine(lobby.real)}</p> : null}
       {drafting ? <FriendDrafting room={lobby.rules?.draft?.type === "live" && lobby.league_id ? { href: draftRoomPath(lobby.league_id), when: draftPlanLine(lobby.rules.draft) } : undefined} /> : null}
