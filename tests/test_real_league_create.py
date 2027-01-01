@@ -183,7 +183,26 @@ def test_the_existing_lobby_answers_are_byte_for_byte_what_they_were_before_real
         monkeypatch.delenv("REAL_LEAGUES_ENABLED", raising=False)
     want = json.loads((Path(__file__).parent / "fixtures" / "real_league" / "lobby_golden.json").read_text())
     got = {"plain": golden.flow(old_app(friend=False), False), "friend": golden.flow(old_app(friend=True), True)}
+    # Autosub (2027-01) added one commissioner switch to these answers. The golden is not re-recorded: the switch is taken out and checked on its own, and
+    # every other byte must still be what it was.
+    added: list = []
+    got = {name: [json.dumps(_without_autosub(json.loads(text), added), sort_keys=True) for text in texts] for name, texts in got.items()}
     assert got == want
+    assert added and all(one["label"] == "Autosub" for one in added)
+    assert {one["current"] for one in added if "current" in one} <= {True}
+
+
+def _without_autosub(obj, added: list):
+    """``obj`` without the ``autosub`` switch (a dict under that key); each one taken out is put in ``added``."""
+
+    if isinstance(obj, dict):
+        if isinstance(obj.get("autosub"), dict):
+            added.append(obj["autosub"])
+            obj = {k: v for k, v in obj.items() if k != "autosub"}
+        return {k: _without_autosub(v, added) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_without_autosub(v, added) for v in obj]
+    return obj
 
 
 # ------------------------------------------------------------------ the age check
