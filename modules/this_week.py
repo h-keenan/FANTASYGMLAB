@@ -91,8 +91,15 @@ def offseason_this_week(league: Mapping[str, Any] | None) -> dict[str, Any] | No
     )
 
 
-def not_ready_this_week(reason: str) -> dict[str, Any] | None:
-    """The single next action when the Dashboard can't build a roster view."""
+# An empty roster in a league past its draft is not a draft still running: no "open the draft center" then.
+PAST_DRAFT_STATUSES = frozenset({"in_season", "complete"})
+
+
+def not_ready_this_week(reason: str, league_status: str = "") -> dict[str, Any] | None:
+    """The single next action when the Dashboard can't build a roster view.
+
+    ``league_status`` (Sleeper's, lower case, "" when unknown) only matters for an empty roster: in a league that is in season or finished
+    there is no draft to open, so there is no next action at all (the clients say "Your team has no players")."""
 
     if reason in {
         "no_sleeper_username_linked",
@@ -106,6 +113,8 @@ def not_ready_this_week(reason: str) -> dict[str, Any] | None:
             "connect_league",
             "Connect a league to get started",
         )
+    if reason == "empty_roster" and league_status in PAST_DRAFT_STATUSES:
+        return None
     if reason == "empty_roster":
         return _next_action(
             "Open the draft center",

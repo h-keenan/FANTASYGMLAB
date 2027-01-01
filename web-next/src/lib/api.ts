@@ -666,6 +666,8 @@ export interface DashboardResponse {
   sleeper_data_as_of?: string;
   /** Additive; absent on older servers, null when there is nothing real to show. */
   this_week?: ThisWeek | null;
+  /** Sleeper's league status, sent only with an empty roster so the page can tell a draft still running from a team with no players. */
+  league_status?: string;
   items: BriefingItem[];
   quiet: boolean;
   quiet_reason: string;

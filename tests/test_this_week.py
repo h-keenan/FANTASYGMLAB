@@ -194,3 +194,11 @@ def test_desk_lineup_row_never_flags_a_starter_whose_game_has_started():
     assert "problems" not in locked
     open_ = this_week._lineup_row(IN_SEASON, {"starters": ["1", "2"]}, rows, [], 7, [])
     assert open_["tone"] == "risk"
+
+
+def test_an_empty_roster_in_a_league_past_its_draft_never_points_at_the_draft():
+    for status in ("in_season", "complete"):
+        assert this_week.not_ready_this_week("empty_roster", status) is None
+    for status in ("", "pre_draft", "drafting", "something_new"):
+        assert this_week.not_ready_this_week("empty_roster", status)["next_action"]["route"] == "draft_center"
+    assert this_week.not_ready_this_week("no_sleeper_username_linked", "in_season")["next_action"]["route"] == "connect_league"

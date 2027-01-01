@@ -31,7 +31,7 @@ import { buildBeginnerWeekly } from "@/lib/beginnerWeekly";
 import { buildDecisionQueue } from "@/lib/decisionQueue";
 import { nextLockAtMs } from "@/lib/lineupLock";
 import { useWaiverCut } from "@/lib/useWaiverCut";
-import { notReadyReasonMessage } from "@/lib/notReadyMessages";
+import { notReadyReasonMessage, todayEmptyRosterCopy } from "@/lib/notReadyMessages";
 import { isTradeItem } from "@/lib/dashboardLayout";
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from "@/lib/teamStatus";
 import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from "@/lib/todayView";
@@ -192,7 +192,7 @@ export function DashboardContent({
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
   const alerts = useTodayAlerts(leagueId, userId ?? "", belowFold);
-  const notReady = data.reason ? notReadyReasonMessage(data.reason, { linkAccount: "Connect your Sleeper account to see what to do today.", emptyRoster: "Your roster doesn't have any players yet. This is expected if your draft is still in progress." }, importedPlatformLabel(leagueId)) || null : null;
+  const notReady = data.reason ? notReadyReasonMessage(data.reason, { linkAccount: "Connect your Sleeper account to see what to do today.", emptyRoster: todayEmptyRosterCopy(data.league_status) }, importedPlatformLabel(leagueId)) || null : null;
   const lineupDecision = queue.all.find((d) => d.kind === "lineup");
   const waiverDecision = queue.all.find((d) => d.kind === "waiver") ?? null;
   const matchupLoaded = Boolean(matchupLine);
