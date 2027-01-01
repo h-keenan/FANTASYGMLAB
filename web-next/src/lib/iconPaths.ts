@@ -65,4 +65,19 @@ export const ICON_PATHS: Record<IconName, IconElement[]> = {
     { tag: "path", attrs: { d: "M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5" } },
     { tag: "path", attrs: { d: "M12 14v4M8.5 20h7" } },
   ],
+  eye: [
+    { tag: "path", attrs: { d: "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" } },
+    { tag: "circle", attrs: { cx: 12, cy: 12, r: 2.8 } },
+  ],
+  compare: [{ tag: "path", attrs: { d: "M8 3v18M16 3v18M3 8h10M11 16h10" } }],
+  expand: [{ tag: "path", attrs: { d: "M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" } }],
+  copy: [
+    { tag: "path", attrs: { d: "M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z" } },
+    { tag: "path", attrs: { d: "M5 15V5a1 1 0 0 1 1-1h10" } },
+  ],
+  chat: [{ tag: "path", attrs: { d: "M4 5h16v11H9l-5 4z" } }],
+  settings: [
+    { tag: "circle", attrs: { cx: 12, cy: 12, r: 3 } },
+    { tag: "path", attrs: { d: "M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" } },
+  ],
 };

@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Icon from './Icon';
+import RoundButton from './RoundButton';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -13,15 +13,7 @@ import { layout, radii, spacing, type ThemeColors, FS } from '../theme';
  * the player quick view, the Sim sheet, the trade picker, the percentile explorer and the manager profile no longer each draw their own.
  */
 export function SheetCloseButton({ label, onClose, testID }: { label: string; onClose: () => void; testID?: string }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <Pressable onPress={onClose} style={styles.closeTarget} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
-      <View style={styles.close}>
-        <Icon name="close" size="md" color={colors.textSecondary} />
-      </View>
-    </Pressable>
-  );
+  return <RoundButton icon="close" label={label} onPress={onClose} testID={testID} />;
 }
 
 export type SheetHeaderProps = {
@@ -65,17 +57,5 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     subtitle: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
     srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-    // The visible disc is 32; the touch target around it is the 44pt minimum.
-    closeTarget: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center', marginRight: -spacing.sm },
-    close: {
-      width: 32,
-      height: 32,
-      borderRadius: radii.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: colors.glassBorder,
-      backgroundColor: colors.glassInset,
-    },
   });
 }
