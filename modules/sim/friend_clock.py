@@ -21,7 +21,7 @@ from typing import Any, Mapping
 from zoneinfo import ZoneInfo
 
 from modules.sim import league_core as core
-from modules.sim.game_state import switch_on
+from modules.sim.game_state import clear_seat_prefs, switch_on
 from modules.sim.league_store import GONE, LEAGUES, LeagueStore, iso, parse_time
 from modules.sim.store import SimStoreError
 
@@ -302,8 +302,8 @@ def heal_seats(store: LeagueStore, league_id: str, em: Any, state: Any) -> list[
     for tid in healed:
         em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot")
     for tid, seat in sorted(state.seats.items()):  # a person's own choices go with them: a deleted account whose seat was already on autopilot, too
-        if seat.get("prefs") and tid not in held:
-            em.emit(state.week, "engine", "seat_prefs", tid=tid, clear=True)
+        if (seat.get("prefs") or state.backups.get(tid)) and tid not in held:
+            clear_seat_prefs(em, state, tid)  # the same event a leave writes: it also empties the seat's autosub backups
     return healed
 
 

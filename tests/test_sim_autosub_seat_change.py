@@ -54,3 +54,16 @@ def test_an_event_from_before_this_change_keeps_its_old_meaning():
     old = gs.make_event(state, state.week, "engine", "seat_prefs", tid=ann, clear=True)  # no "backups" key: how every logged event reads
     apply_event(state, snap, old)
     assert state.backups.get(ann) == {pid: bench}
+
+
+def test_a_deleted_accounts_seat_loses_its_backups_at_the_next_heal():
+    from modules.sim import friend_clock
+
+    env, lid, ann, _pid, _bench = _with_backup()
+    env.store.set_member(lid, "ann", {"status": "left"})  # the account went: no member holds the seat
+    snap, state = snap_of(env, lid), state_of(env, lid)
+    em = Emitter(state, snap)
+    friend_clock.heal_seats(env.store, lid, em, state)
+    assert ann not in state.backups
+    clears = [e["payload"] for e in em.events if e["type"] == "seat_prefs"]
+    assert clears == [{"tid": ann, "clear": True, "backups": True}]
