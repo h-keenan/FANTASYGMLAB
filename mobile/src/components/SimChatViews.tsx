@@ -20,7 +20,7 @@ import { Sheet } from './Sheet';
 import { PersonCardSheet } from './friends/PersonCardSheet';
 import { SimBirthFields } from './SimBirthFields';
 import { useChatStore } from './SimChatHooks';
-import { useLeagueLoad, useNow } from './SimLeagueHooks';
+import { useNow } from './SimLeagueHooks';
 import { SimTeamLogo } from './SimTeamIdentity';
 import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
@@ -195,7 +195,6 @@ function ChatEntryCard({ leagueId, onOpen }: { leagueId: string; onOpen: () => v
 export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (publicId: string) => void }) {
   const styles = useChatStyles();
   const { colors } = useThemeMode();
-  const home = useLeagueLoad<LeagueHomeResponse>(useCallback(() => api.getLeagueHome(id), [id]), () => null, CHAT_LOAD_ERROR, `chat:${id}`);
   const store = useChatStore(id);
   const notify = useNotice();
   const now = useNow(60000);
@@ -206,8 +205,33 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
   const navigation = useNavigation();
   const { state, phase } = store;
 
-  const league = home.data?.league as { name?: string; status?: string } | undefined;
-  const commissioner = Boolean(home.data?.friend?.is_host);
+  // The chat read says the name, the status and whether you are the commissioner. The league page is asked only when it does not (an older
+  // server) or when a person's card needs the standings.
+  const [home, setHome] = useState<LeagueHomeResponse | null>(null);
+  const asked = useRef(false);
+  const info = state.league;
+  const infoKnown = Boolean(info) && typeof info?.commissioner === 'boolean';
+  const [target, setTarget] = useState<ChatMessage | null>(null);
+  const needHome = (state.loaded && !infoKnown) || target !== null;
+  useEffect(() => {
+    if (!needHome || home || asked.current) return;
+    asked.current = true;
+    let live = true;
+    api
+      .getLeagueHome(id)
+      .then((res) => {
+        if (live) setHome(res);
+      })
+      .catch(() => {
+        asked.current = false;
+      });
+    return () => {
+      live = false;
+      asked.current = false;
+    };
+  }, [needHome, home, id]);
+  const league = (infoKnown ? info : (home?.league as { name?: string; status?: string } | undefined)) ?? undefined;
+  const commissioner = infoKnown ? Boolean(info?.commissioner) : Boolean(home?.friend?.is_host);
   // The server tells the commissioner (only them) which teams are muted, so the menu shows exactly one of Mute and Let them chat again.
   const mutedKnown = state.mutedTeams !== null;
   const mutedTeams = useMemo<ReadonlySet<string>>(() => new Set(state.mutedTeams ?? []), [state.mutedTeams]);
@@ -216,7 +240,6 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
   const [draft, setDraft] = useFormDraft(`chat:${id}`, '');
   const [reason, setReason] = useState('');
   const [calm, setCalm] = useState(false);
-  const [target, setTarget] = useState<ChatMessage | null>(null);
   const [about, setAbout] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -508,7 +531,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
       <MessageSheet
         message={about && target?.from?.username ? null : target}
         person={about}
-        place={target ? personPlace(target, home.data?.standings) : ''}
+        place={target ? personPlace(target, home?.standings) : ''}
         commissioner={commissioner}
         mutedTeams={mutedTeams}
         mutedKnown={mutedKnown}

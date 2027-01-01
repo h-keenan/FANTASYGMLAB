@@ -59,7 +59,15 @@ export interface ChatReadResponse extends ChatEnvelope {
   max_chars?: number;
   /** Only for the commissioner, on a full read: the team ids they muted. Absent for everyone else (and from an older server). */
   muted_teams?: string[];
+  /** What the screen's header needs (name, status, whether you are the commissioner), so it need not load the league page. Absent from an older server. */
+  league?: ChatLeagueInfo;
   terms?: ChatTermsBlock;
+}
+
+export interface ChatLeagueInfo {
+  name?: string;
+  status?: string;
+  commissioner?: boolean;
 }
 
 /** On success `message` is the stored message; on a refusal it is the plain sentence for the reason. */
@@ -318,6 +326,8 @@ export interface ChatState {
   maxChars: number;
   /** The team ids the commissioner muted, or null while the server has not said (not the commissioner, or an older server). */
   mutedTeams: string[] | null;
+  /** The league's name, status and whether you are its commissioner, as the first read said; null from an older server. */
+  league: ChatLeagueInfo | null;
   unread: number;
   unreadMore: boolean;
   /** Polls in a row that brought nothing new. */
@@ -330,7 +340,7 @@ export interface ChatState {
 }
 
 export function initialChat(): ChatState {
-  return { messages: [], pending: [], hasMore: false, nextBefore: null, latest: 0, canSend: false, muted: false, off: false, maxChars: CHAT_MAX_CHARS, mutedTeams: null, unread: 0, unreadMore: false, quiet: 0, failures: 0, polls: 0, loaded: false };
+  return { messages: [], pending: [], hasMore: false, nextBefore: null, latest: 0, canSend: false, muted: false, off: false, maxChars: CHAT_MAX_CHARS, mutedTeams: null, league: null, unread: 0, unreadMore: false, quiet: 0, failures: 0, polls: 0, loaded: false };
 }
 
 export type ChatAction =
@@ -365,7 +375,7 @@ export function chatReduce(state: ChatState, action: ChatAction): ChatState {
       const r = action.res;
       const messages = dropIds(mergeMessages([], r.messages), r.gone);
       const latest = typeof r.latest === "number" ? r.latest : messages.reduce((n, m) => Math.max(n, m.id), 0);
-      return { ...state, ...flags(state, r), messages, hasMore: !!r.has_more, nextBefore: r.next_before ?? null, latest, unread: r.unread ?? 0, unreadMore: !!r.unread_more, mutedTeams: Array.isArray(r.muted_teams) ? r.muted_teams.map(String) : null, quiet: 0, failures: 0, loaded: true };
+      return { ...state, ...flags(state, r), messages, hasMore: !!r.has_more, nextBefore: r.next_before ?? null, latest, unread: r.unread ?? 0, unreadMore: !!r.unread_more, mutedTeams: Array.isArray(r.muted_teams) ? r.muted_teams.map(String) : null, league: r.league && typeof r.league === "object" ? r.league : null, quiet: 0, failures: 0, loaded: true };
     }
     case "older": {
       const r = action.res;
