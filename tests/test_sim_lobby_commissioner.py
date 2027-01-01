@@ -119,3 +119,47 @@ def test_settings_that_cannot_be_changed_are_refused_and_never_answered_ok():
     assert view(env, code)["lobby"]["name"] == "Renamed Here"
     assert edit(env, code, "ann", name="Not mine")["reason"] == "not_host"
     assert friend_rules.member_ref("a", "b")  # the opaque ref is the one the seats carry
+
+
+# ---------------------------------------------------------------- the game time, before the start
+
+from tests.test_sim_friend_leagues import run_pass, started  # noqa: E402
+
+
+def test_the_lobby_lets_the_commissioner_pick_the_game_time_with_the_running_leagues_tool_and_says_when_the_first_game_is():
+    env = make_app()
+    code = lobby(env)
+    tools = block(env, code)["commissioner"]["tools"]
+    assert tools["game_time"]["available"] and tools["game_time"]["current"] == "" and len(tools["game_time"]["choices"]) == 24
+    assert "game_time_utc" not in view(env, code)["lobby"] and "first_game_at" not in view(env, code)["lobby"]  # nothing picked: the answer is as it always was
+    assert tool(env, code, "game-time", "ann", {"game_hour": 20})["reason"] == "not_host"
+    out = tool(env, code, "game-time", body={"game_hour": 20, "time_zone": "America/New_York"})
+    assert out["ok"] and out["game_time_utc"] == "20:00"
+    shown = view(env, code)["lobby"]
+    assert shown["game_time_utc"] == "20:00" and shown["first_game_at"]
+    assert block(env, code)["commissioner"]["tools"]["game_time"]["current"] == "20:00"
+    assert block(env, code)["commissioner"]["clock"]["game_time_utc"] == "20:00"
+
+
+def test_a_picked_game_time_sets_the_first_game_and_an_unpicked_lobby_starts_as_it_always_did():
+    plain, _, lid = started()
+    default_due = plain.store.get(lid)["next_due_at"]
+    env = make_app()
+    code = lobby(env)
+    assert tool(env, code, "game-time", body={"game_hour": 20})["ok"]
+    assert start(env, code)["ok"]
+    league_id = view(env, code)["lobby"]["league_id"]
+    run_pass(env, env.clock[0])
+    due = env.store.get(league_id)["next_due_at"]
+    assert default_due.startswith("2027-01-06T12:00")  # unpicked: a week length after the start, as always
+    assert due.startswith("2027-01-06T20:00")  # picked: the first 20:00 UTC at or after that
+    assert env.store.get(league_id)["settings"]["game_clock"] == {"tz": "UTC", "local": "20:00"}
+    assert "game_clock" not in plain.store.get(lid)["settings"]  # the default league keeps what it had
+
+
+def test_the_game_time_survives_a_settings_edit():
+    env = make_app()
+    code = lobby(env)
+    assert tool(env, code, "game-time", body={"game_hour": 9})["ok"]
+    assert edit(env, code, playoff_teams=4)["ok"]
+    assert view(env, code)["lobby"]["game_time_utc"] == "09:00"

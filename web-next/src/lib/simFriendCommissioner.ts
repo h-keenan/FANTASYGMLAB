@@ -339,7 +339,7 @@ export function trimDays(days: number): string {
 export function commissionerRows(c: FriendCommissioner, nowMs: number, locale?: string, timeZone?: string): CommissionerRow[] {
   const t = c.tools;
   if (!t) return [];
-  if (c.stage === "lobby") return lobbyCommissionerRows(c);
+  if (c.stage === "lobby") return lobbyCommissionerRows(c, nowMs, locale, timeZone);
   const paused = c.pause.paused;
   const pauseTool = paused ? t.resume : t.pause;
   const next = nextGameText(c.clock.next_due_at, locale, timeZone);
@@ -368,10 +368,11 @@ export function commissionerRows(c: FriendCommissioner, nowMs: number, locale?: 
 export const VISIBILITY_WORDS = { invite: "Invite only", public: "Public" } as const;
 
 /** The rows before the start: the league name, who can join and the code. The clock and the pause begin with the season. */
-function lobbyCommissionerRows(c: FriendCommissioner): CommissionerRow[] {
+function lobbyCommissionerRows(c: FriendCommissioner, nowMs: number, locale?: string, timeZone?: string): CommissionerRow[] {
   const t = c.tools!;
   const rows: CommissionerRow[] = [{ key: "rename", title: "League name", value: t.rename.current, available: t.rename.available, message: t.rename.message }];
   if (t.visibility) rows.push({ key: "visibility", title: "Who can join", value: VISIBILITY_WORDS[t.visibility.current] ?? t.visibility.current, available: t.visibility.available, message: t.visibility.message });
+  if (t.game_time?.available) rows.push({ key: "game_time", title: "Game time", value: t.game_time.current ? gameTimeLocalText(t.game_time.current, nowMs, locale, timeZone) : "Set at the start", available: true, message: "" });
   if (t.new_code) rows.push({ key: "new_code", title: "League code", value: t.new_code.code, available: t.new_code.available, message: t.new_code.message });
   return rows;
 }

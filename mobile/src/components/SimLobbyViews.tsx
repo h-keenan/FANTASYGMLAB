@@ -20,12 +20,13 @@ import { useFriendsCount } from './friends/useFriends';
 import { FriendOpenSeats } from './SimFriendSeats';
 import { DraftChoiceField, useDraftOptions } from './SimDraftChoice';
 import { LobbyDraftCard } from './SimDraftCard';
+import { useNow } from './SimLeagueHooks';
 import { SimSectionTitle } from './SimGameParts';
 import { InfoCard, SeatBar } from './SimSetupParts';
 import { SimBirthFields } from './SimBirthFields';
 import { FriendDraftList } from './SimFriendDraftList';
 import { FriendDrafting } from './SimFriendLeagueParts';
-import { COMMISSIONER_TITLE } from '../lib/simFriendCommissioner';
+import { COMMISSIONER_TITLE, viewerTimeZone } from '../lib/simFriendCommissioner';
 import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary, LobbyTeamName } from './SimFriendSettings';
 import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
@@ -101,6 +102,7 @@ import {
   friendRefusal,
   friendStage,
   friendStatusNote,
+  firstGameLine,
   lobbyOpenTarget,
   type FriendOptions,
   type FriendRefusal,
@@ -461,6 +463,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
+  const now = useNow(60000); // the first game line is read from now, so it moves on if the page stays open
   const [upsell, setUpsell] = useState<{ title: string; body: string } | null>(null);
   const [editing, setEditing] = useState<'closed' | 'loading' | FriendOptions>('closed');
   const [editError, setEditError] = useState<string | null>(null);
@@ -615,7 +618,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   const mainIsStart = friendLobby && friendMainAction(lobby) === 'start';
   const startNode = confirmStart ? (
     <View style={styles.stack}>
-      <AppText style={styles.body} accessibilityRole="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</AppText>
+      <AppText style={styles.body} accessibilityRole="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft, firstGameLine(lobby, now, undefined, viewerTimeZone())) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</AppText>
       <Button label="Start the league" loading={busy} onPress={() => { setConfirmStart(false); void openDraft(() => api.startSimLobby(lobby.code)); }} />
       <Button label="Keep waiting" variant="ghost" onPress={() => setConfirmStart(false)} />
     </View>
@@ -707,7 +710,12 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
           <SeatBar people={lobby.seats_filled} total={lobby.teams} />
           <AppText style={styles.label} testID="lobby-seats-legend">{isRealLobby(lobby) ? REAL_AI_NOTE : lobbySeatsLegend(lobby)}</AppText>
         </View>
-        {friendLobby ? (drafting ? null : <AppText style={styles.body} testID="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</AppText>) : (
+        {friendLobby ? (drafting ? null : (
+          <>
+            <AppText style={styles.body} testID="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</AppText>
+            {stage === 'before' ? <AppText style={styles.body} testID="lobby-first-game">{firstGameLine(lobby, now, undefined, viewerTimeZone())}</AppText> : null}
+          </>
+        )) : (
           <>
             <AppText style={styles.body}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</AppText>
             {lobby.is_member ? <AppText style={styles.body} testID="lobby-status-note">{lobbyStatusNote(lobby)}</AppText> : null}

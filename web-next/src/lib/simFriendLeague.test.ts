@@ -7,11 +7,12 @@ import {
   friendChangeLines, friendChangedValues, friendChipLines, friendChoiceText, friendControl, friendEditBody, friendEditOutcome, friendFieldOptions, friendHostLine, friendInitialValues,
   friendIsStale, friendLastText, friendLeaguePath, friendLineupStatus, friendLineupTitle, friendListLine, friendListTag, friendLobbyWeekNote, friendOptionsOn, friendParseValue,
   friendPlayerLine, friendPoolScoring, friendReasonMessage, friendRefusal, friendStage, friendSummaryLine, friendThisWeekTitle, friendTonightText, friendWeekLine, isFriendLeague,
-  lobbyCodeForLeague, lobbyIsFriend, lobbyOpenTarget,
+  lobbyCodeForLeague, lobbyIsFriend, lobbyOpenTarget, firstGameLine,
 } from "./simFriendLeague";
 import {
   FRIEND_CHANGES, FRIEND_LOBBY_OPTIONS, FRIEND_OPTIONS, FRIEND_SETTINGS_VIEW, LEAGUE_HOME_PLAYING, LOBBY_AS_HOST, LOBBY_AS_VISITOR, LOBBY_DRAFTING, LOBBY_OWN_COPY, LOBBY_PLAYING,
 } from "./simFriendFixtures";
+import { draftStartPrompt } from "./simLeagueDraft";
 import { standingsNote } from "./simLeagues";
 import { lobbyReasonMessage } from "./simLobby";
 
@@ -251,4 +252,24 @@ T("the playoff count comes from the server's number, never from counting seeds i
   EQ(standingsNote(mk({ kind: "friends" })), "Regular season"); // no number: say nothing about it
   EQ(standingsNote(mk({ playoff_teams: 4 })), "Top 4 make the playoffs");
 });
+});
+
+const FIRST_NOW = Date.parse("2027-01-04T12:00:00Z");
+const ZONE = "America/New_York";
+
+T("the first game is named in the reader's own zone: a week length after the start, or at the game time the commissioner picked", () => {
+  EQ(firstGameLine({ week_hours: 48 }, FIRST_NOW, "en-US", ZONE), "The first game is Wed, Jan 6 at 7:00 AM EST.");
+  EQ(firstGameLine({ week_hours: 48, game_time_utc: "20:00", first_game_at: "2027-01-06T20:00:00Z" }, FIRST_NOW, "en-US", ZONE), "The first game is Wed, Jan 6 at 3:00 PM EST.");
+  EQ(firstGameLine({ week_hours: 48 }, FIRST_NOW, "en-US", "Europe/London"), "The first game is Wed, Jan 6 at 12:00 PM GMT.");
+});
+
+T("a live draft has its first game after the draft ends, at the picked time when there is one", () => {
+  const live = { draft: { type: "live" } };
+  EQ(firstGameLine({ week_hours: 48, rules: live }, FIRST_NOW, "en-US", ZONE), "The first game is 48 hours after the draft ends.");
+  EQ(firstGameLine({ week_hours: 24, rules: live, game_time_utc: "20:00" }, FIRST_NOW, "en-US", ZONE), "The first game is 24 hours after the draft ends, at 3:00 PM EST.");
+});
+
+T("the start prompt carries the first game line", () => {
+  OK(/The computer drafts every team right away\..*The first game is Wed/.test(draftStartPrompt(null, firstGameLine({ week_hours: 48 }, FIRST_NOW, "en-US", ZONE))));
+  EQ(draftStartPrompt(null), draftStartPrompt(null, ""));
 });

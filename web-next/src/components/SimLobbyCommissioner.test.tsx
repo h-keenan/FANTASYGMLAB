@@ -38,6 +38,18 @@ beforeEach(() => {
 });
 
 describe("the commissioner tools before the start", () => {
+  it("has the game time row with the running league's control, and sends the hour the same way", async () => {
+    const withTime = block();
+    withTime.tools!.game_time = { available: true, reason: "", message: "", current: "", unit: "UTC", choices: ["19:00", "20:00", "21:00"] };
+    apiMock.getLobbyCommissioner.mockResolvedValue({ ok: true, reason: "", commissioner: withTime, name: "Sunday Scaries" });
+    apiMock.lobbyCommissionerAction.mockResolvedValue({ ok: true, reason: "", changed: true, game_time_utc: "20:00" });
+    render(<SimLobbyCommissioner code="K7QX2M" />);
+    const row = await screen.findByTestId("commissioner-row-game_time");
+    expect(row).toHaveTextContent("Set at the start");
+    fireEvent.click(row);
+    expect(screen.getByRole("dialog")).toHaveTextContent("The first game is a week length after you start.");
+  });
+
   it("draws the running league's page: the name, who can join and the code, then the people", async () => {
     render(<SimLobbyCommissioner code="K7QX2M" />);
     const rows = await screen.findByTestId("commissioner-rows");

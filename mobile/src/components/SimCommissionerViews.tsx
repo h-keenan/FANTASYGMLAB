@@ -172,7 +172,7 @@ function TimeForm({ c, now, busy, submit, error }: FormProps) {
   const choices = gameTimeChoices(tool.choices, now);
   return (
     <View style={styles.stack}>
-      <AppText style={styles.body}>Games run at {gameTimeLocalText(tool.current, now)} now. Times here are in your time zone, and everyone sees their own.</AppText>
+      <AppText style={styles.body}>{tool.current ? `Games run at ${gameTimeLocalText(tool.current, now)} now.` : 'No game time is picked yet. The first game is a week length after you start.'} Times here are in your time zone, and everyone sees their own.</AppText>
       <SegmentedTabBar<string> scrollable options={choices.map((o) => ({ key: o.key, label: o.label }))} active={pick} onChange={setPick} />
       <Problem text={error} />
       <Button label={COMMISSIONER_TIME_LABEL} loading={busy} disabled={same} disabledReason="Pick a different time to save." onPress={() => submit('game-time', gameTimeBody(pick, viewerTimeZone()))} />

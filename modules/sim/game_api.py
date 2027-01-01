@@ -2143,7 +2143,7 @@ def add_lobby_routes(
             return friend_commissioner.say("lobby_not_found")
         if row.get("started_at"):
             return friend_commissioner.say("lobby_started")
-        return lobby.reply(commissioner=friend_commissioner.lobby_block(row, members, uid), name=str(row["name"]), code=str(row["code"]))
+        return lobby.reply(commissioner=friend_commissioner.lobby_block(row, members, uid, clock()), name=str(row["name"]), code=str(row["code"]))
 
     @router.post("/lobbies/{code}/commissioner/rename")
     @guarded
@@ -2154,6 +2154,11 @@ def add_lobby_routes(
     @guarded
     def lobby_commissioner_visibility(code: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_visibility(s, lg, lid, uid, body, clock()))
+
+    @router.post("/lobbies/{code}/commissioner/game-time")
+    @guarded
+    def lobby_commissioner_game_time(code: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_game_time(s, lg, lid, uid, body, clock()))
 
     @router.post("/lobbies/{code}/commissioner/new-code")
     @guarded

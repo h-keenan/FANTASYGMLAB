@@ -177,6 +177,12 @@ describe("a lobby before the start: the commissioner's tools and your own team n
     await waitFor(() => expect(apiMock.setSimLobbyTeamName).toHaveBeenCalledWith("K7QX2M", "Hosts United"));
   });
 
+  it("says when the first game will be, in the reader's own zone", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByTestId("lobby-first-game")).toHaveTextContent(/^The first game is \w{3}, \w{3} \d+ at \d+:\d\d [AP]M/);
+  });
+
   it("a member has the team name box and no commissioner tools", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_MEMBER));
     render(<SimLobbyDetail code="K7QX2M" />);

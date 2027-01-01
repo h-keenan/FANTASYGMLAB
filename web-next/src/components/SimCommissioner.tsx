@@ -170,7 +170,7 @@ function TimeForm({ c, now, busy, submit, error }: FormProps) {
   const choices = gameTimeChoices(tool.choices, now);
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm" style={muted}>Games run at {gameTimeLocalText(tool.current, now)} now. Times here are in your time zone, and everyone sees their own.</p>
+      <p className="text-sm" style={muted}>{tool.current ? `Games run at ${gameTimeLocalText(tool.current, now)} now.` : "No game time is picked yet. The first game is a week length after you start."} Times here are in your time zone, and everyone sees their own.</p>
       <PillRow ariaLabel="Game time" variant="scroll" options={choices.map((o) => ({ label: o.label, value: o.key }))} active={pick} onSelect={setPick} />
       <Problem text={error} />
       <Button fullWidth loading={busy} disabled={same} disabledReason="Pick a different time to save." onClick={() => submit("game-time", gameTimeBody(pick, viewerTimeZone()))}>{COMMISSIONER_TIME_LABEL}</Button>

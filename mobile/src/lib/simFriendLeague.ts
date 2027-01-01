@@ -5,7 +5,7 @@
 // shared engine"). With the server flag off none of this appears: `friend_settings` is missing from the options and a lobby view has
 // no `settings`, so every page falls back to the lobby it always showed.
 import { awayTakenText, LEAGUE_AI_RUNNING, localDayTimeText, ordinal, type LeagueAway, type LeagueDayInfo, type LeagueTonight, type LeagueLastResult } from "./simLeagues.ts";
-import { localizeUtcTimes, type FriendCommissioner } from "./simFriendCommissioner.ts";
+import { gameTimeLocalText, localizeUtcTimes, type FriendCommissioner } from "./simFriendCommissioner.ts";
 import type { LeagueRules, LobbyOpenSeat, LobbyRules, LobbyRulesBody } from "./simFriendRules.ts";
 import type { SimLobby } from "./simLobby.ts";
 
@@ -71,6 +71,9 @@ export interface FriendLobbyExtras {
   /** Set for somebody who left or was removed from a league that has ended: the league whose season review they can still read. */
   result_league_id?: string | null;
   league_status?: FriendLeagueStatus;
+  /** Only when the commissioner picked a game time in the lobby: the UTC time of day, and (automatic draft) when the first game will run. */
+  game_time_utc?: string;
+  first_game_at?: string;
   changes?: FriendChange[];
   season_weeks?: number;
   left?: boolean;
@@ -429,6 +432,20 @@ export function friendLobbyWeekNote(lobby: { week_hours: number; season_weeks?: 
   return lobby.season_weeks
     ? `${lobby.week_hours}-hour weeks: a ${lobby.season_weeks} week season runs about ${lobby.season_days} days.`
     : FRIEND_WEEK_NOTE(lobby.week_hours);
+}
+
+/**
+ * When the first game runs, for a lobby that has not started, in the reader's own time zone. An automatic draft ends at the start, so the first
+ * game is a week length after it (at the game time the commissioner picked, if they did). A live draft ends later: the line says "after the draft ends".
+ */
+export function firstGameLine(lobby: { week_hours: number; rules?: { draft?: { type?: string } | null }; game_time_utc?: string; first_game_at?: string }, nowMs: number, locale?: string, timeZone?: string): string {
+  const weeks = `${lobby.week_hours} hours`;
+  if (lobby.rules?.draft?.type === 'live') {
+    const at = gameTimeLocalText(lobby.game_time_utc, nowMs, locale, timeZone);
+    return at ? `The first game is ${weeks} after the draft ends, at ${at}.` : `The first game is ${weeks} after the draft ends.`;
+  }
+  const when = localDayTimeText(lobby.first_game_at ?? new Date(nowMs + lobby.week_hours * 3600000).toISOString(), locale, timeZone);
+  return `The first game is ${when}.`;
 }
 
 /** The ONE short line under the seat count of a friend lobby (the draft explanation lives only in the draft list card). */

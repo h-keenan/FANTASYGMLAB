@@ -20,7 +20,7 @@ waiver rule are fixed at the draft: they are set in the lobby (modules/sim/frien
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
 from modules.sim import friend_clock as clock
@@ -1013,7 +1013,35 @@ def lobby_team_name(lobbies: LobbyStore, lobby_id: str, user_id: str, body: Mapp
     return reply(changed=True, team_name=name)
 
 
-def lobby_tools(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str) -> dict[str, Any]:
+def lobby_game_time(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
+    """Pick the time of day games run before the start (the running league's game time control, same body). It is kept as a wall clock in the
+    person's zone (UTC when the device sent none) and the first game then runs at it. A lobby that never picks one starts as it always has."""
+
+    hour = body.get("game_hour")
+    if isinstance(hour, bool) or not isinstance(hour, int) or hour not in clock.GAME_HOURS:
+        raise ValueError("game_hour must be a whole hour from 0 to 23 (UTC).")
+    zone = clock.zone_info(body.get("time_zone")) or clock.zone_info("UTC")
+    chosen = {"tz": zone.key, "local": clock.local_from_utc_hour(hour, zone, now)}
+    hhmm = f"{hour:02d}:00"
+
+    def make(row, _members):
+        return {"values": _with_extra(row, game_clock=chosen) if clock.chosen_clock(row) != chosen else {}, "reply": {"game_time_utc": hhmm}}
+
+    return _lobby_change(lobbies, leagues, lobby_id, user_id, make, now, kind="game_time_changed",
+                         summary=f"The commissioner set game time to {hhmm} UTC.",  # the apps rewrite the UTC form into the reader's own zone
+                         changes=[{"field": "game_time", "label": "Game time", "from_text": "", "to_text": f"{hhmm} UTC"}])
+
+
+def lobby_game_time_utc(row: Mapping[str, Any], now: datetime) -> str:
+    """The picked game time as a UTC ``HH:MM`` on the day of ``now``, or "" when none was picked."""
+
+    chosen = clock.chosen_clock(row)
+    if chosen is None:
+        return ""
+    return clock.game_time({"settings": {"game_clock": chosen}, "starts_at": iso(now)}, now)
+
+
+def lobby_tools(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str, now: datetime | None = None) -> dict[str, Any]:
     """The tools a lobby's commissioner has now, in the shape the running league sends (the ones that make no sense before the start are off)."""
 
     lid = str(row["id"])
@@ -1022,7 +1050,8 @@ def lobby_tools(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer
     off = lambda: _tool(False, "not_started", message="")  # noqa: E731
     return {
         "rename": _tool(True, current=str(row["name"]), max_length=NAME_MAX),
-        "week_length": off(), "game_time": off(), "extend": off(), "pause": off(), "resume": off(), "hand_to_ai": off(), "open_seat": off(), "close_seat": off(),
+        "week_length": off(), "game_time": _tool(True, current=lobby_game_time_utc(row, now or datetime.now(timezone.utc)), unit="UTC", choices=[f"{h:02d}:00" for h in clock.GAME_HOURS]),
+        "extend": off(), "pause": off(), "resume": off(), "hand_to_ai": off(), "open_seat": off(), "close_seat": off(),
         "remove_member": _tool(bool(others), "seat_not_found", teams=others),
         "transfer": _tool(bool(others), "not_active_member", teams=others),
         "invite_back": _tool(bool(removed), "seat_not_found", teams=removed),
@@ -1031,7 +1060,7 @@ def lobby_tools(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer
     }
 
 
-def lobby_block(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str) -> dict[str, Any]:
+def lobby_block(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str, now: datetime | None = None) -> dict[str, Any]:
     """The ``commissioner`` block of a lobby that has not started: the same shape a running league sends, so one page draws both. ``stage`` says which.
     People are listed by an opaque ``ref`` (the ``team_id`` of a seat), removed people last."""
 
@@ -1044,6 +1073,6 @@ def lobby_block(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer
                        "is_you": False, "is_host": False, "ai_running": False, "untouched": False} for r in lobby_extra(row).get("removed") or []]
     hours = int(row["week_hours"])
     return {"stage": "lobby", "is_commissioner": host == viewer, "available": True, "seats": seats_out,
-            "clock": {"week_hours": hours, "week_label": fs.WEEK_LABELS.get(hours, ""), "game_time_utc": "", "next_due_at": None, "extended_hours": 0},
+            "clock": {"week_hours": hours, "week_label": fs.WEEK_LABELS.get(hours, ""), "game_time_utc": lobby_game_time_utc(row, now or datetime.now(timezone.utc)), "next_due_at": None, "extended_hours": 0},
             "pause": {"paused": False, "since": None, "resumes_by": None, "max_hours": 0, "budget_hours": 0, "days_left": 0, "remaining_seconds": None},
-            "tools": lobby_tools(row, members, viewer) if host == viewer else None, "locked": {}, "not_available": {}}
+            "tools": lobby_tools(row, members, viewer, now) if host == viewer else None, "locked": {}, "not_available": {}}

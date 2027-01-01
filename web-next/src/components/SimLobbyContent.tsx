@@ -23,8 +23,9 @@ import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSetting
 import { SkeletonCard } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
+import { useNow } from "@/components/SimLeagueHooks";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
-import { COMMISSIONER_TITLE } from "@/lib/simFriendCommissioner";
+import { COMMISSIONER_TITLE, viewerTimeZone } from "@/lib/simFriendCommissioner";
 import { JoinWithCode } from "@/components/JoinWithCode";
 import { Tag } from "@/components/ui/Tag";
 import { useRequireUsername } from "@/context/UsernameGateContext";
@@ -85,6 +86,7 @@ import {
   friendRefusal,
   friendStage,
   friendStatusNote,
+  firstGameLine,
   lobbyOpenTarget,
   type FriendOptions,
   type FriendRefusal,
@@ -445,6 +447,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
+  const now = useNow(60000); // the first game line is read from now, so it moves on if the page stays open
   const [upsell, setUpsell] = useState<{ title: string; body: string } | null>(null);
   // A real NFL league asks for a birth month and year (only the yes/no answer is kept) when the server says it still needs it.
   const [birth, setBirth] = useState<BirthPick>(EMPTY_BIRTH);
@@ -610,7 +613,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const mainIsStart = friendLobby && friendMainAction(lobby) === "start";
   const startNode = confirmStart ? (
     <div className="mt-3">
-      <p className="text-sm" role="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</p>
+      <p className="text-sm" role="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft, firstGameLine(lobby, now, undefined, viewerTimeZone())) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</p>
       <div className="mt-3 flex gap-2">
         <Button fullWidth loading={busy} onClick={() => { setConfirmStart(false); openDraft(() => api.startSimLobby(lobby.code)); }}>Start the league</Button>
         <Button fullWidth variant="ghost" onClick={() => setConfirmStart(false)}>Keep waiting</Button>
@@ -713,7 +716,12 @@ export function SimLobbyDetail({ code }: { code: string }) {
           <SeatBar people={lobby.seats_filled} total={lobby.teams} />
           <p className="text-label" style={muted} data-testid="lobby-seats-legend">{isRealLobby(lobby) ? REAL_AI_NOTE : lobbySeatsLegend(lobby)}</p>
         </div>
-        {friendLobby ? (drafting ? null : <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</p>) : (
+        {friendLobby ? (drafting ? null : (
+          <>
+            <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</p>
+            {stage === "before" ? <p className="text-sm" style={muted} data-testid="lobby-first-game">{firstGameLine(lobby, now, undefined, viewerTimeZone())}</p> : null}
+          </>
+        )) : (
           <div className="flex flex-col gap-1">
             <p className="text-sm" style={muted}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</p>
             {lobby.is_member ? <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobbyStatusNote(lobby)}</p> : null}

@@ -365,7 +365,7 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
         "host_user_id": str(row["host_user_id"]) if row.get("host_user_id") else None, "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1,
                                                                                          **({} if row.get("real_season") is not None else {"autosub_v": AUTOSUB_VERSION}),
-                                                                                         **({"game_clock": zone} if row.get("real_season") is None and (zone := clock.pending_clock(time_zone)) else {})},  # autosub: a NEW league only, never a real NFL league  # a NEW league's AI drafts ignore age; older rows replay as they did
+                                                                                         **({"game_clock": zone} if row.get("real_season") is None and (zone := clock.chosen_clock(row) or clock.pending_clock(time_zone)) else {})},  # autosub: a NEW league only, never a real NFL league  # a NEW league's AI drafts ignore age; older rows replay as they did
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })
@@ -551,6 +551,12 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
     }
     if draft_config.is_live(row):  # only a lobby whose commissioner chose a live draft says so; every other answer is unchanged (a page reads a missing draft as automatic)
         out["rules"]["draft"] = draft_config.view(row, editable=editable)
+    if not row.get("started_at") and (picked := clock.chosen_clock(row)) is not None:  # only a lobby whose commissioner picked a game time says so (every other answer is unchanged)
+        today = datetime.now(timezone.utc)
+        shaped = {"settings": {"game_clock": picked}, "starts_at": iso(today)}
+        out["game_time_utc"] = clock.game_time(shaped, today)
+        if not draft_config.is_live(row):  # a live draft's first game waits for the draft to end: the page says so
+            out["first_game_at"] = iso(clock.snap_first_game(shaped, today + timedelta(hours=int(t["week_hours"]))))
     if not row.get("started_at"):  # an opaque id per person, so a page can order people before the seats exist
         out["members"] = [{**m, "ref": ref} for m, ref in zip(out["members"], refs)]
     out["season_days"] = round(out["season_weeks"] * t["week_hours"] / 24)
