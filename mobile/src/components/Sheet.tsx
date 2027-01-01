@@ -161,7 +161,7 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
           testID={testID}
           enterFromBottom
           exiting={leaving}
-          onEscape={onBack ?? onClose}
+          onEscape={onClose}
         >
           <FrostedBackdrop topRadius={radii.sheet} />
           <GlassEdges radius={radii.sheet} />

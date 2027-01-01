@@ -178,7 +178,7 @@ function createStyles(colors: ThemeColors) {
     splitTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     splitMain: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingTop: spacing.md, gap: spacing.sm },
     splitMainPad: { paddingBottom: spacing.md },
-    splitBelow: { paddingTop: 3, paddingBottom: spacing.md },
+    splitBelow: { paddingTop: 2, paddingBottom: spacing.md },
     leadSlot: { alignSelf: 'flex-start' },
     icon: { alignSelf: 'flex-start', marginTop: 2 },
     contentGroup: { flex: 1, gap: 3 },
