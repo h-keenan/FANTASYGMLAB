@@ -131,7 +131,7 @@ export function shellBarVisible(opts: { enabled: boolean; signedIn: boolean; pat
   return true;
 }
 
-const TAB_ROOT_SEGMENTS = new Set(["dashboard", "my-team", "trade-hub", "league-rankings", "news", "leagues"]);
+const TAB_ROOT_SEGMENTS = new Set(["dashboard", "my-team", "trade-hub", "league-rankings", "moves", "news", "leagues"]);
 const PARENT_SEGMENT: Record<string, string> = {
   "trade-finder": "trade-hub",
   "trade-analyzer": "trade-hub",

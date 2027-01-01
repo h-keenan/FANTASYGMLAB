@@ -29,7 +29,7 @@ export interface NavSheetGroup<T> {
 
 export const NAV_SHEET_TITLE = "Where to go";
 export const NAV_SHEET_START_TITLE = "Getting started";
-export const NAV_SHEET_NO_LEAGUE_NOTE = "Open a league from Home to unlock Players, Waivers, Trade Analyzer, and more.";
+export const NAV_SHEET_NO_LEAGUE_NOTE = "Open a league to see Players, Waivers, Trades and more.";
 
 /** The "open a league" note: only where a real league is what is missing (never inside the Fantasy Sim, which has its own group). */
 export function navSheetNoLeagueNote(hasLeague: boolean, hasPlaceGroup: boolean): string | null {

@@ -31,13 +31,14 @@ export function SleeperUsernameRelink({
       <Button
         variant="secondary"
         size="sm"
+        aria-label={current ? "Change Sleeper username" : undefined}
         onClick={() => {
           setUsername(current);
           setError(null);
           setOpen(true);
         }}
       >
-        {current ? "Change Sleeper username" : "Link Sleeper username"}
+        {current ? "Change" : "Link Sleeper username"}
       </Button>
     );
   }

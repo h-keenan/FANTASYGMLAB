@@ -23,6 +23,7 @@ import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabForSegment } from "@/lib/pageF
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import { placeBarActive, placeMenuGroup } from "@/lib/headerPlace";
 import { menuItemHref } from "@/lib/placeRoutes";
+import { NAV_SHEET_NO_LEAGUE_NOTE } from "@/lib/navSheet";
 import { usePlace } from "@/lib/usePlace";
 import { simMenuDestinations } from "@/lib/simMenuRows";
 import { useSimSwitches } from "@/lib/useSimSwitches";
@@ -152,7 +153,7 @@ export function DesktopSidebar() {
         </Link>
       ) : (
         <p className="text-xs px-1" style={{ color: "var(--color-text-muted)" }}>
-          Open a league from Home to unlock Players, Waivers, Trade Analyzer, and more.
+          {NAV_SHEET_NO_LEAGUE_NOTE}
         </p>
       )}
 

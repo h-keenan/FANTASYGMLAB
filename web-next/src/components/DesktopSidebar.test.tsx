@@ -49,7 +49,7 @@ describe("DesktopSidebar on the sample league", () => {
     render(<Sidebar />);
     expect(screen.getByTestId("sample-sidebar-views")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Trade" })).toBeInTheDocument();
-    expect(screen.queryByText(/Open a league from Home/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Open a league/)).not.toBeInTheDocument();
     expect(screen.queryByText("Portfolio")).not.toBeInTheDocument();
     expect(screen.queryByText("Home")).not.toBeInTheDocument();
     expect(screen.getByText("News")).toBeInTheDocument();

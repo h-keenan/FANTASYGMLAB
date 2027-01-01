@@ -37,7 +37,9 @@ export function Surface({
   testId?: string;
 }) {
   const classes = `glass-surface${normalizeSurfaceVariant(variant) === "primary" ? " glass-surface--primary" : ""}${onPress ? " kit-surface-tap" : ""} ${className}`.trim();
-  const box: CSSProperties = { padding: SURFACE_PADDING[normalizeSurfacePadding(padding)], ...(onPress ? { minHeight: "var(--touch-target-min)" } : null), ...style };
+  const inset = SURFACE_PADDING[normalizeSurfacePadding(padding)];
+  // "none" writes no inline padding, so a caller's own side padding class (the News rows) still applies; a button always resets its own.
+  const box: CSSProperties = { ...(inset || onPress ? { padding: inset } : null), ...(onPress ? { minHeight: "var(--touch-target-min)" } : null), ...style };
   if (onPress) {
     return (
       <button type="button" data-testid={testId} className={classes} style={box} onClick={onPress} aria-label={ariaLabel}>

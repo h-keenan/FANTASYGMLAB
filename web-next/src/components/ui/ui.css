@@ -1633,6 +1633,8 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .kit-row:last-child[data-divider="auto"] {
   border-bottom-color: transparent;
 }
+/* The check-off circle already stands left of the row, so the row adds no second gap (the app's PhotoCard does the same). */
+.move-row .kit-row { padding-left: 0; }
 .kit-row-main {
   flex: 1 1 auto;
   min-width: 0;
