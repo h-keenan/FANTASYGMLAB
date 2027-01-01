@@ -8,6 +8,7 @@
  * estimates on the offensive 0-10,000 scale (docs/idp-model-backtest.md), not
  * market prices.
  */
+import { formatSigned } from './displayFormat.ts';
 import type { LeagueIdpValuesResponse, RankedPlayer } from './api';
 
 export const IDP_POSITION_FILTERS = ['DL', 'LB', 'DB'] as const;
@@ -66,7 +67,7 @@ export function idpRowSummary(player: Pick<RankedPlayer, 'stats'>): { ppg: numbe
   const por = stat('idp_por');
   return {
     ppg: typeof ppg === 'number' && Number.isFinite(ppg) ? ppg : null,
-    pointsOverReplacement: typeof por === 'number' && Number.isFinite(por) ? `${por > 0 ? '+' : ''}${por.toFixed(1)}` : null,
+    pointsOverReplacement: typeof por === 'number' && Number.isFinite(por) ? formatSigned(por, 1) : null,
   };
 }
 

@@ -1,3 +1,4 @@
+import { formatSigned } from '../lib/displayFormat';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -76,7 +77,7 @@ export function NetEdgeBar({
     <View
       style={styles.barWrap}
       accessible
-      accessibilityLabel={`Value trend edge ${netPct > 0 ? '+' : ''}${netPct.toFixed(0)} percent`}
+      accessibilityLabel={`Value trend edge ${formatSigned(netPct, 0)} percent`}
     >
       <View style={[styles.track, { backgroundColor: colors.border }]}>
         <View style={[styles.fill, { backgroundColor: fill, width, left }]} />

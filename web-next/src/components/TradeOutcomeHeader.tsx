@@ -1,3 +1,4 @@
+import { formatSigned } from "@/lib/displayFormat";
 import type { ReactNode } from "react";
 
 /**
@@ -61,7 +62,7 @@ export function NetEdgeBar({ netPct, label }: { netPct: number; label?: ReactNod
     <div className="flex flex-col gap-1">
       <div
         role="img"
-        aria-label={`Value trend edge ${netPct > 0 ? "+" : ""}${netPct.toFixed(0)} percent`}
+        aria-label={`Value trend edge ${formatSigned(netPct, 0)} percent`}
         className="relative w-full"
         style={{ height: 6, borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }}
       >

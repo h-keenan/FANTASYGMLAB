@@ -1,3 +1,4 @@
+import { formatSigned } from '../lib/displayFormat';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -149,7 +150,7 @@ function IdeaCard({
       <AppText style={styles.headline}>{idea.headline}</AppText>
       <AppText style={styles.secondary}>
         For you: value {lines[0]?.valueChange ?? '0'}
-        {Math.abs(perWeek) >= 0.5 ? `, lineup ${perWeek > 0 ? '+' : ''}${perWeek.toFixed(1)} pts a week` : ''}.
+        {Math.abs(perWeek) >= 0.5 ? `, lineup ${formatSigned(perWeek, 1)} pts a week` : ''}.
       </AppText>
       {lines.map((line) => (
         <View key={line.rosterId} style={styles.teamLine} testID="idea-team-line">

@@ -4,6 +4,7 @@
  * and picks which lineup the planner starts from.
  */
 
+import { winChancePercent } from "./displayFormat.ts";
 import type {
   MatchupResponse,
   MatchupWhatIfCandidate,
@@ -95,7 +96,7 @@ export function slotIndexFor(
 }
 
 export function winPercent(odds: MatchupWinProbability | null | undefined): number | null {
-  return odds?.available === true && odds.probability != null ? Math.round(odds.probability * 100) : null;
+  return odds?.available === true ? winChancePercent(odds.probability) : null;
 }
 
 export function blockedLabel(reason: MatchupWhatIfCandidate["blocked_reason"]): string | null {

@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/displayFormat";
 import { DeskGrid } from "@/components/ui/DeskColumns";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonList } from "@/components/Skeleton";
@@ -223,8 +224,8 @@ export function DraftCenterContent({
           posture
             ? [
                 { key: "label", text: posture.label, strong: true },
-                { key: "firsts", text: `${posture.first_rounders ?? 0} firsts` },
-                { key: "picks", text: `${posture.pick_count ?? 0} picks` },
+                { key: "firsts", text: plural(posture.first_rounders ?? 0, "first") },
+                { key: "picks", text: plural(posture.pick_count ?? 0, "pick") },
                 posture.draft_capital_rank ? { key: "cap", text: `Capital ${formatRank(posture.draft_capital_rank, posture.draft_capital_rank_tied)}` } : null,
               ]
             : [{ key: "none", text: POSTURE_REASON_MESSAGE[postureReason] ?? "Your draft stance isn't available right now.", tone: "muted" }]

@@ -1,3 +1,4 @@
+import { plural } from '../lib/displayFormat';
 import StructuredRow, { StructuredRowList } from '../components/StructuredRow';
 import { useValuationLens } from '../context/ValuationLensContext';
 import TeamNameLink from '../components/TeamNameLink';
@@ -323,7 +324,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             tone="accent"
             defaultOpen
             value={posture.label}
-            parts={[{ key: 'firsts', text: `${posture.first_rounders ?? 0} firsts` }, { key: 'picks', text: `${posture.pick_count ?? 0} picks` }]}
+            parts={[{ key: 'firsts', text: plural(posture.first_rounders ?? 0, 'first') }, { key: 'picks', text: plural(posture.pick_count ?? 0, 'pick') }]}
           >
             <AppText style={styles.postureNote}>{posture.note}</AppText>
             <DashboardStatRow

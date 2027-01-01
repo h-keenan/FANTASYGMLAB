@@ -4,6 +4,8 @@
  * twin of mobile/src/lib/playoffSosView.ts. The web page (/fantasy-playoff-strength-of-schedule) and the app's Playoff Odds
  * panel both read it, so they never disagree on rank, wording or which rows are favorable.
  */
+
+import { formatSigned } from "./displayFormat.ts";
 export const SOS_POSITIONS = ["QB", "RB", "WR", "TE"] as const;
 export type SosPosition = (typeof SOS_POSITIONS)[number];
 
@@ -89,7 +91,7 @@ export function sosWeeksLabel(sos: PlayoffSos | null): string {
 
 /** "+12.3% vs avg" / "-4.0% vs avg". Positive means opponents allow more than average, which is favorable. */
 export function vsAvgLine(pct: number): string {
-  return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}% vs avg`;
+  return `${formatSigned(pct, 1)}% vs avg`;
 }
 
 /** The collapsed summary: the weeks and the easiest schedule at each position, e.g. ["Weeks 15 to 17", "QB DEN", "RB LV"]. */

@@ -1,3 +1,4 @@
+import { winChancePercent } from "./displayFormat.ts";
 import { shortPlayerName } from "./playerNameDisplay.ts";
 
 /**
@@ -99,7 +100,7 @@ function oneDecimal(value: number): string {
 export function matchupHeroView(input: MatchupHeroInput): MatchupHeroView {
   const { myProjected, opponentProjected, winProbability, gameState, bestGain } = input;
   const hasOdds = typeof winProbability === "number" && Number.isFinite(winProbability);
-  const percent = hasOdds ? Math.round(Math.min(1, Math.max(0, winProbability as number)) * 100) : null;
+  const percent = hasOdds ? winChancePercent(winProbability as number, gameState === "final") : null;
   let lead = "";
   if (myProjected != null && opponentProjected != null) {
     const margin = Math.round((myProjected - opponentProjected) * 10) / 10;
