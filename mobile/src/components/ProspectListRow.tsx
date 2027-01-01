@@ -22,7 +22,6 @@ export function ProjectedScore({ prospect, compact = false }: { prospect: Colleg
   if (!rating) {
     return (
       <View style={styles.score} testID="prospect-projected-rating">
-        <AppText style={[styles.scoreValue, { color: colors.textTertiary }]}>N/A</AppText>
         <AppText style={styles.scoreTag}>No stats yet</AppText>
       </View>
     );
