@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Presence } from "@/components/ui/Presence";
+import { announce } from "@/lib/announcer";
 import { UNDO_TOAST_MS } from "@/lib/confirmInPlace";
+
+/** After a hover or focus hold, the countdown never restarts with less than this left. */
+const UNDO_RESUME_MIN_MS = 3000;
 
 import "./ui.css";
 
@@ -14,15 +18,78 @@ import "./ui.css";
  */
 export function UndoToast({ message, onUndo, onDone, durationMs = UNDO_TOAST_MS }: { message: string; onUndo: () => void; onDone: () => void; durationMs?: number }) {
   const doneRef = useRef(onDone);
+  const undoRef = useRef(onUndo);
   useEffect(() => {
     doneRef.current = onDone;
-  }, [onDone]);
+    undoRef.current = onUndo;
+  }, [onDone, onUndo]);
+
+  // The countdown is paused while the pointer is over the toast or focus is inside it, and starts again (never shorter than
+  // UNDO_RESUME_MIN_MS) when both have left. Only the timer pauses: the removal is still committed when it ends, and leaving the
+  // page still flushes it (useUndoableRemoval), so an undo window never loses a removal.
+  const timerRef = useRef<number | null>(null);
+  const startedAtRef = useRef(0);
+  const remainingRef = useRef(durationMs);
+  const holdsRef = useRef({ hover: false, focus: false });
+  const clear = useCallback(() => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+  }, []);
+  const start = useCallback(
+    (ms: number) => {
+      clear();
+      remainingRef.current = ms;
+      startedAtRef.current = Date.now();
+      timerRef.current = window.setTimeout(() => doneRef.current(), ms);
+    },
+    [clear],
+  );
+  const hold = useCallback(
+    (kind: "hover" | "focus", on: boolean) => {
+      const holds = holdsRef.current;
+      const wasHeld = holds.hover || holds.focus;
+      holds[kind] = on;
+      const isHeld = holds.hover || holds.focus;
+      if (isHeld && !wasHeld) {
+        if (timerRef.current === null) return;
+        remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedAtRef.current));
+        clear();
+      } else if (!isHeld && wasHeld) {
+        start(Math.max(remainingRef.current, UNDO_RESUME_MIN_MS));
+      }
+    },
+    [clear, start],
+  );
   useEffect(() => {
-    const timer = window.setTimeout(() => doneRef.current(), durationMs);
-    return () => window.clearTimeout(timer);
-  }, [durationMs]);
+    start(durationMs);
+    return clear;
+  }, [durationMs, start, clear]);
+
+  // The toast sits at the end of the page, so a keyboard user could not Tab to Undo before it goes: Command/Control+Z (outside a
+  // text field, where it keeps its own meaning) presses it, and the announcement says so.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "z" || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName))) return;
+      event.preventDefault();
+      undoRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    announce(`${message}. Undo is available. Press Control Z or Command Z to undo.`);
+  }, [message]);
+
   return (
-    <div className="ui-toast" role="status" aria-live="polite">
+    <div
+      className="ui-toast"
+      onPointerEnter={() => hold("hover", true)}
+      onPointerLeave={() => hold("hover", false)}
+      onFocus={() => hold("focus", true)}
+      onBlur={() => hold("focus", false)}
+    >
       <span className="ui-toast-text">{message}</span>
       <button type="button" className="ui-toast-undo" onClick={onUndo}>
         Undo
