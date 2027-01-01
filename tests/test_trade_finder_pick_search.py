@@ -24,6 +24,8 @@ import pytest
 from modules import trade_ideas
 from scripts.profile_trade_hub import FixtureSpec, build_fixture
 
+pytestmark = pytest.mark.usefixtures("mid_season_2026")
+
 DRAFT_STATUS = {"draft_year": 2026, "current_year_picks_active": True}
 
 

@@ -2860,7 +2860,7 @@ def test_draft_center_and_draft_picks_share_one_cached_league_summary(monkeypatc
 from modules import college_scouting as svc_college_scouting  # noqa: E402
 
 
-def test_draft_picks_make_no_scouting_reports_call(monkeypatch):
+def test_draft_picks_make_no_scouting_reports_call(monkeypatch, mid_season_2026):
     """The crowd class-strength signal was retired (docs/audits/2026-11-college-class-strength-retired.md):
     the draft-picks endpoint must not fetch scouting reports/prospects, and the
     class strength on picks is the pure editorial multiplier."""

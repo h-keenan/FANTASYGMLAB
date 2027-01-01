@@ -277,5 +277,15 @@ def _main() -> dict:
 
 
 if __name__ == "__main__":  # subprocess entry; the files pin the numbers together with the words of their day
-    with old_wording():
+    # The same day as conftest's mid_season_2026 fixture, which cannot reach this process: the goldens hold 2026 picks.
+    from datetime import date
+
+    from modules import season_clock
+
+    _DAY = date(2026, 11, 15)
+    with (
+        old_wording(),
+        patch.object(season_clock, "_today_utc", lambda: _DAY),
+        patch.object(season_clock, "_clock_today", lambda now=None: _DAY),
+    ):
         print("GOLDEN_JSON=" + json.dumps(_main(), sort_keys=True))

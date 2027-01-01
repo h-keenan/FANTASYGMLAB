@@ -80,6 +80,21 @@ def _supabase_http_follows_requests_patches(request, monkeypatch):
         monkeypatch.setattr(_sh, verb, _route(verb))
 
 
+@pytest.fixture
+def mid_season_2026(monkeypatch):
+    """Today is 2026-11-15. For tests whose fixtures or golden files hold 2026 picks: that class leaves trades on
+    January 1 2027 (the product rule, covered with explicit dates in tests/test_season_year_rule.py), so they need the
+    date they were written for, not the day they happen to run."""
+
+    from datetime import date
+
+    from modules import season_clock
+
+    day = date(2026, 11, 15)
+    monkeypatch.setattr(season_clock, "_today_utc", lambda: day)
+    monkeypatch.setattr(season_clock, "_clock_today", lambda now=None: day)
+
+
 @pytest.fixture(autouse=True)
 def _hermetic_fantasycalc_cache(monkeypatch):
     """The fresh provider cache is default ON in production: with no fetch timestamp the committed seed CSV counts as stale and
