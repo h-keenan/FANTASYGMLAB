@@ -119,3 +119,49 @@ def test_waiver_results_become_claim_items_with_the_player_and_the_real_reason()
     assert items["claim_won"]["headline"] == f"Claim won: {snap.players[won].name}"
     assert items["claim_lost"]["reason"] == "taken" and items["claim_lost"]["headline"].endswith("(taken)")
     assert "reason" not in items["claim_won"]
+
+
+class StampingBackend(StrictBackend):
+    """Stamps every event like the database's created_at default does (a rising clock)."""
+
+    clock = 0
+
+    def insert_many(self, table, rows):
+        if table == "sim_events":
+            rows = [{**r, "created_at": f"2027-01-01T{StampingBackend._tick():06d}+00:00"} for r in rows]
+        return super().insert_many(table, rows)
+
+    @staticmethod
+    def _tick() -> int:
+        StampingBackend.clock += 1
+        return StampingBackend.clock
+
+
+def test_items_carry_when_they_were_written_so_a_replay_after_undo_is_told_from_what_was_read():
+    StampingBackend.clock = 0
+    backend = StampingBackend()
+    c = client(backend)
+    gid = _game(c)
+    for _ in range(3):
+        c.post(f"/v1/sim/games/{gid}/advance", headers=H)
+    first = _get(c, gid)
+    assert first["at"] and all(i["at"] for i in first["items"] if i["kind"] in ("recap", "injury"))
+    recap_at = {i["seq"]: i["at"] for i in first["items"] if i["kind"] == "recap"}
+    cursor = (first["seq"], first["at"])  # what a client stores after "mark all read"
+    from_seq = [e["seq"] for e in backend.tables["sim_events"] if e["type"] == "advance"][1]  # weeks 2 and 3 are taken back
+    # undo back to the first advance and play again: the same seq numbers come back, written later
+    assert c.post(f"/v1/sim/games/{gid}/undo-sim", json={"from_seq": from_seq}, headers=H).json().get("undone"), "undo failed"
+    c.post(f"/v1/sim/games/{gid}/advance", headers=H)
+    after = _get(c, gid)
+    replayed = [i for i in after["items"] if i["kind"] == "recap" and i["seq"] >= from_seq]
+    kept = [i for i in after["items"] if i["kind"] == "recap" and i["seq"] < from_seq]
+    assert replayed and all(i["at"] > cursor[1] and i["seq"] <= cursor[0] for i in replayed)  # same numbers, written later
+    assert kept and all(i["at"] == recap_at[i["seq"]] and i["at"] <= cursor[1] for i in kept)  # what was read stays as it was
+
+
+def test_a_store_that_does_not_stamp_events_sends_no_at_and_clients_fall_back_to_seq():
+    c = client(StrictBackend())
+    gid = _game(c)
+    c.post(f"/v1/sim/games/{gid}/advance", headers=H)
+    body = _get(c, gid)
+    assert "at" not in body and all("at" not in i for i in body["items"])

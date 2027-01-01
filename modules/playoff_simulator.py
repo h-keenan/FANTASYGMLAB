@@ -13,9 +13,10 @@ app — never an invented schedule or strength metric:
   ``power_score`` (same number the Teams screen/Team Rankings board show)
   is the only team-strength signal — never a new valuation metric.
 - **Current record/tiebreakers**: ``modules.league_standings``'s real
-  wins/losses/ties/points-for/points-against, the same fields and the same
-  tiebreak order (wins desc, win% desc, points-for desc, points-against
-  asc, team name asc) the Standings board already uses.
+  wins/losses/ties/points-for/points-against, ordered by the one seeding
+  rule in ``modules.standings_order`` (wins desc, points-for desc,
+  points-against asc, team name asc; division winners first) that the
+  Standings board uses too.
 - **Format**: the real ``playoff_teams``/``playoff_week_start`` league
   settings ``modules.league_standings``/``modules.gm_plan`` already read —
   never an assumed bracket size.
@@ -104,7 +105,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from modules import league_calendar, league_rankings, league_recaps, league_standings, playoff_bracket, projection_calibration, redis_cache, sleeper
+from modules import league_calendar, league_rankings, league_recaps, league_settings_check, league_standings, playoff_bracket, projection_calibration, redis_cache, sleeper, standings_order
 
 # Logistic-regression (no intercept) fit of win probability on z-scored
 # power_score differential needs enough same-season games to be more
@@ -199,27 +200,6 @@ def fit_win_probability_slope(
     return slope, True, n_games
 
 
-def _tiebreak_rank(
-    *,
-    points_for: np.ndarray,
-    points_against: np.ndarray,
-    team_names: Sequence[str],
-) -> np.ndarray:
-    """Real, static tiebreak order (best=0) — see module docstring."""
-
-    n = points_for.shape[0]
-    # lexsort sorts by the LAST key primary; name asc is weakest, then
-    # points_against asc, then points_for desc is the strongest tiebreaker.
-    order = np.lexsort((
-        list(team_names),
-        points_against,
-        -points_for,
-    ))
-    rank = np.empty(n, dtype=int)
-    rank[order] = np.arange(n)
-    return rank
-
-
 # A team that is not mathematically eliminated/clinched never reports exactly
 # 0 or 100: sampling 3,000 trials cannot distinguish "1 in 5,000" from "never".
 UNCERTAIN_PROBABILITY_FLOOR = 0.05
@@ -287,34 +267,7 @@ def _bracket_slots(size: int) -> list[int]:
     return slots
 
 
-def playoff_bracket_format(
-    settings: Mapping[str, Any] | None, playoff_teams: int, *, playoffs_started: bool = False
-) -> dict[str, Any]:
-    """Whether this league's playoff format is known well enough to simulate a
-    title run, from the real Sleeper settings only.
-
-    Supported: single-elimination, one week per round, fixed or re-seeded
-    bracket (``playoff_seed_type`` 0/1), top seeds getting byes when
-    ``playoff_teams`` is not a power of two. Anything else (two-week rounds, a
-    non-standard ``playoff_type``) is reported unavailable with a reason code
-    rather than approximated. Returns ``{"available", "reason", "reseed"}``.
-    """
-
-    settings = settings or {}
-
-    def unavailable(reason: str) -> dict[str, Any]:
-        return {"available": False, "reason": reason, "reseed": False}
-
-    if playoff_teams < 2:
-        return unavailable("no_playoff_format")
-    if playoffs_started:
-        return unavailable("playoffs_underway")
-    if _safe_int(settings.get("playoff_type")) != 0 or _safe_int(settings.get("playoff_round_type")) != 0:
-        return unavailable("unsupported_playoff_format")
-    seed_type = _safe_int(settings.get("playoff_seed_type"))
-    if seed_type not in (0, 1):
-        return unavailable("unsupported_playoff_format")
-    return {"available": True, "reason": "", "reseed": seed_type == 1}
+playoff_bracket_format = standings_order.playoff_bracket_format
 
 
 def simulate_title_odds(
@@ -462,7 +415,6 @@ def simulate_playoff_odds(
 
     wins_arr = np.asarray(current_wins, dtype=float)
     losses_arr = np.asarray(current_losses, dtype=float)
-    ties_arr = np.asarray(current_ties, dtype=float)
     points_for_arr = np.asarray(points_for, dtype=float)
     points_against_arr = np.asarray(points_against, dtype=float)
     remaining_games_count = np.zeros(n, dtype=int)
@@ -470,9 +422,8 @@ def simulate_playoff_odds(
         remaining_games_count[ia] += 1
         remaining_games_count[ib] += 1
 
-    win_equiv_base = wins_arr + 0.5 * ties_arr
     static_tiebreak = (
-        _tiebreak_rank(points_for=points_for_arr, points_against=points_against_arr, team_names=team_names)
+        standings_order.tiebreak_rank(points_for=points_for_arr, points_against=points_against_arr, team_names=team_names)
         if n
         else np.zeros(0, dtype=int)
     )
@@ -516,24 +467,11 @@ def simulate_playoff_odds(
             wins_added[:, ib] += ~outcome
 
     final_wins = wins_arr[None, :] + wins_added
-    final_win_equiv = win_equiv_base[None, :] + wins_added
 
-    # Combined per-trial sort key: win total dominates (scaled comfortably
-    # above the static tiebreak's 0..n-1 range), static real tiebreak
-    # settles ties. Lower key = better.
-    sort_key = -(final_win_equiv * (n + 1)) + static_tiebreak[None, :]
-    if divisions is not None:
-        # Division winners (best sort_key inside each division) are seeded
-        # above every other team: shift them below all non-winners' keys.
-        division_ids = list(divisions)
-        winner_bonus = np.zeros((n_trials, n), dtype=float)
-        big = float((final_win_equiv.max() + 2) * (n + 1) + n)
-        for division in {d for d in division_ids if d}:
-            members = [i for i, d in enumerate(division_ids) if d == division]
-            best = np.argmin(sort_key[:, members], axis=1)
-            winner_bonus[np.arange(n_trials), np.asarray(members)[best]] = big
-        sort_key = sort_key - winner_bonus
-    order = np.argsort(sort_key, axis=1)
+    # The same seeding rule the standings page uses (modules.standings_order):
+    # wins, then real points for as the stand-in tiebreak, division winners
+    # seeded above every wildcard.
+    order = standings_order.seed_order(final_wins, static_tiebreak, divisions)
     ranks = np.empty_like(order)
     trial_idx = np.arange(n_trials)[:, None]
     ranks[trial_idx, order] = np.arange(n)[None, :] + 1
@@ -562,7 +500,7 @@ def simulate_playoff_odds(
         eliminated_flags = ~made_playoffs.any(axis=0)
     else:
         clinched_flags, eliminated_flags = _certified_clinch_elimination(
-            floor_wins=win_equiv_base,
+            floor_wins=wins_arr,
             remaining=remaining_games_count,
             playoff_teams=playoff_teams,
             divisions=divisions,
@@ -785,6 +723,9 @@ def build_league_playoff_odds(
         reason = "offseason" if standings_bundle.get("empty_reason") == "offseason" else "unavailable"
         return {"ok": True, "reason": reason, "teams": []}
 
+    if standings_bundle.get("is_guillotine"):
+        # No playoff race to simulate: the lowest score each week is chopped (see modules.guillotine).
+        return {"ok": True, "reason": "guillotine", "teams": []}
     playoff_teams = standings_bundle.get("playoff_teams")
     if not playoff_teams or playoff_teams <= 0:
         return {"ok": True, "reason": "no_playoff_format", "teams": []}
@@ -981,7 +922,8 @@ def build_league_playoff_odds_cached(
     """
 
     key = (league_id, lens, players_db_path, n_trials, _playoff_odds_cache_bucket())
-    cache_key = redis_cache.build_cache_key("playoff_odds", *key)
+    # Team strength is valued on the league's settings, so a person's own answers are part of the key (nothing added without any).
+    cache_key = redis_cache.build_cache_key("playoff_odds", *key, *league_settings_check.key_parts(league_id))
     return redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
         ttl_seconds=PLAYOFF_ODDS_TTL_SECONDS,

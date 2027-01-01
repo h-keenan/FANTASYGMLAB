@@ -171,7 +171,7 @@ def add_league_routes(
         return results.report_profile_name(store(), uid_of(user), public_id, str(body.get("reason") or ""), now())
 
     # ---------------------------------------------------------------- the live draft room
-    # Friend leagues and real leagues whose commissioner chose a live draft (modules/sim/live_draft.py). A ranked league, or a friend league with an
+    # Friends leagues and real leagues whose commissioner chose a live draft (modules/sim/live_draft.py). A ranked league, or a friend league with an
     # automatic draft, answers ``league_not_found`` / ``draft_not_available``. Same answer shape as every route here: 200 with ``{ok, reason, message?}``,
     # 422 for a malformed body, 429 when a person is over the rate limit. Every pick takes a ``command_id``.
     clock_s = lambda: now().timestamp()  # noqa: E731 - the league clock, so a test's fake clock moves the window
@@ -183,11 +183,7 @@ def add_league_routes(
         uid = uid_of(user)
         if not (writes if write else reads).allow(uid):
             return JSONResponse(status_code=429, content=live_draft.say("rate_limited"))
-        s = store()
-        row = s.get(league_id)
-        if row is not None and row.get("real_season") is not None and not real_week.real_enabled():
-            return live_draft.say("league_not_found")
-        return call(s)
+        return call(store())  # live_draft.gate answers for a real league while real leagues are off (one read of the league, not two)
 
     @router.get("/leagues/draft/options")
     @guarded
@@ -198,8 +194,9 @@ def add_league_routes(
 
     @router.get("/leagues/{league_id}/draft")
     @guarded
-    def draft_room(league_id: str, q: str = "", pos: str = "", page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
-        return draft_call(league_id, user, lambda s: live_draft_view.room(s, league_id, uid_of(user), now(), q=q, pos=pos, page=page, page_size=page_size))
+    def draft_room(league_id: str, q: str = "", pos: str = "", page: int = 1, page_size: int = 25, only: str = "", user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft_view.room(s, league_id, uid_of(user), now(), q=q, pos=pos, page=page, page_size=page_size,
+                                                                          players_only=only == "players"))
 
     @router.get("/leagues/{league_id}/draft/poll")
     @guarded
@@ -386,7 +383,19 @@ def add_league_routes(
         s, row, _, seen = got
         if not real_locks.is_real(row):
             return out
-        return real_week.decorate(out, kind=kind, seen=seen, ctx=real_week.context(s, row, seen.snap, seen.raw, seen.tid, now()))
+        shaped = real_week.decorate(out, kind=kind, seen=seen, ctx=real_week.context(s, row, seen.snap, seen.raw, seen.tid, now()))
+        if kind == "home" and isinstance(shaped.get("checklist"), list):
+            # the solo checklist counts the AI inbox; in a real league the offers are the people's, so it counts the ones waiting for this person
+            mine = next((str(m["user_id"]) for m in _members if str(m.get("tid") or "") == seen.tid), "") if (_members := got[2]) else ""
+            try:
+                waiting = len(trades.rows_of(s, str(row["id"]), statuses=[trades.OPEN], to_user=mine)) if mine and trades.table_ready(s) else 0
+            except SimStoreError:
+                waiting = 0
+            for item in shaped["checklist"]:
+                if isinstance(item, dict) and item.get("id") == "offers":
+                    item.update({"done": waiting == 0, "severity": "accent" if waiting else "ok",
+                                 "detail": f"{waiting} offer{'s' if waiting != 1 else ''} waiting for you." if waiting else "No offers waiting."})
+        return shaped
 
     def game_seen(league_id: str, user: dict[str, Any]):
         """``(store, row, members, Seen)`` or the reply to send instead."""
@@ -414,9 +423,11 @@ def add_league_routes(
         got = game_seen(league_id, user)
         if isinstance(got, dict):
             return got
-        _, row, _, seen = got
-        caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and row.get("variant") == "private",
-                                  chat=league_chat.availability(row) if league_chat.enabled() else None)
+        store, row, _, seen = got
+        private = row.get("variant") == "private"
+        caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and private,
+                                  chat=league_chat.availability(row) if league_chat.enabled() else None,
+                                  in_trade=trades.waiting_players(store, league_id) if private else None)
         if real_locks.is_real(row):
             caps = real_week.real_capabilities(caps, seen.raw)
         return real_shape(got, "game", game_env(game=gview.game(seen), capabilities=caps))
@@ -965,7 +976,7 @@ def add_league_routes(
 
 
     # ---------------------------------------------------------------- trades between people
-    # Friend leagues only (modules/sim/friend_trades.py). Same answer shape as every route here: 200 with ``{ok, reason, message?, ...}``, 422 for a
+    # Friends leagues only (modules/sim/friend_trades.py). Same answer shape as every route here: 200 with ``{ok, reason, message?, ...}``, 422 for a
     # malformed body. Every change takes a ``command_id`` (a double tap answers ``duplicate: true``); a league without the trades table answers
     # ``not_available`` and a ranked league ``people_trades_not_available``.
 

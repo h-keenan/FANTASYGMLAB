@@ -59,7 +59,7 @@ MESSAGES = {
     "not_active_member": "That person is not an active manager in this league.",
     "cannot_transfer_self": "You are already the commissioner.",
     "commissioner_unavailable": "Commissioner tools are not set up yet.",
-    "friend_leagues_unavailable": "Friend leagues are not available.",
+    "friend_leagues_unavailable": "Friends leagues are not available.",
     "nfl_calendar": "This league plays on the NFL calendar: weeks start and settle with the real games, so the commissioner cannot pause it, add time, "
                     "or change the week length or game time. Rename, remove, hand a team to an AI GM and invite back still work.",
 }

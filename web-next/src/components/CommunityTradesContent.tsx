@@ -16,6 +16,7 @@ import {
   COMMUNITY_EMPTY_SUBTITLE,
   COMMUNITY_EMPTY_TITLE,
   COMMUNITY_FEED_INFO,
+  COMMUNITY_REACT_FAILED,
   COMMUNITY_SIDE_RECEIVED,
   COMMUNITY_SIDE_SENT,
   COMMUNITY_TRADE_HEADLINE,
@@ -131,6 +132,7 @@ export function CommunityTradesContent({
   onReact,
   onToggleOptOut,
   shared,
+  reactError = false,
   embedded = false,
 }: {
   /** Inside the Social page: no page shell of its own and no second heading. */
@@ -139,6 +141,8 @@ export function CommunityTradesContent({
   reactionEmoji: string[];
   optedOut: boolean;
   onReact: (outcomeId: string, emoji: string, active: boolean) => void;
+  /** A reaction on this feed did not save and was undone: said once, plainly. */
+  reactError?: boolean;
   /** Rejects when the change could not be saved (the switch is then already back); the row says so. */
   onToggleOptOut: (nextOptedOut: boolean) => void | Promise<unknown>;
   /** Opt-in shared trades; omitted or available=false hides the section. */
@@ -212,6 +216,11 @@ export function CommunityTradesContent({
           ))}
         </DeskGrid>
       )}
+      {reactError ? (
+        <p role="status" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          {COMMUNITY_REACT_FAILED}
+        </p>
+      ) : null}
       {shared ? <SharedTradesFeed {...shared} /> : null}
       <ValuesCredit />
     </Shell>

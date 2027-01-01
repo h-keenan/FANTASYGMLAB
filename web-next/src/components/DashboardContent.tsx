@@ -35,6 +35,8 @@ import { notReadyReasonMessage } from "@/lib/notReadyMessages";
 import { isTradeItem } from "@/lib/dashboardLayout";
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from "@/lib/teamStatus";
 import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from "@/lib/todayView";
+import { LeagueSettingsCard } from "@/components/LeagueSettingsCard";
+import { shouldAskOnToday, type SettingsCheck } from "@/lib/leagueSettingsCheck";
 import { sampleTodayModel } from "@/lib/sampleDashboard";
 import { boardTile } from "@/lib/waiverBoard";
 import { buildTodayOverview, byeEntries, waiverBidLine, waiverStealFor, waiverVerdictFor } from "@/lib/todayOverview";
@@ -81,7 +83,13 @@ export function DashboardContent({
   lens,
   belowFoldOpen = true,
   tradeIdeasFailed = false,
+  settingsCheck = null,
+  onSettingsSaved,
 }: {
+  /** The one-time league settings check (lib/leagueSettingsCheck.ts), read with the page's other reads. Null: no card. */
+  settingsCheck?: SettingsCheck | null;
+  /** The card's answers were saved: the page reads everything that depends on the league again. */
+  onSettingsSaved?: () => void;
   /** Valuation lens the page loaded the Dashboard with, reused for the hero's reads. */
   lens: string;
   /** The page's below-the-fold gate (lib/useAfterFullDashboard.ts): false until the full dashboard pass has settled, so the
@@ -109,6 +117,7 @@ export function DashboardContent({
   sample?: { onBlockedLink: () => void };
 }) {
   const snapshot = data.team_snapshot;
+  const [settingsDone, setSettingsDone] = useState(false);
   // Below-the-fold reads (this, waivers, alerts, season odds) start only once the page's full-pass gate is open.
   const belowFold = !sample && belowFoldOpen;
   const { data: guillotine } = useGuillotineState(belowFold ? leagueId : undefined);
@@ -256,6 +265,11 @@ export function DashboardContent({
         <p className="m-0 text-caption" style={{ color: "var(--color-text-muted)" }} data-testid="platform-notice">
           {data.platform_notice}
         </p>
+      ) : null}
+
+      {/* At most this one card, above the best move; it is gone for good after Save or Not now. */}
+      {!sample && !settingsDone && settingsCheck && shouldAskOnToday(settingsCheck) ? (
+        <LeagueSettingsCard leagueId={leagueId} check={settingsCheck} onSaved={() => onSettingsSaved?.()} onDone={() => setSettingsDone(true)} />
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}

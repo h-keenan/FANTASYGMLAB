@@ -1,23 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { LANDING_SCREEN_SLIDES, LANDING_SIM_SLIDES } from "@/lib/landingContent";
+import { LANDING_EXAMPLE, LANDING_PLATFORM_NOTE, LANDING_PLATFORMS } from "@/lib/landingContent";
 
-describe("landing carousel content", () => {
-  it("has at most 4 feature slides", () => {
-    expect(LANDING_SCREEN_SLIDES.length).toBeGreaterThan(0);
-    expect(LANDING_SCREEN_SLIDES.length).toBeLessThanOrEqual(4);
+describe("landing content", () => {
+  it("names all five platforms and says plainly that only Sleeper gets every page", () => {
+    expect([...LANDING_PLATFORMS].sort()).toEqual(["ESPN", "Fleaflicker", "MFL", "Sleeper", "Yahoo"]);
+    expect(LANDING_PLATFORM_NOTE).toMatch(/^Sleeper gets every page\./);
+    expect(LANDING_PLATFORM_NOTE).toMatch(/for now/);
   });
 
-  it("uses no screen key twice across the whole landing page", () => {
-    const keys = [...LANDING_SCREEN_SLIDES, ...LANDING_SIM_SLIDES].map((s) => s.key);
-    expect(new Set(keys).size).toBe(keys.length);
-  });
-
-  it("has a valid crop row and no em-dashes in copy", () => {
-    for (const s of [...LANDING_SCREEN_SLIDES, ...LANDING_SIM_SLIDES]) {
-      expect(s.crop).toBeGreaterThan(600);
-      expect(s.crop).toBeLessThanOrEqual(1450);
-      expect(`${s.title}${s.body}`).not.toMatch(/—/);
+  it("uses believable percentages and no em-dashes in the example", () => {
+    for (const n of [LANDING_EXAMPLE.winChance, LANDING_EXAMPLE.playoffChance]) {
+      expect(n).toBeGreaterThan(0);
+      expect(n).toBeLessThan(100);
     }
+    expect(JSON.stringify(LANDING_EXAMPLE)).not.toMatch(/\u2014/);
   });
 });

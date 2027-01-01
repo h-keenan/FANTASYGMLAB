@@ -29,9 +29,9 @@ import { ConfidenceMeter } from "@/components/ConfidenceMeter";
 import { HighlightTarget } from "@/components/HighlightTarget";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { OvrGauge } from "@/components/OvrGauge";
+import { FilterDropdownButton } from "@/components/FilterDropdownButton";
 import { Chip, ListRow, Surface } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/Sheet";
-import { ViewTabs } from "@/components/ui/ViewTabs";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
@@ -101,7 +101,7 @@ const TAB_OPTIONS: { label: string; value: WaiverTab; glyph: TabIconName }[] = [
 ];
 
 const REC_FILTER_OPTIONS: { label: string; value: WaiverRecFilter }[] = [
-  { label: "All", value: "all" },
+  { label: "All adds", value: "all" },
   { label: "Add", value: "Add" },
   { label: "Stash", value: "Stash" },
   { label: "Watch", value: "Watch" },
@@ -823,14 +823,6 @@ export function WaiversContent({
             testId="waivers-view-select"
           />
         </div>
-        {tab === "recommended" && secondaryPriority.length > 0 ? (
-          <ViewTabs
-            label="Recommendation filter"
-            value={recFilter}
-            options={REC_FILTER_OPTIONS}
-            onChange={(value) => setRecFilter(value as WaiverRecFilter)}
-          />
-        ) : null}
         {tab === "explore" ? (
           <>
             <input
@@ -890,6 +882,7 @@ export function WaiversContent({
             <section className="flex flex-col gap-3" aria-labelledby="more-adds-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <SectionTitle id="more-adds-heading" icon="moves" topic="waivers" right={topCountLabel(visibleSecondary.length) ? <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</span> : undefined}>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
+                <FilterDropdownButton<WaiverRecFilter> label="Recommendation filter" options={REC_FILTER_OPTIONS} value={recFilter} onChange={setRecFilter} testId="waivers-rec-filter" />
               </div>
               {visibleSecondary.length === 0 ? (
                 <EmptyState title="None in this group." />

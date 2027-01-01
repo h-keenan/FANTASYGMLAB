@@ -249,6 +249,32 @@ describe("PlayerProfileContent", () => {
     expect(screen.getByText("16.2")).toBeInTheDocument();
   });
 
+  it("names the season on the Schedule tab and says when the next schedule is not out", async () => {
+    vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
+    vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+    vi.mocked(api.getPlayerSchedule).mockResolvedValue({
+      ok: true,
+      team: "SF",
+      season: 2026,
+      season_state: "finished",
+      heading: "2026 season (finished)",
+      notice: "The 2027 schedule is not out yet.",
+      weeks: [
+        {
+          week: 1, opponent: "LAR", is_home: true, spread_line: null, total_line: null, played: true,
+          team_score: 24, opponent_score: 17, bye: false, opponent_defense_tier: null, projection: null,
+        },
+      ],
+    });
+
+    render(<PlayerProfileContent player={player()} leagueId="league-1" leagueName="My League" />);
+    await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player profile/ })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("tab", { name: "Schedule" }));
+
+    expect(await screen.findByTestId("schedule-heading")).toHaveTextContent("2026 season (finished)");
+    expect(screen.getByTestId("schedule-notice")).toHaveTextContent("The 2027 schedule is not out yet.");
+  });
+
   it("shows the Career tab's loading, empty, and real states, with only the most recent season expanded by default", async () => {
     vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
     vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());

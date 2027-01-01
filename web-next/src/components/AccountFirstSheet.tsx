@@ -19,7 +19,7 @@ export function AccountFirstSheet({ open, onClose }: { open: boolean; onClose: (
   if (!open) return null;
   return (
     <Sheet open onClose={onClose} title={ACCOUNT_FIRST_COPY.title} description={ACCOUNT_FIRST_COPY.line} size="sm" testId="account-first">
-      <SignInForm onSignedIn={() => undefined} />
+      <SignInForm embedded onSignedIn={() => undefined} />
     </Sheet>
   );
 }

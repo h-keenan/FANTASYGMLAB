@@ -1,4 +1,4 @@
-"""Friend leagues on the shared engine: host settings, one shared league per lobby, the week length, leaving, privacy, the free season."""
+"""Friends leagues on the shared engine: host settings, one shared league per lobby, the week length, leaving, privacy, the free season."""
 
 from __future__ import annotations
 
@@ -793,3 +793,197 @@ def test_the_friend_setting_options_match_the_snapshot_the_pages_check_their_sho
     choice has no short pill label. Add an option here and this test tells you to refresh the file."""
     path = Path(__file__).parent / "fixtures" / "friend_settings_options.json"
     assert json.loads(path.read_text()) == json.loads(json.dumps(fs.options())), "rewrite it from friend_settings.options() and add short labels in lib/simFriendLeague.ts"
+
+
+# ------------------------------------------------------------------ the hosting limit counts leagues running now
+
+
+def options_of(env, user="host"):
+    return env.client.get("/v1/sim/lobbies/options", headers=hdr(user)).json()
+
+
+def test_a_pro_commissioner_is_counted_for_leagues_running_now_not_for_finished_ones():
+    env = make_app()
+    codes = [code_of(env, name=f"League {i}") for i in range(lobby.MAX_HOSTED_PRO)]
+    stopped = options_of(env)
+    assert stopped["can_create"] is False and stopped["why_not"] == "lobby_limit_reached" and "Commissioner" in stopped["message"]
+    assert "host" not in stopped["message"].lower().replace("commissioner", "")  # a person is never told about a "host"
+    out = create(env)
+    assert out["reason"] == "lobby_limit_reached" and out["message"] == stopped["message"]
+    assert not out.get("lobby") and len(env.lobby.tables["sim_lobbies"]) == lobby.MAX_HOSTED_PRO
+    join(env, codes[0], "ann")
+    lid = start(env, codes[0])["lobby"]["league_id"]
+    assert create(env)["reason"] == "lobby_limit_reached"  # a league in its draft or season still counts
+    run_pass(env, env.clock[0])
+    assert env.store.get(lid)["status"] == "playing" and create(env)["reason"] == "lobby_limit_reached"
+    env.league.tables["sim_leagues"][0]["status"] = "complete"  # its season ended
+    open_again = options_of(env)
+    assert open_again["can_create"] is True and "why_not" not in open_again and "message" not in open_again
+    assert create(env, name="Fourth")["ok"]
+    assert create(env)["reason"] == "lobby_limit_reached"
+    env.client.delete(f"/v1/sim/lobbies/{codes[1]}", headers=hdr("host"))  # deleting one that has not started frees its place
+    assert create(env, name="Fifth")["ok"]
+
+
+def test_a_league_handed_to_somebody_counts_for_the_new_commissioner_and_stops_counting_for_the_old():
+    env, code, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"), host_settings=None)
+    env.store.set_league(lid, {"host_user_id": "pro2"})  # the role passed to a Pro person who never made a lobby
+    assert env.store.running_hosted("pro2") and lobby.LobbyStore(env.lobby).hosting_left("pro2", True, env.store) == lobby.MAX_HOSTED_PRO - 1
+    assert lobby.LobbyStore(env.lobby).hosting_left("host", True, env.store) == lobby.MAX_HOSTED_PRO
+
+
+def test_a_free_account_keeps_its_one_league_for_good():
+    env = make_app(pro=())
+    code = code_of(env, user="free")
+    assert create(env, "free")["reason"] == "lobby_limit_reached"
+    assert options_of(env, "free")["can_create"] is False and "Pro" in options_of(env, "free")["message"]
+    join(env, code, "friend")
+    lid = start(env, code, "free")["lobby"]["league_id"]
+    run_pass(env, env.clock[0])
+    env.league.tables["sim_leagues"][0]["status"] = "complete"
+    assert lid and create(env, "free")["reason"] in ("lobby_limit_reached", "premium_required")  # finished or not, a Free account does not get a second
+
+
+def test_two_creates_that_both_passed_the_count_cannot_both_stay():
+    env = make_app()
+    s = lobby.LobbyStore(env.lobby)
+    for _ in range(lobby.MAX_HOSTED_PRO):
+        s.create("host", name="L", visibility="invite", week_hours=48, teams=8, team_name="H")
+    late = s.create("host", name="Late", visibility="invite", week_hours=48, teams=8, team_name="H")  # the second request wrote before it counted
+    assert s.lost_hosting_race(str(late["id"]), "host", True, env.store) is True
+    first = sorted(env.lobby.tables["sim_lobbies"], key=lambda r: (r["created_at"], r["id"]))[0]
+    assert s.lost_hosting_race(str(first["id"]), "host", True, env.store) is False
+
+
+# ------------------------------------------------------------------ the commissioner deletes the account
+
+
+def account_deleted(env, user="host"):
+    """What the database does once docs/supabase_sim_host_deleted.sql has run: the lobby keeps its row with no commissioner, the person's own
+    seats go, and the league's commissioner column is null."""
+
+    for row in env.lobby.tables["sim_lobbies"]:
+        if row["host_user_id"] == user:
+            row["host_user_id"] = None
+    env.lobby.tables["sim_lobby_members"] = [m for m in env.lobby.tables["sim_lobby_members"] if m["user_id"] != user]
+    for row in env.league.tables.get("sim_leagues", []):
+        if row.get("host_user_id") == user:
+            row["host_user_id"] = None
+    env.league.tables["sim_league_members"] = [m for m in env.league.tables.get("sim_league_members", []) if m["user_id"] != user]
+
+
+def timer_pass(env, at):
+    import io
+
+    out = io.StringIO()
+    assert league_worker.main([], environ={"SIM_FRIEND_SHARED_ENABLED": "1"}, store=LeagueStore(_Both(env)), pool_loader=loader, now=lambda: at, out=out) == 0
+    return json.loads(out.getvalue())
+
+
+class _Both:
+    """One backend that reads the lobby tables and the league tables, as the service role does in production."""
+
+    def __init__(self, env):
+        self.env = env
+
+    def _of(self, table):
+        return self.env.lobby if table.startswith("sim_lobb") else self.env.league
+
+    def select(self, table, **kw):
+        return self._of(table).select(table, **kw)
+
+    def insert(self, table, row):
+        return self._of(table).insert(table, row)
+
+    def update(self, table, **kw):
+        return self._of(table).update(table, **kw)
+
+    def delete(self, table, **kw):
+        return self._of(table).delete(table, **kw)
+
+    def __getattr__(self, name):
+        return getattr(self.env.league, name)
+
+
+def test_a_started_league_keeps_its_code_and_everyones_place_when_the_first_commissioner_deletes_the_account():
+    env, code, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    account_deleted(env)
+    out = timer_pass(env, next_due(env, lid))
+    assert out["hosts_passed"] == 1 and out["lobby_hosts_passed"] == 1
+    assert env.store.get(lid)["host_user_id"] == "ann" and env.lobby.tables["sim_lobbies"][0]["host_user_id"] == "ann"
+    assert view(env, code, "ben")["lobby"]["league_id"] == lid
+    tid = [t for t in core.get_snapshot(env.store, lid).tids if t not in {tid_of(env, lid, "ann"), tid_of(env, lid, "ben")}][0]
+    assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/teams/{tid}/open", headers=hdr("ann")).json()["ok"]
+    joined = env.client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": "Zed FC"}, headers=hdr("zed")).json()
+    assert joined["ok"], joined  # the open seat can still be filled with the league's own code
+    assert [l["code"] for l in env.client.get("/v1/sim/lobbies/mine", headers=hdr("ann")).json()["lobbies"]] == [code]
+    assert timer_pass(env, next_due(env, lid))["lobby_hosts_passed"] == 0  # nothing left to do: safe to run again
+
+
+def test_a_lobby_that_has_not_started_goes_to_its_next_member_or_closes_when_nobody_is_left():
+    env = make_app()
+    code = code_of(env)
+    join(env, code, "ann", "Ann FC")
+    join(env, code, "ben", "Ben FC")
+    solo = code_of(env, name="Solo", team_name="Host 2")
+    account_deleted(env)
+    out = timer_pass(env, env.clock[0])
+    assert out["lobby_hosts_passed"] == 2
+    lobbies = {r["code"]: r for r in env.lobby.tables["sim_lobbies"]}
+    assert lobbies[code]["host_user_id"] == "ann" and solo not in lobbies  # the empty one is closed, nobody is left to hand it to
+    mine = view(env, code, "ann")["lobby"]
+    assert mine["is_host"] is True and mine["changes"][-1]["summary"] == "Ann FC is now the commissioner."
+    assert start(env, code, "ann")["ok"]
+    assert timer_pass(env, env.clock[0])["lobby_hosts_passed"] == 0
+
+
+# ------------------------------------------------------------------ being away, and what the AI GM does
+
+
+def away_of(env, lid, user="ann"):
+    home = env.client.get(f"/v1/sim/leagues/{lid}", headers=hdr(user)).json()
+    caps = env.client.get(f"/v1/sim/leagues/{lid}/game", headers=hdr(user)).json()["capabilities"]
+    assert home["you"].get("away") == caps.get("away")  # the league home and the game screens say the same thing
+    return home["you"].get("away")
+
+
+def test_a_person_who_missed_a_week_is_told_before_an_ai_gm_takes_the_team_and_one_tap_puts_it_right():
+    env, code, lid = started(("ann", "Ann FC"))
+    assert away_of(env, lid) is None  # nothing missed yet: no key at all, so every answer is what it was
+    run_pass(env, next_due(env, lid))
+    first = away_of(env, lid)
+    assert first == {"missed": 1, "after": 2, "takeover": True, "ai_runs": False, "taken_over": False}
+    assert state_of(env, lid).seats[tid_of(env, lid, "ann")]["missed"] == 1  # looking at the league (the reads above) did not count as being here
+    out = env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "check_in", "command_id": "check-in-1", "expected_week": state_of(env, lid).week}, headers=hdr("ann")).json()
+    assert out["ok"] is True
+    assert away_of(env, lid) is None and state_of(env, lid).seats[tid_of(env, lid, "ann")]["missed"] == 0  # one tap counts as being there
+    for _ in range(3):  # the week they checked in for, then two weeks of nothing
+        run_pass(env, next_due(env, lid))
+    taken = away_of(env, lid)
+    assert taken == {"missed": 2, "after": 2, "takeover": True, "ai_runs": True, "taken_over": True}
+
+
+def test_what_the_ai_gm_does_with_a_team_is_what_the_banner_says():
+    env, code, lid = started(("ann", "Ann FC"))
+    t = tid_of(env, lid, "ann")
+    for _ in range(8):
+        run_pass(env, next_due(env, lid))
+    state = state_of(env, lid)
+    assert state.seats[t]["mode"] == "autopilot"
+    kinds = {x.get("type") or x.get("kind") for x in state.transactions if x.get("team") == t}
+    assert "waiver" in kinds and "reserve" in kinds  # it claims and drops, and moves hurt players to the injured list
+    assert state.lineups[t]  # and sets the lineup every week
+    from modules.sim import game_state
+
+    assert t not in game_state.managed_tids(core.get_snapshot(env.store, lid), state)  # an AI team: the AI trade step may use it as a partner (game_engine._ai_trade_phase)
+
+
+def test_with_ai_takeover_off_nothing_is_lost_by_being_away_and_the_banner_says_so():
+    env, code, lid = started(("ann", "Ann FC"))
+    assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/rules", json={"ai_takeover": False}, headers=hdr("host")).json()["ok"]
+    run_pass(env, next_due(env, lid))
+    away = away_of(env, lid)
+    assert away["takeover"] is False and away["taken_over"] is False
+    run_pass(env, next_due(env, lid))
+    held = away_of(env, lid)
+    assert held["taken_over"] is True and held["ai_runs"] is False  # nobody runs it: the banner must not say an AI GM does

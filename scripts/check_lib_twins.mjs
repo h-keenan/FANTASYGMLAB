@@ -28,6 +28,9 @@ import { fileURLToPath } from "node:url";
 
 // Byte-identical in both trees (generated files and imports-free pure modules).
 export const IDENTICAL = [
+  "seasonYear.ts",
+  "pendingChoice.ts",
+  "onboardingResume.ts",
   "autoDraft.ts",
   "draftCenterReason.ts",
   "loadState.ts",
@@ -92,6 +95,12 @@ export const IDENTICAL = [
   "headerContext.model.ts",
   "headerPlace.ts",
   "placeSwitcher.ts",
+  "formDraft.ts",
+  "deskTypes.ts", // the Desk wire shapes (moves, live games, game key players): the website reads the same endpoints as the app
+  "deskStore.ts", // the Desk store (check-off queue, 404 means missing); the website's Moves page runs on it
+  "deskView.ts", // the Desk view model (games, moves, where a move opens)
+  "gameKeyPlayers.ts", // the game page's Key players plan
+  "leaguesGlance.ts", // types and wording of the leagues glance (deskView uses its ordinal)
   "simSignals.ts",
   "friendsCountStore.ts",
   "leagueCrest.ts",
@@ -102,6 +111,7 @@ export const IDENTICAL = [
   "fantasyTerms.ts",
   "beginnerAnalytics.ts",
   "simAnalyticsCore.ts",
+  "leagueSettingsCheck.ts",
   "simArcView.ts",
   "compactModule.ts",
   "playoffSosView.ts",
@@ -112,6 +122,7 @@ export const IDENTICAL = [
   "swipeTabs.ts",
   "todayDismiss.ts",
   "referralCopy.ts",
+  "referralRedeem.ts",
   "simLobby.ts",
   "simInvite.ts",
   "simLeagues.ts",
@@ -144,6 +155,7 @@ export const IDENTICAL = [
   "simCardStyles.ts",
   "simCardStylesFixtures.ts",
   "simUsername.ts",
+  "guestSignOutCopy.ts",
   "friendLeagues.ts",
   "beginnerLessons.ts",
   "friendGlyphs.ts",
@@ -361,6 +373,7 @@ export const MIRRORED = [
 export const DIVERGED = [
   // Platform glue that is meant to differ (storage, SDKs, env, gestures).
   "analytics.ts",
+  "usePageFocused.ts", // web: a mounted page is the page on screen; app: asks the navigator, covered pages stay mounted
   "placeRoutes.ts", // route <-> Place translation (web: paths and queries; app: route names and params); the model both read is headerPlace.ts
   "useSwitcherSources.ts", // platform hook over the shared placeSwitcher reads (web: next api; app: react-native api import)
   "favoriteTeam.ts", // platform binding of the same local-only helper (web: localStorage; app: AsyncStorage, async)

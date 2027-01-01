@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -16,7 +16,8 @@ import { SimDraftBoard, SimDraftIconButton } from './SimDraftBoard';
 import { SimDraftGrid } from './SimDraftGrid';
 import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip } from './SimDraftOverview';
 import { SimDraftRecapView } from './SimGameDraft';
-import { SimPlayerChip, SimPlayerLine, SimSectionTitle, SimToneBadge, createSimStyles } from './SimGameParts';
+import { SimPlayerChip, SimPlayerLine, SimRealContext, SimSectionTitle, SimToneBadge, createSimStyles } from './SimGameParts';
+import { simShowsProjections } from '../lib/simSource';
 import { LeagueScroll } from './SimLeagueChrome';
 import { useDraftRoom, useTicker } from './SimLeagueDraftHooks';
 import { RoomDraftCard } from './SimDraftCard';
@@ -94,7 +95,10 @@ export function SimLeagueDraft({ id, onOpenLeague }: { id: string; onOpenLeague:
   }
   return (
     <LeagueScroll>
-      <DraftRoomView id={id} room={room} offsetMs={offsetMs} behind={status.problem ? status.message : ''} onRefresh={(roomToo) => feed.current?.refresh({ room: roomToo })} onOpenLeague={onOpenLeague} />
+      {/* The room's own capabilities decide it: a real NFL league has no projection, grade or ADP value, so no row, bar or sheet draws one. */}
+      <SimRealContext.Provider value={room.caps?.real === true}>
+        <DraftRoomView id={id} room={room} offsetMs={offsetMs} behind={status.problem ? status.message : ''} onRefresh={(roomToo) => feed.current?.refresh({ room: roomToo })} onOpenLeague={onOpenLeague} />
+      </SimRealContext.Provider>
     </LeagueScroll>
   );
 }
@@ -287,7 +291,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
   const loadBest = useCallback(
     async (query: string, signal: AbortSignal) => {
       const q = new URLSearchParams(query);
-      const params = new URLSearchParams({ page: q.get('page') ?? '1', page_size: q.get('page_size') ?? '25' });
+      const params = new URLSearchParams({ page: q.get('page') ?? '1', page_size: q.get('page_size') ?? '25', only: 'players' });
       if (q.get('q')) params.set('q', q.get('q') as string);
       if (q.get('pos')) params.set('pos', q.get('pos') as string);
       const body = await api.getLeagueDraft(id, params.toString(), signal);
@@ -302,7 +306,15 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
   if (room.state === 'complete') {
     return (
       <View style={common.stack}>
-        <SimDraftRecapView recap={roomRecap(room)} youTeamId={you?.team_id} onStart={onOpenLeague} startLabel={DRAFT_GO_TO_LEAGUE} heading="Your team is set." />
+        {room.caps?.real ? (
+          // No projection exists in a real league, so no team is graded and no pick is a steal or a reach: the board and the way on are all it shows.
+          <View style={common.stack}>
+            <AppText variant="heading">Your team is set.</AppText>
+            <Button label={DRAFT_GO_TO_LEAGUE} onPress={onOpenLeague} />
+          </View>
+        ) : (
+          <SimDraftRecapView recap={roomRecap(room)} youTeamId={you?.team_id} onStart={onOpenLeague} startLabel={DRAFT_GO_TO_LEAGUE} heading="Your team is set." />
+        )}
         <SimDraftGrid draft={draft} teams={teamCount} onOpen={(p) => setSheet(p as RoomRowPlayer)} />
         <LeaguePlayerSheet player={sheet} onClose={() => setSheet(null)} />
       </View>
@@ -398,7 +410,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
       ) : (
         draft.your_roster.map((player) => <SimPlayerLine key={player.id} player={player} onOpen={(p) => setSheet(p as RoomRowPlayer)} />)
       )}
-      <SectionHeading title="Pick log" caption="Newest first. Steal and reach compare a pick to its ADP." />
+      <SectionHeading title="Pick log" caption={simShowsProjections(room.caps) ? 'Newest first. Steal and reach compare a pick to its ADP.' : 'Newest first.'} />
       {recent.length === 0 ? (
         <EmptyState icon="time-outline" title="No picks yet" subtitle="Picks show up here as the draft moves." />
       ) : (
@@ -584,12 +596,14 @@ function LeaguePlayerSheet({
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const grade = player ? simGradeOf(player) : null;
+  const real = useContext(SimRealContext);
+  const rank = (player as (RoomRowPlayer & { overall_rank?: number | null }) | null)?.overall_rank;
   const facts: [string, string][] = player
     ? [
         ['Team', player.team ?? 'Free agent'],
-        ['Age', player.age != null ? String(Math.floor(player.age)) : 'Not listed'],
-        ['Bye week', player.bye_week != null ? `Week ${player.bye_week}` : 'Not listed'],
-        ['Projection', player.projection ? `${player.projection.toFixed(1)} a game` : 'Not listed'],
+        ...(real && player.age == null ? [] : [['Age', player.age != null ? String(Math.floor(player.age)) : 'Not listed'] as [string, string]]),
+        ...(real && player.bye_week == null ? [] : [['Bye week', player.bye_week != null ? `Week ${player.bye_week}` : 'Not listed'] as [string, string]]),
+        ...(real ? (rank ? [['Overall rank', `#${rank}`] as [string, string]] : []) : [['Projection', player.projection ? `${player.projection.toFixed(1)} a game` : 'Not listed'] as [string, string]]),
         ['Status', player.status === 'out' ? (player.out_weeks > 0 ? `Out ${player.out_weeks} weeks` : 'Out') : 'Healthy'],
       ]
     : [];

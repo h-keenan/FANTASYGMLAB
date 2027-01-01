@@ -28,6 +28,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { useFormDraft } from '../lib/formDraft';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { api } from '../lib/api';
 import { EMPTY_BIRTH, birthBody, type BirthPick } from '../lib/simBirth';
@@ -212,7 +213,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
   const mutedTeams = useMemo<ReadonlySet<string>>(() => new Set(state.mutedTeams ?? []), [state.mutedTeams]);
   const finished = league?.status === 'complete';
 
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useFormDraft(`chat:${id}`, '');
   const [reason, setReason] = useState('');
   const [calm, setCalm] = useState(false);
   const [target, setTarget] = useState<ChatMessage | null>(null);

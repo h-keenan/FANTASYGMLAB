@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, TextInput, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 
+import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -25,6 +26,21 @@ export default function Input({
   );
 }
 
+/** A password field with Show / Hide, so a typo is seen before it is sent (web twin: PasswordInput in components/Input.tsx). */
+export function PasswordInput({ style, ...rest }: Omit<React.ComponentProps<typeof Input>, 'secureTextEntry'>) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [shown, setShown] = useState(false);
+  return (
+    <View>
+      <Input {...rest} secureTextEntry={!shown} autoCapitalize="none" autoCorrect={false} style={[style, styles.withToggle]} />
+      <Pressable style={styles.toggle} onPress={() => setShown((now) => !now)} accessibilityRole="button" accessibilityLabel={shown ? 'Hide password' : 'Show password'}>
+        <AppText style={styles.toggleText}>{shown ? 'Hide' : 'Show'}</AppText>
+      </Pressable>
+    </View>
+  );
+}
+
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     input: {
@@ -38,6 +54,9 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glassInput,
       color: colors.textPrimary,
     },
+    withToggle: { paddingRight: spacing.xxl * 2 },
+    toggle: { position: 'absolute', right: 0, top: 0, bottom: 0, minWidth: 64, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    toggleText: { color: colors.accent, fontSize: FS.bodySm, fontWeight: '600' },
     invalid: { borderColor: colors.danger },
   });
 }

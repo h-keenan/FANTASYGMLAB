@@ -157,7 +157,7 @@ describe("ESPN import in the Connect League flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /find my mfl league/i }));
 
     await waitFor(() => expect(screen.getByText("Dynasty Pioneer")).toBeInTheDocument());
-    expect(api.previewImportedLeague).toHaveBeenCalledWith("mfl", "10015", expect.any(Number));
+    expect(api.previewImportedLeague).toHaveBeenCalledWith("mfl", "10015", null); // no season picked: the server tries the likely ones
     expect(screen.getByText(/9 of 10 rostered players matched/i)).toBeInTheDocument();
     expect(screen.getByText(/zzyzx unmappable \(WR\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
@@ -272,7 +272,7 @@ describe("ESPN import in the Connect League flow", () => {
       espnS2: "AEB" + "x".repeat(60),
       swid: "{12345678-1234-1234-1234-123456789ABC}",
       leagueId: "42654852",
-      season: expect.any(Number),
+      season: undefined,
     });
     expect(api.previewEspnLeague).toHaveBeenCalledTimes(2);
   });

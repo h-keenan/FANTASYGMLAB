@@ -38,8 +38,10 @@ import { basketballData } from '../lib/basketball';
 import { BB_COPY } from '../lib/basketballView';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
+import { SAMPLE_NOTIFICATION_FAILED, SAMPLE_NOTIFICATION_LABEL, SAMPLE_NOTIFICATION_SENT } from '../lib/sampleNotificationCopy';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
+import LeagueSettingsList, { settingsCheckAbsent, useLeagueSettingsCheck } from '../components/LeagueSettingsList';
 import { planOf } from '../lib/plan';
 import { THEME_OPTIONS } from '../lib/themeCopy';
 import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
@@ -51,7 +53,7 @@ import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 import { activeTrialEnd } from '../lib/revenuecat';
 import { trialEndLabel } from '../lib/freeTrial';
 import { getPushPermissionState, syncPushToken } from '../lib/pushNotifications';
-import type { PushPermissionState } from '../lib/pushPermissionPrompt';
+import { pushSummary, type PushPermissionState } from '../lib/pushPermissionPrompt';
 import { useOrbClearance } from '../lib/orbLayout';
 import { isShowcaseModeAvailable } from '../lib/showcaseMode';
 import { trackOnboarding } from '../lib/onboardingAnalytics';
@@ -76,7 +78,7 @@ import NotificationControls from '../components/NotificationControls';
 import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import Input from '../components/Input';
 import { supportMailto } from '../lib/support';
-import { PUBLIC_PAGES } from '../lib/publicSite';
+import { PUBLIC_PAGES, supportPageUrl } from '../lib/publicSite';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
 import {
   DELETE_ACCOUNT_FAILED,
@@ -135,7 +137,7 @@ const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; descript
   { value: 'trade_followup', label: 'Trade follow-ups', description: 'Asking whether a trade you shared actually happened' },
   { value: 'lineup_lock', label: 'Lineup lock reminders', description: 'An empty slot or an injured starter shortly before kickoff' },
   { value: 'trade_deadline', label: 'Trade deadline', description: 'Two weeks out, one week out, and the deadline week itself' },
-  { value: 'waiver_reminder', label: 'Waiver reminders', description: 'Before waivers process, only when you have a clear need' },
+  { value: 'waiver_reminder', label: 'Waiver reminders', description: 'The day before waivers process, and when a free agent you can add right now would help your lineup. Only when you have a clear need' },
   { value: 'weekly_roundup', label: 'Weekly roundup', description: 'Tuesday after games: what you left on the bench and whether you could have known' },
   { value: 'sim_week_ready', label: 'Fantasy Sim and basketball alerts', description: 'Off by default: when your Fantasy Sim week has been waiting for you, plus basketball pick alerts' },
 ];
@@ -158,12 +160,16 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
       cancelled = true;
     };
   }, [leagueId, lens, lensReady, nonce]);
-  if (!data?.ok || data.league_type_override === undefined) return null;
+  const showGuillotine = Boolean(data?.ok && data.league_type_override !== undefined);
+  const read = useLeagueSettingsCheck(leagueId);
+  // An older server has no settings check: the place appears only when the league-type override is there, as before.
+  if (settingsCheckAbsent(read) && !showGuillotine) return null;
   return (
     <View style={{ gap: 8, marginBottom: spacing.lg }} testID="league-settings">
       <SectionHeading title={leagueName ? `League settings \u00b7 ${leagueName}` : 'League settings'} topGap={16} />
-      <Surface>
-        <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} />
+      <Surface style={{ gap: spacing.md }}>
+        <LeagueSettingsList leagueId={leagueId} read={read} />
+        {showGuillotine ? <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} /> : null}
       </Surface>
     </View>
   );
@@ -423,6 +429,12 @@ export default function MoreScreen({ navigation, route }: Props) {
     };
   }, []);
 
+  // Never asked, or "Not now": the phone's own question can still be shown, so offer it right here.
+  const onAllowPush = async () => {
+    await syncPushToken();
+    setPushPermission(await getPushPermissionState());
+  };
+
   const onTogglePushCategory = async (category: PushCategory, nextEnabled: boolean) => {
     if (!pushCategories) return;
     const previous = pushCategories;
@@ -450,14 +462,14 @@ export default function MoreScreen({ navigation, route }: Props) {
       await syncPushToken();
       const result = await api.sendTestPush();
       if (result.ok) {
-        notify.alert('Test notification sent', 'It should arrive shortly.');
+        notify.alert(SAMPLE_NOTIFICATION_SENT.title, SAMPLE_NOTIFICATION_SENT.body);
       } else if (result.reason === 'no_registered_tokens') {
         notify.alert('No device registered yet', "We couldn't find a push token for this device. Make sure notifications are allowed for this app in Settings, then try again.");
       } else {
-        notify.alert('Could not send test notification', 'Please try again in a moment.');
+        notify.alert(SAMPLE_NOTIFICATION_FAILED.title, SAMPLE_NOTIFICATION_FAILED.body);
       }
     } catch {
-      notify.alert('Could not send test notification', 'Please try again in a moment.');
+      notify.alert(SAMPLE_NOTIFICATION_FAILED.title, SAMPLE_NOTIFICATION_FAILED.body);
     } finally {
       setSendingTestPush(false);
     }
@@ -508,11 +520,13 @@ export default function MoreScreen({ navigation, route }: Props) {
   // Free accounts get the upgrade path (web: "You're on the Free plan" + Upgrade to Pro); Pro goes to the store's settings.
   // Pro routes by where the plan is billed (lib/billingSource.ts): store subscribers go to the store, web (Stripe)
   // subscribers go to the web account page, whose Manage Billing opens the Stripe portal.
-  const manage = manageBilling(me?.billing_source, 'app');
+  // On iPhone a web subscriber sees plain text, never a link to the web (lib/billingSource.ts).
+  const manage = manageBilling(me?.billing_source, Platform.OS === 'ios' ? 'ios' : 'app');
   const onManageSubscription = () => {
     // The plan could not be read: asking again is the only honest action (never open store settings for a plan we cannot see).
     if (planOf(me) === 'unknown') return setMeAttempt((n) => n + 1);
     if (planOf(me) === 'free') return navigation.navigate('Paywall');
+    if (manage.action === 'text_only') return;
     if (manage.action === 'web_account') return openExternal(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`);
     return openStoreSubscriptionSettings();
   };
@@ -691,8 +705,8 @@ export default function MoreScreen({ navigation, route }: Props) {
                 iconColor={plan === 'pro' ? colors.premium : colors.textSecondary}
                 label="Plan"
                 description={plan === 'unknown' ? 'We could not confirm your plan. Nothing has changed.' : plan === 'pro' && manage.note ? manage.note : trialEndLabel(trialEnd) || undefined}
-                value={`${planName} · ${plan === 'unknown' ? 'Try again' : plan === 'free' ? 'Upgrade' : plan === 'pro' && manage.action === 'web_account' ? manage.label : 'Manage'}`}
-                onPress={onManageSubscription}
+                value={`${planName} · ${plan === 'unknown' ? 'Try again' : plan === 'free' ? 'Upgrade' : plan === 'pro' && (manage.action === 'web_account' || manage.action === 'text_only') ? manage.label : 'Manage'}`}
+                onPress={plan === 'pro' && manage.action === 'text_only' ? undefined : onManageSubscription}
                 showDivider={false}
               />
             </>
@@ -867,13 +881,23 @@ export default function MoreScreen({ navigation, route }: Props) {
               showDivider
             />
           ) : null}
+          {pushPermission === 'undetermined' ? (
+            <SettingsRow
+              icon="notifications-off-outline"
+              iconColor={colors.accent}
+              label="Turn on notifications"
+              description="This phone is not getting alerts yet. Your choices below start working once you allow them."
+              onPress={() => void onAllowPush()}
+              showDivider
+            />
+          ) : null}
           {pushCategories ? (
             <>
               <SettingsRow
                 icon="notifications-outline"
                 iconColor={colors.accent}
                 label="Push notifications"
-                value={`${pushOnCount} of ${PUSH_CATEGORY_LABELS.length} on`}
+                value={pushSummary(pushPermission, pushOnCount, PUSH_CATEGORY_LABELS.length)}
                 chevronOpen={openRow === 'push'}
                 onPress={() => toggleRow('push')}
                 showDivider
@@ -914,7 +938,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           <SettingsRow
             icon="paper-plane-outline"
             iconColor={colors.accent}
-            label="Send test notification"
+            label={SAMPLE_NOTIFICATION_LABEL}
             onPress={onSendTestPush}
             disabled={sendingTestPush}
             right={sendingTestPush ? <ActivityIndicator size="small" color={colors.accent} /> : undefined}
@@ -1063,7 +1087,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Support page"
             onPress={() => {
-              openExternal(PUBLIC_PAGES.support);
+              openExternal(supportPageUrl(Platform.OS));
             }}
             showDivider
           />

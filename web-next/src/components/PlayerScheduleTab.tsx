@@ -112,6 +112,8 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
 
 export function PlayerScheduleTab({ playerId }: { playerId: string }) {
   const [weeks, setWeeks] = useState<ScheduleWeek[] | null>(null);
+  const [heading, setHeading] = useState("");
+  const [notice, setNotice] = useState("");
   const [loadError, setLoadError] = useState(false);
   // Which player `weeks`/`loadError` actually belong to — compared against
   // `playerId` below to derive "still loading" without a second setState
@@ -129,6 +131,8 @@ export function PlayerScheduleTab({ playerId }: { playerId: string }) {
       .then((result) => {
         if (cancelled) return;
         setWeeks(result.weeks);
+        setHeading(result.heading ?? "");
+        setNotice(result.notice ?? "");
         setLoadError(false);
       })
       .catch(() => {
@@ -156,10 +160,20 @@ export function PlayerScheduleTab({ playerId }: { playerId: string }) {
     );
   }
   if (!weeks || weeks.length === 0) {
-    return <p className="pqv-status-text">No schedule available for this player&apos;s team yet.</p>;
+    return <p className="pqv-status-text">{notice || "No schedule available for this player's team yet."}</p>;
   }
   return (
     <div className="flex flex-col">
+      {heading ? (
+        <p className="m-0 mb-1 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} data-testid="schedule-heading">
+          {heading}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="m-0 mb-2 text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="schedule-notice">
+          {notice}
+        </p>
+      ) : null}
       <p className="text-xs mb-2" style={{ color: "var(--color-text-muted)" }}>
         Real opponent, market lines, and opponent defense strength (from actual points allowed). They are never used to
         adjust this player&apos;s value or rankings.

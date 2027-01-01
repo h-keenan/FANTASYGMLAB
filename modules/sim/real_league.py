@@ -6,7 +6,7 @@ log. This module adds only what a real league needs on top, and ``REAL_LEAGUES_E
 
 Rules, all decided on the server:
 
-* Private. A league is reached only by its code (10 letters and digits, so a guess is not realistic) and wrong codes are rate limited. A stranger,
+* Private. A league is reached only by its code (a 0 and 10 letters and digits, so a guess is not realistic) and wrong codes are rate limited. A stranger,
   a person the commissioner blocked (or who blocked the commissioner) and a code that does not exist all get the same answer, "This link does not work."
 * Age 13 or older, for creating AND for joining, checked before anything about the league or the seat is stored (age_check.py).
 * The commissioner needs what a friend league needs (Pro, or the account's one free sim season, claimed when the league starts). Joining is free.
@@ -41,7 +41,8 @@ from modules.sim.store import CONFLICT, SimStoreError
 from modules.sim.user_blocks import BLOCKED_NAME, Blocks
 
 SEASONS = (2027,)  # the seasons a league may follow
-CODE_LENGTH = 10  # 32 ** 10 codes: a guess is not realistic, and wrong ones are rate limited anyway
+CODE_LENGTH = 10  # random characters: 32 ** 10 codes, so a guess is not realistic, and wrong ones are rate limited anyway
+CODE_PREFIX = "0"  # the shared code starts with 0, which no sim lobby code does, so both clients tell a real league by its code alone
 LAST_WEEK = 17  # a season (regular weeks and playoff rounds) always ends by this NFL week
 REMOVED = "sim_lobby_removed"
 AI_LABEL = "AI GM"
@@ -72,6 +73,15 @@ DEFENSE_TEXT = "Team defenses always play in a real NFL league."
 
 def say(reason: str, **extra: Any) -> dict[str, Any]:
     return reply(reason, **({"message": MESSAGES[reason]} if reason in MESSAGES else {}), **extra)
+
+
+def normalize_link_code(raw: Any) -> str:
+    """The shared code of a real league: a 0, then ``CODE_LENGTH`` letters and digits. Anything else is "" (it can never match a league)."""
+    code = "".join(ch for ch in str(raw or "").upper() if ch.isalnum())
+    body = code[len(CODE_PREFIX):]
+    if not code.startswith(CODE_PREFIX) or len(body) != CODE_LENGTH or any(ch not in lobby.CODE_ALPHABET for ch in body):
+        return ""
+    return code
 
 
 def link_fails() -> dict[str, Any]:
@@ -293,7 +303,7 @@ class RealLeagues:
         return schedule_for(games, season, now, present)
 
     def row_by_code(self, code: Any) -> dict[str, Any] | None:
-        clean = lobby.normalize_code(code, CODE_LENGTH)
+        clean = normalize_link_code(code)
         rows = self.lobbies._rows(LOBBIES, filters={"link_code": clean}, limit=1) if clean else []
         return rows[0] if rows and rows[0].get("real_season") is not None else None
 
@@ -364,18 +374,29 @@ class RealLeagues:
             return say(NOT_PUBLISHED if sched.status == NOT_PUBLISHED else SEASON_STARTED, season=int(season))
         if not pro and free_used:
             return say("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
-        if self.lobbies.hosted_count(user_id) >= (lobby.MAX_HOSTED_PRO if pro else lobby.MAX_HOSTED_FREE):
-            return reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST)
+        if self.hosting_left(user_id, pro) <= 0:
+            return reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         start_rules = friend_league.parse_create_draft(raw, int(teams), host_settings, now, sched.first_kickoff)  # the draft choice, in the same call
         row = self._insert_lobby(user_id, name, int(teams), team_name, host_settings, int(season), now, start_rules)
+        if self.lobbies.lost_hosting_race(str(row["id"]), user_id, pro, self.leagues):  # two creates at once both passed the count: the later one gives way
+            self.lobbies.delete_lobby(str(row["id"]))
+            return reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         return reply(row=row, is_premium=pro)
+
+    def hosting_left(self, user_id: str, pro: bool) -> int:
+        """How many more leagues this person may make: the same count the friends lobby uses (lobby.LobbyStore.hosting_left)."""
+
+        try:
+            return self.lobbies.hosting_left(user_id, pro, self.leagues)
+        except SimStoreError:  # the league tables are down: every started lobby counts, the answer before this rule
+            return self.lobbies.hosting_left(user_id, pro, None)
 
     def _insert_lobby(self, host: str, name: str, teams: int, team_name: str, settings: Mapping[str, Any], season: int, now: datetime,
                       rules: Mapping[str, Any] | None = None) -> dict[str, Any]:
         for _ in range(8):
             # ``code`` is the lobby's own six character key. It starts with a 0, which the old lobby routes never accept, so they can never open a real league;
             # ``link_code`` is the long one people share.
-            row = {"id": str(uuid.uuid4()), "code": "0" + lobby.new_code(5), "link_code": lobby.new_code(CODE_LENGTH), "host_user_id": host, "name": name, "visibility": "invite",
+            row = {"id": str(uuid.uuid4()), "code": "0" + lobby.new_code(5), "link_code": CODE_PREFIX + lobby.new_code(CODE_LENGTH), "host_user_id": host, "name": name, "visibility": "invite",
                    "week_hours": 24, "teams": teams, "created_at": now.isoformat(), "settings": dict(settings), "settings_rev": 0, "real_season": season}
             if rules:
                 row["rules"] = dict(rules)
@@ -661,5 +682,5 @@ class RealLeagues:
         return out
 
 
-__all__ = ["SEASONS", "CODE_LENGTH", "LAST_WEEK", "AI_LABEL", "RealLeagues", "MissLimiter", "Schedule", "schedule_for", "season_layout", "parse_settings",
+__all__ = ["SEASONS", "CODE_LENGTH", "CODE_PREFIX", "normalize_link_code", "LAST_WEEK", "AI_LABEL", "RealLeagues", "MissLimiter", "Schedule", "schedule_for", "season_layout", "parse_settings",
            "options", "link_fails", "MESSAGES", "NFL_CALENDAR_TEXT", "LINK_FAILS", "NOT_PUBLISHED", "SEASON_STARTED", "GUESS_LIMIT"]

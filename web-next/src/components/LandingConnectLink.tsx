@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { buttonLook, type ButtonVariant } from "@/components/Button";
 import { OnboardingCards } from "@/components/OnboardingCards";
-import { LANDING_CONNECT_EVENT } from "@/lib/landingSample";
+import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { DEVICE_PROGRESS_ID, hasCompletedOnboardingStep, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
@@ -57,10 +57,10 @@ export function LandingConnectLink({
       {quiz ? (
         <OnboardingCards
           onDone={finish}
-          // Sign in is pinned on every card: it closes the cards and goes straight to the sign-in form.
+          // Sign in is pinned on every card: it closes the cards and opens the log in pop-up.
           onSignIn={() => {
             setQuiz(false);
-            window.setTimeout(scrollToConnect, 0);
+            window.setTimeout(() => window.dispatchEvent(new Event(LANDING_SIGNIN_EVENT)), 0);
           }}
         />
       ) : null}

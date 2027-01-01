@@ -28,6 +28,8 @@ interface ValuationLensContextValue {
   isLensReady: (leagueId: string) => boolean;
   setLens: (leagueId: string, lens: ValuationLens) => void;
   ensureDetectedDefault: (leagueId: string) => void;
+  /** Read the league's type again (its settings changed): the detected lens may now be different. */
+  redetectDefault: (leagueId: string) => void;
 }
 
 const DETECTED_LENS_STORAGE_KEY = "fgl.detectedLens.v1";
@@ -138,6 +140,14 @@ export function ValuationLensProvider({ children }: { children: ReactNode }) {
     attempt(0);
   }, []);
 
+  const redetectDefault = useCallback(
+    (leagueId: string) => {
+      attempted.current.delete(leagueId);
+      ensureDetectedDefault(leagueId);
+    },
+    [ensureDetectedDefault],
+  );
+
   const getLens = useCallback(
     (leagueId: string) => lenses[leagueId] ?? detectedDefaults[leagueId] ?? readStoredLens(leagueId) ?? DEFAULT_LENS,
     [lenses, detectedDefaults],
@@ -151,8 +161,8 @@ export function ValuationLensProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<ValuationLensContextValue>(
-    () => ({ getLens, isLensReady, setLens, ensureDetectedDefault }),
-    [getLens, isLensReady, setLens, ensureDetectedDefault],
+    () => ({ getLens, isLensReady, setLens, ensureDetectedDefault, redetectDefault }),
+    [getLens, isLensReady, setLens, ensureDetectedDefault, redetectDefault],
   );
   return <ValuationLensContext.Provider value={value}>{children}</ValuationLensContext.Provider>;
 }
@@ -176,7 +186,9 @@ export function useValuationLens(leagueId: string) {
     if (leagueId) context.ensureDetectedDefault(leagueId);
   }, [context, leagueId]);
 
-  return { lens, setLens, lensReady };
+  const redetect = useCallback(() => context.redetectDefault(leagueId), [context, leagueId]);
+
+  return { lens, setLens, lensReady, redetect };
 }
 
 /**

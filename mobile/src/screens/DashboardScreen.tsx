@@ -102,6 +102,9 @@ import BrandMark from '../components/BrandMark';
 import { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
+import LeagueSettingsCard from '../components/LeagueSettingsCard';
+import { shouldAskOnToday, type SettingsCheck } from '../lib/leagueSettingsCheck';
+import { useAfterLeagueSettingsSaved } from '../lib/leagueSettingsRefresh';
 import { shouldRefetchOnFocus } from '../lib/focusRefetch';
 import { STALE_TIME_MS as FOCUS_STALE_TIME_MS } from '../lib/queryClient';
 import { formatRank, rankFill } from '../lib/percentile';
@@ -200,6 +203,9 @@ function groupDashboardItems(items: DashboardItem[]): {
   return { topPriority, watch, opportunity };
 }
 
+/** The longest Today waits for the settings check before it paints without it. */
+const SETTINGS_WAIT_MS = 2500;
+
 export default function DashboardScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -235,6 +241,33 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // its cache key; nothing reads until it is known, so a redraft league never shows Dynasty numbers first. Web twin: lensReady.
   const { lens, lensReady } = useValuationLens(leagueId);
   const isRestoring = isRestoringCache || !lensReady;
+
+  // The one-time "Check your league settings" read, started with the page's other reads. Today waits for it (at most
+  // SETTINGS_WAIT_MS) so the card is there with the rest of the screen and never pushes it down later. An older server (404) or a
+  // failed read means no card. Only an imported league can have a guessed setting: a Sleeper league never asks or waits.
+  // Web twin: app/dashboard/[leagueId]/page.tsx.
+  const mayAskSettings = isEspnLeagueId(leagueId);
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.settingsCheck(leagueId),
+    queryFn: () =>
+      new Promise<SettingsCheck | null>((resolve) => {
+        const timer = setTimeout(() => resolve(null), SETTINGS_WAIT_MS);
+        api.getLeagueSettingsCheck(leagueId).then(
+          (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          () => {
+            clearTimeout(timer);
+            resolve(null);
+          },
+        );
+      }),
+    enabled: !isRestoringCache && mayAskSettings,
+    staleTime: 60_000,
+  });
+  const afterSettingsSaved = useAfterLeagueSettingsSaved(leagueId);
+  const [settingsDone, setSettingsDone] = useState(false);
 
   // Main dashboard payload — the only one of these three with its own
   // hand-rolled instant-paint cache before this PR (dashboardCache.ts, now
@@ -393,7 +426,11 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // fetch) — the one case that still needs a blank-slate spinner. Once any
   // data exists, it paints immediately and a failed background refetch below
   // never un-paints it.
-  const loading = isRestoring || dashboardQuery.isPending;
+  // The settings check is waited for on a cold first read only: a saved copy of Today paints at once, as always.
+  const [painted, setPainted] = useState(false);
+  const waitForSettings = !painted && mayAskSettings && settingsQuery.isPending && dashboardQuery.isFetchedAfterMount;
+  const loading = isRestoring || dashboardQuery.isPending || waitForSettings;
+  if (!loading && !painted) setPainted(true);
   // A background refetch failing after we already have content to show
   // should never blank the whole screen back to an error page — that would
   // defeat the entire point of showing cached data first. Only surface the
@@ -751,6 +788,19 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       {dashboardData?.platform_notice ? (
         <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>{dashboardData.platform_notice}</AppText>
+      ) : null}
+
+      {/* At most this one card, above the best move; it is gone for good after Save or Not now. */}
+      {!settingsDone && settingsQuery.data && shouldAskOnToday(settingsQuery.data) ? (
+        <LeagueSettingsCard
+          leagueId={leagueId}
+          check={settingsQuery.data}
+          onSaved={afterSettingsSaved}
+          onDone={(fresh) => {
+            setSettingsDone(true);
+            queryClient.setQueryData(queryKeys.settingsCheck(leagueId), fresh);
+          }}
+        />
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, tap expands the swing players). */}

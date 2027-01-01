@@ -200,3 +200,31 @@ def test_scoreboard_down_falls_back_to_schedule_without_error(monkeypatch, world
     _use_source(monkeypatch, None)
     body = _call(_client(monkeypatch)).json()
     assert body["ok"] and body["games"] == []  # no schedule either: empty, not an error
+
+
+def test_playoff_board_week_one_is_not_a_fantasy_week(monkeypatch, world):
+    state, _, _ = world
+    state["week"] = 0  # the season clock: no regular-season week
+    state["board"] = {"week": 1, "week_text": "Wild Card", "season": 2026, "season_type": "postseason",
+                      "teams": BOARD["teams"]}
+    body = _call(_client(monkeypatch)).json()
+    assert body["state"] == "offseason" and body["phase"] == "postseason"
+    assert body["week"] is None and body["games"] == [] and body["events"] == []
+    assert body["round"] == "Wild Card"
+    assert "Wild Card" in body["message"] and "Week 1" not in body["message"]
+
+
+def test_preseason_board_is_not_a_fantasy_week(monkeypatch, world):
+    state, _, _ = world
+    state["week"] = 0
+    state["board"] = {"week": 2, "season": 2027, "season_type": "preseason", "teams": BOARD["teams"]}
+    body = _call(_client(monkeypatch)).json()
+    assert body["state"] == "offseason" and body["phase"] == "preseason" and body["week"] is None
+
+
+def test_board_without_a_season_type_follows_the_season_clock(monkeypatch, world):
+    state, _, _ = world
+    state["week"] = 0
+    state["board"] = {"week": 1, "season": 2026, "teams": BOARD["teams"]}
+    body = _call(_client(monkeypatch)).json()
+    assert body["state"] == "offseason" and body["week"] is None

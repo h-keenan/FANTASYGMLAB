@@ -165,7 +165,7 @@ def key_path(key: str, suffix: str = "") -> str:
 
 SUPPORTED_SUFFIXES = {
     "", "/users", "/rosters", "/team-profiles", "/my-roster", "/my-team", "/rankings", "/players/search",
-    "/players/{player_id}/rank", "/waivers", "/trade-analyzer", "/team-stance", "/alerts", "/alerts/read", "/draft-picks", "/save",
+    "/players/{player_id}/rank", "/waivers", "/trade-analyzer", "/team-stance", "/alerts", "/alerts/read", "/draft-picks", "/settings-check", "/save",
 }
 
 

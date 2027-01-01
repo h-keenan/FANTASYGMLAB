@@ -17,6 +17,8 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 interface Props {
   title: string;
   description: string;
+  /** The button word the server chose for this person; "Upgrade" when it sent none. */
+  cta?: string;
   /** Stable analytics id of the gated feature (defaults to a slug of title). */
   feature?: string;
   /** Key into lib/paidPreviews when it differs from `feature` (e.g. games_what_if -> what_if). */
@@ -33,7 +35,7 @@ interface Props {
  * a primary Upgrade button that goes straight to Paywall. Mirrors web-next's
  * PremiumUpsellCard.
  */
-export default function PremiumLock({ title, description, feature, previewKey, leagueName, example }: Props) {
+export default function PremiumLock({ title, description, cta, feature, previewKey, leagueName, example }: Props) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -67,7 +69,7 @@ export default function PremiumLock({ title, description, feature, previewKey, l
         </View>
       ) : null}
       <Button
-        label="Upgrade"
+        label={cta || 'Upgrade'}
         trailingIcon="arrow-right"
         variant="primary"
         onPress={() => {

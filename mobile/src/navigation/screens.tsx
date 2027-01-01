@@ -4,6 +4,7 @@ import { View, StyleSheet } from 'react-native';
 import AppBackground from '../components/AppBackground';
 import EspnUnavailableScreen from '../components/EspnUnavailableScreen';
 import { createLegacyRedirectScreen } from '../components/LegacyRouteRedirect';
+import { PAGE_MAX_WIDTH, pageUsesColumn } from '../lib/pageColumn';
 import { espnRouteSupported, isEspnLeagueId } from '../lib/leaguePlatform';
 import { createLazyLoader, type LazyLoader } from '../lib/lazyModule';
 import HomeScreen from '../screens/HomeScreen';
@@ -145,13 +146,21 @@ const EspnGuessLeaderboardScreen = withEspnGate('GuessThePlayerLeaderboard', Gue
  * look is unchanged. AppBackground is a still image shared through the image cache, so this costs one view per screen.
  */
 
-function withScreenBackground(Screen: React.ComponentType<any>): React.ComponentType<any> {
+function withScreenBackground(Screen: React.ComponentType<any>, routeName?: string): React.ComponentType<any> {
+  const column = routeName === undefined || pageUsesColumn(routeName);
 
   function ScreenWithBackground(props: any) {
     return (
       <View style={styles.fill}>
         <MemoBackground />
-        <Screen {...props} />
+        {/* One content column for wide screens (lib/pageColumn.ts): the picture stays full width, the page is centred. */}
+        {column ? (
+          <View style={styles.column}>
+            <Screen {...props} />
+          </View>
+        ) : (
+          <Screen {...props} />
+        )}
       </View>
     );
   }
@@ -159,85 +168,85 @@ function withScreenBackground(Screen: React.ComponentType<any>): React.Component
   return React.memo(ScreenWithBackground);
 }
 const MemoBackground = React.memo(AppBackground);
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, column: { flex: 1, width: '100%', maxWidth: PAGE_MAX_WIDTH, alignSelf: 'center' } });
 
 /** The component behind every route name. A route with no entry here fails the type check (and routeTable.test.ts). */
 
 export const SCREEN_COMPONENTS: Record<RootRouteName, React.ComponentType<any>> = {
-  Onboarding: withScreenBackground(OnboardingScreen),
-  Home: withScreenBackground(HomeScreen),
-  Desk: withScreenBackground(DeskRedirectScreen),
-  Moves: withScreenBackground(MovesScreen),
-  Play: withScreenBackground(PlayScreen),
-  YourPlayers: withScreenBackground(YourPlayersScreen),
-  GameDetail: withScreenBackground(GameDetailScreen),
-  LeagueDetail: withScreenBackground(LeagueDetailRedirect),
-  TeamRoster: withScreenBackground(TeamRosterScreen),
+  Onboarding: withScreenBackground(OnboardingScreen, 'Onboarding'),
+  Home: withScreenBackground(HomeScreen, 'Home'),
+  Desk: withScreenBackground(DeskRedirectScreen, 'Desk'),
+  Moves: withScreenBackground(MovesScreen, 'Moves'),
+  Play: withScreenBackground(PlayScreen, 'Play'),
+  YourPlayers: withScreenBackground(YourPlayersScreen, 'YourPlayers'),
+  GameDetail: withScreenBackground(GameDetailScreen, 'GameDetail'),
+  LeagueDetail: withScreenBackground(LeagueDetailRedirect, 'LeagueDetail'),
+  TeamRoster: withScreenBackground(TeamRosterScreen, 'TeamRoster'),
   // The paywall and the lapsed-trial page are modals with their own solid colour.
   Paywall: PaywallScreen,
   TrialLapsed: TrialLapsedScreen,
-  News: withScreenBackground(NewsScreen),
-  More: withScreenBackground(MoreScreen),
-  Design: withScreenBackground(DesignScreen),
-  SampleLeague: withScreenBackground(SampleLeagueScreen),
-  LegalPage: withScreenBackground(LegalPageScreen),
-  HowWeEvaluate: withScreenBackground(HowWeEvaluateScreen),
-  FirstLeagueGuide: withScreenBackground(FirstLeagueGuideScreen),
-  Basketball: withScreenBackground(BasketballScreen),
-  BasketballRecap: withScreenBackground(BasketballRecapScreen),
-  Players: withScreenBackground(PlayersScreen),
-  PlayerDetail: withScreenBackground(PlayerDetailScreen),
-  PlayerCompare: withScreenBackground(PlayerCompareScreen),
-  GmTargets: withScreenBackground(GmTargetsRedirect),
-  TeamStance: withScreenBackground(TeamStanceRedirect),
-  GmPlan: withScreenBackground(EspnGmPlanScreen),
-  TradeHistory: withScreenBackground(TradeHistoryScreen),
-  Community: withScreenBackground(CommunityScreen),
-  Features: withScreenBackground(FeaturesScreen),
-  Waivers: withScreenBackground(EspnWaiversScreen),
-  Recap: withScreenBackground(RecapRedirect),
-  Dashboard: withScreenBackground(EspnDashboardScreen),
-  Trades: withScreenBackground(TradesScreen),
-  TradeOffer: withScreenBackground(TradeOfferScreen),
-  Teams: withScreenBackground(TeamsScreen),
-  PlayoffOdds: withScreenBackground(PlayoffOddsRedirect),
-  Games: withScreenBackground(EspnGamesScreen),
-  Commissioner: withScreenBackground(EspnCommissionerScreen),
-  DraftCenter: withScreenBackground(EspnDraftCenterScreen),
-  FantasySim: withScreenBackground(EspnFantasySimScreen),
-  PickDetail: withScreenBackground(EspnPickDetailScreen),
-  MyTeam: withScreenBackground(MyTeamScreen),
-  Matchup: withScreenBackground(EspnMatchupScreen),
-  Alerts: withScreenBackground(AlertsRedirect),
-  CollegeProspects: withScreenBackground(CollegeProspectsScreen),
-  Portfolio: withScreenBackground(PortfolioRedirect),
-  GmGame: withScreenBackground(GmGameScreen),
-  SimLeagues: withScreenBackground(SimLeaguesScreen),
-  SimLeagueDetail: withScreenBackground(SimLeagueDetailScreen),
-  SimLeaderboard: withScreenBackground(SimLeaderboardScreen),
-  SimDailyBoard: withScreenBackground(SimDailyBoardScreen),
-  SimGauntlet: withScreenBackground(SimGauntletScreen),
-  SimGauntletNight: withScreenBackground(SimGauntletNightScreen),
-  SimProfile: withScreenBackground(SimProfileScreen),
-  SimLeagueLineup: withScreenBackground(SimLeagueLineupScreen),
-  SimLeagueCommissioner: withScreenBackground(SimLeagueCommissionerScreen),
-  SimLeagueTrades: withScreenBackground(SimLeagueTradesScreen),
-  SimLeagueChat: withScreenBackground(SimLeagueChatScreen),
-  SimLeagueDraft: withScreenBackground(SimLeagueDraftScreen),
-  SimLeaguePlayers: withScreenBackground(SimLeaguePlayersScreen),
-  SimLeagueFeed: withScreenBackground(SimLeagueFeedScreen),
-  SimLeagueSeason: withScreenBackground(SimLeagueSeasonScreen),
-  SimLobby: withScreenBackground(SimLobbyScreen),
-  SimLobbyCreate: withScreenBackground(SimLobbyCreateScreen),
-  SimLobbyDetail: withScreenBackground(SimLobbyDetailScreen),
-  FriendLeagueHome: withScreenBackground(FriendLeagueHomeScreen),
-  FriendInvite: withScreenBackground(FriendInviteScreen),
-  Friends: withScreenBackground(FriendsScreen),
-  FriendAdd: withScreenBackground(FriendAddScreen),
-  Lesson: withScreenBackground(LessonScreen),
-  FounderAnalytics: withScreenBackground(FounderAnalyticsScreen),
-  LiveDraft: withScreenBackground(LiveDraftRedirect),
-  GuessThePlayerLeaderboard: withScreenBackground(EspnGuessLeaderboardScreen),
+  News: withScreenBackground(NewsScreen, 'News'),
+  More: withScreenBackground(MoreScreen, 'More'),
+  Design: withScreenBackground(DesignScreen, 'Design'),
+  SampleLeague: withScreenBackground(SampleLeagueScreen, 'SampleLeague'),
+  LegalPage: withScreenBackground(LegalPageScreen, 'LegalPage'),
+  HowWeEvaluate: withScreenBackground(HowWeEvaluateScreen, 'HowWeEvaluate'),
+  FirstLeagueGuide: withScreenBackground(FirstLeagueGuideScreen, 'FirstLeagueGuide'),
+  Basketball: withScreenBackground(BasketballScreen, 'Basketball'),
+  BasketballRecap: withScreenBackground(BasketballRecapScreen, 'BasketballRecap'),
+  Players: withScreenBackground(PlayersScreen, 'Players'),
+  PlayerDetail: withScreenBackground(PlayerDetailScreen, 'PlayerDetail'),
+  PlayerCompare: withScreenBackground(PlayerCompareScreen, 'PlayerCompare'),
+  GmTargets: withScreenBackground(GmTargetsRedirect, 'GmTargets'),
+  TeamStance: withScreenBackground(TeamStanceRedirect, 'TeamStance'),
+  GmPlan: withScreenBackground(EspnGmPlanScreen, 'GmPlan'),
+  TradeHistory: withScreenBackground(TradeHistoryScreen, 'TradeHistory'),
+  Community: withScreenBackground(CommunityScreen, 'Community'),
+  Features: withScreenBackground(FeaturesScreen, 'Features'),
+  Waivers: withScreenBackground(EspnWaiversScreen, 'Waivers'),
+  Recap: withScreenBackground(RecapRedirect, 'Recap'),
+  Dashboard: withScreenBackground(EspnDashboardScreen, 'Dashboard'),
+  Trades: withScreenBackground(TradesScreen, 'Trades'),
+  TradeOffer: withScreenBackground(TradeOfferScreen, 'TradeOffer'),
+  Teams: withScreenBackground(TeamsScreen, 'Teams'),
+  PlayoffOdds: withScreenBackground(PlayoffOddsRedirect, 'PlayoffOdds'),
+  Games: withScreenBackground(EspnGamesScreen, 'Games'),
+  Commissioner: withScreenBackground(EspnCommissionerScreen, 'Commissioner'),
+  DraftCenter: withScreenBackground(EspnDraftCenterScreen, 'DraftCenter'),
+  FantasySim: withScreenBackground(EspnFantasySimScreen, 'FantasySim'),
+  PickDetail: withScreenBackground(EspnPickDetailScreen, 'PickDetail'),
+  MyTeam: withScreenBackground(MyTeamScreen, 'MyTeam'),
+  Matchup: withScreenBackground(EspnMatchupScreen, 'Matchup'),
+  Alerts: withScreenBackground(AlertsRedirect, 'Alerts'),
+  CollegeProspects: withScreenBackground(CollegeProspectsScreen, 'CollegeProspects'),
+  Portfolio: withScreenBackground(PortfolioRedirect, 'Portfolio'),
+  GmGame: withScreenBackground(GmGameScreen, 'GmGame'),
+  SimLeagues: withScreenBackground(SimLeaguesScreen, 'SimLeagues'),
+  SimLeagueDetail: withScreenBackground(SimLeagueDetailScreen, 'SimLeagueDetail'),
+  SimLeaderboard: withScreenBackground(SimLeaderboardScreen, 'SimLeaderboard'),
+  SimDailyBoard: withScreenBackground(SimDailyBoardScreen, 'SimDailyBoard'),
+  SimGauntlet: withScreenBackground(SimGauntletScreen, 'SimGauntlet'),
+  SimGauntletNight: withScreenBackground(SimGauntletNightScreen, 'SimGauntletNight'),
+  SimProfile: withScreenBackground(SimProfileScreen, 'SimProfile'),
+  SimLeagueLineup: withScreenBackground(SimLeagueLineupScreen, 'SimLeagueLineup'),
+  SimLeagueCommissioner: withScreenBackground(SimLeagueCommissionerScreen, 'SimLeagueCommissioner'),
+  SimLeagueTrades: withScreenBackground(SimLeagueTradesScreen, 'SimLeagueTrades'),
+  SimLeagueChat: withScreenBackground(SimLeagueChatScreen, 'SimLeagueChat'),
+  SimLeagueDraft: withScreenBackground(SimLeagueDraftScreen, 'SimLeagueDraft'),
+  SimLeaguePlayers: withScreenBackground(SimLeaguePlayersScreen, 'SimLeaguePlayers'),
+  SimLeagueFeed: withScreenBackground(SimLeagueFeedScreen, 'SimLeagueFeed'),
+  SimLeagueSeason: withScreenBackground(SimLeagueSeasonScreen, 'SimLeagueSeason'),
+  SimLobby: withScreenBackground(SimLobbyScreen, 'SimLobby'),
+  SimLobbyCreate: withScreenBackground(SimLobbyCreateScreen, 'SimLobbyCreate'),
+  SimLobbyDetail: withScreenBackground(SimLobbyDetailScreen, 'SimLobbyDetail'),
+  FriendLeagueHome: withScreenBackground(FriendLeagueHomeScreen, 'FriendLeagueHome'),
+  FriendInvite: withScreenBackground(FriendInviteScreen, 'FriendInvite'),
+  Friends: withScreenBackground(FriendsScreen, 'Friends'),
+  FriendAdd: withScreenBackground(FriendAddScreen, 'FriendAdd'),
+  Lesson: withScreenBackground(LessonScreen, 'Lesson'),
+  FounderAnalytics: withScreenBackground(FounderAnalyticsScreen, 'FounderAnalytics'),
+  LiveDraft: withScreenBackground(LiveDraftRedirect, 'LiveDraft'),
+  GuessThePlayerLeaderboard: withScreenBackground(EspnGuessLeaderboardScreen, 'GuessThePlayerLeaderboard'),
 };
 
 /** The destinations most sessions open first, warmed one per turn once the first screen has settled (see RootNavigator). */

@@ -208,6 +208,17 @@ class GameState:
         new.__dict__.update(_dup(self.__dict__))
         return new
 
+    def packed(self) -> bytes:
+        """This state as one small block of bytes (``unpacked`` gives back an independent copy): how a process keeps many leagues ready."""
+
+        return marshal.dumps(self.__dict__)
+
+    @classmethod
+    def unpacked(cls, data: bytes) -> "GameState":
+        new = cls.__new__(cls)
+        new.__dict__.update(marshal.loads(data))
+        return new
+
     @classmethod
     def from_dict(cls, snapshot: GameSnapshot, raw: Mapping[str, Any]) -> "GameState":
         state = cls(snapshot)

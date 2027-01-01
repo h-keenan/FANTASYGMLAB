@@ -62,3 +62,66 @@ def test_legal_destinations_are_available_in_platform_registry():
     }
 
     assert set(legal_pages.LEGAL_PAGE_KEYS).issubset(destination_keys)
+
+
+# --- Per-surface wording and the Pro benefit list -------------------------------------------------
+
+
+def _text(platform: str) -> str:
+    from modules import legal_pages
+
+    pages = legal_pages.LEGAL_PAGES_BY_PLATFORM[platform].values()
+    return "\n".join(
+        [page.kicker + "\n" + page.note for page in pages]
+        + [x for page in pages for s in page.sections for x in (s.title, *s.paragraphs, *s.bullets)]
+    )
+
+
+def test_iphone_app_reads_apple_wording_only():
+    text = _text("ios")
+    for word in ("Stripe", "Google Play", "Android", "web app", "Premium"):
+        assert word not in text, word
+    assert "Apple ID" in text
+
+
+def test_android_app_reads_google_wording_only():
+    text = _text("android")
+    for word in ("Stripe", "Apple ID", "Settings > [your name]", "web app", "Premium"):
+        assert word not in text, word
+    assert "Google Play" in text
+
+
+def test_web_reads_web_wording_only():
+    text = _text("web")
+    assert "Stripe" in text
+    for word in ("Apple ID", "Google Play Store", "Android", "Premium"):
+        assert word not in text, word
+
+
+def test_legal_pages_is_the_web_wording():
+    from modules import legal_pages
+
+    assert legal_pages.LEGAL_PAGES is legal_pages.LEGAL_PAGES_BY_PLATFORM["web"]
+
+
+def test_pro_benefits_come_from_the_one_shared_list_on_every_surface():
+    from modules import legal_pages, premium_benefits
+
+    expected = tuple(f"{r['label']}: {r['pro']} (Free: {r['free']})" for r in premium_benefits.premium_comparison())
+    assert len(expected) >= 5
+    for platform in legal_pages.PLATFORMS:
+        section = next(s for s in legal_pages.LEGAL_PAGES_BY_PLATFORM[platform]["subscription_terms"].sections if s.title == "What Pro includes")
+        assert section.bullets == expected
+
+
+def test_terms_promises_do_not_change_with_the_surface():
+    from modules import legal_pages
+
+    for platform in legal_pages.PLATFORMS:
+        pages = legal_pages.LEGAL_PAGES_BY_PLATFORM[platform]
+        for key in ("subscription_terms", "refund"):
+            blob = " ".join(x for s in pages[key].sections for x in (*s.paragraphs, *s.bullets))
+            assert "does not refund the current billing period" in blob
+            assert "Pro" in pages[key].kicker
+    ios = _text("ios")
+    assert "at least 24 hours before renewal" in ios

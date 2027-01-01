@@ -26,7 +26,7 @@ import { OVER_COMMITTED_NOTE, claimSubtitle, claimsStanding, overCommitted } fro
 import {
   CLAIMS_NOTE,
   LEAGUES_NOT_OPEN,
-  LEAGUE_AI_RUNNING,
+  awayTakenText,
   LEAGUE_FIND_PLAYERS,
   LEAGUE_LOAD_ERROR,
   LEAGUE_REFRESH_ERROR,
@@ -107,7 +107,7 @@ function SimLeagueLineupClassic({ id }: { id: string }) {
       {ai ? (
         <Surface>
           <div className="flex flex-col gap-2" data-testid="ai-seat">
-            <p className="text-sm" role="status">{LEAGUE_AI_RUNNING}</p>
+            <p className="text-sm" role="status">{awayTakenText(day?.you.away)}</p>
             <Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onClick={async () => settle(await cmd.run({ kind: "check_in" }, server.week), "You are back in control.")}>{LEAGUE_TAKE_BACK}</Button>
           </div>
         </Surface>

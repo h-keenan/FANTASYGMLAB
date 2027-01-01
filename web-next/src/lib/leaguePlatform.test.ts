@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ESPN_SUPPORTED_SEGMENTS, IMPORTED_LEAGUE_ROUTES, LEAGUE_PAGE_ROUTE, availableLeagueHref, espnUnavailableLeagueId, importedPlatformLabel, leagueServes, leaguePageAvailable, isEspnLeagueId, leagueHomePath, leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from "./leaguePlatform";
+import { ESPN_SUPPORTED_SEGMENTS, IMPORTED_LEAGUE_ROUTES, LEAGUE_PAGE_ROUTE, availableLeagueHref, espnSeasonOptions, espnUnavailableLeagueId, importedPlatformLabel, leagueServes, leaguePageAvailable, isEspnLeagueId, leagueHomePath, leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from "./leaguePlatform";
 
 const ESPN_ID = "espn:42654852:2026";
 const ENCODED = encodeURIComponent(ESPN_ID);
@@ -115,5 +115,13 @@ describe("the one list of what an imported league serves", () => {
       for (const route of ["/dashboard", "/players/search", "/players/9221/rank", "/archive", "/restore"]) expect(leagueServes(id, route), `${id} ${route}`).toBe(true);
       for (const route of ["/waivers", "/idp/values", "/games/season-sim", "/guillotine", "/keepers", "/playoff-odds", "/teams/3/sheet", "/trade-target"]) expect(leagueServes(id, route), `${id} ${route}`).toBe(false);
     }
+  });
+});
+
+describe("import season picker", () => {
+  it("lists the seasons newest first, with next season once the new year has started", () => {
+    expect(espnSeasonOptions(new Date(2026, 11, 31))).toEqual([2026, 2025, 2024]);
+    expect(espnSeasonOptions(new Date(2027, 0, 1))).toEqual([2027, 2026, 2025, 2024]);
+    expect(espnSeasonOptions(new Date(2027, 8, 10))).toEqual([2027, 2026, 2025]);
   });
 });

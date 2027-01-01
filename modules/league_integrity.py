@@ -34,7 +34,7 @@ from __future__ import annotations
 import statistics
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from modules import trade_value_bands
+from modules import lineup_assignment, trade_value_bands
 from modules.coerce import float_nan_to_none_blank
 
 # ---------------------------------------------------------------------------
@@ -188,31 +188,19 @@ def best_lineup(
 ) -> tuple[dict[int, str], float]:
     """Best legal lineup. ``candidates``: player_id -> (position, score).
 
-    Fills the narrowest slots first and takes the best remaining eligible
-    player for each. That is optimal when flex eligibility nests (RB/WR/TE
-    inside FLEX inside SUPER_FLEX), which covers Sleeper's standard formats.
-    Returns ({slot_index: player_id}, total).
+    Seats the best players the slots can take (``modules.lineup_assignment``,
+    exact even when flex slots overlap). Returns ({slot_index: player_id}, total).
     """
 
-    order = sorted(range(len(slots)), key=lambda i: (len(_SLOT_ELIGIBLE.get(slots[i], ())) or 99, i))
-    used: set[str] = set()
-    chosen: dict[int, str] = {}
-    total = 0.0
-    for idx in order:
-        eligible = _SLOT_ELIGIBLE.get(slots[idx])
-        if not eligible:
-            continue
-        best_id = None
-        best_score = None
-        for pid, (pos, score) in candidates.items():
-            if pid in used or pos not in eligible:
-                continue
-            if best_score is None or score > best_score:
-                best_id, best_score = pid, score
-        if best_id is not None and best_score is not None:
-            used.add(best_id)
-            chosen[idx] = best_id
-            total += best_score
+    # The one lineup fill (modules.lineup_assignment): narrowest slots first, a true best assignment when flex slots overlap.
+    order = [i for i in sorted(range(len(slots)), key=lambda i: (len(_SLOT_ELIGIBLE.get(slots[i], ())) or 99, i)) if _SLOT_ELIGIBLE.get(slots[i])]
+    ranked = sorted(candidates.items(), key=lambda item: -item[1][1])
+    filled = lineup_assignment.assign_to_slots(
+        [(pid, pos) for pid, (pos, _score) in ranked],
+        [(idx, frozenset(_SLOT_ELIGIBLE[slots[idx]])) for idx in order],
+    )
+    chosen: dict[int, str] = dict(filled)
+    total = float(sum(candidates[pid][1] for pid in chosen.values()))
     return chosen, total
 
 

@@ -23,7 +23,8 @@ import { navigationRef } from './navigationRef';
 import { isFriendCreateUrl, joinCodeFromUrl } from '../lib/friendLeagues';
 import { friendTokenFromUrl } from '../lib/simFriends';
 import { peekPendingFriendAdd, takePendingFriendAdd } from '../lib/pendingFriendAdd';
-import { peekPendingJoin } from '../lib/pendingJoin';
+import { peekPendingJoin, restorePendingJoin } from '../lib/pendingJoin';
+import '../lib/pendingJoinStorage';
 
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
@@ -34,6 +35,7 @@ import { PlayerQuickViewProvider } from '../context/PlayerQuickViewContext';
 import type { OfferPrefill } from '../lib/tradeOffer';
 import type { MultiTransfer } from '../lib/multiTeamTrade';
 import LoadingScreen from '../screens/LoadingScreen';
+import { withinDeadline } from '../lib/onboardingGate';
 import { trackScreen } from '../lib/analytics';
 import { isLegacyRedirectRoute } from '../lib/homeRedirects';
 import { preloadInSequence } from '../lib/lazyModule';
@@ -49,6 +51,9 @@ import { SCREEN_COMPONENTS, TOP_SCREEN_LOADERS } from './screens';
 import { ROOT_ONLY_PAGES, TAB_STACK_PAGES, TABS_ROUTE, type RootRouteName } from './routeTable';
 import { clearParkedTabs, rootTabsRouter, tabsRouteParams } from './tabsRouter';
 import { UsernameGateProvider } from '../context/UsernameGateContext';
+
+/** Deadline for each device-storage read that decides the cold-start screen. */
+const LAUNCH_READ_MS = 3000;
 
 
 
@@ -319,14 +324,24 @@ export default function RootNavigator() {
   }, []);
   useEffect(() => {
     if (!session) return;
-    const resumed = peekPendingJoin();
-    if (resumed) setPendingFriend({ kind: 'join', code: resumed.code });
+    let cancelled = false;
+    let addResumed = false;
+    // A lobby ask made before the app was ended (the confirmation mail) is read back from the device first, once, if it is under an hour old.
+    void restorePendingJoin().then(() => {
+      if (cancelled || addResumed) return;
+      const resumed = peekPendingJoin();
+      if (resumed) setPendingFriend({ kind: 'join', code: resumed.code });
+    });
     // A friend link opened while signed out resumes after sign-in (memory only, taken once).
     const resumedAdd = peekPendingFriendAdd();
     if (resumedAdd) {
       takePendingFriendAdd();
+      addResumed = true; // the friend link wins, as before
       setPendingFriend({ kind: 'add', token: resumedAdd });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [session]);
   useEffect(() => {
     if (!pendingFriend || loading) return;
@@ -432,7 +447,9 @@ export default function RootNavigator() {
       let trialLapseUnseen = false;
       if (onboardingComplete === true) {
         try {
-          last = await getLastLeague();
+          // Device-storage reads, each with a deadline: a stuck read opens Home instead of holding the loading screen.
+          const lastRead = await withinDeadline(getLastLeague(), LAUNCH_READ_MS);
+          last = lastRead === 'timeout' ? null : lastRead;
           if (last) {
             // Purchase state is normally local, but if it is slow to answer we cannot rule a lapse out: go via Home,
             // which runs the trial-lapse redirect itself, rather than risk skipping it.
@@ -440,7 +457,7 @@ export default function RootNavigator() {
               lapsedTrialExpiration(),
               new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 1500)),
             ]);
-            trialLapseUnseen = lapse === 'timeout' || (Boolean(lapse) && (await getShownTrialLapseExpiration()) !== lapse);
+            trialLapseUnseen = lapse === 'timeout' || (Boolean(lapse) && (await withinDeadline(getShownTrialLapseExpiration(), LAUNCH_READ_MS)) !== lapse);
           }
         } catch {
           last = null;

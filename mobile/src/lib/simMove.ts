@@ -6,7 +6,7 @@
 // screen supplies the handlers.
 
 import { badgeFromTag, type BadgeInput } from "./playerBadges";
-import { realLockLine, realPointsLine, type RealPlayerWeek } from "./simReal";
+import { realRowLine, type RealPlayerWeek } from "./simReal";
 import { simBoardProjection, simDraftMeta, simDraftRowChips, simRowBadges } from "./simDraft";
 import { simBlockTag, simUntouchableTag } from "./simGame";
 import { simGradeOf, simGradeText, type SimGradeInput } from "./simGrade";
@@ -51,10 +51,15 @@ export interface SimMoveInput {
   changeSlot?: string | null;
   lineupLocked?: boolean;
   canCut?: boolean;
+  /** A private league: he is in a trade both sides agreed to that has not gone through, so the server refuses to drop or trade him. */
+  inTrade?: boolean;
   /** Put on / take off the trade block; omit when blocks are off or he is not tradable. */
   block?: { on: boolean } | null;
   profile?: boolean;
 }
+
+/** Why a player in an agreed trade has no Cut: the server answers a drop of him with `player_in_trade` and this same sentence. */
+export const SIM_IN_TRADE_NOTE = "He is in a trade that was already agreed, so he cannot be dropped or traded until it goes through.";
 
 function surname(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -93,7 +98,7 @@ export function simMoveSpecs(input: SimMoveInput): SimMoveSpec[] {
   if (first) first.primary = true;
   if (input.block) out.push({ kind: "block", label: input.block.on ? "Off the block" : "Block" });
   if (input.profile) out.push({ kind: "profile", label: "Profile" });
-  if (input.canCut && !kickedOff) out.push({ kind: "cut", label: "Cut", danger: true, confirm: `Cut ${surname(player.name)}?` });
+  if (input.canCut && !kickedOff && !input.inTrade) out.push({ kind: "cut", label: "Cut", danger: true, confirm: `Cut ${surname(player.name)}?` });
   return out;
 }
 
@@ -103,6 +108,7 @@ export function simMoveSpecs(input: SimMoveInput): SimMoveSpec[] {
 export function simMoveNotes(input: SimMoveInput): string[] {
   const notes: string[] = [];
   if ((input.player as RealPlayerWeek).locked === true) notes.push("His game has started, so he cannot be moved, dropped or traded until the week settles.");
+  if (input.inTrade) notes.push(SIM_IN_TRADE_NOTE);
   if (!input.reserve) return notes;
   for (const action of simReserveActions(input.player, input.reserve)) {
     if (action.check.ok) continue;
@@ -152,10 +158,15 @@ export function simAccordionRowModel(
   const isReal = opts.real ?? (real.locked !== undefined || real.points_state !== undefined || real.nfl_status !== undefined); // a real NFL league's player: no projection exists, his real week does
   const proj = isReal ? 0 : simBoardProjection(player).value;
   if (isReal) {
-    const lock = realLockLine(real);
-    const points = realPointsLine(real);
-    if (lock) parts.push({ key: "lock", text: lock, tone: real.bye ? "warning" : real.locked ? "muted" : undefined });
-    if (points) parts.push({ key: "points", text: points, tone: real.points_state === "provisional" ? "accent" : "muted" });
+    const rank = (player as { overall_rank?: number | null }).overall_rank;
+    if (rank) parts.push({ key: "rank", text: `Rank ${rank}` });
+    const line = realRowLine(real);
+    if (line) {
+      // a lineup or list row of a played week: one clear second line, and "Bye N" only in the week of the bye or the week before
+      const near = opts.week != null && real.bye_week != null && real.bye_week >= opts.week && real.bye_week <= opts.week + 1;
+      for (let i = parts.length - 1; i >= 0; i -= 1) if (parts[i].key === "bye" && !near) parts.splice(i, 1);
+      parts.push({ key: "lock", text: line, tone: real.bye ? "warning" : real.locked ? "muted" : real.points_state === "provisional" ? "accent" : undefined });
+    }
     if (real.nfl_status && real.nfl_status !== "Active") parts.push({ key: "nfl", text: real.nfl_status, tone: real.nfl_status === "Doubtful" ? "warning" : "danger" });
   } else parts.push({ key: "proj", text: `PROJ ${Number.isFinite(proj) ? proj.toFixed(1) : "-"}` });
   for (const stat of opts.stats ?? []) {

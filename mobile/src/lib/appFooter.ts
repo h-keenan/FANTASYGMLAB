@@ -14,8 +14,11 @@ import { familyRoute, familyTabOptions } from './pageFamilyRoutes.ts';
 import { barPillBottomOffset, BAR_PILL_HEIGHT } from './bottomBarMetrics.ts';
 import { TERMS } from './terms.ts';
 
-/** The footer is a phone control: from this window width up (tablets) the orb keeps floating. Web's shell breaks at 1024. */
-export const FOOTER_MAX_WIDTH = 768;
+/**
+ * The footer is the same on every screen width (App Review tests on an iPad): one pill, centred, never wider than this.
+ * A phone is narrower, so there it still spans the screen minus the side margins exactly as before.
+ */
+export const FOOTER_PILL_MAX_WIDTH = 560;
 
 /**
  * Routes with no footer: the first-run flow, the paid / lapsed modals and legal text. The Fantasy Sim home (GmGame) has the Sim bar (Home, Leagues,
@@ -29,11 +32,11 @@ export function footerRouteAllowed(routeName: string | null | undefined): boolea
 
 /**
  * Whether the footer is drawn at all right now (the orb stops floating exactly when this is true). With no league it still is, showing the
- * website's four tabs for that case (footerTabs); the first-run flow, signed-out screens, the Sim and tablets keep none. Until the last
+ * website's four tabs for that case (footerTabs); the first-run flow, signed-out screens and the Sim keep none. Until the last
  * league has been read (`leagueKnown` false) there is no bar, so the wrong set of tabs never flashes.
  */
-export function footerEnabled(opts: { routeName: string | null | undefined; windowWidth: number; simOwnsChrome: boolean; hideChrome: boolean; leagueKnown?: boolean }): boolean {
-  return !opts.hideChrome && !opts.simOwnsChrome && opts.windowWidth < FOOTER_MAX_WIDTH && footerRouteAllowed(opts.routeName) && opts.leagueKnown !== false;
+export function footerEnabled(opts: { routeName: string | null | undefined; simOwnsChrome: boolean; hideChrome: boolean; leagueKnown?: boolean }): boolean {
+  return !opts.hideChrome && !opts.simOwnsChrome && footerRouteAllowed(opts.routeName) && opts.leagueKnown !== false;
 }
 
 export type FooterLeague = { leagueId: string; leagueName: string };

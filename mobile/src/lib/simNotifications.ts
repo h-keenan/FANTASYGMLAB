@@ -17,6 +17,8 @@ export interface SimNotification {
   id: string;
   /** The event-log sequence it came from (or a stable synthetic one for state-derived items); newest first. */
   seq: number;
+  /** When the event was written. An Undo deletes events and the replay reuses their seq numbers, written later: this tells the run apart. Absent on an older server. */
+  at?: string;
   week: number;
   kind: string;
   /** A Fantasy Sim glyph name (SimGlyph). */
@@ -35,6 +37,8 @@ export interface SimNotificationsResponse {
   items?: SimNotification[];
   unread?: number;
   seq?: number;
+  /** When the newest event was written (see SimNotification.at). */
+  at?: string;
 }
 
 export type SimNotifTab = "home" | "team" | "players" | "trades" | "league";
@@ -55,6 +59,34 @@ export function simMoreBadgeSources(items: readonly SimNotification[], cursor: n
     rosterInjuries: fresh.filter((i) => i.kind === "injury").length,
     simWeekReady: fresh.some((i) => i.kind === "recap") ? 1 : 0,
   };
+}
+
+/**
+ * After an Undo the log is rewritten from some seq on, and the replayed weeks come back under the same seq numbers, below a cursor kept as
+ * "the highest seq ever seen". `at` (when the cursor was last moved to the newest event) says which items are replays: one at or below the
+ * cursor's seq but written AFTER it is new, so the cursor drops to just before the first such item (what was read before the fork stays
+ * read, and nothing else is touched). A server that does not stamp events sends no `at`: then a log whose newest number is below the
+ * cursor is reset to that number. Idempotent: the cursor it returns gives the same answer again.
+ */
+export function simNotifReconcile(
+  seq: number,
+  at: string,
+  items: readonly Pick<SimNotification, "seq" | "at">[],
+  latest: { seq: number; at?: string },
+): number {
+  if (at) {
+    const replayed = items.filter((i) => i.at && i.at > at && i.seq <= seq).map((i) => i.seq);
+    if (replayed.length > 0) return Math.min(seq, Math.min(...replayed) - 1);
+  }
+  return latest.seq < seq ? latest.seq : seq;
+}
+
+/** localStorage / AsyncStorage keys of the time each cursor was last moved (see simNotifReconcile). */
+export function simNotifMarkKey(gameId: string): string {
+  return `fgl:sim-notif-read-at:${gameId}`;
+}
+export function simBannerMarkKey(gameId: string): string {
+  return `fgl:sim-banner-seen-at:${gameId}`;
 }
 
 /** The new cursor when everything is read: the response's latest seq (never moves backwards). */

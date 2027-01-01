@@ -12,7 +12,7 @@ import { SimHomeTab } from './SimGameHome';
 import { SimMyTeamSettings, SimUntouchableToggle } from './SimMyTeamSettings';
 import { SimFinalView } from './SimGameRecap';
 import { SimLeagueRecapEntry } from './SimLeagueRecap';
-import { SimRealWeekNote } from './SimRealWeek';
+import { SimRealCredit, SimRealWeekNote } from './SimRealWeek';
 import { SimNotice, SimOpenersProvider, SimRowAccordion, createSimStyles, type SimCtx } from './SimGameParts';
 import type { PickTapRef } from './PlayerOpenContext';
 import { SimPlayerSheet } from './SimGamePlayers';
@@ -42,7 +42,7 @@ import {
 } from '../lib/simGame';
 import type { SimTab } from '../lib/simGameFlow';
 import type { TradeLink } from '../lib/simFriendTrades';
-import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from '../lib/simLeagues';
+import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel } from '../lib/simLeagues';
 import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings } from '../lib/simMySettings';
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from '../lib/simSource';
@@ -77,18 +77,26 @@ function useSimStyles() {
   return useMemo(() => createSimStyles(colors), [colors]);
 }
 
-/** While an AI GM plays this seat (or nobody does, because this person turned the AI off): say so, and give the seat back with one tap (any move does the same). */
+/**
+ * Two notes about being away, each with one tap that counts as being here (any move does the same; only looking at the league does not):
+ * after a missed week, a calm warning that an AI GM takes the team after one more; once an AI GM runs the seat, what it does and the way back.
+ */
 function SimLeagueSeatNote({ id, week, caps, onBack, onSettings }: { id: string; week: number; caps: SimCaps; onBack: () => void; onSettings: () => void }) {
   const cmd = useLeagueCommand(id);
   const common = useSimStyles();
-  if (caps.seat_mode !== 'autopilot') return null;
+  const taken = caps.seat_mode === 'autopilot';
+  const warn = taken ? null : awayWarning(caps.away);
+  if (!taken && !warn) return null;
   const mine = hasMySettings(caps.my_settings) ? caps.my_settings : null;
+  // This person switched the AI off for their own team, so nobody runs it: say that, not that an AI GM does.
+  const heldByChoice = mine != null && !mine.ai_cover.on && !mine.ai_cover.by_commissioner;
   return (
     <Surface primary>
-      <View style={common.stack} testID="ai-seat">
-        <AppText style={common.muted} accessibilityLiveRegion="polite">{mine && !mine.ai_running ? MY_SETTINGS_AWAY_NO_AI : LEAGUE_AI_RUNNING}</AppText>
+      <View style={common.stack} testID={taken ? 'ai-seat' : 'away-warning'}>
+        {warn ? <AppText style={common.bodyStrong}>{warn.title}</AppText> : null}
+        <AppText style={common.small} accessibilityLiveRegion="polite">{warn ? warn.line : heldByChoice ? MY_SETTINGS_AWAY_NO_AI : awayTakenText(caps.away)}</AppText>
         <Button
-          label={LEAGUE_TAKE_BACK}
+          label={warn ? warn.button : LEAGUE_TAKE_BACK}
           loading={cmd.busy}
           disabled={caps.closed}
           disabledReason={caps.closed ? 'Moves are closed until game time passes.' : undefined}
@@ -210,7 +218,8 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
   if (phase === 'loading' || !game || !ctx) return frame(<SkeletonCard />);
   // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
   const over = game.status === 'complete' && caps.can_review;
-  if (screen === 'season' ? !over : !playing) return <>{fallback}</>;
+  // A finished real league keeps its League page: the final standings, never a dead end.
+  if (screen === 'season' ? !over : screen === 'league' && game.status === 'complete' && caps.real ? false : !playing) return <>{fallback}</>;
   if (screen === 'trades' && caps.real) return <>{fallback}</>; // a real league trades with people only: the people-only page
 
   return frame(
@@ -218,7 +227,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
       <SimOpenersProvider ctx={ctx}>
         <View style={{ gap: 12 }} testID="league-game">
           <SimLeagueClock caps={caps} />
-          <SimRealWeekNote caps={caps} />
+          <SimRealWeekNote caps={caps} screen={screen === 'home' ? 'home' : screen === 'players' ? 'players' : 'other'} />
           {screen === 'season' ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} onSettings={() => onTab('team')} />}
           <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
@@ -232,6 +241,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
           ) : null}
           {screen === 'players' ? <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTab('trades', { partner: player.owner?.team_id ?? undefined, get: player.id })} /> : null}
           {screen === 'trades' ? <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} /> : null}
+          {screen === 'season' ? null : <SimRealCredit caps={caps} />}
         </View>
         <HoldWhileClosing>
           {sheetPlayer ? (

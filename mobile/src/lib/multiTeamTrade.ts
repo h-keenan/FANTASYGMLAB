@@ -129,7 +129,7 @@ export interface MultiTeamTradeResponse {
   counts_against_free_limit?: boolean;
   is_premium?: boolean;
   veto_locked?: boolean;
-  veto_upsell?: { title?: string; body?: string } | null;
+  veto_upsell?: { title?: string; body?: string; cta?: string } | null;
 }
 
 // ---------------------------------------------------------------------------

@@ -48,7 +48,7 @@ export default function PlayScreen() {
 
   const rows: Row[] = [
     { key: 'quick', icon: 'flash', color: colors.premium, title: 'Quick game', detail: 'Jump straight into a short game', go: () => navigation.navigate('GmGame', { quickStart: true }) },
-    { key: 'lobby', icon: 'globe', color: colors.accent, title: 'Public sim leagues', detail: 'Join a league that is open to everyone', go: () => navigation.navigate('SimLobby') },
+    { key: 'lobby', icon: 'globe', color: colors.accent, title: 'Join a sim league', detail: "With a friend's code, or one open to everyone", go: () => navigation.navigate('SimLobby') },
     { key: 'friends', icon: 'people', color: colors.violet, title: 'Start a sim league with friends', detail: 'Make a league and share its code', go: () => navigation.navigate('SimLobbyCreate') },
     { key: 'games', icon: 'trophy', color: colors.success, title: 'Games', detail: firstLeague ? "What-if simulator and weekly pick'em for your league" : 'Connect a league to use the what-if simulator and pick\'em', go: () => void withLeague('Games') },
   ];

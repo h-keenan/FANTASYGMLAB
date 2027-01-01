@@ -487,7 +487,9 @@ MODEL_NUMBERS = ("you_projection", "opp_projection", "your_projection", "opponen
                  # the same model in the recap, the wrapped cards and the season review: expected points, win totals, grades, the draft's market value
                  "proj", "expected", "expected_wins", "over_proj", "projected", "gain_now", "gain_ros", "value_over_adp", "grade", "grade_letter", "grade_points",
                  "floor", "ceiling", "adp")  # on a team, matchup or arc row: numbers of the simulated model (a real league has none)
-WRAPPED_MODEL_CARDS = frozenset({"bust", "steal", "luck", "grade"})
+WRAPPED_MODEL_CARDS = frozenset({"bust", "steal", "luck", "grade", "consistency"})  # consistency counts weeks over the projection
+WRAPPED_MODEL_SUBS = ("Points above projection",)  # the one card kept (the MVP) that said so in its sub line
+REVIEW_MODEL_AWARDS = frozenset({"best_pick", "worst_pick", "boom", "bust"})  # steal / reach by ADP, and a week over or under the projection
 MODEL_LISTS = ("strengths", "waiver_suggestions")  # lists built from those numbers: a real league has none
 _STATS_CACHE: dict[tuple[int, int], tuple[float, Any]] = {}
 STATS_TTL_SECONDS = 60.0
@@ -549,26 +551,30 @@ def week_state(snap: GameSnapshot, state: GameState, league: Mapping[str, Any], 
     """The open week in plain words: where it is, when claims run and the week settles, and why it is still waiting if it is."""
 
     W = state.week
-    out: dict[str, Any] = {"week": W, "attribution": ATTRIBUTION, "points_note": POINTS_NOTE, "live_scores": False}
+    out: dict[str, Any] = {"week": W, "attribution": ATTRIBUTION, "points_note": POINTS_NOTE, "live_scores": False, "season": int(league["real_season"])}
     if cal is None or cal.first_kickoff is None:
-        return {**out, "phase": "schedule_pending", "text": f"The schedule for week {W} is not loaded yet.", "waiting": [real_clock.explain("no_schedule")]}
+        return {**out, "phase": "schedule_pending", "text": f"The schedule for week {W} is not loaded yet.", "short": f"Week {W} schedule is not out yet.", "waiting": [real_clock.explain("no_schedule")]}
     games = [g for g in cal.games if g not in cal.postponed and g.get("status") != "cancelled"]
     unfinished = [g for g in games if g.get("status") != "final"]
     if now < cal.first_kickoff:
-        phase, text = "before_kickoff", f"Week {W} starts on {real_clock.eastern_text(cal.first_kickoff)}. Each player locks when his own game kicks off."
+        phase, short = "before_kickoff", f"Week {W} starts {real_clock.eastern_text(cal.first_kickoff)}. Players lock at their own kickoff."
+        text = f"Week {W} starts on {real_clock.eastern_text(cal.first_kickoff)}. Each player locks when his own game kicks off."
     elif cal.last_kickoff is not None and (now < cal.last_kickoff or (unfinished and now < cal.last_kickoff + timedelta(hours=4))):
-        phase, text = "games", f"Week {W} games are being played. Points appear after each game is final, not during it."
+        phase, short = "games", f"Week {W} games are on. Points show after each game."
+        text = f"Week {W} games are being played. Points appear after each game is final, not during it."
     elif cal.settle_at is not None and now < cal.settle_at:
-        phase, text = "waiting_for_settle", f"All of week {W}'s games are over. Points are provisional until it settles on {real_clock.eastern_text(cal.settle_at)}."
+        phase, short = "waiting_for_settle", f"Week {W} games are done. Points are not final yet."
+        text = f"All of week {W}'s games are over. Points are provisional until it settles on {real_clock.eastern_text(cal.settle_at)}."
     else:
-        phase, text = "settling", f"Week {W} is settling. It closes as soon as every game and every stat line is in."
+        phase, short = "settling", f"Week {W} is closing."
+        text = f"Week {W} is settling. It closes as soon as every game and every stat line is in."
     waiting: list[str] = []
     reason = str(league.get("real_phase") or "")
     if reason.startswith("waiting:") and cal.settle_at is not None and now >= cal.settle_at:
         what = reason.split(":", 1)[1]
         if what:
             waiting.append(real_clock.explain(what))
-    return {**out, "phase": phase, "text": text, "first_kickoff_at": iso(cal.first_kickoff), "last_kickoff_at": iso(cal.last_kickoff) if cal.last_kickoff else None,
+    return {**out, "phase": phase, "text": text, "short": short, "first_kickoff_at": iso(cal.first_kickoff), "last_kickoff_at": iso(cal.last_kickoff) if cal.last_kickoff else None,
             "settles_at": iso(cal.settle_at) if cal.settle_at else None, "waiting": waiting, **{k: v for k, v in (claims or {}).items() if k.startswith("claims_run")},
             "free_pickups": bool((claims or {}).get("free_pickups")), "byes": list(cal.byes)}
 
@@ -669,6 +675,32 @@ def _walk(node: Any, snap: GameSnapshot, state: GameState, ctx: RealCtx, loose: 
             _walk(v, snap, state, ctx, loose)
 
 
+HOT_DELTA = 4.0  # points over (or under) his own season average to call last week hot (or cold)
+INJURY_NOTE = {"Out": "Listed out this week.", "Doubtful": "Listed doubtful this week.", "Injured reserve": "On injured reserve."}
+
+
+def season_trends(hot_cold: Mapping[str, Any], raw: GameState, mine: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Hot and cold in a real league: last week against the player's OWN season average before that week (there is no projection to compare with).
+    ``mine`` is a row for each player on the viewer's roster. A player with one game has no average yet, so he is left out. ``avg`` is that earlier
+    average and ``basis`` says what the swing is measured from. The wire rows the simulated list kept are re-measured the same way."""
+
+    def trend(row: Mapping[str, Any]) -> dict[str, Any] | None:
+        pid = row["player"]["id"] if "player" in row else row["id"]
+        games = raw.games_played(pid)
+        last = raw.last_points(pid)
+        if len(games) < 2 or last is None:
+            return None
+        prior = (sum(games) - last) / (len(games) - 1)
+        return {"player": row.get("player", row), "last_week": round(last, 1), "delta": round(last - prior, 1), "avg": round(prior, 1), "basis": "season_average"}
+
+    rows = [t for t in (trend(r) for r in mine) if t]
+    hot = sorted((t for t in rows if t["delta"] >= HOT_DELTA), key=lambda t: (-t["delta"], t["player"]["id"]))[:3]
+    cold = sorted((t for t in rows if t["delta"] <= -HOT_DELTA), key=lambda t: (t["delta"], t["player"]["id"]))[:3]
+    wire = [t for t in (trend(r) for r in hot_cold.get("wire") or []) if t and t["last_week"] >= 10.0 and t["delta"] > 0]
+    wire.sort(key=lambda t: (-t["delta"], t["player"]["id"]))
+    return {"hot": hot, "cold": cold, "wire": wire[:3]}
+
+
 def real_capabilities(caps: Mapping[str, Any], state: GameState) -> dict[str, Any]:
     """What a screen reads to know this is a real league: no projections or grades, no live scores, people-only trades, no chat or AI trades, the NFL calendar."""
 
@@ -716,12 +748,45 @@ def decorate(out: dict[str, Any], *, kind: str, seen: Any, ctx: RealCtx) -> dict
         deck = body["wrapped"]
         # cards that compare a player or the season with the simulated model (projection, draft position, expected wins, grades) do not exist here
         deck["cards"] = [c for c in deck.get("cards") or [] if not (isinstance(c, dict) and c.get("id") in WRAPPED_MODEL_CARDS)]
+        for c in deck["cards"]:
+            if isinstance(c, dict) and c.get("sub") in WRAPPED_MODEL_SUBS:
+                c["sub"] = None
         deck["season_label"] = f"{ctx.season} season"
+    if kind == "result" and isinstance(body.get("result"), dict):
+        res = body["result"]
+        if isinstance(res.get("review"), dict):
+            res["review"]["awards"] = [a for a in res["review"].get("awards") or [] if not (isinstance(a, dict) and a.get("key") in REVIEW_MODEL_AWARDS)]
+        if isinstance(res.get("draft"), dict):
+            res["draft"] = {k: v for k, v in res["draft"].items() if k not in ("best_pick", "worst_pick")}
     if kind == "player":
         body["ros"] = None  # the rest-of-season outlook is the model's projection
     if kind == "home" and isinstance(body.get("checklist"), list):
         body["checklist"] = [c for c in body["checklist"] if not (isinstance(c, dict) and c.get("id") == "waivers")]  # that item ranks free agents by the model
-    if kind == "game" and isinstance(body.get("game"), dict):
+    if kind == "home" and isinstance(body.get("hot_cold"), dict):
+        ev = Evaluator(snap, seen.raw)
+        owners = seen.raw.owner_map()
+        mine = []
+        for pid in seen.raw.rosters[seen.tid]:
+            if len(seen.raw.games_played(pid)) >= 2:
+                row = gv.player_row(snap, seen.raw, ev, pid, owners, week=ctx.week)
+                _walk(row, snap, state, ctx)
+                mine.append({"player": row})
+        body["hot_cold"] = season_trends(body["hot_cold"], seen.raw, mine)
+    if kind == "home" and ctx.open:
+        # the injury report is the lineup's own source: the NFL's public list (state.real_out), never the simulated injuries
+        ev = Evaluator(snap, seen.raw)
+        owners = seen.raw.owner_map()
+        started = {pid for _, pid in seen.raw.lineups[seen.tid] if pid}
+        hurt = []
+        for pid in seen.raw.rosters[seen.tid]:
+            label = _nfl_status(seen.raw, pid)
+            if label in INJURY_NOTE:
+                row = gv.player_row(snap, seen.raw, ev, pid, owners, week=ctx.week)
+                _walk(row, snap, state, ctx)
+                hurt.append({"player": row, "out_weeks": 0, "starting": pid in started, "note": INJURY_NOTE[label]})
+        hurt.sort(key=lambda r: (not r["starting"], r["player"]["id"]))
+        body["injuries"] = hurt
+    if kind in ("game", "result") and isinstance(body.get("game"), dict):
         if isinstance(body["game"].get("rules"), dict):
             body["game"]["rules"] = {**body["game"]["rules"], "eligible": False, "pending": [], "scheduled": []}
     if kind == "home" and isinstance(body.get("matchup"), dict) and ctx.open:

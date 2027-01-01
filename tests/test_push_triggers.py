@@ -1063,7 +1063,7 @@ def test_fetch_push_timezones_newest_device_wins_and_degrades():
         assert real(_config()) == {}
 
 
-def _run_injury_sweep(*, preferences_response, expo_ok=True):
+def _run_injury_sweep(*, preferences_response, expo_ok=True, token_rows=None):
     config_env = {"SUPABASE_URL": "https://x.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "srk"}
     players_df = pd.DataFrame(
         [
@@ -1071,7 +1071,8 @@ def _run_injury_sweep(*, preferences_response, expo_ok=True):
             {"player_id": "p2", "name": "Other Guy", "position": "WR", "dynasty_score": 40, "injury_status": "IR"},
         ]
     )
-    tokens = Mock(status_code=200, json=lambda: [{"user_id": "u1", "expo_push_token": "ExponentPushToken[a]"}])
+    rows = [{"user_id": "u1", "expo_push_token": "ExponentPushToken[a]"}] if token_rows is None else token_rows
+    tokens = Mock(status_code=200, json=lambda: rows)
     profiles = Mock(status_code=200, json=lambda: [{"user_id": "u1", "sleeper_username": "gm"}])
     stance = Mock(status_code=200, json=lambda: [{"user_id": "u1", "league_id": "league-1"}])
     untouch = Mock(status_code=200, json=lambda: [])
@@ -1709,3 +1710,93 @@ def test_every_alert_push_payload_carries_its_category(category):
     )
     assert data["category"] == category
     assert data["url"].startswith("/")
+
+
+def _quiet_prefs_row(saved_zone):
+    return Mock(
+        status_code=200,
+        json=lambda: [{"user_id": "u1", "settings": {"notification_prefs": {"timezone": saved_zone}}}],
+    )
+
+
+def test_sweep_reads_quiet_hours_in_the_phones_zone_not_an_old_saved_one(monkeypatch):
+    # 04:00 UTC: midnight in New York (quiet), 9 PM in Los Angeles (not quiet).
+    monkeypatch.setattr(push_triggers, "_utcnow", lambda: datetime(2026, 10, 22, 4, 0, tzinfo=timezone.utc))
+    monkeypatch.setattr(push_triggers, "fetch_push_timezones", lambda config: {"u1": "America/Los_Angeles"})
+    stats, _post = _run_injury_sweep(preferences_response=_quiet_prefs_row("America/New_York"))
+    assert stats["held_quiet_hours"] == 0
+    assert stats["pushes_sent"] == 1
+
+
+def test_sweep_falls_back_to_the_saved_zone_when_no_phone_zone_is_known(monkeypatch):
+    monkeypatch.setattr(push_triggers, "_utcnow", lambda: datetime(2026, 10, 22, 4, 0, tzinfo=timezone.utc))
+    stats, mock_post = _run_injury_sweep(preferences_response=_quiet_prefs_row("America/New_York"))
+    assert stats["held_quiet_hours"] == 1
+    mock_post.assert_not_called()
+
+
+def test_resolve_timezone_prefers_the_phone_then_the_saved_zone():
+    from modules import notification_prefs as np_
+
+    assert np_.resolve_timezone("Europe/Paris", "America/New_York") == "Europe/Paris"
+    assert np_.resolve_timezone("", "America/New_York") == "America/New_York"
+    assert np_.resolve_timezone("garbage", "America/Chicago") == "America/Chicago"
+    assert np_.resolve_timezone("", "") == ""
+
+
+BROWSER_SUB = {"endpoint": "https://push.example.test/1", "p256dh": "k", "auth": "a"}
+
+
+def _with_browser(monkeypatch, *, accepted=True):
+    sent = []
+
+    def fake_web(config, subs, **kw):
+        sent.append((list(subs), kw["title"]))
+        return {"ok": accepted, "sent": 1 if accepted else 0, "expired": [], "error": "" if accepted else "delivery_failed"}
+
+    monkeypatch.setattr(push_triggers, "fetch_web_push_subscriptions", lambda config: {"u1": [BROWSER_SUB]})
+    monkeypatch.setattr(push_triggers, "fan_out_web_push", fake_web)
+    return sent
+
+
+def test_sweep_alerts_a_person_with_only_a_browser_subscription(monkeypatch):
+    sent = _with_browser(monkeypatch)
+    stats, mock_post = _run_injury_sweep(preferences_response=Mock(status_code=200, json=lambda: []), token_rows=[])
+    assert stats["pushes_sent"] == 1
+    assert sent and sent[0][0] == [BROWSER_SUB]
+    # No phone token: Expo is never called; the only POST is the dedup log.
+    assert all("exp.host" not in str(call.args) for call in mock_post.call_args_list)
+    log_rows = mock_post.call_args_list[-1].kwargs["json"]
+    assert {row["recommendation_id"] for row in log_rows} == {"injury:p1:out", "injury:p2:ir"}
+
+
+def test_browser_push_that_went_out_is_logged_even_when_the_phone_one_failed(monkeypatch):
+    sent = _with_browser(monkeypatch)
+    stats, mock_post = _run_injury_sweep(preferences_response=Mock(status_code=200, json=lambda: []), expo_ok=False)
+    assert sent
+    assert stats["pushes_sent"] == 1
+    assert any("phone push failed" in err for err in stats["errors"])
+    log_rows = mock_post.call_args_list[-1].kwargs["json"]
+    assert {row["recommendation_id"] for row in log_rows} == {"injury:p1:out", "injury:p2:ir"}
+
+
+def test_nothing_is_logged_when_every_channel_failed_so_the_retry_rule_applies(monkeypatch):
+    _with_browser(monkeypatch, accepted=False)
+    stats, mock_post = _run_injury_sweep(preferences_response=Mock(status_code=200, json=lambda: []), expo_ok=False)
+    assert stats["pushes_sent"] == 0
+    assert mock_post.call_count == 1  # the Expo attempt only, no dedup log
+
+
+def test_phone_and_browser_count_as_one_push_for_the_person(monkeypatch):
+    sent = _with_browser(monkeypatch)
+    stats, mock_post = _run_injury_sweep(preferences_response=Mock(status_code=200, json=lambda: []))
+    assert stats["pushes_sent"] == 1 and len(sent) == 1
+    log_posts = [c for c in mock_post.call_args_list if isinstance(c.kwargs.get("json"), list) and c.kwargs["json"] and "recommendation_id" in c.kwargs["json"][0]]
+    assert len(log_posts) == 1  # one insert: one push toward the caps, not one per channel
+
+
+def test_with_web_push_off_the_sweep_reads_no_browser_subscriptions(monkeypatch):
+    monkeypatch.setattr(push_triggers.web_push, "enabled", lambda: False)
+    with patch("modules.push_triggers.supabase_http.get") as get:
+        assert push_triggers.fetch_web_push_subscriptions(_config()) == {}
+    get.assert_not_called()

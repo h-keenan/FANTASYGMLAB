@@ -38,6 +38,8 @@ import { syncLastLeagueFromServer } from '../lib/lastLeague';
 import { forgetPushTokenForUserChange, syncPushToken, unregisterCurrentPushToken } from '../lib/pushNotifications';
 import { unregisterThenDropSession } from '../lib/pushHandoffCore';
 import { sessionToKeep } from '../lib/sessionLookup';
+import { readFirstSession } from '../lib/firstSessionRead';
+import { redeemWaitingReferral } from '../lib/referralRedeemApp';
 import { readStoredSession, signOutHere, supabase } from '../lib/supabase';
 import { useDensity } from './DensityContext';
 import { useExperienceLevel } from './ExperienceLevelContext';
@@ -108,8 +110,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // user-id change triggers a cache clear.
   const lastHandledUserIdRef = useRef<string | null>(null);
 
+  // A real (not guest) account with an invite code waiting: ask the server to credit the inviter. On sign-in and at start; the code is
+  // only forgotten once the server says it is settled (lib/referralRedeem.ts). The server decides whether the friend counts.
+  const accountId = session?.user?.id ?? null;
+  const accountIsGuest = canConvertGuestToAccount(session);
+  useEffect(() => {
+    if (loading || !accountId) return;
+    void redeemWaitingReferral(accountIsGuest);
+  }, [loading, accountId, accountIsGuest]);
+
   useEffect(() => {
     let isMounted = true;
+    // Set by the first auth event: from then on the event stream, not the late first read, decides the session.
+    let authEventSeen = false;
 
     // Cross-device display density + last-viewed league (see
     // docs/roadmap notes on cross-platform persistence): fetched once per
@@ -120,7 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const result = await api.getDevicePreferences();
         if (!result.ok) return;
-        syncDensityFromServer(result.ui_density);
+        await syncDensityFromServer(result.ui_density);
         // Always applied, including null (unanswered), so a different
         // account signing in on this device never inherits the last one's
         // cached experience level.
@@ -129,7 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await flushPendingLevel(serverLevel);
         // Only a theme the account really picked is adopted: an account that never chose reports a fallback, which
         // must not be stored here as if it were a choice (the default is Auto, the device's own setting).
-        if (result.theme_mode_set === true) syncModeFromServer(result.theme_mode);
+        await syncModeFromServer(result.theme_mode_set === true ? result.theme_mode : null);
         if (result.last_league) {
           await syncLastLeagueFromServer({
             leagueId: result.last_league.league_id,
@@ -166,29 +179,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastHandledUserIdRef.current = await readStoredAuthScopeUserId(AsyncStorage);
       if (!isMounted) return;
 
-      // A failed read is never an endless loading state, and never a sign-out while the saved sign-in is still there (lib/sessionLookup.ts).
-      const found = await supabase.auth.getSession().then(
-        (r) => r.data.session,
-        () => null,
-      );
-      const data = { session: sessionToKeep({ event: null, found, stored: found ? null : await readStoredSession() }) };
+      // A failed or slow read is never an endless loading state, and never a sign-out while the saved sign-in is still there
+      // (lib/sessionLookup.ts, lib/firstSessionRead.ts). An answer that arrives after the deadline is taken over below.
+      const first = await readFirstSession<Session>({
+        getSession: () => supabase.auth.getSession(),
+        readStored: readStoredSession,
+      });
       if (!isMounted) return;
-      const nextUserId = data.session?.user?.id ?? null;
-      await handleAuthenticatedUserId(nextUserId);
-      if (!isMounted) return;
-
-      sessionRef.current = data.session;
-      setSession(data.session);
-      setLoading(false);
-      if (data.session) {
-        void identifyRevenueCatUser(data.session.user.id);
-        void syncPushToken({ requestPermission: false });
-        void syncDevicePreferences();
+      const adopt = async (next: Session | null) => {
+        await handleAuthenticatedUserId(next?.user?.id ?? null);
+        if (!isMounted) return;
+        sessionRef.current = next;
+        setSession(next);
+        setLoading(false);
+        if (next) {
+          void identifyRevenueCatUser(next.user.id);
+          void syncPushToken({ requestPermission: false });
+          void syncDevicePreferences();
+        }
+      };
+      await adopt(first.session);
+      if (first.late) {
+        void first.late.then(async (found) => {
+          // An auth event that came in meanwhile is newer than this answer (a sign-out must stay a sign-out); an unchanged
+          // session needs nothing. A different account goes through handleAuthenticatedUserId, which clears the old one's data.
+          if (!isMounted || !found || authEventSeen) return;
+          if (sessionRef.current?.user?.id === found.user.id) {
+            sessionRef.current = found;
+            setSession(found);
+            return;
+          }
+          await adopt(found);
+        });
       }
     })();
 
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (event, eventSession) => {
+        authEventSeen = true;
         void (async () => {
           const nextSession = sessionToKeep({
             event,

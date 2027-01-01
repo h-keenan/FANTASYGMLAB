@@ -5,7 +5,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Tag } from "@/components/ui/Tag";
 import { LargeTitle } from "@/components/ui/TitleKit";
 import { BestSwapCard, MatchupSummaryHero } from "@/components/MatchupSummary";
-import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from "@/lib/matchupView";
+import { LINEUP_VIEW_OPTIONS, MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from "@/lib/matchupView";
 import { CaveatChip, WeatherNoteLine } from "@/components/ui/CaveatChip";
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from "@/lib/computedSurface";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
@@ -28,7 +28,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { EmptyState } from "@/components/EmptyState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { leaguePlatformName } from "@/lib/leaguePlatform";
-import { PillRow } from "@/components/PillRow";
+import { FilterDropdownButton } from "@/components/FilterDropdownButton";
 import { NextSteps } from "@/components/NextSteps";
 import { PlannerBar, SwapSheet, useLineupPlanner } from "@/components/MatchupPlanner";
 import { ComparisonHeader, SlotList } from "@/components/MatchupLineup";
@@ -82,10 +82,10 @@ import { useRouter } from "@/lib/useAppRouter";
  * GET .../leagues/{id}/matchup (the same endpoint mobile reads); this file
  * only arranges it. The concept's own colors/chrome are mapped onto the
  * shared tokens and components (glass-surface cards, SnapshotTile,
- * PillRow, PositionBadge, ToneBadge, .winprob-bar-*).
+ * PositionBadge, ToneBadge, .winprob-bar-*).
  *
  * FantasyDesk can't set a Sleeper lineup, so the Suggested tab and the
- * moves list are a planner; the copy says so. "Edit lineup" turns the
+ * moves list are a planner; the copy says so. "Plan lineup" turns the
  * user's own column into a swap planner (components/MatchupPlanner.tsx):
  * every number for an edited lineup comes from POST .../matchup/what-if.
  */
@@ -599,17 +599,10 @@ function LineupComparison({
         />
       ) : bestBall ? null : (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <PillRow topic="matchup"
-            options={[
-              { label: "Suggested", value: "suggested", glyph: "suggested" },
-              { label: "Actual", value: "actual", glyph: "actual" },
-            ]}
-            active={view}
-            onSelect={(value) => onViewChange(value as LineupView)}
-          />
+          <FilterDropdownButton<LineupView> label="Lineup shown" options={LINEUP_VIEW_OPTIONS} value={view} onChange={onViewChange} testId="matchup-lineup-view" />
           {canPlan ? (
             <Button variant="secondary" size="sm" onClick={() => planner!.start(view)}>
-              Edit lineup
+              Plan lineup
             </Button>
           ) : null}
         </div>

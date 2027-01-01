@@ -82,6 +82,7 @@ export default function PortfolioExposurePanel() {
       <PremiumLock
         feature="exposure"
         title={data.upsell?.title ?? 'See your player exposure'}
+        cta={data.upsell?.cta}
         description={
           data.upsell?.body ??
           'Exposure is a Pro feature: which players you own across every league and how concentrated your portfolio is.'

@@ -183,3 +183,46 @@ def test_lineup_lock_still_sends_when_the_push_counts_are_unreadable():
         sent_this_week_fn=lambda: None, sent_today_fn=lambda: None, default_cap=4,
     )
     assert decision.allowed == [lock]
+
+
+def _digest_prefs(**extra):
+    return {"category_modes": {"recap": "digest"}, "digest_hour": 8, **extra}
+
+
+def _sends_by_hour(prefs, tz_known=True):
+    item = _item("recap")
+    return [
+        h
+        for h in range(24)
+        if nd.decide(
+            [item],
+            prefs={**np_.default_prefs(), **prefs},
+            now=NOW,
+            local_hour=h,
+            sent_this_week_fn=lambda: 0,
+            default_cap=4,
+            tz_known=tz_known,
+        ).allowed
+    ]
+
+
+def test_digest_inside_quiet_hours_arrives_at_first_allowed_hour_after_them():
+    # Quiet 10 PM to 10 AM, digest 8 AM: used to send in no hour at all.
+    prefs = _digest_prefs(quiet_start=22, quiet_end=10)
+    assert nd.digest_start_hour({**np_.default_prefs(), **prefs}) == 10
+    assert _sends_by_hour(prefs) == [10, 11]
+    # Never inside quiet hours.
+    assert not set(_sends_by_hour(prefs)) & (set(range(22, 24)) | set(range(0, 10)))
+
+
+def test_digest_hour_inside_quiet_window_moves_past_it_and_outside_stays_put():
+    assert _sends_by_hour(_digest_prefs(digest_hour=2, quiet_start=22, quiet_end=8)) == [8, 9]
+    assert _sends_by_hour(_digest_prefs(digest_hour=12, quiet_start=22, quiet_end=8)) == [12, 13]
+    # Quiet hours off: the chosen hour, as before.
+    assert _sends_by_hour(_digest_prefs(digest_hour=2, quiet_hours_enabled=False)) == [2, 3]
+
+
+def test_digest_after_quiet_end_with_unknown_zone_uses_the_padded_end():
+    prefs = _digest_prefs(quiet_start=22, quiet_end=10)
+    assert nd.digest_start_hour({**np_.default_prefs(), **prefs}, tz_known=False) == 13
+    assert _sends_by_hour(prefs, tz_known=False) == [13, 14]

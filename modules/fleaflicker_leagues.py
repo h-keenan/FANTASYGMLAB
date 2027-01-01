@@ -75,7 +75,8 @@ ERROR_MESSAGES = {
     ),
 }
 FEATURE_SUPPORT = features_for(
-    FLEAFLICKER_LABEL, espn_leagues.ESPN_FEATURE_SUPPORT, espn_leagues.ESPN_NOT_AVAILABLE_MESSAGE
+    FLEAFLICKER_LABEL, espn_leagues.ESPN_FEATURE_SUPPORT, espn_leagues.ESPN_NOT_AVAILABLE_MESSAGE,
+    players_note="Player values for your lineup slots. Fleaflicker's scoring and league type aren't read, so values assume PPR scoring and a dynasty league.",
 )
 
 # Fleaflicker position -> Sleeper position. Punters and anything unlisted

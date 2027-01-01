@@ -6,9 +6,10 @@
  * per platform (web: components/OnboardingCards.tsx, app: screens/OnboardingScreen.tsx).
  *
  * The first screen (welcome) is a large visual, one headline, one line, "Get started" and, when signing in applies, a plain
- * "I already have an account" link: nothing at the top. Order: welcome (what we do), sports (only sports that work are shown, today just Football), level
- * (Beginner or Advanced), team. A beginner then walks the teaching cards (roles, how fantasy works, practice season);
- * an advanced user goes straight on. Both then see plans, then connect a league. A plain Skip is reachable on every step after the first
+ * "I already have an account" link: nothing at the top. Order: welcome (what we do), level
+ * (Beginner or Advanced). A beginner then sees sports (only sports that work are shown, today just Football), team and the
+ * teaching cards (roles, how fantasy works, practice season);
+ * an advanced user picks a team and goes straight on. Both then see plans, then connect a league. A plain Skip is reachable on every step after the first
  * and skipping plans never blocks anyone.
  *
  * The level answer maps to the EXISTING experience_level values (never a new one): Beginner is "new_to_fantasy" (what the
@@ -31,11 +32,11 @@ export type OnboardingStepKey =
   | "connect";
 
 /** Steps before the level answer is known: nothing past the level question can be swiped to. */
-export const PRE_LEVEL_STEPS: readonly OnboardingStepKey[] = ["welcome", "sports", "level"];
+export const PRE_LEVEL_STEPS: readonly OnboardingStepKey[] = ["welcome", "level"];
 export const BEGINNER_STEPS: readonly OnboardingStepKey[] = [
   "welcome",
-  "sports",
   "level",
+  "sports",
   "team",
   "roles",
   "how",
@@ -43,7 +44,7 @@ export const BEGINNER_STEPS: readonly OnboardingStepKey[] = [
   "plans",
   "connect",
 ];
-export const ADVANCED_STEPS: readonly OnboardingStepKey[] = ["welcome", "sports", "level", "team", "plans", "connect"];
+export const ADVANCED_STEPS: readonly OnboardingStepKey[] = ["welcome", "level", "team", "plans", "connect"];
 
 /** The cards for the chosen path. Before a choice only the cards up to the level question exist. */
 export function stepsForPath(path: OnboardingPath | null): readonly OnboardingStepKey[] {
@@ -103,7 +104,7 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   practice: {
     eyebrow: "Practice season",
     title: "Try a practice season",
-    body: "Draft a team and play a short season in a few minutes. No real league needed.",
+    body: "Draft a team and play a short season in Fantasy Sim, our practice game. No real league needed.",
   },
   plans: {
     eyebrow: "Plans",
