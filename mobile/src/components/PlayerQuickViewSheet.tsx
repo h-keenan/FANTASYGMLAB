@@ -681,7 +681,7 @@ export default function PlayerQuickViewSheet({
                   <Button label="View on Waivers" variant="secondary" onPress={openWaivers} style={styles.actionButton} />
                 ) : null}
                 {target && remote ? <Button label="Open Full Profile" variant="ghost" onPress={openFullProfile} style={styles.actionButton} /> : null}
-                {target && remote ? <Button label="Compare this player" variant="ghost" onPress={openCompare} style={styles.actionButton} /> : null}
+                {target && remote ? <Button label="Compare" variant="ghost" onPress={openCompare} style={styles.actionButton} /> : null}
               </View>
             </View>
             {customSections || sim?.noMarket ? null : <ValuesCredit freshness={['values', 'injuries']} />}

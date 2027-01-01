@@ -698,7 +698,7 @@ export function PlayerQuickView({
                   identity.player_id,
                 )}&name=${encodeURIComponent(identity.leagueName || "")}`}
               >
-                Compare this player
+                Compare
               </ButtonLink>
             </div>
           ) : null}

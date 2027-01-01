@@ -75,7 +75,7 @@ test('headline numbers use the league scoring, and key stats where usage says li
   const stat = (label: string, value: string) => ({ label, value, note: '', tone: 'x', percentile: null });
   const ppg = { ...stat('PPR PPG', '18.7'), percentile: 91 };
   const wr = headlineRows({ position: 'WR', seasons: [{ season: 2026, fantasy: [ppg] }] }, null, 15.24);
-  assert.deepEqual([wr[0].label, wr[0].value, wr[0].percentile], ['PPG, your league', '15.2', null]);
+  assert.deepEqual([wr[0].label, wr[0].value, wr[0].percentile], ['League PPG', '15.2', null]);
   // Same number either way: it stays the PPR one, with its percentile.
   assert.equal(headlineRows({ position: 'WR', seasons: [{ season: 2026, fantasy: [ppg] }] }, null, 18.7)[0].percentile, 91);
   const heads = (position: string, labels: string[], fantasy = [ppg]) =>

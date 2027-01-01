@@ -100,7 +100,7 @@ export function headlineRows(
     if (ppg) {
       // The percentile ranks PPR points, so it only stays on the PPR number.
       const inLeague = leaguePpg != null && leaguePpg.toFixed(1) !== ppg.value;
-      out.push(inLeague ? { ...ppg, key: "ppg", label: "PPG, your league", value: leaguePpg.toFixed(1), percentile: null, caption: null, explorerKey: null } : { ...ppg, key: "ppg", label: position === "K" ? "PPG" : ppg.label });
+      out.push(inLeague ? { ...ppg, key: "ppg", label: "League PPG", value: leaguePpg.toFixed(1), percentile: null, caption: null, explorerKey: null } : { ...ppg, key: "ppg", label: position === "K" ? "PPG" : ppg.label });
     }
     if (position && !USAGE_POSITIONS.has(position)) {
       const rows = statItemRows(season.key_stats ?? [], stats.position, season.season);

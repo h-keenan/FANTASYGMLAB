@@ -273,7 +273,7 @@ export function PlayerLeagueActions({
         );
       })}
       {leagueStatus?.kind === "free_agent" ? (
-        <ButtonLink variant="secondary" fullWidth href={gamePlanTileHref("waivers", leagueId, leagueName, "")} onClick={() => trackFeatureUse("pqv_view_waivers", { leagueId, dedupe: false })}>
+        <ButtonLink variant="secondary" fullWidth className="pqv-action-primary" href={gamePlanTileHref("waivers", leagueId, leagueName, "")} onClick={() => trackFeatureUse("pqv_view_waivers", { leagueId, dedupe: false })}>
           View on Waivers
         </ButtonLink>
       ) : null}

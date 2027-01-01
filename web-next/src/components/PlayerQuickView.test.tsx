@@ -222,7 +222,7 @@ describe("PlayerQuickView", () => {
     const tiles = await screen.findByTestId("headline-tiles");
     await waitFor(() => expect(tiles).toHaveTextContent("@ LV"));
     expect(tiles).toHaveTextContent("Week 18");
-    expect(tiles).toHaveTextContent("PPG, your league15.2");
+    expect(tiles).toHaveTextContent("League PPG15.2");
     expect(tiles).not.toHaveTextContent("18.7");
     const headline = await screen.findByText("Sample headline");
     expect(tiles.compareDocumentPosition(headline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -464,12 +464,12 @@ describe("PlayerQuickView", () => {
 
     const { rerender } = render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
     await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player detail/ })).not.toBeInTheDocument());
-    expect(screen.queryByText("Compare this player")).not.toBeInTheDocument();
+    expect(screen.queryByText("Compare")).not.toBeInTheDocument();
 
     rerender(
       <PlayerQuickView identity={identity({ leagueId: "league-1", leagueName: "My League" })} onClose={vi.fn()} />,
     );
-    const link = screen.getByText("Compare this player");
+    const link = screen.getByText("Compare");
     expect(link.closest("a")).toHaveAttribute("href", "/player-compare/league-1?a=p1&name=My%20League");
   });
 
