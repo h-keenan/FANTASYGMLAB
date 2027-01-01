@@ -244,7 +244,7 @@ export function AppHeader() {
         <HeaderPageTitle />
       </div>
 
-      <div className="flex items-center shrink-0">
+      <div className="flex items-center shrink-0 ml-auto">
         {minimal ? null : (
           <Suspense fallback={null}>
             <HeaderIconActions />

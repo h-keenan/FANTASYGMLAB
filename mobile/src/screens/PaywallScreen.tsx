@@ -94,8 +94,8 @@ const INITIAL_LOAD_BACKOFF_MS = 900;
 // to a real server-enforced gate; don't add one that Free is not actually held to.
 
 export default function PaywallScreen({ navigation, route }: Props) {
-  // The rows beyond the weekly three are open while the list is short, else they fold behind one "Show more" row.
-  const [moreTapped, setMoreTapped] = useState<boolean | null>(null);
+  // The rows beyond the weekly three are listed in full while the list is short, else they fold behind one "Show more" row.
+  const [moreOpen, setMoreOpen] = useState(false);
   // The server's plan read (GET /v1/me): a confirmed Pro account sees the subscriber state, never a second purchase.
   const [isPro, setIsPro] = useState(false);
   // Whether the plan read has answered: while it has not (or has failed) there is no buy button (lib/paywallPlan.ts).
@@ -498,8 +498,6 @@ export default function PaywallScreen({ navigation, route }: Props) {
         </AppText>
         <AppText style={styles.subtitle}>{PRO_PAGE_COPY.heroSub}</AppText>
         {proGroups(comparison).map((group) => {
-          // A short list starts open; a tap folds or opens it and the choice then sticks.
-          const moreOpen = moreTapped ?? moreRowsStartOpen(group);
           return group.key === 'weekly' ? (
             <View key={group.key}>
               <View style={styles.previewHeader}>
@@ -517,12 +515,19 @@ export default function PaywallScreen({ navigation, route }: Props) {
                 />
               ))}
             </View>
+          ) : moreRowsStartOpen(group) ? (
+            // A short list is just more of the same list: no toggle to tap.
+            <View key={group.key} testID="pro-comparison">
+              {group.rows.map((row, i) => (
+                <CompareRow key={row.key} title={row.title} freeLine={row.freeLine} proText={row.proText} styles={styles} last={i === group.rows.length - 1} />
+              ))}
+            </View>
           ) : (
             <View key={group.key} testID="pro-comparison">
               <PressableScale
                 accessibilityRole="button"
                 accessibilityState={{ expanded: moreOpen }}
-                onPress={() => setMoreTapped(!moreOpen)}
+                onPress={() => setMoreOpen((open) => !open)}
                 style={styles.compareToggle}
               >
                 <AppText style={styles.compareToggleText}>

@@ -92,7 +92,7 @@ describe("PremiumContent", () => {
     expect(screen.queryByText("Compare plans")).not.toBeInTheDocument();
     expect(screen.queryByText("Priority support")).not.toBeInTheDocument();
     const more = screen.getByTestId("pro-comparison");
-    expect(within(more).getByRole("button", { name: /Show less/ })).toHaveAttribute("aria-expanded", "true");
+    expect(within(more).queryByRole("button")).toBeNull(); // nothing to tap: the short list is just listed
     expect(within(more).getByText("Saved leagues")).toBeInTheDocument();
     expect(within(more).getByText("Free: 1 league")).toBeInTheDocument();
     expect(within(more).getByText("Unlimited")).toBeInTheDocument();
@@ -208,12 +208,11 @@ describe("PremiumContent", () => {
     expect(screen.getByText(/^Trial ends /)).toBeInTheDocument();
   });
 
-  it("lists every gated row without a tap, with the server's Free and Pro text, and folds on Show less", () => {
+  it("lists every gated row without a tap, with the server's Free and Pro text", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
     expect(screen.getByTestId("pro-comparison").tagName).toBe("DIV");
     expect(screen.getByText("Free: first 2")).toBeTruthy();
     expect(screen.getByText("Every idea")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Show less/ }));
-    expect(screen.getByRole("button", { name: /Show more/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /Show (more|less)/ })).toBeNull();
   });
 });
