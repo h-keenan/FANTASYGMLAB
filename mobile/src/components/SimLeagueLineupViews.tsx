@@ -67,6 +67,7 @@ import {
   type LineupEdit,
 } from '../lib/simLeagues';
 import { spacing } from '../theme';
+import { metaPartsFromLine } from '../lib/playerMetaFit';
 
 const CLOSED = 'Moves are closed until game time passes.';
 
@@ -151,11 +152,11 @@ function SimLeagueLineupClassic({ id, onPlayers }: { id: string; onPlayers: () =
             key={`${s.slot}-${i}`}
             avatar={s.player ? <LeaguePlayerPhoto player={s.player} /> : <PositionBadge position={s.slot} label={names[i]} />}
             title={s.player?.name ?? 'Empty'}
-            subtitle={s.player ? `${s.player.pos} · ${s.player.team}` : 'Tap to fill this slot'}
+            subtitle={s.player ? undefined : 'Tap to fill this slot'}
+                  metaParts={s.player ? metaPartsFromLine(s.player.pos, s.player.team, names[i]) : undefined}
             trailing={
               s.player ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                  <PositionBadge position={s.slot} label={names[i]} />
                   {s.player.status !== 'healthy' ? <Tag label={s.player.status === 'out' ? 'Out' : 'Bye'} tone={s.player.status === 'out' ? 'caution' : 'neutral'} /> : null}
                   <LetterGrade grade={s.player} />
                 </View>

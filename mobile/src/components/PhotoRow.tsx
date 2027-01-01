@@ -7,6 +7,8 @@ import PlayerAvatar from './PlayerAvatar';
 import { PlayerTap } from './PlayerOpenContext';
 import { AVATAR_BASE_SIZE, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER } from '../lib/playerAnatomy';
 import PressableScale from './PressableScale';
+import PlayerMetaLine from './PlayerMetaLine';
+import type { MetaPart } from '../lib/playerMetaFit';
 import Tag from './Tag';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { PRIMITIVE_TEST_IDS, type TagTone } from '../lib/uiPrimitives';
@@ -29,6 +31,7 @@ export interface PhotoRowPlayer {
 export default function PhotoRow({
   title,
   sub,
+  metaParts,
   subSecondary,
   photo,
   leading,
@@ -46,6 +49,8 @@ export default function PhotoRow({
 }: {
   title: string;
   sub?: string | null;
+  /** A player row's one meta line (position in its colour, team, ...): drawn instead of `sub` (module 3). */
+  metaParts?: readonly MetaPart[];
   subSecondary?: string | null;
   photo?: PhotoRowPlayer;
   leading?: React.ReactNode;
@@ -98,7 +103,7 @@ export default function PhotoRow({
           </View>
         ) : null}
         <AppText style={styles.title}>{title}</AppText>
-        {sub ? <AppText style={styles.sub}>{sub}</AppText> : null}
+        {metaParts && metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : sub ? <AppText style={styles.sub}>{sub}</AppText> : null}
         {subSecondary ? <AppText style={styles.sub}>{subSecondary}</AppText> : null}
       </View>
       {trailingValue ? (

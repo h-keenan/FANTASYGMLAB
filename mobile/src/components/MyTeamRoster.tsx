@@ -15,6 +15,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterRowView, seeAllLabel, topCountLabel, type RosterPlayerLike, type TeamRankingLike } from '../lib/myTeamView';
 import { subWithoutChipStatus } from '../lib/rosterSub';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { metaPartsFromLine } from '../lib/playerMetaFit';
 
 /**
  * My Team's hero and roster sections: one HeroCard (crest, outlook tag, Record / Rank / Avg age tiles, the biggest need with
@@ -116,7 +117,7 @@ export function RosterSection({
       <PhotoRow
         key={player.player_id}
         title={row.title}
-        sub={row.sub}
+        metaParts={metaPartsFromLine(player.position, row.sub)}
         photo={{ playerId: isDefense ? null : player.player_id, name: player.name || 'Player', position: player.position, team: player.team, tier: player.tier }}
         trailingValue={row.trailingValue}
         trailingLabel={row.trailingLabel}

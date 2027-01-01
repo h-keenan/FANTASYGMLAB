@@ -12,6 +12,7 @@ import { Collapse } from "@/components/ui/Presence";
 import { SectionTitle } from "@/components/ui/TitleKit";
 import { biggestNeedView, myTeamHeroView, rosterRowView, playersCountLabel, seeAllLabel, topCountLabel, type RosterPlayerLike, type TeamRankingLike } from "@/lib/myTeamView";
 import { Icon } from "@/components/ui/Icon";
+import { metaPartsFromLine } from "@/lib/playerMetaFit";
 
 /**
  * My Team's hero and roster sections (docs/ui-patterns.md, "My Team"): one HeroCard (crest, outlook tag, Record / Rank /
@@ -111,7 +112,7 @@ export function RosterSection({
       <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
         <PhotoRow
           title={row.title}
-          sub={row.sub}
+          metaParts={metaPartsFromLine(player.position, row.sub)}
           photo={{ playerId: isDefense ? null : player.player_id, name: player.name || "Player", position: player.position, team: player.team, tier: player.tier }}
           trailingValue={row.trailingValue}
           trailingLabel={row.trailingLabel}

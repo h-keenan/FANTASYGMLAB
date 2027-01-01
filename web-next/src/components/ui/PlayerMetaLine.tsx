@@ -43,7 +43,7 @@ export function PlayerMetaLine({ parts, trailing, trailingPx = 0, fontPx = 13, t
           const color = part.tone ? TONE[part.tone as FactTone] : posVar ? `var(${posVar})` : part.key === "slot" ? "var(--color-text-secondary)" : undefined;
           const bold = part.key === "pos" || part.key === "slot" || part.tone === "warning" || part.key === "proj";
           return (
-            <span key={part.key} className={part.key === "detail" ? "min-w-0" : "whitespace-nowrap"} data-meta={part.key} style={{ color, fontWeight: bold ? 700 : undefined }}>
+            <span key={part.key} className={part.key.startsWith("detail") ? "min-w-0" : "whitespace-nowrap"} data-meta={part.key} style={{ color, fontWeight: bold ? 700 : undefined }}>
               <Money>{part.text}</Money>
               {/* The joint is its own element: a plain trailing space inside a flex item is collapsed (the joint uses non-breaking spaces), which drew "DET ·Age 24". */}
               {i < shown.length - 1 ? <span aria-hidden="true" style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>{"\u00A0\u00B7\u00A0"}</span> : null}

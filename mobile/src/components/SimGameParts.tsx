@@ -3,7 +3,7 @@ import type { SimCaps } from '../lib/simSource';
 import { PickOpenContext, PlayerOpenContext, TapScopeContext, type PickTapRef } from './PlayerOpenContext';
 import PressableScale from './PressableScale';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import AccentCard from './AccentCard';
 import { Presence } from './Presence';
@@ -303,6 +303,7 @@ export function SimPlayerLine({
   selected = false,
   extra,
   hidePosition = false,
+  positionLabel,
   tags,
   stats,
   week = null,
@@ -322,6 +323,8 @@ export function SimPlayerLine({
   /** Extra info (an owner badge, "Starting elsewhere"): shown inside the open tile so the row stays two lines. */
   extra?: ReactNode;
   hidePosition?: boolean;
+  /** The lineup slot ("RB1", "FLEX"), said at the start of the stats line when it has no column of its own. */
+  positionLabel?: string;
   tags?: PlayerListTag[];
   /** Legacy list stats: PROJ / grade / ADP come from the player; any other stat (Pts) rides the stats line. */
   stats?: PlayerListStat[];
@@ -365,6 +368,7 @@ export function SimPlayerLine({
         onToggle={toggle}
         player={{ id: player.id, name: player.name, position: player.pos, team: player.team ?? null, age: player.age ?? null, headshotId: simHeadshotId(player) }}
         hidePosition={hidePosition}
+        positionLabel={positionLabel}
         badges={badges}
         metaParts={model.metaParts}
         gradeTile={model.gradeTile}
@@ -419,11 +423,13 @@ export function SimRosterLine({
   week?: number | null;
   suppressBadges?: BadgeKind[];
 }) {
+  const narrow = useWindowDimensions().width < 360;
   const line = (
     <SimPlayerLine
       player={player}
       week={week}
-      hidePosition={slot ? simSlotRepeatsPosition(slot.slot, player.pos) : false}
+      hidePosition={slot && !narrow ? simSlotRepeatsPosition(slot.slot, player.pos) : false}
+      positionLabel={narrow ? slot?.label : undefined}
       extra={extra}
       trailing={trailing}
       move={move}
@@ -433,7 +439,8 @@ export function SimRosterLine({
       noteSpoken={noteSpoken}
     />
   );
-  if (!slot) return line;
+  // On the smallest phones the slot column would squeeze the name, so the slot leads the stats line instead ("FLEX · RB · PROJ 12.1").
+  if (!slot || narrow) return slot ? <View testID="lineup-row">{line}</View> : line;
   return (
     <View testID="lineup-row" style={{ flexDirection: 'row', alignItems: 'stretch' }}>
       <View style={{ width: 52, alignItems: 'center', justifyContent: 'center' }}>

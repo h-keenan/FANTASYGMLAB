@@ -77,6 +77,7 @@ import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
 import { faabConfidenceHint, rosterRoomChip, waiverContextChips } from "@/lib/computedSurface";
 import { Icon } from "@/components/ui/Icon";
 import { trackUse } from "@/lib/analytics";
+import { metaPartsFromLine } from "@/lib/playerMetaFit";
 
 /**
  * Waivers page, laid out as: compact header + 3-stat strip, a
@@ -385,9 +386,9 @@ function RecommendedRow({
   return (
     <div style={showDivider ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined} data-testid="waiver-rec-row">
       <ListRow
-        avatar={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || "Unknown player", position: player.position, tier: player.tier }} tier="row" nonInteractive="The row is one button that opens the details sheet, which has Player details" />}
+        avatar={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || "Unknown player", position: player.position, tier: player.tier }} tier="card" nonInteractive="The row is one button that opens the details sheet, which has Player details" />}
         title={name}
-        subtitle={waiverRowSub({ position: player.position, team: player.team, injuryLabel: injury.label, context: contextLine })}
+        metaParts={metaPartsFromLine(player.position, waiverRowSub({ position: player.position, team: player.team, injuryLabel: injury.label, context: contextLine }))}
         value={primary}
         valueLabel={isBid ? WAIVER_ROW_COPY.suggested : undefined}
         valueTone={isBid ? "money" : "default"}

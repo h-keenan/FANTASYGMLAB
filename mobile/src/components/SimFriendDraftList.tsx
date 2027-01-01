@@ -33,6 +33,7 @@ import {
 import { SIM_QUEUE_MAX, simQueueReducer } from '../lib/simGame';
 import { FA_POSITIONS, type LeaguePlayer } from '../lib/simLeagues';
 import { simErrorText } from '../lib/simErrorText';
+import { metaPartsFromLine } from '../lib/playerMetaFit';
 
 /**
  * Friend lobby draft list, app side: your saved queue for the shared draft, before the start. Same queue rules and saver as the solo
@@ -173,7 +174,7 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
               <Surface padding="none">
                 {queued.map((p, i) => (
                   <View key={p.id}>
-                    <ListRow avatar={<Photo p={p} />} title={`${i + 1}. ${p.name}`} subtitle={friendPlayerLine(p)} chevron={false} />
+                    <ListRow avatar={<Photo p={p} />} title={`${i + 1}. ${p.name}`} metaParts={metaPartsFromLine(p.pos, friendPlayerLine(p).split(', ').join(' · '))} chevron={false} />
                     <View style={styles.actions}>
                       <Button label="Up" size="sm" variant="ghost" disabled={i === 0} accessibilityLabel={`Move ${p.name} up`} onPress={() => dispatch({ type: 'move', id: p.id, delta: -1 })} />
                       <Button label="Down" size="sm" variant="ghost" disabled={i === queued.length - 1} accessibilityLabel={`Move ${p.name} down`} onPress={() => dispatch({ type: 'move', id: p.id, delta: 1 })} />
@@ -199,7 +200,7 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
                       key={p.id}
                       avatar={<Photo p={p} />}
                       title={p.name}
-                      subtitle={friendPlayerLine(p)}
+                      metaParts={metaPartsFromLine(p.pos, friendPlayerLine(p).split(', ').join(' · '))}
                       chevron={false}
                       trailing={on ? <Button label="On your list" size="sm" variant="ghost" accessibilityLabel={`Remove ${p.name}`} onPress={() => dispatch({ type: 'remove', id: p.id })} /> : <Button label="Add" size="sm" variant="secondary" accessibilityLabel={`Add ${p.name}`} onPress={() => add(p)} />}
                     />

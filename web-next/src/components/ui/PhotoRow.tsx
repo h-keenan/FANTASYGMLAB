@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { AVATAR_BASE_SIZE, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER } from "@/lib/playerAnatomy";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { Tag } from "@/components/ui/Tag";
+import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
+import type { MetaPart } from "@/lib/playerMetaFit";
 import { PRIMITIVE_TEST_IDS, type TagTone } from "@/lib/uiPrimitives";
 import { Icon } from "@/components/ui/Icon";
 
@@ -24,6 +26,7 @@ export interface PhotoRowPlayer {
 export function PhotoRow({
   title,
   sub,
+  metaParts,
   subSecondary,
   photo,
   leading,
@@ -43,6 +46,8 @@ export function PhotoRow({
 }: {
   title: string;
   sub?: string | null;
+  /** A player row's one meta line (position in its colour, team, ...): drawn instead of `sub` (module 3). */
+  metaParts?: readonly MetaPart[];
   subSecondary?: string | null;
   photo?: PhotoRowPlayer;
   leading?: ReactNode;
@@ -91,7 +96,7 @@ export function PhotoRow({
           </span>
         ) : null}
         <span className="text-body-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>{title}</span>
-        {sub ? <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{sub}</span> : null}
+        {metaParts && metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : sub ? <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{sub}</span> : null}
         {subSecondary ? <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{subSecondary}</span> : null}
       </span>
       {trailingValue ? (

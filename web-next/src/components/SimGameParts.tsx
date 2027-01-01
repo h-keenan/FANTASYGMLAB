@@ -74,6 +74,20 @@ export function simToneColor(tone: SimGameTone): string {
 }
 
 // Two columns only where both fit comfortably; a phone in landscape or a tablet stays single-column.
+const SMALL_PHONE_QUERY = "(max-width: 359px)";
+
+function subscribeSmallPhone(onChange: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(SMALL_PHONE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+/** True on phones under 360px wide. */
+function useSmallPhone(): boolean {
+  return useSyncExternalStore(subscribeSmallPhone, () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(SMALL_PHONE_QUERY).matches, () => false);
+}
+
 const WIDE_QUERY = "(min-width: 1100px)";
 
 function subscribeWide(callback: () => void): () => void {
@@ -282,6 +296,7 @@ export function SimPlayerLine({
   selected = false,
   extra,
   hidePosition = false,
+  positionLabel,
   tags,
   stats,
   week = null,
@@ -300,6 +315,8 @@ export function SimPlayerLine({
   /** Extra info (an owner badge, "Starting elsewhere"): shown inside the open tile so the row stays two lines. */
   extra?: ReactNode;
   hidePosition?: boolean;
+  /** The lineup slot ("RB1", "FLEX"), said at the start of the stats line when it has no column of its own. */
+  positionLabel?: string;
   tags?: PlayerListTag[];
   /** Legacy list stats: PROJ / grade / ADP come from the player; any other stat (Pts) rides the stats line. */
   stats?: PlayerListStat[];
@@ -345,6 +362,7 @@ export function SimPlayerLine({
         onToggle={toggle}
         player={{ id: player.id, name: player.name, position: player.pos, team: player.team ?? null, age: player.age ?? null, headshotId: simHeadshotId(player) }}
         hidePosition={hidePosition}
+        positionLabel={positionLabel}
         badges={badges}
         metaParts={model.metaParts}
         gradeTile={model.gradeTile}
@@ -398,11 +416,13 @@ export function SimRosterLine({
   week?: number | null;
   suppressBadges?: BadgeKind[];
 }) {
+  const narrow = useSmallPhone();
   const line = (
     <SimPlayerLine
       player={player}
       week={week}
-      hidePosition={slot ? simSlotRepeatsPosition(slot.slot, player.pos) : false}
+      hidePosition={slot && !narrow ? simSlotRepeatsPosition(slot.slot, player.pos) : false}
+      positionLabel={narrow ? slot?.label : undefined}
       extra={extra}
       trailing={trailing}
       move={move}
@@ -411,7 +431,8 @@ export function SimRosterLine({
       note={note}
     />
   );
-  if (!slot) return line;
+  // On the smallest phones the slot column would squeeze the name, so the slot leads the stats line instead ("FLEX · RB · PROJ 12.1").
+  if (!slot || narrow) return slot ? <div data-testid="lineup-row">{line}</div> : line;
   return (
     <div className="flex items-stretch" data-testid="lineup-row">
       <span className="flex shrink-0 items-center justify-center" style={{ width: "3.25rem", borderBottom: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)" }}>

@@ -44,6 +44,7 @@ import {
   simTrendRowView,
   simWaiverRowView,
 } from "@/lib/simHomeView";
+import { metaPartsFromLine } from "@/lib/playerMetaFit";
 
 type OnTab = (tab: SimTab) => void;
 
@@ -90,22 +91,22 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
           return (
             <li key={`${a.week}-${a.player.id}`} data-testid="bye-alert">
               <ListRow
-                avatar={<SimFace player={a.player} size={40} />}
+                avatar={<SimFace player={a.player} />}
                 title={v.title}
-                subtitle={v.subtitle}
+                metaParts={metaPartsFromLine(a.player.pos, v.subtitle)}
                 trailing={<ToneBadge label={v.badge ?? ""} color={"var(--color-warning)"} size="xs" />}
                 onPress={() => ctx.openPlayer(a.player)}
                 ariaLabel={v.spoken}
                 divider={false}
               />
               {a.covered_by && cover ? (
-                <ListRow avatar={<SimFace player={a.covered_by} size={40} />} title={cover.title} subtitle={cover.subtitle} value={cover.value} valueLabel={cover.valueLabel} onPress={() => ctx.openPlayer(a.covered_by as SimGamePlayer)} ariaLabel={cover.spoken} divider={false} />
+                <ListRow avatar={<SimFace player={a.covered_by} />} title={cover.title} metaParts={metaPartsFromLine(a.covered_by.pos, cover.subtitle)} value={cover.value} valueLabel={cover.valueLabel} onPress={() => ctx.openPlayer(a.covered_by as SimGamePlayer)} ariaLabel={cover.spoken} divider={false} />
               ) : (
                 fill.map((r) => {
                   const c = simCoverRowView(r, "Free agent");
                   return (
                     <div key={r.id}>
-                      <ListRow avatar={<SimFace player={r} size={40} />} title={c.title} subtitle={c.subtitle} value={c.value} valueLabel={c.valueLabel} onPress={() => ctx.openPlayer(r)} ariaLabel={c.spoken} divider={false} />
+                      <ListRow avatar={<SimFace player={r} />} title={c.title} metaParts={metaPartsFromLine(r.pos, c.subtitle)} value={c.value} valueLabel={c.valueLabel} onPress={() => ctx.openPlayer(r)} ariaLabel={c.spoken} divider={false} />
                       <ClaimAction player={r} onClaim={onClaim} />
                     </div>
                   );
@@ -142,7 +143,7 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
             const v = simWaiverRowView(s, all);
             return (
               <li key={s.player.id} data-testid="waiver-suggestion">
-                <ListRow avatar={<SimFace player={s.player} size={40} />} title={v.title} subtitle={v.subtitle} value={v.value} valueLabel={v.valueLabel} onPress={() => ctx.openPlayer(s.player)} ariaLabel={v.spoken} divider={false} />
+                <ListRow avatar={<SimFace player={s.player} />} title={v.title} metaParts={metaPartsFromLine(s.player.pos, v.subtitle)} value={v.value} valueLabel={v.valueLabel} onPress={() => ctx.openPlayer(s.player)} ariaLabel={v.spoken} divider={false} />
                 {s.drop ? <p className="px-4 pb-1 text-xs" style={{ color: "var(--color-text-muted)" }}>{`Your roster is full: drop ${simRowName(s.drop)} (${s.drop.pos})`}</p> : null}
                 <ClaimAction player={s.player} onClaim={onClaim} />
               </li>
@@ -210,7 +211,7 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
             const v = simInjuryRowView(i);
             return (
               <li key={i.player.id} data-testid="home-injury" style={idx < list.length - 1 ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}>
-                <ListRow avatar={<SimFace player={i.player} size={40} />} title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge ?? ""} tone="danger" />} onPress={() => ctx.openPlayer(i.player)} ariaLabel={v.spoken} divider={false} />
+                <ListRow avatar={<SimFace player={i.player} />} title={v.title} metaParts={metaPartsFromLine(i.player.pos, v.subtitle)} trailing={<SimToneBadge label={v.badge ?? ""} tone="danger" />} onPress={() => ctx.openPlayer(i.player)} ariaLabel={v.spoken} divider={false} />
               </li>
             );
           })}
@@ -267,7 +268,7 @@ function TrendList({ list, ctx, onClaim, claim = false }: { list: SimTrendRow[];
         const v = simTrendRowView(t);
         return (
           <li key={t.player.id} data-testid="trend-row" style={!claim && idx < list.length - 1 ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}>
-            <ListRow avatar={<SimFace player={t.player} size={40} />} title={v.title} subtitle={v.subtitle} value={v.value} valueLabel={v.valueLabel} onPress={() => ctx.openPlayer(t.player)} ariaLabel={v.spoken} divider={false} />
+            <ListRow avatar={<SimFace player={t.player} />} title={v.title} metaParts={metaPartsFromLine(t.player.pos, v.subtitle)} value={v.value} valueLabel={v.valueLabel} onPress={() => ctx.openPlayer(t.player)} ariaLabel={v.spoken} divider={false} />
             {claim ? <ClaimAction player={t.player} onClaim={onClaim} /> : null}
           </li>
         );
@@ -338,7 +339,7 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
               const v = simSpotlightPlayerView(p);
               return (
                 <li key={`${p.role}-${p.id}`} style={idx < spot.players.length - 1 ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}>
-                  <ListRow avatar={<SimFace player={{ ...p, team: p.team ?? null }} size={40} />} title={v.title} subtitle={v.subtitle} trailing={<ToneBadge label={v.badge ?? ""} color={p.role === "get" ? "var(--color-success)" : "var(--color-text-muted)"} size="xs" />} onPress={() => ctx.openPlayer(p as unknown as SimGamePlayer)} ariaLabel={v.spoken} divider={false} />
+                  <ListRow avatar={<SimFace player={{ ...p, team: p.team ?? null }} />} title={v.title} subtitle={v.subtitle} trailing={<ToneBadge label={v.badge ?? ""} color={p.role === "get" ? "var(--color-success)" : "var(--color-text-muted)"} size="xs" />} onPress={() => ctx.openPlayer(p as unknown as SimGamePlayer)} ariaLabel={v.spoken} divider={false} />
                 </li>
               );
             })}

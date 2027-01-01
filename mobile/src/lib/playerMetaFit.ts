@@ -23,6 +23,8 @@ export function positionLeadParts(position: string | null | undefined, positionT
   const parts: MetaPart[] = [];
   const text = (positionText ?? position ?? '').trim();
   const slotText = (slot ?? '').trim();
+  // A numbered slot of the player's own position ("RB1") already names the position: one word, not "RB1 · RB".
+  if (text && slotText.toLowerCase().startsWith(text.toLowerCase()) && /^\d+$/.test(slotText.slice(text.length))) return [{ key: 'pos', text: slotText, position: position ?? null }];
   if (slotText && slotText.toLowerCase() !== text.toLowerCase()) parts.push({ key: 'slot', text: slotText });
   if (text) parts.push({ key: 'pos', text, position: position ?? null });
   return parts;
@@ -60,4 +62,19 @@ export function fitMetaParts(parts: readonly MetaPart[], availablePx: number | n
 /** Keys for the plain "TEAM, Age n, BYE n" strings of playerRowModel (no caller keys): so the ladder knows which is which. */
 export function metaPartsFromStrings(meta: readonly string[]): MetaPart[] {
   return meta.map((text, i) => ({ key: /^age\b/i.test(text) ? "age" : /^bye\b/i.test(text) ? "bye" : i === 0 && !/\d/.test(text) && text.length <= 4 ? "team" : `m${i}`, text }));
+}
+
+/** A piece longer than this may wrap inside itself; a shorter one ("Bye 7", "PROJ 12.1") stays in one piece. */
+const WHOLE_PART_CHARS = 14;
+
+/**
+ * A ready-made "POS · TEAM · note" line as row parts: the position leads in its colour, and is never said twice.
+ * Nothing leaves this line when it is narrow (the page chose every fact in it): it wraps instead.
+ */
+export function metaPartsFromLine(position: string | null | undefined, line: string | null | undefined, slot?: string | null): MetaPart[] {
+  const lead = positionLeadParts(position, position, slot);
+  const pieces = (line ?? '').split(' · ').map((t) => t.trim()).filter(Boolean);
+  const said = position ? pieces.findIndex((t) => t.toLowerCase() === position.toLowerCase()) : -1;
+  if (said >= 0) pieces.splice(said, 1);
+  return [...lead, ...pieces.map((text, i): MetaPart => ({ key: text.length > WHOLE_PART_CHARS ? `detail${i}` : `m${i}`, text }))];
 }

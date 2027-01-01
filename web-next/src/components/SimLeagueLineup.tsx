@@ -45,6 +45,7 @@ import {
   type LeagueLineupResponse,
   type LineupEdit,
 } from "@/lib/simLeagues";
+import { metaPartsFromLine } from "@/lib/playerMetaFit";
 
 const CLOSED = "Moves are closed until game time passes.";
 
@@ -123,8 +124,8 @@ function SimLeagueLineupClassic({ id }: { id: string }) {
                   key={`${s.slot}-${i}`}
                   avatar={s.player ? <LeaguePlayerPhoto player={s.player} /> : <PositionBadge position={s.slot} label={names[i]} />}
                   title={s.player?.name ?? "Empty"}
-                  titleExtra={s.player ? <PositionBadge position={s.slot} label={names[i]} /> : undefined}
-                  subtitle={s.player ? `${s.player.pos} · ${s.player.team}` : "Tap to fill this slot"}
+                  subtitle={s.player ? undefined : "Tap to fill this slot"}
+                  metaParts={s.player ? metaPartsFromLine(s.player.pos, s.player.team, names[i]) : undefined}
                   trailing={s.player ? <span className="flex items-center gap-2">{s.player.status !== "healthy" ? <Tag label={s.player.status === "out" ? "Out" : "Bye"} tone={s.player.status === "out" ? "caution" : "neutral"} /> : null}<LetterGrade grade={s.player} /></span> : undefined}
                   onPress={locked ? undefined : () => setPick(i)}
                   ariaLabel={`${names[i]}: ${s.player?.name ?? "empty"}. Change`}

@@ -193,7 +193,7 @@ export function SimWeekRecapView({
               return (
                 <ListRow
                   key={i}
-                  avatar={<SimFace player={inj.player} size={40} />}
+                  avatar={<SimFace player={inj.player} />}
                   title={v.title}
                   subtitle={v.subtitle}
                   trailing={<SimToneBadge label={v.badge ?? ''} tone="danger" />}
@@ -217,7 +217,7 @@ export function SimWeekRecapView({
               return (
                 <ListRow
                   key={i}
-                  avatar={<SimFace player={w.add} size={40} />}
+                  avatar={<SimFace player={w.add} />}
                   title={v.title}
                   subtitle={v.subtitle}
                   trailing={<SimToneBadge label={v.badge ?? ''} tone={w.ok ? 'success' : 'muted'} />}
