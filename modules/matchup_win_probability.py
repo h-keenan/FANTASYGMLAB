@@ -58,7 +58,7 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from modules import projection_calibration
+from modules import injury_status, projection_calibration
 
 # Below this fraction of EITHER side's starters actually modeled (real
 # points once the game started, or a real "ok" weekly projection
@@ -124,17 +124,20 @@ def game_fraction_remaining(starter: dict[str, Any], *, now: datetime | None = N
 # scaled by the share remaining so it vanishes as the game ends.
 PACE_MAX_BLEND = 0.25
 PACE_FULL_WEIGHT_AT_ELAPSED = 0.5
-# Mid-game exits: an injury designation that means he is not coming back.
-EXIT_INJURY_STATUSES = frozenset({"out", "ir", "inactive", "pup", "suspended"})
 
 
-OUT_BEFORE_KICKOFF_STATUSES = frozenset({"out", "ir", "inactive", "pup", "suspended"})
+def _ruled_out(starter: dict[str, Any]) -> bool:
+    """Whether his designation rules him out: the one table (modules.injury_status), so this model and the lineup
+    swap list agree on every spelling (Out, IR, PUP, NFI, Suspended, Inactive, COVID list, Did Not Report, ...).
+    A mid-game exit reads the same designation: one that means he is not coming back."""
+
+    return injury_status.is_ruled_out("", starter.get("injury_status"))
 
 
 def _has_exited(starter: dict[str, Any]) -> bool:
     if starter.get("exited_game") is True:
         return True
-    return str(starter.get("injury_status") or "").strip().lower() in EXIT_INJURY_STATUSES
+    return _ruled_out(starter)
 
 
 def projected_final(starter: dict[str, Any], *, now: datetime | None = None) -> float | None:
@@ -244,7 +247,7 @@ def _starter_distribution(
 
     if not has_actual:
         # Ruled out before his game: he scores nothing this week, so he adds nothing to the team total (a known zero, not an unmodeled player).
-        if str(starter.get("injury_status") or "").strip().lower() in OUT_BEFORE_KICKOFF_STATUSES:
+        if _ruled_out(starter):
             return 0.0, 0.0, True
         # Not kicked off (or no real score yet): the projection alone.
         if moments is None:

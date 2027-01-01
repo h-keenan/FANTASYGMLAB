@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 from urllib.parse import urlencode
 
-from modules import brand_identity, external_ad_evidence as EV, external_ad_workload as WL, league_calendar, season_clock
+from modules import brand_identity, external_ad_evidence as EV, injury_status, external_ad_workload as WL, league_calendar, season_clock
 from modules import player_id_map as PM
 from modules.coerce import float_nan_to_none as _num
 
@@ -48,7 +48,6 @@ LEAGUE_TYPES = ("dynasty", "redraft", "both")
 REFERENCE_TRADE_DEADLINE_WEEK = 12
 FANTASY_PLAYOFF_WEEKS = (15, 16, 17)
 
-INJURED_STATUSES = frozenset({"out", "ir", "pup", "doubtful", "sus", "suspended", "nfi"})
 STARTER_RANK_LIMIT = {"QB": 16, "RB": 30, "WR": 40, "TE": 14}
 # (first, last) position rank where a start/sit call is a real decision.
 BORDERLINE_BANDS = {"QB": (9, 20), "RB": (13, 36), "WR": (13, 48), "TE": (6, 14)}
@@ -555,7 +554,7 @@ def endpoint_playoff_sos(
 
 
 def _is_injured(row: Mapping[str, Any]) -> bool:
-    return _text(row.get("injury_status")).lower() in INJURED_STATUSES
+    return injury_status.is_unavailable("", row.get("injury_status"))
 
 
 def build_waiver_replacements(
