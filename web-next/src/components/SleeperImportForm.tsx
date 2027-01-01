@@ -1,7 +1,7 @@
 "use client";
 
 import { HelpLink } from "@/components/HelpLink";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { api, type SaveLeagueResponse, type SleeperLeagueSummary } from "@/lib/api";
 import { LEAGUE_CAP_UPSELL, isSaveFailure, saveFailureMessage } from "@/lib/leagueSave";
