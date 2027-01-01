@@ -989,3 +989,25 @@ def test_a_covered_starter_is_not_a_lineup_problem_anywhere_and_an_uncovered_one
         state.out[other] = 2  # nobody left to step in
     lineup, header = counts(snap, state)
     assert pid in lineup and header >= before + 1
+
+
+def test_a_backup_quarterback_who_will_not_play_is_never_promised_as_the_sub():
+    """A game where a healthy quarterback behind the one who plays sits (world_v 1+): the page says what the week then does."""
+
+    from modules.sim import game_view as view
+
+    snap, state, em = new(3, 1, world_v=1)
+    user = user_of(snap)
+    ev = Evaluator(snap, state)
+    row = next(i for i, (slot, pid) in enumerate(state.lineups[user]) if slot == "QB" and pid)
+    qb = state.lineups[user][row][1]
+    sits = next(p for p in pool_by_pos(snap)["QB"] if p != qb and ev.status(p, 1) == "healthy" and ev.sits_behind(p, 1))
+    for tid in snap.tids:
+        state.rosters[tid] = [p for p in state.rosters[tid] if p != sits]
+    state.rosters[user] = [p for p in state.rosters[user] if snap.players[p].pos != "QB" or p == qb] + [sits]
+    state.manual_lineup_week = 1
+    hurt(em, state, qb, 3)
+    body = view.lineup_view(snap, state, 3)
+    assert body["slots"][row]["sub"] is None and qb in [w["player_id"] for w in body["warnings"]]
+    _recap, _subs, swaps = play(em, snap, state, 3)
+    assert not [r for r in swaps.get(user) or [] if r[1] == qb]
