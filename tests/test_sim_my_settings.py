@@ -96,7 +96,7 @@ def test_the_own_seat_read_says_everything_is_on_by_default():
     env, code, lid = started()
     got = game_caps(env, "ann", lid)["my_settings"]
     assert got == {"ai_cover": {"on": True, "by_commissioner": False}, "ai_trades": {"on": True, "by_commissioner": False},
-                   "best_lineup": {"on": True, "by_commissioner": False}, "ai_running": False}
+                   "best_lineup": {"on": True, "by_commissioner": False}, "autosub": {"on": True, "by_commissioner": False}, "ai_running": False}
 
 
 # ------------------------------------------------------------------ the command

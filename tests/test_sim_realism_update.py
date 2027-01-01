@@ -120,7 +120,7 @@ def test_pending_flags_for_old_new_and_non_dynasty_saves():
     old_dyn = _old_settings(mode="dynasty", seasons=3, start_year=2026, rookie_rounds=2)
     assert set(rules.pending_flags(old_dyn, [])) == set(rules.UPGRADABLE_FLAGS)
     assert set(rules.pending_flags(_old_settings(), [])) == set(rules.UPGRADABLE_FLAGS) - {"aging_v", "names_v", "incumbent_v", "rookie_v"}  # redraft has no offseasons
-    new = GameSettings.parse({"mode": "dynasty", "seasons": 3, "start_year": 2026, "rookie_rounds": 2})
+    new = GameSettings.parse({"mode": "dynasty", "seasons": 3, "start_year": 2026, "rookie_rounds": 2, "autosub_v": 1})  # a current game carries autosub too
     assert rules.pending_flags(new, []) == {}
     # a flag an earlier update already covers is never offered twice
     entry = rules.make_entry({"hint_v": 1}, seq=5, week=2, season_no=1, status="in_season", view_no=1)
@@ -133,7 +133,7 @@ def test_pending_flags_for_old_new_and_non_dynasty_saves():
 def test_a_flag_that_gets_a_newer_generation_is_offered_again():
     """stability_v 4 follows 3, 2 and 1: a save on 1 (made while 1 was current) is offered 2, and so is one an earlier update took 0 -> 1; a flag is never offered twice at one value."""
 
-    new = GameSettings.parse({"mode": "dynasty", "seasons": 3, "start_year": 2026, "rookie_rounds": 2})
+    new = GameSettings.parse({"mode": "dynasty", "seasons": 3, "start_year": 2026, "rookie_rounds": 2, "autosub_v": 1})  # a current game carries autosub too
     mid = dataclasses.replace(new, stability_v=1)
     assert rules.pending_flags(mid, []) == {"stability_v": rules.UPGRADABLE_FLAGS["stability_v"][0]} and rules.UPGRADABLE_FLAGS["stability_v"][0] == 4
     old = _old_settings(mode="dynasty", seasons=3, start_year=2026, rookie_rounds=2)

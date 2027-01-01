@@ -79,6 +79,7 @@ def viewer_state(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[
     new.offers = []
     new.block = dict(state.block)  # the trade block is public: every seat sees whose players are on it (the solo builders read only the viewer's own as "yours")
     new.queue = []
+    new.backups = {t: v for t, v in state.backups.items() if t == tid}  # a backup is its own person's choice: nobody else's is in a view
     new.draft_clock = None
     new.auto_draft = None
     others = [t for t in state.seats if t != tid]

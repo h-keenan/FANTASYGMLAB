@@ -412,6 +412,17 @@ def test_a_game_without_autosub_never_writes_an_autosub_event_and_its_state_and_
     assert fold(snap, em.events).digest() == state.digest()
 
 
+def test_an_old_save_replays_to_the_pinned_digest_with_the_gate_off():
+    """The same golden digests the Realism update tests pin (a save from before every gate): nothing autosub adds changes them."""
+
+    from tests import test_sim_realism_update as ru
+
+    snap, state, em = ru._redraft(upgrade_after=None, weeks=6)
+    assert snap.settings.autosub_v == 0 and state.digest() == ru.GOLDEN_OLD["redraft"]
+    assert not {e["type"] for e in em.events} & {"autosub", "autosub_set", "backup_set"}
+    assert fold(snap, em.events).digest() == ru.GOLDEN_OLD["redraft"]
+
+
 def test_autosub_fields_stay_out_of_the_digest_until_used():
     snap, state, em = new(3, autosub_v=0)
     before = state.digest()

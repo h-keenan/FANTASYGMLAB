@@ -364,7 +364,6 @@ def lineup_view(snap: GameSnapshot, state: GameState, seed: int = 0) -> dict[str
         for pid in sorted(state.rosters[user], key=lambda p: (-ev.ros_mean(p), p)) if pid not in started
     ]
     extra: dict[str, Any] = {}
-    sub_total = 0.0
     live = state.status in ("in_season", "playoffs")
     block = game_autosub.lineup_block(snap, state, ev, user, week) if live else None
     if block is not None:  # autosub (additive): the switch, each slot's chosen backup and the sub who would play now
@@ -373,13 +372,11 @@ def lineup_view(snap: GameSnapshot, state: GameState, seed: int = 0) -> dict[str
             row["backup"] = player_row(snap, state, ev, info["backup"], owners, week=week) if info["backup"] else None
             sub = info["sub"]
             row["sub"] = ({"player": player_row(snap, state, ev, sub["id"], owners, week=week), "reason": sub["reason"], "note": sub["note"]} if sub else None)
-            if sub:
-                sub_total += round(ev.proj(sub["id"], week), 1)
     return {
         "week": week, "slots": slots, "bench": bench, **extra,
         # Auto-manage my lineup: the switch, and whether this week's lineup was set by hand (so the engine leaves it).
         "auto_manage": auto_manage_on(snap, state), "lineup_edited": state.manual_lineup_week == week,
-        "projected_total": round(shown_total(ev, lineup, week) + sub_total, 1),
+        "projected_total": shown_total(ev, lineup, week),  # as set: every page shows this same number (a sub's projection is on his own row)
         "warnings": lineup_warnings(ev, lineup, week) if state.status in ("in_season", "playoffs") else [],
         "roster_size": len(state.rosters[user]), "roster_limit": snap.settings.roster_limit,
         "opponent": _opponent(snap, state, ev, week, seed), "locked": state.status in ("complete", "offseason"),
