@@ -32,6 +32,10 @@ DECISION_EVENTS: dict[str, str] = {
     "first_game_plan_seen": "Game Plan seen",
     "game_plan_item_opened": "Game Plan item opened",
     "pqv_opened": "PQV opened",
+    "pqv_find_trades": "Pop-up: find trades",
+    "pqv_build_offer": "Pop-up: build offer",
+    "pqv_add_to_trade": "Pop-up: add to trade",
+    "pqv_view_waivers": "Pop-up: view waivers",
     "trade_hub_opened": "Trade Hub opened",
     "trade_review_opened": "Trade review opened",
     "trade_analyzer_opened": "Trade Analyzer opened",
@@ -95,6 +99,31 @@ def window_label(window_key: str) -> str:
     return "Last 24 hours"
 
 
+# Events no shipped web or app build sends (checked by grep of web-next/src and mobile/src on 2026-12-31). A 0 next to one
+# would read as "nobody does this", so while the count is 0 the row says "not tracked". If a client starts sending one, the
+# real count shows with no code change here.
+NOT_TRACKED_EVENTS = frozenset(
+    {
+        "first_game_plan_seen",
+        "game_plan_item_opened",
+        "trade_review_opened",
+        "waiver_candidate_opened",
+        "gm_targets_viewed",
+        "notification_item_opened",
+        "share_card_opened",
+        "portal_opened",
+    }
+)
+
+
+def _mark_not_tracked(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    for item in items:
+        if item.get("event") in NOT_TRACKED_EVENTS and not item.get("count"):
+            item["count"] = None
+            item["status"] = "not_tracked"
+    return items
+
+
 def _count_named(rows: list[dict[str, Any]], names: Mapping[str, str]) -> list[dict[str, Any]]:
     counts = Counter()
     for row in rows:
@@ -115,7 +144,7 @@ def _premium_rows(rows: list[dict[str, Any]], billing_unavailable: bool) -> list
                 item["count"] = None
                 item["available"] = False
                 item["reason"] = "The billing webhook table could not be read."
-    return out
+    return _mark_not_tracked(out)
 
 
 def _decision_engagement(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -149,7 +178,7 @@ def _decision_engagement(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         }
         by_label[label] = new_row
         named.append(new_row)
-    return named
+    return _mark_not_tracked(named)
 
 
 def _interval_counts(rows: list[dict[str, Any]]) -> dict[str, int]:

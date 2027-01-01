@@ -169,6 +169,12 @@ TRACKED_EVENTS: frozenset[str] = frozenset(
         "seo_cta_clicked",
         "trade_offer_built",
         "trade_offer_opened_in_analyzer",
+        # Player pop-up actions (web-next PlayerLeagueActions.tsx). Sent by name since the pop-up shipped, but missing here,
+        # so the server dropped every one of them (audit 2026-12-31, finding 8).
+        "pqv_find_trades",
+        "pqv_build_offer",
+        "pqv_add_to_trade",
+        "pqv_view_waivers",
     }
 )
 

@@ -557,3 +557,22 @@ def test_data_freshness_has_no_identifiers_or_env_values(tmp_path):
     blob = json.dumps(fresh)
     assert "SECRET" not in blob and str(path) not in blob
     assert set(fresh) == {"scope", "window_key", "as_of", "event_saving_enabled", "read_source", "overall", "groups"}
+
+
+def test_popup_events_are_accepted_and_events_nothing_sends_read_not_tracked(tmp_path):
+    for name in ("pqv_find_trades", "pqv_build_offer", "pqv_add_to_trade", "pqv_view_waivers"):
+        assert name in la.TRACKED_EVENTS
+    path = tmp_path / "p.jsonl"
+    rows = [
+        {"event": "pqv_find_trades", "ts": 10, "anon_id": "a", "environment": "production", "props": {}},
+        {"event": "page_view", "ts": 11, "anon_id": "b", "environment": "production", "props": {"route": "/x"}},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    report = founder_analytics.build_report(window_key="all", path=path, now=20.0)
+    decision = {r["event"]: r for r in report["decision_engagement"]}
+    assert decision["pqv_find_trades"]["count"] == 1
+    assert decision["pqv_build_offer"]["count"] == 0  # tracked, simply nobody did it
+    assert decision["first_game_plan_seen"]["count"] is None and decision["first_game_plan_seen"]["status"] == "not_tracked"
+    premium = {r["event"]: r for r in report["premium"]}
+    assert premium["portal_opened"]["status"] == "not_tracked"
+    assert premium["premium_viewed"]["count"] == 0 and "status" not in premium["premium_viewed"]
