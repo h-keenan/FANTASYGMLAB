@@ -177,6 +177,16 @@ export function captureAttribution(): void {
 }
 
 /** Last-touch props (lt_*) from the latest campaign/referrer touch; never carries the click id VALUE. */
+/** Account deletion: drop the stored first and last touch. Never throws. */
+export function clearAttribution(): void {
+  try {
+    window.localStorage.removeItem(ATTR_KEY);
+    window.localStorage.removeItem(LAST_ATTR_KEY);
+  } catch {
+    // best-effort only
+  }
+}
+
 export function getLastTouchProps(): LastTouchProps {
   if (typeof window === "undefined") return {};
   const last = readKey(LAST_ATTR_KEY);

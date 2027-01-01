@@ -74,6 +74,8 @@ export function trackImport(
   });
 }
 export const flushAnalytics = analytics.flush;
+/** Account deletion: forget the device id and drop queued events. */
+export const resetAnalyticsIdentity = analytics.reset;
 export const analyticsEnabled = analytics.isEnabled;
 
 let started = false;

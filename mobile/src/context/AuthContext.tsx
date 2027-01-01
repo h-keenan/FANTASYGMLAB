@@ -9,7 +9,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { trackEvent } from '../lib/analytics';
+import { resetAnalyticsIdentity, trackEvent } from '../lib/analytics';
 import { trackLoginCompleted, trackSignupStarted } from '../lib/milestoneAnalytics';
 import { api } from '../lib/api';
 import { detectAccountEvent } from '../lib/accountEvents';
@@ -417,6 +417,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Same ordering/guarantee as signOut above: push-token unregister
         // first (needs the still-live session), then best-effort
         // sign-out/cache-teardown that always completes via `finally`.
+        await resetAnalyticsIdentity(); // the device id and queued events go with the account
         userSignOutRef.current = true;
         await unregisterThenDropSession({
           unregisterPush: unregisterCurrentPushToken,

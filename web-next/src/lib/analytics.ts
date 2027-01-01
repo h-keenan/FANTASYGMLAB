@@ -1,4 +1,4 @@
-import { getAttributionProps } from "./attribution";
+import { clearAttribution, getAttributionProps } from "./attribution";
 import { env } from "./env";
 import { supabase } from "./supabase";
 
@@ -167,9 +167,39 @@ export function resetSessionId(): void {
  * backend endpoint allows both (most TRACKED_EVENTS are guest/pre-auth
  * events).
  */
+/**
+ * Browser privacy signals. Global Privacy Control (`navigator.globalPrivacyControl`) and Do Not Track ("1" / "yes") mean the
+ * person asked not to be measured: no analytics request is made at all. Read on every call so a change takes effect at once.
+ */
+export function browserOptOut(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as Navigator & { globalPrivacyControl?: boolean; msDoNotTrack?: string };
+  const dnt = String(nav.doNotTrack ?? nav.msDoNotTrack ?? (typeof window !== "undefined" ? (window as unknown as { doNotTrack?: string }).doNotTrack : "") ?? "").toLowerCase();
+  return nav.globalPrivacyControl === true || dnt === "1" || dnt === "yes";
+}
+
+/** Account deletion: forget this browser's analytics id, session id and first-touch attribution. Never throws. */
+export function clearAnalyticsIdentity(): void {
+  cachedAnonId = null;
+  cachedSessionId = null;
+  try {
+    window.localStorage.removeItem(ANON_ID_STORAGE_KEY);
+    window.localStorage.removeItem(SESSION_ID_STORAGE_KEY);
+  } catch {
+    // best-effort only
+  }
+  try {
+    clearAttribution();
+  } catch {
+    // best-effort only
+  }
+}
+
 const ACCOUNT_EVENTS: ReadonlySet<string> = new Set(["signup_completed", "guest_session_started", "login_completed"]);
 
 function postEvent(input: AnalyticsEventBody, options?: { demo?: boolean }): void {
+  // Global Privacy Control / Do Not Track: send nothing.
+  if (browserOptOut()) return;
   // The hidden /design reference page renders real components with static
   // sample data and must make no API calls (analytics included).
   if (typeof window !== "undefined" && window.location?.pathname?.startsWith("/design")) return;

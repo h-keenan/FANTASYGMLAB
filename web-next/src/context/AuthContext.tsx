@@ -5,7 +5,7 @@ import { EXISTING_ACCOUNT_MESSAGE, normalizeEmail, plainAuthError } from "@/lib/
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { trackFeatureUse } from "@/lib/analytics";
+import { clearAnalyticsIdentity, trackFeatureUse } from "@/lib/analytics";
 import { billingRequest } from "@/lib/billingClient";
 import {
   GUEST_DATA_NOT_MERGED_NOTICE,
@@ -421,6 +421,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (e) {
           return { error: toUserErrorMessage(e, "Could not delete the account.") };
         }
+        clearAnalyticsIdentity();
         userSignOutRef.current = true;
         noteExplicitSignOut();
         applySessionUser(null);

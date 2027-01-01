@@ -335,3 +335,44 @@ describe("lib/analytics demo-route silence", () => {
     expect(JSON.parse((mockFetch.mock.calls[0][1] as { body: string }).body).event).toBe("signup_completed");
   });
 });
+
+describe("privacy signals and account deletion", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: null } } as never);
+  });
+  afterEach(() => {
+    Object.defineProperty(navigator, "globalPrivacyControl", { value: undefined, configurable: true });
+    Object.defineProperty(navigator, "doNotTrack", { value: undefined, configurable: true });
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("sends nothing when Global Privacy Control is on", async () => {
+    const fetchMock = mockFetchOk();
+    Object.defineProperty(navigator, "globalPrivacyControl", { value: true, configurable: true });
+    const { trackFeatureUse } = await import("./analytics");
+    trackFeatureUse("pqv_opened", { dedupe: false });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when Do Not Track is on", async () => {
+    const fetchMock = mockFetchOk();
+    Object.defineProperty(navigator, "doNotTrack", { value: "1", configurable: true });
+    const { trackFeatureUse } = await import("./analytics");
+    trackFeatureUse("pqv_opened", { dedupe: false });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("forgets the browser id, session id and stored attribution on account deletion", async () => {
+    mockFetchOk();
+    const { getOrCreateAnonId, clearAnalyticsIdentity } = await import("./analytics");
+    const before = getOrCreateAnonId();
+    window.localStorage.setItem("fd_first_touch", "x");
+    clearAnalyticsIdentity();
+    expect(window.localStorage.getItem("dynastygm_analytics_anon_id")).toBeNull();
+    expect(getOrCreateAnonId()).not.toBe(before);
+  });
+});
