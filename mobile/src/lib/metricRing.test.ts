@@ -23,5 +23,6 @@ test('the web ring bands use the same cut points', () => {
   assert.match(web, /percentile < 34\) return "low"/);
   assert.match(web, /percentile < 67\) return "mid"/);
   const screen = readFileSync(join(import.meta.dirname, '..', 'screens', 'DraftCenterScreen.tsx'), 'utf8');
-  assert.match(screen, /metricRingColor\(percentile, colors\)/);
+  // The Draft Center numbers are now a stat strip: the percentile drives each tile's fill meter instead of a ring.
+  assert.match(screen, /fill: percentile === null \? null : percentile \/ 100/);
 });

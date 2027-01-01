@@ -1,7 +1,7 @@
 /**
  * League Rankings screen copy and view logic, one definition for web and app (byte-identical lib twin, registered in
- * scripts/check_lib_twins.mjs). The screen is one hero ("Your standing": two seat rows of numbered chips plus four rank
- * bars), a Standings / Roster power switch, and a "Top 3 and you" list with a "See all N teams" row that expands in place.
+ * scripts/check_lib_twins.mjs). The screen is one hero ("Your standing": one line per rank (standings, roster power) with a thin
+ * position bar, plus four rank bars), a Standings / Roster power switch, and a "Top 3 and you" list with a "See all N teams" row that expands in place.
  * Colour rule: a strong rank (top third) is green, everything else is a muted neutral; nothing here is ever red.
  * Sentence case, middle dots, never an em-dash. Every figure is already computed server-side (team-rankings); this only
  * orders and words it, and a missing figure is left out, never invented.
@@ -90,12 +90,35 @@ export interface RankBarView {
   tone: "positive" | "neutral";
 }
 
+/** One "where you sit" line of the hero: label, "#2 of 8", a thin bar with the position, and a quiet note. `chips` is the per-seat data behind it. */
+export interface SeatLineView {
+  label: string;
+  note: string;
+  /** "#2 of 8", "T2 of 8" for a shared rank, "N/A" when unranked. */
+  rankText: string;
+  /** 0..1 width of the bar: the best seat fills it, the last seat leaves a sliver (same scale as the four rank bars). */
+  fill: number;
+  tone: "positive" | "neutral";
+  chips: SeatChip[];
+}
+
+function seatLine(label: string, note: string, rank: number | null | undefined, tied: boolean, total: number, playoffTeams: number | null | undefined): SeatLineView {
+  return {
+    label,
+    note,
+    rankText: rank == null || !Number.isFinite(rank) || rank <= 0 ? "N/A" : `${rankText(rank, tied)} of ${total}`,
+    fill: rank == null || rank <= 0 || total <= 0 ? 0 : Math.max(0.08, Math.min(1, (total - rank + 1) / total)),
+    tone: rankTone(rank, total),
+    chips: seatChips(total, rank, playoffTeams),
+  };
+}
+
 export interface RankingsHeroView {
   kicker: string;
   title: string;
   subtitle: string;
-  standingsSeat: { label: string; note: string; chips: SeatChip[] } | null;
-  powerSeat: { label: string; note: string; chips: SeatChip[] };
+  standingsSeat: SeatLineView | null;
+  powerSeat: SeatLineView;
   playoffLine: string | null;
   bars: RankBarView[];
 }
@@ -114,8 +137,8 @@ export function rankingsHeroView(me: RankingsTeamLike, total: number, opts: { pl
     kicker: RANKINGS_COPY.yourStanding,
     title: `${RANKINGS_COPY.rosterPower} ${rankText(me.power_rank, me.power_rank_tied)} of ${total}`,
     subtitle: `${record}${standingPart}`,
-    standingsSeat: standingsOn ? { label: RANKINGS_COPY.standings, note: week, chips: seatChips(total, me.standing_rank, opts.playoffTeams) } : null,
-    powerSeat: { label: RANKINGS_COPY.rosterPower, note: RANKINGS_COPY.seatPower, chips: seatChips(total, me.power_rank, opts.playoffTeams) },
+    standingsSeat: standingsOn ? seatLine(RANKINGS_COPY.standings, week, me.standing_rank, false, total, opts.playoffTeams) : null,
+    powerSeat: seatLine(RANKINGS_COPY.rosterPower, RANKINGS_COPY.seatPower, me.power_rank, me.power_rank_tied, total, opts.playoffTeams),
     playoffLine: opts.playoffTeams != null && opts.playoffTeams > 0 && opts.playoffTeams < total ? `Playoff line after #${opts.playoffTeams}` : null,
     bars: [
       bar("franchise", "Long term", me.franchise_rank, me.franchise_rank_tied),

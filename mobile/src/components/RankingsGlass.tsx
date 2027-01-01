@@ -23,7 +23,6 @@ import {
   topAndYou,
   type RankBarView,
   type RankingsView,
-  type SeatChip,
 } from '../lib/leagueRankingsView';
 import { rankingsRowSignals } from '../lib/rankingsRowSignals';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -37,36 +36,18 @@ import Icon from './Icon';
 
 type Styles = ReturnType<typeof createStyles>;
 
-function Seats({ label, note, chips, testID, styles, colors }: { label: string; note: string; chips: SeatChip[]; testID: string; styles: Styles; colors: ThemeColors }) {
-  const chipStyle = (state: SeatChip['state']) =>
-    state === 'you'
-      ? { backgroundColor: colors.accent }
-      : state === 'playoff'
-        ? { backgroundColor: colors.successMuted }
-        : { backgroundColor: 'rgba(127,127,127,0.16)' };
-  return (
-    <View style={{ gap: spacing.xs }} testID={testID}>
-      <View style={styles.seatHead}>
-        <AppText style={styles.seatLabel}>{label}</AppText>
-        <AppText style={styles.muted}>{note}</AppText>
-      </View>
-      <View style={styles.seatRow} accessibilityLabel={`${label} seats`}>
-        {chips.map((chip) => (
-          <View key={chip.n} style={[styles.seat, chipStyle(chip.state)]} accessibilityState={{ selected: chip.state === 'you' }}>
-            <AppText style={[styles.seatText, chip.state === 'you' ? { color: colors.onAccent } : chip.state === 'out' ? { color: colors.textSecondary } : null]}>{chip.n}</AppText>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
+type RankBarProps = Pick<RankBarView, 'label' | 'rankText' | 'fill' | 'tone'> & { key: string; /** A quiet phrase after the label ("through week 9"). */ note?: string };
 
-function RankBar({ bar, styles, colors }: { bar: RankBarView; styles: Styles; colors: ThemeColors }) {
+/** One thin rank bar: label (and note) left, the rank right, the position under it. Shared by the four roster parts and the two "where you sit" lines. */
+function RankBar({ bar, styles, colors, wide = false }: { bar: RankBarProps; styles: Styles; colors: ThemeColors; /** A full-width line (the grid bars take half a row). */ wide?: boolean }) {
   const positive = bar.tone === 'positive';
   return (
-    <View style={styles.bar} testID={`rank-bar-${bar.key}`}>
+    <View style={[styles.bar, wide && styles.barWide]} testID={`rank-bar-${bar.key}`}>
       <View style={styles.seatHead}>
-        <AppText style={styles.barLabel}>{bar.label}</AppText>
+        <AppText style={styles.barLabel}>
+          {bar.label}
+          {bar.note ? <AppText style={styles.muted}>{` · ${bar.note}`}</AppText> : null}
+        </AppText>
         <AppText style={[styles.barRank, { color: positive ? colors.success : colors.textSecondary }]}>{bar.rankText}</AppText>
       </View>
       <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel={`${bar.label} rank`} accessibilityValue={{ min: 0, max: 100, now: Math.round(bar.fill * 100) }}>
@@ -85,8 +66,10 @@ export function RankingsHero({ teams, myRosterId, playoffTeams, weekLabel, stand
   const view = rankingsHeroView(me, teams.length, { playoffTeams, weekLabel, standingsAvailable });
   return (
     <HeroCard testID="your-standing" kicker={view.kicker} title={view.title} subtitle={view.subtitle}>
-      {view.standingsSeat ? <Seats {...view.standingsSeat} testID="seats-standings" styles={styles} colors={colors} /> : null}
-      <Seats {...view.powerSeat} testID="seats-power" styles={styles} colors={colors} />
+      <View style={{ gap: spacing.md }} testID="your-standing-lines">
+        {view.standingsSeat ? <RankBar wide bar={{ key: 'seats-standings', ...view.standingsSeat }} styles={styles} colors={colors} /> : null}
+        <RankBar wide bar={{ key: 'seats-power', ...view.powerSeat }} styles={styles} colors={colors} />
+      </View>
       {view.playoffLine ? <AppText style={styles.muted}>{view.playoffLine}</AppText> : null}
       <View style={styles.barGrid}>
         {view.bars.map((bar) => <RankBar key={bar.key} bar={bar} styles={styles} colors={colors} />)}
@@ -167,12 +150,9 @@ function createStyles(colors: ThemeColors) {
     signals: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 2 },
     count: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     seatHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
-    seatLabel: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
-    seatRow: { flexDirection: 'row', gap: 4 },
-    seat: { flex: 1, minHeight: 30, minWidth: 0, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
-    seatText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     barGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.sm },
     bar: { width: '47%', flexGrow: 1, gap: 4 },
+    barWide: { width: '100%' },
     barLabel: { fontSize: FS.bodySm, color: colors.textPrimary },
     barRank: { fontSize: FS.bodySm, fontWeight: '700' },
     track: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(127,127,127,0.18)' },

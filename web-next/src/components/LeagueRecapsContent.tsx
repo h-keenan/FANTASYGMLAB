@@ -9,7 +9,7 @@ import type {
   StorylinesResponse,
 } from "@/lib/api";
 import { ViewTabs } from "@/components/ui/ViewTabs";
-import { PageControl } from "@/components/ui/PageControls";
+import { PageControlsRow } from "@/components/ui/PageControls";
 import { RecapWeekView } from "@/components/RecapWeekView";
 
 
@@ -147,20 +147,18 @@ export function LeagueRecapsContent({
         </header>
       )}
       <div className="flex flex-col gap-4">
-        {embedded ? (
-          // News > My league: ONE compact header module (the league's name and the four views) so the first module starts within the 110px budget
-          // and the strip never scrolls sideways (equal-width tabs). The News switch above stays where it is on the NFL tab.
-          <section className="glass-surface flex min-w-0 flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-panel)" }} data-testid="league-memory-controls">
-            <span className="min-w-0 break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="recap-league-name">
-              {leagueName}
-            </span>
-            <ViewTabs variant="fill" label="League memory view" className="min-w-0" value={view} options={MEMORY_VIEWS.map((v) => ({ value: v, label: v }))} onChange={(value) => setView(value as MemoryView)} />
-          </section>
-        ) : (
-          <PageControl>
-            <ViewTabs variant="fill" label="League memory view" className="min-w-0 flex-1" value={view} options={MEMORY_VIEWS.map((v) => ({ value: v, label: v }))} onChange={(value) => setView(value as MemoryView)} />
-          </PageControl>
-        )}
+        {/* News > My league: one panel holds the four views, the league's name and the week select (RecapWeekView and LeagueRoundupTab put it here with PageControl),
+            so nothing stacks loose above the recap. On its own page the same row needs no panel. */}
+        <section className={embedded ? "glass-surface p-3" : undefined} data-testid={embedded ? "league-memory-panel" : undefined} aria-label={embedded ? "League news views" : undefined}>
+          <PageControlsRow testId="league-memory-controls" wrap inPanel={embedded}>
+            <ViewTabs variant={embedded ? "fill" : undefined} label="League memory view" className={embedded ? "min-w-0 flex-1" : "flex-1 min-w-[17rem]!"} value={view} options={MEMORY_VIEWS.map((v) => ({ value: v, label: v }))} onChange={(value) => setView(value as MemoryView)} />
+            {embedded ? (
+              <span className="min-w-0 flex-1 break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="recap-league-name">
+                {leagueName}
+              </span>
+            ) : null}
+          </PageControlsRow>
+        </section>
         {body}
         {view === "Recaps" ? (
           <SeasonWrappedLauncher label="Your season, wrapped" itemId={leagueId} variant="secondary" load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />

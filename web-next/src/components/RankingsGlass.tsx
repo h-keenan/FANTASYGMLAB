@@ -20,7 +20,6 @@ import {
   topAndYou,
   type RankBarView,
   type RankingsView,
-  type SeatChip,
 } from "@/lib/leagueRankingsView";
 import { Icon } from "@/components/ui/Icon";
 
@@ -33,41 +32,18 @@ const GREEN = "var(--color-success)";
 const BAR_GREEN = `linear-gradient(90deg, color-mix(in srgb, ${GREEN} 60%, transparent), ${GREEN})`;
 const BAR_NEUTRAL = "linear-gradient(90deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent), color-mix(in srgb, var(--color-text-secondary) 70%, transparent))";
 
-function chipStyle(state: SeatChip["state"]): React.CSSProperties {
-  if (state === "you") return { background: "var(--color-accent)", color: "var(--color-on-accent)" };
-  if (state === "playoff") return { background: `color-mix(in srgb, ${GREEN} 22%, transparent)`, color: "var(--color-text-primary)" };
-  return { background: "color-mix(in srgb, var(--color-text-primary) 7%, transparent)", color: "var(--color-text-secondary)" };
-}
+type RankBarProps = Pick<RankBarView, "label" | "rankText" | "fill" | "tone"> & { key: string; /** A quiet phrase after the label ("through week 9"). */ note?: string };
 
-function Seats({ label, note, chips, testId }: { label: string; note: string; chips: SeatChip[]; testId: string }) {
-  return (
-    <div className="flex flex-col gap-1.5" data-testid={testId}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-body font-semibold" style={{ color: "var(--color-text-primary)" }}>{label}</span>
-        <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{note}</span>
-      </div>
-      <ol className="m-0 flex list-none gap-1 p-0" aria-label={`${label} seats`}>
-        {chips.map((chip) => (
-          <li
-            key={chip.n}
-            aria-current={chip.state === "you" ? "true" : undefined}
-            className="flex flex-1 items-center justify-center text-body-sm font-bold tabular-nums"
-            style={{ minHeight: 30, minWidth: 0, borderRadius: "var(--radius-md, 10px)", ...chipStyle(chip.state) }}
-          >
-            {chip.n}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-function RankBar({ bar }: { bar: RankBarView }) {
+/** One thin rank bar: label (and note) left, the rank right, the position under it. Shared by the four roster parts and the two "where you sit" lines. */
+function RankBar({ bar }: { bar: RankBarProps }) {
   const positive = bar.tone === "positive";
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid={`rank-bar-${bar.key}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-body-sm" style={{ color: "var(--color-text-primary)" }}>{bar.label}</span>
+        <span className="text-body-sm" style={{ color: "var(--color-text-primary)" }}>
+          {bar.label}
+          {bar.note ? <span style={{ color: "var(--color-text-secondary)" }}>{` · ${bar.note}`}</span> : null}
+        </span>
         <span className="text-body-sm font-bold" style={{ color: positive ? GREEN : "var(--color-text-secondary)" }}>{bar.rankText}</span>
       </div>
       <div role="progressbar" aria-label={`${bar.label} rank`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(bar.fill * 100)} className="h-1.5 w-full overflow-hidden" style={{ borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text-primary) 8%, transparent)" }}>
@@ -85,8 +61,10 @@ export function RankingsHero({ teams, myRosterId, playoffTeams, weekLabel, stand
   return (
     <section id="your-standing" className="scroll-mt-4" aria-label="Your standing" data-testid="your-standing">
       <HeroCard kicker={view.kicker} title={view.title} subtitle={view.subtitle}>
-        {view.standingsSeat ? <Seats {...view.standingsSeat} testId="seats-standings" /> : null}
-        <Seats {...view.powerSeat} testId="seats-power" />
+        <div className="flex flex-col gap-3" data-testid="your-standing-lines">
+          {view.standingsSeat ? <RankBar bar={{ key: "seats-standings", ...view.standingsSeat }} /> : null}
+          <RankBar bar={{ key: "seats-power", ...view.powerSeat }} />
+        </div>
         {view.playoffLine ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{view.playoffLine}</p> : null}
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
           {view.bars.map((bar) => <RankBar key={bar.key} bar={bar} />)}

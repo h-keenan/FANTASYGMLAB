@@ -155,8 +155,10 @@ describe("PlayerCompareContent", () => {
     await waitFor(() => expect(screen.getByText("Market")).toBeInTheDocument());
 
     const gridRows = document.querySelectorAll("[data-compare-grid-row]");
-    // 6 headline rows + 6 Model Breakdown rows.
-    expect(gridRows.length).toBeGreaterThanOrEqual(12);
+    // 4 headline rows (PPG and Next game have no value on either side in this fixture, so they are left out) + 6 Model Breakdown rows.
+    expect(gridRows.length).toBeGreaterThanOrEqual(10);
+    expect(screen.queryByText("PPG")).not.toBeInTheDocument();
+    expect(screen.queryByText("Next game")).not.toBeInTheDocument();
     gridRows.forEach((row) => {
       expect(row.className).toContain("grid-cols-[1fr_6.5rem_1fr]");
     });

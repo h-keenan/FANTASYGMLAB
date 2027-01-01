@@ -1406,6 +1406,48 @@ a {
   padding: var(--space-sm) var(--space-xs);
   border-radius: var(--radius-panel);
 }
+/* The compact strip (signed-in player page): two by two on a phone so each fact keeps its caption on one line, four across from 560px. */
+.pp-tiles--compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.pp-tiles--compact .pp-tile {
+  padding: var(--space-xs);
+  gap: 0;
+}
+.pp-tiles--compact .pp-tile-value { font-size: var(--text-title); line-height: 1.2; }
+@media (min-width: 560px) {
+  .pp-tiles--compact { grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr)); }
+}
+/* In the desktop side rail (a third of the page) the four facts sit two by two. */
+@media (min-width: 1024px) {
+  .pp-rail .pp-tiles--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The action row under the hero: the first action, Compare and Share on one wrapping line, the rest behind a More menu. */
+.pp-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.pp-action-row > a,
+.pp-action-row > button:not(.ui-menu-trigger),
+.pp-action-row > span {
+  flex: 1 1 4.5rem;
+}
+/* The main action takes the width its words need, so its label never breaks onto two lines. */
+.pp-action-row > a:first-child:not(:last-child) { flex: 1 0 auto; white-space: nowrap; }
+.pp-action-row .ui-menu { flex: 0 0 auto; }
+.pp-action-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  border-radius: var(--radius-panel);
+  border: var(--border-width-default) solid var(--color-border);
+  color: var(--color-text-secondary);
+}
 .pp-tile-label { order: 2; color: var(--color-text-secondary); }
 .pp-tile-value { order: 1; align-self: stretch; text-align: center; }
 .pp-tile-sub { order: 3; }
@@ -4820,6 +4862,16 @@ main > header:has(> h1.sr-only:only-child) {
 .page-controls > .contents > * {
   min-width: 0;
 }
+.page-controls--wrap {
+  flex-wrap: wrap;
+}
+.page-controls--panel {
+  margin-bottom: 0;
+}
+/* On a phone the tabs take the first line whole; what follows (the league's name, the week) shares the second. */
+@media (max-width: 639.98px) {
+  .page-controls--wrap > :first-child { flex: 1 0 100%; }
+}
 .page-controls .ui-fs {
   flex: 0 0 auto;
 }
@@ -5409,6 +5461,16 @@ main > header:has(> h1.sr-only:only-child) {
   align-items: center;
   gap: 0.125rem;
   color: var(--color-accent);
+}
+/* Arrow alone: the title sits close to it (the 44px tap area keeps its size underneath). */
+.shell-header-back--arrow { margin-right: -0.875rem; }
+/* The narrowest phones: always the arrow alone, so the page's own title keeps its words whole (the link still says where it goes). */
+@media (max-width: 359.98px) {
+  .shell-header-row { gap: 0.125rem; }
+  .shell-header-back--arrow,
+  .shell-header-back:has(.shell-header-back-label) { margin-right: -1.25rem; }
+  .shell-header-back-label { display: none; }
+  .shell-header [data-testid="shell-title"] { font-size: var(--text-caption); }
 }
 
 /* Overlay layers (lib/overlayStack.ts OVERLAY_Z): sheets 70, real dialogs 90, toasts 100. Toasts are not pop-ups. */

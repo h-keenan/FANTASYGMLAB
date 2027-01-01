@@ -89,6 +89,11 @@ export function buildHeadlineRows(a: RankedPlayer, b: RankedPlayer, extrasA: Com
   ];
 }
 
+/** A row with nothing on either side says nothing: it is left out (a row with one value keeps its dash on the other side). */
+export function rowsWithData<T extends { a: number | null; b: number | null }>(rows: readonly T[]): T[] {
+  return rows.filter((row) => row.a !== null || row.b !== null);
+}
+
 function usageText(model: QuickViewModel | null): string | null {
   const trend = model?.usage_trend;
   if (!trend) return null;

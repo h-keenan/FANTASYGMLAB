@@ -33,7 +33,7 @@ export function StatStrip({ items, columns, league, dense = false, topic }: { /*
         const tile = <SnapshotTile key={item.label} compact dense={dense} topic={topic} wrapNote reserveLabelLines={columns === 4 && !dense} {...item} />;
         if (!insight || !league) return tile;
         return (
-          <InsightLink key={item.label} insight={insight} league={league} spoken={[item.label, item.value, item.note]}>
+          <InsightLink key={item.label} className="ui-insight--strip" insight={insight} league={league} spoken={[item.label, item.value, item.note]}>
             {tile}
           </InsightLink>
         );

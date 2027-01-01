@@ -16,9 +16,10 @@ export const PAGE_CONTROLS_SLOT_ID = "page-controls-slot";
  * the row never grows a second line. The bottom margin pulls the first module up from the page gap to `--page-top-gap`.
  * Mobile twin: components/PageControlRow.tsx.
  */
-export function PageControlsRow({ children, testId = "page-controls" }: { children?: ReactNode; testId?: string }) {
+/** `wrap` lets the row break onto a second line when its controls cannot all fit (a tab row plus a week select on a narrow phone). `inPanel`: the row sits inside a card, so the card owns the space below it. */
+export function PageControlsRow({ children, testId = "page-controls", wrap = false, inPanel = false }: { children?: ReactNode; testId?: string; wrap?: boolean; inPanel?: boolean }) {
   return (
-    <div className="page-controls" data-testid={testId}>
+    <div className={["page-controls", wrap ? "page-controls--wrap" : "", inPanel ? "page-controls--panel" : ""].filter(Boolean).join(" ")} data-testid={testId}>
       {children}
       <div id={PAGE_CONTROLS_SLOT_ID} className="contents" />
     </div>

@@ -30,6 +30,7 @@ import { readRecentOpponents, rememberOpponent } from '../lib/compareRecents';
 import {
   NO_EXTRAS,
   buildHeadlineRows,
+  rowsWithData,
   buildHeadlineTextRows,
   headlineWinner,
   nextProjection,
@@ -461,10 +462,10 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
       : NO_EXTRAS;
   const extrasA = extrasFor(0);
   const extrasB = extrasFor(1);
-  const headlineRows = playerB ? buildHeadlineRows(playerA, playerB, extrasA, extrasB) : [];
+  const headlineRows = playerB ? rowsWithData(buildHeadlineRows(playerA, playerB, extrasA, extrasB)) : [];
   const headlineTextRows = sides ? buildHeadlineTextRows(sides[0].model, sides[1].model, extrasA, extrasB) : [];
   const valueRows = sides ? buildValueRows(sides[0], sides[1]) : [];
-  const modelRows = sides ? buildModelRows(sides[0], sides[1]) : [];
+  const modelRows = sides ? rowsWithData(buildModelRows(sides[0], sides[1])) : [];
   const hasModelRows = modelRows.some((row) => row.a !== null || row.b !== null);
   const statusRows = sides ? buildStatusRows(sides[0], sides[1]) : [];
   const hasStatusRows = statusRows.some((row) => Boolean(row.a) || Boolean(row.b));

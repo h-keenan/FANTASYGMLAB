@@ -24,6 +24,7 @@ import {
   compareRowWinner,
   hasAnyTextValue,
   hasAnyValue,
+  rowsWithData,
   nextProjection,
   ppgFromWeeks,
   readRecentOpponents,
@@ -533,9 +534,9 @@ export function PlayerCompareContent({
     weeklyReady &&
     weeklySeason !== null &&
     (weeksA.some((week) => week.fantasy_points_ppr != null) || weeksB.some((week) => week.fantasy_points_ppr != null));
-  const headlineRows = playerB ? buildHeadlineRows(playerA, playerB, extrasA, extrasB) : [];
+  const headlineRows = playerB ? rowsWithData(buildHeadlineRows(playerA, playerB, extrasA, extrasB)) : [];
   const headlineTextRows = playerB ? buildHeadlineTextRows(shownModelA, shownModelB, extrasA, extrasB) : [];
-  const modelRows = playerB ? buildModelRows(shownModelA, shownModelB) : [];
+  const modelRows = playerB ? rowsWithData(buildModelRows(shownModelA, shownModelB)) : [];
   const showModelRows = playerB !== null && hasAnyValue(modelRows);
   const roleRows = playerB ? buildTrendRows(shownModelA, shownModelB).filter((row) => row.label === "Role Trend") : [];
   const showRoleRows = playerB !== null && hasAnyTextValue(roleRows);

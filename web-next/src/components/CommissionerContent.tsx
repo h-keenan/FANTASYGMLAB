@@ -4,6 +4,7 @@ import { DeskColumns } from "@/components/ui/DeskColumns";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { PageTitle } from "@/components/PageTitle";
+import { StatStrip } from "@/components/StatStrip";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
@@ -17,7 +18,6 @@ import { topicVar } from "@/lib/destinationAccent";
 import { IconRow, type IconRowIcon } from "@/components/IconRow";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { SectionHeading } from "@/components/SectionHeading";
-import { SnapshotTile } from "@/components/SnapshotTile";
 import { ToneBadge } from "@/components/ToneBadge";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { InfoMark } from "@/components/ui/InfoMark";
@@ -262,24 +262,17 @@ function CalendarCard({ calendar }: { calendar: IntegrityCalendar | null | undef
       : null;
   return (
     <section className="flex flex-col gap-2" aria-label="League calendar" data-testid="integrity-calendar">
-      <SectionHeading icon="schedule" topic="commissioner">League calendar</SectionHeading>
-      <div className="grid grid-cols-3 gap-2">
-        {now ? (
-          <SnapshotTile compact topic="commissioner" glyph="age" label="Now" value={now.value} note={now.note ?? undefined} />
-        ) : null}
-        <SnapshotTile
-          compact
-          topic="commissioner"
-          glyph="record"
-          label="Trade deadline"
-          value={d == null ? "None" : `Wk ${d}`}
-          note={deadlineNote}
-          tone={calendar.deadline_phase === "final_week" ? "risk" : "neutral"}
-        />
-        {calendar.playoff_week_start ? (
-          <SnapshotTile compact topic="commissioner" glyph="power" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
-        ) : null}
-      </div>
+      <h2 className="m-0 text-caption font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>League calendar</h2>
+      <StatStrip
+        columns={3}
+        dense
+        topic="commissioner"
+        items={[
+          ...(now ? [{ glyph: "age" as const, label: "Now", value: now.value, note: now.note ?? undefined }] : []),
+          { glyph: "record" as const, label: "Trade deadline", value: d == null ? "None" : `Wk ${d}`, note: deadlineNote, tone: calendar.deadline_phase === "final_week" ? ("risk" as const) : ("neutral" as const) },
+          ...(calendar.playoff_week_start ? [{ glyph: "power" as const, label: "Playoffs", value: `Wk ${calendar.playoff_week_start}`, note: "Start" }] : []),
+        ]}
+      />
       {progress !== null ? (
         <div
           role="progressbar"
