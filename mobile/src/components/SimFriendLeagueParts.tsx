@@ -96,7 +96,7 @@ export function FriendLeaveControl({ leagueId, onLeft }: { leagueId: string; onL
   return (
     <ConfirmInPlace
       label={FRIEND_LEAVE_LABEL}
-      mode="ask"
+      mode="sheet"
       prompt={FRIEND_LEAVE_PROMPT}
       confirmLabel="Leave"
       keepLabel="Stay"

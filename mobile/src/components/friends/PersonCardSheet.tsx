@@ -238,7 +238,7 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
           {keys.includes('block') ? (
             <ConfirmInPlace
               variant="row"
-              mode="ask"
+              mode="sheet"
               label={FRIENDS_BLOCK}
               prompt={PERSON_BLOCK_PROMPT}
               confirmLabel={FRIENDS_BLOCK}

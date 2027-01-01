@@ -172,6 +172,7 @@ export function SimHub({
                 {row.game ? (
                   <ConfirmInPlace
                     variant="icon"
+                    mode="sheet"
                     overlay="parent"
                     // Delete lives in the row's menu (no red box glued to the row's edge); its Delete item opens the same confirm step in place.
                     renderTrigger={(arm) => (
@@ -179,13 +180,13 @@ export function SimHub({
                         label={`Game options: ${simGameLiteLine(row.game!)}`}
                         testId="sim-game-menu"
                         trigger={<Icon name="more" size="md" />}
-                        items={[{ key: "delete", label: "Delete game", destructive: true, disabled: deletingId !== null, onSelect: arm }]}
+                        items={[{ key: "delete", icon: "close", label: "Delete game", destructive: true, disabled: deletingId !== null, onSelect: arm }]}
                       />
                     )}
                     label={`Delete game: ${simGameLiteLine(row.game)}`}
                     prompt={simGameDeletePrompt(isPremium, options?.free_season_used)}
                     confirmLabel="Delete"
-                    keepLabel="Keep"
+                    keepLabel="Keep it"
                     errorText="Could not delete it. Try again."
                     disabled={deletingId !== null}
                     onConfirm={() => onDelete(row.game!.id)}

@@ -1,16 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import Button from './Button';
+import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
   DEFAULT_ERROR_TEXT,
   confirmAnnouncement,
   reduceConfirm,
   revertMs,
+  splitConfirmPrompt,
   type ConfirmMode,
 } from '../lib/confirmInPlace';
 import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
@@ -26,11 +28,16 @@ export type ConfirmInPlaceProps = {
    * 'tap-again': the control keeps its footprint, its label becomes "Tap again to confirm", reverts
    * after 4 s. 'ask': the control is replaced, in place, by "<prompt> [Confirm] [Keep]".
    * Default: tap-again for 'button', ask for 'icon' and 'row'.
+   * 'sheet': for a big, permanent action. A bottom pop-up on the shared Sheet: the prompt's question is the title, the rest of the
+   * prompt is the one sentence of consequence, then a full-width destructive button and a full-width quiet Keep button. Inside another
+   * Sheet it is a layer of that Sheet's Modal (lib/nestedLayers.ts), so it works from a pop-up without a second native Modal.
    */
   mode?: ConfirmMode;
   prompt?: string;
   confirmLabel?: string;
   keepLabel?: string;
+  /** Sheet mode only: extra content between the sentence and the buttons (notes, a link). */
+  details?: ReactNode;
   /** Runs on the confirming tap. Throw, reject or return false to show the error state. */
   onConfirm: () => void | boolean | Promise<void | boolean>;
   errorText?: string;
@@ -72,6 +79,7 @@ export default function ConfirmInPlace({
   prompt = 'Are you sure?',
   confirmLabel,
   keepLabel = 'Keep',
+  details,
   onConfirm,
   errorText = DEFAULT_ERROR_TEXT,
   disabled = false,
@@ -85,32 +93,40 @@ export default function ConfirmInPlace({
 }: ConfirmInPlaceProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const resolvedMode: ConfirmMode = variant === 'icon' ? 'ask' : (mode ?? (variant === 'button' ? 'tap-again' : 'ask'));
+  const resolvedMode: ConfirmMode = variant === 'icon' ? (mode === 'sheet' ? 'sheet' : 'ask') : (mode ?? (variant === 'button' ? 'tap-again' : 'ask'));
+  const sheetMode = resolvedMode === 'sheet';
+  // A second tap in the same frame must not run the action twice.
+  const inFlight = useRef(false);
   const [phase, dispatch] = useReducer(reduceConfirm, 'idle');
   const [rowHeight, setRowHeight] = useState<number | null>(null);
   const confirmText = confirmLabel ?? label;
 
   // Announce each phase change once.
   useEffect(() => {
-    const text = confirmAnnouncement(phase, resolvedMode, { label, prompt, confirmLabel: confirmText, keepLabel, errorText });
+    // A sheet announces itself as a pop-up, so only "Working" and errors are spoken on top of it.
+    const text = sheetMode && phase === 'armed' ? '' : confirmAnnouncement(phase, resolvedMode, { label, prompt, confirmLabel: confirmText, keepLabel, errorText });
     if (text) AccessibilityInfo.announceForAccessibility(text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, resolvedMode]);
 
   // Auto-revert while armed (never mid-request or while showing an error).
   useEffect(() => {
-    if (phase !== 'armed') return;
+    if (phase !== 'armed' || sheetMode) return;
     const timer = setTimeout(() => dispatch('timeout'), revertMs(resolvedMode));
     return () => clearTimeout(timer);
-  }, [phase, resolvedMode]);
+  }, [phase, resolvedMode, sheetMode]);
 
   const run = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     dispatch('confirm');
     try {
       const result = await onConfirm();
       dispatch(result === false ? 'failed' : 'succeeded');
     } catch {
       dispatch('failed');
+    } finally {
+      inFlight.current = false;
     }
   }, [onConfirm]);
 
@@ -120,7 +136,9 @@ export default function ConfirmInPlace({
   };
 
   const busy = phase === 'busy';
-  const showPanel = (resolvedMode === 'ask' && phase !== 'idle') || phase === 'error';
+  const showPanel = !sheetMode && ((resolvedMode === 'ask' && phase !== 'idle') || phase === 'error');
+  const sheetOpen = sheetMode && phase !== 'idle';
+  const sheetCopy = splitConfirmPrompt(prompt);
   const armedTapAgain = resolvedMode === 'tap-again' && phase === 'armed';
 
   const defaultTrigger =
@@ -128,7 +146,7 @@ export default function ConfirmInPlace({
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: disabled || busy, expanded: showPanel }}
+        accessibilityState={{ disabled: disabled || busy, expanded: showPanel || sheetOpen }}
         disabled={disabled || busy}
         onPress={onTrigger}
         style={[styles.icon, (disabled || busy) && styles.dim]}
@@ -166,7 +184,7 @@ export default function ConfirmInPlace({
         </AppText>
       </PressableScale>
     ) : (
-      <Button label={label} variant={buttonVariant} size={size} disabled={disabled} onPress={onTrigger} />
+      <Button label={label} variant={buttonVariant} size={size} disabled={disabled} onPress={onTrigger} accessibilityLabel={ariaLabel} />
     );
 
   const trigger = renderTrigger ? renderTrigger(() => dispatch('arm')) : defaultTrigger;
@@ -193,9 +211,35 @@ export default function ConfirmInPlace({
     if (!showPanel) setRowHeight(event.nativeEvent.layout.height);
   };
 
+  // A big, permanent action asks in a bottom pop-up on the shared Sheet (a layer of the host Modal when opened from inside one).
+  const sheet = sheetMode ? (
+    <Sheet
+      open={sheetOpen}
+      onClose={() => {
+        if (phase !== 'busy') dispatch('cancel');
+      }}
+      title={sheetCopy.title}
+      description={sheetCopy.body || undefined}
+      size="sm"
+      testID={testID ? `${testID}-sheet` : 'confirm-sheet'}
+    >
+      {details}
+      {phase === 'error' ? (
+        <AppText style={styles.sheetError} accessibilityRole="alert">
+          {errorText}
+        </AppText>
+      ) : null}
+      <View style={styles.sheetActions}>
+        <Button label={phase === 'error' ? 'Try again' : confirmText} variant="danger" loading={busy} onPress={() => void run()} testID={testID ? `${testID}-confirm` : undefined} />
+        <Button label={phase === 'error' ? 'Cancel' : keepLabel} variant="secondary" disabled={busy} onPress={() => dispatch('cancel')} testID={testID ? `${testID}-keep` : undefined} />
+      </View>
+    </Sheet>
+  ) : null;
+
   if (rowContent) {
     return (
       <View style={style} testID={testID}>
+        {sheet}
         {showPanel ? (
           panel
         ) : (
@@ -210,6 +254,7 @@ export default function ConfirmInPlace({
 
   return (
     <View style={style} testID={testID} onLayout={onLayout}>
+      {sheet}
       {showPanel ? panel : trigger}
     </View>
   );
@@ -262,5 +307,7 @@ function createStyles(colors: ThemeColors) {
     keep: { minHeight: 44, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center' },
     keepText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
     dim: { opacity: disabledOpacity },
+    sheetActions: { gap: spacing.sm, marginTop: spacing.sm },
+    sheetError: { fontSize: FS.body, color: colors.textPrimary },
   });
 }

@@ -4,6 +4,7 @@ import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import PressableScale from './PressableScale';
 import FrostedBackdrop from './FrostedBackdrop';
+import { Icon } from './Icon';
 import { ToastSlot } from './UndoToast';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { noticeDurationMs, noticeText, noticeToneFor, type NoticeTone } from '../lib/notice';
@@ -13,7 +14,8 @@ import { radii, shadows, spacing, type ThemeColors, FS } from '../theme';
  * The one in-app notice for failures and confirmations (UI pass 5 D7): replaces the system `Alert.alert` popups
  * ("Could not update Watchlist", "Could not rename league", ...) that ignored the theme and needed a tap. It rises above the
  * bottom pill through the shared ToastSlot / Presence, announces itself to screen readers, and clears itself (errors last
- * longest). A newer notice replaces the current one. Decisions that need a button (delete account, confirms) stay dialogs.
+ * longest). A newer notice replaces the current one. It is a rounded pill (a long message wraps and takes a 20px radius instead of a
+ * bulging capsule), with a check for success and the info glyph for an error (never a check). Decisions that need a button (delete account, confirms) stay dialogs.
  * `notify(message, tone)`, or `notify.alert(title, detail)` as the drop-in for the old two-argument alert.
  */
 type Notify = ((message: string, tone?: NoticeTone, options?: { sticky?: boolean }) => void) & {
@@ -62,10 +64,20 @@ function NoticeBody({ message, tone, onDismiss }: { message: string; tone: Notic
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const edge = tone === 'error' ? colors.danger : tone === 'success' ? colors.success : colors.glassBorder;
+  // A capsule only looks right with one line: a wrapped message takes the 20px card radius.
+  const [wrapped, setWrapped] = useState(false);
+  const radius = wrapped ? radii.lg : radii.pill;
   return (
-    <View style={[styles.toast, { borderColor: edge }]} accessibilityLiveRegion="polite" accessibilityRole="alert" testID="notice-toast">
-      <FrostedBackdrop radius={radii.pill} />
-      <AppText style={styles.text}>{message}</AppText>
+    <View style={[styles.toast, { borderColor: edge, borderRadius: radius }]} accessibilityLiveRegion="polite" accessibilityRole="alert" testID="notice-toast">
+      <FrostedBackdrop radius={radius} />
+      {tone === 'info' ? null : (
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="toast-icon">
+          <Icon name={tone === 'success' ? 'check' : 'info'} size="md" color={tone === 'success' ? colors.success : colors.danger} />
+        </View>
+      )}
+      <AppText style={styles.text} onTextLayout={(event) => setWrapped(event.nativeEvent.lines.length > 1)}>
+        {message}
+      </AppText>
       {onDismiss ? (
         <PressableScale accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismiss} style={styles.dismiss}>
           <AppText style={styles.dismissText}>Dismiss</AppText>
@@ -88,6 +100,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     toast: {
       maxWidth: 420,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.md,
       borderRadius: radii.pill,
@@ -98,6 +113,6 @@ function createStyles(colors: ThemeColors) {
     },
     dismiss: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     dismissText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
-    text: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },
+    text: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
   });
 }

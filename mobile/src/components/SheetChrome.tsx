@@ -5,7 +5,7 @@ import RoundButton from './RoundButton';
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useSheetFocus } from '../lib/sheetFocus';
-import { layout, radii, spacing, type ThemeColors, FS } from '../theme';
+import { layout, spacing, type ThemeColors, FS, fontWeights } from '../theme';
 
 /**
  * THE sheet / popup chrome (header rewrite phase 4; docs/audits/2026-11-header-rewrite.md, "Sheet" template). Twin of web-next's
@@ -39,9 +39,11 @@ export function SheetHeader({ title, subtitle, hideTitle = false, leading, actio
     <View style={styles.row}>
       {leading}
       <View style={styles.text}>
-        <AppText ref={titleRef} accessibilityRole="header" style={hideTitle ? styles.srOnly : styles.title} numberOfLines={2}>
-          {title}
-        </AppText>
+        <View style={hideTitle ? undefined : styles.titleLine}>
+          <AppText ref={titleRef} accessibilityRole="header" style={hideTitle ? styles.srOnly : styles.title} numberOfLines={2}>
+            {title}
+          </AppText>
+        </View>
         {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}
       </View>
       {actions}
@@ -53,9 +55,11 @@ export function SheetHeader({ title, subtitle, hideTitle = false, leading, actio
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+    // Title 20 bold. Its line is as tall as the round X (44) and centred in it, so the X sits level with the title and never over its words.
     text: { flex: 1, minWidth: 0 },
-    title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
-    subtitle: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
+    titleLine: { minHeight: layout.roundButton, justifyContent: 'center' },
+    title: { fontSize: FS.title, fontWeight: fontWeights.bold, color: colors.textPrimary },
+    subtitle: { fontSize: FS.body, color: colors.textSecondary, marginTop: -spacing.xs },
     srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   });
 }

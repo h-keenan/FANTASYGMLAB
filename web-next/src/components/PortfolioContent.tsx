@@ -259,7 +259,8 @@ function FailedLeaguesNote({
           <ConfirmInPlace
             plain
             variant="row"
-            mode="ask"
+            mode="sheet"
+            keepLabel="Keep it"
             label="Not your league? Remove"
             prompt="Remove this league?"
             confirmLabel="Remove"

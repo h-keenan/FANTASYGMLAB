@@ -27,6 +27,7 @@ import { pathOwnsPhoneChrome } from "@/lib/bottomNav";
 import { WideHeaderBack } from "@/components/HeaderBack";
 import { PlaceButton } from "@/components/PlaceButton";
 import { SocialIcon } from "@/components/friends/SocialIcon";
+import type { IconName } from "@/lib/iconNames";
 import { PlaceTracker } from "@/components/PlaceTracker";
 import { ShellHeader } from "@/components/ShellHeader";
 import { headerSlotsFor, headerTemplateFor, headerTitleFor } from "@/lib/appHeader";
@@ -52,6 +53,8 @@ const LEGAL_LINKS: { pageKey: string; label: string }[] = [
   { pageKey: "refund", label: "Refunds and Cancellation" },
   { pageKey: "no_affiliation", label: "No-Affiliation Disclaimer" },
 ];
+/** Each legal page's glyph in the Account menu (shared icon set); anything not listed gets the info glyph. */
+const LEGAL_ICONS: Record<string, IconName> = { privacy: "lock", subscription_terms: "clock", refund: "swap" };
 
 
 /**
@@ -293,14 +296,15 @@ export function AppHeader() {
             </span>
           }
           items={[
-            { key: "methodology", label: "How We Evaluate", href: "/methodology" },
+            { key: "methodology", icon: "info" as const, label: "How We Evaluate", href: "/methodology" },
             // Account/Settings (coridian_, 2026-10-19): account chrome, not a feature page, so it lives in this menu.
-            ...(session ? [{ key: "account", label: "Account", href: "/account" }] : []),
-            ...LEGAL_LINKS.map((item) => ({ key: item.pageKey, label: item.label, href: `/legal/${item.pageKey}` })),
+            ...(session ? [{ key: "account", icon: "settings" as const, label: "Account", href: "/account" }] : []),
+            ...LEGAL_LINKS.map((item) => ({ key: item.pageKey, icon: LEGAL_ICONS[item.pageKey] ?? ("info" as const), label: item.label, href: `/legal/${item.pageKey}` })),
             ...(session
               ? [
                   {
                     key: "sign-out",
+                    icon: "arrow-right" as const,
                     label: "Sign out",
                     destructive: true,
                     confirm: !isGuest,

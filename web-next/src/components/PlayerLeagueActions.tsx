@@ -72,10 +72,10 @@ function MoreActionsMenu({
 }) {
   const items: MenuItem[] = keys.flatMap((key): MenuItem[] => {
     const link = links[key];
-    if (link) return [{ key, label: link.label, href: link.href, onSelect: () => onTrack(link.feature) }];
+    if (link) return [{ key, icon: key === "watch" ? "star" : "swap", label: link.label, href: link.href, onSelect: () => onTrack(link.feature) }];
     return [
-      { key: "watch", label: watching ? "Remove from Watchlist" : "Add to Watchlist", onSelect: onToggleWatch, disabled: watchBusy },
-      ...(showUntouchable && watching ? [{ key: "untouchable", label: untouchable ? "Unmark untouchable" : "Mark untouchable", onSelect: onToggleUntouchable, disabled: untouchableBusy }] : []),
+      { key: "watch", icon: watching ? ("star-filled" as const) : ("star" as const), label: watching ? "Remove from Watchlist" : "Add to Watchlist", onSelect: onToggleWatch, disabled: watchBusy },
+      ...(showUntouchable && watching ? [{ key: "untouchable", icon: "lock" as const, label: untouchable ? "Unmark untouchable" : "Mark untouchable", onSelect: onToggleUntouchable, disabled: untouchableBusy }] : []),
     ];
   });
   if (items.length === 0) return null;

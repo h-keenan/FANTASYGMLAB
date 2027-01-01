@@ -218,7 +218,7 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
             }} testId="person-remove" />
           ) : null}
           {keys.includes("block") ? (
-            <ConfirmInPlace variant="row" mode="ask" label={FRIENDS_BLOCK} prompt={PERSON_BLOCK_PROMPT} confirmLabel={FRIENDS_BLOCK} keepLabel={FRIENDS_KEEP} onConfirm={async () => {
+            <ConfirmInPlace variant="row" mode="sheet" label={FRIENDS_BLOCK} prompt={PERSON_BLOCK_PROMPT} confirmLabel={FRIENDS_BLOCK} keepLabel={FRIENDS_KEEP} onConfirm={async () => {
               if (onBlock) {
                 const ok = await onBlock(card.username);
                 if (ok) onClose();

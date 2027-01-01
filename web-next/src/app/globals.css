@@ -1920,7 +1920,7 @@ a {
   flex-shrink: 0;
   width: var(--round-button);
   height: var(--round-button);
-  margin: -4px -4px 0 0;
+  margin: 0;
 }
 .pqv-close:hover,
 .pqv-close:focus-visible {

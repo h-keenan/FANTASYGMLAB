@@ -218,7 +218,7 @@ function LeaveControl({ g, reload }: { g: Gauntlet; reload: () => void }) {
   return (
     <ConfirmInPlace
       label={GAUNTLET_LEAVE}
-      mode="ask"
+      mode="sheet"
       prompt={leavePrompt(g)}
       confirmLabel={GAUNTLET_LEAVE_CONFIRM}
       keepLabel={GAUNTLET_LEAVE_KEEP}

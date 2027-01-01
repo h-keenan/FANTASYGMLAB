@@ -585,40 +585,24 @@ export default function MoreScreen({ navigation, route }: Props) {
     });
   };
 
-  const onDeleteAccount = () => {
-    const storeCopy = storeSubscriptionCopy(Platform.OS);
-    dialog.confirm({
-      title: 'Delete account?',
-      message: `${DELETE_ACCOUNT_SUMMARY}\n\n${DELETE_ACCOUNT_STRIPE_NOTE}\n\n${storeCopy.note}`,
-      actions: [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: storeCopy.buttonLabel,
-          // The store's own page for this phone (App Store on iOS, Google Play on Android); the dialog stays open behind it.
-          keepOpen: true,
-          onPress: () => {
-            openStoreSubscriptionSettings();
-          },
-        },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            if (deleting) return;
-            setDeleting(true);
-            // A thrown failure must still end in a message and a usable screen, never a stuck "deleting" state.
-            const { error } = await deleteAccount()
-              .catch(() => ({ error: DELETE_ACCOUNT_FAILED }))
-              .finally(() => setDeleting(false));
-            if (error) {
-              notify.sticky('Could not delete account', error || DELETE_ACCOUNT_FAILED);
-            }
-            // On success there's nothing else to do here - clearing the
-            // session flips RootNavigator back to the Auth stack on its own.
-          },
-        },
-      ],
-    });
+  // Deleting the account asks in a bottom pop-up (ConfirmInPlace mode="sheet"); the notes and the store's subscription page sit inside it.
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const storeCopy = storeSubscriptionCopy(Platform.OS);
+  const onConfirmDeleteAccount = async () => {
+    if (deleting) return false;
+    setDeleting(true);
+    setDeleteError(null);
+    // A thrown failure must still end in a message and a usable screen, never a stuck "deleting" state.
+    const { error } = await deleteAccount()
+      .catch(() => ({ error: DELETE_ACCOUNT_FAILED }))
+      .finally(() => setDeleting(false));
+    if (error) {
+      setDeleteError(error || DELETE_ACCOUNT_FAILED);
+      return false;
+    }
+    // On success there's nothing else to do here - clearing the
+    // session flips RootNavigator back to the Auth stack on its own.
+    return true;
   };
 
   const plan = planOf(me);
@@ -1040,7 +1024,31 @@ export default function MoreScreen({ navigation, route }: Props) {
             label="Delete account"
             description="Permanently removes your account and data."
             disabled={deleting}
-            right={<Button label={deleting ? 'Deleting' : 'Delete'} variant="danger" size="sm" accessibilityLabel="Delete account" loading={deleting} onPress={onDeleteAccount} testID="more-delete-account" />}
+            right={
+              <ConfirmInPlace
+                variant="button"
+                mode="sheet"
+                size="sm"
+                buttonVariant="danger"
+                label={deleting ? 'Deleting' : 'Delete'}
+                ariaLabel="Delete account"
+                prompt={`Delete your account? ${DELETE_ACCOUNT_SUMMARY}`}
+                confirmLabel="Delete"
+                keepLabel="Keep it"
+                errorText={deleteError ?? DELETE_ACCOUNT_FAILED}
+                disabled={deleting}
+                details={
+                  <View style={{ gap: spacing.sm }}>
+                    <AppText style={{ fontSize: FS.bodySm, color: colors.textSecondary }}>{DELETE_ACCOUNT_STRIPE_NOTE}</AppText>
+                    <AppText style={{ fontSize: FS.bodySm, color: colors.textSecondary }}>{storeCopy.note}</AppText>
+                    {/* The store's own page for this phone (App Store on iOS, Google Play on Android); the pop-up stays open behind it. */}
+                    <Button label={storeCopy.buttonLabel} variant="ghost" size="sm" onPress={() => void openStoreSubscriptionSettings()} />
+                  </View>
+                }
+                onConfirm={onConfirmDeleteAccount}
+                testID="more-delete-account"
+              />
+            }
             showDivider={false}
           />
         </Surface>

@@ -52,7 +52,7 @@ export function PickerSheet<T extends string>({
                 }}
                 className="flex w-full items-center gap-3 px-4 py-2 text-left"
                 style={{
-                  minHeight: "var(--touch-target-min)",
+                  minHeight: "var(--button-height)", // a choice is at least 52px tall
                   borderTop: i > 0 ? "var(--border-width-default) solid var(--color-border)" : undefined,
                   color: "var(--color-text-primary)",
                 }}

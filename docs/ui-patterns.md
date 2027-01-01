@@ -126,6 +126,7 @@ One component per job, web and app twins with the same props. Do not hand-build 
 | Sheet (bottom sheet, centred dialog on wide screens) | `Sheet`, `PopupShell` for a hand-built shell | `Sheet` |
 | Confirm dialog | `ConfirmDialog` (on `Sheet`), or `ConfirmInPlace` when the control can confirm where it stands | `useDialog().confirm({ title, message, actions })` from `DialogHost` (replaces `Alert.alert`) |
 | Menu (2 to 7 actions, destructive last) | `Menu` | `Menu` (opens in the `Sheet`) |
+|  | A 20px-radius list. Each item has an optional leading 20px icon from the shared set (every current menu has them), no lines between items, at least 44px tall. A destructive item goes last with ONE divider above it in the danger colour. Do not add items to add icons. | same |
 | Tooltip (one or two lines) | `Tooltip` (hover, focus, tap) | `Tooltip` (tap) |
 | Toast | `Toast` inside `ToastSlot`; `UndoToast` for undo | `useNotice()` (`NoticeToast`); `UndoToast` |
 | Grouped settings list | `GroupedList` | `GroupedList` |
@@ -288,6 +289,11 @@ Web `components/Skeleton.tsx`, app `components/Skeleton.tsx` (same names, same s
 ## Sheet
 
 Open height (2026-11-14): every bottom sheet on a phone opens between 56% and 80% of the screen (web `.pqv-modal` in the 480px query, app `sheetHeight` in `mobile/src/theme.ts`), so it never opens up under the page header and does not jump while content loads. Tags in dense list rows live in the open tile (they wrap), never ellipsized (see "Never ellipsize, never clip").
+
+Pop-up chrome (module 4, 2027-01): the title is 20px bold (`--text-title` / `FS.title`), the description under it 15px in the secondary text
+colour (`--color-text-secondary` / `colors.textSecondary`), and the round 44px X is level with the title line (the title line is 44px tall
+and centred) and never over the words. Choices in a picker list (`PickerSheet`) are at least 52px tall. The player pop-up header (v3) keeps
+its own layout; only its X lines up with the same chrome. One `SheetHeader` draws all of this for `Sheet`, `FilterSheet` and `PickerSheet`.
 
 One bottom sheet on a phone and a centred dialog from 768px up. Replaces the hand-rolled copies of
 `.pqv-backdrop` + `.pqv-modal` + `SheetHandle` + `useSheetDragDismiss`.
@@ -482,6 +488,9 @@ const p = usePresence(show)                                                     
 - **Lists** past 24 rows (`MAX_PRESENCE_ROWS`) do not animate: a removed row is gone at once.
 - **Reduced motion**: both durations are 0, so it appears / disappears at once (no phase, no timer). Web also has the `prefers-reduced-motion` CSS block;
   app reads `useReducedMotion`.
+- **Short messages (module 4):** a rounded pill (999px) with a check for success (an error keeps its own info glyph and never a check), the
+  action (Undo) in the accent colour on the right. Long text wraps and the toast then takes a 20px radius instead of a bulging capsule
+  (`useToastWrapped` on web, `onTextLayout` in the app). Timings, hover/focus pause and screen-reader announcements are unchanged.
 - **Toasts**: `ToastSlot` (`ui/UndoToast`, app twin) is the fixed, centred slot every toast rises into; the toast inside is plain. A transformed
   wrapper becomes the containing block of `position: fixed` children, so the fixed class lives on the slot itself.
   `SimNotice` is always mounted with an empty message as its hidden state: "Trade completed" grows in, auto-dismisses after ~4s (`noticeDismissMs`), and
@@ -526,7 +535,7 @@ import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 </div>
 ```
 
-Props: `variant` (`button | icon | row`), `mode` (`tap-again | ask`, default tap-again for `button`,
+Props: `variant` (`button | icon | row`), `mode` (`tap-again | ask | sheet`, default tap-again for `button`,
 ask for `icon`/`row`), `label`, `prompt`, `confirmLabel`, `keepLabel`, `onConfirm`, `errorText`,
 `disabled`, `buttonVariant`, `size`, `icon`, `overlay` (`self | parent`, web), `plain` +
 `triggerClassName`/`triggerStyle`/`triggerRole` (web: keep a text link or menu-item look).
@@ -543,6 +552,17 @@ ask for `icon`/`row`), `label`, `prompt`, `confirmLabel`, `keepLabel`, `onConfir
   question, "Working" and errors; focus lands on the safe choice (Keep) in ask mode and returns to
   the trigger on cancel; Escape and a press outside cancel; the destructive button is never the first
   focus target.
+- **Sheet mode (`mode="sheet"`, module 4):** for big, permanent actions. The control opens a bottom pop-up on the shared `Sheet` (a centred
+  dialog from 1024px on web): the prompt's question is the title, the rest of the prompt is the one plain sentence of consequence (the
+  copy is cut from the existing `prompt` at the first `?`, `splitConfirmPrompt`, so no words change), then a full-width destructive button
+  (`confirmLabel`) and a full-width quiet Keep button (`keepLabel`, "Keep it" or "Stay"). `details` puts extra content (notes, a link) between the
+  sentence and the buttons. Focus lands on the safe button and returns to the opener; Escape, Back and the scrim cancel; a second tap in the
+  same frame never runs the action twice; busy shows on the destructive button and disables Keep; an error keeps the pop-up open with the
+  words, "Try again" and "Cancel". No timer reverts it. Opened from inside another `Sheet` it is the newer pop-up (web: "Back to <first>",
+  the first keeps its state; app: a layer of the host Modal, `lib/nestedLayers.ts`). It works with `variant="icon"` and `renderTrigger` (a row menu's Delete).
+  Used for: delete a league, leave a league (friends league, lobby, Gauntlet, ranked), remove a saved league, delete the account, block a person,
+  delete a Sim game. Small reversible confirms (sign out, reset lineup or week, undo a sim, drop from a list, take back a draft pick, cancel a claim,
+  cut, remove a friend, new friend link) stay in place.
 - **Mobile differences:** React Native cannot paint over siblings, so a list row hands its own
   content in as `rowContent` and the panel replaces the whole row at the height the row had. Announcements go
   through `AccessibilityInfo`. There is no animation to reduce.
@@ -564,8 +584,9 @@ The other variants (tap-again, row ask, an inline link that asks, the error stat
 
 | Action | Web | Mobile | Pattern |
 |---|---|---|---|
-| Delete a Fantasy Sim saved game (hub) | `SimGameContent.tsx` | `GmGameScreen.tsx` | icon trash, ask, row |
-| Delete game / Reset week (game More tab) | `SimGameContent.tsx` | `GmGameScreen.tsx` | ask / tap-again |
+| Delete a Fantasy Sim saved game (hub) | `SimHub.tsx` | `SimHub.tsx` | row menu Delete, **sheet** |
+| Delete a league, leave a league (friends league, lobby, Gauntlet, ranked), remove a saved league, delete the account, block a person | `SimLobbyContent.tsx`, `SimFriendLeagueParts.tsx`, `SimGauntlet.tsx`, `SimLeaguesContent.tsx`, `RemoveLeagueAction.tsx`, `PortfolioContent.tsx`, `AccountContent.tsx`, `friends/PersonCardSheet.tsx` | the matching views in `mobile/src` (`MoreScreen.tsx` for the account) | **sheet** |
+| Delete game / Reset week (game More tab) | `SimGameContent.tsx` | `GmGameScreen.tsx` | **sheet** / tap-again |
 | Sign out (header menu, Account) | `AppHeader.tsx`, `AccountContent.tsx` | `HomeScreen.tsx` | tap-again |
 | Remove a failed league (Portfolio) | `PortfolioContent.tsx` | not in the app (Account uses a native alert, which the audit accepts) | ask |
 | Remove ESPN login | `EspnLoginPanel.tsx` | `EspnLoginPanel.tsx` | ask |
@@ -882,7 +903,8 @@ Rule (coridian_, approved): ONE pop-up on screen at a time.
 - The newer pop-up shows **‹ Back to <previous title>** (`OverlayBack`). The phone back gesture / browser Back (web;
   Android back on mobile) goes back one step. The **X closes everything** and returns to the page. Tapping the scrim
   equals the X; Escape equals Back.
-- Confirms happen in place inside the pop-up (`ConfirmInPlace`), never by opening another. Toasts are not pop-ups and
+- Small confirms happen in place inside the pop-up (`ConfirmInPlace`). A big, permanent one (`mode="sheet"`: delete, leave, block) opens the newer
+  pop-up above it with the Back row, as this rule describes. Toasts are not pop-ups and
   sit above everything. A real dialog (`kind: "dialog"`, e.g. sign out) sits ON TOP of the visible sheet without hiding
   it, and closing it returns to the sheet underneath.
 - Layers (one place, `OVERLAY_Z` / `--z-overlay-*`): sheets 70, dialogs 90, toasts 100. No pop-up picks its own z-index.

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import FrostedBackdrop from './FrostedBackdrop';
+import { Icon } from './Icon';
 import { Presence } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { UNDO_TOAST_MS } from '../lib/confirmInPlace';
@@ -28,10 +29,16 @@ export function UndoToast({ message, onUndo, onDone, durationMs = UNDO_TOAST_MS 
     const timer = setTimeout(() => doneRef.current(), durationMs);
     return () => clearTimeout(timer);
   }, [durationMs, message]);
+  // A pill (fully round ends) for one line; a wrapped message takes the 20px card radius instead of a bulging capsule.
+  const [wrapped, setWrapped] = useState(false);
+  const radius = wrapped ? radii.lg : radii.pill;
   return (
-    <View style={styles.toast} accessibilityLiveRegion="polite">
-      <FrostedBackdrop radius={radii.md} />
-      <AppText style={styles.text} numberOfLines={2}>
+    <View style={[styles.toast, { borderRadius: radius }]} accessibilityLiveRegion="polite">
+      <FrostedBackdrop radius={radius} />
+      <View style={styles.check} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="toast-icon">
+        <Icon name="check" size="md" color={colors.success} />
+      </View>
+      <AppText style={styles.text} numberOfLines={2} onTextLayout={(event) => setWrapped(event.nativeEvent.lines.length > 1)}>
         {message}
       </AppText>
       <Pressable accessibilityRole="button" accessibilityLabel="Undo" onPress={onUndo} style={styles.undo} hitSlop={8}>
@@ -143,13 +150,14 @@ function createStyles(colors: ThemeColors) {
       maxWidth: 420,
       paddingLeft: spacing.lg,
       paddingRight: spacing.sm,
-      borderRadius: radii.md,
+      borderRadius: radii.pill,
       borderWidth: 1,
       borderColor: colors.glassBorder,
       backgroundColor: 'transparent', // FrostedBackdrop paints the fill
       overflow: 'hidden',
       ...shadows.resting,
     },
+    check: { justifyContent: 'center' },
     text: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary, paddingVertical: spacing.sm },
     undo: { minHeight: 44, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
     undoText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },

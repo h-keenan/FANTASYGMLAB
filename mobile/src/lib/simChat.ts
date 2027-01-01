@@ -6,6 +6,7 @@
  * `now`. The text of a message is data on screen only; nothing here logs it, and no function here sends it anywhere.
  */
 
+import type { IconName } from "./iconNames.ts";
 import { createCommandIds, ordinal, recordText } from "./simLeagues.ts";
 
 /** The one added field on the league answer: absent when the feature is off. */
@@ -707,6 +708,22 @@ export function actionLabel(key: ChatActionKey, m?: ChatMessage): string {
 /** Only delete and block are destructive (red); everything else is calm. */
 export function actionDestructive(key: ChatActionKey): boolean {
   return key === "delete" || key === "block";
+}
+
+/** The glyph of each message action in the menu (shared icon set). */
+export function actionIcon(key: ChatActionKey): IconName {
+  switch (key) {
+    case "report":
+      return "info";
+    case "block":
+    case "delete":
+      return "close";
+    case "profile":
+      return "people";
+    case "mute":
+    case "unmute":
+      return "bell";
+  }
 }
 
 export function profilePath(m: ChatMessage): string | null {

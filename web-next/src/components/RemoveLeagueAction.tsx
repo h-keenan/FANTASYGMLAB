@@ -14,7 +14,8 @@ export function RemoveLeagueAction({ leagueId }: { leagueId: string }) {
   return (
     <ConfirmInPlace
       variant="button"
-      mode="ask"
+      mode="sheet"
+      keepLabel="Keep it"
       label="Remove this league"
       prompt="Remove this league?"
       confirmLabel="Remove"

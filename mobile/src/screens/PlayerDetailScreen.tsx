@@ -1317,9 +1317,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   ];
   const primaryAction = leagueActions.find((action) => action.key !== 'watch') ?? null;
   const moreItems: MenuItem[] = [
-    ...leagueActions.filter((action) => action !== primaryAction).map((action) => ({ key: action.key, label: action.label, onSelect: action.onSelect, disabled: action.disabled })),
+    ...leagueActions.filter((action) => action !== primaryAction).map((action): MenuItem => ({ key: action.key, icon: action.key === 'watch' ? (watching ? 'star-filled' : 'star') : 'swap', label: action.label, onSelect: action.onSelect, disabled: action.disabled })),
     ...(hasWatchControls && watching
-      ? [{ key: 'untouchable', label: untouchable ? 'Unmark untouchable' : 'Mark untouchable', onSelect: toggleUntouchable, disabled: untouchableBusy }]
+      ? [{ key: 'untouchable', icon: 'lock' as const, label: untouchable ? 'Unmark untouchable' : 'Mark untouchable', onSelect: toggleUntouchable, disabled: untouchableBusy }]
       : []),
   ];
   const actionRowNode = (
