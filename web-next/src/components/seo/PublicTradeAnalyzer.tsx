@@ -381,7 +381,7 @@ export function resolvePresetIds(players: readonly TradeBoardPlayer[], names: re
 /** How long the trade values read may take before the page shows its retry. */
 const BOARD_READ_TIMEOUT_MS = 10_000;
 
-export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
+export function PublicTradeAnalyzer({ preset, example }: { preset?: TradePreset; example?: TradePreset } = {}) {
   const [board, setBoard] = useState<TradeBoard | null>(null);
   const [error, setError] = useState(false);
   const [settings, setSettings] = useState<TradeSettings>({ format: "1qb", tep: false });
@@ -391,6 +391,8 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
   const [copied, setCopied] = useState(false);
   // When the browser refuses the clipboard, the link is shown to copy by hand (never a dead click).
   const [manualLink, setManualLink] = useState<string | null>(null);
+  // The example trade is on screen (labelled, not the visitor's own): nothing of it goes into the address, the share link or sign-up.
+  const [isExample, setIsExample] = useState(false);
   const viewedRef = useRef(false);
   const restoredRef = useRef(false);
 
@@ -406,11 +408,18 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
         if (!restoredRef.current) {
           restoredRef.current = true;
           const initial = parseTradeUrl(window.location.search);
-          if (preset && initial.a.length === 0 && initial.b.length === 0) {
-            const format = preset.format ?? "1qb";
+          const seed = preset ?? example;
+          if (seed && initial.a.length === 0 && initial.b.length === 0) {
+            const format = seed.format ?? "1qb";
+            const send = resolvePresetIds(data.players, seed.send, format);
+            const get = resolvePresetIds(data.players, seed.get, format);
+            // Only a whole example is shown as one; half of one would not be a trade, so it starts empty instead.
+            const whole = send.length > 0 && get.length > 0;
+            const show = Boolean(preset) || whole;
             setSettings({ format, tep: false });
-            setIdsA(resolvePresetIds(data.players, preset.send, format));
-            setIdsB(resolvePresetIds(data.players, preset.get, format));
+            setIdsA(show ? send : []);
+            setIdsB(show ? get : []);
+            setIsExample(!preset && whole);
           } else {
             setSettings(initial.settings);
             setIdsA(initial.a);
@@ -422,7 +431,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
       })
       .catch(() => setError(true))
       .finally(() => clearTimeout(timeoutId));
-  }, [preset]);
+  }, [preset, example]);
 
   useEffect(() => {
     load();
@@ -440,7 +449,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
 
   // Shareable URL state (?a=&b=&f=&tep=), kept in sync without a navigation.
   useEffect(() => {
-    if (!hydrated || !board) return;
+    if (!hydrated || !board || isExample) return;
     const next = buildTradeSearch({ a: sideA.map((p) => p.id), b: sideB.map((p) => p.id), settings: effective });
     try {
       const path = preset ? window.location.pathname : TRADE_ANALYZER_PATH;
@@ -448,7 +457,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
     } catch {
       // history API blocked: the tool still works, just not shareable.
     }
-  }, [hydrated, board, sideA, sideB, effective, preset]);
+  }, [hydrated, board, sideA, sideB, effective, preset, isExample]);
 
   const hasResult = evaluation.band !== "empty";
   useEffect(() => {
@@ -458,13 +467,30 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
     }
   }, [hasResult, effective, evaluation.band]);
 
+  const clearExample = () => {
+    setIsExample(false);
+    setIdsA([]);
+    setIdsB([]);
+    track("example_cleared", effective);
+  };
   const add = (side: "a" | "b") => (player: TradeBoardPlayer) => {
+    if (isExample) {
+      // A player typed into the example starts the visitor's own trade: the example's players go, this one stays on the side they chose.
+      setIsExample(false);
+      (side === "a" ? setIdsA : setIdsB)([player.id]);
+      (side === "a" ? setIdsB : setIdsA)([]);
+      track("player_added", effective, { destination: side === "a" ? "send" : "receive" });
+      return;
+    }
     const setter = side === "a" ? setIdsA : setIdsB;
     setter((ids) => (ids.includes(player.id) || ids.length >= MAX_ASSETS_PER_SIDE ? ids : [...ids, player.id]));
     track("player_added", effective, { destination: side === "a" ? "send" : "receive" });
   };
-  const remove = (side: "a" | "b") => (id: string) =>
-    (side === "a" ? setIdsA : setIdsB)((ids) => ids.filter((x) => x !== id));
+  const remove = (side: "a" | "b") => (id: string) => {
+    // Taking a player out of the example means they are changing it: the whole example goes rather than a half trade.
+    if (isExample) clearExample();
+    else (side === "a" ? setIdsA : setIdsB)((ids) => ids.filter((x) => x !== id));
+  };
 
   const setFormat = (format: TradeSettings["format"]) => {
     setSettings((s) => ({ ...s, format }));
@@ -478,7 +504,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
   const onCta = (cta: TradeCta) => {
     // The visitor's entered trade rides through sign-up and league connect
     // (the sample league is a fixed demo, so it carries nothing).
-    if (cta !== "sample") storePendingBridgeTrade({ a: sideA.map((p) => p.id), b: sideB.map((p) => p.id) });
+    if (cta !== "sample" && !isExample) storePendingBridgeTrade({ a: sideA.map((p) => p.id), b: sideB.map((p) => p.id) });
     track("cta_clicked", effective, { destination: cta === "sample" ? "sample_league" : "signup", item_kind: cta });
   };
 
@@ -552,6 +578,16 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
         <div className="glass-surface p-4" style={{ minHeight: "22rem" }}><SkeletonList label="player values" count={6} /></div>
       ) : (
         <>
+          {isExample ? (
+            <div className="flex items-center justify-between gap-3" data-testid="trade-example-note">
+              <p className="min-w-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                <strong>Example trade.</strong> Add a player to start your own.
+              </p>
+              <Button variant="secondary" size="sm" onClick={clearExample}>
+                Clear
+              </Button>
+            </div>
+          ) : null}
           <div className="grid gap-4 md:grid-cols-2">
             <SidePanel
               title="You send"
@@ -581,7 +617,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
             {hasResult ? (
               <>
                 <p className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
-                  Value-only verdict
+                  {isExample ? "Example verdict, value only" : "Value-only verdict"}
                 </p>
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-xl font-black" style={{ color: toneColor }}>
@@ -608,9 +644,11 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
                     {caveat}
                   </p>
                 ))}
-                <Button variant="secondary" size="sm" onClick={copyLink}>
-                  {copied ? "Link copied" : "Copy share link"}
-                </Button>
+                {isExample ? null : (
+                  <Button variant="secondary" size="sm" onClick={copyLink}>
+                    {copied ? "Link copied" : "Copy share link"}
+                  </Button>
+                )}
                 {manualLink ? (
                   <div className="flex flex-col gap-1" role="status">
                     <label htmlFor="trade-share-link" className="text-xs" style={{ color: "var(--color-warning)" }}>
@@ -633,7 +671,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
               </p>
             )}
           </section>
-          {preset ? null : hasResult ? <RosterTeaser sideA={sideA} sideB={sideB} onCta={onCta} /> : <GateCard onCta={onCta} />}
+          {preset ? null : hasResult && !isExample ? <RosterTeaser sideA={sideA} sideB={sideB} onCta={onCta} /> : <GateCard onCta={onCta} />}
         </>
       )}
     </div>
