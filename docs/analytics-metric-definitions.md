@@ -171,7 +171,7 @@ rows, bot rule, daily repeats). An unknown export window is a 400 (it used to be
 four player pop-up events (`pqv_find_trades`, `pqv_build_offer`, `pqv_add_to_trade`, `pqv_view_waivers`) are now accepted.
 
 **Main actions counted on the server** (`modules/action_counts.py`, `feature_use` feature `action_count`), only after a 2xx answer
-whose body does not say it failed: `lineup_set` (manual save), `draft_started`, `league_created`, `league_joined`,
+whose body does not say it failed: `lineup_set` (manual save), `draft_started`, `solo_game_started`, `league_created`, `league_joined`,
 `chat_message_sent` (a repeated send is not counted), `web_alerts_opt_in`. Identity is the hashed account key; `source_surface` is
 `web` or `app`; never message text, names or ids. Friends and Sim leagues share these names (the request does not say which).
 Waiver claims happen in Sleeper, so the tap on "Add now in Sleeper" is counted as `feature_use waivers sleeper_add_tapped`. The

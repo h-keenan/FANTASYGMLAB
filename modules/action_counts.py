@@ -26,15 +26,20 @@ ACTION_ROUTES: tuple[tuple[str, "re.Pattern[str]", str], ...] = tuple(
     (method, re.compile(pattern), action)
     for method, pattern, action in (
         ("PUT", r"^/v1/sim/games/[^/]+/lineup$", "lineup_set"),
-        ("PUT", r"^/v1/sim/leagues/[^/]+/lineup$", "lineup_set"),
         ("POST", r"^/v1/sim/leagues/[^/]+/draft/start$", "draft_started"),
+        ("POST", r"^/v1/sim/games$", "solo_game_started"),
         ("POST", r"^/v1/sim/lobbies$", "league_created"),
-        ("POST", r"^/v1/sim/lobbies/[^/]+/(join|enter)$", "league_joined"),
+        # Not /enter: that reopens a league the person is already in.
+        ("POST", r"^/v1/sim/lobbies/[^/]+/join$", "league_joined"),
         ("POST", r"^/v1/sim/leagues/[^/]+/join$", "league_joined"),
         ("POST", r"^/v1/sim/leagues/[^/]+/chat$", "chat_message_sent"),
         ("POST", r"^/v1/push/web/register$", "web_alerts_opt_in"),
     )
 )
+# A shared league takes every team move at one address, and the request's own ``kind`` says which. Only that word is read.
+COMMAND_PATH = re.compile(r"^/v1/sim/leagues/[^/]+/commands$")
+COMMAND_ACTIONS: dict[str, str] = {"lineup": "lineup_set"}
+_COMMAND = "command"
 _MAX_BODY = 64 * 1024
 
 
@@ -42,7 +47,17 @@ def action_for(method: str, path: str) -> str:
     for m, pattern, action in ACTION_ROUTES:
         if m == method and pattern.match(path):
             return action
-    return ""
+    return _COMMAND if method == "POST" and COMMAND_PATH.match(path) else ""
+
+
+def command_action(body: bytes) -> str:
+    """The action a shared league command counts as, from its ``kind``; ``""`` for the ones that are not counted."""
+
+    try:
+        parsed = json.loads(body.decode("utf-8"))
+    except Exception:
+        return ""
+    return COMMAND_ACTIONS.get(str(parsed.get("kind") or ""), "") if isinstance(parsed, Mapping) else ""
 
 
 def succeeded(status: int, body: bytes) -> bool:
@@ -122,6 +137,18 @@ class ActionCountMiddleware:
             return
         state: dict[str, Any] = {"status": 0, "chunks": [], "size": 0, "over": False}
         headers = list(scope.get("headers") or ())
+        asked: dict[str, Any] = {"chunks": [], "size": 0}
+
+        async def watching_receive():
+            message = await receive()
+            try:
+                if message.get("type") == "http.request" and asked["size"] <= _MAX_BODY:
+                    chunk = message.get("body") or b""
+                    asked["size"] += len(chunk)
+                    asked["chunks"].append(chunk)
+            except Exception:
+                _log.warning("action count check failed")
+            return message
 
         async def watching_send(message):
             try:
@@ -137,10 +164,11 @@ class ActionCountMiddleware:
                     if not message.get("more_body") and not state["over"]:
                         if succeeded(state["status"], b"".join(state["chunks"])):
                             token = _bearer(headers)
-                            if token:
-                                count(token, action, client=_client_of(headers), resolve=self.user_id_for)
+                            name = command_action(b"".join(asked["chunks"])) if action == _COMMAND else action
+                            if token and name:
+                                count(token, name, client=_client_of(headers), resolve=self.user_id_for)
             except Exception:
                 _log.warning("action count check failed")
             await send(message)
 
-        await self.app(scope, receive, watching_send)
+        await self.app(scope, watching_receive if action == _COMMAND else receive, watching_send)
