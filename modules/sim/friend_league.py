@@ -547,6 +547,8 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
         "league_id": lid if mine is not None else None,
         "league_status": ({"open": "drafting"}.get(league["status"], league["status"]) if league else "starting"),
     })
+    if mine is None and league and league["status"] == "complete" and any(str(m["user_id"]) == user_id and m.get("status") in GONE and m.get("tid") for m in everyone):
+        out["result_league_id"] = lid  # somebody who left or was removed can still read their old team's season once the league has ended (never while it runs)
     if mine is not None and loaded is None:
         try:
             out["changes"] = read_changes(leagues, lid, members, user_id, everyone)

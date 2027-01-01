@@ -68,6 +68,8 @@ export interface FriendLobbyExtras {
   settings?: FriendSettingsView;
   shared?: boolean;
   league_id?: string | null;
+  /** Set for somebody who left or was removed from a league that has ended: the league whose season review they can still read. */
+  result_league_id?: string | null;
   league_status?: FriendLeagueStatus;
   changes?: FriendChange[];
   season_weeks?: number;
@@ -215,6 +217,9 @@ export const FRIEND_LEFT_TITLE = "You left this league";
 export const FRIEND_LEFT_BODY = "An AI GM runs your old team now.";
 /** The same screen once the season is over: nobody runs the old team any more. */
 export const FRIEND_LEFT_BODY_ENDED = "The season is over.";
+/** Somebody who left or was removed reads their old team's season once it has ended (read only). */
+export const FRIEND_LEFT_BODY_READ = "The season is over. You can still read how it went for your team.";
+export const FRIEND_LEFT_READ_ACTION = "Your season in review";
 export const FRIEND_LEAVE_LABEL = "Leave league";
 export const FRIEND_LEAVE_PROMPT = "Leave this league? An AI GM takes over your team and you cannot take it back.";
 export const FRIEND_LEAVE_ERROR = "Could not leave the league. Try again.";

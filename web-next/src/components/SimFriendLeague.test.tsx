@@ -553,6 +553,15 @@ describe("start and the draft", () => {
     expect(await screen.findByText("You left this league")).toBeInTheDocument();
   });
 
+  it("a person who left an ended league reads their season in review, read only, and is told the season is over", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_DRAFTING, is_member: false, left: true, league_id: null, league_status: "complete", result_league_id: ID }));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByText(/The season is over\. You can still read/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI GM/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Your season in review" }));
+    expect(push).toHaveBeenCalledWith(`/sim-leagues/${ID}/season`);
+  });
+
   it("a lobby started the old way still opens each member's own draft through enter", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_OWN_COPY, is_host: false }));
     apiMock.enterSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_OWN_COPY, is_host: false, game_id: "g-9" }));

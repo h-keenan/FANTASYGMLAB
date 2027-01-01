@@ -45,6 +45,7 @@ export interface SimLobby {
   settings?: FriendLobbyExtras["settings"];
   shared?: boolean;
   league_id?: string | null;
+  result_league_id?: FriendLobbyExtras["result_league_id"];
   league_status?: FriendLobbyExtras["league_status"];
   changes?: FriendLobbyExtras["changes"];
   season_weeks?: number;

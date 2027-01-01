@@ -54,7 +54,7 @@ MESSAGES = {
     "cannot_remove_self": "You cannot remove yourself. Hand the commissioner role to someone, or leave the league.",
     "person_in_seat": "A person runs that team. Remove them first.",
     "seat_taken": "Someone else took that seat first.",
-    "no_open_seats": "This league has no open seat.",
+    "no_open_seats": "This league has no open teams. Ask the commissioner to open one.",
     "removed_from_league": "You were removed from this league. The commissioner can invite you back.",
     "left_league": "You are not in this league now. An AI GM runs your old team.",
     "left_league_ended": "You are not in this league now. The season is over.",

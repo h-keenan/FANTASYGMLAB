@@ -65,6 +65,8 @@ import {
   FRIEND_COMMISSIONER,
   FRIEND_LEFT_BODY,
   FRIEND_LEFT_BODY_ENDED,
+  FRIEND_LEFT_BODY_READ,
+  FRIEND_LEFT_READ_ACTION,
   FRIEND_LEFT_TITLE,
   FRIEND_OPENING,
   FRIEND_SETTINGS_EDIT,
@@ -570,7 +572,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   if (!lobby) return <LobbyDetailSkeleton />;
 
   if (stage === "left") {
-    return <main className="page-shell page-shell-desk"><EmptyState title={FRIEND_LEFT_TITLE} subtitle={lobby.league_status === "complete" ? FRIEND_LEFT_BODY_ENDED : FRIEND_LEFT_BODY} actionLabel={JOIN_LEAGUE_COPY.title} onAction={() => router.push("/sim-lobby")} centered /></main>;
+    return <main className="page-shell page-shell-desk"><EmptyState title={FRIEND_LEFT_TITLE} subtitle={lobby.result_league_id ? FRIEND_LEFT_BODY_READ : lobby.league_status === "complete" ? FRIEND_LEFT_BODY_ENDED : FRIEND_LEFT_BODY} actionLabel={lobby.result_league_id ? FRIEND_LEFT_READ_ACTION : JOIN_LEAGUE_COPY.title} onAction={() => router.push(lobby.result_league_id ? `${friendLeaguePath(lobby.result_league_id)}/season` : "/sim-lobby")} centered /></main>;
   }
   if (stage === "open") return <main className="page-shell page-shell-desk"><p className="text-sm" role="status" style={muted}>{FRIEND_OPENING}</p></main>;
   const friendLobby = stage === "before" || stage === "drafting";

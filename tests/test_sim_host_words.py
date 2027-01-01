@@ -50,3 +50,40 @@ def test_a_started_league_with_an_open_team_tells_the_card_so():
     assert _card(env, code)["seats_open"] == 0  # an AI GM team is not open until the commissioner opens it
     assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/teams/{tid}/open", headers=hdr("host")).json()["ok"]
     assert _card(env, code)["seats_open"] == 1
+
+
+def _get(env, path, user):
+    return env.client.get(f"/v1/sim/leagues/{path}", headers=hdr(user)).json()
+
+
+def test_somebody_who_left_reads_the_final_result_only_once_the_league_has_ended():
+    env, code, lid = started()
+    assert leave(env, code, "ann")["ok"]
+    for page in ("game", "game/result", "game/recap", "game/wrapped"):
+        out = _get(env, f"{lid}/{page}", "ann")
+        assert out["reason"] == "left_league" and "AI GM" in out["message"], (page, out)  # nothing while it runs
+    assert env.store.set_league(lid, {"status": "complete"})
+    assert _get(env, f"{lid}/game", "ann").get("game"), "the game read opens for a former member of an ended league"
+    for page in ("game/result", "game/recap", "game/wrapped"):
+        assert _get(env, f"{lid}/{page}", "ann")["reason"] != "left_league", page
+    # everything else stays closed: home, lineup, players, rosters
+    for page in ("", "/lineup", "/free-agents", "/transactions", "/game/home", "/game/players", "/game/league/rosters"):
+        out = _get(env, f"{lid}{page}", "ann")
+        assert out.get("reason") in ("left_league", "not_member", "league_not_found"), (page, str(out)[:200])
+    # a stranger still gets nothing, and the lobby says where to read
+    assert _get(env, f"{lid}/game/result", "zed")["reason"] == "league_not_found"
+    lobby_view = env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("ann")).json()["lobby"]
+    assert lobby_view["left"] and lobby_view["result_league_id"] == lid and lobby_view["league_id"] is None
+
+
+def test_the_lobby_points_a_former_member_nowhere_while_the_league_runs():
+    env, code, lid = started()
+    assert leave(env, code, "ann")["ok"]
+    assert env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("ann")).json()["lobby"].get("result_league_id") is None
+
+
+def test_a_dead_end_on_rejoin_says_to_ask_the_commissioner():
+    env, code, lid = started()
+    assert leave(env, code, "ann")["ok"]
+    out = env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("ann")).json()
+    assert out["reason"] == "no_open_seats" and "Ask the commissioner to open one" in out["message"]
