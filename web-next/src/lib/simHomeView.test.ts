@@ -320,6 +320,9 @@ describe("Home lower modules on the kit", () => {
     expect(won.badge).toBe("Won");
     expect(won.subtitle).toBe("WR · CIN · drops D. Drop");
     expect(simRecapWaiverRowView({ add: face("9", "Wally Wire"), ok: false, reason: "lost_priority" }).subtitle).toBe("WR · CIN · lost priority");
+    const auto = simRecapWaiverRowView({ add: face("9", "Wally Wire"), ok: true, auto: true, note: "Auto-manage added Wally Wire (K) because a starter is on his bye and nobody on your roster could fill the spot." });
+    expect(auto.badge).toBe("Auto");
+    expect(auto.subtitle).toBe("Auto-manage added Wally Wire (K) because a starter is on his bye and nobody on your roster could fill the spot.");
     const pick = simPickRowView({ id: "pick:2027:1:t1", season: 2027, round: 1, orig_team_id: "t1", orig_team_name: "Me", own: true, owner: "t1", slot_hint: null } as never, null);
     expect(pick.badge).toBe("R1");
     expect(pick.label).toBe(pick.title);

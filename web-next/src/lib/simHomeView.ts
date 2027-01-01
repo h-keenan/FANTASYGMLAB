@@ -874,10 +874,10 @@ export function simRecapInjuryRowView(i: { player: FaceLike; weeks: number; inju
 }
 
 /** One of your recap waiver claims: Won or Lost as the chip, the drop and the lost reason under the name. */
-export function simRecapWaiverRowView(w: { add: FaceLike; ok: boolean; drop?: FaceLike | null; reason?: string | null }): SimPlayerRowView {
+export function simRecapWaiverRowView(w: { add: FaceLike; ok: boolean; drop?: FaceLike | null; reason?: string | null; auto?: boolean; note?: string }): SimPlayerRowView {
   const title = simRowName(w.add);
-  const badge = w.ok ? "Won" : "Lost";
-  const subtitle = [posTeam(w.add), w.drop ? `drops ${simRowName(w.drop)}` : null, !w.ok && w.reason ? w.reason.replace(/_/g, " ") : null].filter(Boolean).join(" · ");
+  const badge = w.auto ? "Auto" : w.ok ? "Won" : "Lost";
+  const subtitle = [w.auto && w.note ? w.note : posTeam(w.add), w.drop ? `drops ${simRowName(w.drop)}` : null, !w.ok && w.reason ? w.reason.replace(/_/g, " ") : null].filter(Boolean).join(" · ");
   return { title, subtitle, badge, spoken: `${title}, ${badge}. ${subtitle}. Open player details` };
 }
 

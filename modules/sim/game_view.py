@@ -625,6 +625,8 @@ def _tx_text(snap: GameSnapshot, tx: Mapping[str, Any]) -> tuple[str, str]:
     if kind == "waiver":
         drop = f", dropping {name(tx['drop'])}" if tx.get("drop") else ""
         why = {"bye": " to cover a bye", "injury": " to cover an injury", "depth": " for depth"}.get(str(tx.get("why") or ""), "")
+        if tx.get("auto"):  # fill_v 1: the game's own cover for a hole in your lineup
+            return tx["team"], f"Auto-manage added {name(tx['add'])}{why}{drop}"
         return tx["team"], f"{team} added {name(tx['add'])}{why}{drop}"
     return tx["team"], f"{team} dropped {name(tx['pid'])}"
 
