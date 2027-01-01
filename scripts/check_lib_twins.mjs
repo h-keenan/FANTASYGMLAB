@@ -36,6 +36,7 @@ export const IDENTICAL = [
   "pendingChoice.ts",
   "onboardingResume.ts",
   "autoDraft.ts",
+  "tabFit.ts",
   "draftCenterReason.ts",
   "loadState.ts",
   "heldAssets.ts",

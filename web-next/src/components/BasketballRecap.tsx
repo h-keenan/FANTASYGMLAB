@@ -19,6 +19,7 @@ import { BB_RECAP_COPY, bbBuildRecap, bbRecapShareLines, type BbRecap } from "@/
 import { shortPlayerName } from "@/lib/playerNameDisplay";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { useShareImage } from "@/lib/useShareImage";
+import { LargeTitle } from "@/components/ui/TitleKit";
 
 /** `null` data is the "not available" answer; a failed refresh keeps the recap on screen (lib/loadState.ts). */
 type Load = LoadState<BasketballWeek | null>;
@@ -106,7 +107,7 @@ export function BasketballRecap() {
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-3" data-testid="basketball-recap">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-headline font-bold">{BB_RECAP_COPY.title}</h1>
+        <LargeTitle>{BB_RECAP_COPY.title}</LargeTitle>
         <ButtonLink href={BB_PATH} variant="ghost">
           {BB_RECAP_COPY.back}
         </ButtonLink>

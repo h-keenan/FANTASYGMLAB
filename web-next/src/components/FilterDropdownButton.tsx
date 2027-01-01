@@ -37,9 +37,8 @@ export function FilterDropdownButton<T extends string>({
         className="inline-flex min-w-0 items-center gap-1 px-3 text-label font-semibold"
         style={{
           minHeight: "var(--touch-target-min)",
-          borderRadius: "var(--radius-md)",
-          border: "var(--border-width-default) solid var(--color-border)",
-          background: "var(--segment-track)",
+          borderRadius: "var(--radius-pill)",
+          background: "var(--glass-input-bg, var(--segment-track))",
           color: "var(--color-text-secondary)",
         }}
       >

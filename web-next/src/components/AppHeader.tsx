@@ -130,7 +130,7 @@ function HeaderPageTitle() {
   const visible = template !== "immersive" && headerSlotsFor(template).title && headerTitleFor(title) !== "";
   return (
     <span className="flex items-center min-w-0">
-      <h1 className={visible ? "text-xs font-bold  leading-tight min-w-0 break-words" : "sr-only"} style={visible ? { color: "var(--color-text-muted)", letterSpacing: "0.03em" } : undefined}>
+      <h1 className={visible ? "shell-header-title min-w-0 break-words" : "sr-only"}>
         {title}
       </h1>
       {/* Pages portal their "?" explainer here (PageTitle `info`). */}

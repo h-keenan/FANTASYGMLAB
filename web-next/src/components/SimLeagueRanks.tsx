@@ -88,6 +88,7 @@ import {
   type PublicProfile,
 } from "@/lib/simLeagueRanks";
 import { useRouter } from "@/lib/useAppRouter";
+import { LargeTitle } from "@/components/ui/TitleKit";
 
 /**
  * Ranks for the ranked Fantasy Sim leagues: the season-finished card on a finished league, "My rank" on the lobby page, the
@@ -349,7 +350,7 @@ export function SimLeagueLeaderboard() {
 
   return (
     <Shell>
-      <h1 className="text-xl font-extrabold">{BOARD_TITLE}</h1>
+      <LargeTitle>{BOARD_TITLE}</LargeTitle>
       <SegmentedControl options={BOARD_SCOPES} active={scope} onChange={setScope} ariaLabel="Leaderboard period" />
       {phase === "loading" ? (
         <SkeletonCard lines={6} />

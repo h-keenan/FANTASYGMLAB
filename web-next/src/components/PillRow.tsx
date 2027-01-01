@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { slimTabInset } from "@/lib/sheetTabs";
+import { TAB_FONT_MAX, tabFontSize } from "@/lib/tabFit";
 import type { TabIconName } from "@/lib/tabIcons";
 
 import { TabGlyph } from "./TabGlyph";
@@ -85,14 +86,19 @@ export function PillRow({
   const [fade, setFade] = useState({ left: false, right: false });
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
   const [animate, setAnimate] = useState(false);
+  // One label size for the row (lib/tabFit.ts): 15, a little less when the labels crowd the row, never under 13; past that the row scrolls.
+  const [fontPx, setFontPx] = useState<number>(TAB_FONT_MAX);
+  const labelsKey = options.map((option) => option.label).join("\u0001");
 
   const measure = useCallback(() => {
     const el = scrollerRef.current;
     if (!el) return;
+    const fit = mode === "compact" ? TAB_FONT_MAX : tabFontSize(el.clientWidth, labelsKey.split("\u0001"));
+    setFontPx((prev) => (prev === fit ? prev : fit));
     const left = el.scrollLeft > 1;
     const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
     setFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
-  }, []);
+  }, [mode, labelsKey]);
 
   // Keep the selected tab in view (scrolls only the strip, never the page).
   useEffect(() => {
@@ -215,12 +221,12 @@ export function PillRow({
           const isActive = option.value === active;
           const tabbable = isActive || (!hasActive && index === 0);
           const hasIcon = Boolean(option.icon || option.glyph);
-          const className = `${segment} relative flex items-center justify-center whitespace-nowrap text-center font-bold  ${
-            hasIcon ? "text-[length:var(--segmented-font-size-stacked)] sm:text-[length:var(--segmented-font-size)]" : "text-[length:var(--segmented-font-size)]"
-          }`;
+          const className = `${segment} relative flex items-center justify-center whitespace-nowrap text-center`;
           const style = {
             // Icon tabs keep the full 44px touch target even in the sticky bar.
-            minHeight: (sticky || slim) && !anyIcon ? "var(--segmented-height-compact)" : "var(--segmented-height)",
+            minHeight: slim && !anyIcon ? "var(--segmented-height-compact)" : "var(--segmented-height)",
+            fontSize: `${fontPx}px`,
+            fontWeight: isActive ? "var(--font-weight-bold)" : "var(--font-weight-semibold)",
             padding: slim ? `0 ${slimTabInset(options.length)}px` : equalFit ? "0 var(--space-xs)" : mode === "fill" ? "0 min(var(--segmented-padding-x), 0.5rem)" : "0 var(--segmented-padding-x)",
             letterSpacing: "var(--letter-spacing-tight)",
             background: track ? (isActive ? "color-mix(in srgb, var(--color-accent) 16%, transparent)" : "transparent") : isActive && !slim && !glass ? "var(--segmented-active-bg, var(--color-information-soft))" : "transparent",
@@ -229,7 +235,7 @@ export function PillRow({
             boxShadow: isActive && !indicator && !glass && !track ? "inset 0 -2px 0 var(--color-information)" : "none",
             borderLeft: index === 0 || slim || glass || track ? "none" : "var(--border-width-default) solid var(--color-border)",
             ...(snap ? { scrollSnapAlign: "center" } : null),
-            ...(track ? { borderRadius: "var(--radius-segment)", border: `var(--border-width-default) solid ${isActive ? "color-mix(in srgb, var(--color-accent) 42%, transparent)" : "transparent"}` } : null),
+            ...(track ? { borderRadius: "var(--radius-segment)", border: `var(--border-width-default) solid ${isActive ? "var(--color-accent)" : "transparent"}` } : null),
           } as const;
           const common = {
             id: tabIdPrefix ? `${tabIdPrefix}-tab-${option.value}` : undefined,

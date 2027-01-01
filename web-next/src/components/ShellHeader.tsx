@@ -95,7 +95,7 @@ export function ShellHeader({ actions }: { actions: ReactNode }) {
     <header className="shell-header md:hidden" data-testid="shell-header" data-template={template} data-collapsed={collapsed ? "true" : "false"}>
       <div className="shell-header-row">
         {template !== "root" && parent ? (
-          <HeaderBack parent={parent} pageTitle={showTitle ? title : undefined} />
+          <HeaderBack parent={parent} />
         ) : null}
         {identity ? (
           <PlaceButton place={place} open={switcherOpen} onOpen={openSwitcher} sport={savedSport} />
@@ -107,7 +107,7 @@ export function ShellHeader({ actions }: { actions: ReactNode }) {
               </Link>
             ) : null}
             <div className="flex min-w-0 flex-1 items-center">
-              <h1 className="min-w-0 shrink break-words text-sm font-extrabold leading-tight" data-testid="shell-title">{title}</h1>
+              <h1 className="shell-header-title min-w-0 shrink break-words" data-testid="shell-title">{title}</h1>
               <span id={SHELL_PAGE_INFO_SLOT_ID} className="inline-flex" />
             </div>
             {slots.crest ? <PlaceButton compact place={place} open={switcherOpen} onOpen={openSwitcher} sport={savedSport} /> : null}

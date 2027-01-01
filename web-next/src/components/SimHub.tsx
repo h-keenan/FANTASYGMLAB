@@ -23,6 +23,7 @@ import { GAUNTLET_PATH } from "@/lib/simGauntlet";
 import { simCanManageGames, simFreeSeasonLine, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from "@/lib/simGame";
 import { HOME_LIST_TITLE, HOME_PLAY_TITLE, HOME_SEE_ALL, HOME_SEE_LESS, HOME_TURN_TITLE, simHomeModel, type HomeIcon, type HomeSources, type HomeTag, type HomeTarget, type HomeTile, type HomeTileKey } from "@/lib/simHomePage";
 import { simHubEmptyHint, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from "@/lib/simHubPresets";
+import { LargeTitle } from "@/components/ui/TitleKit";
 
 /**
  * The Fantasy Sim home (the approved picture "Sim home"): three parts. "Your turn" appears only when something waits for you; "Play" is the
@@ -216,7 +217,7 @@ export function SimHub({
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-extrabold">Fantasy Sim</h2>
+        <LargeTitle>Fantasy Sim</LargeTitle>
       </div>
       <DeskColumns
         sideSize="wide"

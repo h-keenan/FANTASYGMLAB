@@ -39,6 +39,7 @@ import {
 } from "@/lib/basketballView";
 
 import "./basketball.css";
+import { LargeTitle } from "@/components/ui/TitleKit";
 
 /** `null` data is the "not available" answer; a failed refresh keeps the week on screen (lib/loadState.ts). */
 type Load = LoadState<BasketballWeek | null>;
@@ -216,7 +217,7 @@ export function BasketballContent() {
   return (
     <main className="page-shell page-shell-desk bb-scope flex flex-col gap-3" data-testid="basketball-week">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-headline font-bold">{BB_COPY.title}</h1>
+        <LargeTitle>{BB_COPY.title}</LargeTitle>
         <Button variant="ghost" aria-label={BB_COPY.infoTitle} onClick={() => setInfo(true)}>
           How it works
         </Button>
