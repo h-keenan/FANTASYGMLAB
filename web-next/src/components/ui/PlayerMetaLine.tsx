@@ -17,7 +17,7 @@ const TONE: Record<FactTone, string> = {
 /**
  * THE sub-line under a player name (docs/ui-patterns.md, "Never ellipsize"): parts leave by the ladder in
  * lib/playerMetaFit.ts (Age, then team, then a bye that is not soon) when the width is short, the projection / status never
- * leave, and whatever is left wraps instead of being cut. `trailing` (the letter grade tile) rides at the end and is
+ * leave, and whatever is left wraps instead of being cut. The grade drops under the parts when the widest part and the grade do not fit side by side, so it never covers a number. `trailing` (the letter grade tile) rides at the end and is
  * reserved before the parts are fitted. Mobile twin: components/PlayerMetaLine.tsx.
  */
 export function PlayerMetaLine({ parts, trailing, trailingPx = 0, fontPx = 12, testId = "row-meta" }: { parts: readonly MetaPart[]; trailing?: ReactNode; trailingPx?: number; fontPx?: number; testId?: string }) {
@@ -35,8 +35,8 @@ export function PlayerMetaLine({ parts, trailing, trailingPx = 0, fontPx = 12, t
   }, []);
   const shown = fitMetaParts(parts, width, fontPx);
   return (
-    <span className="flex min-w-0 items-start gap-1.5 text-xs leading-4" style={{ color: "var(--color-text-muted)" }} data-testid={testId}>
-      <span ref={ref} className="flex min-w-0 flex-1 flex-wrap" data-testid="row-meta-parts">
+    <span className="flex min-w-0 flex-wrap items-start gap-x-1.5 text-xs leading-4" style={{ color: "var(--color-text-muted)" }} data-testid={testId}>
+      <span ref={ref} className="flex min-w-min flex-1 flex-wrap" data-testid="row-meta-parts">
         {shown.map((part, i) => (
           <span key={part.key} className="whitespace-nowrap" data-meta={part.key} style={{ color: part.tone ? TONE[part.tone as FactTone] : undefined, fontWeight: part.tone === "warning" || part.key === "proj" ? 700 : undefined }}>
             <Money>{part.text}</Money>
