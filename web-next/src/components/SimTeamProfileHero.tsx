@@ -17,8 +17,8 @@ const EYEBROW = { letterSpacing: "var(--letter-spacing-badge)" } as const;
 
 function Stat({ value, label, tone }: { value: string; label: string; tone?: "success" | "accent" | "warning" }) {
   return (
-    <div className="flex flex-1 flex-col items-center gap-0.5 px-2 py-3">
-      <span className="text-display font-extrabold leading-none tabular-nums" style={{ color: tone ? simToneColor(tone) : undefined }}>{value}</span>
+    <div className="flex flex-1 flex-col items-center gap-0.5 px-1 py-3">
+      <span className="whitespace-nowrap text-headline min-[360px]:text-display font-extrabold leading-none tabular-nums" style={{ color: tone ? simToneColor(tone) : undefined }}>{value}</span>
       <span className="text-caption font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>{label}</span>
     </div>
   );
@@ -66,12 +66,12 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
         </div>
         <div className="flex" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
           <Stat value={hero.record ?? "-"} label="Record" />
-          <div className="flex flex-1 flex-col items-center gap-0.5 px-2 py-3" style={{ borderLeft: "var(--border-width-default) solid var(--color-border)" }}>
-            {typeof diff === "number" && diff !== 0 ? <Delta value={diff} decimals={0} className="text-display leading-none" testId="sim-team-diff" /> : <span className="text-display font-extrabold leading-none">{typeof diff === "number" ? "0" : "-"}</span>}
+          <div className="flex flex-1 flex-col items-center gap-0.5 px-1 py-3" style={{ borderLeft: "var(--border-width-default) solid var(--color-border)" }}>
+            {typeof diff === "number" && diff !== 0 ? <Delta value={diff} decimals={0} className="whitespace-nowrap text-headline min-[360px]:text-display leading-none" testId="sim-team-diff" /> : <span className="text-headline min-[360px]:text-display font-extrabold leading-none">{typeof diff === "number" ? "0" : "-"}</span>}
             <span className="text-caption font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Point diff</span>
           </div>
-          <div className="flex flex-1 flex-col items-center gap-0.5 px-2 py-3" style={{ borderLeft: "var(--border-width-default) solid var(--color-border)" }}>
-            {hero.playoff ? <span className="text-display font-extrabold leading-none whitespace-nowrap" style={{ color: simToneColor(hero.playoff.tone) }}>{hero.playoff.label}</span> : <span className="text-display font-extrabold leading-none">-</span>}
+          <div className="flex flex-1 flex-col items-center gap-0.5 px-1 py-3" style={{ borderLeft: "var(--border-width-default) solid var(--color-border)" }}>
+            {hero.playoff ? <span className="text-headline min-[360px]:text-display font-extrabold leading-none whitespace-nowrap" style={{ color: simToneColor(hero.playoff.tone) }}>{hero.playoff.label}</span> : <span className="text-headline min-[360px]:text-display font-extrabold leading-none">-</span>}
             <span className="text-caption font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Playoff cut</span>
           </div>
         </div>

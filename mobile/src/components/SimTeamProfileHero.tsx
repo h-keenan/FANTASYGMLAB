@@ -57,7 +57,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
         </View>
         <View style={[styles.strip, { borderTopColor: colors.border }]}>
           <View style={styles.stat}>
-            <AppText style={styles.statValue}>{hero.record ?? '-'}</AppText>
+            <AppText style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{hero.record ?? '-'}</AppText>
             <AppText style={styles.statLabel}>Record</AppText>
           </View>
           <View style={[styles.stat, styles.statBorder, { borderLeftColor: colors.border }]}>
@@ -65,7 +65,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
             <AppText style={styles.statLabel}>Point diff</AppText>
           </View>
           <View style={[styles.stat, styles.statBorder, { borderLeftColor: colors.border }]}>
-            <AppText style={[styles.statValue, hero.playoff ? { color: simToneColor(hero.playoff.tone, colors) } : null]}>{hero.playoff ? hero.playoff.label : '-'}</AppText>
+            <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.statValue, hero.playoff ? { color: simToneColor(hero.playoff.tone, colors) } : null]}>{hero.playoff ? hero.playoff.label : '-'}</AppText>
             <AppText style={styles.statLabel}>Playoff cut</AppText>
           </View>
         </View>
@@ -119,7 +119,7 @@ function createStyles(colors: ThemeColors) {
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     bold: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
     strip: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, marginTop: spacing.sm },
-    stat: { flex: 1, alignItems: 'center', paddingVertical: spacing.md, gap: 2 },
+    stat: { flex: 1, minWidth: 0, paddingHorizontal: 4, alignItems: 'center', paddingVertical: spacing.md, gap: 2 },
     statBorder: { borderLeftWidth: StyleSheet.hairlineWidth },
     statValue: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
     statLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
