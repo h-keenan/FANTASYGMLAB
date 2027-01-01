@@ -146,9 +146,9 @@ export function TradeHubContent({
         hideHeading
       />
       {/* One compact header row: the title and the view switch share a line (route-overflow budget). */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
-        <div className="w-[13.5rem] shrink-0">
+        <div className="max-w-full shrink-0">
           <SegmentedControl<"for_you" | "all_trades">
             ariaLabel="Trade hub view"
             options={[

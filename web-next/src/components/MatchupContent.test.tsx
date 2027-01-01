@@ -422,6 +422,14 @@ describe("MatchupContent", () => {
     expect(screen.getByText("Bench Back 4")).toBeInTheDocument();
   });
 
+  it("suggested moves: no Weekly range toggle when neither player has a range, and the Proj note stays on one chunk", () => {
+    render(<MatchupContent leagueName="My League" matchup={liveResponse({ suggested_moves: [{ ...MOVES[0], range: undefined }] })} />);
+    openTab("Moves");
+    expect(within(screen.getByTestId("matchup-moves")).queryByText("Weekly range")).not.toBeInTheDocument();
+    const proj = within(screen.getByTestId("matchup-moves")).getByText("(Proj 7.4)");
+    expect(proj).toHaveClass("whitespace-nowrap");
+  });
+
   it("suggested moves: says so when the Sleeper lineup already matches", () => {
     render(<MatchupContent leagueName="My League" matchup={liveResponse({ suggested_moves: [] })} />);
     openTab("Moves");

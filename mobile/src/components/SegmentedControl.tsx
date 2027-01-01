@@ -15,7 +15,7 @@ export interface SegmentedControlOption<T extends string> {
 }
 
 /**
- * Equal-width segmented control with a sliding neutral fill (Apple segmented control) (batch-1 primitive; twin of web-next
+ * Equal-width segmented control (each label stays on one line; it shrinks a little before it would ever wrap) with a sliding neutral fill (Apple segmented control) (batch-1 primitive; twin of web-next
  * components/ui/SegmentedControl.tsx, same props and test ids). Sentence-case labels. The pill slides with the smooth
  * spring and snaps instantly under reduce motion. For long or scrolling tab strips keep using
  * SegmentedTabBar; this is the short two-to-four option switch from the approved sheets.
@@ -76,7 +76,7 @@ export default function SegmentedControl<T extends string>({
               accessibilityState={radio ? { checked: selected } : { selected }}
               accessibilityLabel={option.label}
             >
-              <AppText style={[styles.label, selected && styles.labelSelected]}>{option.label}</AppText>
+              <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.label, selected && styles.labelSelected]}>{option.label}</AppText>
             </PressableScale>
           );
         })}
