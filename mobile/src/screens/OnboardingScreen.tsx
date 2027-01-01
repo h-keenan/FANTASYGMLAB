@@ -722,6 +722,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         {stepKeys.map((key) => (
           <ScrollView
             key={key}
+            // Slides off screen are hidden from screen readers: VoiceOver cannot move into the next slide by itself and leave the step
+            // index (and Next) out of step with what is shown.
+            accessibilityElementsHidden={stepKeys[index] !== key}
+            importantForAccessibility={stepKeys[index] === key ? 'auto' : 'no-hide-descendants'}
             style={{ width }}
             contentContainerStyle={[!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide, keyboardInset > 0 ? { paddingBottom: keyboardInset } : null]}
             showsVerticalScrollIndicator={false}

@@ -1,9 +1,10 @@
-import React, { useMemo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useMemo, useRef, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Icon from './Icon';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { useSheetFocus } from '../lib/sheetFocus';
 import { layout, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -39,11 +40,14 @@ export type SheetHeaderProps = {
 export function SheetHeader({ title, subtitle, hideTitle = false, leading, actions, onClose, closeLabel }: SheetHeaderProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // The title takes screen-reader focus when the pop-up opens, and focus returns to the opener when it closes (lib/sheetFocus.ts).
+  const titleRef = useRef<Text>(null);
+  useSheetFocus(titleRef);
   return (
     <View style={styles.row}>
       {leading}
       <View style={styles.text}>
-        <AppText accessibilityRole="header" style={hideTitle ? styles.srOnly : styles.title} numberOfLines={2}>
+        <AppText ref={titleRef} accessibilityRole="header" style={hideTitle ? styles.srOnly : styles.title} numberOfLines={2}>
           {title}
         </AppText>
         {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}

@@ -2,12 +2,23 @@ import React from 'react';
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
 import { MAX_FONT_SCALE, typography } from '../theme';
+import { useAnnounce } from '../lib/useAnnounce';
+import { spokenText } from '../lib/spokenText';
 
 export type AppTextVariant = keyof typeof typography;
 
 interface AppTextProps extends TextProps {
   /** Shared typography role (theme.ts `typography`); explicit style still wins. */
   variant?: AppTextVariant;
+  /** Lets a screen-reader focus call reach the text (pop-up titles). */
+  ref?: React.Ref<Text>;
+  /**
+   * Only read when `accessibilityLiveRegion` is set. Android speaks a live region by itself; iOS has none, so the text is announced
+   * there when it appears or changes (lib/useAnnounce.ts: once, never for what the page opened with). `false` keeps a live region that changes
+   * while someone types or a clock ticks from being spoken; a string speaks that line instead of the text (a stable "Nothing
+   * matches your search." rather than one that repeats the query).
+   */
+  announce?: boolean | string;
 }
 
 /**
@@ -58,7 +69,18 @@ function interFamilyFor(style: TextProps['style']): string {
  */
 const BASE_TEXT_STYLE = { flexShrink: 1 } as const;
 
-export default function AppText({ style, variant, ...rest }: AppTextProps) {
+export default function AppText(props: AppTextProps) {
+  // A live region is a result or an error: it gets the iOS announcement too. Everything else (almost every text) stays a plain Text.
+  if (props.accessibilityLiveRegion && props.accessibilityLiveRegion !== 'none' && props.announce !== false) return <AnnouncedText {...props} />;
+  return <PlainText {...props} />;
+}
+
+function AnnouncedText({ announce, ...props }: AppTextProps) {
+  useAnnounce(typeof announce === 'string' ? announce : spokenText(props.children));
+  return <PlainText {...props} />;
+}
+
+function PlainText({ style, variant, announce: _announce, ...rest }: AppTextProps) {
   const merged = variant ? [typography[variant], style] : style;
   return <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...rest} style={[BASE_TEXT_STYLE, { fontFamily: interFamilyFor(merged) }, merged]} />;
 }

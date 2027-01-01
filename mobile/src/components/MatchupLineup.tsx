@@ -111,7 +111,7 @@ export function ComparisonHeader({
           {showFinal ? <AppText style={styles.sub}>{`Proj final ${totals.opponentFinal.toFixed(1)}`}</AppText> : null}
         </View>
       </View>
-      <AppText style={styles.sub} accessibilityLiveRegion="polite">
+      <AppText style={styles.sub} accessibilityLiveRegion="polite" announce={false}>
         {`You lead ${leads} slot${leads === 1 ? '' : 's'}, trail ${trails}`}
         {ageSeconds != null ? ` · ${freshnessLabel(ageSeconds)}` : live ? ' · Live' : ''}
       </AppText>

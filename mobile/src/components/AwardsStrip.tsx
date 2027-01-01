@@ -11,6 +11,7 @@ import type { PlayerAward } from '../lib/api';
 import { awardTierColor, radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 import GlassCard from './GlassCard';
+import { TapOutside } from './PopupBackdrop';
 
 // Tier -> color mapping (gold/silver/bronze, with a visible neutral-accent
 // fallback for untiered awards — modules/player_awards.py's tier=None case)
@@ -56,7 +57,8 @@ function AwardDetailSheet({
   const tierColor = award ? awardTierColor(award.tier, isDark, colors.accentSoft) : colors.accentSoft;
   return (
     <SheetModal visible={award !== null} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.sheetBackdrop} onPress={onClose}>
+      {/* Read-only card: the whole pop-up is one button that reads the award and closes on a double tap (no control inside to hide). */}
+      <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityRole="button" accessibilityHint="Closes this pop-up">
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
           {award ? (
             <>
@@ -141,7 +143,7 @@ export default function AwardsStrip({ awards }: { awards: PlayerAward[] }) {
       <AwardDetailSheet award={selectedAward} onClose={() => setSelectedAward(null)} />
 
       <SheetModal visible={viewAllOpen} transparent animationType="fade" onRequestClose={() => setViewAllOpen(false)}>
-        <Pressable style={styles.sheetBackdrop} onPress={() => setViewAllOpen(false)}>
+        <TapOutside style={styles.sheetBackdrop} onPress={() => setViewAllOpen(false)}>
           <SwipeDismissCard style={styles.listSheet} onDismiss={() => setViewAllOpen(false)}>
             <View style={styles.listSheetHeaderRow}>
               <AppText style={styles.sheetTitle}>All Awards</AppText>
@@ -176,7 +178,7 @@ export default function AwardsStrip({ awards }: { awards: PlayerAward[] }) {
               })}
             </SheetScrollView>
           </SwipeDismissCard>
-        </Pressable>
+        </TapOutside>
       </SheetModal>
     </GlassCard>
   );

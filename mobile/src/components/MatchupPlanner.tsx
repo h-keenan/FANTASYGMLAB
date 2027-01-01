@@ -3,7 +3,7 @@ import RefreshFailedStrip from './RefreshFailedStrip';
 import { leaguePlatformName, leaguePlatformUrl } from '../lib/leaguePlatform';
 import ConfirmInPlace from './ConfirmInPlace';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import Icon from './Icon';
 
@@ -39,6 +39,7 @@ import { toUserErrorMessage } from '../lib/errorMessages';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 import ErrorState from './ErrorState';
 import { SkeletonText } from './Skeleton';
+import { TapOutside } from './PopupBackdrop';
 
 /**
  * Lineup swap planner for Matchup (same flow as web-next's MatchupPlanner).
@@ -307,7 +308,7 @@ export function SwapSheet({
   const candidates = sheet.data?.candidates ?? [];
   return (
     <SheetModal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
           <View style={styles.sheetHeader}>
             <AppText style={styles.sheetTitle}>{slotDisplayLabel(slot)} options</AppText>
@@ -343,7 +344,7 @@ export function SwapSheet({
             )}
           </SheetScrollView>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }

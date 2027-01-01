@@ -38,7 +38,7 @@ export default function PageStatusLine({
       <View style={styles.context}>{context}</View>
       <View style={styles.right}>
         {freshness ? (
-          <AppText style={styles.freshness} accessibilityLiveRegion="polite">
+          <AppText style={styles.freshness} accessibilityLiveRegion="polite" announce={false}>
             {freshness}
           </AppText>
         ) : null}

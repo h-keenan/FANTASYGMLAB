@@ -313,7 +313,7 @@ export default function CollegeScoutingPanel({
       ) : null}
       {!ownListsOk && !error ? <RefreshFailedStrip text={PROSPECT_OWN_LISTS_DOWN} onRetry={() => void load()} /> : null}
       {error ? <ErrorState compact title="Couldn't load prospects" message={error} onRetry={() => void load()} /> : null}
-      <AppText style={styles.muted} testID="prospect-showing" accessibilityLiveRegion="polite">
+      <AppText style={styles.muted} testID="prospect-showing" accessibilityLiveRegion="polite" announce={false}>
         {loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : prospectShowingLine(visible.length, total, sort)}
       </AppText>
       {visible.length === 0 && !loadingRows && !error && !(filter === 'watchlist' && !ownListsOk) ? (

@@ -1,7 +1,7 @@
 import { AdpCredit } from './AdpLine';
 import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutAnimation, Platform, Pressable, StyleSheet, UIManager, useWindowDimensions, View } from 'react-native';
+import { LayoutAnimation, Platform, StyleSheet, UIManager, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -73,6 +73,7 @@ import { navigateInOpenTab, navigationRef } from '../navigation/navigationRef';
 import { nextSheetSnap, orderPlayerSheetTabs, peekSheetHeight, type SheetSnap } from '../lib/playerAnatomy';
 import { layout, radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { SheetCloseButton } from './SheetChrome';
+import { TapOutside } from './PopupBackdrop';
 
 type ExplorerTarget = { key: string; label: string };
 
@@ -533,7 +534,7 @@ export default function PlayerQuickViewSheet({
   return (
     <>
     <SheetModal visible transparent animationType="fade" onRequestClose={explorer ? () => setExplorer(null) : onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close player quick view">
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={[styles.sheet, snap === 'peek' ? (peekPx != null ? { minHeight: peekPx, maxHeight: peekPx } : styles.sheetPeek) : styles.sheetFull]} showHandle={false} onDismiss={onClose} testID="player-quick-view">
           <View
             style={styles.grip}
@@ -687,7 +688,7 @@ export default function PlayerQuickViewSheet({
             {customSections || sim?.noMarket ? null : <ValuesCredit freshness={['values', 'injuries']} />}
           </SheetScrollView>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
       {explorer ? (
         <PercentileExplorerSheet
           playerId={player.player_id}

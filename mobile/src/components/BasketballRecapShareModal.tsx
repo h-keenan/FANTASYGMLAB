@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 
@@ -14,6 +14,7 @@ import { BB_RECAP_COPY, bbRecapShareLines, type BbRecap } from '../lib/basketbal
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import { shareLink } from '../lib/shareLinks';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
+import { TapOutside } from './PopupBackdrop';
 
 const PREVIEW_SCALE = 0.82;
 
@@ -45,7 +46,7 @@ export default function BasketballRecapShareModal({ visible, onClose, recap }: {
 
   return (
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
           <AppText style={styles.title}>{BB_RECAP_COPY.shareTitle}</AppText>
           <View style={styles.previewWrap}>
@@ -61,7 +62,7 @@ export default function BasketballRecapShareModal({ visible, onClose, recap }: {
             <AppText style={styles.closeText}>Cancel</AppText>
           </PressableScale>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }

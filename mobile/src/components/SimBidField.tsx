@@ -40,7 +40,7 @@ export function SimBidField({ value, max, onChange }: { value: string; max: numb
         />
         <Button label="+" size="sm" variant="secondary" accessibilityLabel={`Raise the bid by ${BID_STEP}`} disabled={(current ?? 0) >= max} onPress={() => step(1)} />
       </View>
-      <AppText style={styles.body} accessibilityLiveRegion="polite" testID="sim-bid-note">{message || bidHint(max)}</AppText>
+      <AppText style={styles.body} accessibilityLiveRegion="polite" announce={false} testID="sim-bid-note">{message || bidHint(max)}</AppText>
     </View>
   );
 }
