@@ -90,4 +90,9 @@ describe("what the card says", () => {
   it("has the four cards and no real player or team names", () => {
     expect(INVITE_FEATURES.map((f) => f.key)).toEqual(["start", "trade", "season", "live"]);
   });
+  it("never says the draft is under way, and points at the only way in: a team the commissioner opens", () => {
+    const c = inviteStateCopy("started", invite());
+    expect(c.body).not.toMatch(/under way|draft/i);
+    expect(c.body).toMatch(/commissioner opens/);
+  });
 });

@@ -57,6 +57,7 @@ MESSAGES = {
     "no_open_seats": "This league has no open seat.",
     "removed_from_league": "You were removed from this league. The commissioner can invite you back.",
     "left_league": "You are not in this league now. An AI GM runs your old team.",
+    "left_league_ended": "You are not in this league now. The season is over.",
     "not_active_member": "That person is not an active manager in this league.",
     "cannot_transfer_self": "You are already the commissioner.",
     "commissioner_unavailable": "Commissioner tools are not set up yet.",
@@ -68,6 +69,15 @@ MESSAGES = {
 
 def say(reason: str, **extra: Any) -> dict[str, Any]:
     return reply(reason, **({"message": MESSAGES[reason]} if reason in MESSAGES else {}), **extra)
+
+
+def say_gone(member_status: str | None, league: Mapping[str, Any] | None) -> dict[str, Any]:
+    """What somebody who is no longer in a league is told: removed, or left. An AI GM runs the old team only while the season is on."""
+
+    if member_status == "removed":
+        return say("removed_from_league")
+    ended = league is not None and league.get("status") == "complete"
+    return reply("left_league", message=MESSAGES["left_league_ended" if ended else "left_league"])
 
 
 # ------------------------------------------------------------------ shared pieces

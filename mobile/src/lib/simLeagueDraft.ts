@@ -1017,8 +1017,8 @@ export function draftChoiceSummary(choice: DraftChoice, manualAllowed = true): s
 
 /** What the start button asks before it starts the league, by the kind of draft the league has. */
 export function draftStartPrompt(plan: DraftPlan | null | undefined): string {
-  if (plan && plan.type === "live") return "Start now? Your league moves to its draft room, and nobody else can join after this.";
-  return "Start now? The computer drafts every team right away, and nobody else can join after this.";
+  if (plan && plan.type === "live") return "Start now? Your league moves to its draft room. New people can only join a team you open later.";
+  return "Start now? The computer drafts every team right away. New people can only join a team you open later.";
 }
 
 export interface DayChoice {

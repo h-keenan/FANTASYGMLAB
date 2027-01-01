@@ -82,6 +82,7 @@ import {
   FRIEND_DRAFT_POLL_MS,
   FRIEND_COMMISSIONER,
   FRIEND_LEFT_BODY,
+  FRIEND_LEFT_BODY_ENDED,
   FRIEND_LEFT_TITLE,
   FRIEND_OPENING,
   FRIEND_SETTINGS_EDIT,
@@ -574,7 +575,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   if (!lobby) return <LobbyScroll><SkeletonCard /></LobbyScroll>;
 
   if (stage === 'left') {
-    return <LobbyScroll><EmptyState icon="people-outline" title={FRIEND_LEFT_TITLE} subtitle={FRIEND_LEFT_BODY} actionLabel={JOIN_LEAGUE_COPY.title} onPressAction={onOpenHub} /></LobbyScroll>;
+    return <LobbyScroll><EmptyState icon="people-outline" title={FRIEND_LEFT_TITLE} subtitle={lobby.league_status === 'complete' ? FRIEND_LEFT_BODY_ENDED : FRIEND_LEFT_BODY} actionLabel={JOIN_LEAGUE_COPY.title} onPressAction={onOpenHub} /></LobbyScroll>;
   }
   if (stage === 'open') return <LobbyScroll><AppText style={styles.body} accessibilityLiveRegion="polite">{FRIEND_OPENING}</AppText></LobbyScroll>;
   const friendLobby = stage === 'before' || stage === 'drafting';

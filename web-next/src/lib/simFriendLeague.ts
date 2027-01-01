@@ -213,6 +213,8 @@ export const FRIEND_DRAFTING_BODY = "Your league is drafting. This page updates 
 export const FRIEND_OPENING = "Opening your league";
 export const FRIEND_LEFT_TITLE = "You left this league";
 export const FRIEND_LEFT_BODY = "An AI GM runs your old team now.";
+/** The same screen once the season is over: nobody runs the old team any more. */
+export const FRIEND_LEFT_BODY_ENDED = "The season is over.";
 export const FRIEND_LEAVE_LABEL = "Leave league";
 export const FRIEND_LEAVE_PROMPT = "Leave this league? An AI GM takes over your team and you cannot take it back.";
 export const FRIEND_LEAVE_ERROR = "Could not leave the league. Try again.";

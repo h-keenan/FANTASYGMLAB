@@ -29,3 +29,9 @@ test('copy has no em-dash, no emoji and says Try again', () => {
   assert.equal(inviteTeamName('maple'), "maple's Team");
   assert.equal(inviteTeamName(''), '');
 });
+
+test('the started card never says the draft is under way, and points at a team the commissioner opens', () => {
+  const c = inviteStateCopy('started', invite);
+  assert.doesNotMatch(c.body, /under way|draft/i);
+  assert.match(c.body, /commissioner opens/);
+});

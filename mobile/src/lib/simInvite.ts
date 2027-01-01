@@ -128,7 +128,7 @@ export function inviteStateCopy(view: InviteView, invite?: SimInvite): { title: 
     case "full":
       return { title: `${name} is full`, body: `Every seat is taken. Ask ${host} if a seat opens up, or start a league of your own.` };
     case "started":
-      return { title: `${name} has already started`, body: `The draft is under way, so new people cannot join. Ask ${host} if a team is open.` };
+      return { title: `${name} has already started`, body: `New people can only join a team the commissioner opens. Ask ${host} if one is open.` };
     case "gone":
       return { title: "We can't find that league", body: "Check the link or code with whoever sent it. The league may have been closed." };
     case "busy":

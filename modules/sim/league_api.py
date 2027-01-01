@@ -76,7 +76,7 @@ def add_league_routes(
         mine = next((m for m in s.members([league_id])[league_id] if str(m["user_id"]) == uid and m.get("status") in GONE), None)
         if mine is None:
             return out
-        return commissioner.say("removed_from_league" if mine.get("status") == "removed" else "left_league")
+        return commissioner.say_gone(mine.get("status"), row)
 
     def guarded(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
@@ -286,7 +286,7 @@ def add_league_routes(
         if row is None or not inside and (row["status"] != "open" or hidden):
             out = next((m for m in members if str(m["user_id"]) == uid and m.get("status") in GONE), None) if private else None
             if out is not None:  # somebody the commissioner removed (or handed to an AI GM) is told so, not "not found"
-                return commissioner.say("removed_from_league" if out.get("status") == "removed" else "left_league")
+                return commissioner.say_gone(out.get("status"), row)
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
             extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
