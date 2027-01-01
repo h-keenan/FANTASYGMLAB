@@ -11,6 +11,8 @@ import { Suspense, useEffect, useRef, useState, type ComponentProps } from "reac
 
 import { AlertsBell } from "@/components/AlertsDropdown";
 import { Button, ButtonLink } from "@/components/Button";
+import { TrackedCtaLink } from "@/components/TrackedCtaLink";
+import { publicHeaderStartHref, showsPublicHeaderStart } from "@/lib/publicHeaderStart";
 import { useAuth } from "@/context/AuthContext";
 import { LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { BRAND_NAME } from "@/lib/brand";
@@ -267,6 +269,13 @@ export function AppHeader() {
               Log in
             </ButtonLink>
           )
+        ) : null}
+
+        {/* One quiet way in on every public page that is not itself the connect flow or the landing (which has its own big button). */}
+        {!session && !loading && showsPublicHeaderStart(pathname) ? (
+          <TrackedCtaLink href={publicHeaderStartHref()} surface="public_header" destination="connect_league" variant="primary" size="sm" className="mr-1 whitespace-nowrap" data-testid="header-start-free">
+            Start free
+          </TrackedCtaLink>
         ) : null}
 
         <Menu

@@ -46,21 +46,23 @@ export function LandingHero() {
         <p className="lv2-lede">Who to start, who to pick up, and whether that trade is fair. Ready every week.</p>
         <div className="lv2-cta-row" id={LANDING_HERO_CTA_ID}>
           <LandingCreateLink testId="landing-create" />
-          <ButtonLink href={SIM_QUICKSTART_PATH} variant="secondary" fullWidth data-testid="practice-season-link">
-            I&apos;m new, let me practice
+          <ButtonLink href={SAMPLE_ROUTE} variant="secondary" fullWidth data-testid="sample-league-link">
+            Look around a sample league
           </ButtonLink>
         </div>
-        <Link href={SAMPLE_ROUTE} className="tap-link lv3-sample" data-testid="sample-league-link">
-          Or look around a sample league
+        <Link href={SIM_QUICKSTART_PATH} className="tap-link lv3-sample" data-testid="practice-season-link">
+          New to fantasy? Practice with made-up players
         </Link>
         <p className="lv2-fine lv3-fine">No card needed. We never change your lineup.</p>
-        <ul className="lv3-platforms" aria-label="Works with" data-testid="landing-platform-status">
-          {LANDING_PLATFORMS.map((name) => (
-            <li key={name}>
-              <LandingConnectLink className="lv2-chip lv3-platform">{name}</LandingConnectLink>
-            </li>
+        <p className="lv3-works" data-testid="landing-platform-status">
+          Works with{" "}
+          {LANDING_PLATFORMS.map((name, index) => (
+            <span key={name}>
+              <LandingConnectLink className="lv3-works-link">{name}</LandingConnectLink>
+              {index < LANDING_PLATFORMS.length - 2 ? ", " : index === LANDING_PLATFORMS.length - 2 ? " and " : "."}
+            </span>
           ))}
-        </ul>
+        </p>
         <p className="lv2-fine lv3-fine">{LANDING_PLATFORM_NOTE}</p>
       </div>
       <figure className="lv3-example" aria-label="Example of the advice FantasyDesk gives">

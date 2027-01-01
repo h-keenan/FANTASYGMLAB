@@ -137,6 +137,22 @@ describe("AppHeader signed-out landing Log in", () => {
     }
   });
 
+  it("adds a primary Start free on public pages that are not the connect flow, and not anywhere else", () => {
+    for (const path of ["/news", "/dynasty-tools", "/dynasty-players/some-player", "/trade-analyzer"]) {
+      nav.pathname = path;
+      const { unmount } = render(<AppHeader />);
+      const start = screen.getByRole("link", { name: "Start free" });
+      expect(start.getAttribute("href")).toMatch(/^\/\?.*utm_medium=site_cta.*#get-started$/);
+      unmount();
+    }
+    for (const path of ["/", "/onboarding", "/premium", "/connect-league", "/sample-league", "/pricing"]) {
+      nav.pathname = path;
+      const { unmount } = render(<AppHeader />);
+      expect(screen.queryByRole("link", { name: "Start free" })).toBeNull();
+      unmount();
+    }
+  });
+
   it("names the page in the header on every public text page, not only some", () => {
     const expected: Record<string, string> = { "/contact": "Contact", "/support": "Support", "/methodology": "Methodology", "/terms": "Terms", "/privacy": "Privacy", "/refund": "Refunds" };
     for (const [path, name] of Object.entries(expected)) {
@@ -167,6 +183,9 @@ describe("AppHeader signed-out landing Log in", () => {
     vi.mocked(useAuth).mockReturnValue({ ...vi.mocked(useAuth)(), session: { user: { id: "u" } } } as never);
     render(<AppHeader />);
     expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
+    nav.pathname = "/news";
+    render(<AppHeader />);
+    expect(screen.queryByRole("link", { name: "Start free" })).toBeNull();
   });
 });
 
