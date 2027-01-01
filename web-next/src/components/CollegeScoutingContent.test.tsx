@@ -140,15 +140,15 @@ describe("CollegeScoutingContent", () => {
     );
     render(<CollegeScoutingContent data={response([prospect({})])} />);
 
-    const star = screen.getByRole("button", { name: "Follow" });
+    const star = screen.getByRole("button", { name: /^Follow / });
     fireEvent.click(star);
-    fireEvent.click(screen.getByRole("button", { name: "Unfollow" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Follow /, pressed: true }));
     expect(api.addProspectToWatchlist).toHaveBeenCalledTimes(1);
     expect(api.removeProspectFromWatchlist).not.toHaveBeenCalled();
 
     finish({ ok: false, reason: "premium_required" });
     expect(await screen.findByText("Following prospects is part of Pro.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Follow" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Follow /, pressed: false })).toBeInTheDocument();
   });
 
   it("pauses following and grading, and says so, when the person's own lists could not be read", async () => {
@@ -156,17 +156,17 @@ describe("CollegeScoutingContent", () => {
     render(<CollegeScoutingContent data={response([prospect({})], { own_lists_available: false })} />);
 
     expect(screen.getByText(/Couldn't read your followed prospects and grades/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Follow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Follow / })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
     await waitFor(() => expect(screen.queryByText(/Couldn't read your followed prospects and grades/)).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Follow" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Follow /, pressed: false })).toBeInTheDocument();
   });
 
   it("hides Follow and Following for a free viewer: the list is free, following is Pro", () => {
     render(<CollegeScoutingContent data={response([prospect({})], { is_premium: false })} />);
 
-    expect(screen.queryByRole("button", { name: "Follow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Follow / })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Following" })).not.toBeInTheDocument();
     expect(screen.getByText("Test Prospect".replace("Test", "T."))).toBeInTheDocument();
   });
@@ -204,14 +204,14 @@ describe("CollegeScoutingContent", () => {
     expect(screen.queryByText("N. Followed")).not.toBeInTheDocument();
   });
 
-  it("calls addProspectToWatchlist and flips the button to Unfollow when Follow is pressed", () => {
+  it("calls addProspectToWatchlist and marks the star as followed when it is pressed", () => {
     const data = response([prospect({ name: "Follow Me", on_watchlist: false })]);
     render(<CollegeScoutingContent data={data} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Follow / }));
 
     expect(api.addProspectToWatchlist).toHaveBeenCalledWith("pr1");
-    expect(screen.getByRole("button", { name: "Unfollow" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Follow /, pressed: true })).toBeInTheDocument();
   });
 
   it("submits a grade through the expanded form and shows the saved confirmation", async () => {
