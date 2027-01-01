@@ -1,7 +1,7 @@
 "use client";
 
 import { LeagueWarmupProgress } from "@/components/LeagueWarmupProgress";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { trackUse } from "@/lib/analytics";
@@ -159,7 +159,8 @@ export function EspnImportForm({
   const [formStep, setFormStep] = useState<"id" | "season">("id");
   // The step header owns the one Back: team step -> season step -> ID step -> the platforms.
   const backKind = preview ? "team" : canConnect ? "login" : formStep === "season" ? "season" : null;
-  useEffect(() => {
+  // A layout effect, so Back changes in the same paint as the step: never a moment where it still does the last step's job.
+  useLayoutEffect(() => {
     if (!onStepBackChange) return;
     onStepBackChange(
       backKind === "team"
