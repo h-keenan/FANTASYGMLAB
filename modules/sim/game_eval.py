@@ -299,6 +299,14 @@ class Evaluator:
             return Role("backup", 0.0)  # world_v 1+: a backup quarterback does not play (he is the starter's insurance, nothing more)
         return r
 
+    def sits_behind(self, pid: str, week: int) -> bool:
+        """world_v 1+: a healthy quarterback behind the one who plays. He does not play. The week itself and every page that says who will play ask this."""
+
+        if not (self.snap.settings.world_v and self.roles_on and self.additive):
+            return False
+        r = self.role(pid, week)
+        return r is not None and r.kind == "backup"
+
     def role_mult(self, pid: str, week: int) -> float:
         r = self.role(pid, week)
         return r.mult if r is not None else 1.0

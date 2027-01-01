@@ -114,6 +114,8 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
   selected?: boolean;
   /** The ONE short reason line under the meta line (News headline, waiver or trade reason). Shown in full: it wraps, it is never clamped. Names never take this slot. */
   headline?: string | null;
+  /** ONE extra status line under the meta line, for a row that needs it (the lineup's "Sub: A. Keller Jr." / "Backup: E. Stone"). Rows without one keep their height. */
+  note?: ReactNode;
 };
 
 /**
@@ -125,7 +127,7 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
  * figure, padding) expands the row. The expand control is a full-row button under the content; the avatar and name
  * sit above it. Mobile twin: components/PlayerAccordionRow.tsx; logic: lib/playerAnatomy.ts.
  */
-export function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testId = "player-accordion-row", ariaLabel, gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, selected, ...input }: PlayerAccordionRowProps) {
+export function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testId = "player-accordion-row", ariaLabel, gradeTile, metaParts, hidePosition = false, trailingAction, headline, note, onOpenPlayer, nonInteractive, selected, ...input }: PlayerAccordionRowProps) {
   const { player } = input;
   const model = playerRowModel(input);
   const split = !nonInteractive && canOpenPlayer(player);
@@ -176,6 +178,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
             {headline ? (
               <span className="text-label leading-snug" style={{ color: "var(--color-text-secondary)" }} data-testid="row-headline">{headline}</span>
             ) : null}
+            {note}
           </span>
           {model.trailing && input.mode !== "sim" ? (
             <span className="flex shrink-0 flex-col items-end" data-testid="row-trailing">
@@ -226,6 +229,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
               {headline ? (
               <span className="text-label leading-snug" style={{ color: "var(--color-text-secondary)" }} data-testid="row-headline">{headline}</span>
               ) : null}
+              {note}
             </span>
             {model.trailing && input.mode !== "sim" ? (
               <span className="flex shrink-0 flex-col items-end" data-testid="row-trailing">

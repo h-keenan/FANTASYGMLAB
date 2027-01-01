@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  draftOrderStart, moveRef, refName, ruleLines, rulesBody, seatJoinBody, seatReasonMessage, seatStart, visitorSeatStage,
+  draftOrderStart, moveRef, refName, ruleLines, rulesBody, seatJoinBody, seatReasonMessage, seatStart, switchList, switchesBody, visitorSeatStage,
 } from './simFriendRules.ts';
 import {
   LOBBY_RULES, LOBBY_RULES_AS_HOST, LOBBY_RULES_AS_MEMBER, LOBBY_STARTED_NO_OPEN_SEATS, LOBBY_STARTED_ONE_OPEN_SEAT, LOBBY_STARTED_OPEN_SEATS, LOBBY_STARTED_REMOVED,
@@ -88,4 +88,25 @@ T('the lobby rules show the draft line when the draft is live', () => {
   const lines = ruleLines({ ...base, draft: { type: 'live', text: 'Live draft, Saturday at 8:00 PM ET', seconds: 90, start_at: '2027-08-29T00:00:00Z', start_text: 'Saturday at 8:00 PM ET' } }, LOBBY_RULES_AS_MEMBER.members);
   EQ(lines.find((l) => l.key === 'draft')?.text, 'Live draft, Saturday at 8:00 PM ET');
   EQ(ruleLines({ ...base, draft: { type: 'auto', text: 'Automatic', seconds: 90, start_at: null, start_text: null } }, LOBBY_RULES_AS_MEMBER.members).some((l) => l.key === 'draft'), false);
+});
+
+const autosubSwitch = (current: boolean, label = 'Autosub') => ({ label, current, text: current ? 'A bench player takes the spot of a starter who does not play' : 'A starter who does not play scores nothing', editable: true });
+const hostRules = LOBBY_RULES_AS_HOST.rules as LobbyRules;
+
+test('the autosub switch sits between best lineup and free pickups', () => {
+  const rules: LobbyRules = { ...hostRules, best_lineup: autosubSwitch(true, 'Best lineup every week'), autosub: autosubSwitch(true), free_pickups: autosubSwitch(true, 'Free pickups after waivers') };
+  assert.deepEqual(switchList(rules).map((s) => s.key), ['best_lineup', 'autosub', 'free_pickups']);
+  assert.deepEqual(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => ['best_lineup', 'autosub', 'free_pickups'].includes(l.key)).map((l) => l.key), ['best_lineup', 'autosub', 'free_pickups']);
+});
+
+test('autosub is absent with no gap when the server does not send it (real league, older server)', () => {
+  assert.deepEqual(switchList({ ...hostRules, best_lineup: autosubSwitch(true, 'Best lineup every week') }).map((s) => s.key), ['best_lineup']);
+  assert.equal(ruleLines(hostRules, LOBBY_RULES_AS_HOST.members).some((l) => l.key === 'autosub'), false);
+  assert.deepEqual(switchList(undefined), []);
+});
+
+test('only a changed autosub switch is sent', () => {
+  const rules: LobbyRules = { ...hostRules, autosub: autosubSwitch(true) };
+  assert.deepEqual(switchesBody(rules, { autosub: false }), { autosub: false });
+  assert.deepEqual(switchesBody(rules, { autosub: true }), {});
 });

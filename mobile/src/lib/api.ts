@@ -5146,6 +5146,20 @@ export const api = {
       ? Promise.resolve(simLeagueWrites(authorizedRequest, league).notAvailable())
       : authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/auto-manage`, { method: 'PUT', jsonBody: { on } });
   },
+  /** Autosub: the solo game's own switch (a friends league sets its own in My team settings). */
+  setSimAutosub: (gameId: string, on: boolean) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? Promise.resolve(simLeagueWrites(authorizedRequest, league).notAvailable())
+      : authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/autosub`, { method: "PUT", jsonBody: { on } });
+  },
+  /** Autosub: the bench player (null: automatic) who fills in for one starter. */
+  putSimBackup: (gameId: string, body: { starter: string; backup: string | null }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).setBackup(body)
+      : authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/backup`, { method: "PUT", jsonBody: body });
+  },
   autoSimLineup: (gameId: string) => {
     const league = simLeagueIdOf(gameId);
     return league

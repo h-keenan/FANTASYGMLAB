@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
-from modules.sim.game_actions import lineup_warnings
+from modules.sim import game_autosub
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot, headshot_id
@@ -135,7 +135,7 @@ def derive(
     week = state.week
     boundary = int(getattr(state, "boundary_seq", 0) or 0)
     if state.status in ("in_season", "playoffs"):
-        warnings = lineup_warnings(Evaluator(snap, state), state.lineups[user], max(1, week))
+        warnings = game_autosub.open_warnings(snap, state, Evaluator(snap, state), user, max(1, week))
         if warnings:
             n = len(warnings)
             items.append(_item(boundary, 3, week, "lineup", "alert", f"{n} lineup issue{'' if n == 1 else 's'}: a bye, injured or empty starter", "team"))

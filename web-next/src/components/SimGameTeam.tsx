@@ -52,12 +52,15 @@ import {
   simWarningText,
   type SimGamePlayer,
   type SimLineupResponse,
+  type SimLineupSlot,
   type SimPickAsset,
   type SimSlot,
   type SimWaiverClaim,
   simLimitBlocks,
   simOverLimitNote,
 } from "@/lib/simGame";
+import { SimBackupLine, SimBackupSheet, SimSubLine } from "@/components/SimAutosubParts";
+import { AUTOSUB_LABEL, BACKUP_FAILED, autosubActive, autosubSwitchNote, backupChoices, slotAutosubLine, type SimAutosubState } from "@/lib/simAutosub";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 import { bidFrom } from "@/lib/simFriendWaivers";
@@ -73,6 +76,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
   // 'error' with a lineup already loaded is a failed refresh: the lineup stays with a Retry strip; only with none is it the error screen (lib/loadState.ts).
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [pickSlot, setPickSlot] = useState<number | null>(null);
+  const [backupSlot, setBackupSlot] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const picks = useSimPicks(ctx);
@@ -156,6 +160,36 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       await refreshGame();
     } else {
       setLineup((l) => (l ? { ...l, auto_manage: !next } : l));
+    }
+  }
+
+  // The solo Autosub switch: same single-flight and roll back as Auto-manage.
+  const [autosubFlight] = useState(() => createSingleFlight());
+  async function toggleAutosub(next: boolean) {
+    await autosubFlight.run(async () => {
+      setLineup((l) => (l && l.autosub ? { ...l, autosub: { ...l.autosub, on: next } } : l));
+      const body = await call(() => api.setSimAutosub(gameId, next));
+      if (body) {
+        confirmed.set(body);
+        setLineup(body);
+        ctx.bump();
+        await refreshGame();
+      } else {
+        setLineup((l) => (l && l.autosub ? { ...l, autosub: { ...l.autosub, on: !next } } : l));
+      }
+    });
+  }
+
+  // A backup for one starter (null: automatic). The server answers with the lineup, which is what the row then shows.
+  async function saveBackup(starterId: string, backup: string | null) {
+    const body = await call(() => api.putSimBackup(gameId, { starter: starterId, backup }));
+    if (body) {
+      confirmed.set(body);
+      setLineup(body);
+      ctx.bump();
+      await refreshGame();
+    } else {
+      ctx.notify(BACKUP_FAILED, SIM_NEGATIVE_TONE);
     }
   }
 
@@ -261,7 +295,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         testId="sim-lineup-module"
         label="Lineup"
         title={<span className="inline-flex items-center gap-2"><SimGlyph name="team" size={14} />Lineup</span>}
-        parts={simLineupParts({ slots, projected_total: lineup.projected_total, warnings })}
+        parts={simLineupParts({ slots, projected_total: lineup.projected_total, warnings, autosub: lineup.autosub })}
         wrapSummary
         tone={warnings.length > 0 ? "warning" : "accent"}
         defaultOpen
@@ -281,8 +315,16 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
             testId="sim-auto-manage"
           />
         ) : null}
+        {ctx.caps.can_auto_manage && lineup.autosub ? (
+          <ListRow
+            title={AUTOSUB_LABEL}
+            subtitle={autosubSwitchNote(lineup.autosub.on)}
+            trailing={<Toggle checked={lineup.autosub.on} onChange={(next) => void toggleAutosub(next)} disabled={lineup.locked} label={AUTOSUB_LABEL} />}
+            testId="sim-autosub"
+          />
+        ) : null}
         {slots.map((slot, index) => (
-          <LineupRow key={`${slot.slot}-${index}`} week={game.week} slotLabel={labels[index]} slot={slot.slot} player={slot.player} locked={lineup.locked} onOpen={ctx.openPlayer} onPick={() => setPickSlot(index)} handleFor={handleFor} />
+          <LineupRow key={`${slot.slot}-${index}`} week={game.week} slotLabel={labels[index]} slot={slot.slot} player={slot.player} locked={lineup.locked} onOpen={ctx.openPlayer} onPick={() => setPickSlot(index)} handleFor={handleFor} slotInfo={slot} autosub={lineup.autosub} onBackup={() => setBackupSlot(index)} />
         ))}
         </div>
       </CompactModule>
@@ -330,6 +372,21 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       </div>
 
       {handleFor.roomSheet}
+      {backupSlot != null && slots[backupSlot]?.player ? (
+        <SimBackupSheet
+          starter={slots[backupSlot].player!}
+          slotLabel={labels[backupSlot]}
+          candidates={backupChoices(slots[backupSlot].slot, bench, simSlotAccepts)}
+          currentId={slots[backupSlot].backup?.id ?? null}
+          week={game.week}
+          onClose={() => setBackupSlot(null)}
+          onPick={(backup) => {
+            const starterId = slots[backupSlot].player!.id;
+            setBackupSlot(null);
+            void saveBackup(starterId, backup);
+          }}
+        />
+      ) : null}
       {pickSlot != null ? (
         <SimSheet title={`Choose a ${labels[pickSlot]}`} onClose={() => setPickSlot(null)}>
           <p className="text-lg font-extrabold pr-10">Choose your {labels[pickSlot]}</p>
@@ -646,13 +703,16 @@ export function SimPlayersTab({
  * where the slot does not already say it (FLEX, SUPERFLEX), as a small dot
  * inside the subline, so rows keep identical height at 390px.
  */
-function LineupRow({ slotLabel, slot, player, locked, week, onOpen, onPick, handleFor }: { slotLabel: string; slot: SimSlot; player: SimGamePlayer | null; locked?: boolean; week?: number | null; onOpen: (p: SimGamePlayer) => void; onPick: () => void; handleFor: (p: SimGamePlayer, o?: SimRowMoveOptions) => SimMoveHandle }) {
+function LineupRow({ slotLabel, slot, player, locked, week, onOpen, onPick, handleFor, slotInfo, autosub, onBackup }: { /** Autosub: this slot's `backup` / `sub` and the lineup's switch. Absent: the row is drawn as it always was. */ slotInfo?: SimLineupSlot; autosub?: SimAutosubState; onBackup?: () => void; slotLabel: string; slot: SimSlot; player: SimGamePlayer | null; locked?: boolean; week?: number | null; onOpen: (p: SimGamePlayer) => void; onPick: () => void; handleFor: (p: SimGamePlayer, o?: SimRowMoveOptions) => SimMoveHandle }) {
+  const line = slotInfo ? slotAutosubLine(slotInfo, autosub) : null;
   if (player) {
     return (
       <SimRosterLine
         player={player}
         slot={{ slot, label: slotLabel }}
         week={week}
+        note={line ? <SimSubLine line={line} starterName={player.name} /> : undefined}
+        extra={slotInfo && onBackup && autosubActive(autosub) ? <SimBackupLine slot={slotInfo} starterName={player.name} locked={locked} onChange={onBackup} /> : undefined}
         onOpen={onOpen}
         move={handleFor(player, { changeSlot: slotLabel, lineupLocked: locked, onChangeSlot: onPick, noCut: true })}
       />
@@ -663,7 +723,7 @@ function LineupRow({ slotLabel, slot, player, locked, week, onOpen, onPick, hand
       testId="lineup-row"
       avatar={<PositionBadge position={slot} label={slotLabel} />}
       title="Empty slot"
-      subtitle={locked ? "Lineup is locked" : "Tap to choose a player"}
+      subtitle={`${locked ? "Lineup is locked" : "Tap to choose a player"}${line?.kind === "sub" ? `. ${line.text}` : ""}`}
       onPress={locked ? undefined : onPick}
       ariaLabel={`Fill ${slotLabel}`}
     />

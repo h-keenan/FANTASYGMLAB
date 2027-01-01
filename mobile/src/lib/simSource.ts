@@ -179,6 +179,11 @@ export function simLeagueWrites(request: SimRequest, leagueId: string) {
       if (env.reason) return { ...env, message: env.message ?? leagueReasonMessage(env.reason, env.message) };
       return { ...env, ...(await lineup()) };
     },
+    /** Autosub: pick (or clear, with null) the bench player who fills in for one starter; the lineup comes back with it. */
+    async setBackup(body: { starter: string; backup: string | null }): Promise<SimLineupResponse> {
+      const env = await leagueCommand(request, leagueId, { kind: "backup", starter: body.starter, backup: body.backup });
+      return env.reason ? env : { ...env, ...(await lineup()) };
+    },
     /** There is no auto-manage or revert in a shared league: the capability flags hide them, and a stray call is answered plainly. */
     notAvailable(): SimLineupResponse {
       return { ok: true, reason: "not_available", message: "Your league plays on its own clock, so this is not available.", is_premium: true, upsell: null, preview: null };

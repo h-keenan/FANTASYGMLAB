@@ -52,3 +52,27 @@ test('AI trades is left out of a league where AI teams never trade', () => {
   assert.deepEqual(mySettingsRows(ALL, {}, false, false).map((r) => r.key), ['ai_cover', 'best_lineup']);
   assert.equal(mySettingsSummary(ALL, {}, false), 'AI covers for you');
 });
+
+test('the Autosub row is the fourth row only when the league sent it', () => {
+  const WITH: SimMySettings = { ...ALL, autosub: ON };
+  assert.deepEqual(mySettingsRows(WITH).map((r) => r.key), ['ai_cover', 'ai_trades', 'best_lineup', 'autosub']);
+  assert.equal(mySettingsRows(WITH)[3].glyph, 'shield');
+  assert.deepEqual(mySettingsRows(ALL).map((r) => r.key), ['ai_cover', 'ai_trades', 'best_lineup']);
+});
+
+test('Autosub is disabled with the Commissioner wording when the league turned it off', () => {
+  const row = mySettingsRows({ ...ALL, autosub: { on: false, by_commissioner: true } })[3];
+  assert.equal(row.checked, false);
+  assert.equal(row.disabled, true);
+  assert.equal(row.reason, 'The Commissioner turned this off for the whole league.');
+});
+
+test('Autosub needs no AI cover, a pending flip shows at once, and the summary mentions subs only when present', () => {
+  const WITH: SimMySettings = { ...ALL, autosub: ON };
+  assert.equal(mySettingsRows({ ...WITH, ai_cover: { on: false, by_commissioner: false } })[3].disabled, false);
+  assert.equal(mySettingsRows(WITH, { autosub: false })[3].checked, false);
+  assert.equal(mySettingsSummary(WITH), 'AI covers for you and can trade, subs on');
+  assert.equal(mySettingsSummary(WITH, { autosub: false }), 'AI covers for you and can trade, subs off');
+  assert.equal(mySettingsSummary(ALL), 'AI covers for you and can trade');
+  assert.equal(hasMySettings(ALL), true);
+});

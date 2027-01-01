@@ -7,6 +7,7 @@ import {
   awayWarning,
   canReportRow,
   commandBody,
+  commandIntent,
   commandOutcome,
   countdownText,
   createCommandIds,
@@ -208,5 +209,17 @@ describe("free agent paging", () => {
     assert.equal(nextFreeAgentPage(25, 80, 25), 2);
     assert.equal(nextFreeAgentPage(50, 80, 25), 3);
     assert.equal(nextFreeAgentPage(80, 80, 25), null);
+  });
+});
+
+describe('the autosub league commands', () => {
+  it('a backup command has its own intent per starter and backup, and null means automatic', () => {
+    assert.equal(commandIntent({ kind: 'backup', starter: 'p1', backup: 'p2' }), 'backup:p1:p2');
+    assert.equal(commandIntent({ kind: 'backup', starter: 'p1', backup: null }), 'backup:p1:');
+    assert.deepEqual(commandBody({ kind: 'backup', starter: 'p1', backup: null }, 3, 'abcdefgh'), { kind: 'backup', starter: 'p1', backup: null, command_id: 'abcdefgh', expected_week: 3 });
+  });
+  it('my_settings keeps its old intent and adds autosub only when it is sent', () => {
+    assert.equal(commandIntent({ kind: 'my_settings', ai_trades: false }), 'my_settings::false:');
+    assert.equal(commandIntent({ kind: 'my_settings', autosub: false }), 'my_settings::::false');
   });
 });

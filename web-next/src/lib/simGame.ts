@@ -984,6 +984,9 @@ export interface SimPlayerDetailResponse extends SimGameEnvelope {
 export interface SimLineupSlot {
   slot: SimSlot;
   player: SimGamePlayer | null;
+  /** Autosub (additive; absent on older games, ranked play and real leagues): the bench player this person chose for the starter, and who would play now. */
+  backup?: SimGamePlayer | null;
+  sub?: { player: SimGamePlayer; reason: string; note: string } | null;
 }
 
 export interface SimLineupWarning {
@@ -1001,6 +1004,8 @@ export interface SimLineupResponse extends SimGameEnvelope {
   /** Auto-manage my lineup: the game's switch and whether this week's lineup was set by hand (the engine then leaves it). */
   auto_manage?: boolean;
   lineup_edited?: boolean;
+  /** Autosub switch (absent when the game has none). */
+  autosub?: { on: boolean; by_commissioner: boolean };
   roster_size?: number;
   roster_limit?: number;
   opponent?: { team_id: string; name: string } | null;
@@ -1204,6 +1209,11 @@ export interface SimRecapStarter {
   proj?: number | null;
   flag: "bye" | "out" | null;
   stats?: Record<string, number> | null;
+  /** Autosub (additive): this row is the sub, who he replaced, why, and the same in words; or nobody could step in. */
+  sub_for?: SimGamePlayer | null;
+  sub_reason?: string | null;
+  sub_note?: string | null;
+  no_sub?: boolean | null;
 }
 
 export interface SimRecapYourGame {

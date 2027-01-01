@@ -5,6 +5,7 @@
  */
 import { compactCount, type CompactPart } from "./compactModule";
 import { playerSurname } from "./playerNameDisplay";
+import { autosubParts, type SimAutosubState, type SimSlotAutosub } from "./simAutosub";
 
 const last = (name: string): string => playerSurname(name) || name;
 
@@ -73,7 +74,7 @@ export function simLeagueParts(standings: Parameters<typeof simStandingsParts>[0
 interface SummaryPlayer { status?: string | null; pos?: string }
 
 /** "8 starters · proj 121.4 · 1 issue": the collapsed Lineup module. */
-export function simLineupParts(lineup: { slots: { slot: string; player: SummaryPlayer | null }[]; projected_total?: number; warnings?: unknown[] }): CompactPart[] {
+export function simLineupParts(lineup: { slots: ({ slot: string; player: SummaryPlayer | null } & Pick<SimSlotAutosub, "backup" | "sub">)[]; projected_total?: number; warnings?: unknown[]; autosub?: SimAutosubState | null }): CompactPart[] {
   const filled = lineup.slots.filter((s) => s.player).length;
   const out = lineup.slots.filter((s) => s.player?.status === "out").length;
   const bye = lineup.slots.filter((s) => s.player?.status === "bye").length;
@@ -86,6 +87,7 @@ export function simLineupParts(lineup: { slots: { slot: string; player: SummaryP
     out > 0 ? { key: "out", text: `${out} out`, tone: "danger" as const } : null,
     bye > 0 ? { key: "bye", text: `${bye} on bye`, tone: "warning" as const } : null,
     empty > 0 ? { key: "empty", text: `${empty} empty`, tone: "danger" as const } : null,
+    ...autosubParts(lineup.slots, lineup.autosub),
   ].filter(Boolean) as CompactPart[];
 }
 

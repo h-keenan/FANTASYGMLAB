@@ -624,7 +624,9 @@ export type LeagueCommand =
   | { kind: "claim"; add: string; drop?: string | null; start_slot?: string | null; bid?: number }
   | { kind: "cancel_claim"; id: string }
   | { kind: "cut"; player: string }
-  | { kind: "my_settings"; ai_cover?: boolean; ai_trades?: boolean; best_lineup?: boolean }
+  | { kind: "my_settings"; ai_cover?: boolean; ai_trades?: boolean; best_lineup?: boolean; autosub?: boolean }
+  /** Autosub: the bench player (or null for automatic) who fills in for one starter. */
+  | { kind: "backup"; starter: string; backup: string | null }
   | { kind: "untouchable"; player: string; on: boolean }
   /** A real NFL league with free pickups on: a player nobody owns joins at once, until his own game kicks off. */
   | { kind: "pickup"; add: string; drop?: string | null; start_slot?: string | null };
@@ -700,7 +702,9 @@ export function commandIntent(cmd: LeagueCommand): string {
     case "untouchable":
       return `untouchable:${cmd.player}:${cmd.on}`;
     case "my_settings":
-      return `my_settings:${cmd.ai_cover ?? ""}:${cmd.ai_trades ?? ""}:${cmd.best_lineup ?? ""}`;
+      return `my_settings:${cmd.ai_cover ?? ""}:${cmd.ai_trades ?? ""}:${cmd.best_lineup ?? ""}${cmd.autosub === undefined ? "" : `:${cmd.autosub}`}`;
+    case "backup":
+      return `backup:${cmd.starter}:${cmd.backup ?? ""}`;
     default:
       return "check_in";
   }

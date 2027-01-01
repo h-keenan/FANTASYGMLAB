@@ -7,6 +7,7 @@ import {
   awayWarning,
   canReportRow,
   commandBody,
+  commandIntent,
   commandOutcome,
   countdownText,
   createCommandIds,
@@ -208,5 +209,17 @@ describe("free agent paging", () => {
     expect(nextFreeAgentPage(25, 80, 25)).toBe(2);
     expect(nextFreeAgentPage(50, 80, 25)).toBe(3);
     expect(nextFreeAgentPage(80, 80, 25)).toBeNull();
+  });
+});
+
+describe("the autosub league commands", () => {
+  it("a backup command has its own intent per starter and backup, and null means automatic", () => {
+    expect(commandIntent({ kind: "backup", starter: "p1", backup: "p2" })).toBe("backup:p1:p2");
+    expect(commandIntent({ kind: "backup", starter: "p1", backup: null })).toBe("backup:p1:");
+    expect(commandBody({ kind: "backup", starter: "p1", backup: null }, 3, "abcdefgh")).toEqual({ kind: "backup", starter: "p1", backup: null, command_id: "abcdefgh", expected_week: 3 });
+  });
+  it("my_settings keeps its old intent and adds autosub only when it is sent", () => {
+    expect(commandIntent({ kind: "my_settings", ai_trades: false })).toBe("my_settings::false:");
+    expect(commandIntent({ kind: "my_settings", autosub: false })).toBe("my_settings::::false");
   });
 });

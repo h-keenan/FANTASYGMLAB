@@ -41,6 +41,31 @@ describe("My team settings card", () => {
   });
 });
 
+describe("Autosub row", () => {
+  it("is absent when the league sent no autosub key", () => {
+    render(<SimMyTeamSettings aiTrades id="L1" week={3} settings={SETTINGS} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);
+    expect(screen.queryByRole("switch", { name: "Autosub when a starter does not play" })).toBeNull();
+  });
+
+  it("flips and sends only autosub", async () => {
+    apiMock.sendLeagueCommand.mockResolvedValue({ ok: true });
+    render(<SimMyTeamSettings aiTrades id="L1" week={3} settings={{ ...SETTINGS, autosub: ON }} closed={false} onChanged={vi.fn().mockResolvedValue(undefined)} onFail={vi.fn()} />);
+    expect(screen.getByTestId("my-team-settings-summary")).toHaveTextContent("subs on");
+    fireEvent.click(screen.getByRole("switch", { name: "Autosub when a starter does not play" }));
+    expect(screen.getByTestId("my-team-settings-summary")).toHaveTextContent("subs off");
+    await waitFor(() => expect(apiMock.sendLeagueCommand).toHaveBeenCalled());
+    const body = apiMock.sendLeagueCommand.mock.calls[0][1];
+    expect(body).toMatchObject({ kind: "my_settings", autosub: false, expected_week: 3 });
+    expect(body).not.toHaveProperty("ai_cover");
+  });
+
+  it("is disabled with the Commissioner wording when the league turned it off", () => {
+    render(<SimMyTeamSettings aiTrades id="L1" week={3} settings={{ ...SETTINGS, autosub: { on: false, by_commissioner: true } }} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);
+    expect(screen.getByRole("switch", { name: "Autosub when a starter does not play" })).toBeDisabled();
+    expect(screen.getByText("The Commissioner turned this off for the whole league.")).toBeInTheDocument();
+  });
+});
+
 describe("Untouchable", () => {
   it("shows how many players are marked", () => {
     render(<SimMyTeamSettings aiTrades id="L1" week={3} settings={{ ...SETTINGS, untouchable: ["a", "b", "c"] }} closed={false} onChanged={vi.fn()} onFail={vi.fn()} />);

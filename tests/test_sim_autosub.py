@@ -958,3 +958,56 @@ def test_picking_a_backup_is_not_a_counted_action():
     assert ac.action_for("PUT", "/v1/sim/games/g1/backup") == "" and ac.action_for("PUT", "/v1/sim/games/g1/autosub") == ""
     assert ac.command_action(json.dumps({"kind": "backup", "starter": "a", "backup": "b"}).encode()) == ""
     assert ac.command_action(json.dumps({"kind": "lineup"}).encode()) == "lineup_set"  # the one that is counted still is
+
+
+def test_a_covered_starter_is_not_a_lineup_problem_anywhere_and_an_uncovered_one_is():
+    """One rule (``open_warnings``) for the lineup page, the header count, the checklist, the alerts and the "sim to" stop."""
+
+    from modules.sim import game_home, game_notifications, game_view
+
+    def counts(snap, state):
+        lineup = [w["player_id"] for w in game_view.lineup_view(snap, state)["warnings"]]
+        header = game_view.pending_block(snap, state)["lineup_warnings"]
+        item = next(i for i in game_home.home_view(snap, state, 3)["checklist"] if i["id"] == "lineup")
+        alerts = [i["headline"] for i in game_notifications.derive(snap, state, [])["items"] if i["kind"] == "lineup"]
+        assert len(alerts) == (1 if header else 0) and item["done"] is (header == 0) and len(lineup) == header  # every place says the same
+        return lineup, header
+
+    snap, state, em = new(3)
+    user = user_of(snap)
+    _i, slot, pid = slot_with_bench(snap, state, user)
+    before = counts(snap, state)[1]
+    state.out[pid] = 2
+    lineup, header = counts(snap, state)
+    assert pid not in lineup and header == before
+    em.emit(state.week, "user", "autosub_set", on=False)  # off: he scores nothing, so he is a problem again
+    lineup, header = counts(snap, state)
+    assert pid in lineup and header == before + 1
+    em.emit(state.week, "user", "autosub_set", on=True)
+    keep = {p for _, p in state.lineups[user] if p}
+    for other in [p for p in state.rosters[user] if p not in keep and snap.players[p].pos in slot_positions(slot)]:
+        state.out[other] = 2  # nobody left to step in
+    lineup, header = counts(snap, state)
+    assert pid in lineup and header >= before + 1
+
+
+def test_a_backup_quarterback_who_will_not_play_is_never_promised_as_the_sub():
+    """A game where a healthy quarterback behind the one who plays sits (world_v 1+): the page says what the week then does."""
+
+    from modules.sim import game_view as view
+
+    snap, state, em = new(3, 1, world_v=1)
+    user = user_of(snap)
+    ev = Evaluator(snap, state)
+    row = next(i for i, (slot, pid) in enumerate(state.lineups[user]) if slot == "QB" and pid)
+    qb = state.lineups[user][row][1]
+    sits = next(p for p in pool_by_pos(snap)["QB"] if p != qb and ev.status(p, 1) == "healthy" and ev.sits_behind(p, 1))
+    for tid in snap.tids:
+        state.rosters[tid] = [p for p in state.rosters[tid] if p != sits]
+    state.rosters[user] = [p for p in state.rosters[user] if snap.players[p].pos != "QB" or p == qb] + [sits]
+    state.manual_lineup_week = 1
+    hurt(em, state, qb, 3)
+    body = view.lineup_view(snap, state, 3)
+    assert body["slots"][row]["sub"] is None and qb in [w["player_id"] for w in body["warnings"]]
+    _recap, _subs, swaps = play(em, snap, state, 3)
+    assert not [r for r in swaps.get(user) or [] if r[1] == qb]

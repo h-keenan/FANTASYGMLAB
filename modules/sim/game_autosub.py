@@ -243,6 +243,25 @@ def alert_sentence(snap: GameSnapshot, state: GameState, tid: str) -> str:
 # ----------------------------------------------------------------------------------- what the lineup page reads
 
 
+def _in_now(state: GameState, ev: Evaluator, tid: str, week: int) -> set[str]:
+    """The players known to be in before kickoff: a player already out, on a bye, without a team or a quarterback behind the one who plays is not."""
+
+    return {p for p in state.rosters[tid] if ev.status(p, week) == "healthy" and not state.no_team(p) and not ev.sits_behind(p, week)}
+
+
+def open_warnings(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str, week: int) -> list[dict[str, Any]]:
+    """The lineup spots that still need the person: out, on a bye or empty, and nobody on the bench to step in. With autosub off (or absent) that is every
+    such spot, as before. The ONE answer for the lineup page, the header count, the week's checklist, the alerts and the "sim to" stop."""
+
+    from modules.sim.game_actions import lineup_warnings
+
+    warnings = lineup_warnings(ev, state.lineups[tid], week)
+    if not warnings or not team_on(snap, state, tid):
+        return warnings
+    covered = plan_swaps(snap, state, ev, tid, _in_now(state, ev, tid, week), week)
+    return [w for w in warnings if not take_swap(covered, w["slot"], w["player_id"])]
+
+
 def lineup_block(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str, week: int) -> dict[str, Any] | None:
     """The additive part of the lineup read: ``autosub`` (None when the game has none) and, per starting slot, the chosen backup and the sub who would play now.
     Projections only: a player who is already out or on a bye counts as not playing, and nobody else is judged before the game."""
@@ -258,8 +277,7 @@ def lineup_block(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str, 
         b = chosen.get(pid) if pid else None
         rows.append({"slot": slot, "backup": b if b in roster else None})
     # who would play now: the same two passes over the players known to be in (a starter already out, on a bye or missing)
-    played_guess = {p for p in roster if ev.status(p, week) == "healthy" and not state.no_team(p)}
-    swaps = plan_swaps(snap, state, ev, tid, played_guess, week) if on else []
+    swaps = plan_swaps(snap, state, ev, tid, _in_now(state, ev, tid, week), week) if on else []
     for row, (slot, pid) in zip(rows, lineup):
         hit = take_swap(swaps, slot, pid)
         row["sub"] = {"id": hit[2], "reason": hit[3], "note": reason_text(state, pid, hit[3]) if pid else reason_text(state, "", "empty"), "for": pid} if hit else None
@@ -267,4 +285,4 @@ def lineup_block(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str, 
 
 
 __all__ = ["available", "team_on", "league_on", "by_commissioner", "is_real_league", "plan_swaps", "apply_autosubs", "recap_marks", "SubMarks", "set_backup",
-           "set_solo_switch", "alert_sentence", "lineup_block", "out_reason", "reason_text", "stale_backups", "take_swap", "REASONS"]
+           "set_solo_switch", "alert_sentence", "lineup_block", "open_warnings", "out_reason", "reason_text", "stale_backups", "take_swap", "REASONS"]
