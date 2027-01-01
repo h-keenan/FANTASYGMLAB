@@ -38,7 +38,7 @@ export default function PlayerMetaLine({ parts, trailing, testID = 'row-meta' }:
     <View style={styles.row} testID={testID}>
       <View style={[styles.parts, { minWidth: minParts }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {shown.map((part, i) => (
-          <AppText key={part.key} style={[styles.meta, part.key === 'detail' ? { flexShrink: 1 } : null, part.key === 'pos' ? { color: positionColor(part.position, isDark, colors.textSecondary), fontWeight: '700' } : null, part.key === 'slot' ? { color: colors.textSecondary, fontWeight: '700' } : null, part.tone ? { color: toneColor(part.tone, colors) } : null, part.tone === 'warning' || part.key === 'proj' ? { fontWeight: '700' } : null]}>
+          <AppText key={part.key} style={[styles.meta, part.key.startsWith('detail') ? { flexShrink: 1 } : null, part.key === 'pos' ? { color: positionColor(part.position, isDark, colors.textSecondary), fontWeight: '700' } : null, part.key === 'slot' ? { color: colors.textSecondary, fontWeight: '700' } : null, part.tone ? { color: toneColor(part.tone, colors) } : null, part.tone === 'warning' || part.key === 'proj' ? { fontWeight: '700' } : null]}>
             <Money>{part.text}</Money>
             {i < shown.length - 1 ? <AppText style={styles.meta}>{' · '}</AppText> : null}
           </AppText>
