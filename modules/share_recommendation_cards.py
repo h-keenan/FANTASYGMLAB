@@ -454,6 +454,36 @@ def build_share_text_payload(card: ShareRecommendationCard) -> str:
     return "\n\n".join(block for block in blocks if block)
 
 
+def _analyzer_badge(label: Any, ui_verdict: str) -> str:
+    """The badge word of the Analyzer's own band (trade_value_bands.BANDS), or "" when the idea has none."""
+
+    from modules import trade_value_bands
+
+    text = _safe_text(label).upper()
+    for band in trade_value_bands.BANDS:
+        if text and band.verdict.upper() == text:
+            return band.badge
+    for band in trade_value_bands.BANDS:
+        if ui_verdict and band.ui_verdict.upper() == ui_verdict:
+            return band.badge
+    return ""
+
+
+def _edge_agreeing_with_verdict(edge: dict[str, Any], ui_verdict: str, *, receive_name: str, send_name: str) -> dict[str, Any]:
+    """The edge line never contradicts the recommendation. The Analyzer's verdict also weighs the lineup, so a
+    package can read Accept with a small negative value number, or Fair with a few hundred either way. The numbers
+    stay (`value_change`); the words follow the verdict."""
+
+    polarity = edge.get("polarity")
+    if ui_verdict == "ACCEPT" and polarity != "pos":
+        return {**edge, "edge_owner_label": receive_name, "edge_summary": f"Edge: {receive_name} on lineup fit"}
+    if ui_verdict == "FAIR" and polarity != "even":
+        return {**edge, "edge_owner_label": "", "edge_summary": "Edge: Even"}
+    if ui_verdict in {"DECLINE", "COUNTER"} and polarity == "pos":
+        return {**edge, "edge_owner_label": send_name, "edge_summary": f"Edge: {send_name} on lineup fit"}
+    return edge
+
+
 def build_trade_share_card(
     idea: Mapping[str, Any],
     *,
@@ -504,7 +534,12 @@ def build_trade_share_card(
     from modules import trade_value_bands
     from modules.trade_visual_language import trade_value_band
 
-    verdict = trade_value_band(
+    # The idea already carries the Analyzer's own verdict (the one the Hub gate recorded). The card shows that band;
+    # it does not re-band raw value, which ignores the lineup-fit half of the verdict. An idea with no verdict on
+    # it (an older payload) keeps the value band.
+    analyzer_ui = _safe_text(idea.get("analyzer_verdict")).upper()
+    analyzer_band = _analyzer_badge(idea.get("analyzer_label"), analyzer_ui)
+    verdict = analyzer_band or trade_value_band(
         trade_gain, trade_value_bands.deal_size_for(idea.get("my_score"), idea.get("their_score"))
     )
 
@@ -533,6 +568,10 @@ def build_trade_share_card(
         receive_team_name=mine,
         send_team_name=partner,
     )
+    if analyzer_band:
+        edge = _edge_agreeing_with_verdict(
+            edge, analyzer_ui, receive_name=mine or "This roster", send_name=partner or "Trade partner"
+        )
     fingerprint = _fingerprint(
         (
             CARD_TYPE_TRADE,
