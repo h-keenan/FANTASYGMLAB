@@ -23,8 +23,6 @@ const TREND_COLOR: Record<string, string> = {
   blocked: "var(--color-warning)",
 };
 
-const COL_WIDTHS = { rank: "2.5rem", value: "5.5rem", extra: "5.5rem" } as const;
-
 function ValueRows({ rows, extraHeader }: { rows: readonly ValueRow[]; extraHeader?: string }) {
   return (
     <>
@@ -79,21 +77,10 @@ function ValueRows({ rows, extraHeader }: { rows: readonly ValueRow[]; extraHead
   );
 }
 
-function Cols({ extraHeader }: { extraHeader?: string }) {
-  return (
-    <colgroup>
-      <col style={{ width: COL_WIDTHS.rank }} />
-      <col />
-      <col style={{ width: COL_WIDTHS.value }} />
-      {extraHeader ? <col style={{ width: COL_WIDTHS.extra }} /> : null}
-    </colgroup>
-  );
-}
-
 function HeaderRow({ valueHeader, extraHeader }: { valueHeader: string; extraHeader?: string }) {
   return (
     <tr className="text-xs text-left" style={{ color: "var(--color-text-muted)" }}>
-      <th scope="col" className="px-3 py-2">
+      <th scope="col" className="px-3 py-2 w-10">
         #
       </th>
       <th scope="col" className="px-2 py-2">
@@ -114,7 +101,7 @@ function HeaderRow({ valueHeader, extraHeader }: { valueHeader: string; extraHea
 /**
  * `initialRows` shows that many rows and folds the rest behind "Show all players" (a native <details>): every row is still in the
  * server HTML for search engines, the browser's find-in-page and a link to a row's #p-<slug> open the fold by themselves, and no
- * script is needed. The two tables share fixed column widths so the fold looks like one table.
+ * script is needed.
  */
 export function ValueTable({
   rows,
@@ -135,9 +122,8 @@ export function ValueTable({
   const tableClass = "w-full text-sm border-collapse";
   return (
     <div className="glass-surface overflow-hidden">
-      <table className={tableClass} style={folded ? { tableLayout: "fixed" } : undefined}>
+      <table className={tableClass}>
         <caption className="sr-only">{caption}</caption>
-        {folded ? <Cols extraHeader={extraHeader} /> : null}
         <thead>
           <HeaderRow valueHeader={valueHeader} extraHeader={extraHeader} />
         </thead>
@@ -154,9 +140,8 @@ export function ValueTable({
             <span className="group-open:hidden">Show all players ({rest.length} more)</span>
             <span className="hidden group-open:inline">Show fewer players</span>
           </summary>
-          <table className={tableClass} style={{ tableLayout: "fixed" }}>
+          <table className={tableClass}>
             <caption className="sr-only">{caption}, continued</caption>
-            <Cols extraHeader={extraHeader} />
             <thead className="sr-only">
               <HeaderRow valueHeader={valueHeader} extraHeader={extraHeader} />
             </thead>
