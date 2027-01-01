@@ -299,7 +299,9 @@ export function lobbyStatusNote(lobby: Pick<SimLobby, "started" | "ai_seats" | "
   return lobby.ai_seats > 0 ? `Starting locks the lobby. ${ai} ${one ? "fills the empty seat" : "fill the empty seats"}.` : "Starting locks the lobby.";
 }
 
-export const LOBBY_START_LABEL = "Start league";
+export const LOBBY_START_LABEL = "Start the league";
+/** Under the Start button: what happens to the seats nobody took. */
+export const LOBBY_AI_FILL_NOTE = "AI teams fill any open spots";
 export const LOBBY_OPEN_LABEL = "Open draft";
 
 /**

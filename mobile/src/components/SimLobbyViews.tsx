@@ -30,6 +30,9 @@ import { COMMISSIONER_TITLE, viewerTimeZone } from '../lib/simFriendCommissioner
 import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary, LobbyTeamName } from './SimFriendSettings';
 import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
+import ActionPills from './ActionPills';
+import FloatingFooter from './FloatingFooter';
+import RoundButton from './RoundButton';
 import { ListRow, SegmentedControl, Surface } from './kit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { closeOverlaysThen } from '../lib/afterOverlays';
@@ -46,6 +49,7 @@ import {
   LOBBY_WHO,
   LOBBY_OPEN_LABEL,
   LOBBY_START_LABEL,
+  LOBBY_AI_FILL_NOTE,
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyEmptyCopy,
@@ -86,7 +90,6 @@ import {
   FRIEND_LEFT_BODY,
   FRIEND_LEFT_BODY_ENDED,
   FRIEND_LEFT_BODY_READ,
-  LOBBY_COMMISSIONER_NOTE,
   lobbyDeletePrompt,
   FRIEND_LEFT_READ_ACTION,
   FRIEND_LEFT_TITLE,
@@ -96,7 +99,6 @@ import {
   friendChangedValues,
   friendInitialValues,
   friendLobbyWeekNote,
-  friendMainAction,
   friendOptionsOn,
   friendPoolScoring,
   friendRefusal,
@@ -163,18 +165,20 @@ function useLobbyStyles() {
   return useMemo(() => createStyles(colors), [colors]);
 }
 
-function LobbyScroll({ children }: { children: React.ReactNode }) {
+function LobbyScroll({ children, footer }: { children: React.ReactNode; footer?: (lift: number, onHeight: (h: number) => void) => React.ReactNode }) {
   const styles = useLobbyStyles();
   const orbClearance = useOrbClearance();
+  const [footerHeight, setFooterHeight] = useState(0);
   const headerHeight = useHeaderHeight();
   return (
     <View style={styles.root}>
       <GridBackground />
       <KeyboardAvoid style={{ flex: 1 }}>
-        <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.md }]} keyboardShouldPersistTaps="handled">
+        <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance + (footer ? footerHeight : 0), paddingTop: headerHeight + spacing.md }]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       </KeyboardAvoid>
+      {footer ? footer(orbClearance, setFooterHeight) : null}
     </View>
   );
 }
@@ -614,8 +618,6 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       }} />
   );
   const drafting = stage === 'drafting' && !visitor;
-  // A commissioner's lobby: Share link is the main button until a second person is in, then Start (one main button on screen).
-  const mainIsStart = friendLobby && friendMainAction(lobby) === 'start';
   const startNode = confirmStart ? (
     <View style={styles.stack}>
       <AppText style={styles.body} accessibilityRole="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft, firstGameLine(lobby, now, undefined, viewerTimeZone())) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</AppText>
@@ -623,7 +625,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       <Button label="Keep waiting" variant="ghost" onPress={() => setConfirmStart(false)} />
     </View>
   ) : (
-    <Button label={LOBBY_START_LABEL} variant={friendLobby && !mainIsStart ? 'secondary' : 'primary'} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
+    <Button label={LOBBY_START_LABEL} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
       onPress={() => setConfirmStart(true)} />
   );
   // Someone who opened an invite came to join: in a friend league that is the first card, and the code to pass on waits until they are in.
@@ -669,14 +671,30 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   ) : null;
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   const inviteFriends = friendsOn && friendLobby && lobby.is_member && !lobby.started;
+  // Chat is the league's own page: only a member of a friend league that has its league id yet.
+  const chatId = friendLobby && lobby.is_member && lobby.league_id ? lobby.league_id : null;
+  // The commissioner page (Settings): the host of a friend league that has not started.
+  const commissionerOpen = Boolean(lobby.is_host && lobby.is_member && stage === 'before' && friendLobby && lobby.settings);
+  const startFooter = startInSeats && !confirmStart;
   return (
-    <LobbyScroll>
+    <LobbyScroll
+      footer={
+        startFooter
+          ? (lift, onHeight) => (
+              <FloatingFooter lift={lift} below={lobby.can_start && lobby.seats_open > 0 ? LOBBY_AI_FILL_NOTE : null} onHeight={onHeight}>
+                {startNode}
+              </FloatingFooter>
+            )
+          : undefined
+      }
+    >
       {inviteFriends ? <InviteFriendsSheet code={lobby.code} open={inviteOpen} onClose={() => setInviteOpen(false)} onShareLink={() => closeOverlaysThen(() => void share())} onFindFriends={() => closeOverlaysThen(() => navigation.navigate('Friends'))} /> : null}
       <View style={styles.titleRow}>
         <AppText style={[styles.pageTitle, styles.flex]} accessibilityRole="header">{lobby.name}</AppText>
         <View style={styles.chips}>
           <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? 'positive' : 'neutral'} />
           <Tag label={isRealLobby(lobby) ? REAL_CHIP : lobbyWeekChip(lobby.week_hours)} tone="accent" />
+          {commissionerOpen ? <RoundButton icon="settings" label={COMMISSIONER_TITLE} onPress={() => navigation.navigate('SimLobbyCommissioner', { code: lobby.code })} testID="commissioner-entry" /> : null}
         </View>
       </View>
       {isRealLobby(lobby) && lobby.real.status !== 'started' ? <AppText style={styles.body} testID="real-start-line">{realStartLine(lobby.real)}</AppText> : null}
@@ -684,18 +702,15 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       {visiting ? (seatsNode ?? joinNode) : null}
       {visiting ? errorNode : null}
       {drafting || visiting ? null : (
-        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility, isRealLobby(lobby))} testID="lobby-invite-card">
-          <View style={styles.center}>
-            <AppText style={styles.eyebrow}>Invite code</AppText>
-            <AppText style={styles.code} selectable testID="lobby-code">{lobby.code}</AppText>
-            <AppText style={styles.body} selectable>{isRealLobby(lobby) ? realJoinLink(SHARE_SITE_URL, lobby.code) : lobbyJoinLink(lobby.code)}</AppText>
-          </View>
-          {inviteFriends ? (
-            <Button label={INVITE_BUTTON} variant={startInSeats && mainIsStart ? 'secondary' : 'primary'} onPress={() => setInviteOpen(true)} />
-          ) : (
-            <Button label="Share link" variant={startInSeats && mainIsStart ? 'secondary' : 'primary'} onPress={() => void share()} />
-          )}
-        </InfoCard>
+        <View style={styles.tight} testID="lobby-invite-card">
+          <ActionPills
+            pills={[
+              { key: 'invite', label: 'Invite', accessibilityLabel: inviteFriends ? INVITE_BUTTON : 'Share link', icon: 'share', onPress: inviteFriends ? () => setInviteOpen(true) : () => void share() },
+              ...(chatId ? [{ key: 'chat', label: 'Chat', icon: 'chat' as const, onPress: () => navigation.navigate('SimLeagueChat', { id: chatId }) }] : []),
+            ]}
+          />
+          <AppText style={styles.body}>{lobbyWhoNote(lobby.visibility, isRealLobby(lobby))}</AppText>
+        </View>
       )}
       {isRealLobby(lobby) ? whoIsIn : null}
       {isRealLobby(lobby) ? (
@@ -705,7 +720,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
           <AppText style={styles.body}>{REAL_NO_MONEY}</AppText>
         </InfoCard>
       ) : null}
-      <InfoCard glyph="people" title="Seats" summary={`${lobbySeatsFilled(lobby)} seats filled`} testID="lobby-seats-card">
+      <InfoCard glyph="people" title="Seats" summary={`${lobbySeatsFilled(lobby)} spots taken`} testID="lobby-seats-card" action={drafting || visiting ? undefined : <AppText style={styles.label}>Code <AppText style={styles.label} testID="lobby-code">{lobby.code}</AppText></AppText>}>
         <View style={styles.tight}>
           <SeatBar people={lobby.seats_filled} total={lobby.teams} />
           <AppText style={styles.label} testID="lobby-seats-legend">{isRealLobby(lobby) ? REAL_AI_NOTE : lobbySeatsLegend(lobby)}</AppText>
@@ -721,7 +736,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
             {lobby.is_member ? <AppText style={styles.body} testID="lobby-status-note">{lobbyStatusNote(lobby)}</AppText> : null}
           </>
         )}
-        {startInSeats ? startNode : null}
+        {startInSeats && confirmStart ? startNode : null}
       </InfoCard>
       {isRealLobby(lobby) ? null : whoIsIn}
       {visiting ? null : errorNode}
@@ -746,11 +761,6 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
               action={lobby.is_host && stage === 'before' && lobby.settings.editable ? <Button label={FRIEND_SETTINGS_EDIT} size="sm" variant="secondary" loading={editing === 'loading'} onPress={() => void startEdit()} /> : undefined} />
           )}
           {editError ? <AppText style={styles.body} accessibilityLiveRegion="polite">{editError}</AppText> : null}
-          {lobby.is_host && lobby.is_member && stage === 'before' ? (
-            <Surface open padding="none">
-              <ListRow title={COMMISSIONER_TITLE} subtitle={LOBBY_COMMISSIONER_NOTE} onPress={() => navigation.navigate('SimLobbyCommissioner', { code: lobby.code })} testID="commissioner-entry" />
-            </Surface>
-          ) : null}
           {lobby.is_member && stage === 'before' ? <LobbyTeamName code={lobby.code} current={lobby.members.find((m) => m.is_you)?.team_name ?? ''} onSaved={() => void reloadLobby()} /> : null}
           {stage === 'before' ? <LobbyDraftCard lobby={lobby} onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); }} /> : null}
           {lobby.is_member && stage === 'before' ? <FriendDraftList code={lobby.code} scoring={friendPoolScoring(lobby)} locked={false} live={lobby.rules?.draft?.type === 'live'} /> : null}
