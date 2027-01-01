@@ -31,4 +31,16 @@ describe("PlayerScheduleTab", () => {
     render(<PlayerScheduleTab playerId="p1" />);
     await waitFor(() => expect(screen.getByText("PPR proj")).toBeInTheDocument());
   });
+
+  it("says the projection is lowered only when his chance to play was applied", async () => {
+    const withChance = { ...week, projection: { ...week.projection, availability: { applied: true, chance: 0.7, label: "Questionable" } } };
+    vi.mocked(api.getPlayerSchedule).mockResolvedValue({ ok: true, team: "SF", weeks: [withChance] } as never);
+    const { unmount } = render(<PlayerScheduleTab playerId="p1" />);
+    expect(await screen.findByText("Lowered because he may not play.")).toBeInTheDocument();
+    unmount();
+    vi.mocked(api.getPlayerSchedule).mockResolvedValue({ ok: true, team: "SF", weeks: [week] } as never);
+    render(<PlayerScheduleTab playerId="p1" />);
+    await screen.findByText("12.4");
+    expect(screen.queryByText("Lowered because he may not play.")).toBeNull();
+  });
 });

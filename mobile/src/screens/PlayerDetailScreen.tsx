@@ -3,7 +3,7 @@ import type { TabIconName } from '../lib/tabIcons';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { useNotice } from '../components/NoticeToast';
-import { ProjectionWeatherChip } from '../components/WeatherReasonChip';
+import { ProjectionAvailabilityNote, ProjectionWeatherChip } from '../components/WeatherReasonChip';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Linking,
@@ -626,6 +626,7 @@ function ScheduleRow({ week, projLabel }: { week: ScheduleWeek; projLabel: strin
           <AppText style={styles.scheduleDetailMuted}>Line not posted yet</AppText>
         )}
         <ProjectionWeatherChip weather={week.projection?.weather} />
+        <ProjectionAvailabilityNote availability={week.projection?.availability} />
       </View>
       {projection.value ? (
         <View style={styles.scheduleProjectionCol}>
