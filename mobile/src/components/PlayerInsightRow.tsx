@@ -116,6 +116,11 @@ export default function PlayerInsightRow({
     </>
   );
   const action = actionLabel && onActionPress;
+  const actionChip = action ? (
+    <PressableScale style={styles.actionChip} onPress={onActionPress} hitSlop={6}>
+      <AppText style={styles.actionChipText}>{actionLabel.toUpperCase()}</AppText>
+    </PressableScale>
+  ) : null;
 
   // Same split as InsightRow: the main area (icon, text, player) is the button, the action chip sits beside it and the other
   // players' links below it, so none of them is hidden inside an accessible parent on iOS.
@@ -130,11 +135,7 @@ export default function PlayerInsightRow({
             {trailing}
             {action ? null : <Icon name="chevron-right" size="sm" color={colors.textTertiary} />}
           </PressableScale>
-          {action ? (
-            <PressableScale style={styles.actionChip} onPress={onActionPress} hitSlop={6}>
-              <AppText style={styles.actionChipText}>{actionLabel.toUpperCase()}</AppText>
-            </PressableScale>
-          ) : null}
+          {actionChip}
         </View>
         {children ? <View style={[styles.splitBelow, { paddingLeft: leadWidth + spacing.sm }]}>{children}</View> : null}
       </View>
@@ -153,9 +154,7 @@ export default function PlayerInsightRow({
       </View>
       {trailing}
       {action ? (
-        <PressableScale style={styles.actionChip} onPress={onActionPress} hitSlop={6}>
-          <AppText style={styles.actionChipText}>{actionLabel.toUpperCase()}</AppText>
-        </PressableScale>
+        actionChip
       ) : onPress ? (
         <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
       ) : null}
