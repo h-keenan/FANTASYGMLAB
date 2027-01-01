@@ -167,6 +167,7 @@ from typing import Any, Callable
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from modules import action_counts
 from modules import api_request_timing
 from modules import locked_words
 from modules import push_delivery
@@ -783,6 +784,17 @@ app = FastAPI(
 # entirely over mobile networks, where that's real latency, not just bytes.
 # 1KB minimum so tiny responses (health checks, single-player lookups)
 # aren't paying gzip's per-request CPU cost for no bandwidth benefit.
+def _action_count_user_id(token: str) -> str:
+    """Background thread only: the verified user id for a bearer token (cached lookup the route just made)."""
+
+    user, _error = auth_supabase.fetch_auth_user_cached(auth_supabase.get_supabase_config(), token)
+    return str((user or {}).get("id") or "")
+
+
+# Added BEFORE GZip so it sits inside it. Main-action counts (lineup set, draft started, league created/joined, chat message, web alert opt-in). The
+# body it looks at is not compressed; it only ever reads the response of the few matched paths.
+app.add_middleware(action_counts.ActionCountMiddleware, user_id_for=_action_count_user_id)
+
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
