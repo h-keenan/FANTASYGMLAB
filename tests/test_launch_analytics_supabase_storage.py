@@ -284,7 +284,9 @@ def test_build_report_uses_supabase_rows_and_labels_storage(monkeypatch):
     assert report["checkout_intervals"]["monthly"] == 1
 
 
-def test_build_report_falls_back_to_local_jsonl_when_supabase_unreachable(tmp_path, monkeypatch):
+def test_build_report_labels_the_local_file_when_supabase_is_not_configured(tmp_path, monkeypatch):
+    # Changed 2026-12-31: a configured-but-failing durable read no longer falls back silently (see the test at the end of
+    # this file); the local file is shown only when no durable log is configured, and it is labelled as host-local.
     path = tmp_path / "e.jsonl"
     now = 1_700_000_000.0
     rows = [
@@ -292,12 +294,13 @@ def test_build_report_falls_back_to_local_jsonl_when_supabase_unreachable(tmp_pa
     ]
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     monkeypatch.setattr(la, "ANALYTICS_PATH", str(path))
-    monkeypatch.setattr(la, "load_analytics_supabase_config", lambda: _config())
-    with patch("requests.get", side_effect=Exception("network down")):
-        report = founder_analytics.build_report(window_key="all", now=now, writes_enabled=True)
+    monkeypatch.setattr(la, "load_analytics_supabase_config", lambda: la.AnalyticsSupabaseConfig())
+    report = founder_analytics.build_report(window_key="all", now=now, writes_enabled=True)
 
     assert report["event_count"] == 1
     assert report["storage"]["kind"] == "host_local_jsonl"
+    assert report["read_source"] == "local_jsonl"
+    assert report["available"] is True
 
 
 def test_build_report_with_explicit_path_never_contacts_supabase(tmp_path, monkeypatch):
@@ -325,7 +328,10 @@ def test_fetch_events_supabase_paginates_past_postgrest_max_rows():
     assert ok is True
     assert len(rows) == la.SUPABASE_PAGE_SIZE + 1
     assert mock_get.call_count == 2
-    assert mock_get.call_args_list[1].kwargs["params"]["offset"] == str(la.SUPABASE_PAGE_SIZE)
+    # Keyset paging (2026-12-31): the next page is "older than the last row seen", never an offset that live inserts shift.
+    second = mock_get.call_args_list[1].kwargs["params"]
+    assert "offset" not in second
+    assert second["and"] == f"(ts.lt.{5000.0 - (la.SUPABASE_PAGE_SIZE - 1)})"
     # Newest-first fetch (so a capped window drops the OLDEST rows), returned ascending.
     assert mock_get.call_args_list[0].kwargs["params"]["order"] == "ts.desc,id.desc"
     assert rows[0]["ts"] == 1.0
@@ -367,3 +373,57 @@ def test_write_event_supabase_retries_once_on_5xx(monkeypatch):
 
 def test_push_permission_os_result_prop_is_allowlisted():
     assert la._safe_props({"feature": "push_permission", "os_result": "granted"})["os_result"] == "granted"
+
+
+def test_keyset_paging_uses_ts_and_id_cursor_and_drops_repeated_ids():
+    page1 = Mock(status_code=200)
+    page1.json.return_value = [{"id": 100 - i, "event": "page_view", "ts": 50.0} for i in range(la.SUPABASE_PAGE_SIZE)]
+    # A misbehaving page that repeats the last id of page 1 must not add a duplicate row.
+    last_id = 100 - (la.SUPABASE_PAGE_SIZE - 1)
+    page2 = Mock(status_code=200)
+    page2.json.return_value = [{"id": last_id, "event": "page_view", "ts": 50.0}, {"id": last_id - 1, "event": "page_view", "ts": 49.0}]
+    with patch("requests.get", side_effect=[page1, page2]) as mock_get:
+        rows, ok = la._fetch_events_supabase(_config())
+    assert ok is True
+    assert len(rows) == la.SUPABASE_PAGE_SIZE + 1
+    assert all("id" not in r for r in rows)
+    cursor = mock_get.call_args_list[1].kwargs["params"]["or"]
+    assert cursor == f"(ts.lt.50.0,and(ts.eq.50.0,id.lt.{last_id}))"
+
+
+def test_failed_page_half_way_returns_no_partial_rows_and_a_reason():
+    page1 = Mock(status_code=200)
+    page1.json.return_value = [{"id": i, "event": "page_view", "ts": 50.0 - i} for i in range(la.SUPABASE_PAGE_SIZE)]
+    boom = Mock(status_code=503)
+    with patch("requests.get", side_effect=[page1, boom]):
+        rows, ok = la._fetch_events_supabase(_config())
+    assert (rows, ok) == ([], False)
+    assert la.last_fetch_error() == "http_503"
+
+
+def test_read_meta_flags_a_failed_durable_read_even_though_the_local_fallback_is_returned(tmp_path, monkeypatch):
+    path = tmp_path / "analytics.jsonl"
+    path.write_text(json.dumps({"event": "pqv_opened", "ts": 10.0}) + "\n", encoding="utf-8")
+    monkeypatch.setattr(la, "ANALYTICS_PATH", str(path))
+    monkeypatch.setattr(la, "load_analytics_supabase_config", lambda: _config())
+    with patch("requests.get", side_effect=Exception("network down")):
+        rows, source, meta = la.read_events_with_meta(path=None)
+    assert source == "local_jsonl" and len(rows) == 1
+    assert meta["durable_read_failed"] is True and meta["read_error"] == "network"
+
+
+def test_build_report_says_the_source_failed_instead_of_showing_the_local_file_as_all_users(tmp_path, monkeypatch):
+    path = tmp_path / "e.jsonl"
+    now = 1_700_000_000.0
+    path.write_text(json.dumps({"event": "pqv_opened", "ts": now - 10, "anon_id": "anon_a", "props": {}}) + "\n", encoding="utf-8")
+    monkeypatch.setattr(la, "ANALYTICS_PATH", str(path))
+    monkeypatch.setattr(la, "load_analytics_supabase_config", lambda: _config())
+    with patch("requests.get", side_effect=Exception("network down")):
+        report = founder_analytics.build_report(window_key="all", now=now, writes_enabled=True)
+    assert report["available"] is False and report["read_failed"] is True
+    assert report["read_source"] == "unavailable"
+    assert report["event_count"] is None
+    assert report["audience"]["available"] is False
+    assert report["onboarding_conversion"]["available"] is False
+    assert report["data_freshness"]["read_source"] == "unavailable"
+    assert any("not available" in n.casefold() for n in report["partial_notes"])

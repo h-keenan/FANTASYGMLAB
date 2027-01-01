@@ -668,6 +668,15 @@ def max_read_rows() -> int:
     return max(1_000, min(value, MAX_READ_ROWS_CEILING))
 
 
+_FETCH_STATE = threading.local()
+
+
+def last_fetch_error() -> str:
+    """Why the most recent durable read on this thread failed (``""`` when it succeeded). A short code, never a URL or key."""
+
+    return str(getattr(_FETCH_STATE, "error", "") or "")
+
+
 def _fetch_events_supabase_meta(
     config: AnalyticsSupabaseConfig,
     *,
@@ -676,24 +685,26 @@ def _fetch_events_supabase_meta(
 ) -> tuple[list[dict[str, Any]], bool, bool]:
     """Cross-instance read of the durable event log.
 
-    Returns ``(rows, ok)`` — ``ok`` is False on any failure (network, HTTP,
-    parse) so the caller can fall back to the local JSONL file; never raises.
+    Returns ``(rows, ok, truncated)``. ``ok`` is False on any failure (network, HTTP, parse, or a page that fails
+    half way, in which case NO partial rows are returned); the reason is in ``last_fetch_error()``. Never raises.
     ``limit`` bounds one Founder Analytics page load the same way the
     existing JSONL path is only viable up to ~10k DAU (see VOLUME_MODEL) —
     beyond that scale this needs a warehouse, not a bigger limit.
 
     Paginated in ``SUPABASE_PAGE_SIZE`` rows: PostgREST silently caps a single
-    response at the project's "Max rows" setting (1000 by default), so one
-    request with ``limit=20000`` returned only the OLDEST 1000 rows of the
-    window and every report count (and funnel) was quietly truncated.
+    response at the project's "Max rows" setting (1000 by default). Pages are KEYSET pages, not offsets: the log is
+    read newest first while new events keep landing at the head, so an offset page shifts by every insert and repeats
+    rows. Each next page asks for rows strictly older than the last row seen, ordered by ``(ts, id)``, so an insert
+    can never move a page boundary. Rows are also de-duplicated by ``id`` as a second guard.
     """
 
+    _FETCH_STATE.error = ""
     if not config.configured:
+        _FETCH_STATE.error = "not_configured"
         return [], False, False
     cap = max(1, int(limit if limit is not None else max_read_rows()))
     base_params: dict[str, str] = {
-        "select": "event,event_version,ts,build,environment,session_key,anon_id,user_key,account_hash,props",
-        # id breaks ts ties so offset pages never skip/duplicate rows.
+        "select": "id,event,event_version,ts,build,environment,session_key,anon_id,user_key,account_hash,props",
         # Newest first: when the window holds more than ``limit`` rows it is the
         # OLDEST rows that get dropped (never the live edge). Reversed below so
         # callers still receive ascending order.
@@ -705,10 +716,19 @@ def _fetch_events_supabase_meta(
         except (TypeError, ValueError):
             pass
     out: list[dict[str, Any]] = []
-    offset = 0
+    seen_ids: set[Any] = set()
+    cursor: tuple[Any, Any] | None = None
+    parsed: list[Any] = []
+    page_size = SUPABASE_PAGE_SIZE
     while len(out) < cap:
         page_size = min(SUPABASE_PAGE_SIZE, cap - len(out))
-        params = {**base_params, "limit": str(page_size), "offset": str(offset)}
+        params = {**base_params, "limit": str(page_size)}
+        if cursor is not None:
+            last_ts, last_id = cursor
+            if last_id is None:
+                params["and"] = f"(ts.lt.{last_ts})"
+            else:
+                params["or"] = f"(ts.lt.{last_ts},and(ts.eq.{last_ts},id.lt.{last_id}))"
         try:
             response = supabase_http.get(
                 f"{config.url}/rest/v1/{ANALYTICS_SUPABASE_TABLE}",
@@ -716,25 +736,37 @@ def _fetch_events_supabase_meta(
                 params=params,
                 timeout=15,
             )
-        except Exception:
+        except Exception as exc:
+            _FETCH_STATE.error = "timeout" if "timeout" in type(exc).__name__.casefold() else "network"
             return [], False, False
         if response.status_code >= 400:
+            _FETCH_STATE.error = f"http_{int(response.status_code)}"
             return [], False, False
         try:
             parsed = response.json()
         except Exception:
+            _FETCH_STATE.error = "invalid_response"
             return [], False, False
         if not isinstance(parsed, list):
+            _FETCH_STATE.error = "invalid_response"
             return [], False, False
-        page = [dict(row) for row in parsed if isinstance(row, Mapping)]
-        out.extend(page)
+        for raw in parsed:
+            if not isinstance(raw, Mapping):
+                continue
+            row = dict(raw)
+            row_id = row.pop("id", None)
+            if row_id is not None:
+                if row_id in seen_ids:
+                    continue
+                seen_ids.add(row_id)
+            out.append(row)
+            cursor = (row.get("ts"), row_id)
         if len(parsed) < page_size:
             break
-        offset += len(parsed)
     # Truncated = we stopped because of the cap while the source still had
     # (or may have) more rows. Surfaced to reports so a capped window is never
     # silently presented as complete (it used to drop the oldest rows quietly).
-    truncated = len(out) >= cap and offset > 0 and len(parsed) >= page_size
+    truncated = len(out) >= cap and len(parsed) >= page_size
     out.reverse()
     return out, True, truncated
 
@@ -1534,12 +1566,16 @@ def read_events_with_meta(
     since_ts: float | None = None,
     environment: str | None = None,
 ) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
-    """Like read_events_with_source plus ``meta`` = ``{"truncated": bool, "row_cap": int | None}``.
+    """Like read_events_with_source plus ``meta`` = ``{"truncated": bool, "row_cap": int | None, "durable_read_failed": bool,
+    "read_error": str}``. When the durable log is configured but the read failed, the rows are the host-local file and
+    ``durable_read_failed`` is True: that file must never be presented as the all-user count.
 
     ``truncated`` is True only when the durable-log read hit the row cap (oldest rows dropped).
     The JSONL fallback is never capped.
     """
 
+    failed = False
+    error = ""
     if path is None:
         try:
             config = load_analytics_supabase_config()
@@ -1549,10 +1585,14 @@ def read_events_with_meta(
             rows, ok, truncated = _fetch_events_supabase_meta(config, since_ts=since_ts)
             if ok:
                 return rows, "supabase", {"truncated": truncated, "row_cap": max_read_rows()}
+            failed = True
+            error = last_fetch_error() or "unknown"
+    # The host-local file is a different, much smaller dataset. A caller that wants the all-user numbers must check
+    # ``durable_read_failed`` and report "not available" (founder_analytics.build_report does) instead of showing it.
     return (
         _iter_events(path=path, since_ts=since_ts, environment=environment),
         "local_jsonl",
-        {"truncated": False, "row_cap": None},
+        {"truncated": False, "row_cap": None, "durable_read_failed": failed, "read_error": error},
     )
 
 
@@ -1560,13 +1600,16 @@ _READ_META = threading.local()
 
 
 def reset_last_read_meta() -> None:
-    _READ_META.value = {"truncated": False, "row_cap": None}
+    _READ_META.value = {"truncated": False, "row_cap": None, "durable_read_failed": False, "read_error": ""}
 
 
 def last_read_meta() -> dict[str, Any]:
     """Meta of the most recent read_events_with_source on this thread (``truncated``, ``row_cap``)."""
 
-    return dict(getattr(_READ_META, "value", None) or {"truncated": False, "row_cap": None})
+    return dict(
+        getattr(_READ_META, "value", None)
+        or {"truncated": False, "row_cap": None, "durable_read_failed": False, "read_error": ""}
+    )
 
 
 def read_events_with_source(

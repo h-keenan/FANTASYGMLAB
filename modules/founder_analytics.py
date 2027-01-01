@@ -5,6 +5,7 @@ Does not write events. Does not call providers. Does not invent conversion rates
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -104,6 +105,17 @@ def _count_named(rows: list[dict[str, Any]], names: Mapping[str, str]) -> list[d
         {"event": event, "label": names[event], "count": int(counts.get(event) or 0)}
         for event in names
     ]
+
+
+def _premium_rows(rows: list[dict[str, Any]], billing_unavailable: bool) -> list[dict[str, Any]]:
+    out = _count_named(rows, PREMIUM_EVENTS)
+    if billing_unavailable:
+        for item in out:
+            if item["event"] in WEBHOOK_DERIVED_EVENTS:
+                item["count"] = None
+                item["available"] = False
+                item["reason"] = "The billing webhook table could not be read."
+    return out
 
 
 def _decision_engagement(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -658,6 +670,18 @@ def _filter_bot_like_sessions(
     return kept, len(bot_ids)
 
 
+# Premium rows that exist only because they are derived from the billing_webhook_events table. When that read fails they are
+# "not available", never 0 (audit 2026-12-31, finding 11).
+WEBHOOK_DERIVED_EVENTS = frozenset(
+    {"trial_started", "subscribed", "churned", "checkout_completed", "premium_entitlement_activated"}
+)
+_BILLING_STATE = threading.local()
+
+
+def billing_read_failed() -> bool:
+    return bool(getattr(_BILLING_STATE, "failed", False))
+
+
 BILLING_WEBHOOK_TABLE = "billing_webhook_events"
 _BILLING_DEDUPE_WINDOW_S = 300.0
 _PAID_ENTITLEMENTS = frozenset({"premium", "front_office"})
@@ -668,7 +692,10 @@ def _fetch_billing_webhook_events(
     *, since_ts: float | None, limit: int = 20_000
 ) -> list[dict[str, Any]]:
     """Processed Stripe/RevenueCat webhooks (service_role read). Fail-soft: any
-    problem (table not migrated, network, auth) returns []."""
+    problem (table not migrated, network, auth) returns [] and sets ``billing_read_failed()`` so the report can say
+    "not available" instead of showing 0."""
+
+    _BILLING_STATE.failed = False
 
     try:
         config = la.load_analytics_supabase_config()
@@ -695,11 +722,14 @@ def _fetch_billing_webhook_events(
                 timeout=15,
             )
             if response.status_code >= 400:
+                _BILLING_STATE.failed = True
                 return []
             parsed = response.json()
         except Exception:
+            _BILLING_STATE.failed = True
             return []
         if not isinstance(parsed, list):
+            _BILLING_STATE.failed = True
             return []
         out.extend(dict(r) for r in parsed if isinstance(r, Mapping))
         if len(parsed) < page_size:
@@ -943,6 +973,47 @@ def _data_freshness(
     }
 
 
+def _unavailable_report(
+    *, window_key: str, error: str, enabled: bool, local_path: Path
+) -> dict[str, Any]:
+    """Report for a failed durable read. Every number is absent or ``available: False``, never 0: the host-local file is a
+    different and much smaller dataset and must not be shown as the all-user count."""
+
+    reason = f"The durable event log could not be read ({error or 'unknown error'}). Numbers are not available, not zero."
+    block = {"available": False, "reason": reason}
+    return {
+        "window_key": window_key,
+        "window_label": window_label(window_key),
+        "measured": False,
+        "available": False,
+        "read_failed": True,
+        "read_source": "unavailable",
+        "read_error": error or "unknown",
+        "event_count": None,
+        "current_build": build_identity.resolve_build_identity().revision,
+        "audience": dict(block),
+        "sample_league_funnel": dict(block),
+        "try_link_funnel": dict(block),
+        "signup_reconciliation": dict(block),
+        "onboarding_conversion": dict(block),
+        "data_freshness": {**block, "window_key": window_key, "read_source": "unavailable", "event_saving_enabled": bool(enabled)},
+        "platforms": dict(block),
+        "errors": dict(block),
+        "read_truncated": False,
+        "bot_filtered_sessions": None,
+        "sessions": None,
+        "anonymous_users": None,
+        "hashed_accounts": None,
+        "product_modules": [],
+        "decision_engagement": [],
+        "premium": [],
+        "feature_use": [],
+        "storage": {"kind": "unavailable", "scope_label": reason, "writes_enabled": bool(enabled)},
+        "unavailable": [reason],
+        "partial_notes": [f"Not available: {reason}"],
+    }
+
+
 def build_report(
     *,
     window_key: str = "7d",
@@ -960,6 +1031,10 @@ def build_report(
     la.reset_last_read_meta()
     rows, source = la.read_events_with_source(path=path, since_ts=since)
     read_meta = la.last_read_meta()
+    if read_meta.get("durable_read_failed") and path is None:
+        return _unavailable_report(
+            window_key=window_key, error=str(read_meta.get("read_error") or ""), enabled=enabled, local_path=local_path
+        )
     # Drop pytest/CI rows if a test run ever shared the durable table; legacy
     # rows with no environment stamp are kept.
     rows_read = len(rows)
@@ -970,10 +1045,12 @@ def build_report(
     rows, repeats_collapsed = analytics_metrics.collapse_daily_repeats(rows)
     lifecycle_rows: list[dict[str, Any]] = []
     billing_lifecycle: dict[str, Any] | None = None
+    billing_unavailable = False
     if path is None and source == "supabase":
         lifecycle_rows, billing_lifecycle = _billing_lifecycle_rows(
             _fetch_billing_webhook_events(since_ts=since), rows
         )
+        billing_unavailable = billing_read_failed()
     event_counts: dict[str, int] = {}
     for row in rows:
         event = la.normalize_event_name(str(row.get("event") or ""))
@@ -1051,6 +1128,9 @@ def build_report(
         "window_key": window_key,
         "window_label": window_label(window_key),
         "measured": True,
+        "available": True,
+        "read_failed": False,
+        "read_source": source,
         "event_count": len(rows),
         "fix_release": dict(FIX_RELEASE),
         "current_build": build_identity.resolve_build_identity().revision,
@@ -1071,7 +1151,7 @@ def build_report(
         or _unique_ids(rows, field="account_hash"),
         "product_modules": modules,
         "decision_engagement": _decision_engagement(rows),
-        "premium": _count_named(rows + lifecycle_rows, PREMIUM_EVENTS),
+        "premium": _premium_rows(rows + lifecycle_rows, billing_unavailable),
         "billing_lifecycle": billing_lifecycle,
         "bot_filtered_sessions": bot_filtered_sessions,
         "checkout_intervals": _interval_counts(rows),
