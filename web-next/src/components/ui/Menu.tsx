@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+
+import type { IconName } from "@/lib/iconNames";
 
 import { Icon } from "./Icon";
 import "./ui.css";
 
 /**
  * THE menu (Apple dark look; twin of mobile/src/components/Menu.tsx, same item shape). A button that opens a short
- * popover list of actions: solid card, rows, a destructive item last in the danger colour. Closes on Escape, outside
+ * popover list of actions: a 20px-radius card, rows with an optional leading 20px icon and no lines between them, at least 44px
+ * tall, and a destructive item last with one divider above it in the danger colour. Closes on Escape, outside
  * click, or choosing an item; arrow keys move between items. Per the WAI-ARIA menu button pattern, choosing an action puts focus
  * back on the trigger (unless the item navigates, or opens something that took focus itself) and Tab closes the menu. Use it for 2 to 7 actions on one object; anything longer or
  * with inputs is a Sheet.
@@ -20,6 +23,8 @@ export type MenuItem = {
   onSelect?: () => void;
   href?: string;
   destructive?: boolean;
+  /** A leading 20px glyph from the shared icon set. Every menu item has one; decorative (the label names the item). */
+  icon?: IconName;
   disabled?: boolean;
   /** Ask once before acting: the first tap turns the label into "Tap again to confirm" (reverts after 4 s), the second runs onSelect. */
   confirm?: boolean;
@@ -148,7 +153,7 @@ export function Menu({ label, trigger, items, align = "end", testId = "menu" }: 
       </button>
       {open && mounted ? createPortal(
         <div id={id} ref={listRef} role="menu" aria-label={label} className="ui-menu-list" data-align={align} style={placed ?? { position: "fixed", top: 0, left: 0, visibility: "hidden" }}>
-          {ordered.map((item) => {
+          {ordered.map((item, index) => {
             const common = { role: item.selected === undefined ? "menuitem" : "menuitemradio", "aria-checked": item.selected, className: "ui-menu-item", "data-destructive": item.destructive ? "true" : undefined } as const;
             const choose = () => {
               if (item.confirm && armed !== item.key) {
@@ -160,18 +165,29 @@ export function Menu({ label, trigger, items, align = "end", testId = "menu" }: 
               // A link item navigates away; focus belongs to the new page.
               if (!item.href) restoreFocusAfterAction();
             };
+            // One divider, above the first destructive item, and only when something calm comes before it.
+            const divider = item.destructive && index > 0 && !ordered[index - 1].destructive ? <div key={`${item.key}-divider`} role="separator" className="ui-menu-divider" /> : null;
+            const icon = item.icon ? <Icon name={item.icon} size="md" /> : null;
             if (item.href) {
               return (
-                <Link key={item.key} href={item.href} onClick={choose} {...common}>
-                  {item.label}
-                </Link>
+                <Fragment key={item.key}>
+                  {divider}
+                  <Link href={item.href} onClick={choose} {...common}>
+                    {icon}
+                    <span className="flex-1">{item.label}</span>
+                  </Link>
+                </Fragment>
               );
             }
             return (
-              <button key={item.key} type="button" disabled={item.disabled} onClick={choose} {...common}>
-                <span className="flex-1">{item.confirm && armed === item.key ? MENU_CONFIRM_LABEL : item.label}</span>
-                {item.selected ? <Icon name="check" size="sm" /> : null}
-              </button>
+              <Fragment key={item.key}>
+                {divider}
+                <button type="button" disabled={item.disabled} onClick={choose} {...common}>
+                  {icon}
+                  <span className="flex-1">{item.confirm && armed === item.key ? MENU_CONFIRM_LABEL : item.label}</span>
+                  {item.selected ? <Icon name="check" size="sm" /> : null}
+                </button>
+              </Fragment>
             );
           })}
         </div>,

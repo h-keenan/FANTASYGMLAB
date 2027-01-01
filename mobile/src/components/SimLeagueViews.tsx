@@ -490,7 +490,7 @@ function LobbyView({ id, data, cancelled, reload, onLeft }: { id: string; data: 
           ) : closed ? (
             <AppText style={styles.body}>{LEAGUE_SIGNUP_CLOSED_NOTE}</AppText>
           ) : (
-            <ConfirmInPlace label="Leave league" mode="ask" prompt="Leave this league? Your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave. Try again." onConfirm={leave} />
+            <ConfirmInPlace label="Leave league" mode="sheet" prompt="Leave this league? Your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave. Try again." onConfirm={leave} />
           )}
           <SectionHeading title="Who is in" caption={seatsLine({ people: lobby.people, teams: league.teams })} />
           <Surface padding="none">

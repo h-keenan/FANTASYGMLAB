@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ASK_REVERT_MS, TAP_AGAIN_REVERT_MS, confirmAnnouncement, reduceConfirm, revertMs } from "./confirmInPlace";
+import { ASK_REVERT_MS, TAP_AGAIN_REVERT_MS, confirmAnnouncement, reduceConfirm, revertMs, splitConfirmPrompt } from "./confirmInPlace";
 
 describe("reduceConfirm", () => {
   it("arms, confirms and finishes", () => {
@@ -33,5 +33,16 @@ describe("reduceConfirm", () => {
     expect(confirmAnnouncement("armed", "ask", copy)).toBe("Delete this game? Delete or Keep.");
     expect(confirmAnnouncement("idle", "ask", copy)).toBe("");
     expect(confirmAnnouncement("error", "ask", { ...copy, errorText: "Nope" })).toBe("Nope");
+  });
+});
+
+describe("splitConfirmPrompt (sheet mode)", () => {
+  it("cuts the question from the sentence of consequence without changing any words", () => {
+    expect(splitConfirmPrompt("Delete this league? 2 people are in it and will lose their place.")).toEqual({ title: "Delete this league?", body: "2 people are in it and will lose their place." });
+    expect(splitConfirmPrompt("Leave this league? An AI GM takes over your team and you cannot take it back.").body).toBe("An AI GM takes over your team and you cannot take it back.");
+  });
+  it("a bare question has no body, and text with no question is all title", () => {
+    expect(splitConfirmPrompt("Delete this league for everyone?")).toEqual({ title: "Delete this league for everyone?", body: "" });
+    expect(splitConfirmPrompt("Are you sure")).toEqual({ title: "Are you sure", body: "" });
   });
 });

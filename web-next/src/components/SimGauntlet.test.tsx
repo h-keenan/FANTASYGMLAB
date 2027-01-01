@@ -259,7 +259,7 @@ describe("sign-up", () => {
     expect(screen.getByTestId("gauntlet-you")).toHaveTextContent("You are in as Pike Street Owls.");
     expect(screen.queryByRole("button", { name: "Enter The Gauntlet" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Leave The Gauntlet" }));
-    expect(screen.getByRole("group")).toHaveTextContent("Your entry is removed");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Your entry is removed");
     apiMock.leaveGauntlet.mockResolvedValue(gauntletLeftBefore);
     apiMock.getGauntlet.mockResolvedValue(gauntletSignup);
     await act(async () => {
@@ -283,7 +283,7 @@ describe("waiting for the draw or the start", () => {
     expect(screen.getByTestId("gauntlet-waiting")).toHaveAttribute("data-kind", "draw");
     expect(screen.queryByRole("link", { name: "Open your pool" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Leave The Gauntlet" }));
-    expect(screen.getByRole("group")).toHaveTextContent("Your entry is removed");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Your entry is removed");
   });
 
   it("pools set: your pool, the first night in your time, one main button, leaving hands the seat to an AI GM", async () => {
@@ -293,7 +293,7 @@ describe("waiting for the draw or the start", () => {
     expect(screen.getByTestId("gauntlet-waiting")).toHaveTextContent(/First night .* at /);
     expect(main("Open your pool")).toHaveAttribute("href", `/sim-leagues/${POOL_LEAGUE_ID}`);
     fireEvent.click(screen.getByRole("button", { name: "Leave The Gauntlet" }));
-    expect(screen.getByRole("group")).toHaveTextContent("An AI GM takes your seat");
+    expect(screen.getByRole("dialog")).toHaveTextContent("An AI GM takes your seat");
   });
 });
 
@@ -359,7 +359,7 @@ describe("the pool stage (the picture)", () => {
     await page(gauntletPoolStage);
     await screen.findByTestId("gauntlet-pool-table");
     fireEvent.click(screen.getByRole("button", { name: "Leave The Gauntlet" }));
-    const ask = screen.getByRole("group");
+    const ask = screen.getByRole("dialog");
     expect(ask).toHaveTextContent("An AI GM takes your seat and plays your team from the next night");
     expect(ask).toHaveTextContent("You will not get a finish");
     expect(apiMock.leaveGauntlet).not.toHaveBeenCalled();
@@ -436,7 +436,7 @@ describe("knockout", () => {
   it("leaving here also says an AI GM takes the seat", async () => {
     await page(gauntletKnockout);
     fireEvent.click(screen.getByRole("button", { name: "Leave The Gauntlet" }));
-    expect(screen.getByRole("group")).toHaveTextContent("An AI GM takes your seat");
+    expect(screen.getByRole("dialog")).toHaveTextContent("An AI GM takes your seat");
   });
 });
 

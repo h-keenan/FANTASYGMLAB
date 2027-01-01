@@ -617,59 +617,46 @@ function ActionRow({
 }
 
 function DeleteAccountRow({ onDeleteAccount }: { onDeleteAccount: () => Promise<void> }) {
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   return (
     <div style={{ background: "color-mix(in srgb, var(--color-danger) 6%, transparent)" }}>
       <SettingsRow icon="trash" iconColor="var(--color-danger)" label={ACCOUNT_SECTION_TITLE.danger} copy="Permanently removes your account and data.">
-        {!confirming ? (
-          <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
-            Delete account
-          </Button>
-        ) : null}
+        {/* A big, permanent action: it asks in a bottom pop-up (the notes that used to open under the row sit inside it). */}
+        <ConfirmInPlace
+          variant="button"
+          mode="sheet"
+          size="sm"
+          label="Delete account"
+          prompt={`Delete your account? ${DELETE_ACCOUNT_SUMMARY}`}
+          confirmLabel="Confirm delete"
+          keepLabel="Keep it"
+          errorText={error ?? DELETE_ACCOUNT_FAILED}
+          details={
+            <>
+              <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                {DELETE_ACCOUNT_STRIPE_NOTE}
+              </p>
+              <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                {DELETE_ACCOUNT_APP_STORE_NOTE}{" "}
+                <a href={APP_STORE_SUBSCRIPTIONS_URL} target="_blank" rel="noopener noreferrer" className="underline">
+                  Open Subscriptions
+                </a>
+              </p>
+            </>
+          }
+          testId="delete-account"
+          onConfirm={async () => {
+            setError(null);
+            try {
+              await onDeleteAccount();
+            } catch (err) {
+              setError(toUserErrorMessage(err, DELETE_ACCOUNT_FAILED));
+              return false;
+            }
+          }}
+        />
       </SettingsRow>
-      {confirming ? (
-        <div className="flex flex-col gap-2 px-4 pb-4">
-          <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-            {DELETE_ACCOUNT_SUMMARY}
-          </p>
-          <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-            {DELETE_ACCOUNT_STRIPE_NOTE}
-          </p>
-          <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-            {DELETE_ACCOUNT_APP_STORE_NOTE}{" "}
-            <a href={APP_STORE_SUBSCRIPTIONS_URL} target="_blank" rel="noopener noreferrer" className="underline">
-              Open Subscriptions
-            </a>
-          </p>
-          {error ? (
-            <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
-              {error}
-            </p>
-          ) : null}
-          <div className="flex items-center gap-2">
-            <Button
-              variant="danger"
-              loading={busy}
-              onClick={() => {
-                setBusy(true);
-                setError(null);
-                onDeleteAccount().catch((err) => {
-                  setError(toUserErrorMessage(err, DELETE_ACCOUNT_FAILED));
-                  setBusy(false);
-                });
-              }}
-            >
-              {busy ? "Deleting…" : "Confirm delete"}
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -380,10 +380,11 @@ describe("SimGameContent", () => {
     expect(screen.getByRole("button", { name: /Solo game/ })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Game options: Finished/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete game" }));
-    expect(screen.getByRole("group", { name: /Delete this game\?.*can't be undone/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
+    const ask = screen.getByRole("dialog", { name: /Delete this game\?/ });
+    expect(ask).toHaveTextContent("It can't be undone");
+    expect(within(ask).getByRole("button", { name: "Keep it" })).toHaveFocus();
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocked.deleteSimGame).toHaveBeenCalledWith("g2"));
     await waitFor(() => expect(screen.queryByTestId("new-game-block")).toBeNull());
     expect(screen.getByRole("button", { name: /Solo game/ })).toBeEnabled();

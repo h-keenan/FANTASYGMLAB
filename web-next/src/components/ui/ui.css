@@ -60,13 +60,18 @@
   gap: var(--space-md);
   padding: var(--space-md) var(--space-lg) var(--space-sm);
 }
+/* Title 20px bold. Its line is as tall as the round X (44px) and centred in it, so the X sits level with the title and never over its words. */
 .ui-sheet-title {
   margin: 0;
-  font-size: var(--text-title-sm);
-  font-weight: 800;
+  display: flex;
+  align-items: center;
+  min-height: var(--round-button);
+  font-size: var(--text-title);
+  font-weight: var(--font-weight-bold);
   line-height: 1.25;
   letter-spacing: var(--letter-spacing-tight);
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 .ui-sheet-eyebrow {
   margin: 0 0 2px;
@@ -76,9 +81,11 @@
   color: var(--color-accent);
 }
 .ui-sheet-desc {
-  margin: 2px 0 0;
-  font-size: var(--text-label);
-  color: var(--color-text-muted);
+  margin: calc(-1 * var(--space-xs)) 0 0;
+  font-size: var(--text-body);
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 .ui-sheet-body {
   flex: 1 1 auto;
@@ -288,6 +295,39 @@
 .ui-confirm-keep:disabled {
   opacity: var(--opacity-disabled);
 }
+/* Sheet mode (ConfirmInPlace mode="sheet"): a big, permanent action asks in a bottom pop-up. Full-width destructive button, then a full-width quiet Keep. */
+.ui-confirm-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+.ui-confirm-sheet-keep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--button-height);
+  padding: 0 var(--space-lg);
+  border: var(--border-width-default) solid var(--glass-input-border);
+  border-radius: var(--radius-button);
+  background: var(--glass-input-bg);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-body-lg);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+.ui-confirm-sheet-keep:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+.ui-confirm-sheet-error {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
 @keyframes ui-confirm-in {
   from { opacity: 0; transform: translateX(8px); }
   to { opacity: 1; transform: translateX(0); }
@@ -310,20 +350,30 @@
   align-items: center;
   gap: var(--space-md);
   max-width: min(420px, calc(100vw - 32px));
-  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg);
-  border-radius: var(--radius-control);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-lg);
+  min-height: var(--touch-target-min);
+  border-radius: var(--radius-button);
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: linear-gradient(165deg, rgba(50, 54, 60, 0.9), rgba(24, 26, 30, 0.95));
   box-shadow: var(--shadow-overlay);
   color: var(--color-text-primary);
 }
+/* A long message wraps; a capsule with two lines bulges, so it takes the 20px card radius instead (useToastWrapped). */
+.ui-toast[data-wrapped="true"] { border-radius: var(--radius-lg); padding-block: var(--space-sm); }
 :where(:root[data-theme="light"]) .ui-toast {
   background: rgba(255, 255, 255, 0.95);
   border-color: rgba(10, 30, 45, 0.12);
 }
+.ui-toast-icon { display: inline-flex; flex-shrink: 0; color: var(--color-text-secondary); }
+.ui-toast-icon[data-tone="success"] { color: var(--color-success); }
+.ui-toast-icon[data-tone="error"] { color: var(--color-danger); }
 .ui-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: var(--text-body-sm);
   font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .ui-toast-undo {
   min-height: var(--touch-target-min);
@@ -1732,10 +1782,12 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 /* Menu (Menu.tsx): a solid popover list under its trigger. */
 .ui-menu { position: relative; display: inline-flex; }
 .ui-menu-trigger { display: inline-flex; align-items: center; min-height: var(--touch-target-min); min-width: var(--touch-target-min); justify-content: center; background: transparent; border: 0; color: inherit; cursor: pointer; }
-.ui-menu-list { position: fixed; z-index: var(--z-overlay-menu, 80); min-width: 12rem; display: flex; flex-direction: column; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
-.ui-menu-item { display: flex; align-items: center; min-height: var(--touch-target-min); padding: var(--space-sm) var(--space-lg); color: var(--color-text-primary); font: inherit; font-size: var(--text-body); text-align: left; background: transparent; border: 0; border-bottom: var(--border-width-default) solid var(--color-border); cursor: pointer; }
-.ui-menu-item:last-child { border-bottom: 0; }
+.ui-menu-list { position: fixed; z-index: var(--z-overlay-menu, 80); min-width: 12rem; display: flex; flex-direction: column; padding: var(--space-xs); background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.ui-menu-item { display: flex; align-items: center; gap: var(--space-md); min-height: var(--touch-target-min); padding: var(--space-sm) var(--space-md); color: var(--color-text-primary); font: inherit; font-size: var(--text-body); text-align: left; text-decoration: none; background: transparent; border: 0; border-radius: var(--radius-md); cursor: pointer; }
+.ui-menu-item:hover, .ui-menu-item:focus-visible { background: color-mix(in srgb, var(--color-text-primary) 8%, transparent); }
 .ui-menu-item[data-destructive="true"] { color: var(--color-danger); }
+/* The one line in a menu: above the destructive item, in the danger colour. */
+.ui-menu-divider { height: 0; margin: var(--space-xs) var(--space-md); border-top: var(--border-width-default) solid color-mix(in srgb, var(--color-danger) 45%, transparent); }
 .ui-menu-item:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; }
 
 /* Tooltip (Tooltip.tsx): a one or two line bubble above its control. */

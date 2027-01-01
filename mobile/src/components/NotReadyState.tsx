@@ -29,7 +29,8 @@ export default function NotReadyState({ reason, message, onRetry }: { reason: st
         <EmptyState icon="time-outline" title="Not ready yet" subtitle={message} />
         <ConfirmInPlace
           variant="button"
-          mode="ask"
+          mode="sheet"
+          keepLabel="Keep it"
           label="Remove this league"
           prompt="Remove this league?"
           confirmLabel="Remove"

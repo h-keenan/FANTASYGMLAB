@@ -98,8 +98,8 @@ describe("the Fantasy Sim home", () => {
     fireEvent.click(screen.getByRole("button", { name: /Game options: Week 4 of/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete game" }));
     expect(p.onDelete).not.toHaveBeenCalled();
-    expect(screen.getByRole("group", { name: /Delete this game\?/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const ask = screen.getByRole("dialog", { name: /Delete this game\?/ });
+    fireEvent.click(within(ask).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(p.onDelete).toHaveBeenCalledWith("g1"));
   });
 

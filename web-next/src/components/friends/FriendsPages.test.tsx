@@ -307,11 +307,13 @@ describe("the Friends page", () => {
     it("block is asked in place and Keep changes nothing", async () => {
       mocks.blockFriend.mockResolvedValue(ok);
       const sheet = await openFoxden();
+      // Blocking asks in a bottom pop-up on top of the person card; the safe button is "Keep".
       fireEvent.click(within(sheet).getByRole("button", { name: "Block" }));
-      fireEvent.click(within(sheet).getByRole("button", { name: "Keep" }));
+      const ask = screen.getByTestId("person-block-sheet");
+      fireEvent.click(within(ask).getByRole("button", { name: "Keep" }));
       expect(mocks.blockFriend).not.toHaveBeenCalled();
       fireEvent.click(within(sheet).getByRole("button", { name: "Block" }));
-      fireEvent.click(within(sheet).getAllByRole("button", { name: "Block" })[0]!);
+      fireEvent.click(within(screen.getByTestId("person-block-sheet")).getByRole("button", { name: "Block" }));
       await waitFor(() => expect(mocks.blockFriend).toHaveBeenCalledWith("foxden"));
     });
   });

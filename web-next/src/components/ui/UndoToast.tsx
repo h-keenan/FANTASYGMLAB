@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Presence } from "@/components/ui/Presence";
+import { ToastIcon, useToastWrapped } from "@/components/ui/ToastParts";
 import { announce } from "@/lib/announcer";
 import { UNDO_TOAST_MS } from "@/lib/confirmInPlace";
 
@@ -19,6 +20,8 @@ import "./ui.css";
 export function UndoToast({ message, onUndo, onDone, durationMs = UNDO_TOAST_MS }: { message: string; onUndo: () => void; onDone: () => void; durationMs?: number }) {
   const doneRef = useRef(onDone);
   const undoRef = useRef(onUndo);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const wrapped = useToastWrapped(textRef, message);
   useEffect(() => {
     doneRef.current = onDone;
     undoRef.current = onUndo;
@@ -85,12 +88,14 @@ export function UndoToast({ message, onUndo, onDone, durationMs = UNDO_TOAST_MS 
   return (
     <div
       className="ui-toast"
+      data-wrapped={wrapped || undefined}
       onPointerEnter={() => hold("hover", true)}
       onPointerLeave={() => hold("hover", false)}
       onFocus={() => hold("focus", true)}
       onBlur={() => hold("focus", false)}
     >
-      <span className="ui-toast-text">{message}</span>
+      <ToastIcon tone="success" />
+      <span ref={textRef} className="ui-toast-text">{message}</span>
       <button type="button" className="ui-toast-undo" onClick={onUndo}>
         Undo
       </button>

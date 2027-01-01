@@ -229,8 +229,8 @@ export const FRIEND_TEAM_NAME_SAVE = "Save team name";
 export const LOBBY_COMMISSIONER_NOTE = "Rename the league, manage people or make a new code";
 /** The question before a commissioner deletes a lobby: with people in it, it says what they lose. */
 export function lobbyDeletePrompt(others: number): string {
-  if (others <= 0) return "Delete this league for everyone?";
-  return `Delete this league? ${others} ${others === 1 ? "person is" : "people are"} in it and will lose their place.`;
+  if (others <= 0) return "Delete this league for everyone? This can't be undone.";
+  return `Delete this league? ${others} ${others === 1 ? "person is" : "people are"} in it and will lose their place. This can't be undone.`;
 }
 export const FRIEND_LEAVE_LABEL = "Leave league";
 export const FRIEND_LEAVE_PROMPT = "Leave this league? An AI GM takes over your team and you cannot take it back.";

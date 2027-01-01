@@ -380,10 +380,10 @@ export function SimLeagueChat({ id }: { id: string }) {
     }
   };
   const menuItems: MenuItem[] = [
-    { key: "off-here", label: CHAT_MENU_OFF_HERE, onSelect: () => void turnOff(false) },
-    { key: "off-all", label: CHAT_MENU_OFF_ALL, onSelect: () => void turnOff(true) },
-    { key: "blocked", label: CHAT_MENU_BLOCKED, onSelect: () => setBlockedOpen(true) },
-    { key: "rules", label: CHAT_MENU_RULES, onSelect: () => setRulesOpen(true) },
+    { key: "off-here", icon: "bell", label: CHAT_MENU_OFF_HERE, onSelect: () => void turnOff(false) },
+    { key: "off-all", icon: "bell", label: CHAT_MENU_OFF_ALL, onSelect: () => void turnOff(true) },
+    { key: "blocked", icon: "people", label: CHAT_MENU_BLOCKED, onSelect: () => setBlockedOpen(true) },
+    { key: "rules", icon: "info", label: CHAT_MENU_RULES, onSelect: () => setRulesOpen(true) },
   ];
 
   const agree = async (birth: BirthPick | null): Promise<string> => {

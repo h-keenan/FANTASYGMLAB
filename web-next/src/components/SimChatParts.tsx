@@ -43,6 +43,7 @@ import {
   CHAT_UNBLOCK,
   CHAT_ACTION_FAILED,
   actionDestructive,
+  actionIcon,
   actionLabel,
   authorLine,
   blockedLine,
@@ -122,6 +123,7 @@ export function ChatMessageRow({
       key,
       label: actionLabel(key, m),
       destructive: actionDestructive(key),
+      icon: actionIcon(key),
       confirm: key === "delete",
       ...(path ? { href: path } : { onSelect: () => onAction(key, m) }),
     };

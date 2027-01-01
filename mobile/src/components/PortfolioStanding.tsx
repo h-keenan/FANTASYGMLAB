@@ -516,9 +516,10 @@ function FailedLeaguesNote({
             ) : null}
             <ConfirmInPlace
               variant="button"
-              mode="ask"
+              mode="sheet"
               size="sm"
               buttonVariant="ghost"
+              keepLabel="Keep it"
               label="Not your league? Remove"
               ariaLabel={`Remove ${league.league_name}`}
               prompt="Remove this league?"

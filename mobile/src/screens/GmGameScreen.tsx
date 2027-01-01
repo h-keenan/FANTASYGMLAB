@@ -1463,9 +1463,10 @@ function SimMoreTab({ ctx, onDeleted, onHub }: { ctx: SimCtx; onDeleted: () => v
         <Button size="sm" variant="secondary" label="All games" onPress={onHub} />
         <ConfirmInPlace
           variant="button"
-          mode="ask"
+          mode="sheet"
           size="sm"
           label="Delete game"
+          keepLabel="Keep it"
           prompt={game.daily ? "Delete this game? Today's try stays used." : 'Delete this game?'}
           confirmLabel="Delete"
           errorText="Could not delete it. Try again."

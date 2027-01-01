@@ -10,12 +10,15 @@
 //   "ask"        the control is replaced, same footprint, by
 //                "<prompt> [Confirm] [Keep]". Use when the action loses data
 //                (delete a game, remove a league).
+//   "sheet"      a bottom pop-up on the shared Sheet: the question as its title, one plain sentence of what it costs, a full-width
+//                destructive button and a full-width quiet "Keep it" / "Stay" button. Use for big, permanent actions (delete a league,
+//                leave a league, delete the account, block a person). It never reverts on a timer: a sentence is being read.
 //
 // Idle -> armed -> busy -> (idle | error). Pure and synchronous so it can be
 // unit-tested without timers; the component owns the timers and calls
 // `reduceConfirm` with a "timeout" event.
 
-export type ConfirmMode = "tap-again" | "ask";
+export type ConfirmMode = "tap-again" | "ask" | "sheet";
 export type ConfirmPhase = "idle" | "armed" | "busy" | "error";
 export type ConfirmEvent = "arm" | "cancel" | "confirm" | "succeeded" | "failed" | "timeout";
 
@@ -46,6 +49,17 @@ export function reduceConfirm(phase: ConfirmPhase, event: ConfirmEvent): Confirm
 
 export function revertMs(mode: ConfirmMode): number {
   return mode === "tap-again" ? TAP_AGAIN_REVERT_MS : ASK_REVERT_MS;
+}
+
+/**
+ * The sheet's title and its one sentence of consequence, cut from the existing prompt so the copy never changes:
+ * "Delete this league? 2 people are in it and will lose their place." becomes the title "Delete this league?" and the body
+ * "2 people are in it and will lose their place.". A prompt with no sentence after the question has no body.
+ */
+export function splitConfirmPrompt(prompt: string): { title: string; body: string } {
+  const at = prompt.indexOf("?");
+  if (at === -1 || at === prompt.length - 1) return { title: prompt.trim(), body: "" };
+  return { title: prompt.slice(0, at + 1).trim(), body: prompt.slice(at + 1).trim() };
 }
 
 export type ConfirmCopy = {

@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, type CSSProperties, type ReactNode } from "react";
 
 import { Button, type ButtonVariant } from "@/components/Button";
+import { Sheet } from "@/components/ui/Sheet";
 import {
   DEFAULT_ERROR_TEXT,
   confirmAnnouncement,
   reduceConfirm,
   revertMs,
+  splitConfirmPrompt,
   type ConfirmMode,
 } from "@/lib/confirmInPlace";
 
@@ -24,6 +26,9 @@ export type ConfirmInPlaceProps = {
    * "tap-again": the control keeps its footprint, its label becomes "Tap again to confirm", reverts after 4 s.
    * "ask": the control is covered, in place, by "<prompt> [Confirm] [Keep]". Default: tap-again for
    * "button", ask for "icon" and "row".
+   * "sheet": for a big, permanent action. A bottom pop-up on the shared Sheet: the prompt's question is the title, the rest of
+   * the prompt is the one sentence of consequence, then a full-width destructive button and a full-width quiet Keep button.
+   * Works from inside another Sheet (the overlay stack shows it above, with "Back to ...").
    */
   mode?: ConfirmMode;
   /** Question for "ask" mode. */
@@ -31,6 +36,8 @@ export type ConfirmInPlaceProps = {
   /** Destructive button text in "ask" mode. Default: label. */
   confirmLabel?: string;
   keepLabel?: string;
+  /** Sheet mode only: extra content between the sentence and the buttons (notes, a link). */
+  details?: ReactNode;
   /** Runs on the confirming tap. Throw, reject or return false to show the error state. */
   onConfirm: () => void | boolean | Promise<void | boolean>;
   /** Shown in the error state. */
@@ -93,6 +100,7 @@ export function ConfirmInPlace({
   prompt = "Are you sure?",
   confirmLabel,
   keepLabel = "Keep",
+  details,
   onConfirm,
   errorText = DEFAULT_ERROR_TEXT,
   disabled = false,
@@ -109,25 +117,29 @@ export function ConfirmInPlace({
   renderTrigger,
 }: ConfirmInPlaceProps) {
   // An icon has no room for a sentence or a long label, so it always asks.
-  const resolvedMode: ConfirmMode = variant === "icon" ? "ask" : (mode ?? (variant === "button" ? "tap-again" : "ask"));
+  const resolvedMode: ConfirmMode = variant === "icon" ? (mode === "sheet" ? "sheet" : "ask") : (mode ?? (variant === "button" ? "tap-again" : "ask"));
+  const sheetMode = resolvedMode === "sheet";
   const [phase, dispatch] = useReducer(reduceConfirm, "idle");
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const wasArmed = useRef(false);
+  // A second tap in the same frame must not run the action twice.
+  const inFlight = useRef(false);
   const panelId = useId();
   const confirmText = confirmLabel ?? label;
   // Derived, not stored: the live region announces whenever this text changes.
-  const announcement = confirmAnnouncement(phase, resolvedMode, { label, prompt, confirmLabel: confirmText, keepLabel, errorText });
+  // A sheet announces itself as a dialog, so only "Working" and errors are spoken on top of it.
+  const announcement = sheetMode && phase === "armed" ? "" : confirmAnnouncement(phase, resolvedMode, { label, prompt, confirmLabel: confirmText, keepLabel, errorText });
 
   // Auto-revert while armed (never while a request is running or showing an error).
   useEffect(() => {
-    if (phase !== "armed") return;
+    if (phase !== "armed" || sheetMode) return;
     const timer = window.setTimeout(() => dispatch("timeout"), revertMs(resolvedMode));
     return () => window.clearTimeout(timer);
-  }, [phase, resolvedMode]);
+  }, [phase, resolvedMode, sheetMode]);
 
-  // Focus the safe choice when "ask" opens; hand focus back to the trigger when it closes.
+  // Focus the safe choice when "ask" opens (a sheet focuses Keep itself); hand focus back to the trigger when it closes.
   const open = phase !== "idle";
   useEffect(() => {
     if (resolvedMode === "ask" && open && !wasArmed.current) keepRef.current?.focus({ preventScroll: true });
@@ -156,21 +168,25 @@ export function ConfirmInPlace({
 
   // A press or focus outside cancels.
   useEffect(() => {
-    if (phase !== "armed" && phase !== "error") return;
+    if ((phase !== "armed" && phase !== "error") || sheetMode) return;
     const onPointer = (event: Event) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) dispatch("cancel");
     };
     document.addEventListener("pointerdown", onPointer);
     return () => document.removeEventListener("pointerdown", onPointer);
-  }, [phase]);
+  }, [phase, sheetMode]);
 
   const run = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     dispatch("confirm");
     try {
       const result = await onConfirm();
       dispatch(result === false ? "failed" : "succeeded");
     } catch {
       dispatch("failed");
+    } finally {
+      inFlight.current = false;
     }
   }, [onConfirm]);
 
@@ -181,7 +197,9 @@ export function ConfirmInPlace({
 
   const destructive = buttonVariant ?? "secondary";
   const armedTapAgain = resolvedMode === "tap-again" && phase === "armed";
-  const showPanel = (resolvedMode === "ask" && phase !== "idle") || phase === "error";
+  const showPanel = !sheetMode && ((resolvedMode === "ask" && phase !== "idle") || phase === "error");
+  const sheetOpen = sheetMode && phase !== "idle";
+  const sheetCopy = splitConfirmPrompt(prompt);
   const busy = phase === "busy";
 
   // The trigger. In tap-again mode both labels share one grid cell so the width is the wider of the two.
@@ -200,7 +218,8 @@ export function ConfirmInPlace({
         className="ui-confirm-icon"
         style={triggerStyle}
         aria-label={label}
-        aria-expanded={showPanel || undefined}
+        aria-haspopup={sheetMode ? "dialog" : undefined}
+        aria-expanded={showPanel || sheetOpen || undefined}
         aria-controls={showPanel ? panelId : undefined}
         disabled={disabled || busy}
         onClick={onTrigger}
@@ -260,7 +279,8 @@ export function ConfirmInPlace({
         role={triggerRole}
         data-confirm-trigger=""
         aria-label={ariaLabel}
-        aria-expanded={showPanel || undefined}
+        aria-haspopup={sheetMode ? "dialog" : undefined}
+        aria-expanded={showPanel || sheetOpen || undefined}
         aria-controls={showPanel ? panelId : undefined}
         disabled={disabled}
         onClick={onTrigger}
@@ -276,7 +296,8 @@ export function ConfirmInPlace({
         fullWidth={variant === "row"}
         disabled={disabled}
         aria-label={ariaLabel}
-        aria-expanded={showPanel || undefined}
+        aria-haspopup={sheetMode ? "dialog" : undefined}
+        aria-expanded={showPanel || sheetOpen || undefined}
         aria-controls={showPanel ? panelId : undefined}
         onClick={onTrigger}
         data-confirm-trigger=""
@@ -318,6 +339,35 @@ export function ConfirmInPlace({
             </button>
           </span>
         </span>
+      ) : null}
+      {sheetMode ? (
+        <Sheet
+          open={sheetOpen}
+          onClose={() => {
+            if (phase !== "busy") dispatch("cancel");
+          }}
+          title={sheetCopy.title}
+          description={sheetCopy.body || undefined}
+          size="sm"
+          className="ui-confirm-dialog ui-confirm-sheet"
+          initialFocusRef={keepRef}
+          testId={testId ? `${testId}-sheet` : "confirm-sheet"}
+        >
+          {details}
+          {phase === "error" ? (
+            <p role="alert" className="ui-confirm-sheet-error">
+              {errorText}
+            </p>
+          ) : null}
+          <div className="ui-confirm-sheet-actions">
+            <Button variant="danger" fullWidth loading={busy} onClick={() => void run()}>
+              {phase === "error" ? "Try again" : confirmText}
+            </Button>
+            <button ref={keepRef} type="button" className="ui-confirm-sheet-keep" disabled={busy} onClick={() => dispatch("cancel")}>
+              {phase === "error" ? "Cancel" : keepLabel}
+            </button>
+          </div>
+        </Sheet>
       ) : null}
       <span className="sr-only" role="status" aria-live={phase === "error" ? "assertive" : "polite"}>
         {announcement}

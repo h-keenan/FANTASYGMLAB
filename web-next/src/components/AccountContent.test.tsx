@@ -194,20 +194,22 @@ describe("AccountContent", () => {
     expect(onSignOut).toHaveBeenCalledTimes(1);
   });
 
-  it("requires a second confirm click before calling onDeleteAccount, and Cancel backs out without calling it", () => {
+  it("requires a second confirm click before calling onDeleteAccount, and Cancel backs out without calling it", async () => {
     const onDeleteAccount = vi.fn().mockResolvedValue(undefined);
     renderContent({ onDeleteAccount });
 
     fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
     expect(onDeleteAccount).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Confirm delete" })).toBeInTheDocument();
+    // Deleting the account asks in a bottom pop-up (ConfirmInPlace mode="sheet"); its safe button is "Keep it".
+    const dialog = screen.getByRole("dialog", { name: "Delete your account?" });
+    expect(within(dialog).getByRole("button", { name: "Confirm delete" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete your account?" })).not.toBeInTheDocument());
     expect(onDeleteAccount).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Delete your account?" })).getByRole("button", { name: "Confirm delete" }));
     expect(onDeleteAccount).toHaveBeenCalledTimes(1);
   });
 });

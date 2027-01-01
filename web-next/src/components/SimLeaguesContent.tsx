@@ -395,7 +395,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
               ) : closed ? (
                 <p className="text-sm" style={muted}>{LEAGUE_SIGNUP_CLOSED_NOTE}</p>
               ) : (
-                <ConfirmInPlace variant="button" label="Leave league" mode="ask" prompt="Leave this league? Your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave. Try again." onConfirm={leave} />
+                <ConfirmInPlace variant="button" label="Leave league" mode="sheet" prompt="Leave this league? Your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave. Try again." onConfirm={leave} />
               )}
             </>
           }
