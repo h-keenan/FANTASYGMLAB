@@ -39,7 +39,8 @@ import { badgeFromInjury, badgeFromTag } from '../lib/playerBadges';
 import SeasonStatsRows from './SeasonStatsRows';
 import { HeadlineTiles } from './StatRows';
 import UsageBlock from './UsageBlock';
-import { headlineRows } from '../lib/statRows';
+import { byeTile, nextGameTile } from '../lib/playerPage';
+import { headlineRows, withNextGame } from '../lib/statRows';
 import ValuesCredit from './ValuesCredit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
@@ -180,10 +181,20 @@ export default function PlayerQuickViewSheet({
   // Not cancelled on unmount: closing the pop-ups unmounts this sheet, and the navigation it queued must still happen.
   const scoped = leagueScopedIdentity(request);
 
+  // The league the pop-up was opened from: points per game follow that league's scoring. Never for a game inside the Sim.
+  const statsLeagueId = isSim ? null : (request.league?.leagueId ?? null);
   const detailQuery = useQuery({
-    queryKey: queryKeys.playerQuickView(player.player_id),
-    queryFn: () => api.getPlayerQuickView(player.player_id),
+    queryKey: queryKeys.playerQuickViewInLeague(player.player_id, statsLeagueId),
+    queryFn: () => api.getPlayerQuickView(player.player_id, statsLeagueId),
     enabled: remote,
+  });
+  // The next game tile; without it the tile falls back to the bye week, or is simply not there.
+  const showNextGame = remote && !isSim;
+  const scheduleQuery = useQuery({
+    queryKey: queryKeys.playerSchedule(player.player_id),
+    queryFn: () => api.getPlayerSchedule(player.player_id),
+    enabled: showNextGame && detailQuery.isSuccess,
+    retry: false,
   });
   const awardsQuery = useQuery({
     queryKey: [...queryKeys.playerQuickView(player.player_id), 'awards'],
@@ -304,6 +315,10 @@ export default function PlayerQuickViewSheet({
   const actionsLeague = request.league ?? fallback;
   const loading = remote && detailQuery.isPending;
   // What a remote tab shows instead of its content while the detail loads or when it failed (null = show the content).
+  const headline = withNextGame(
+    headlineRows(stats ?? null, detail?.model?.usage_profile, detail?.league_ppg),
+    showNextGame ? (nextGameTile(scheduleQuery.data?.weeks ?? null, resolved?.bye_week ?? null) ?? byeTile(resolved?.bye_week ?? null)) : null,
+  );
   const bodyGate: React.ReactNode | null = loading ? (
     <View style={styles.body}>
       <SkeletonBlock height={64} />
@@ -406,7 +421,12 @@ export default function PlayerQuickViewSheet({
         <>
           {sim?.overview ?? null}
           {isSim && realWorld.showDepthChart && sim?.depthChart !== undefined ? <DepthChartSection chart={sim.depthChart} idPrefix="simpqv" /> : null}
-          {!isSim && detail && remote && realWorld.showDepthChart ? <DepthChartSection chart={depthChart} /> : null}
+          {bodyGate ?? (
+            <View style={styles.body}>
+              {model?.decision_fit_narrative ? <DecisionFitCard narrative={model.decision_fit_narrative} /> : null}
+              <HeadlineTiles rows={headline} onExplore={setExplorer} />
+            </View>
+          )}
           {detail && remote && realWorld.showNews ? (
             <LatestNewsSection
               items={newsQuery.data ? newsQuery.data.items : null}
@@ -415,12 +435,7 @@ export default function PlayerQuickViewSheet({
               hideItem={injuryPanel ? newsQuery.data?.injury_item ?? null : null}
             />
           ) : null}
-          {bodyGate ?? (
-            <View style={styles.body}>
-              {model?.decision_fit_narrative ? <DecisionFitCard narrative={model.decision_fit_narrative} /> : null}
-              <HeadlineTiles rows={headlineRows(stats ?? null, model?.usage_profile)} onExplore={setExplorer} />
-            </View>
-          )}
+          {!isSim && detail && remote && realWorld.showDepthChart ? <DepthChartSection chart={depthChart} /> : null}
         </>
       ),
     },
@@ -455,7 +470,7 @@ export default function PlayerQuickViewSheet({
                   {sim?.stats ?? null}
                   {!remote ? null : <>
                   <UsageBlock profile={model?.usage_profile} position={stats?.position ?? player.position} onExplore={setExplorer} />
-                  <SeasonStatsRows stats={stats ?? null} usageProfile={model?.usage_profile} onExplore={setExplorer} />
+                  <SeasonStatsRows stats={stats ?? null} usageProfile={model?.usage_profile} onExplore={setExplorer} headlineLabels={[]} />
                   {stats && stats.college.length > 0 ? (
                     <View style={styles.section}>
                       <SectionHeading title="College" />
@@ -665,8 +680,8 @@ export default function PlayerQuickViewSheet({
                 {onWaivers ? (
                   <Button label="View on Waivers" variant="secondary" onPress={openWaivers} style={styles.actionButton} />
                 ) : null}
-                {target && remote ? <Button label="Open Full Profile" variant="secondary" onPress={openFullProfile} style={styles.actionButton} /> : null}
-                {target && remote ? <Button label="Compare this player" variant="secondary" onPress={openCompare} style={styles.actionButton} /> : null}
+                {target && remote ? <Button label="Open Full Profile" variant="ghost" onPress={openFullProfile} style={styles.actionButton} /> : null}
+                {target && remote ? <Button label="Compare" variant="ghost" onPress={openCompare} style={styles.actionButton} /> : null}
               </View>
             </View>
             {customSections || sim?.noMarket ? null : <ValuesCredit freshness={['values', 'injuries']} />}

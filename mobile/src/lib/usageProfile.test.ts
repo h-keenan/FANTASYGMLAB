@@ -34,7 +34,7 @@ test('only renders when there is something honest to show', () => {
   assert.equal(hasUsageContent({ status: 'ok', metrics: [share], flags: [] }), true);
 });
 
-import { headlineRows, poolCaption, statItemRows, usageCardCoversLegacyTiles, usageRows } from './statRows.ts';
+import { headlineRows, poolCaption, statItemRows, usageCardCoversLegacyTiles, usageRows, withNextGame } from './statRows.ts';
 
 test('stat rows name the pool once and only carry an explorer key when a percentile exists', () => {
   const profile: UsageProfile = {
@@ -68,7 +68,28 @@ test('headline tiles take PPR PPG then the position usage numbers; Games is neve
     ],
   };
   const heads = headlineRows({ position: 'RB', seasons: [{ season: 2026, fantasy: items }] }, profile);
-  assert.deepEqual(heads.map((r) => r.key), ['PPR PPG', 'opportunity_share', 'snap_share']);
+  assert.deepEqual(heads.map((r) => r.key), ['ppg', 'opportunity_share', 'snap_share']);
+});
+
+test('headline numbers use the league scoring, and key stats where usage says little', () => {
+  const stat = (label: string, value: string) => ({ label, value, note: '', tone: 'x', percentile: null });
+  const ppg = { ...stat('PPR PPG', '18.7'), percentile: 91 };
+  const wr = headlineRows({ position: 'WR', seasons: [{ season: 2026, fantasy: [ppg] }] }, null, 15.24);
+  assert.deepEqual([wr[0].label, wr[0].value, wr[0].percentile], ['League PPG', '15.2', null]);
+  // Same number either way: it stays the PPR one, with its percentile.
+  assert.equal(headlineRows({ position: 'WR', seasons: [{ season: 2026, fantasy: [ppg] }] }, null, 18.7)[0].percentile, 91);
+  const heads = (position: string, labels: string[], fantasy = [ppg]) =>
+    headlineRows({ position, seasons: [{ season: 2026, fantasy, key_stats: labels.map((l) => stat(l, '3')) }] }, null).map((r) => r.label);
+  assert.deepEqual(heads('K', ['Games', 'Field Goals', 'Field Goal %', 'Extra Points']), ['PPG', 'Field Goals', 'Extra Points']);
+  assert.deepEqual(heads('QB', ['Pass Att', 'Pass Yards', 'Pass TDs']), ['PPR PPG', 'Pass Yards', 'Pass TDs']);
+  assert.deepEqual(heads('LB', ['Games', 'Tackles', 'Sacks', 'Interceptions'], []), ['Tackles', 'Sacks', 'Interceptions']);
+  assert.deepEqual(heads('DEF', ['Points Allowed/Gm', 'Sacks', 'Takeaways'], []), ['Points Allowed/Gm', 'Sacks', 'Takeaways']);
+});
+
+test('the next game is one more tile, and nothing when it is not known', () => {
+  const tile = { key: 'next', label: 'Next up', value: 'vs LV', sub: 'Week 18', tone: 'neutral' as const };
+  assert.deepEqual(withNextGame([], tile).map((r) => [r.label, r.value, r.caption]), [['Next up', 'vs LV', 'Week 18']]);
+  assert.deepEqual(withNextGame([], null), []);
 });
 
 test('a gated (Free) profile shows the teaser and no trend rows, and keeps the nflverse credit', () => {

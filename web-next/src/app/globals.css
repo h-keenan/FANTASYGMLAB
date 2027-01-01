@@ -4388,6 +4388,18 @@ a.pqv-news-title { text-decoration: underline; text-underline-offset: 2px; }
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-sm);
 }
+.hl-strip--four {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 640px) {
+  .hl-strip--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.hl-sub {
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}
 .hl-tile {
   display: flex;
   flex-direction: column;

@@ -16,6 +16,7 @@ vi.mock("@/lib/api", async () => {
       getPlayerWeeklyStats: vi.fn(),
       getPlayerNews: vi.fn(),
       getPlayerDepthChart: vi.fn(),
+      getPlayerSchedule: vi.fn(),
       getPlayerInjuryHistory: vi.fn(),
     },
   };
@@ -127,6 +128,8 @@ describe("PlayerQuickView", () => {
     vi.mocked(api.getPlayerNews).mockReset();
     vi.mocked(api.getPlayerNews).mockResolvedValue({ ok: true, items: [], injury_item: null });
     vi.mocked(api.getPlayerDepthChart).mockReset();
+    vi.mocked(api.getPlayerSchedule).mockReset();
+    vi.mocked(api.getPlayerSchedule).mockResolvedValue({ ok: true, team: null, weeks: [] });
     vi.mocked(api.getPlayerDepthChart).mockResolvedValue({ ok: true, team: null, slot: null, slot_label: null, self_order: null, entries: [], total: 0, reason: "not_on_depth_chart" });
     vi.mocked(api.getPlayerInjuryHistory).mockReset();
     vi.mocked(api.getPlayerInjuryHistory).mockResolvedValue({ ok: true, current: null, seasons: [], career_games_missed: 0, since_season: 2021 });
@@ -197,13 +200,41 @@ describe("PlayerQuickView", () => {
     expect(screen.queryByText(/reflects value over the full season/)).not.toBeInTheDocument();
   });
 
+  it("Overview opens with our read and the key numbers (league scoring, next game), then news and the depth chart", async () => {
+    const base = quickView();
+    base.stats!.seasons[0].fantasy = [{ label: "PPR PPG", value: "18.7", note: "", tone: "reference", percentile: 91 }];
+    vi.mocked(api.getPlayerQuickView).mockResolvedValue({ ...base, league_ppg: 15.2 });
+    vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+    vi.mocked(api.getPlayerNews).mockResolvedValue({
+      ok: true,
+      injury_item: null,
+      items: [{ id: "n1", title: "Sample headline", url: "https://example.com/n1", source: "Wire", published: "2026-12-30T10:00:00Z" }],
+    } as never);
+    vi.mocked(api.getPlayerSchedule).mockResolvedValue({
+      ok: true,
+      team: "KC",
+      weeks: [{ week: 17, opponent: "DEN", is_home: false, played: true, bye: false }, { week: 18, opponent: "LV", is_home: false, played: false, bye: false }],
+    } as never);
+
+    render(<PlayerQuickView identity={identity({ leagueId: "L1", leagueName: "Sample League" })} onClose={vi.fn()} />);
+
+    await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("p1", "L1"));
+    const tiles = await screen.findByTestId("headline-tiles");
+    await waitFor(() => expect(tiles).toHaveTextContent("@ LV"));
+    expect(tiles).toHaveTextContent("Week 18");
+    expect(tiles).toHaveTextContent("League PPG15.2");
+    expect(tiles).not.toHaveTextContent("18.7");
+    const headline = await screen.findByText("Sample headline");
+    expect(tiles.compareDocumentPosition(headline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("renders stats, model sub-ratings, decision fit, awards, and bio once loaded", async () => {
     vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
     vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
 
     render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
 
-    await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("p1"));
+    await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("p1", null));
     await waitFor(() => expect(api.getPlayerAwards).toHaveBeenCalledWith("p1"));
 
     await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player detail/ })).not.toBeInTheDocument());
@@ -406,7 +437,7 @@ describe("PlayerQuickView", () => {
 
     window.sessionStorage.clear();
     render(<PlayerQuickView identity={identity({ player_id: "4046" })} onClose={vi.fn()} simSections={{ overview: <p>sim overview</p>, stats: <p>sim stats</p> }} />);
-    await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("4046"));
+    await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("4046", null));
     fireEvent.click(await screen.findByRole("tab", { name: "Stats" }));
     expect(await screen.findByText("sim stats")).toBeInTheDocument();
     expect(screen.queryByText(/Couldn.t load this player/)).not.toBeInTheDocument();
@@ -433,12 +464,12 @@ describe("PlayerQuickView", () => {
 
     const { rerender } = render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
     await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player detail/ })).not.toBeInTheDocument());
-    expect(screen.queryByText("Compare this player")).not.toBeInTheDocument();
+    expect(screen.queryByText("Compare")).not.toBeInTheDocument();
 
     rerender(
       <PlayerQuickView identity={identity({ leagueId: "league-1", leagueName: "My League" })} onClose={vi.fn()} />,
     );
-    const link = screen.getByText("Compare this player");
+    const link = screen.getByText("Compare");
     expect(link.closest("a")).toHaveAttribute("href", "/player-compare/league-1?a=p1&name=My%20League");
   });
 

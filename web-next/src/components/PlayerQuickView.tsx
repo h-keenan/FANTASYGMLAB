@@ -17,7 +17,8 @@ import { DecisionFitCard, PlayerHeroHeader } from "@/components/PlayerHeroHeader
 import { PlayerUsageBlock } from "@/components/PlayerUsageBlock";
 import { SeasonStatsRows } from "@/components/SeasonStatsRows";
 import { HeadlineTiles } from "@/components/StatRows";
-import { headlineRows } from "@/lib/statRowsPresentation";
+import { byeTile, nextGameTile, type NextGameWeek } from "@/lib/playerPage";
+import { headlineRows, withNextGame } from "@/lib/statRowsPresentation";
 import { PlayerLeagueActions } from "@/components/PlayerLeagueActions";
 import { PlayerValueHistory } from "@/components/PlayerValueHistory";
 import { PlayerTrendsPanel } from "@/components/PlayerTrendsPanel";
@@ -205,6 +206,9 @@ export function PlayerQuickView({
   const [loading, setLoading] = useState(remote);
   // News loads lazily and independently: it never gates the sheet. null =
   // not loaded (or failed -> section renders nothing).
+  const [weeks, setWeeks] = useState<NextGameWeek[] | null>(null);
+  // The league the pop-up was opened from: points per game follow that league's scoring. Never for a game inside the Sim.
+  const leagueIdForStats = isSim ? null : (identity.leagueId ?? null);
   const [news, setNews] = useState<PlayerNewsResponse | null>(null);
   const [newsLoading, setNewsLoading] = useState(remote && realWorld.fetchNews);
   // Depth chart and injury history load lazily and independently too. undefined = loading, null = failed/none.
@@ -274,7 +278,7 @@ export function PlayerQuickView({
       })
       .catch(() => {});
     api
-      .getPlayerQuickView(identity.player_id)
+      .getPlayerQuickView(identity.player_id, leagueIdForStats)
       .then((quickView) => {
         if (cancelled) return;
         setDetail(quickView);
@@ -290,7 +294,22 @@ export function PlayerQuickView({
     return () => {
       cancelled = true;
     };
-  }, [identity.player_id, remote, detailAttempt]);
+  }, [identity.player_id, leagueIdForStats, remote, detailAttempt]);
+
+  // The next game tile. Best effort: without it the tile falls back to the bye week, or is simply not there.
+  useEffect(() => {
+    if (!remote || isSim) return;
+    let cancelled = false;
+    api
+      .getPlayerSchedule(identity.player_id)
+      .then((schedule) => {
+        if (!cancelled) setWeeks(schedule.weeks);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [identity.player_id, remote, isSim]);
 
   useEffect(() => {
     if (!remote || !realWorld.fetchNews) return;
@@ -410,6 +429,11 @@ export function PlayerQuickView({
     />
   ) : null;
 
+  const headline = withNextGame(
+    headlineRows(stats ?? null, model?.usage_profile, detail?.league_ppg),
+    isSim ? null : (nextGameTile(weeks, resolved?.bye_week ?? null) ?? byeTile(resolved?.bye_week ?? null)),
+  );
+
   return (
     <OverlayPortal>
       <div
@@ -479,15 +503,6 @@ export function PlayerQuickView({
             teamLogo={sim?.headerMeta?.logo ?? null}
           />
 
-          {detail?.adp && detail.adp.adp != null ? (
-            <div className="text-xs px-1" style={{ color: "var(--color-text-secondary)" }} data-testid="pqv-adp">
-              {detail.adp.label} {detail.adp.adp.toFixed(1)}
-              {detail.adp.our_rank != null ? ` · our rank ${detail.adp.our_rank}` : ""}
-              {detail.adp.verdict ? ` · ${detail.adp.read}` : ""}
-              {detail.adp.source ? <AdpCredit asOf={detail.adp.source.as_of} /> : null}
-            </div>
-          ) : null}
-
           {injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} id={injuryPanelId} /> : null}
 
           <div className="pqv-signal-row">
@@ -555,7 +570,14 @@ export function PlayerQuickView({
                     <>
                       {sim?.overview ?? null}
                       {isSim && realWorld.showDepthChart && sim?.depthChart !== undefined ? <DepthChartSection chart={sim.depthChart} idPrefix="simpqv" /> : null}
-                      {!isSim && remote && realWorld.showDepthChart ? <DepthChartSection chart={depthChart} /> : null}
+                      <div className="pqv-body">
+                        {bodyGate ?? (
+                          <>
+                            {model?.decision_fit_narrative ? <DecisionFitCard narrative={model.decision_fit_narrative} /> : null}
+                            <HeadlineTiles rows={headline} playerId={identity.player_id} />
+                          </>
+                        )}
+                      </div>
                       {!loadError && remote && realWorld.showNews ? (
                         <LatestNewsSection
                           items={news ? news.items : null}
@@ -566,14 +588,7 @@ export function PlayerQuickView({
                           seeAllHref={identity.leagueId ? playerProfileNewsHref(identity.leagueId, identity.player_id, identity.leagueName || "") : undefined}
                         />
                       ) : null}
-                      <div className="pqv-body">
-                        {bodyGate ?? (
-                          <>
-                            {model?.decision_fit_narrative ? <DecisionFitCard narrative={model.decision_fit_narrative} /> : null}
-                            <HeadlineTiles rows={headlineRows(stats ?? null, model?.usage_profile)} playerId={identity.player_id} />
-                          </>
-                        )}
-                      </div>
+                      {!isSim && remote && realWorld.showDepthChart ? <DepthChartSection chart={depthChart} /> : null}
                     </>
                   ),
                 },
@@ -602,7 +617,7 @@ export function PlayerQuickView({
                             {!remote ? null : bodyGate ?? (
                               <>
                                 <PlayerUsageBlock profile={model?.usage_profile} position={stats?.position ?? identity.position} playerId={identity.player_id} />
-                                <SeasonStatsRows stats={stats ?? null} usageProfile={model?.usage_profile} playerId={identity.player_id} />
+                                <SeasonStatsRows stats={stats ?? null} usageProfile={model?.usage_profile} playerId={identity.player_id} headlineLabels={[]} />
                                 {stats && stats.college.length > 0 ? (
                                   <section className="pqv-stat-season">
                                     <h3>College</h3>
@@ -628,6 +643,17 @@ export function PlayerQuickView({
                               <>
                                 {shownAwards.length > 0 ? <AwardsStrip awards={shownAwards} /> : null}
                                 {bio ? <BioGrid bio={pqvBioForContext(bio, isSim)} /> : null}
+                                {detail?.adp && detail.adp.adp != null ? (
+                                  <section className="pqv-stat-season" data-testid="pqv-adp">
+                                    <h3>Market ADP</h3>
+                                    <p className="text-label" style={{ color: "var(--color-text-secondary)" }}>
+                                      {detail.adp.label} {detail.adp.adp.toFixed(1)}
+                                      {detail.adp.our_rank != null ? ` · our rank ${detail.adp.our_rank}` : ""}
+                                      {detail.adp.verdict ? ` · ${detail.adp.read}` : ""}
+                                    </p>
+                                    {detail.adp.source ? <AdpCredit asOf={detail.adp.source.as_of} /> : null}
+                                  </section>
+                                ) : null}
                               </>
                             )}
                           </div>
@@ -657,7 +683,7 @@ export function PlayerQuickView({
                   deliberately never carries (see this file's own header doc
                   comment). */}
               <ButtonLink
-                variant="secondary"
+                variant="ghost"
                 fullWidth
                 href={`/players/${encodeURIComponent(identity.leagueId)}/${encodeURIComponent(
                   identity.player_id,
@@ -666,13 +692,13 @@ export function PlayerQuickView({
                 Open Full Profile
               </ButtonLink>
               <ButtonLink
-                variant="secondary"
+                variant="ghost"
                 fullWidth
                 href={`/player-compare/${encodeURIComponent(identity.leagueId)}?a=${encodeURIComponent(
                   identity.player_id,
                 )}&name=${encodeURIComponent(identity.leagueName || "")}`}
               >
-                Compare this player
+                Compare
               </ButtonLink>
             </div>
           ) : null}

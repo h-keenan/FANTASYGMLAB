@@ -100,6 +100,7 @@ export function HeadlineTiles({ rows, onExplore }: { rows: StatRowModel[]; onExp
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   if (rows.length === 0) return null;
+  const wrapStyle = rows.length > 3 ? styles.tileHalf : styles.tileWrap;
   return (
     <View style={styles.strip}>
       {rows.map((row) => {
@@ -108,13 +109,13 @@ export function HeadlineTiles({ rows, onExplore }: { rows: StatRowModel[]; onExp
           <GlassCard radius="md" padding="sm" style={styles.tile}>
             <AppText style={styles.tileLabel} numberOfLines={2}>{row.label.toUpperCase()}</AppText>
             <AppText style={styles.tileValue}>{row.value}</AppText>
-            {row.percentile != null ? <AppText style={[styles.tilePct, { color: tint }]}>{ordinal(row.percentile)} pct</AppText> : null}
+            {row.percentile != null ? <AppText style={[styles.tilePct, { color: tint }]}>{ordinal(row.percentile)} pct</AppText> : row.caption ? <AppText style={styles.tileSub}>{row.caption}</AppText> : null}
           </GlassCard>
         );
         return row.explorerKey && onExplore ? (
           <Pressable
             key={row.key}
-            style={styles.tileWrap}
+            style={wrapStyle}
             accessibilityRole="button"
             accessibilityLabel={`${row.label} percentile explorer`}
             onPress={() => onExplore({ key: row.explorerKey as string, label: row.label })}
@@ -122,7 +123,7 @@ export function HeadlineTiles({ rows, onExplore }: { rows: StatRowModel[]; onExp
             {tile}
           </Pressable>
         ) : (
-          <View key={row.key} style={styles.tileWrap}>{tile}</View>
+          <View key={row.key} style={wrapStyle}>{tile}</View>
         );
       })}
     </View>
@@ -148,8 +149,11 @@ function createStyles(colors: ThemeColors) {
     pct: { minWidth: 38, textAlign: 'right', fontSize: FS.label, fontWeight: '700' },
     trend: { fontSize: FS.label },
     more: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent, paddingTop: spacing.xs },
-    strip: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+    strip: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
     tileWrap: { flex: 1 },
+    // Four tiles sit two by two: each takes just under half the row.
+    tileHalf: { flexGrow: 1, flexShrink: 1, flexBasis: '45%' },
+    tileSub: { fontSize: FS.caption, color: colors.textSecondary },
     tile: {
       flex: 1,
       gap: 2,
