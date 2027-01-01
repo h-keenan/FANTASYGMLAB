@@ -65,11 +65,27 @@ it("the lit tab is one of the bar's tabs", () => {
 });
 
 it("the side menu adds a group only on the Sim places", () => {
-  assert.equal(placeMenuGroup(league), null);
-  assert.equal(placeMenuGroup({ kind: "all" }), null);
-  assert.deepEqual(placeMenuGroup(simHome)?.items.map((i) => i.label), ["Fantasy Sim home", "Leagues", "Daily Season", "The Gauntlet"]);
-  assert.deepEqual(placeMenuGroup(simHome)?.items.map((i) => i.label), ["Fantasy Sim home", "Leagues", "Daily Season", "The Gauntlet"]);
-  assert.deepEqual(placeMenuGroup(simLeague)?.items.map((i) => i.label), ["Fantasy Sim home", "League home", "Team", "Players", "Trades", "Chat"]);
+  const on = { sim: { daily: true, gauntlet: true, chat: true } };
+  assert.equal(placeMenuGroup(league, on), null);
+  assert.equal(placeMenuGroup({ kind: "all" }, on), null);
+  assert.deepEqual(placeMenuGroup(simHome, on)?.items.map((i) => i.label), ["Fantasy Sim home", "Leagues", "Daily Season", "The Gauntlet"]);
+  assert.deepEqual(placeMenuGroup({ kind: "solo", gameId: "G1" }, on)?.items.map((i) => i.label), ["Fantasy Sim home", "Leagues", "Daily Season", "The Gauntlet"]);
+  assert.deepEqual(placeMenuGroup(simLeague, on)?.items.map((i) => i.label), ["Fantasy Sim home", "League home", "Team", "Players", "Trades", "League standings", "Chat"]);
+});
+
+it("a Sim page that is off, or not answered yet, is not listed; Friends leagues, Leagues and the league pages always are", () => {
+  // No options at all is the state before the server has answered: nothing switchable is drawn, so nothing flashes and vanishes.
+  assert.deepEqual(placeMenuGroup(simHome)?.items.map((i) => i.key), ["home", "leagues"]);
+  assert.deepEqual(placeMenuGroup(simHome, { sim: { daily: true, gauntlet: false, chat: false } })?.items.map((i) => i.key), ["home", "leagues", "daily"]);
+  assert.deepEqual(placeMenuGroup(simHome, { sim: { daily: false, gauntlet: true, chat: false } })?.items.map((i) => i.key), ["home", "leagues", "gauntlet"]);
+  assert.deepEqual(placeMenuGroup(simLeague)?.items.map((i) => i.key), ["sim", "home", "team", "players", "trades", "league"]);
+  assert.deepEqual(placeMenuGroup(simLeague, { sim: { daily: true, gauntlet: true, chat: true } })?.items.map((i) => i.key), ["sim", "home", "team", "players", "trades", "league", "chat"]);
+});
+
+it("no menu row says Ranked", () => {
+  for (const place of [simHome, simLeague, { kind: "solo", gameId: "G1" } as Place]) {
+    for (const item of placeMenuGroup(place, { sim: { daily: true, gauntlet: true, chat: true } })?.items ?? []) assert.ok(!/ranked/i.test(item.label), item.label);
+  }
 });
 
 it("a place has one key whatever page you are on in it", () => {

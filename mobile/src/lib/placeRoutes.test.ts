@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { placeKey, type Place } from './headerPlace.ts';
 import { resetPlaceMemory, rememberRoute, routeForSwitch } from './placeMemory.ts';
-import { homeRouteFor, isPlaceRootRoute, landingRoute, placeBarActive, placeBarTabs, placeForRoute, placeTabTarget, rememberedRouteApplies } from './placeRoutes.ts';
+import { homeRouteFor, isPlaceRootRoute, landingRoute, placeBarActive, placeBarTabs, placeForRoute, placeMenuRows, placeMenuTarget, placeTabTarget, rememberedRouteApplies } from './placeRoutes.ts';
 import { espnRouteSupported } from './leaguePlatform.ts';
 import { ALL_ROUTES } from '../navigation/routeTable.ts';
 
@@ -102,3 +102,40 @@ test("a friends league's draft room and season review keep that league's bar and
     assert.equal(isPlaceRootRoute(name), false, name);
   }
 });
+
+const allOn = { daily: true, gauntlet: true, chat: true };
+
+test('the app menu lists the Fantasy Sim group of a Sim place, each row with a page that exists', () => {
+  const home = placeMenuRows({ kind: 'simHome', page: 'home' }, allOn);
+  assert.deepEqual(home?.rows.map((r) => [r.label, r.target.name]), [
+    ['Fantasy Sim home', 'GmGame'],
+    ['Leagues', 'SimLeagues'],
+    ['Daily Season', 'SimDailyBoard'],
+    ['The Gauntlet', 'SimGauntlet'],
+  ]);
+  const sim = placeMenuRows({ kind: 'simLeague', id: 'S1', section: 'home' }, allOn);
+  assert.deepEqual(sim?.rows.map((r) => [r.label, r.target.name, r.target.params]), [
+    ['Fantasy Sim home', 'GmGame', undefined],
+    ['League home', 'SimLeagueDetail', { id: 'S1' }],
+    ['Team', 'SimLeagueLineup', { id: 'S1' }],
+    ['Players', 'SimLeaguePlayers', { id: 'S1' }],
+    ['Trades', 'SimLeagueTrades', { id: 'S1' }],
+    ['League standings', 'SimLeagueFeed', { id: 'S1' }],
+    ['Chat', 'SimLeagueChat', { id: 'S1' }],
+  ]);
+  for (const row of [...(home?.rows ?? []), ...(sim?.rows ?? [])]) assert.ok(ALL_ROUTES.includes(row.target.name as never), row.target.name);
+});
+
+test('the app menu leaves out switched-off pages, and a real league or All your leagues has no Sim group', () => {
+  assert.deepEqual(placeMenuRows({ kind: 'simHome', page: 'home' })?.rows.map((r) => r.key), ['home', 'leagues']);
+  assert.deepEqual(placeMenuRows({ kind: 'simHome', page: 'home' }, { daily: false, gauntlet: true, chat: false })?.rows.map((r) => r.key), ['home', 'leagues', 'gauntlet']);
+  assert.deepEqual(placeMenuRows({ kind: 'simLeague', id: 'S1', section: 'home' })?.rows.map((r) => r.key), ['sim', 'home', 'team', 'players', 'trades', 'league']);
+  assert.equal(placeMenuRows(league, allOn), null);
+  assert.equal(placeMenuRows({ kind: 'all' }, allOn), null);
+  assert.equal(placeMenuTarget(league, 'home'), null);
+});
+
+test('a solo game lists the Sim home group', () => {
+  assert.deepEqual(placeMenuRows({ kind: 'solo', gameId: 'G1' })?.rows.map((r) => r.key), ['home', 'leagues']);
+});
+
