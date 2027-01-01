@@ -98,7 +98,7 @@ export function SimStatusChips({ game, onTab }: { game: SimGame; onTab: (tab: Si
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.xs },
-    bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 52, paddingVertical: 4 },
+    bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 52, paddingVertical: spacing.xs },
     icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     week: { flexGrow: 1, flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     season: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
