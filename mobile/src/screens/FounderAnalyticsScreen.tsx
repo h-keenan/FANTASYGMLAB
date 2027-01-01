@@ -31,9 +31,9 @@ import {
   performanceRows,
   platformLine,
   storageBadge,
-  summaryTiles,
   type FounderRow,
 } from '../lib/founderAnalytics';
+import { founderBlocks, isReportAvailable, unavailableNote } from '../lib/founderAnalyticsBlocks';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -114,15 +114,23 @@ export default function FounderAnalyticsScreen() {
           </AppText>
         ))}
 
-        <View style={styles.tiles}>
-          {summaryTiles(report).map((tile) => (
-            <AnimatedCard key={tile.key} disabled style={styles.tile}>
-              <AppText style={styles.tileValue}>{tile.value}</AppText>
-              <AppText style={styles.muted}>{tile.label}</AppText>
-            </AnimatedCard>
-          ))}
-        </View>
+        {!isReportAvailable(report) ? (
+          <AnimatedCard disabled style={{ ...styles.storage, borderColor: colors.premium }}>
+            <AppText style={[styles.storageTitle, { color: colors.premium }]}>Not available</AppText>
+            <AppText style={styles.body}>{unavailableNote(report)}</AppText>
+          </AnimatedCard>
+        ) : null}
 
+        {founderBlocks(report).map((block) => (
+          <React.Fragment key={block.key}>
+            <SectionHeading title={block.title} />
+            {block.note ? <AppText style={styles.muted}>{block.note}</AppText> : null}
+            {rows(block.rows, '')}
+          </React.Fragment>
+        ))}
+
+        {!isReportAvailable(report) ? null : (
+        <>
         {accountCensusRows(report).length > 0 ? (
           <>
             <SectionHeading title="Accounts (Supabase Auth)" />
@@ -205,6 +213,8 @@ export default function FounderAnalyticsScreen() {
             {note}
           </AppText>
         ))}
+        </>
+        )}
       </>
     );
   }

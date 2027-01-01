@@ -3540,7 +3540,10 @@ export interface FounderAnalyticsProductModule {
 export interface FounderAnalyticsNamedCount {
   event: string;
   label: string;
-  count: number;
+  /** null when the count could not be read ("Not available") or no build sends the event ("Not tracked"). */
+  count: number | null;
+  status?: "not_tracked";
+  available?: boolean;
 }
 
 export interface FounderAnalyticsFeatureUse {
@@ -3647,16 +3650,23 @@ export interface FounderAccountCensus {
 }
 
 export interface FounderAnalyticsReport {
+  /** False when the event log could not be read: every number is then absent, never 0. Absent on older servers (treat as true). */
+  available?: boolean;
+  read_source?: string;
+  /** Corrected blocks (audience, funnel, sign-ups, imports, freshness); formatted by lib/founderAnalyticsBlocks. */
+  audience?: Record<string, unknown>;
+  onboarding_conversion?: Record<string, unknown>;
+  data_freshness?: Record<string, unknown>;
   /** Supabase Auth account census; absent on older servers. */
   account_census?: FounderAccountCensus;
   window_key: string;
   window_label: string;
   measured: boolean;
-  event_count: number;
-  sessions: number;
-  anonymous_users: number;
-  bot_filtered_sessions?: number;
-  hashed_accounts: number;
+  event_count: number | null;
+  sessions: number | null;
+  anonymous_users: number | null;
+  bot_filtered_sessions?: number | null;
+  hashed_accounts: number | null;
   product_modules: FounderAnalyticsProductModule[];
   decision_engagement: FounderAnalyticsNamedCount[];
   premium: FounderAnalyticsNamedCount[];

@@ -50,8 +50,8 @@ describe("FounderAnalyticsContent", () => {
     expect(screen.getByText("Durable: Supabase")).toBeInTheDocument();
     expect(screen.getByText("All app instances (Supabase-backed) — not host-local.")).toBeInTheDocument();
 
-    expect(screen.getByText("128")).toBeInTheDocument(); // event_count tile
-    expect(screen.getByText("42")).toBeInTheDocument(); // sessions tile
+    // The old Events / Sessions / Anonymous / Accounts tiles are gone (2026-12-31): the corrected blocks replace them.
+    expect(screen.queryByText("Anonymous users")).not.toBeInTheDocument();
 
     expect(screen.getByText("trade hub")).toBeInTheDocument();
     expect(screen.getByText("Trade Hub opened")).toBeInTheDocument();
@@ -199,5 +199,65 @@ describe("FounderAnalyticsContent", () => {
     );
     expect(screen.getByTestId("practice-funnel-all")).toHaveTextContent("2 users · 50% of previous");
     expect(screen.getByTestId("practice-funnel-start_here")).toHaveTextContent("Beginner Start here path (2)");
+  });
+});
+
+
+describe("FounderAnalyticsContent corrected blocks", () => {
+  const blocks = {
+    audience: { windows: { dau: { unique_visitors: 3 }, wau: { unique_visitors: 7 }, mau: { unique_visitors: 20, registered_users: 5, guest_users: 9, engaged_users: 4, sessions: 31 } } },
+    onboarding_conversion: {
+      steps: [
+        { step: "visit", label: "Visited (any event)", in_chain: true, persons: 20, pct_of_previous: null },
+        { step: "import_completed", label: "Completed a league import", in_chain: true, persons: 6, pct_of_previous: 30 },
+        { step: "signup_completed", label: "Completed sign-up", in_chain: false, persons: 5, pct_of_previous: null },
+        { step: "first_league_view", label: "Viewed a league (Today / Game Plan)", in_chain: true, persons: 4, pct_of_previous: 66.7 },
+      ],
+      league_views: { persons: 7, by_platform: { web: 5, ios: 2, android: 0 } },
+      auth_signups: { available: false, reason: "Auth could not be read", new_permanent_accounts: null },
+      signups_any_order: { persons_total: 5, signed_up_before_import: 2, signed_up_after_import: 2, signed_up_never_imported: 1 },
+      imports: { by_provider: { sleeper: { started_persons: 8, completed_persons: 6, failed_persons: 1, stranded_persons: 1, completion_pct_of_attempted: 75 } } },
+      platforms: { web: { events: 90, persons: 15 }, ios: { events: 0, persons: 0 }, android: { events: 0, persons: 0 } },
+    },
+    data_freshness: { read_source: "supabase", overall: { age_seconds: 30 }, groups: { imports: { age_seconds: null } } },
+  };
+
+  it("shows audience, funnel with sign-up beside it, imports, freshness and platform split; a missing Auth read is Not available", () => {
+    render(<FounderAnalyticsContent data={report(blocks as never)} windowKey="7d" onWindowChange={vi.fn()} />);
+    expect(screen.getByText("3 / 7 / 20")).toBeInTheDocument();
+    expect(screen.getByText("Viewed a league (Today / Game Plan)")).toBeInTheDocument();
+    expect(screen.getByText("Completed sign-up (measured on its own)")).toBeInTheDocument();
+    expect(screen.getByText("7 (5 / 2 / 0)")).toBeInTheDocument();
+    expect(screen.getByText("Not available")).toBeInTheDocument();
+    expect(screen.getByText("Durable log (all users)")).toBeInTheDocument();
+    expect(screen.getAllByText("No events in this window").length).toBe(2);
+  });
+
+  it("a failed read shows Not available and none of the sections that would read as zero", () => {
+    render(
+      <FounderAnalyticsContent
+        data={report({ available: false, event_count: null, partial_notes: ["Not available: the log could not be read."] } as never)}
+        windowKey="7d"
+        onWindowChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("report-unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("Decision engagement")).not.toBeInTheDocument();
+    expect(screen.queryByText("Errors")).not.toBeInTheDocument();
+  });
+
+  it("shows Not tracked and Not available instead of 0 in the count lists", () => {
+    render(
+      <FounderAnalyticsContent
+        data={report({
+          decision_engagement: [{ event: "first_game_plan_seen", label: "Game Plan seen", count: null, status: "not_tracked" }],
+          premium: [{ event: "subscribed", label: "Subscribed", count: null, available: false }],
+        })}
+        windowKey="7d"
+        onWindowChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Not tracked")).toBeInTheDocument();
+    expect(screen.getAllByText("Not available").length).toBeGreaterThan(0);
   });
 });

@@ -1,4 +1,5 @@
 import type { FounderAnalyticsReport } from './api';
+import { countText } from './founderAnalyticsBlocks.ts';
 
 /**
  * Founder Analytics helpers. `isFounderSession` mirrors web-next's
@@ -34,10 +35,10 @@ export function storageBadge(storage: FounderAnalyticsReport['storage']): { dura
 
 export function summaryTiles(r: FounderAnalyticsReport): FounderRow[] {
   return [
-    { key: 'events', label: 'Events', value: n(r.event_count) },
-    { key: 'sessions', label: 'Sessions', value: n(r.sessions) },
-    { key: 'anon', label: 'Anonymous users', value: n(r.anonymous_users) },
-    { key: 'accounts', label: 'Accounts', value: n(r.hashed_accounts) },
+    { key: 'events', label: 'Events', value: n(r.event_count ?? 0) },
+    { key: 'sessions', label: 'Sessions', value: n(r.sessions ?? 0) },
+    { key: 'anon', label: 'Anonymous users', value: n(r.anonymous_users ?? 0) },
+    { key: 'accounts', label: 'Accounts', value: n(r.hashed_accounts ?? 0) },
   ];
 }
 
@@ -49,8 +50,8 @@ export function moduleRows(r: FounderAnalyticsReport): FounderRow[] {
   }));
 }
 
-export function namedCountRows(items: { event: string; label: string; count: number }[]): FounderRow[] {
-  return items.map((i) => ({ key: i.event, label: i.label, value: n(i.count) }));
+export function namedCountRows(items: { event: string; label: string; count: number | null; status?: string; available?: boolean }[]): FounderRow[] {
+  return items.map((i) => ({ key: i.event, label: i.label, value: countText(i) }));
 }
 
 export function featureUseRows(r: FounderAnalyticsReport): FounderRow[] {
