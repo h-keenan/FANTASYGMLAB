@@ -5,6 +5,7 @@ import math
 import re
 import threading
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Mapping, Sequence
 import numpy as np
 import pandas as pd
@@ -418,6 +419,12 @@ _POOLS_LOCK = threading.Lock()
 _POOLS_MEMO: tuple[tuple, PositionPools] | None = None
 
 
+def _hour_now() -> str:
+    """The current UTC hour. Who counts as a current player depends on the date too, so a set of groups never outlives its hour."""
+
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
+
+
 def _frame_version(players_df: pd.DataFrame | None) -> tuple | None:
     """A key for one loaded frame version, or None when the frame does not say which version it is."""
 
@@ -426,7 +433,8 @@ def _frame_version(players_df: pd.DataFrame | None) -> tuple | None:
     prefix = players_df.attrs.get("public_player_fingerprint_prefix")
     if not prefix:
         return None
-    return (str(prefix), len(players_df), len(players_df.columns), str(players_df["player_id"].iloc[0]) if "player_id" in players_df.columns else "")
+    first = str(players_df["player_id"].iloc[0]) if "player_id" in players_df.columns else ""
+    return (str(prefix), len(players_df), len(players_df.columns), first, _hour_now())
 
 
 def pools_for(players_df: pd.DataFrame | None) -> PositionPools:

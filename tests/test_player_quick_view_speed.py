@@ -112,6 +112,7 @@ def test_overall_rating_and_a_stat_percentile_match_a_direct_ranking():
 
 
 def test_the_eligible_pool_is_filtered_once_then_not_again(monkeypatch):
+    monkeypatch.setattr(player_quick_view, "_hour_now", lambda: "2027-01-01T04")
     frame = _frame()
     calls = []
     real = player_quick_view.filter_current_fantasy_players
@@ -136,6 +137,15 @@ def test_a_new_frame_version_is_not_served_from_the_old_groups():
     after = _call(second, "p9", pro=True)["stats"]["overall_rating"]
     assert after == player_quick_view.OVERALL_RATING_MAX
     assert before != after
+
+
+def test_groups_are_built_again_when_the_hour_changes(monkeypatch):
+    frame = _frame()
+    monkeypatch.setattr(player_quick_view, "_hour_now", lambda: "2027-01-01T04")
+    groups = player_quick_view.pools_for(frame)
+    assert player_quick_view.pools_for(frame) is groups
+    monkeypatch.setattr(player_quick_view, "_hour_now", lambda: "2027-01-01T05")
+    assert player_quick_view.pools_for(frame) is not groups
 
 
 def test_free_never_gets_a_pro_field_from_groups_a_pro_call_built():
