@@ -26,6 +26,7 @@ export function ExpandRow({
   caption,
   chips,
   action,
+  badge,
   children,
   testId,
   label,
@@ -53,6 +54,8 @@ export function ExpandRow({
   chips?: ReactNode;
   /** The row's one button / link; sits outside the toggle so it is usable collapsed. */
   action?: ReactNode;
+  /** A status chip on the TITLE line (Worth a look, Possibly inactive): it wraps under a long name instead of taking a column from the text. Not interactive; use `action` for a button. */
+  badge?: ReactNode;
   /** The detail behind the tap. Omit for a row that is only a line + action. */
   children?: ReactNode;
   testId?: string;
@@ -73,7 +76,14 @@ export function ExpandRow({
     <>
       {leading ?? (icon ? <IconTile icon={icon} tone={tone} topic={topic} /> : null)}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body font-semibold leading-snug">{title}</span>
+        {badge ? (
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 text-body font-semibold leading-snug">{title}</span>
+            {badge}
+          </span>
+        ) : (
+          <span className="text-body font-semibold leading-snug">{title}</span>
+        )}
         {caption ? (
           <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
             {caption}

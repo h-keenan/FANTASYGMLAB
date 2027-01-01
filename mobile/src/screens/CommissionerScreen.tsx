@@ -285,7 +285,7 @@ function TeamRow({
       title={team.team_name}
       caption={caption || undefined}
       chips={expandable && interpretation ? <ToneBadge label={`${interpretation} · ${CONFIDENCE_LABEL[team.confidence]}`} color={colors.textTertiary} /> : undefined}
-      action={<ToneBadge label={BAND_LABEL[team.band]} color={toneColor(team.band)} />}
+      badge={<ToneBadge label={BAND_LABEL[team.band]} color={toneColor(team.band)} />}
       defaultOpen={team.band === 'strong'}
     >
       {expandable ? (
@@ -537,7 +537,7 @@ function CollusionRow({
       leading={<PairAvatars pair={pair} teams={teams} />}
       title={pair.headline}
       caption={`${pair.summary} · ${CONFIDENCE_LABEL[pair.confidence]}`}
-      action={<ToneBadge label={BAND_LABEL[pair.band]} color={toneColor(pair.band)} />}
+      badge={<ToneBadge label={BAND_LABEL[pair.band]} color={toneColor(pair.band)} />}
       defaultOpen
     >
       <Bullets title="Evidence" items={pair.evidence} styles={styles} icon="alert" color={toneColor(pair.band)} />
@@ -572,7 +572,7 @@ function InactiveRow({
       leading={<TeamAvatar avatarId={avatar} name={manager.team_name} size={32} />}
       title={manager.team_name}
       caption={manager.owner_name || undefined}
-      action={<ToneBadge label="Possibly inactive" color={accent} />}
+      badge={<ToneBadge label="Possibly inactive" color={accent} />}
       defaultOpen
     >
       <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={manager.roster_id} name={manager.team_name} ownerName={manager.owner_name} avatarId={avatar} textStyle={styles.teamLink}>

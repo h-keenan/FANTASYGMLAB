@@ -30,6 +30,7 @@ export function ExpandRow({
   caption,
   chips,
   action,
+  badge,
   children,
   testID,
   label,
@@ -53,6 +54,8 @@ export function ExpandRow({
   /** Optional wrapping chip strip (status pills) under the line. */
   chips?: ReactNode;
   action?: ReactNode;
+  /** A status chip on the TITLE line (Worth a look, Possibly inactive): it wraps under a long name instead of taking a column from the text. Not pressable; use `action` for a button. */
+  badge?: ReactNode;
   children?: ReactNode;
   testID?: string;
   label: string;
@@ -68,7 +71,14 @@ export function ExpandRow({
     <>
       {leading ?? (icon ? <IconTile icon={icon} tone={tone} topic={topic} /> : null)}
       <View style={styles.text}>
-        <AppText style={styles.title}>{title}</AppText>
+        {badge ? (
+          <View style={styles.titleRow}>
+            <AppText style={[styles.title, styles.titleText]}>{title}</AppText>
+            {badge}
+          </View>
+        ) : (
+          <AppText style={styles.title}>{title}</AppText>
+        )}
         {caption ? (typeof caption === 'string' ? <AppText style={styles.caption}>{caption}</AppText> : caption) : null}
         {chips ? <View style={styles.chips}>{chips}</View> : null}
       </View>
@@ -124,6 +134,8 @@ function createStyles(colors: ThemeColors) {
     toggle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: EXPAND_ROW_MIN_HEIGHT },
     text: { flex: 1, minWidth: 0 },
     title: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+    titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: 4 },
+    titleText: { flexShrink: 1 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: spacing.xs },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     chevron: { fontSize: FS.bodySm, color: colors.textTertiary },

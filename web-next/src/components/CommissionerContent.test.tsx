@@ -66,6 +66,16 @@ describe("CommissionerContent", () => {
     expect(screen.getByText("5 of 6 weeks flagged", { exact: false })).toBeTruthy();
   });
 
+  it("puts the status chip on the team's title line, not in a column beside the text", async () => {
+    vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
+    await screen.findByText("Tanker");
+    const toggle = screen.getByTestId("integrity-team-6-toggle");
+    const titleLine = screen.getByText("Tanker").parentElement as HTMLElement;
+    expect(toggle).toContainElement(titleLine);
+    expect(titleLine).toHaveTextContent(/Tanker.*(Worth a look|Strong)/);
+  });
+
   it("keeps the page up while a rule change re-reads, and a failed re-read only adds the quiet strip", async () => {
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValueOnce(body());
     render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
