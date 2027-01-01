@@ -6,6 +6,7 @@ import { collapsedModuleProblems } from "@/components/ui/assertCompactInformativ
 import { api, type DashboardResponse } from "@/lib/api";
 
 // The full-feed panel behind the News row has its own test (DashboardAlerts.test.tsx); the News row reads the feed.
+vi.mock("@/lib/useAppRouter", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/components/DashboardAlerts", () => ({ DashboardAlerts: () => <div data-testid="dashboard-alerts" />, ALERTS_SECTION_HASH: "alerts" }));
 
 const FIXTURE: DashboardResponse = {
@@ -73,6 +74,12 @@ function expandModule(title: RegExp | string) {
 }
 
 describe("DashboardContent", () => {
+  it("offers Remove under the deleted-league sentence", () => {
+    render(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, reason: "league_deleted" }} />);
+    expect(screen.getByText("Sleeper says this league no longer exists.", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove this league" })).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     window.localStorage.clear();
     window.location.hash = "";

@@ -31,7 +31,8 @@ import { buildBeginnerWeekly } from "@/lib/beginnerWeekly";
 import { buildDecisionQueue } from "@/lib/decisionQueue";
 import { nextLockAtMs } from "@/lib/lineupLock";
 import { useWaiverCut } from "@/lib/useWaiverCut";
-import { notReadyReasonMessage, todayEmptyRosterCopy } from "@/lib/notReadyMessages";
+import { LEAGUE_DELETED_REASON, notReadyReasonMessage, todayEmptyRosterCopy } from "@/lib/notReadyMessages";
+import { RemoveLeagueAction } from "@/components/RemoveLeagueAction";
 import { isTradeItem } from "@/lib/dashboardLayout";
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from "@/lib/teamStatus";
 import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from "@/lib/todayView";
@@ -333,6 +334,13 @@ export function DashboardContent({
       {sample ? null : <TradeDeadlineCard leagueId={leagueId} ideas={ideas} totalIdeas={tradeItems.length} href={ideaHref} />}
 
       {sample ? null : <DirectionCheckinCard leagueId={leagueId} leagueName={leagueName} lens={lens} />}
+
+      {!sample && data.reason === LEAGUE_DELETED_REASON ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>{notReady}</p>
+          <RemoveLeagueAction leagueId={leagueId} />
+        </div>
+      ) : null}
 
       <TodayOverview
         overview={overview}

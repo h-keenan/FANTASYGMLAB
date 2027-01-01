@@ -1,6 +1,4 @@
 import { importedPlatformLabel, leagueServes, leaguePlatformName } from '../lib/leaguePlatform';
-import NotReadyState from '../components/NotReadyState';
-import { LEAGUE_DELETED_MESSAGE, LEAGUE_DELETED_REASON } from '../lib/notReadyMessages';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { matchupReasonMessage } from '../lib/notReadyPages';
 import { matchupNoDataMessage } from '../lib/notReadyCopy';
@@ -101,6 +99,8 @@ import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import NotReadyState from '../components/NotReadyState';
+import { LEAGUE_DELETED_MESSAGE, LEAGUE_DELETED_REASON } from '../lib/notReadyMessages';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
 

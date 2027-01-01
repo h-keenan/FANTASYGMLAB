@@ -1,6 +1,4 @@
 import { bandColorVar } from "@/lib/verdictToneCss";
-import { UnresolvedAssets } from "@/components/UnresolvedAssets";
-import { unresolvedHeld, type HeldAsset, type UnresolvedAsset } from "@/lib/tradeUnresolved";
 import { mergeSearchMatches, useAccumulatedPlayerSearch } from "@/lib/leaguePlayerSearch";
 import { dropAssetsNotOnPartner, heldAssetsLine, partnerChangeLine, remapHeldAssets } from "@/lib/heldAssets";
 import { toUserErrorMessage } from "@/lib/errorMessages";
@@ -87,6 +85,8 @@ import { dealSizeFor, valueDirectionLabel } from "@/lib/tradeValueBands.generate
 import { importedPlatformLabel, isEspnLeagueId } from "@/lib/leaguePlatform";
 import { useLatestGate } from "@/lib/useLatestGate";
 import type { MultiTransfer } from "@/lib/multiTeamTrade";
+import { UnresolvedAssets } from "@/components/UnresolvedAssets";
+import { unresolvedHeld, type HeldAsset, type UnresolvedAsset } from "@/lib/tradeUnresolved";
 
 /**
  * Trade Analyzer (Revision 15) — the manual "evaluate an offer you
