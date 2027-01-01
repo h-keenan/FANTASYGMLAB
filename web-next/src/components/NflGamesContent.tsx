@@ -78,7 +78,10 @@ function NflGameRow({ game }: { game: DeskGameView }) {
         {sides.map((side) => (
           <span key={side.code} className="flex items-center gap-2">
             <TeamHelmet team={side.code} size={28} />
-            <span className="kit-row-title min-w-[4.75rem] flex-1">{nflTeamName(side.code)}</span>
+            <span className="kit-row-title min-w-0 flex-1">
+              <span className="max-[359px]:hidden">{nflTeamName(side.code)}</span>
+              <span className="min-[360px]:hidden">{side.code}</span>
+            </span>
             <span className="shrink-0 pl-2 tabular-nums font-bold" style={{ color: "var(--color-text-primary)" }}>{side.score ?? ""}</span>
           </span>
         ))}

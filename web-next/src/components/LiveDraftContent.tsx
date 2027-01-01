@@ -125,7 +125,7 @@ function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; pr
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <PlayerIdentityTrigger identity={{ ...rec, sourceLabel: "Live Draft" }} className="flex min-w-0 flex-1 basis-40 items-center gap-3">
+        <PlayerIdentityTrigger identity={{ ...rec, sourceLabel: "Live Draft" }} className="flex min-w-0 flex-1 basis-40 max-[389px]:basis-full items-center gap-3">
           <div className="min-w-0 flex-1">
             <CompactPlayerCard
               player={{ id: rec.player_id, name: rec.name || `Player ${rec.player_id}`, position: rec.position, team: rec.team, tier: rec.tier }}
