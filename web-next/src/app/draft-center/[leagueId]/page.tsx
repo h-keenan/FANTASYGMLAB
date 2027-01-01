@@ -29,7 +29,8 @@ export default function DraftCenterPage() {
   const { lens, lensReady } = useValuationLens(leagueId);
 
   // College prospect scouting moved to Players > Prospects (2026-11-16 nav consolidation): old Scouting links follow it.
-  const wantsScouting = searchParams.get("tab") === "scouting";
+  // A retired ?tab=prospects link (the Draft tab that was removed) goes the same way.
+  const wantsScouting = searchParams.get("tab") === "scouting" || searchParams.get("tab") === "prospects";
   useEffect(() => {
     if (wantsScouting) router.replace(prospectsHref(leagueId, leagueName));
   }, [wantsScouting, leagueId, leagueName, router]);
@@ -49,7 +50,7 @@ export default function DraftCenterPage() {
   if (authLoading || !session || !lensReady || wantsScouting) {
     return <LoadingScreen label="Draft" layout="list" wide />;
   }
-  return <DraftCenterLoader leagueId={leagueId} leagueName={leagueName} lens={lens} initialTab={parseDraftCenterTab(searchParams.get("tab"))} />;
+  return <DraftCenterLoader leagueId={leagueId} leagueName={leagueName} lens={lens} initialTab={parseDraftCenterTab(searchParams.get("tab"))} onOpenProspects={() => router.push(prospectsHref(leagueId, leagueName))} />;
 }
 
 // Keep ?tab= in the address bar so a tab is linkable/refreshable without a navigation.
@@ -60,7 +61,7 @@ function syncTabToUrl(tab: DraftCenterTab) {
   window.history.replaceState(null, "", url);
 }
 
-function DraftCenterLoader({ leagueId, leagueName, lens, initialTab }: { leagueId: string; leagueName: string; lens: string; initialTab: DraftCenterTab }) {
+function DraftCenterLoader({ leagueId, leagueName, lens, initialTab, onOpenProspects }: { leagueId: string; leagueName: string; lens: string; initialTab: DraftCenterTab; onOpenProspects: () => void }) {
   const subject = `${leagueId}|${lens}`;
   const draftCenter = useRefreshableLoad<DraftCenterResponse>((signal) => api.getLeagueDraftCenter(leagueId, lens, signal), subject, 0, "Couldn't load Draft.");
   // Picks and the caller's own roster are additive to the page: neither can blank the posture/insight cards that already
@@ -83,8 +84,8 @@ function DraftCenterLoader({ leagueId, leagueName, lens, initialTab }: { leagueI
   if (draftCenter.state.status === "error") return <ErrorState message={draftCenter.state.message} onRetry={draftCenter.retry} />;
   const data = draftCenter.state.data;
 
-  // Pro-only except Prospects: the server returns a locked payload (no cards, no posture) for Free callers; the page
-  // still opens with the free Prospects tab and pick module, and the Pro sections show the standard locked card.
+  // Pro-only except the top-prospects module: the server returns a locked payload (no cards, no posture) for Free callers; the page
+  // still opens with that free module (it links to Players > Prospects), and the Pro sections show the standard locked card.
   const proLock = data.is_premium === false ? { upsell: data.upsell ?? null } : null;
 
   return (
@@ -105,6 +106,7 @@ function DraftCenterLoader({ leagueId, leagueName, lens, initialTab }: { leagueI
       liveDiscoveryPending={discovery.state.status === "loading"}
       lens={lens}
       proLock={proLock}
+      onOpenProspects={onOpenProspects}
       onRetry={draftCenter.retry}
     />
   );

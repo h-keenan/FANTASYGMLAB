@@ -148,11 +148,11 @@ export function placeButton(place: Place, info: PlaceButtonInfo = {}): PlaceButt
 export type BarOptions = Record<string, never>;
 
 /**
- * The bottom bar for a place. A real league keeps Today, Team, Trades, League, More. "All your leagues" is Your leagues, News, More.
+ * The bottom bar for a place. A real league keeps Today, Team, Trades, League, More. "All your leagues" is Leagues, Moves, News, More (Moves and News light their own tab on their own page; inside a league they stay in More).
  * The Sim home and its pages are Home, Leagues, More (Social is the people icon in the header). Inside a shared Sim league the bar is that
  * league's own sections with the names the solo game uses: Home, Team (your lineup), Players, Trades. Chat and the commissioner have
  * no tab: a tab must never lead nowhere, and those pages are reached from the league's home. The solo game draws its own bar.
- * News is in More everywhere.
+ * Inside a league, Moves and News are in More.
  */
 export function placeBarTabs(place: Place, _opts: BarOptions = {}): BottomTab[] {
   switch (place.kind) {
@@ -166,7 +166,8 @@ export function placeBarTabs(place: Place, _opts: BarOptions = {}): BottomTab[] 
       ];
     case "all":
       return [
-        { key: "home", label: YOUR_LEAGUES_TITLE, glyph: "home" },
+        { key: "home", label: "Leagues", glyph: "home" },
+        { key: "moves", label: "Moves", glyph: "moves" },
         { key: "news", label: "News", glyph: "news" },
         { key: "more", label: "More", glyph: "more" },
       ];
@@ -189,13 +190,13 @@ export function placeBarTabs(place: Place, _opts: BarOptions = {}): BottomTab[] 
   }
 }
 
-/** The lit bar tab for a place. A page that is not one of the tabs lights its closest one, else More. */
+/** The lit bar tab for a place. A page that is not one of the tabs lights its closest one, else More. `leagueTab` is the page's own tab key where the route says it: a league's tab, or "moves" / "news" outside a league. */
 export function placeBarActive(place: Place, leagueTab?: string): string {
   switch (place.kind) {
     case "league":
       return leagueTab ?? "more";
     case "all":
-      return "home";
+      return leagueTab === "moves" || leagueTab === "news" ? leagueTab : "home";
     case "simHome":
       return place.page === "leagues" ? "leagues" : "home";
     case "simLeague":

@@ -71,10 +71,10 @@ function MyTeamPageBody() {
   }, [authLoading, session, router]);
 
   if (authLoading || !session) return <MyTeamSkeleton leagueName={leagueName} />;
-  return <MyTeamLoaded leagueId={leagueId} leagueName={leagueName} lens={lens} lensReady={lensReady} highlightPlayerId={highlightPlayerId} />;
+  return <MyTeamLoaded leagueId={leagueId} leagueName={leagueName} lens={lens} lensReady={lensReady} highlightPlayerId={highlightPlayerId} scrollToNeeds={searchParams.get("tab") === "needs"} />;
 }
 
-function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId }: { leagueId: string; leagueName: string; lens: ValuationLens; lensReady: boolean; highlightPlayerId?: string }) {
+function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId, scrollToNeeds }: { leagueId: string; leagueName: string; lens: ValuationLens; lensReady: boolean; highlightPlayerId?: string; scrollToNeeds?: boolean }) {
   // The first fetch does not wait for lens detection (see KeyedByLens / the Today page): it leaves at once; a redraft
   // league flips the lens, the body remounts and fetches again, and the skeleton holds until `lensReady`.
   const subject = `${leagueId}|${lens}`;
@@ -151,6 +151,7 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
       keepers={keepers}
       onRetrySupplements={supplementsFailed ? retrySupplements : undefined}
       onRetry={myTeamLoad.retry}
+      scrollToNeeds={scrollToNeeds}
       keeperPenaltyError={keeperPenaltyError}
       onKeeperRoundPenalty={(penalty) => {
         // Optimistic: show the choice, then reload keeper numbers from the server. A save that fails puts the old

@@ -10,7 +10,7 @@ interaction: strategy in, result out. Shareable seeds are NOT exposed (the seed
 is in the data model and engine so it can be added later).
 
 ## Season Outlook forecast (what the apps use)
-Season Outlook (GM Plan tab, web `/fantasy-sim/[leagueId]`, app `FantasySim`) is a
+Season Outlook (GM Plan tab, web `/season-forecast/[leagueId]` (the old `/fantasy-sim/[leagueId]` redirects), app `FantasySim`) is a
 one-tap forecast of the user's real league: no strategy, no setup, no storage.
 Hands-on play is the GM game (`/v1/sim/games*`); the world endpoints below are
 the older auto-GM API and no client calls them any more.

@@ -52,12 +52,13 @@ export function footerLeagueOf(params: object | null | undefined): FooterLeague 
  * League, More. Players and Waivers are not bar items on the website either: they are tabs of the Team page's own strip (Roster /
  * Players / Waivers / Matchup), so they stay reachable there. More opens the app's one menu (the where-to-go sheet).
  * Pages without a league of their own use the last league opened. With no league at all (a new account, or the last one removed) the
- * bar is web's "All your leagues" set (lib/headerPlace.ts placeBarTabs): Your leagues, News, More. The Fantasy Sim places have their own bars.
+ * bar is web's "All your leagues" set (lib/headerPlace.ts placeBarTabs): Leagues, Moves, News, More. The Fantasy Sim places have their own bars.
  */
 export function footerTabs(inLeague: boolean = true): BottomTab[] {
   if (!inLeague) {
     return [
-      { key: 'home', label: TERMS.yourLeagues, glyph: 'home' },
+      { key: 'home', label: 'Leagues', glyph: 'home' },
+      { key: 'moves', label: 'Moves', glyph: 'moves' },
       { key: 'news', label: 'News', glyph: 'news' },
       { key: 'more', label: 'More', glyph: 'more' },
     ];
@@ -119,13 +120,15 @@ export function footerActiveTab(routeName: string | null | undefined, inLeague: 
 }
 
 /** Route to lit tab outside a league, web's OUTSIDE_SEGMENT_TAB: Home is Your leagues, News has its own. */
-const OUTSIDE_ROUTE_TAB: Record<string, string> = { Home: 'home', News: 'news' };
+const OUTSIDE_ROUTE_TAB: Record<string, string> = { Home: 'home', Moves: 'moves', News: 'news' };
 
 /** Where an outside-a-league tab goes (the app's matching routes); More opens the menu instead. */
 export function footerOutsideTarget(key: string): FooterTarget | null {
   switch (key) {
     case 'home':
       return { name: 'Home' };
+    case 'moves':
+      return { name: 'Moves' };
     case 'news':
       return { name: 'News' };
     default:

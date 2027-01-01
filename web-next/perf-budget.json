@@ -17,7 +17,7 @@
     "/dynasty-rankings/[position]": 775,
     "/dynasty-tools": 766,
     "/dynasty-trade-value-chart/[[...view]]": 775,
-    "/fantasy-sim/[leagueId]": 778,
+    "/season-forecast/[leagueId]": 778,
     "/features": 775,
     "/founder-analytics": 787,
     "/games/[leagueId]": 853,

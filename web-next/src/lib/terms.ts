@@ -14,7 +14,7 @@
  * - Fantasy Sim  The draft-a-team-and-play-a-season game (/gm-game).
  * - Season Forecast  The Pro one-tap forecast of a real league (playoff odds,
  *              projected record and finish, title odds, what swings them). Lives
- *              under GM Plan (route /fantasy-sim).
+ *              under GM Plan (route /season-forecast).
  * - What-If Simulator  The Games tab where you add or drop players and watch your
  *              playoff odds move. Both read the one shared playoff-odds number
  *              (docs/decisions/one-playoff-odds.md) but are different tools, so

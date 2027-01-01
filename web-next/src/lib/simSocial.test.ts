@@ -30,7 +30,7 @@ describe("the Social counts and tabs", () => {
   });
   it("has three tabs with counts, or Community alone when friends is off, and reads ?tab=", () => {
     const tabs = socialTabs(true, { ...NO_SOCIAL_COUNTS, count: 2, chat_unread: 3 });
-    expect(tabs.map(socialTabText)).toEqual(["Friends 2", "Chats 3", "Community"]);
+    expect(tabs.map(socialTabText)).toEqual(["Friends 2", "Chats 3", "Feed"]);
     expect(socialTabs(false, NO_SOCIAL_COUNTS).map((t) => t.key)).toEqual(["community"]);
     expect([socialTabFrom("chats", true), socialTabFrom("CHATS", true), socialTabFrom("nope", true), socialTabFrom("chats", false), socialTabFrom(null, false)]).toEqual(["chats", "chats", "friends", "community", "community"]);
     expect([socialTabPath("friends"), socialTabPath("chats"), socialTabPath("community")]).toEqual(["/friends", "/friends?tab=chats", "/friends?tab=community"]);

@@ -12,9 +12,8 @@ import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { PositionStrength, RankBarsModule, RoomStrength, ValueSplit } from "@/components/MyTeamCompact";
 import { RosterSection, TeamHero } from "@/components/MyTeamRoster";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { LargeTitle } from "@/components/ui/TitleKit";
-import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, heroPrimaryAction, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from "@/lib/myTeamView";
+import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
+import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, heroPrimaryAction, isOffseasonNeed, tradeIdeasLabel } from "@/lib/myTeamView";
 import { buildRoomStrength } from "@/lib/myTeamRooms";
 import { buildStrengthTiles, valueSplitLine, type FacePlayer, type RankBar } from "@/lib/myTeamCompact";
 import { nextStepHref } from "@/components/NextSteps";
@@ -24,7 +23,7 @@ import { COMPOSITION_COLOR, type RosterTab } from "@/components/MyTeamSections";
 import { useGuillotineState } from "@/components/GuillotineCard";
 import { isActionableLineupIssue } from "@/lib/lineupLock";
 import { buildRosterComposition, buildTeamAnalysisRows } from "@/lib/myTeamAnalysis";
-import { useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { PillRow } from "@/components/PillRow";
 import type { KeepersResponse, MyTeamNeedsResponse, MyTeamResponse, TeamRanking } from "@/lib/api";
 import { RemoveLeagueAction } from "@/components/RemoveLeagueAction";
@@ -102,6 +101,7 @@ export function MyTeamContent({
   keeperPenaltyError = null,
   onRetrySupplements,
   onRetry,
+  scrollToNeeds = false,
 }: {
   /** Enables the "Act on a need" links; omitted: no links. */
   leagueId?: string;
@@ -124,9 +124,13 @@ export function MyTeamContent({
   onRetrySupplements?: () => void;
   /** Re-reads the roster: offered when the page could not read the league at all (`league_not_found`), never an empty roster. */
   onRetry?: () => void;
+  /** An old link to the Needs view (`?tab=needs`, `#needs`): scrolls to the Needs section under the roster. */
+  scrollToNeeds?: boolean;
 }) {
   const guillotine = useGuillotineState(leagueId || undefined);
-  const [tab, setTab] = useState<MyTeamTab>("roster");
+  useEffect(() => {
+    if (scrollToNeeds || (typeof window !== "undefined" && window.location.hash === "#needs")) document.getElementById("needs")?.scrollIntoView?.({ block: "start" });
+  }, [scrollToNeeds]);
   const { openPlayer } = usePlayerQuickView();
   const pageHelp = usePageHelp([BEGINNER_HELP.myTeamIntro, BEGINNER_HELP.myTeamValueTiers]);
   const notice = myTeam.reason ? myTeamReasonMessage(myTeam.reason, importedPlatformLabel(leagueId)) : null;
@@ -309,20 +313,9 @@ export function MyTeamContent({
       {/* The page's one tab row. Everything below is one hero plus small sections that read while collapsed. */}
       {leagueId ? <PageTabBar family="team" active="roster" leagueId={leagueId} leagueName={leagueName} /> : null}
       <PageTitle page="My Team" leagueName={leagueName} info={pageHelp} hideHeading />
-      {/* ONE header row: the large title left, the Roster / Needs switch right (route-overflow: the hero is the first module). */}
+      {/* ONE header row: the large title. Needs is a section under the roster, not a second tab row. */}
       <div className="flex items-center justify-between gap-3" data-testid="myteam-title-row">
         <LargeTitle>{MY_TEAM_COPY.title}</LargeTitle>
-        <div className="w-44 shrink-0">
-          <SegmentedControl<MyTeamTab>
-            ariaLabel="My team view"
-            options={[
-              { key: "roster", label: MY_TEAM_COPY.roster },
-              { key: "needs", label: MY_TEAM_COPY.needs },
-            ]}
-            active={tab}
-            onChange={setTab}
-          />
-        </div>
       </div>
       {myTeam.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeam.sleeper_data_as_of} className="block text-xs" /> : null}
       {onRetrySupplements ? <RefreshFailedStrip text="Couldn't load your team's needs and league rank." onRetry={onRetrySupplements} testId="myteam-supplements-failed" /> : null}
@@ -340,9 +333,8 @@ export function MyTeamContent({
         />
 
         {/* Room strength sits under the hero (left column from 1024, so the two columns end together); on a phone the order is unchanged. */}
-        {tab === "roster" ? <RoomStrength bars={roomBars} /> : null}
+        <RoomStrength bars={roomBars} />
 
-        {tab === "roster" ? (
           <div className="roster-rail flex flex-col gap-[var(--page-gap)]" data-testid="roster-tab">
             {tabs.map((t) => (
               <RosterSection
@@ -422,8 +414,9 @@ export function MyTeamContent({
               </Link>
             ) : null}
           </div>
-        ) : (
-          <div className="flex flex-col gap-[var(--page-gap)]" data-testid="needs-tab">
+
+        <section className="flex flex-col gap-[var(--page-gap)] scroll-mt-4" data-testid="needs-tab" aria-labelledby="needs">
+            <SectionTitle id="needs">{MY_TEAM_COPY.needs}</SectionTitle>
             {tiles.length > 0 ? <PositionStrength tiles={tiles} need={null} primary={null} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : onRetrySupplements ? null : (
               <EmptyState title="No position needs to show yet." />
             )}
@@ -438,8 +431,7 @@ export function MyTeamContent({
               {!bestBall && starters.length > 0 ? ` \u00B7 Starters ${formatScore(startersTotalValue)}` : ""}
             </p>
             {composition.length > 1 ? <ValueSplit split={{ segments: composition, color: (key) => COMPOSITION_COLOR[key] ?? "var(--color-text-muted)", line: valueSplitLine(composition) }} /> : null}
-          </div>
-        )}
+        </section>
       </div>
 
       <ValuesCredit freshness={["values", "injuries"]} />

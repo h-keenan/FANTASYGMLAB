@@ -136,7 +136,8 @@ export function hasLiveDraft(drafts: readonly { status: string }[] | null | unde
 
 /**
  * The tab Draft Center opens: a requested "live" tab falls back to Overview when no draft is live. For a Free caller
- * (`proLocked`) only Overview and Prospects exist, so Picks and Live room also fall back to Overview.
+ * (`proLocked`) only Overview exists, so Picks and Live room also fall back to Overview. Prospects is not a Draft tab any more
+ * (it lives under Players > Prospects): an old request for it opens Overview here, and the screen forwards it to Players.
  */
 export function resolveDraftTab<T extends string>(
   requested: T | 'live' | undefined,
@@ -145,5 +146,6 @@ export function resolveDraftTab<T extends string>(
 ): T | 'live' | 'overview' {
   if (proLocked && (requested === 'live' || requested === 'picks')) return 'overview';
   if (requested === 'live') return live ? 'live' : 'overview';
+  if ((requested as string) === 'prospects' || (requested as string) === 'scouting') return 'overview';
   return requested ?? 'overview';
 }

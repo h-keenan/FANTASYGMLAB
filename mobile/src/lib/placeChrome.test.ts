@@ -37,7 +37,7 @@ test('the switcher sheet closes before it navigates, never changes the page by c
   assert.match(sheet, /onRetry=\{\(\) => \{ void refetch\(\); if \(model\.simFailed\) reloadSim\(\); \}\}/); // one Try again reloads both lists when both failed
   assert.match(sheet, /model\.simFailed && !failed \?/);
   assert.doesNotMatch(sheet, /['"`]Retry['"`]/);
-  assert.match(sheet, /Real leagues/);
+  assert.match(sheet, /FantasyDesk/);
   assert.match(sheet, /Fantasy Sim/);
   assert.match(sheet, /Add a league/);
   assert.match(sheet, /Try the sample league/);

@@ -55,13 +55,13 @@ export function placeForRoute(routeName: string | null | undefined, params: obje
   }
   const league = footerLeagueOf(params);
   if (league) return { kind: 'league', leagueId: league.leagueId, leagueName: league.leagueName };
-  if (routeName === 'Home' || routeName === 'News' || routeName === 'Portfolio') return { kind: 'all' };
+  if (routeName === 'Home' || routeName === 'Moves' || routeName === 'NflGames' || routeName === 'News' || routeName === 'Portfolio') return { kind: 'all' };
   return null;
 }
 
 /** Pages that are a place's own root (their header carries the whole button); every other page of a place keeps its title and gets the crest. */
 const OPENED_ABOVE = new Set(['SimLeagueDraft', 'SimLeagueSeason']);
-const ROOT_ROUTES = new Set(['Home', 'News', 'GmGame', ...Object.keys(SIM_LEAGUE_ROUTES).filter((r) => !OPENED_ABOVE.has(r))]);
+const ROOT_ROUTES = new Set(['Home', 'Moves', 'News', 'GmGame', ...Object.keys(SIM_LEAGUE_ROUTES).filter((r) => !OPENED_ABOVE.has(r))]);
 export function isPlaceRootRoute(routeName: string | null | undefined): boolean {
   return Boolean(routeName && ROOT_ROUTES.has(routeName));
 }
@@ -101,7 +101,7 @@ export function landingRoute(place: Place, remembered: RouteTarget | null): Rout
 export function placeTabTarget(place: Place, key: string): RouteTarget | null {
   switch (place.kind) {
     case 'all':
-      return key === 'home' ? { name: 'Home' } : key === 'news' ? { name: 'News' } : null;
+      return key === 'home' ? { name: 'Home' } : key === 'moves' ? { name: 'Moves' } : key === 'news' ? { name: 'News' } : null;
     case 'simHome':
       return key === 'home' ? { name: 'GmGame' } : key === 'leagues' ? { name: 'SimLeagues' } : null;
     case 'simLeague': {

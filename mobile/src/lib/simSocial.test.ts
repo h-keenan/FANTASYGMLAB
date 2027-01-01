@@ -31,7 +31,7 @@ it("adds requests, invites and unread chat into one total, an older server meani
 
 it("has three tabs with counts, or Community alone when friends is off, and reads ?tab=", () => {
   const tabs = socialTabs(true, { ...NO_SOCIAL_COUNTS, count: 2, chat_unread: 3 });
-  assert.deepEqual(tabs.map(socialTabText), ["Friends 2", "Chats 3", "Community"]);
+  assert.deepEqual(tabs.map(socialTabText), ["Friends 2", "Chats 3", "Feed"]);
   assert.deepEqual(socialTabs(false, NO_SOCIAL_COUNTS).map((t) => t.key), ["community"]);
   assert.deepEqual([socialTabFrom("chats", true), socialTabFrom("nope", true), socialTabFrom("chats", false), socialTabFrom(null, false)], ["chats", "friends", "community", "community"]);
   assert.deepEqual([socialTabPath("friends"), socialTabPath("chats"), socialTabPath("community")], ["/friends", "/friends?tab=chats", "/friends?tab=community"]);

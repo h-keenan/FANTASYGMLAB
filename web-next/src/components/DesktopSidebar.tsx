@@ -23,6 +23,7 @@ import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabForSegment } from "@/lib/pageF
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import { placeBarActive, placeMenuGroup } from "@/lib/headerPlace";
 import { menuItemHref } from "@/lib/placeRoutes";
+import { NAV_SHEET_NO_LEAGUE_NOTE } from "@/lib/navSheet";
 import { usePlace } from "@/lib/usePlace";
 import { simMenuDestinations } from "@/lib/simMenuRows";
 import { useSimSwitches } from "@/lib/useSimSwitches";
@@ -47,7 +48,7 @@ export function DesktopSidebar() {
   const searchParams = useSearchParams();
   const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE, pathname);
   const leagueName = searchParams.get("name") || (leagueId ? UNNAMED_LEAGUE : "");
-  const { coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations } = useNavDestinations(leagueId, leagueName, collegeInterest);
+  const { coreLeagueDestinations, gmToolsDestinations, generalDestinations, startDestinations, accountDestinations } = useNavDestinations(leagueId, leagueName, collegeInterest);
   const showProMarkers = useIsPro() === false;
   // The side menu follows the place like the header button and the bar do: a Sim place adds its own group (lib/headerPlace.ts placeMenuGroup).
   const { place } = usePlace(false);
@@ -152,7 +153,7 @@ export function DesktopSidebar() {
         </Link>
       ) : (
         <p className="text-xs px-1" style={{ color: "var(--color-text-muted)" }}>
-          Open a league from Home to unlock Players, Waivers, Trade Analyzer, and more.
+          {NAV_SHEET_NO_LEAGUE_NOTE}
         </p>
       )}
 
@@ -161,6 +162,8 @@ export function DesktopSidebar() {
       ) : null}
 
       <SidebarSection label="General" destinations={demoOnly ? demoUsableDestinations(general) : general} pathname={pathname} showPro={showProMarkers} />
+
+      <SidebarSection label="Getting started" destinations={demoOnly ? demoUsableDestinations(startDestinations) : startDestinations} pathname={pathname} showPro={showProMarkers} />
 
       <SidebarSection label="Account" destinations={demoOnly ? demoUsableDestinations(accountDestinations) : accountDestinations} pathname={pathname} showPro={showProMarkers} />
 

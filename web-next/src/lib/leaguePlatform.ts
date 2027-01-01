@@ -115,7 +115,7 @@ export const LEAGUE_PAGE_ROUTE: Readonly<Record<string, string>> = {
   "gm-targets": "/gm-targets",
   "team-situation": "/team-stance",
   "draft-center": "/draft-center",
-  "fantasy-sim": "/games/season-sim",
+  "season-forecast": "/games/season-sim",
   "live-draft": "/live-draft",
   "league-recaps": "/recap",
   commissioner: "/commissioner/integrity",

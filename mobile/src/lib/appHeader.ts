@@ -22,6 +22,7 @@ export const TAB_PAGE_SEGMENTS: readonly string[] = [
   "league-rankings",
   "league-recaps",
   "games",
+  "moves",
   "news",
   "portfolio",
   "leagues",
@@ -121,6 +122,7 @@ export const TAB_PAGE_TITLES: readonly string[] = [
   "League Rankings",
   "Rankings",
   "Games",
+  "Moves",
   "News",
   "Your leagues",
 ];

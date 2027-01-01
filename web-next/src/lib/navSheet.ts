@@ -9,7 +9,8 @@
  *                     and replaces groups 1 and 2, which are about a real league
  *   1. <league name>  the core league pages (Today, My Team, Matchup, Waivers, League Rankings, Players); only inside a league
  *   2. GM Tools       Trade Hub, GM Plan, Draft, Commissioner; only inside a league
- *   3. General        Your leagues, Fantasy Sim, News, Community
+ *   3. General        Your leagues, Moves, NFL games, Fantasy Sim, News, Social
+ *   3b. Getting started  Features and the first league guide
  *   4. Account        Pro / Manage subscription, Account, and (founder sessions only) Founder Analytics
  * Order, labels, subtitles, Pro flags and tabs come from lib/navCatalog.ts (the one page list); rows carry the platform's own
  * path/route, glyph and accent. The bottom bar's own tabs are NOT split out: More and Search show the same full list, so the
@@ -18,7 +19,7 @@
  * Pure data, no imports, so it runs under node:test and vitest alike.
  */
 
-export type NavSheetGroupId = "place" | "league" | "tools" | "general" | "account";
+export type NavSheetGroupId = "place" | "league" | "tools" | "general" | "start" | "account";
 
 export interface NavSheetGroup<T> {
   id: NavSheetGroupId;
@@ -27,7 +28,8 @@ export interface NavSheetGroup<T> {
 }
 
 export const NAV_SHEET_TITLE = "Where to go";
-export const NAV_SHEET_NO_LEAGUE_NOTE = "Open a league from Home to unlock Players, Waivers, Trade Analyzer, and more.";
+export const NAV_SHEET_START_TITLE = "Getting started";
+export const NAV_SHEET_NO_LEAGUE_NOTE = "Open a league to see Players, Waivers, Trades and more.";
 
 /** The "open a league" note: only where a real league is what is missing (never inside the Fantasy Sim, which has its own group). */
 export function navSheetNoLeagueNote(hasLeague: boolean, hasPlaceGroup: boolean): string | null {
@@ -56,6 +58,8 @@ export interface NavSheetInput<T> {
   core: readonly T[];
   tools: readonly T[];
   general: readonly T[];
+  /** "Getting started": Features and the first league guide. Optional so a caller without the rows still builds the sheet. */
+  start?: readonly T[];
   account: readonly T[];
 }
 
@@ -68,6 +72,7 @@ export function navSheetGroups<T>(input: NavSheetInput<T>): NavSheetGroup<T>[] {
     { id: "league", title: input.leagueName || "League", rows: inLeague ? [...input.core] : [] },
     { id: "tools", title: "GM Tools", rows: inLeague ? [...input.tools] : [] },
     { id: "general", title: "General", rows: [...input.general] },
+    { id: "start", title: NAV_SHEET_START_TITLE, rows: [...(input.start ?? [])] },
     { id: "account", title: "Account", rows: [...input.account] },
   ];
   return groups.filter((g) => g.rows.length > 0);

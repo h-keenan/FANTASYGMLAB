@@ -15,6 +15,7 @@ test('a route is in one place, or in none', () => {
     ['Dashboard', L, league],
     ['PlayerDetail', { ...L, playerId: 'P1' }, league],
     ['Home', undefined, { kind: 'all' }],
+    ['Moves', undefined, { kind: 'all' }],
     ['News', undefined, { kind: 'all' }],
     ['News', L, league],
     ['GmGame', undefined, { kind: 'simHome', page: 'home' }],

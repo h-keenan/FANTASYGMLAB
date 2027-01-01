@@ -39,7 +39,7 @@ export const LEAGUE_PARAM_RULES: Readonly<Record<string, { keep: readonly string
   Commissioner: { keep: [], drop: [] },
   TradeHistory: { keep: [], drop: [] },
   DraftCenter: { keep: ['tab'], drop: [] },
-  MyTeam: { keep: [], drop: [] },
+  MyTeam: { keep: [], drop: ['tab'] },
   Matchup: { keep: [], drop: ['plan', 'out', 'in'] },
 };
 

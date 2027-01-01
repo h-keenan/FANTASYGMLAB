@@ -32,9 +32,8 @@ import { hasLiveDraft, resolveDraftTab } from '../lib/liveDraft';
 import { pickProvenance } from '../lib/pickGroups';
 import ValuesCredit from '../components/ValuesCredit';
 import RookieAdpBoard from '../components/RookieAdpBoard';
-import CollegeScoutingPanel from '../components/CollegeScoutingPanel';
 import TopProspectsAtPick from '../components/TopProspectsAtPick';
-import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
+import { needPositionsFrom } from '../lib/scoutingLens';
 import { api, type RookieAdpBoard as RookieAdpBoardData, type DraftCard, type DraftPickAsset, type DraftPosture } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import {
@@ -56,7 +55,7 @@ import { FOOTER_SCROLL } from '../lib/footerScroll';
 type Props = NativeStackScreenProps<RootStackParamList, 'DraftCenter'>;
 
 type PickScope = 'mine' | 'league';
-type DraftTab = 'overview' | 'picks' | 'prospects' | 'live';
+type DraftTab = 'overview' | 'picks' | 'live';
 
 function toneColorMap(colors: ThemeColors): Record<string, string> {
   return {
@@ -100,8 +99,14 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     // Draft ended while the room was open: fall back to Overview.
     if (tab === 'live' && !liveDraft) setTab('overview');
   }, [tab, liveDraft]);
+  // Prospects live only under Players: an old link to the Draft Prospects tab (or Scouting) goes there, and the two links on Overview open it too.
+  const openProspects = useCallback(() => navigation.navigate('Players', { leagueId, leagueName, tab: 'prospects' }), [navigation, leagueId, leagueName]);
+  useEffect(() => {
+    const asked = requestedTab as string | undefined;
+    if (asked === 'prospects' || asked === 'scouting') navigation.replace('Players', { leagueId, leagueName, tab: 'prospects' });
+  }, [requestedTab, navigation, leagueId, leagueName]);
   const [locked, setLocked] = useState<{ title: string; body: string; cta?: string } | null>(null);
-  // Free callers only get Overview and Prospects: a requested Picks or Live room tab lands on Overview.
+  // Free callers only get Overview: a requested Picks or Live room tab lands on Overview.
   useEffect(() => {
     if (locked) setTab((current) => resolveDraftTab(current, false, true) as DraftTab);
   }, [locked, tab]);
@@ -140,7 +145,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           const result = await api.getLeagueDraftCenter(leagueId, { lens });
           if (cancelled) return;
           setError(null);
-          // Free callers: the Prospects tab and the pick module stay free, so keep loading what they need.
+          // Free callers: the top-prospects module stays free (it opens Players > Prospects), so keep loading what they need.
           const isLocked = result.is_premium === false;
           setLocked(isLocked ? (result.upsell ?? { title: '', body: '' }) : null);
           if (!isLocked) {
@@ -214,12 +219,6 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const hasDataRef = useRef(false);
   hasDataRef.current = hasData;
 
-  // The Prospects tab's league overlay: your needs (when loaded) and your own pick slots.
-  const prospectsLens = useMemo<ScoutingLens | null>(() => {
-    const mine = myRosterId ? picks.filter((pick) => pick.owner_roster_id === myRosterId) : [];
-    return needPositions || mine.length ? { needPositions: needPositions ?? new Set<string>(), myPicks: mine } : null;
-  }, [needPositions, picks, myRosterId]);
-
   const pickReads = { picksFailed, rosterFailed, myRosterId };
   const visiblePicks = useMemo(() => {
     const scoped = scopePicks(picks, pickScope, myRosterId);
@@ -255,7 +254,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     );
   }
 
-  // Not ready (the draft read has no board yet): the tabs stay, so Prospects and Picks remain reachable; Overview carries the note.
+  // Not ready (the draft read has no board yet): the tabs stay, so Picks remains reachable; Overview carries the note.
   const notReady = draftCenterNotReady({ reason, is_premium: locked ? false : undefined });
 
   return (
@@ -266,12 +265,11 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
         {error && hasData ? <RefreshFailedStrip onRetry={retry} /> : null}
         {!error && (picksFailed || rosterFailed) ? <RefreshFailedStrip onRetry={retry} text={picksFailed ? "Couldn't load the draft picks." : "Couldn't load your roster, so your picks can't be shown."} testID="draft-picks-failed-strip" /> : null}
         <View style={styles.scopeRow}>
-          {!discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab> topic="draft"
+          {locked ? null : !discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab> topic="draft"
             options={[
               { key: 'overview', label: 'Overview', glyph: 'overview' },
-              ...(locked ? [] : [{ key: 'picks' as const, label: 'Picks', glyph: 'picks' as const }]),
-              { key: 'prospects', label: 'Prospects', glyph: 'prospects' },
-              ...(liveDraft && !locked ? [{ key: 'live' as const, label: 'Live room', glyph: 'scores' as const }] : []),
+              { key: 'picks' as const, label: 'Picks', glyph: 'picks' as const },
+              ...(liveDraft ? [{ key: 'live' as const, label: 'Live room', glyph: 'scores' as const }] : []),
             ]}
             active={tab}
             onChange={setTab}
@@ -282,14 +280,8 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             <TopProspectsAtPick
               myPicks={myRosterId ? picks.filter((pick) => pick.owner_roster_id === myRosterId) : []}
               needPositions={needPositions}
-              onSeeAll={() => setTab('prospects')}
+              onSeeAll={openProspects}
             />
-          </View>
-        ) : null}
-
-        {tab === 'prospects' ? (
-          <View style={styles.prospectsModule}>
-            <CollegeScoutingPanel lens={prospectsLens} />
           </View>
         ) : null}
 
@@ -417,7 +409,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
 
         {tab === 'overview' && !locked ? (
           <>
-            <RookieAdpBoard board={rookieBoard} onOpenProspects={() => setTab('prospects')} />
+            <RookieAdpBoard board={rookieBoard} onOpenProspects={openProspects} />
 
             <SectionHeading title="League Draft Decision Signals" topGap={16} />
             {decisionCards.map((card) => (

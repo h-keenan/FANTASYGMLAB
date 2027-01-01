@@ -245,7 +245,7 @@ function FailedLeaguesNote({
   return (
     <div
       className="flex flex-col gap-1.5 px-3 py-2 text-sm"
-      style={{ background: "var(--color-warning-soft)", border: "var(--border-width-default) solid var(--color-warning)" }}
+      style={{ background: "var(--color-warning-soft)", border: "var(--border-width-default) solid var(--color-warning)", borderRadius: "var(--radius-panel)" }}
     >
       <span>{`Couldn't load ${leagues.length} ${plural} right now. Everything else below is up to date.`}</span>
       {leagues.map((league) => (

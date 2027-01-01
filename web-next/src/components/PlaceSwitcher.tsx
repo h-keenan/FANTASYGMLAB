@@ -24,7 +24,7 @@ import { useSwitcherSources } from "@/lib/useSwitcherSources";
 import { useRouter } from "@/lib/useAppRouter";
 
 /**
- * THE switcher: one list, two groups. Real leagues ("All your leagues", then each league) and Fantasy Sim ("Fantasy Sim home", then your Sim
+ * THE switcher: one list, two groups. FantasyDesk ("All your leagues", then each league) and Fantasy Sim ("Fantasy Sim home", then your Sim
  * leagues and unfinished solo games). A check marks where you are, a dot marks a league that needs you. A sport row sits on top once there is
  * more than one sport. Search shows from 6 leagues; a failed league read says so and offers Try again; "Add a league", the sample league
  * and the value view for a real league end the list. The rules are in lib/placeSwitcher.ts (twin of the app's PlaceSwitcherSheet).
@@ -109,7 +109,7 @@ export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: (
       ) : null}
       {model.showSearch ? <Input type="search" aria-label="Search leagues" placeholder={`Search ${model.leagueCount} leagues`} value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
       <div className="flex flex-col gap-1">
-        <Caption>Real leagues</Caption>
+        <Caption>FantasyDesk</Caption>
         {loading ? (
           <div className="flex flex-col gap-2" aria-busy="true">
             <SkeletonBlock height={52} />

@@ -120,7 +120,7 @@ function MoveRow({ move, now, onToggle }: { move: DeskMove; now: number; onToggl
   const subtitle = [sub, move.reason].filter(Boolean).join(". ");
   const done = Boolean(move.done);
   return (
-    <div className="flex items-stretch border-b last:border-b-0" data-testid="move-row" data-done={done ? "true" : undefined} style={{ borderColor: "var(--color-border)" }}>
+    <div className={`flex items-stretch border-b last:border-b-0${onToggle ? " move-row" : ""}`} data-testid="move-row" data-done={done ? "true" : undefined} style={{ borderColor: "var(--color-border)" }}>
       {onToggle ? (
         <button
           type="button"

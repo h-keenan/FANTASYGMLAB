@@ -109,7 +109,7 @@ describe("a remembered link that is not the person's", () => {
     const folders = readdirSync(app, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && existsSync(path.join(app, entry.name, "[leagueId]")))
       .map((entry) => entry.name)
-      .filter((name) => name !== "fantasy-sim")
+      .filter((name) => name !== "season-forecast")
       .sort();
     expect([...LEAGUE_PAGE_ROOTS].sort()).toEqual(folders);
   });

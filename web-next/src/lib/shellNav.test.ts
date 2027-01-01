@@ -48,8 +48,8 @@ describe("shellTabs", () => {
     expect(shellParent("/trade-analyzer/mfl%3A10015%3A2025", ctx)).toBeNull();
     expect(shellParent("/trade-history", ctx)?.href).toBe("/trade-analyzer/mfl%3A10015%3A2025?name=L");
   });
-  it("is Your leagues / News / More outside a league (Fantasy Sim has its own bar, lib/headerPlace.ts)", () => {
-    expect(shellTabs({ leagueId: null, leagueName: "" }).map((t) => t.label)).toEqual(["Your leagues", "News", "More"]);
+  it("is Leagues / Moves / News / More outside a league (Fantasy Sim has its own bar, lib/headerPlace.ts)", () => {
+    expect(shellTabs({ leagueId: null, leagueName: "" }).map((t) => t.label)).toEqual(["Leagues", "Moves", "News", "More"]);
   });
 });
 

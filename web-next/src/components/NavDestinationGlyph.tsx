@@ -27,7 +27,9 @@ export type NavGlyphName =
   | "playoffOdds"
   | "pro"
   | "account"
-  | "founderAnalytics";
+  | "founderAnalytics"
+  | "features"
+  | "guide";
 
 /**
  * One icon per nav destination, shared by Dashboard's Explore grid
@@ -281,6 +283,22 @@ export function NavDestinationGlyph({ name, size = 18 }: { name: NavGlyphName; s
       return (
         <svg {...common}>
           <path d="m256 64 56 118 130 18-94 90 22 128-114-62-114 62 22-128-94-90 130-18Z" {...stroke} />
+        </svg>
+      );
+    case "features":
+      // A circled "i": what the product can do.
+      return (
+        <svg {...common}>
+          <circle cx="256" cy="256" r="192" {...stroke} />
+          <path d="M228 228h32v112M216 344h80" {...stroke} />
+          <circle cx="256" cy="172" r="6" {...stroke} />
+        </svg>
+      );
+    case "guide":
+      // An open book: the first league guide.
+      return (
+        <svg {...common}>
+          <path d="M256 160c16-63.16 76.43-95.41 208-96a15.94 15.94 0 0 1 16 16v288a16 16 0 0 1-16 16c-128 0-177.45 25.81-208 64-30.37-38-80-64-208-64-9.88 0-16-8.05-16-17.93V80a15.94 15.94 0 0 1 16-16c131.57.59 192 32.84 208 96ZM256 160v288" {...stroke} />
         </svg>
       );
     case "account":

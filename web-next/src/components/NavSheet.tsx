@@ -48,7 +48,7 @@ export function NavSheet({
   const { session } = useAuth();
   const { collegeInterest } = useDisplayPreferences();
   const { openPlayer } = usePlayerQuickView();
-  const { coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations } = useNavDestinations(leagueId, leagueName, collegeInterest);
+  const { coreLeagueDestinations, gmToolsDestinations, generalDestinations, startDestinations, accountDestinations } = useNavDestinations(leagueId, leagueName, collegeInterest);
   // Gold "Pro" markers on paid rows, shown only once we know the plan is Free.
   const showPro = useIsPro() === false;
   const founder = isFounderSession(session);
@@ -76,6 +76,7 @@ export function NavSheet({
     core: coreLeagueDestinations,
     tools: gmToolsDestinations,
     general,
+    start: startDestinations,
     account: [...accountDestinations, ...(founder ? [FOUNDER_DESTINATION] : [])],
   });
   const destinationResults = normalizedQuery ? searchNavDestinations(groups.flatMap((g) => g.rows), normalizedQuery) : [];

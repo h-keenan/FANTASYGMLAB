@@ -94,7 +94,7 @@ const TAB_PATHS: Record<string, Record<string, (c: TabPathContext) => string>> =
     // The tab's id stays `watching` (stable URLs); only the label is Watchlist.
     Watchlist: ({ tabPath }) => tabPath("gm-plan", "watching"),
     // Its own route (the sim page), reached from GM Plan; no top-level menu row.
-    "Season Forecast": ({ id, query }) => `/fantasy-sim/${id}${query}`,
+    "Season Forecast": ({ id, query }) => `/season-forecast/${id}${query}`,
   },
   games: {
     "What-If Simulator": ({ tabPath }) => tabPath("games", "sim"),
@@ -164,6 +164,12 @@ export function useNavDestinations(
     ...navPagesIn("general").map(build),
   ];
 
+  // "Getting started": what FantasyDesk can do, and the short guide to a first league. Both are plain pages, signed in or not.
+  const startDestinations: NavDestination[] = [
+    { label: "Features", path: "/features", subtitle: "What FantasyDesk can do", glyph: "features", color: topicVar("help") },
+    { label: "First league guide", path: "/start-your-first-league", subtitle: "A short guide to your first league", glyph: "guide", color: topicVar("help") },
+  ];
+
   // Account-wide chrome that used to be reachable only through the header
   // MENU (Account) or from inside an upsell card (Pro). Not league-scoped.
   const accountDestinations: NavDestination[] = [
@@ -171,7 +177,7 @@ export function useNavDestinations(
     { label: "Account", path: "/account", subtitle: "Sign-in, preferences, and settings", glyph: "account", color: "var(--color-text-secondary)" },
   ];
 
-  return { coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations };
+  return { coreLeagueDestinations, gmToolsDestinations, generalDestinations, startDestinations, accountDestinations };
 }
 
 /** One search hit: a `NavDestination`-shaped row, so the orb renders page
@@ -234,7 +240,7 @@ export const PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
   friends: "Social",
   // Routes that are real pages but not menu rows (reached as tabs of a menu
   // page, or from a link): see navCatalog.ts for the tab homes.
-  "fantasy-sim": "Season Forecast",
+  "season-forecast": "Season Forecast",
   "trade-history": "Trade History",
   moves: "Moves",
   "nfl-games": "NFL games",

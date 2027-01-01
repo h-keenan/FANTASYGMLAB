@@ -45,6 +45,8 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { headerShown: false, gestureEnabled: false };
     case 'Moves':
       return { title: '', headerRight: renderMenuButton };
+    case 'NflGames':
+      return { title: '', headerRight: renderMenuButton };
     case 'YourPlayers':
       return { title: '', headerRight: renderMenuButton };
     case 'GameDetail':
@@ -70,7 +72,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'HowWeEvaluate':
       return { title: 'How We Evaluate' };
     case 'Community':
-      return { title: 'Community' };
+      return { title: 'Social' };
     case 'Features':
       return { title: 'What FantasyDesk can do' };
     case 'GmGame':

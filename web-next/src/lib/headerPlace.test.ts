@@ -35,7 +35,7 @@ it("the header button says where you are", () => {
 
 it("the bottom bar follows the place", () => {
   assert.deepEqual(labels(placeBarTabs(league)), ["Today", "Team", "Trades", "League", "More"]);
-  assert.deepEqual(labels(placeBarTabs({ kind: "all" })), ["Your leagues", "News", "More"]);
+  assert.deepEqual(labels(placeBarTabs({ kind: "all" })), ["Leagues", "Moves", "News", "More"]);
   assert.deepEqual(labels(placeBarTabs(simHome)), ["Home", "Leagues", "More"]);
   assert.deepEqual(labels(placeBarTabs(simHome)), ["Home", "Leagues", "More"]);
   assert.deepEqual(labels(placeBarTabs(simLeague)), ["Home", "Team", "Players", "Trades", "More"]);
@@ -60,6 +60,10 @@ it("the lit tab is one of the bar's tabs", () => {
     assert.equal(placeBarActive(place), key);
     assert.ok(placeBarTabs(place).some((t) => t.key === key), `${placeKey(place)} lights a tab that exists`);
   }
+  // Outside a league, Moves and News light their own tab on their own page; any other page lights Leagues. Inside a league they stay in More.
+  assert.equal(placeBarActive({ kind: "all" }, "moves"), "moves");
+  assert.equal(placeBarActive({ kind: "all" }, "news"), "news");
+  assert.equal(placeBarActive({ kind: "all" }, "friends"), "home");
   assert.equal(placeBarActive(league, "trades"), "trades");
   assert.equal(placeBarActive(league), "more");
 });

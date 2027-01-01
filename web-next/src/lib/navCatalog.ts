@@ -89,7 +89,7 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
       { label: "Trades", subtitle: "Trade moves your plan calls for", keywords: ["trade window"] },
       { label: "Core", subtitle: "Players your plan is built around", keywords: ["protected", "keep"] },
       { label: "Watchlist", subtitle: "Players you are targeting", keywords: ["watching", "targets", "gm targets"] },
-      { label: "Season Forecast", subtitle: "Your playoff odds, projected record and title odds, and what swings them", keywords: ["forecast", "playoff odds", "championship odds", "title odds", "projection", "projected record", "simulation", "fantasy sim", "rest of season"], pro: true },
+      { label: "Season Forecast", subtitle: "Your playoff odds, projected record and title odds, and what swings them", keywords: ["forecast", "playoff odds", "championship odds", "title odds", "projection", "projected record", "simulation", "rest of season"], pro: true },
     ] },
   { key: "draft-center", label: "Draft", subtitle: "Your picks and the live draft room", group: "tools", leagueScoped: true,
     tabs: [

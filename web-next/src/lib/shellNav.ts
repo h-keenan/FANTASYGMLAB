@@ -54,7 +54,7 @@ export function shellLeagueContext(pathLeagueId: string | null | undefined, sear
   return { leagueId, leagueName: search.get("name") || (leagueId ? unnamed : "") };
 }
 
-/** League context: Today / Team / Trades / League / More. Outside a league ("All your leagues"): Your leagues / News / More. The Fantasy Sim places have their own bars (lib/headerPlace.ts placeBarTabs). */
+/** League context: Today / Team / Trades / League / More. Outside a league ("All your leagues"): Leagues / Moves / News / More. The Fantasy Sim places have their own bars (lib/headerPlace.ts placeBarTabs). */
 export function shellTabs(ctx: ShellContext): BottomTab[] {
   if (ctx.leagueId) {
     const id = encodeURIComponent(ctx.leagueId);
@@ -68,7 +68,8 @@ export function shellTabs(ctx: ShellContext): BottomTab[] {
     ];
   }
   return [
-    { key: "home", label: TERMS.yourLeagues, glyph: "home", href: HOME_PATH },
+    { key: "home", label: "Leagues", glyph: "home", href: HOME_PATH },
+    { key: "moves", label: "Moves", glyph: "moves", href: "/moves" },
     { key: "news", label: "News", glyph: "news", href: "/news" },
     { key: "more", label: "More", glyph: "more" },
   ];
@@ -82,7 +83,7 @@ const LEAGUE_SEGMENT_TAB: Record<string, string> = {
   players: "team",
   waivers: "team",
   "gm-plan": "team",
-  "fantasy-sim": "team",
+  "season-forecast": "team",
   "gm-targets": "team",
   "team-situation": "team",
   "draft-center": "team",
@@ -110,6 +111,7 @@ const OUTSIDE_SEGMENT_TAB: Record<string, string> = {
   "sim-daily": "sim",
   "sim-gauntlet": "sim",
   news: "news",
+  moves: "moves",
 };
 
 /** The lit tab for a path. Anything that is not a tab's own section lights More. */
@@ -129,12 +131,12 @@ export function shellBarVisible(opts: { enabled: boolean; signedIn: boolean; pat
   return true;
 }
 
-const TAB_ROOT_SEGMENTS = new Set(["dashboard", "my-team", "trade-hub", "league-rankings", "news", "leagues"]);
+const TAB_ROOT_SEGMENTS = new Set(["dashboard", "my-team", "trade-hub", "league-rankings", "moves", "news", "leagues"]);
 const PARENT_SEGMENT: Record<string, string> = {
   "trade-finder": "trade-hub",
   "trade-analyzer": "trade-hub",
   "trade-offer": "trade-hub",
-  "fantasy-sim": "gm-plan",
+  "season-forecast": "gm-plan",
   "player-compare": "players",
   "trade-history": "trade-hub",
 };

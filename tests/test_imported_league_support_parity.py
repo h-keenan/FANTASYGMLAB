@@ -68,7 +68,7 @@ def test_page_and_screen_tables_name_real_server_routes_and_agree_with_the_gate(
     # The same page is open on both clients or on neither (web segment -> app screen).
     same_page = {"dashboard": "Dashboard", "matchup": "Matchup", "my-team": "MyTeam", "waivers": "Waivers", "players": "Players",
                  "player-compare": "PlayerCompare", "league-rankings": "Teams", "trade-analyzer": "Trades", "gm-plan": "GmPlan",
-                 "draft-center": "DraftCenter", "commissioner": "Commissioner", "fantasy-sim": "FantasySim",
+                 "draft-center": "DraftCenter", "commissioner": "Commissioner", "season-forecast": "FantasySim",
                  "guess-the-player-leaderboard": "GuessThePlayerLeaderboard"}
     for segment, screen in same_page.items():
         assert (segment in web and _served(web[segment])) == (screen in app and _served(app[screen])), (segment, screen)
