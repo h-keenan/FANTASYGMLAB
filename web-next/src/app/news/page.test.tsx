@@ -8,6 +8,8 @@ vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackClientError: 
 const defaultLeagueState = vi.hoisted(() => ({ value: { league: { only: { leagueId: "l1", leagueName: "Test League" } } as unknown, failed: false, retry: () => {} } }));
 vi.mock("@/lib/useDefaultLeague", () => ({ useDefaultLeagueState: () => defaultLeagueState.value }));
 vi.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, api: { getNews: vi.fn(), getPlayerNews: vi.fn(), getLeagueAlerts: vi.fn() } }));
+// The recap tab has its own tests; the real one loads a big file and times out on a busy machine.
+vi.mock("@/components/NewsLeagueTab", () => ({ NewsLeagueTab: () => null }));
 vi.mock("@/components/NewsContent", () => ({
   NewsContent: ({ alerts, alertsFailed, onRetryAlerts, tab, onTabChange, playerName, leagueTab }: { leagueTab?: unknown; alerts: { items: unknown[] } | null; alertsFailed: boolean; onRetryAlerts: () => void; tab: string; onTabChange: (t: "nfl" | "league") => void; playerName: string | null }) => (
     <div>

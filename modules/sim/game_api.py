@@ -138,8 +138,8 @@ def upsell_paused(state: GameState) -> dict[str, str]:
 
     where = f"in the offseason after season {state.season_no}" if state.status == "offseason" else f"at season {state.season_no}, week {state.week}"
     return {
-        "title": "Your Pro plan ended",
-        "body": f"This game is paused {where}. Nothing is lost, and it continues when you have Pro again.",
+        "title": "This game needs Pro to continue",
+        "body": f"It is paused {where}. Nothing is lost, and it continues as soon as you have Pro.",
     }
 
 

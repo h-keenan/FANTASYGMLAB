@@ -88,7 +88,7 @@ describe("what Free can start, said before starting", () => {
 
   it("a lapsed Pro game says where it paused and that nothing is lost, not that the free season is complete", () => {
     const line = simGamePreviewLine({ free_season: true, weeks_left: 0, paywall_week: 18, paywalled: true, paused: { season_no: 2, week: 4, offseason: false } });
-    expect(line).toBe("Your Pro plan ended. This game is paused at season 2, week 4. Nothing is lost, and it continues with Pro.");
+    expect(line).toBe("This game needs Pro to continue. It is paused at season 2, week 4, and nothing is lost.");
     expect(simGamePreviewLine({ free_season: true, weeks_left: 0, paywall_week: 18, paywalled: true, paused: { season_no: 2, week: 1, offseason: true } })).toContain("in the offseason after season 2");
     expect(simGamePreviewLine({ free_season: true, weeks_left: 0, paywall_week: 18, paywalled: true })).toBe("Your free season is complete. Go Pro for more seasons, dynasty and mid-season starts.");
   });

@@ -1727,12 +1727,12 @@ export function simGamePaywalled(preview: SimGamePreview | null | undefined): bo
   return Boolean(preview?.paywalled);
 }
 
-/** A Pro game whose plan ended, in true words: where it stopped, that nothing is lost, that Pro continues it. Null for any other game. */
+/** A game past its free season on an account without Pro, in words that are true for a lapsed plan and an old free game alike: where it stopped, and that nothing is lost. Null for any other game. */
 export function simPausedLine(preview: SimGamePreview | null | undefined): string | null {
   const paused = preview?.paused;
   if (!paused) return null;
   const where = paused.offseason ? `in the offseason after season ${paused.season_no}` : `at season ${paused.season_no}, week ${paused.week}`;
-  return `Your Pro plan ended. This game is paused ${where}. Nothing is lost, and it continues with Pro.`;
+  return `This game needs Pro to continue. It is paused ${where}, and nothing is lost.`;
 }
 
 /** One line for the free-season banner; null for Pro (no banner). */

@@ -257,7 +257,7 @@ def test_a_lapsed_pro_dynasty_says_it_is_paused_and_nothing_is_lost_not_that_the
     gid = _dynasty_to_offseason(client, pro)
     out = client.post(f"/v1/sim/games/{gid}/advance", headers=hdr("free")).json()
     assert out["reason"] == "premium_required"
-    assert out["upsell"]["title"] == "Your Pro plan ended"
+    assert out["upsell"]["title"] == "This game needs Pro to continue"
     assert "paused in the offseason after season 1" in out["upsell"]["body"] and "Nothing is lost" in out["upsell"]["body"]
     assert out["preview"]["paused"] == {"season_no": 1, "week": out["preview"]["paused"]["week"], "offseason": True}
     assert "free season" not in out["upsell"]["body"].lower()
