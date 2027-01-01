@@ -9,7 +9,8 @@ import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/c
 import { SimHomeTab } from "@/components/SimGameHome";
 import { SimMyTeamSettings, SimUntouchableToggle } from "@/components/SimMyTeamSettings";
 import { SimBlockToggle, SimFinalView, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
-import { SimLeagueRecapEntry } from "@/components/SimLeagueRecap";
+import { SimLeagueRecapEntry, leagueRecapShown } from "@/components/SimLeagueRecap";
+import { SimLeagueReplaceWithStandings } from "@/components/SimLeagueReplace";
 import { SimRealCredit, SimRealWeekNote } from "@/components/SimRealWeek";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -33,8 +34,8 @@ import {
 } from "@/lib/simGame";
 import type { SimTab } from "@/lib/simGameFlow";
 import { tradeLinkFrom, tradesPathWith } from "@/lib/simFriendTrades";
-import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel } from "@/lib/simLeagues";
-import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings } from "@/lib/simMySettings";
+import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel, playsLabel } from "@/lib/simLeagues";
+import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings, seatAwayLine } from "@/lib/simMySettings";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from "@/lib/simSource";
 import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
@@ -54,11 +55,12 @@ export function leagueTabPath(id: string, tab: SimTab): string {
 }
 
 /** The line that replaces Advance and Sim to: when the next game is, and whether moves are closed until then. */
-export function SimLeagueClock({ caps }: { caps: SimCaps }) {
+export function SimLeagueClock({ caps, withNext = true }: { caps: SimCaps; /** Home says when the game plays on its own week card, so it leaves the "Next game" tag out. */ withNext?: boolean }) {
   const now = useNow();
   if (!caps.next_game_at && !caps.paused) return null;
   const closed = commandsClosed(caps.commands_close_at, now);
-  const when = gameTimeLabel(caps.next_game_at, now).replace(/^Game time /, "");
+  const when = withNext ? gameTimeLabel(caps.next_game_at, now).replace(/^Game time /, "") : "";
+  if (!caps.paused && !when && !closed) return null;
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="league-clock">
       {caps.paused ? <Tag label="Paused by the commissioner" tone="caution" /> : null}
@@ -97,8 +99,10 @@ interface HostProps {
   screen: LeagueScreen;
   /** Drawn when the league is not one the solo screens can show (real NFL players, not started): today's page. */
   fallback: ReactNode;
-  /** League-only things that sit beside the solo screen (banners, invite, commissioner tools, chat, trades row). */
+  /** League-only things that sit beside the solo screen (banners, invite, commissioner tools, chat, reactions). On Home they sit under the week. */
   aside?: ReactNode;
+  /** Home: the Trades card of the small row under the week (null or absent when the league has no trades page). */
+  tradesCard?: ReactNode;
   /** Draw our own page frame (a whole page); false when the caller already sits inside one. */
   shell?: boolean;
   /** The trades screen: a partner and players a link preselected (as "Trade for" does in the solo game), and the call that says they were used. */
@@ -106,9 +110,10 @@ interface HostProps {
   onSeedUsed?: () => void;
 }
 
-export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, seed = null, onSeedUsed }: HostProps) {
+export function SimLeagueScreens({ id, screen, fallback, aside, tradesCard = null, shell = false, seed = null, onSeedUsed }: HostProps) {
   const frame = (node: ReactNode) => (shell ? <main className="page-shell page-shell-desk flex flex-col gap-4">{node}</main> : node);
   const router = useRouter();
+  const now = useNow();
   const gameId = useMemo(() => simLeagueGameId(id), [id]);
   const [phase, setPhase] = useState<"loading" | "unsupported" | "error" | "ready">("loading");
   const [game, setGame] = useState<SimGame | null>(null);
@@ -183,20 +188,34 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
   if (screen === "season" ? !over : screen === "league" && game.status === "complete" && caps.real ? false : !playing) return <>{fallback}</>;
 
   const onTab = (tab: SimTab) => router.push(leagueTabPath(id, tab));
+  // Home: the team and its week come first; Trades and last week's recap are one row of two small cards (only those that exist); the rest follows.
+  const recapCard = screen === "home" && leagueRecapShown(ctx) ? <SimLeagueRecapEntry ctx={ctx} onFixLineup={() => onTab("team")} /> : null;
+  const homeAfter = (
+    <>
+      {tradesCard || recapCard ? (
+        // From 1440px the Trades card keeps its place in the side column (one copy at a time), so the row is the recap alone there.
+        <div className={`grid gap-3 ${tradesCard && recapCard ? "grid-cols-2 min-[1440px]:grid-cols-1" : "grid-cols-1"} ${recapCard ? "" : "min-[1440px]:hidden"}`} data-testid="league-quick-row">
+          {tradesCard ? <div className="min-w-0 min-[1440px]:hidden">{tradesCard}</div> : null}
+          {recapCard ? <div className="min-w-0">{recapCard}</div> : null}
+        </div>
+      ) : null}
+      {aside}
+    </>
+  );
+  const homeLeague = { playsAt: playsLabel(caps.next_game_at, now), note: seatAwayLine(hasMySettings(caps.my_settings) ? caps.my_settings : null, commandsClosed(caps.commands_close_at, now), caps.seat_mode === "autopilot"), after: homeAfter };
   // Trading with one player or team in mind: the trades screen opens with the partner (and the player) already chosen, as in the solo game.
   const onTradeWith = (link: { partner?: string; get?: string }) => router.push(tradesPathWith(id, link));
   return frame(
     <SimRowAccordion>
       <SimOpenersProvider ctx={ctx}>
         <div className="flex flex-col gap-3" data-testid="league-game">
-          <SimLeagueClock caps={caps} />
+          <SimLeagueClock caps={caps} withNext={screen !== "home"} />
           <SimRealWeekNote caps={caps} screen={screen === "home" ? "home" : screen === "players" ? "players" : "other"} />
           {screen === "season" ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />}
           <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
-          {aside}
+          {screen === "home" ? null : aside}
           {screen === "league" && shell ? <h1 className="text-xl font-extrabold">League</h1> : null}
-          {screen === "home" ? <SimLeagueRecapEntry ctx={ctx} onFixLineup={() => onTab("team")} /> : null}
-          {screen === "home" ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
+          {screen === "home" ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} leagueHome={homeLeague} /> : null}
           {screen === "season" ? <SimFinalView ctx={ctx} onNewGame={() => router.push(`/sim-leagues/${encodeURIComponent(id)}`)} onHub={() => router.push(`/sim-leagues/${encodeURIComponent(id)}`)} /> : null}
           {screen === "league" ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === "team" ? <SimTeamTab ctx={ctx} onTrade={() => onTab("trades")} /> : null}
@@ -289,19 +308,7 @@ export function SimLeagueFeedPage({ id }: { id: string }) {
   );
 }
 
-/** Your season in review for a finished league: the solo final page (grade, decisions that mattered, review, Wrapped) for this seat. The league's own results page keeps the final table and trophy. */
+/** Your season in review for a finished league: the solo final page (grade, decisions that mattered, review, Wrapped) for this seat. The league's own results page keeps the final table and trophy. Before the season is over it opens the league's standings. */
 export function SimLeagueSeasonPage({ id }: { id: string }) {
-  return (
-    <SimLeagueScreens
-      id={id}
-      screen="season"
-      shell
-      fallback={
-        <main className="page-shell page-shell-desk flex flex-col gap-4">
-          <EmptyState title="No season review yet" subtitle="Your season review opens when the league's season is over." />
-          <ButtonLink href={`/sim-leagues/${encodeURIComponent(id)}`} variant="secondary" fullWidth>Back to the league</ButtonLink>
-        </main>
-      }
-    />
-  );
+  return <SimLeagueScreens id={id} screen="season" shell fallback={<SimLeagueReplaceWithStandings id={id} />} />;
 }

@@ -446,7 +446,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     pastDeadline,
     needs: countPlanNeeds(plan?.focus_areas ?? []),
   });
-  const planWhy = buildPlanWhy(stanceKey, facts, weekAhead);
+  const planWhy = buildPlanWhy(stanceKey, facts, null); // the hero's deadline chip is the one place the deadline shows
   const heroView = gmPlanHeroView({
     stance: stanceKey,
     deadlineWeek: weekAhead,
@@ -456,6 +456,38 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     record: facts.record,
     needs: countPlanNeeds(plan?.focus_areas ?? []),
   });
+  // The hero's deadline chip is the one place the trade deadline shows (the Team situation card, its banner, the Why strip and the Why bullets
+  // leave it out while the hero is drawn); a Free plan has no hero, so its Team situation card keeps the deadline.
+  const heroDrawn = !gateNotice;
+  const stanceUnset = heroDrawn && stanceKey === '';
+  // The three stance choices: inline in the hero while nothing is set, in the Team situation card after. One control, one set of handlers.
+  const stancePicker = (
+    <View style={styles.stanceRow} accessibilityRole="tablist">
+      {TEAM_STANCE_OPTIONS.map((option) => {
+        const active = stance === option.value;
+        const look = stanceLook(option.value, colors);
+        return (
+          <PressableScale
+            accessibilityRole="tab"
+            accessibilityLabel={option.label}
+            key={option.value}
+            style={[
+              styles.stanceChip,
+              active && { borderColor: look.color, backgroundColor: `${look.color}29`, borderBottomWidth: 3 },
+            ]}
+            onPress={() => {
+              if (!active) setStance(option.value);
+            }}
+            accessibilityState={{ selected: active }}
+          >
+            <Ionicons name={look.icon} size={18} color={active ? look.color : colors.textSecondary} />
+            <AppText style={[styles.stanceLabel, active && { color: look.color }]}>{option.label}</AppText>
+            <AppText style={styles.stanceTagline}>{look.tagline}</AppText>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
   const phaseChips = planPhaseChips({ phaseLabel: plan?.season_phase_label, stanceLabel: plan?.team_stance_label, stanceTileShown: stanceKey !== '' });
 
   const tradeIdeasParts = () =>
@@ -566,6 +598,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
             {!gateNotice ? (
               <GmPlanHero
                 view={heroView}
+                choices={stanceUnset ? stancePicker : undefined}
                 onPrimary={
                   heroView.primary?.target === 'trades'
                     ? () => setTab('trades')
@@ -582,10 +615,11 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                         ))}
                       </View>
                     ) : null}
+                    {stanceUnset ? <AppText style={styles.caption}>Tell us how you see this team right now. We lean trade-idea language toward that stance, and use it to shape your trade and lineup value adjustments too.</AppText> : null}
                     <DashboardStatRow
                       topic="plan"
                       dense
-                      items={headerChips.map((c) => ({ label: c.label, icon: HEADER_ICON[c.key], value: c.value, note: c.note }))}
+                      items={headerChips.filter((c) => c.key !== 'window' && !(c.key === 'posture' && stanceUnset)).map((c) => ({ label: c.label, icon: HEADER_ICON[c.key], value: c.value, note: c.note }))}
                     />
                     {statTiles.length > 0 ? (
                       <DashboardStatRow
@@ -611,6 +645,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               />
             ) : null}
 
+            {stanceUnset ? null : (
             <CompactModule
               id="gmplan.situation"
               title="Team situation"
@@ -627,35 +662,11 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               tone="action"
               defaultOpen={!TEAM_STANCE_OPTIONS.find((o) => o.value === stance)}
               parts={[
-                weekAhead !== null ? { key: 'deadline', text: `Trade deadline Wk ${weekAhead}` } : pastDeadline ? { key: 'deadline', text: 'Past the trade deadline', tone: 'muted' } : { key: 'how', text: 'How you see this team' },
+                heroDrawn ? { key: 'how', text: 'How you see this team' } : weekAhead !== null ? { key: 'deadline', text: `Trade deadline Wk ${weekAhead}` } : pastDeadline ? { key: 'deadline', text: 'Past the trade deadline', tone: 'muted' } : { key: 'how', text: 'How you see this team' },
               ]}
             >
             <View style={styles.situation}>
-              <View style={styles.stanceRow} accessibilityRole="tablist">
-                {TEAM_STANCE_OPTIONS.map((option) => {
-                  const active = stance === option.value;
-                  const look = stanceLook(option.value, colors);
-                  return (
-                    <PressableScale
-                      accessibilityRole="tab"
-                      accessibilityLabel={option.label}
-                      key={option.value}
-                      style={[
-                        styles.stanceChip,
-                        active && { borderColor: look.color, backgroundColor: `${look.color}29`, borderBottomWidth: 3 },
-                      ]}
-                      onPress={() => {
-                        if (!active) setStance(option.value);
-                      }}
-                      accessibilityState={{ selected: active }}
-                    >
-                      <Ionicons name={look.icon} size={18} color={active ? look.color : colors.textSecondary} />
-                      <AppText style={[styles.stanceLabel, active && { color: look.color }]}>{option.label}</AppText>
-                      <AppText style={styles.stanceTagline}>{look.tagline}</AppText>
-                    </PressableScale>
-                  );
-                })}
-              </View>
+              {stancePicker}
               {TEAM_STANCE_OPTIONS.find((o) => o.value === stance) ? (
                 <WhyLine
                   line={`${TEAM_STANCE_OPTIONS.find((o) => o.value === stance)!.label}: ${stanceLook(stance as TeamStance, colors).tagline}`}
@@ -667,7 +678,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               ) : (
                 <AppText style={styles.caption}>Pick the stance that fits your team right now.</AppText>
               )}
-              {weekAhead !== null ? (
+              {heroDrawn ? null : weekAhead !== null ? (
                 <PressableScale accessibilityRole="button" style={styles.banner} onPress={() => openTradeHub()}>
                   <ToneBadge label={`Week ${weekAhead}`} color={colors.accent} />
                   <View style={styles.bannerText}>
@@ -683,6 +694,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               ) : null}
             </View>
             </CompactModule>
+            )}
 
             {gateNotice ? (
               <CompactModule id="gmplan.overview.trades" title="Trade ideas" icon="trades" value={tradeItems.length > 0 ? String(tradeItems.length) : undefined} parts={tradeIdeasParts()} defaultOpen>

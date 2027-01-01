@@ -23,6 +23,7 @@ import {
   lineupPayload,
   lineupWarnings,
   newCommandId,
+  playsLabel,
   nextFreeAgentPage,
   ordinal,
   refreshDelay,
@@ -56,6 +57,12 @@ describe("countdown and time", () => {
     const now = Date.parse("2027-01-09T20:00:00Z");
     assert.equal(gameTimeLabel(at, now, "en-US", "America/New_York"), "Game time 8:00 PM EST");
     assert.match(gameTimeLabel(at, Date.parse("2027-01-08T20:00:00Z"), "en-US", "Asia/Tokyo"), /^Game time Sun, Jan 10 at 10:00 AM/);
+  });
+  it("says when the game plays, in the person's own zone, with the day only when it is not today", () => {
+    const now = Date.parse("2027-01-09T20:00:00Z");
+    assert.equal(playsLabel(at, now, "en-US", "America/New_York"), "Plays 8:00 PM");
+    assert.equal(playsLabel(at, Date.parse("2027-01-06T20:00:00Z"), "en-US", "America/New_York"), "Plays Sat 8:00 PM");
+    assert.equal(playsLabel(null, now), "");
   });
   it("reads again just after game time, then every 30 seconds for ten minutes", () => {
     const due = Date.parse(at);

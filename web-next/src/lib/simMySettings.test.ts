@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasMySettings, mySettingsRows, mySettingsSummary, untouchableLine, type SimMySettings } from "./simMySettings";
+import { hasMySettings, mySettingsRows, mySettingsSummary, seatAwayLine, untouchableLine, type SimMySettings } from "./simMySettings";
 import { simPlayerTags, simUntouchableTag, type SimGamePlayer } from "./simGame";
 
 const ON = { on: true, by_commissioner: false };
@@ -81,5 +81,19 @@ describe("the Autosub row of My team settings", () => {
   });
   it("still shows the card for a league with no autosub key", () => {
     expect(hasMySettings(ALL)).toBe(true);
+  });
+});
+
+describe("the quiet line under This week's buttons", () => {
+  it("says the lineup sets itself when that is true, and what is true when it is not", () => {
+    expect(seatAwayLine(null, false)).toBe("Your lineup sets itself if you are away.");
+    expect(seatAwayLine(ALL, false)).toBe("Your lineup sets itself if you are away.");
+    expect(seatAwayLine({ ...ALL, best_lineup: { on: false, by_commissioner: false } }, false)).toBe("Your last lineup stays if you are away.");
+    expect(seatAwayLine({ ...ALL, best_lineup: { on: false, by_commissioner: true } }, false)).toBe("Your last lineup stays if you are away.");
+  });
+  it("says moves are closed while they are, and nothing when an AI GM already runs the seat", () => {
+    expect(seatAwayLine(ALL, true)).toBe("Moves are closed until the games are played.");
+    expect(seatAwayLine(ALL, false, true)).toBe("");
+    expect(seatAwayLine(ALL, true, true)).toBe("");
   });
 });

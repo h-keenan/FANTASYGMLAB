@@ -12,9 +12,8 @@ export const GM_PLAN_VIEW_COPY = {
   protectedCore: "Protected core",
   why: "Why",
   hideWhy: "Hide why",
-  stanceNotSet: "Stance not set",
-  setStanceHeadline: "Set your team situation to get a plan",
-  setStanceSub: "Pick how you see this team and the plan follows it.",
+  setStanceHeadline: "How do you see this team?",
+  setStanceSub: "Your plan follows what you pick.",
   tradeWindowClosed: "Trade window closed",
   waiversLabel: "Open Waivers",
   tradeIdeasLabel: "See trade ideas",
@@ -78,11 +77,8 @@ export function playoffLine(oddsPct: number | null, record: string | null): stri
 /** The hero: stance + window chips, the one move in a sentence, the evidence line, and the one button. */
 export function gmPlanHeroView(input: GmPlanHeroInput): GmPlanHeroView {
   const { stance, deadlineWeek, pastDeadline, tradeCount, oddsPct, record, needs } = input;
-  const chips: GmPlanHeroChip[] = [
-    stance
-      ? { key: "stance", label: STANCE_LABEL[stance], tone: STANCE_TONE[stance] }
-      : { key: "stance", label: GM_PLAN_VIEW_COPY.stanceNotSet, tone: "neutral" },
-  ];
+  // No stance yet: the three choices sit inline in the hero, so there is no "not set" chip; the deadline chip shows once.
+  const chips: GmPlanHeroChip[] = stance ? [{ key: "stance", label: STANCE_LABEL[stance], tone: STANCE_TONE[stance] }] : [];
   if (pastDeadline) chips.push({ key: "window", label: GM_PLAN_VIEW_COPY.tradeWindowClosed, tone: "neutral" });
   else if (deadlineWeek !== null) chips.push({ key: "window", label: `Trades close Wk ${deadlineWeek}`, tone: "neutral" });
 
@@ -90,7 +86,7 @@ export function gmPlanHeroView(input: GmPlanHeroInput): GmPlanHeroView {
   const needLine = needs > 0 ? `${needs} need${needs === 1 ? "" : "s"} to address.` : "";
 
   if (!stance) {
-    return { chips, headline: GM_PLAN_VIEW_COPY.setStanceHeadline, sub: [facts ? `${facts}.` : "", GM_PLAN_VIEW_COPY.setStanceSub].filter(Boolean).join(" "), primary: null };
+    return { chips, headline: GM_PLAN_VIEW_COPY.setStanceHeadline, sub: [record ? `You are ${record}.` : "", GM_PLAN_VIEW_COPY.setStanceSub].filter(Boolean).join(" "), primary: null };
   }
   if (pastDeadline) {
     return {

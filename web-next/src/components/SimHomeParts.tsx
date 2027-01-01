@@ -118,12 +118,18 @@ export function SimThisWeekCard({
   onOpenPlayer,
   onSetLineup,
   onMatchup,
+  playsAt,
+  note,
 }: {
   model: SimThisWeekModel;
   youName: string;
   onOpenPlayer: (player: SimGamePlayer) => void;
   onSetLineup: () => void;
   onMatchup: () => void;
+  /** A shared league: when the game plays ("Plays 9:05 AM"), top right. */
+  playsAt?: string;
+  /** A shared league: the one quiet line under the buttons. */
+  note?: string;
 }) {
   if (model.bye || !model.opponentName) {
     return (
@@ -139,12 +145,17 @@ export function SimThisWeekCard({
   const tone = band;
   return (
     <section className={CARD} data-testid="sim-this-week" aria-label="This week">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className={`${EYEBROW} flex items-center gap-1.5`} style={{ ...EYEBROW_STYLE, color: "var(--color-success)" }}>
           <span aria-hidden="true" className="inline-block h-2 w-2" style={{ borderRadius: "50%", background: "var(--color-success)" }} />
           {model.playoff ? `Playoffs · Week ${model.week}` : `This week · Week ${model.week}`}
         </span>
-        {model.tag ? <ToneBadge label={model.tag} color="var(--color-premium)" size="sm" /> : null}
+        {model.tag || playsAt ? (
+          <span className="flex items-center gap-2">
+            {model.tag ? <ToneBadge label={model.tag} color="var(--color-premium)" size="sm" /> : null}
+            {playsAt ? <span className="text-caption tabular-nums" style={{ color: "var(--color-text-secondary)" }} data-testid="sim-this-week-plays">{playsAt}</span> : null}
+          </span>
+        ) : null}
       </div>
       <div className="grid grid-cols-2 items-center gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -174,6 +185,7 @@ export function SimThisWeekCard({
         <Button fullWidth onClick={onSetLineup}>Set lineup</Button>
         <Button fullWidth variant="secondary" onClick={onMatchup}>Matchup</Button>
       </div>
+      {note ? <p className="text-center text-caption" style={{ color: "var(--color-text-muted)" }} data-testid="sim-this-week-note">{note}</p> : null}
     </section>
   );
 }

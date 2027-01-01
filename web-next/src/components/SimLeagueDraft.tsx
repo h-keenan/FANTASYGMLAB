@@ -3,7 +3,8 @@
 import { plural } from "@/lib/displayFormat";
 import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
-import { Button, ButtonLink } from "@/components/Button";
+import { Button } from "@/components/Button";
+import { SimLeagueReplaceWithStandings } from "@/components/SimLeagueReplace";
 import { Surface } from "@/components/ui/kit";
 import { EmptyState } from "@/components/EmptyState";
 import { PillRow } from "@/components/PillRow";
@@ -42,7 +43,6 @@ import { simErrorText } from "@/lib/simErrorText";
 import {
   DRAFT_AUTO_MISSED,
   DRAFT_AUTO_NOTE,
-  DRAFT_GONE,
   DRAFT_GO_TO_LEAGUE,
   DRAFT_LOAD_ERROR,
   DRAFT_ON_CLOCK,
@@ -80,15 +80,8 @@ function Shell({ children }: { children: ReactNode }) {
 
 export function SimLeagueDraft({ id }: { id: string }) {
   const { room, offsetMs, status, feed } = useDraftRoom(id);
-  if (status.phase === "gone") {
-    return (
-      <Shell>
-        <EmptyState title={DRAFT_GONE} subtitle="Your league plays without a draft room." centered>
-          <ButtonLink href={friendLeaguePath(id)} variant="secondary">Open your league</ButtonLink>
-        </EmptyState>
-      </Shell>
-    );
-  }
+  // A league with no live draft open or coming has no draft room to show (and no entry to one): open the standings, replacing this page so Back is not trapped.
+  if (status.phase === "gone") return <SimLeagueReplaceWithStandings id={id} />;
   if (!room) {
     if (status.phase === "error") {
       return (

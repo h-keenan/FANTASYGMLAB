@@ -24,6 +24,7 @@ import { FriendPausedBanner } from './SimFriendLeagueParts';
 import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } from './SimLeagueViews';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { SimLeagueScreens } from './SimLeagueGame';
+import { SimLeagueReplaceWithStandings } from './SimLeagueReplace';
 import type { SimTab } from '../lib/simGameFlow';
 import type { TradeLink } from '../lib/simFriendTrades';
 import type { SimTradeSeed } from '../lib/simGame';
@@ -454,16 +455,9 @@ export function SimLeagueFeedView({ id, go }: { id: string; go: LeagueTabGo }) {
 }
 
 /** Your season in review for a finished league: the solo final page (grade, decisions that mattered, review, Wrapped) for this seat. The league's own results page keeps the final table and trophy. */
-export function SimLeagueSeasonView({ id, onResults }: { id: string; onResults: () => void }) {
-  return (
-    <SimLeagueScreens
-      id={id}
-      screen="season"
-      onTab={() => onResults()}
-      page
-      fallback={<EmptyState title="No season review yet" subtitle="Your season review opens when the league's season is over." actionLabel="Back to the league" onPressAction={onResults} />}
-    />
-  );
+export function SimLeagueSeasonView({ id, onResults, onStandings }: { id: string; onResults: () => void; onStandings: () => void }) {
+  // Before the season is over there is nothing here (and no entry): the page opens the league's standings, replacing itself so Back is not trapped.
+  return <SimLeagueScreens id={id} screen="season" onTab={() => onResults()} page fallback={<SimLeagueReplaceWithStandings onGo={onStandings} />} />;
 }
 
 /**

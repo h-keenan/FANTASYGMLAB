@@ -73,6 +73,47 @@ function StanceIcon({ stance }: { stance: TeamStance }) {
   );
 }
 
+/** The three stance choices, one row: the one control for "How you see this team" (the hero when nothing is set, the Team situation card after). */
+export function StancePicker({ stance, onPick }: { stance: TeamStance | ""; onPick: (value: string) => void }) {
+  return (
+    <div role="tablist" aria-label="Team stance" className="grid grid-cols-3 gap-2">
+      {TEAM_STANCE_OPTIONS.map((option) => {
+        const look = STANCE_LOOK[option.value];
+        const active = option.value === stance;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onPick(option.value)}
+            className="flex flex-col items-center gap-1 px-2 py-3 text-center min-w-0"
+            style={{
+              minHeight: "var(--touch-target-min)",
+              cursor: "pointer",
+              borderRadius: "var(--radius-control)",
+              background: active
+                ? `color-mix(in srgb, ${look.color} 16%, transparent)`
+                : "var(--glass-input-bg)",
+              border: `var(--border-width-default) solid ${active ? look.color : "var(--glass-input-border)"}`,
+              boxShadow: active ? `inset 0 -3px 0 ${look.color}` : "none",
+              color: active ? look.color : "var(--color-text-secondary)",
+            }}
+          >
+            <StanceIcon stance={option.value} />
+            <span className="text-xs font-extrabold " style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
+              {option.label}
+            </span>
+            <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
+              {look.tagline}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Team Situation: the declared-stance cards, the info tip, and the real trade-deadline banner. */
 export function TeamSituationCard({
   stance,
@@ -115,41 +156,7 @@ export function TeamSituationCard({
           ]}
         />
       </div>
-      <div role="tablist" aria-label="Team stance" className="grid grid-cols-3 gap-2">
-        {TEAM_STANCE_OPTIONS.map((option) => {
-          const look = STANCE_LOOK[option.value];
-          const active = option.value === stance;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onPick(option.value)}
-              className="flex flex-col items-center gap-1 px-2 py-3 text-center min-w-0"
-              style={{
-                minHeight: "var(--touch-target-min)",
-                cursor: "pointer",
-                borderRadius: "var(--radius-control)",
-                background: active
-                  ? `color-mix(in srgb, ${look.color} 16%, transparent)`
-                  : "var(--glass-input-bg)",
-                border: `var(--border-width-default) solid ${active ? look.color : "var(--glass-input-border)"}`,
-                boxShadow: active ? `inset 0 -3px 0 ${look.color}` : "none",
-                color: active ? look.color : "var(--color-text-secondary)",
-              }}
-            >
-              <StanceIcon stance={option.value} />
-              <span className="text-xs font-extrabold " style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
-                {option.label}
-              </span>
-              <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
-                {look.tagline}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <StancePicker stance={stance} onPick={onPick} />
       {selected && selectedLook ? (
         <WhyLine line={`${selected.label}: ${selectedLook.tagline}`} label={`${selected.label} stance`} testId="stance-why">
           {selected.description}

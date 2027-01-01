@@ -383,7 +383,7 @@ describe("GmPlanContent", () => {
       expect(screen.getByRole("tab", { name: /^Rebuilding/ }).style.borderRadius).toBe("var(--radius-control)");
     });
 
-    it("shows posture, window and needs chips in the header", () => {
+    it("shows posture and needs in the Why strip, and leaves the window out (the hero's deadline chip is the one)", () => {
       render(
         <GmPlanContent
           leagueId="league-1"
@@ -398,7 +398,7 @@ describe("GmPlanContent", () => {
       openWhy();
       expect(screen.getByText("Stance")).toBeInTheDocument();
       expect(screen.getByText("Rebuild")).toBeInTheDocument();
-      expect(screen.getByText("Window")).toBeInTheDocument();
+      expect(screen.queryByText("Window")).toBeNull();
       expect(screen.getByText("Needs")).toBeInTheDocument();
     });
 
@@ -722,17 +722,27 @@ describe("GmPlanContent concept structure", () => {
     expect(screen.getByRole("heading", { name: "Watchlist" })).toBeInTheDocument();
   });
 
-  it("shows the trade deadline banner with the real week before the deadline", () => {
+  it("shows the trade deadline once on the page, as the hero chip with the real week", () => {
     render(<GmPlanContent leagueName="L" data={withWindow(WINDOW)} {...props} />);
+    expandAll();
+    expect(screen.getByTestId("gm-plan-hero-chips")).toHaveTextContent("Trades close Wk 11");
+    expect(screen.queryByTestId("deadline-banner")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("gm-plan-why-toggle"));
+    // the server's season phase chip ("Trade Deadline Approaching") is another fact; the deadline WEEK is named once
+    expect(document.body.textContent?.match(/Wk 11|Week 11/g)?.length ?? 0).toBe(1);
+  });
+
+  it("keeps the deadline banner on the Team situation card where a Free plan has no hero", () => {
+    render(<GmPlanContent leagueName="L" data={{ ...withWindow(WINDOW), is_premium: false }} {...props} />);
     expandAll();
     expect(screen.getByTestId("deadline-banner")).toHaveTextContent("Trade deadline: Week 11");
   });
 
-  it("drops the banner after the deadline", () => {
+  it("says the window is closed once, in the hero, after the deadline", () => {
     render(<GmPlanContent leagueName="L" data={withWindow({ ...WINDOW, trade_deadline_passed: true })} {...props} />);
     expect(screen.queryByTestId("deadline-banner")).not.toBeInTheDocument();
-    // Summary line says it too; the body only shows once opened.
-    expect(screen.getAllByText("Past the trade deadline").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("gm-plan-hero-chips")).toHaveTextContent("Trade window closed");
+    expect(screen.queryByText("Past the trade deadline")).toBeNull();
   });
 
   it("renders the four dense stat tiles from the snapshot, and none without data", () => {

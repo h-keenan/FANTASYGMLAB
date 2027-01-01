@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { badgeFromTag, BADGES } from './playerBadges.ts';
 import { simUntouchableTag } from './simGame.ts';
-import { hasMySettings, mySettingsRows, mySettingsSummary, untouchableBuilderNote, untouchableLine, type SimMySettings } from './simMySettings.ts';
+import { hasMySettings, mySettingsRows, mySettingsSummary, seatAwayLine, untouchableBuilderNote, untouchableLine, type SimMySettings } from './simMySettings.ts';
 
 const ON = { on: true, by_commissioner: false };
 const ALL: SimMySettings = { ai_cover: ON, ai_trades: ON, best_lineup: ON, ai_running: false };
@@ -75,4 +75,13 @@ test('Autosub needs no AI cover, a pending flip shows at once, and the summary m
   assert.equal(mySettingsSummary(WITH, { autosub: false }), 'AI covers for you and can trade, subs off');
   assert.equal(mySettingsSummary(ALL), 'AI covers for you and can trade');
   assert.equal(hasMySettings(ALL), true);
+});
+
+test('the quiet line under This week\'s buttons says what is true for this person', () => {
+  const NO_LINEUP = { ...ALL, best_lineup: { on: false, by_commissioner: false } };
+  assert.equal(seatAwayLine(null, false), 'Your lineup sets itself if you are away.');
+  assert.equal(seatAwayLine(ALL, false), 'Your lineup sets itself if you are away.');
+  assert.equal(seatAwayLine(NO_LINEUP, false), 'Your last lineup stays if you are away.');
+  assert.equal(seatAwayLine(ALL, true), 'Moves are closed until the games are played.');
+  assert.equal(seatAwayLine(ALL, false, true), '');
 });

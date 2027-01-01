@@ -23,8 +23,13 @@ describe("gmPlanView", () => {
     expect(gmPlanHeroView({ ...base, needs: 2 }).sub).toBe("0% playoff odds at 6-8. 2 needs to address.");
     expect(gmPlanHeroView({ ...base }).primary?.target).toBe("waivers");
     const none = gmPlanHeroView({ ...base, stance: "" });
-    expect(none.headline).toBe(GM_PLAN_VIEW_COPY.setStanceHeadline);
+    expect(none.headline).toBe("How do you see this team?");
+    expect(none.sub).toBe("You are 6-8. Your plan follows what you pick.");
     expect(none.primary).toBeNull();
+    // the choices sit inline, so there is no "not set" chip, and the deadline shows once, as the one chip
+    expect(none.chips).toEqual([]);
+    expect(gmPlanHeroView({ ...base, stance: "", deadlineWeek: 11 }).chips.map((c) => c.label)).toEqual(["Trades close Wk 11"]);
+    expect(gmPlanHeroView({ ...base, stance: "", record: null }).sub).toBe("Your plan follows what you pick.");
   });
   it("words the evidence line with whichever half exists", () => {
     expect(playoffLine(null, null)).toBe("");

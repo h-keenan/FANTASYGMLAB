@@ -24,17 +24,20 @@ import Icon from './Icon';
 type Styles = ReturnType<typeof createStyles>;
 
 /** The one focal card: stance and window chips, the one move, the evidence line, the one button, and "Why" on demand. */
-export function GmPlanHero({ view, why, onPrimary }: { view: GmPlanHeroView; why: ReactNode; onPrimary?: () => void }) {
+export function GmPlanHero({ view, why, choices, onPrimary }: { view: GmPlanHeroView; why: ReactNode; /** The three stance choices, inline, while no stance is set. */ choices?: ReactNode; onPrimary?: () => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
   return (
     <HeroCard title={view.headline} subtitle={view.sub || undefined} primaryLabel={view.primary?.label} onPrimary={onPrimary} testID="gm-plan-hero">
-      <View style={styles.chips} testID="gm-plan-hero-chips">
-        {view.chips.map((chip) => (
-          <Tag key={chip.key} label={chip.label} tone={chip.tone} />
-        ))}
-      </View>
+      {choices}
+      {view.chips.length > 0 ? (
+        <View style={styles.chips} testID="gm-plan-hero-chips">
+          {view.chips.map((chip) => (
+            <Tag key={chip.key} label={chip.label} tone={chip.tone} />
+          ))}
+        </View>
+      ) : null}
       <PressableScale
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}

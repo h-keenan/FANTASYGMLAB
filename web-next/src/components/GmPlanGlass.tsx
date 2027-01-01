@@ -25,7 +25,7 @@ function Chevron({ open, quiet = true }: { open: boolean; quiet?: boolean }) {
 }
 
 /** The one focal card: stance and window chips, the one move, the evidence line, the one button, and "Why" on demand. */
-export function GmPlanHero({ view, why, onPrimary, primaryHref }: { view: GmPlanHeroView; why: ReactNode; onPrimary?: () => void; primaryHref?: string }) {
+export function GmPlanHero({ view, why, choices, onPrimary, primaryHref }: { view: GmPlanHeroView; why: ReactNode; /** The three stance choices, inline, while no stance is set. */ choices?: ReactNode; onPrimary?: () => void; primaryHref?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <HeroCard
@@ -36,11 +36,14 @@ export function GmPlanHero({ view, why, onPrimary, primaryHref }: { view: GmPlan
       onPrimary={onPrimary}
       testId="gm-plan-hero"
     >
-      <div className="flex flex-wrap items-center gap-2" data-testid="gm-plan-hero-chips">
-        {view.chips.map((chip) => (
-          <Tag key={chip.key} label={chip.label} tone={chip.tone} />
-        ))}
-      </div>
+      {choices}
+      {view.chips.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="gm-plan-hero-chips">
+          {view.chips.map((chip) => (
+            <Tag key={chip.key} label={chip.label} tone={chip.tone} />
+          ))}
+        </div>
+      ) : null}
       <div className="flex flex-col">
         <button
           type="button"

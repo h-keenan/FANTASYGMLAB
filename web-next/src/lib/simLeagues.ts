@@ -446,6 +446,17 @@ export function gameTimeLabel(iso: string | null | undefined, nowMs: number, loc
   return key(at) === key(nowMs) ? `Game time ${localTimeText(iso, locale, timeZone)}` : `Game time ${localDayTimeText(iso, locale, timeZone)}`;
 }
 
+/** The top-right of "This week": "Plays 9:05 AM" today, "Plays Sun 9:05 AM" on another day, in the person's own zone. Empty when unknown. */
+export function playsLabel(iso: string | null | undefined, nowMs: number, locale?: string, timeZone?: string): string {
+  const at = parseWhen(iso);
+  if (at === null) return "";
+  const key = (ms: number) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(new Date(ms));
+  const time = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(at));
+  if (key(at) === key(nowMs)) return `Plays ${time}`;
+  const day = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone }).format(new Date(at));
+  return `Plays ${day} ${time}`;
+}
+
 /** When to read the league again so the page moves on by itself: shortly after game time, then every 30 seconds while the new
  * day has not landed yet (for up to ten minutes). Null when there is nothing to wait for. */
 export function refreshDelay(dueIso: string | null | undefined, nowMs: number): number | null {
