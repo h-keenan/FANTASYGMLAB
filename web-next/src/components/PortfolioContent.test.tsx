@@ -497,6 +497,18 @@ describe("PortfolioContent", () => {
     expect(onRetry).toHaveBeenCalledWith("bad");
   });
 
+  it("offers Try again for a league that timed out, the server's other transient reason", () => {
+    const onRetry = vi.fn();
+    render(
+      <PortfolioContent
+        data={{ ...BASE_RESPONSE, failed_leagues: [{ league_id: "slow", league_name: "Slow League", reason: "timed_out" }] }}
+        onRetryLeague={onRetry}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledWith("slow");
+  });
+
   it("paints a header plus final-height skeleton cards for the instant shell", () => {
     const { container } = render(<PortfolioShell />);
     expect(screen.getByRole("heading", { name: "Your leagues" })).toBeInTheDocument();

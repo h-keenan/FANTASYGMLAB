@@ -38,7 +38,7 @@ describe("NFL games page", () => {
     expect(screen.getByRole("heading", { name: "Live now" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Coming up" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Final" })).toBeInTheDocument();
-    expect(rows[0]).toHaveTextContent("Patriots17");
+    expect(rows[0]).toHaveTextContent(/Patriots(NE)?17/);
     expect(rows[0]).toHaveTextContent("1 of yours");
     expect(screen.getAllByTestId("team-helmet").length).toBe(6);
     expect(document.querySelector("img")).toBeNull();

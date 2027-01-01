@@ -119,7 +119,7 @@ export default function Tile({
         {kicker.toUpperCase()}
       </AppText>
       {info}
-      <AppText style={styles.quietLine} numberOfLines={1} testID="overview-status">
+      <AppText style={styles.quietLine} testID="overview-status">
         {summary}
       </AppText>
       <View style={styles.headEnd}>
@@ -145,7 +145,7 @@ export default function Tile({
       {mode === 'quiet' ? (
         <View style={styles.quietBody}>
           <QuietIcon state={state} />
-          <AppText style={styles.quietText} numberOfLines={2} testID="overview-status">
+          <AppText style={styles.quietText} testID="overview-status">
             {summary}
           </AppText>
         </View>
@@ -177,7 +177,7 @@ function createStyles(colors: ThemeColors, category?: CategoryKey) {
     quietBody: { flexGrow: 1, flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     quietText: { fontSize: FS.bodySm, fontWeight: '700', textAlign: 'center', color: colors.textSecondary },
     quietLine: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
-    head: { flexDirection: 'row', alignItems: 'center', height: category ? 28 : 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
+    head: { flexDirection: 'row', alignItems: 'center', minHeight: category ? 28 : 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
     kickerWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1, minWidth: 0 },
     headEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
     kicker: { flexShrink: 1, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },

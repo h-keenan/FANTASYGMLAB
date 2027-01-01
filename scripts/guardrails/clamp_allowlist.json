@@ -87,10 +87,6 @@
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
  },
- "mobile/src/components/Tile.tsx": {
-  "max": 1,
-  "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"
- },
  "mobile/src/components/TradeIdeaCard.tsx": {
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
@@ -138,10 +134,6 @@
  "web-next/src/components/WatchListCard.tsx": {
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
- },
- "web-next/src/components/ui/Tile.tsx": {
-  "max": 1,
-  "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"
  },
  "web-next/src/lib/shareCard/multiTradeCard.tsx": {
   "max": 3,

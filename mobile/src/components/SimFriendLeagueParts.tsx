@@ -58,12 +58,12 @@ export function FriendPausedBanner({ league, friend }: { league: { paused?: bool
 }
 
 /** The way to the trade screen, with the offers that wait for you first. Draws nothing when trades are off. */
-export function FriendTradesRow({ friend, trades, onTrades, small = false }: { friend: FriendLeagueExtras; trades?: TradeCounters | null; onTrades: () => void; /** Half a row (Home's Trades and recap row): the line already counts the offers, so no badge. */ small?: boolean }) {
+export function FriendTradesRow({ friend, trades, onTrades, small = false, complete = false }: { friend: FriendLeagueExtras; trades?: TradeCounters | null; onTrades: () => void; /** Half a row (Home's Trades and recap row): the line already counts the offers, so no badge. */ small?: boolean; complete?: boolean }) {
   if (!trades || !tradesEntryShown(trades)) return null;
   const badge = small ? '' : tradesEntryBadge(trades);
   return (
     <Surface padding="none">
-      <ListRow title={TRADES_TITLE} subtitle={tradesEntryLine(trades, friend.is_host)} trailing={badge ? <Tag label={badge} tone="accent" /> : undefined} onPress={onTrades} divider={false} testID="trades-entry" />
+      <ListRow title={TRADES_TITLE} subtitle={tradesEntryLine(trades, friend.is_host, complete)} trailing={badge ? <Tag label={badge} tone="accent" /> : undefined} onPress={onTrades} divider={false} testID="trades-entry" />
     </Surface>
   );
 }

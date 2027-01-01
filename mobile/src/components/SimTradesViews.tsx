@@ -38,7 +38,6 @@ import {
   TRADES_MAKER_TITLE,
   TRADES_MAKE_LABEL,
   TRADES_NEXT,
-  TRADES_NONE,
   TRADES_PARTNER_TITLE,
   TRADES_PICK_PLAYERS,
   TRADES_SEND_LABEL,
@@ -89,6 +88,8 @@ import {
   tradeReasonMessage,
   tradeRoute,
   tradeRulesLine,
+  tradeRulesShown,
+  tradesNoneLine,
   tradeSections,
   tradesBlocked,
   tradesClosedLine,
@@ -483,13 +484,13 @@ function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre
     <>
       <View style={styles.tight}>
         <AppText style={styles.pageTitle} accessibilityRole="header">{TRADES_TITLE}</AppText>
-        <AppText style={styles.body}>{tradeRulesLine(centre)}</AppText>
+        {tradeRulesShown(centre) ? <AppText style={styles.body}>{tradeRulesLine(centre)}</AppText> : null}
       </View>
       {closed ? <Surface><AppText style={styles.body} accessibilityLiveRegion="polite" testID="trades-closed">{closed}</AppText></Surface> : null}
       {paused ? <AppText style={styles.caption} testID="trades-paused">{paused}</AppText> : null}
       {canMakeOffer(centre) ? <Button label={TRADES_MAKE_LABEL} onPress={() => setMaker(EMPTY_DRAFT)} /> : null}
       {noOffer ? <AppText style={styles.caption} testID="trades-no-offer">{noOffer}</AppText> : null}
-      {sections.length === 0 ? <AppText style={styles.body} testID="trades-none">{TRADES_NONE}</AppText> : null}
+      {sections.length === 0 ? <AppText style={styles.body} testID="trades-none">{tradesNoneLine(centre)}</AppText> : null}
       <TradeSectionList sections={sections} onOpen={(x) => setOpen(x.id)} />
       {offer ? (
         <OfferSheet

@@ -147,10 +147,10 @@ export function Tile({
     return (
       <div {...shell} className={`glass-surface relative flex min-w-0 flex-col justify-center px-3 py-2 ${className}`} style={{ gridColumn: "1 / -1", minHeight, ...style }}>
         {toggle}
-        <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center gap-2 leading-none`}>
+        <div className={`pointer-events-none relative flex ${category ? "min-h-7" : "min-h-5"} min-w-0 shrink-0 items-center gap-2`}>
           {category ? null : <QuietIcon state={state} />}
           <span className="shrink-0">{kickerEl}</span>
-          <span className="min-w-0 flex-1 truncate text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
+          <span className="min-w-0 flex-1 break-words text-sm font-bold leading-snug" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
             {summary}
           </span>
           <span className="flex min-w-0 shrink-0 items-center gap-2">
@@ -174,7 +174,7 @@ export function Tile({
       {mode === "quiet" ? (
         <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 text-center">
           <QuietIcon state={state} />
-          <span className="line-clamp-2 text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
+          <span className="break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
             {summary}
           </span>
         </div>

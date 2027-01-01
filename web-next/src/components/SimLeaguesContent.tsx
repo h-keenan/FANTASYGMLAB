@@ -602,7 +602,7 @@ function FinalView({ id, day, friend, trades, chat, result, reload }: { id: stri
               <ButtonLink href={pool ? GAUNTLET_PATH : "/sim-leagues"} variant="secondary" fullWidth>{pool ? GAUNTLET_TITLE : mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE}</ButtonLink>
             </div>
           </Surface>
-          {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
+          {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} complete /> : null}
           {friend ? <FriendLeagueInfo friend={friend} leagueId={id} /> : null}
           </>
         }
