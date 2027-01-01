@@ -47,12 +47,23 @@ describe("public lobby list", () => {
     expect(push).toHaveBeenCalledWith("/sim-lobby/K7QX2M");
   });
 
-  it("filters by week length through the server and shows an empty state with a create action", async () => {
+  it("filters by week length through the server, and an empty narrowed list keeps the row so All is one tap away", async () => {
+    apiMock.listSimLobbies.mockResolvedValueOnce({ ok: true, reason: "", lobbies: [lobby({ visibility: "public", is_host: false })] });
+    render(<SimLobbyHub />);
+    await screen.findByRole("button", { name: /Sunday Scaries/ });
+    apiMock.listSimLobbies.mockResolvedValue({ ok: true, reason: "", lobbies: [] });
+    fireEvent.click(screen.getByRole("tab", { name: "24h Fast" }));
+    await waitFor(() => expect(apiMock.listSimLobbies).toHaveBeenLastCalledWith(24));
+    expect(await screen.findByText("No leagues at this pace")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "All" })).toBeInTheDocument();
+  });
+
+  it("hides the week-length row when there are no public leagues at all, with the create action still there", async () => {
     apiMock.listSimLobbies.mockResolvedValue({ ok: true, reason: "", lobbies: [] });
     render(<SimLobbyHub />);
     expect(await screen.findByText("No public leagues yet")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "24h Fast" }));
-    await waitFor(() => expect(apiMock.listSimLobbies).toHaveBeenLastCalledWith(24));
+    expect(screen.queryByRole("tab", { name: "24h Fast" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Create a league" })).toBeInTheDocument();
   });
 
   it("joins by code only once six letters are typed", async () => {

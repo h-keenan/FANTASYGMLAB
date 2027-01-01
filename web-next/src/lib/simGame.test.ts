@@ -4,6 +4,10 @@ import {
   simStartNotice,
   simBlockTag,
   simStatusOptions,
+  simFilterGroups,
+  simFilterSummary,
+  simFilterValues,
+  SIM_SORT_OPTIONS,
   simApplyTradeSeed,
   simTradeSeedFor,
   simChecklistProgress,
@@ -974,5 +978,23 @@ describe("deleting a saved Sim game", () => {
     expect(simCanManageGames(false)).toBe(false);
     expect(simCanManageGames(undefined)).toBe(false);
     expect(simNewGameBlock(3, 3, undefined)).not.toContain("delete one");
+  });
+});
+
+describe("the one Filters button for the Players list", () => {
+  const positions = [{ label: "QB", value: "QB" as const }, { label: "WR", value: "WR" as const }];
+  const groups = simFilterGroups({ positions, sorts: SIM_SORT_OPTIONS, statuses: simStatusOptions(false), defaultSort: "projection" });
+
+  it("holds position, show and sort; a fixed status (waivers) drops the show group", () => {
+    expect(groups.map((g) => g.id)).toEqual(["pos", "status", "sort"]);
+    const waivers = simFilterGroups({ positions, sorts: SIM_SORT_OPTIONS, statuses: null, defaultSort: "projection" });
+    expect(waivers.map((g) => g.id)).toEqual(["pos", "sort"]);
+  });
+
+  it("counts only what differs from the default, and says it in words", () => {
+    expect(simFilterSummary(groups, simFilterValues(groups, { pos: "", status: "", sort: "projection" }))).toBe("");
+    const values = simFilterValues(groups, { pos: "WR", status: "available", sort: "overall" });
+    expect(values).toEqual({ pos: ["WR"], status: ["available"], sort: ["overall"] });
+    expect(simFilterSummary(groups, values)).toBe("WR, Free agents, Sort: Grade");
   });
 });

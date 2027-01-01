@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const trackUse = vi.hoisted(() => vi.fn());
@@ -126,10 +126,15 @@ describe("OnboardingCards", () => {
     expect(screen.queryByText("Hockey")).toBeNull();
   });
 
-  it("the first screen has nothing at the top: no Sign in, no Skip, no step bar, no numbered boxes", () => {
+  it("the first screen has only a floating Skip at the top: no Sign in, no step bar, no numbered boxes", () => {
+    const onDone = vi.fn();
+    render(<OnboardingCards onDone={onDone} onSignIn={vi.fn()} />);
+    expect(document.querySelector(".onboarding-dots")).toBeNull();
+    expect(document.querySelector(".onboarding-anchor")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(onDone).toHaveBeenCalledTimes(1);
+    cleanup();
     render(<OnboardingCards onDone={vi.fn()} onSignIn={vi.fn()} />);
-    expect(document.querySelector(".onboarding-topbar")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
     expect(screen.getByTestId("scoreboard-hero")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Get started" })).toBeInTheDocument();

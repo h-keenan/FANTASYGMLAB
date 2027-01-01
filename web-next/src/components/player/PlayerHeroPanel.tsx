@@ -53,6 +53,7 @@ export function PlayerHeroPanel({
   /** Extra content inside the glass card, under the numbers (e.g. an injury chip). */
   children?: ReactNode;
 }) {
+  const longestWord = Math.max(1, ...name.replace(/-/g, "- ").split(/\s+/).map((word) => word.length));
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const clamped = rating != null ? Math.max(0, Math.min(99, Math.round(rating))) : null;
   const ringNode = clamped != null ? <ValueRing percent={clamped} tint={tier ? `var(${resolvePlayerTier(tier).colorVar})` : "var(--color-accent)"} display={String(clamped)} ariaLabel={`${clamped} overall rating`} size="lg" /> : null;
@@ -75,7 +76,7 @@ export function PlayerHeroPanel({
             {kicker}
           </p>
         ) : null}
-        <Heading id={nameId} className="text-headline font-extrabold lg:text-display" style={{ overflowWrap: "anywhere" }}>
+        <Heading id={nameId} className="text-headline font-extrabold lg:text-display pp-hero-name" style={{ "--longest-word": longestWord } as CSSProperties}>
           {name}
           {headingSuffix ? (
             <>
