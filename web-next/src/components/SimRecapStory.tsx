@@ -50,6 +50,7 @@ import {
   type SimRecapOutcome,
   type SimRecapPageKey,
 } from "@/lib/simRecapStory";
+import { recapSubLines } from "@/lib/simAutosub";
 
 const KICKER: Record<SimRecapPageKey, string> = {
   result: "Result",
@@ -395,12 +396,14 @@ export function SimWeekRecapStory({
     }
     if (key === "injuries") {
       const m = simRecapInjuryModel(recap);
-      const hero = m.yours > 0 ? `${m.yours}` : m.items.length > 0 ? `${m.items.length} hurt` : `${facts.lineupWarnings}`;
+      const subCount = recapSubLines(recap.your_game?.starters ?? []).length;
+      const subOnly = m.yours === 0 && m.items.length === 0 && facts.lineupWarnings === 0 && subCount > 0;  // nothing hurt, nothing to fix: the page is about the autosub
+      const hero = subOnly ? `${subCount}` : m.yours > 0 ? `${m.yours}` : m.items.length > 0 ? `${m.items.length} hurt` : `${facts.lineupWarnings}`;
       const bad = m.yours > 0 || facts.lineupWarnings > 0;
       return (
         <Page tone={bad ? "warning" : "accent"}>
           <HeroZone>
-            <Hero value={hero} caption={m.yours > 0 ? "of your players got hurt" : m.items.length > 0 ? "injuries around the league" : "lineup issues to fix"} color={bad ? "var(--color-warning)" : undefined} />
+            <Hero value={hero} caption={subOnly ? (subCount === 1 ? "autosub filled a spot" : "autosubs filled spots") : m.yours > 0 ? "of your players got hurt" : m.items.length > 0 ? "injuries around the league" : "lineup issues to fix"} color={bad ? "var(--color-warning)" : undefined} />
           </HeroZone>
           <ul className="ui-recap-rows">
             {m.items.map((inj, i) => (
@@ -414,6 +417,7 @@ export function SimWeekRecapStory({
             ))}
           </ul>
           {m.zeroStarters.length > 0 ? <p className="text-center text-sm" style={{ color: "var(--color-warning)" }}>{m.zeroStarters.map((z) => `${z.name} (${z.flag})`).slice(0, 3).join(", ")} scored 0.</p> : null}
+          {recapSubLines(recap.your_game?.starters ?? []).map((line) => <p key={line} className="text-center text-sm font-semibold" style={{ color: "var(--color-success)" }} data-testid="story-sub-line">{line}</p>)}
           {facts.lineupWarnings > 0 && (m.yours > 0 || m.items.length > 0) ? <p className="text-center text-sm font-semibold" style={{ color: "var(--color-warning)" }}>{facts.lineupWarnings} lineup issue{facts.lineupWarnings === 1 ? "" : "s"} for next week.</p> : null}
         </Page>
       );

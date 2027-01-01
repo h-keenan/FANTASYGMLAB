@@ -53,6 +53,7 @@ import {
   type SimRecapOutcome,
   type SimRecapPageKey,
 } from '../lib/simRecapStory';
+import { recapSubLines } from '../lib/simAutosub';
 
 const KICKER: Record<SimRecapPageKey, string> = {
   result: 'Result',
@@ -460,12 +461,14 @@ export default function SimWeekRecapStory({
     }
     if (key === 'injuries') {
       const m = simRecapInjuryModel(recap);
-      const hero = m.yours > 0 ? `${m.yours}` : m.items.length > 0 ? `${m.items.length} hurt` : `${facts.lineupWarnings}`;
+      const subCount = recapSubLines(recap.your_game?.starters ?? []).length;
+      const subOnly = m.yours === 0 && m.items.length === 0 && facts.lineupWarnings === 0 && subCount > 0;  // nothing hurt, nothing to fix: the page is about the autosub
+      const hero = subOnly ? `${subCount}` : m.yours > 0 ? `${m.yours}` : m.items.length > 0 ? `${m.items.length} hurt` : `${facts.lineupWarnings}`;
       const bad = m.yours > 0 || facts.lineupWarnings > 0;
       return (
         <>
           <RecapHeroZone tone={bad ? colors.warning : colors.accent}>
-            <RecapHero value={hero} caption={m.yours > 0 ? 'of your players got hurt' : m.items.length > 0 ? 'injuries around the league' : 'lineup issues to fix'} color={bad ? colors.warning : undefined} />
+            <RecapHero value={hero} caption={subOnly ? (subCount === 1 ? 'autosub filled a spot' : 'autosubs filled spots') : m.yours > 0 ? 'of your players got hurt' : m.items.length > 0 ? 'injuries around the league' : 'lineup issues to fix'} color={bad ? colors.warning : undefined} />
           </RecapHeroZone>
           <View style={{ gap: 8 }}>
             {m.items.map((inj, i) => (
@@ -481,6 +484,7 @@ export default function SimWeekRecapStory({
             ))}
           </View>
           {m.zeroStarters.length > 0 ? <AppText style={[common.body, { textAlign: 'center', color: colors.warning }]}>{`${m.zeroStarters.map((z) => `${z.name} (${z.flag})`).slice(0, 3).join(', ')} scored 0.`}</AppText> : null}
+          {recapSubLines(recap.your_game?.starters ?? []).map((line) => <AppText key={line} style={[common.bodyStrong, { textAlign: 'center', color: colors.success }]} testID="story-sub-line">{line}</AppText>)}
           {facts.lineupWarnings > 0 && (m.yours > 0 || m.items.length > 0) ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.warning }]}>{`${facts.lineupWarnings} lineup issue${facts.lineupWarnings === 1 ? '' : 's'} for next week.`}</AppText> : null}
         </>
       );

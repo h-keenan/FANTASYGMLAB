@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  draftOrderStart, moveRef, refName, ruleLines, rulesBody, seatJoinBody, seatReasonMessage, seatStart, visitorSeatStage,
+  draftOrderStart, moveRef, refName, ruleLines, rulesBody, seatJoinBody, seatReasonMessage, seatStart, switchList, switchesBody, visitorSeatStage,
 } from "./simFriendRules";
 import {
   LOBBY_RULES, LOBBY_RULES_AS_HOST, LOBBY_RULES_AS_MEMBER, LOBBY_STARTED_NO_OPEN_SEATS, LOBBY_STARTED_ONE_OPEN_SEAT, LOBBY_STARTED_OPEN_SEATS, LOBBY_STARTED_REMOVED,
@@ -92,5 +92,25 @@ describe("the draft line of the lobby rules", () => {
   });
   T("is left out for an automatic draft", () => {
     EQ(ruleLines({ ...base, draft: { type: "auto", text: "Automatic", seconds: 90, start_at: null, start_text: null } }, LOBBY_RULES_AS_MEMBER.members).some((l) => l.key === "draft"), false);
+  });
+});
+
+describe("the autosub switch", () => {
+  const sw = (current: boolean) => ({ label: "Autosub", current, text: current ? "A bench player takes the spot of a starter who does not play" : "A starter who does not play scores nothing", editable: true });
+  const host = LOBBY_RULES_AS_HOST.rules as LobbyRules;
+  T("sits between best lineup and free pickups in the rules list and the switch list", () => {
+    const rules: LobbyRules = { ...host, best_lineup: { ...sw(true), label: "Best lineup every week" }, autosub: sw(true), free_pickups: { ...sw(true), label: "Free pickups after waivers" } };
+    EQ(switchList(rules).map((s) => s.key), ["best_lineup", "autosub", "free_pickups"]);
+    EQ(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => ["best_lineup", "autosub", "free_pickups"].includes(l.key)).map((l) => l.key), ["best_lineup", "autosub", "free_pickups"]);
+  });
+  T("is absent with no gap when the server does not send it (a real league, an older server)", () => {
+    EQ(switchList({ ...host, best_lineup: { ...sw(true), label: "Best lineup every week" } }).map((s) => s.key), ["best_lineup"]);
+    EQ(ruleLines(host, LOBBY_RULES_AS_HOST.members).some((l) => l.key === "autosub"), false);
+    EQ(switchList(undefined), []);
+  });
+  T("only a changed autosub switch is sent", () => {
+    const rules: LobbyRules = { ...host, autosub: sw(true) };
+    EQ(switchesBody(rules, { autosub: false }), { autosub: false });
+    EQ(switchesBody(rules, { autosub: true }), {});
   });
 });

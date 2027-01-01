@@ -101,3 +101,10 @@ test('rival and Your moves lines: rival first, blanks skipped, empty without the
   const lines = simRecapMoveLines({ ...recap, rival: { team_id: '7', name: 'Rats', reason: 'most_played', text: 'Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7.' }, moves: [{ kind: 'pickup', text: 'Your Week 3 pickup Q. Moore scored 25.0 in your lineup.' }, { kind: 'trade', text: '  ' }] });
   assert.deepEqual(lines, ['Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7.', 'Your Week 3 pickup Q. Moore scored 25.0 in your lineup.']);
 });
+
+test('a week with an autosub and nothing else flagged still gets the lineup page, and an ordinary week does not', () => {
+  const clean: any = { ...recap, injuries: [], your_game: { ...recap.your_game, starters: [st('QB', p('q', 'Quinn', 'QB'), 25)] } };
+  assert.equal(simRecapPageKeys(clean, { ...facts, lineupWarnings: 0 }).includes('injuries'), false);
+  const subbed: any = { ...clean, your_game: { ...clean.your_game, starters: [{ ...st('WR', p('k', 'Keller', 'WR'), 14), sub_for: p('m', 'Ross', 'WR'), sub_reason: 'out', sub_note: 'Out (ankle)' }] } };
+  assert.equal(simRecapPageKeys(subbed, { ...facts, lineupWarnings: 0 }).includes('injuries'), true);
+});

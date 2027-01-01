@@ -53,6 +53,8 @@ import { buildReviewShareModel, buildSimReviewSections } from '../lib/simReview'
 import { SIM_REVIEW_COLLAPSED_ON_PHONE, SIM_REVIEW_VIEWS, simReviewViewFor, type SimReviewView } from '../lib/simLayout';
 import { spacing, type ThemeColors, FS } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
+import { SimRecapSubNote } from './SimAutosubParts';
+import { recapAutosubCount } from '../lib/simAutosub';
 
 /** One week's recap: the score lands first, then your starters, the league and what changed. */
 export function SimWeekRecapView({
@@ -124,7 +126,7 @@ export function SimWeekRecapView({
 
       {game ? (
         <View>
-          <SectionHeading title="Your starters" icon={REVIEW_ICON.lineup} />
+          <SectionHeading title={recapAutosubCount(game.starters) ? `Your starters · ${recapAutosubCount(game.starters)}` : 'Your starters'} icon={REVIEW_ICON.lineup} />
           {game.starters.map((s, i) => (
             <View key={`${s.slot}-${i}`} style={common.row}>
               <View style={common.slotCol}>
@@ -145,6 +147,7 @@ export function SimWeekRecapView({
                 ) : (
                   <AppText style={[common.small, { color: colors.warning, paddingVertical: spacing.sm }]}>Empty slot (0 points)</AppText>
                 )}
+                <SimRecapSubNote row={s} />
               </View>
             </View>
           ))}

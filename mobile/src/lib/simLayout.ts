@@ -217,16 +217,16 @@ export interface SimAdvanceState {
 
 /**
  * Labels for the empty starter slots ("WR2"): a position that appears more than
- * once in the lineup is numbered so the user can tell which slot is empty.
+ * once in the lineup is numbered so the user can tell which slot is empty. A slot a sub will fill (autosub) is not one to fix.
  */
-export function simEmptySlotLabels(slots: readonly { slot: string; player?: unknown | null }[]): string[] {
+export function simEmptySlotLabels(slots: readonly { slot: string; player?: unknown | null; sub?: unknown | null }[]): string[] {
   const total: Record<string, number> = {};
   for (const s of slots) total[s.slot] = (total[s.slot] ?? 0) + 1;
   const seen: Record<string, number> = {};
   const out: string[] = [];
   for (const s of slots) {
     seen[s.slot] = (seen[s.slot] ?? 0) + 1;
-    if (!s.player) out.push(total[s.slot] > 1 ? `${s.slot}${seen[s.slot]}` : s.slot);
+    if (!s.player && !s.sub) out.push(total[s.slot] > 1 ? `${s.slot}${seen[s.slot]}` : s.slot);
   }
   return out;
 }
@@ -245,7 +245,7 @@ export interface SimZeroStarter {
  * slot. A filled slot can therefore never be reported as empty.
  */
 export function simLineupIssues(
-  slots: readonly { slot: string; player?: { id?: string; name?: string } | null }[],
+  slots: readonly { slot: string; player?: { id?: string; name?: string } | null; sub?: unknown | null }[],
   warnings: readonly { code: string; player_id?: string | null }[] = [],
 ): { empty: string[]; zero: SimZeroStarter[] } {
   const total: Record<string, number> = {};

@@ -958,3 +958,34 @@ def test_picking_a_backup_is_not_a_counted_action():
     assert ac.action_for("PUT", "/v1/sim/games/g1/backup") == "" and ac.action_for("PUT", "/v1/sim/games/g1/autosub") == ""
     assert ac.command_action(json.dumps({"kind": "backup", "starter": "a", "backup": "b"}).encode()) == ""
     assert ac.command_action(json.dumps({"kind": "lineup"}).encode()) == "lineup_set"  # the one that is counted still is
+
+
+def test_a_covered_starter_is_not_a_lineup_problem_anywhere_and_an_uncovered_one_is():
+    """One rule (``open_warnings``) for the lineup page, the header count, the checklist, the alerts and the "sim to" stop."""
+
+    from modules.sim import game_home, game_notifications, game_view
+
+    def counts(snap, state):
+        lineup = [w["player_id"] for w in game_view.lineup_view(snap, state)["warnings"]]
+        header = game_view.pending_block(snap, state)["lineup_warnings"]
+        item = next(i for i in game_home.home_view(snap, state, 3)["checklist"] if i["id"] == "lineup")
+        alerts = [i["headline"] for i in game_notifications.derive(snap, state, [])["items"] if i["kind"] == "lineup"]
+        assert len(alerts) == (1 if header else 0) and item["done"] is (header == 0) and len(lineup) == header  # every place says the same
+        return lineup, header
+
+    snap, state, em = new(3)
+    user = user_of(snap)
+    _i, slot, pid = slot_with_bench(snap, state, user)
+    before = counts(snap, state)[1]
+    state.out[pid] = 2
+    lineup, header = counts(snap, state)
+    assert pid not in lineup and header == before
+    em.emit(state.week, "user", "autosub_set", on=False)  # off: he scores nothing, so he is a problem again
+    lineup, header = counts(snap, state)
+    assert pid in lineup and header == before + 1
+    em.emit(state.week, "user", "autosub_set", on=True)
+    keep = {p for _, p in state.lineups[user] if p}
+    for other in [p for p in state.rosters[user] if p not in keep and snap.players[p].pos in slot_positions(slot)]:
+        state.out[other] = 2  # nobody left to step in
+    lineup, header = counts(snap, state)
+    assert pid in lineup and header >= before + 1

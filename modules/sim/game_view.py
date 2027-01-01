@@ -11,7 +11,6 @@ from modules.sim.game_rules import FLAGS, rules_info
 from modules.sim import game_autosub, game_grades, scouting
 from modules.sim.game_story import depth_chart_view
 from modules.sim.injuries import out_label
-from modules.sim.game_actions import lineup_warnings
 from modules.sim.game_state import auto_manage_on, untouchable_anywhere
 from modules.sim.game_ai import ai_lineup, trade_window
 from modules.sim.game_dynasty import season_seed
@@ -377,7 +376,7 @@ def lineup_view(snap: GameSnapshot, state: GameState, seed: int = 0) -> dict[str
         # Auto-manage my lineup: the switch, and whether this week's lineup was set by hand (so the engine leaves it).
         "auto_manage": auto_manage_on(snap, state), "lineup_edited": state.manual_lineup_week == week,
         "projected_total": shown_total(ev, lineup, week),  # as set: every page shows this same number (a sub's projection is on his own row)
-        "warnings": lineup_warnings(ev, lineup, week) if state.status in ("in_season", "playoffs") else [],
+        "warnings": game_autosub.open_warnings(snap, state, ev, user, week) if state.status in ("in_season", "playoffs") else [],
         "roster_size": len(state.rosters[user]), "roster_limit": snap.settings.roster_limit,
         "opponent": _opponent(snap, state, ev, week, seed), "locked": state.status in ("complete", "offseason"),
         **reserve_block(snap, state, ev, user, owners, week),
@@ -453,7 +452,7 @@ def pending_block(snap: GameSnapshot, state: GameState, ev: Evaluator | None = N
     live = state.status in ("in_season", "playoffs")
     return {
         "claims": len(state.claims), "inbox": len(state.offers),
-        "lineup_warnings": len(lineup_warnings(ev, state.lineups[user], max(state.week, 1))) if live else 0,
+        "lineup_warnings": len(game_autosub.open_warnings(snap, state, ev, user, max(state.week, 1))) if live else 0,
         "roster_size": len(user_roster), "roster_limit": snap.settings.roster_limit,
         "cuts_needed": max(0, len(user_roster) - snap.settings.roster_limit),
         "limit_blocks": not snap.settings.soft_limit,  # limit_v 0 saves: over the limit blocks Advance; newer: it only blocks adding players

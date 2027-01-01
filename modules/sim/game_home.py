@@ -17,8 +17,7 @@ import math
 from typing import Any, Collection, Mapping, Sequence
 
 from modules.sim import game_block as blockmod
-from modules.sim import game_grades
-from modules.sim.game_actions import lineup_warnings
+from modules.sim import game_autosub, game_grades
 from modules.sim.game_ai import ai_lineup, trade_window
 from modules.sim.game_arc import arc_view
 from modules.sim.game_engine import standing_rows
@@ -621,7 +620,7 @@ def home_view(snap: GameSnapshot, state: GameState, seed: int) -> dict[str, Any]
     week = max(state.week, 1)
     rows = standing_rows(snap, state)
     free = card("free_agents", lambda: _free_agents(snap, state, ev, week), [])
-    warnings = card("lineup", lambda: lineup_warnings(ev, state.lineups[user], week), [])
+    warnings = card("lineup", lambda: game_autosub.open_warnings(snap, state, ev, user, week), [])
     suggestions = card("waiver_suggestions", lambda: _waiver_suggestions(snap, state, ev, week, free), [])
     alerts = card("bye_alerts", lambda: bye_alerts(snap, state, ev, free), [])
     window = trade_window(snap, state)
