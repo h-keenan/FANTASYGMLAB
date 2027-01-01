@@ -36,6 +36,8 @@ function HeroSide({ label, assets, testID }: { label: string; assets: Presentati
   return (
     <View style={styles.side} testID={testID}>
       <AppText style={styles.sideLabel}>{label}</AppText>
+      {/* The players sit centered in the room under the label, so a 2-for-1 is two even sides, not a hole under the lone player. */}
+      <View style={styles.assets}>
       {assets.map((asset, index) =>
         asset.asset_type === 'pick' ? (
           <View key={`pick-${index}`} style={styles.asset}>
@@ -56,6 +58,7 @@ function HeroSide({ label, assets, testID }: { label: string; assets: Presentati
           </View>
         ),
       )}
+      </View>
     </View>
   );
 }
@@ -152,6 +155,7 @@ function createStyles(colors: ThemeColors) {
     wrap: { gap: spacing.md, marginBottom: spacing.md },
     sides: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
     side: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.sm },
+    assets: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.sm },
     asset: { alignItems: 'center', gap: 4 },
     assetTap: { alignItems: 'center', gap: 4 },
     assetName: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },

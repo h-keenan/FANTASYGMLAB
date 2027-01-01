@@ -10,7 +10,7 @@ export interface SegmentedControlOption<T extends string> {
 }
 
 /**
- * Equal-width segmented control with a sliding glass pill (batch-1 primitive; twin of
+ * Equal-width segmented control, as wide as its longest label (one line, never wrapped; grid auto-cols-fr), with a sliding glass pill (batch-1 primitive; twin of
  * mobile/src/components/SegmentedControl.tsx, same props and test id). Sentence-case labels. The pill slides with the smooth
  * spring (--spring-smooth) and does not animate under prefers-reduced-motion. For long or scrolling tab strips keep using PillRow;
  * this is the short two-to-four option switch from the approved sheets. Arrow/Home/End move the selection.
@@ -55,7 +55,7 @@ export function SegmentedControl<T extends string>({
       role={radio ? "radiogroup" : "tablist"}
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
-      className="glass-surface relative flex p-[3px]"
+      className="glass-surface relative grid grid-flow-col auto-cols-fr p-[3px]"
       style={{ borderRadius: "var(--radius-pill)" }}
     >
       {found < 0 ? null : <span
@@ -82,7 +82,7 @@ export function SegmentedControl<T extends string>({
             {...(radio ? { "aria-checked": selected } : { "aria-selected": selected })}
             tabIndex={selected || (found < 0 && i === 0) ? 0 : -1}
             onClick={() => onChange(option.key)}
-            className="relative z-10 flex flex-1 items-center justify-center px-2 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
+            className="relative z-10 flex items-center justify-center whitespace-nowrap px-2 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
             style={{ minHeight: 40, fontWeight: selected ? 700 : 600, color: selected ? "var(--color-accent)" : "var(--color-text-secondary)" }}
           >
             {option.label}

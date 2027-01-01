@@ -49,6 +49,20 @@ describe("ConfirmInPlace ask (icon / row)", () => {
     expect(screen.getByRole("button", { name: "Delete game" })).toHaveFocus();
   });
 
+  it("renderTrigger: the caller's own control arms the same confirm step (a row menu's Delete), and nothing acts before the confirm", async () => {
+    const onConfirm = vi.fn();
+    render(<ConfirmInPlace variant="icon" label="Delete game" prompt="Delete this game?" confirmLabel="Delete" onConfirm={onConfirm} renderTrigger={(arm) => <button type="button" aria-haspopup="menu" onClick={arm}>Options</button>} />);
+    expect(screen.queryByRole("button", { name: "Delete game" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Options" }));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByRole("group", { name: "Delete this game?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    });
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
   it("confirms, showing the working state until the promise settles", async () => {
     let resolve!: () => void;
     const onConfirm = vi.fn(() => new Promise<void>((r) => (resolve = r)));

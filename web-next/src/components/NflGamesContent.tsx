@@ -41,8 +41,13 @@ export function NflGamesContent({
   return (
     <main className="page-shell page-shell-app" data-testid="nfl-games-page">
       <PageTitle page="NFL games" hideHeading />
-      <LargeTitle>NFL games</LargeTitle>
-      <PageStatusLine context={week ? `Week ${week}` : undefined} onRefresh={onRefresh} refreshLabel="Refresh games" />
+      {/* Title, week and refresh share one row: no lone icon floating on an empty line under the title. */}
+      <div className="flex items-center justify-between gap-2" data-testid="nfl-games-title-row">
+        <LargeTitle>NFL games</LargeTitle>
+        <div className="shrink-0">
+          <PageStatusLine context={week ? `Week ${week}` : undefined} onRefresh={onRefresh} refreshLabel="Refresh games" />
+        </div>
+      </div>
       {refreshFailed ? <RefreshFailedStrip onRetry={onRefresh} /> : null}
       {sections.length === 0 ? (
         <EmptyState title={empty.title} subtitle={empty.subtitle} topic="games" />

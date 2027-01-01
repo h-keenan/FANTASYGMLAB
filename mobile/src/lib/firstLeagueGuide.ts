@@ -62,6 +62,8 @@ export const GUIDE_COPY = {
   intro: "You set the league up on Sleeper, then connect it here by username. Five steps.",
   sourceLead: "Source",
   signIn: "Sign in",
+  /** Under each help link instead of the raw address (a long address broke mid-word on a phone). */
+  linkNote: "Opens in your browser",
   connectEyebrow: "When your league exists",
   connectBody: "Type your Sleeper username and your leagues show up. We can read leagues but cannot create them.",
   connectCta: "Connect my league",

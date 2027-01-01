@@ -42,6 +42,7 @@ import { playerCardFromStarter } from "@/lib/playerCard";
 import { PositionBadge } from "@/components/PositionBadge";
 import { StatStrip } from "@/components/StatStrip";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { ExpandChevron } from "@/components/ui/ExpandHeader";
 import { MatchupHeroCard, MatchupLiveSectionsView, PlayersLeftModule, SwingPlayers, WinOddsModule, type MatchupLiveSections } from "@/components/ui/MatchupModule";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { bandColorVar } from "@/lib/verdictToneCss";
@@ -655,7 +656,7 @@ function LineupComparison({
 function MoveOverLine({ move }: { move: MatchupSuggestedMove }) {
   const { before, name, after } = moveOverParts(move);
   const over = move.over;
-  if (name == null || !over?.player_id) return <>{before}{name}{after}</>;
+  if (name == null || !over?.player_id) return <>{before}{name}<span className="whitespace-nowrap">{after}</span></>;
   return (
     <>
       {before}
@@ -665,7 +666,7 @@ function MoveOverLine({ move }: { move: MatchupSuggestedMove }) {
       >
         {name}
       </PlayerIdentityTrigger>
-      {after}
+      <span className="whitespace-nowrap">{after}</span>
     </>
   );
 }
@@ -673,13 +674,22 @@ function MoveOverLine({ move }: { move: MatchupSuggestedMove }) {
 function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: string }) {
   const tone = signedTone(move.gain);
   const gainColor = tone === "positive" ? bandColorVar("good") : "var(--color-text-muted)";
+  const [rangeOpen, setRangeOpen] = useState(false);
+  // No range data for either player: no "Weekly range" toggle (it would open onto nothing).
+  const rangeRows = rangeDisplayRows(
+    [
+      { key: "start", label: "Start", range: move.range?.start ?? null },
+      { key: "over", label: "Over", range: move.range?.over ?? null },
+    ],
+    move.range?.lean?.favors ?? null,
+  );
   return (
     <li
       className="flex flex-col gap-2 p-3"
       style={{ border: "var(--border-width-default) solid var(--color-border)", background: "var(--color-muted-soft)" }}
     >
-      <div className="flex items-center gap-3">
-      <div className="flex-1 flex flex-col gap-1.5 min-w-0">
+      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex-1 basis-56 flex flex-col gap-1.5 min-w-0">
         <span className="flex items-center gap-2">
           <PositionBadge position={move.slot} label={slotLabel} />
           <span className="text-label font-bold" style={{ color: "var(--color-success)" }}>
@@ -747,25 +757,17 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
           {move.range.lean.why}
         </p>
       ) : null}
-      <details className="text-xs">
-        <summary className="flex min-h-11 cursor-pointer items-center font-bold" style={{ color: "var(--color-text-muted)" }}>
-          Weekly range
-        </summary>
-        <div className="pt-2">
-          <RangeCompare
-            rows={rangeDisplayRows(
-              [
-                { key: "start", label: "Start", range: move.range?.start ?? null },
-                { key: "over", label: "Over", range: move.range?.over ?? null },
-              ],
-              move.range?.lean?.favors ?? null,
-            )}
-            lean={move.range?.lean ?? null}
-            hideLean
-            hideCaption
-          />
-        </div>
-      </details>
+      {rangeRows.length > 0 ? (
+        <details className="text-xs" open={rangeOpen} onToggle={(event) => setRangeOpen(event.currentTarget.open)}>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 font-bold" style={{ color: "var(--color-text-muted)" }}>
+            Weekly range
+            <ExpandChevron open={rangeOpen} />
+          </summary>
+          <div className="pt-2">
+            <RangeCompare rows={rangeRows} lean={move.range?.lean ?? null} hideLean hideCaption />
+          </div>
+        </details>
+      ) : null}
     </li>
   );
 }

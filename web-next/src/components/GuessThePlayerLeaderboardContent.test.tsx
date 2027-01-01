@@ -44,6 +44,12 @@ describe("GuessThePlayerLeaderboardContent", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("network down");
   });
 
+  it("a partial answer (no lists at all) shows the page, not a crash", async () => {
+    vi.mocked(api.getGuessThePlayerLeaderboard).mockResolvedValue({} as GuessThePlayerLeaderboardResponse);
+    render(<GuessThePlayerLeaderboardContent leagueId="league-123" />);
+    await screen.findByText(/leaderboard isn.t available right now/i);
+  });
+
   it("shows the not-configured empty state", async () => {
     vi.mocked(api.getGuessThePlayerLeaderboard).mockResolvedValue(response({ configured: false }));
     render(<GuessThePlayerLeaderboardContent leagueId="league-123" />);

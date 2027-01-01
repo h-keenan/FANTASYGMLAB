@@ -58,6 +58,12 @@ export type ConfirmInPlaceProps = {
   triggerClassName?: string;
   triggerStyle?: CSSProperties;
   triggerRole?: string;
+  /**
+   * Replace the whole idle trigger with the caller's own control, for a destructive action that lives inside something else (a row
+   * menu's Delete item). The caller gets `arm`, which opens the same confirm step; the panel, busy, error and focus behaviour are
+   * unchanged. Focus goes back to the first button or menu button inside the control when the step closes.
+   */
+  renderTrigger?: (arm: () => void) => ReactNode;
 };
 
 function TrashGlyph() {
@@ -100,6 +106,7 @@ export function ConfirmInPlace({
   triggerClassName = "",
   triggerStyle: plainStyle,
   triggerRole,
+  renderTrigger,
 }: ConfirmInPlaceProps) {
   // An icon has no room for a sentence or a long label, so it always asks.
   const resolvedMode: ConfirmMode = variant === "icon" ? "ask" : (mode ?? (variant === "button" ? "tap-again" : "ask"));
@@ -124,7 +131,7 @@ export function ConfirmInPlace({
   const open = phase !== "idle";
   useEffect(() => {
     if (resolvedMode === "ask" && open && !wasArmed.current) keepRef.current?.focus({ preventScroll: true });
-    if (!open && wasArmed.current) rootRef.current?.querySelector<HTMLElement>("[data-confirm-trigger]")?.focus({ preventScroll: true });
+    if (!open && wasArmed.current) rootRef.current?.querySelector<HTMLElement>("[data-confirm-trigger],[aria-haspopup]")?.focus({ preventScroll: true });
     wasArmed.current = open;
   }, [open, resolvedMode]);
 
@@ -279,6 +286,8 @@ export function ConfirmInPlace({
       </Button>
     );
   }
+
+  if (renderTrigger) trigger = renderTrigger(() => dispatch("arm"));
 
   return (
     <span

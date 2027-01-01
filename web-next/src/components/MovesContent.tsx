@@ -65,8 +65,13 @@ export function MovesContent({
   return (
     <main className="page-shell page-shell-app" data-testid="moves-page">
       <PageTitle page="Moves" hideHeading />
-      <LargeTitle>{title}</LargeTitle>
-      <PageStatusLine onRefresh={onRefresh} refreshLabel="Refresh moves" />
+      {/* Title and refresh share one row: no lone icon floating on an empty line under the title. */}
+      <div className="flex items-center justify-between gap-2" data-testid="moves-title-row">
+        <LargeTitle>{title}</LargeTitle>
+        <div className="shrink-0">
+          <PageStatusLine onRefresh={onRefresh} refreshLabel="Refresh moves" />
+        </div>
+      </div>
       {refreshFailed ? <RefreshFailedStrip onRetry={onRefresh} /> : null}
       {saveFailed ? <Note role="alert">That did not save. Try again.</Note> : null}
       {notes.doneUnknown ? <Note>Your checked-off moves could not be loaded, so some may show as open. Try again in a moment.</Note> : null}

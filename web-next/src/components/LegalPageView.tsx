@@ -1,10 +1,9 @@
-import Link from "next/link";
+import { PublicPageHeader } from "@/components/PublicPageHeader";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { ButtonLink } from "@/components/Button";
 import { ExpandRow } from "@/components/ui/ExpandRow";
-import { Icon } from "@/components/ui/Icon";
 import legalContent from "@/data/legalContent.json";
 import { BRAND_NAME } from "@/lib/brand";
 import { legalSectionIcon, legalSectionId, splitBulletLeadIn } from "@/lib/legalSections";
@@ -85,18 +84,7 @@ export function LegalPageView({ pageKey }: { pageKey: string }) {
 
   return (
     <main className="page-shell page-shell-prose">
-      <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold  inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
-          <Icon name="arrow-left" size="sm" /> FantasyDesk
-        </Link>
-        <p className="text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
-          {page.kicker}
-        </p>
-        <h1 style={{ font: "var(--font-page-title)" }}>{page.title}</h1>
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-          {page.note} Last updated {CONTENT.lastUpdated}.
-        </p>
-      </div>
+      <PublicPageHeader title={page.title} kicker={page.kicker} lede={`${page.note} Last updated ${CONTENT.lastUpdated}.`} />
 
       <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid="legal-sections">
         {page.sections.map((section, index) => (

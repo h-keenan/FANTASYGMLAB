@@ -31,6 +31,10 @@ describe("avatar fallback chain", () => {
     expect(avatarMonogram({ team: "buf" })).toBe("BUF");
     expect(avatarMonogram({ name: "Odell Beckham Jr." })).toBe("OB");
     expect(avatarMonogram({ name: "Ignored", label: "XY" })).toBe("XY");
+    // A whole name passed as the label becomes initials, so it never overflows the ring.
+    expect(avatarMonogram({ label: "Test Q" })).toBe("TQ");
+    expect(avatarMonogram({ label: "Aaron" })).toBe("AA");
+    expect(avatarMonogram({ label: "DEN" })).toBe("DEN");
     expect(pickAvatarSource({}, ["anything"]).kind).toBe("monogram");
   });
 

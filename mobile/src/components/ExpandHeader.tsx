@@ -67,7 +67,7 @@ export function ValueChip({ children, tone, wrap = false }: { children: ReactNod
 }
 
 /**
- * The inside of every expandable row (twin of web ui/ExpandHeader.tsx): icon tile, title, ONE truncated summary line,
+ * The inside of every expandable row (twin of web ui/ExpandHeader.tsx): icon tile, title, ONE summary (wraps, never an ellipsis),
  * ONE value chip, chevron. The caller owns the Pressable around it.
  */
 export function ExpandHeaderFace({
@@ -105,10 +105,10 @@ export function ExpandHeaderFace({
       {leading ?? <IconTile icon={icon} tone={tone} topic={topic}>{iconNode}</IconTile>}
       <View style={styles.text}>
         <View style={styles.titleRow}>
-          {typeof title === 'string' ? <AppText style={styles.title} numberOfLines={1}>{title}</AppText> : title}
+          {typeof title === 'string' ? <AppText style={styles.title}>{title}</AppText> : title}
           {info}
         </View>
-        {summary ? (typeof summary === 'string' ? <AppText style={styles.summary} numberOfLines={1} testID="compact-summary">{summary}</AppText> : <View testID="compact-summary">{summary}</View>) : null}
+        {summary ? (typeof summary === 'string' ? <AppText style={styles.summary} testID="compact-summary">{summary}</AppText> : <View testID="compact-summary">{summary}</View>) : null}
       </View>
       {value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
       {showChevron ? <ExpandChevron open={open} /> : null}

@@ -38,6 +38,8 @@ function HeroSide({ label, assets, testId }: { label: string; assets: TradeAsset
       className="flex min-w-0 flex-1 flex-col items-center gap-2 p-3 text-center"
       style={{ borderRadius: "var(--radius-md, 14px)", background: "color-mix(in srgb, var(--color-text-primary) 6%, transparent)" }}
     >
+      {/* The players sit in the middle of the tile and the label on the bottom edge, so a 2-for-1 is two even tiles, not a hole under the lone player. */}
+      <div className="flex flex-1 flex-col items-center justify-center gap-2" data-testid={`${testId}-assets`}>
       {assets.map((asset, index) =>
         asset.asset_type === "pick" ? (
           <div key={`pick-${index}`} className="flex flex-col items-center gap-0.5">
@@ -62,6 +64,7 @@ function HeroSide({ label, assets, testId }: { label: string; assets: TradeAsset
           </PlayerTap>
         ),
       )}
+      </div>
       <p className="text-label" style={{ color: "var(--color-text-secondary)" }}>{label}</p>
     </div>
   );

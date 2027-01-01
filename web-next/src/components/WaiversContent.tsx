@@ -62,7 +62,7 @@ import { isIdpPositionFilter, withIdpPositionOptions } from "@/lib/idpPresentati
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { DroppablePlayersSection, NeedsBreakdown, SharedDropNote, SuggestedDrop, SuggestedDropPair } from "@/components/SuggestedDrop";
 import { CompactModule } from "@/components/ui/CompactModule";
-import { waiversHeaderParts, waiversHeaderValue } from "@/lib/waiversHeader";
+import { waiversHeaderParts } from "@/lib/waiversHeader";
 import { limitedDataNote, needsHeadline, teamNeedStat } from "@/lib/dropsPresentation";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayerName } from "@/components/PlayerName";
@@ -756,8 +756,6 @@ export function WaiversContent({
           title={WAIVER_COPY.headerModuleTitle}
           icon="addDrop"
           topic="waivers"
-          value={waiversHeaderValue(teamNeedStat(data))?.text}
-          valueTone={waiversHeaderValue(teamNeedStat(data))?.tone}
           parts={waiversHeaderParts({ available: data.available_count ?? data.players.length, faabLabel: faabItem.label, faab: faabItem.value, need: teamNeedStat(data), room: rosterRoomChip(data.roster_state) })}
           action={
             platformUrl ? (

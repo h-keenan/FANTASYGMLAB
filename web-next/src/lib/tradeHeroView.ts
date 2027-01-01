@@ -8,7 +8,7 @@
 export const TRADE_HUB_COPY = {
   title: "Trade hub",
   forYou: "For you",
-  allTrades: "All trades",
+  allTrades: "All",
   heroKicker: "Top idea for your roster",
   youSend: "You send",
   youGet: "You get",

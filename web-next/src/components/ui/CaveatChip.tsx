@@ -8,7 +8,7 @@ import type { WeatherNote } from "@/lib/computedSurface";
 import { Icon } from "@/components/ui/Icon";
 
 /**
- * An honesty caveat as a chip ("Win % assumes 2 projected starters"). Amber, never red. With a `note` the chip is a button
+ * An honesty caveat as a chip ("Win % assumes 2 projected starters"). Amber dot, readable secondary text, never red. With a `note` the chip is a button
  * that opens the server's plain-words explanation under it; without one it is a plain chip. App twin: components/CaveatChip.tsx.
  */
 export function CaveatChip({ label, note, testId = "caveat-chip" }: { label: string; note?: string | null; testId?: string }) {
@@ -17,8 +17,10 @@ export function CaveatChip({ label, note, testId = "caveat-chip" }: { label: str
   const pill = (
     <span
       className="inline-flex items-center gap-1 text-caption font-bold px-2 min-w-0 max-w-full break-words text-left"
-      style={{ color, borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 12%, transparent)`, lineHeight: "1.25rem" }}
+      style={{ color: "var(--color-text-secondary)", borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 12%, transparent)`, lineHeight: "1.25rem" }}
     >
+      {/* Amber is the mark (a small dot), the words are the readable secondary text colour: amber text on a pale card was low contrast in light mode. */}
+      <span aria-hidden="true" data-testid={`${testId}-dot`} className="shrink-0" style={{ width: 6, height: 6, borderRadius: "50%", background: color }} />
       {label}
       {note ? (
         <span aria-hidden="true" style={{ opacity: 0.8 }}>

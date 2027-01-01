@@ -234,7 +234,7 @@ describe("WaiversContent", () => {
     };
     renderOpen(<WaiversContent leagueName="Dynasty Overlords" data={covered} />);
 
-    expect(screen.getAllByTestId("expand-value").map((el) => el.textContent)).toContain("Covered");
+    expect(screen.getByTestId("waivers-header-module")).toHaveTextContent(/Covered/);
     expect(screen.getByTestId("needs-headline")).toHaveTextContent(/^No urgent need/);
   });
 

@@ -64,7 +64,7 @@ import WaiverRecommendationCard, {
 } from '../components/WaiverRecommendationCard';
 import { api, type DroppablePlayers, type ModelStatus, type NeedsModel, type RosterState, type WaiverPlayer, type WaiverPriorityAdd } from '../lib/api';
 import { DROP_RULES_NOTE, DroppablePlayersSection, SharedDropNote, needsBreakdownText } from '../components/SuggestedDrop';
-import { waiversHeaderParts, waiversHeaderValue } from '../lib/waiversHeader';
+import { waiversHeaderParts } from '../lib/waiversHeader';
 import { rosterRoomChip } from '../lib/computedSurface';
 import { limitedDataNote, needsHeadline, teamNeedStat } from '../lib/dropsPresentation';
 import { bestAvailableCardVisual } from '../lib/bestAvailableCardVisual';
@@ -457,8 +457,6 @@ export default function WaiversScreen({ route, navigation }: Props) {
           }
           icon="addDrop"
           tone="accent"
-          value={waiversHeaderValue(teamNeedStat({ needs_model: needsModel, needed_positions: neededPositions }))?.text}
-          valueTone={waiversHeaderValue(teamNeedStat({ needs_model: needsModel, needed_positions: neededPositions }))?.tone}
           parts={waiversHeaderParts({
             available: stats.available,
             faabLabel: stats.faabLabel,

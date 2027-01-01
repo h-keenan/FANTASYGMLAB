@@ -18,6 +18,9 @@ describe("error boundaries", () => {
     expect(screen.queryByText(/secret internal detail/)).toBeNull();
     expect(screen.getByText(/abc123/)).toBeTruthy();
     expect(reportError).toHaveBeenCalled();
+    // The shared error card on the page's own background: no solid slab of its own.
+    expect(screen.getByTestId("app-error")).toBeTruthy();
+    expect(document.querySelector("main")?.getAttribute("style") ?? "").not.toContain("background");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(reset).toHaveBeenCalled();
   });

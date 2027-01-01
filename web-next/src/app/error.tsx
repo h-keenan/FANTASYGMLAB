@@ -1,12 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect } from "react";
 
 import { trackClientError } from "@/lib/analytics";
 import { reportError } from "@/lib/errorReporter";
 import { BRAND_NAME } from "@/lib/brand";
-import { Button } from "@/components/Button";
+import { ErrorCard } from "@/components/ErrorCard";
 
 /**
  * Launch-readiness pass, 2026-10-18: without this, an uncaught render
@@ -26,29 +25,26 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     reportError(error, { source: "app/error.tsx", digest: error.digest });
   }, [error]);
 
+  // The same card as every other failure (ErrorCard), on the page's own animated background (no solid slab of its own).
   return (
-    <main className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: "var(--color-bg)" }}>
-      <Image src="/brand-mark.png" alt="" width={100} height={100} className="brand-mark-icon" />
-      <h1 className="text-lg font-bold" style={{ color: "var(--color-text-primary)" }}>
-        {BRAND_NAME}
-      </h1>
-      <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        Something went wrong. It&apos;s been logged.
-      </p>
-      {error?.digest ? (
-        // Raw error.message can leak internals; the digest is an opaque id
-        // support can match to server logs.
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="app-error-digest">
-          Reference: {error.digest}
-        </p>
-      ) : null}
-      <Button
-        type="button"
-        onClick={reset}
-        style={{ alignSelf: "auto" }}
-      >
-        Try again
-      </Button>
+    <main className="flex flex-1 flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto">
+      <ErrorCard
+        testId="app-error"
+        title="Something went wrong"
+        body={`${BRAND_NAME} hit an unexpected problem. It's been logged and your data is safe. Try again, and if it keeps happening, reload the page.`}
+        extra={
+          error?.digest ? (
+            // Raw error.message can leak internals; the digest is an opaque id
+            // support can match to server logs.
+            <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="app-error-digest">
+              Reference: {error.digest}
+            </p>
+          ) : null
+        }
+        actionLabel="Try again"
+        onAction={reset}
+        help={{ topic: "error_state", detail: error?.digest ?? null }}
+      />
     </main>
   );
 }

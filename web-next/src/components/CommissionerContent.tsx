@@ -165,7 +165,7 @@ export function IntegrityTeamRow({ team, leagueId }: { team: IntegrityTeam; leag
           </>
         ) : undefined
       }
-      action={<ToneBadge label={BAND_LABEL[team.band]} color={bandColor(team.band)} />}
+      badge={<ToneBadge label={BAND_LABEL[team.band]} color={bandColor(team.band)} />}
       defaultOpen={team.band === "strong"}
     >
       {expandable ? (
@@ -210,7 +210,7 @@ function CollusionRow({ pair, teams }: { pair: IntegrityCollusionPair; teams: In
       leading={<PairAvatars pair={pair} teams={teams} />}
       title={pair.headline}
       caption={`${pair.summary} · ${CONFIDENCE_LABEL[pair.confidence]}`}
-      action={<ToneBadge label={BAND_LABEL[pair.band]} color={bandColor(pair.band)} />}
+      badge={<ToneBadge label={BAND_LABEL[pair.band]} color={bandColor(pair.band)} />}
       defaultOpen
     >
       <Bullets title="Evidence" items={pair.evidence} icon="alert" color={bandColor(pair.band)} />
@@ -229,7 +229,7 @@ function InactiveRow({ manager, teams, leagueId }: { manager: IntegrityInactiveM
       leading={<TeamAvatar avatarUrl={avatarUrl} name={manager.team_name} size={32} />}
       title={manager.team_name}
       caption={manager.owner_name || undefined}
-      action={<ToneBadge label="Possibly inactive" color="var(--color-warning)" />}
+      badge={<ToneBadge label="Possibly inactive" color="var(--color-warning)" />}
       defaultOpen
     >
       <TeamNameLink leagueId={leagueId} rosterId={manager.roster_id} name={manager.team_name} ownerName={manager.owner_name} avatarUrl={avatarUrl} className="text-sm font-bold">

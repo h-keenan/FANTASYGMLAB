@@ -111,7 +111,7 @@ describe("TradeHubContent For You / All Trades tabs (the app's Trade Hub views)"
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} lens="Dynasty" />);
     expect(screen.getByRole("tab", { name: /For you/ })).toHaveAttribute("aria-selected", "true");
     expect(api.getAllTrades).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("tab", { name: /All trades/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
     await waitFor(() => expect(screen.getByTestId("all-trades")).toBeInTheDocument());
     expect(screen.getByText("Team 1")).toBeInTheDocument();
     expect(screen.queryByTestId("trade-hub-hero")).toBeNull();
@@ -156,6 +156,11 @@ describe("TradeHubContent", () => {
     expect(screen.getByTestId("trade-hero-give")).toBeInTheDocument();
     expect(screen.getByTestId("trade-hero-get")).toBeInTheDocument();
     expect(screen.getByTestId("trade-hero-edge")).toHaveTextContent("+800");
+    // Uneven counts stay two even tiles: the assets are centered in their tile and the label sits under them.
+    for (const side of ["trade-hero-give", "trade-hero-get"]) {
+      expect(screen.getByTestId(`${side}-assets`).className).toContain("justify-center");
+      expect(screen.getByTestId(side).className).toContain("flex-1");
+    }
     expect(screen.getByText("Rival GM")).toBeInTheDocument();
     openHeroDetails();
     // Always-visible card: balance in the title, compact player cards for both sides, fairness meter, confidence.

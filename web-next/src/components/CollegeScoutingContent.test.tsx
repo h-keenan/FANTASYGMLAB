@@ -85,7 +85,8 @@ describe("CollegeScoutingContent", () => {
 
     expect(screen.queryByText(/Scouted by/)).not.toBeInTheDocument();
     expect(screen.getByTestId("prospect-no-stats")).toHaveTextContent("Stats appear after his first season.");
-    expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("N/A");
+    expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("No stats yet");
+    expect(screen.getByTestId("prospect-projected-rating")).not.toHaveTextContent("N/A");
   });
 
   it("asks the server to search, filter by position and sort, and shows the new total", async () => {
@@ -97,12 +98,20 @@ describe("CollegeScoutingContent", () => {
     expect(await screen.findByText("D. Okafor")).toBeInTheDocument();
     expect(screen.getByTestId("prospect-showing")).toHaveTextContent("Showing 1 of 1");
 
-    fireEvent.click(screen.getByRole("tab", { name: "WR" }));
-    await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ position: "WR" })));
+    // One Filters button (position and sort live in its sheet), committed with Apply.
+    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: "WR" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Touchdowns" }));
+    fireEvent.click(screen.getByRole("button", { name: /Show|Apply/ }));
+    await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ position: "WR", sort: "td" })));
+  });
 
-    fireEvent.click(screen.getByTestId("prospect-sort-button"));
-    fireEvent.click(await screen.findByRole("radio", { name: "Touchdowns" }));
-    await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ sort: "td" })));
+  it("keeps the first screen short: one search and Filters row, the explainer closed until asked for, and no WR/TE chips cut off", () => {
+    render(<CollegeScoutingContent data={response([prospect({})])} />);
+    expect(screen.queryByTestId("prospect-explainer")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "WR" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "What is the projected score?" }));
+    expect(screen.getByTestId("prospect-explainer")).toBeInTheDocument();
   });
 
   it("offers Show more while the server has more rows than are loaded", async () => {

@@ -93,8 +93,12 @@ describe("the Fantasy Sim home", () => {
     const p = mount();
     fireEvent.click(screen.getByRole("button", { name: /Open game: Week 4 of/ }));
     expect(p.onOpen).toHaveBeenCalledWith("g1");
-    fireEvent.click(screen.getByRole("button", { name: /Delete game/ }));
+    // No red trash button on the row: Delete is in the row's menu, and it asks in place before it acts.
+    expect(screen.queryByRole("button", { name: /^Delete game/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Game options: Week 4 of/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete game" }));
     expect(p.onDelete).not.toHaveBeenCalled();
+    expect(screen.getByRole("group", { name: /Delete this game\?/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(p.onDelete).toHaveBeenCalledWith("g1"));
   });

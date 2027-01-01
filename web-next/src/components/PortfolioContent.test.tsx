@@ -556,7 +556,7 @@ describe("PortfolioContent surfaced fields", () => {
     const withData = league({ power_rank: 5, roster_value_rank: 3, roster_value_rank_tied: false, top_asset: { player_id: "p9", name: "Bijan Robinson", position: "RB", team: "ATL", tier: null, score: 9000 } });
     const { unmount } = render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [withData] }} />);
     expect(screen.getByTestId("portfolio-value-rank")).toHaveTextContent("Roster value #3");
-    expect(screen.getByTestId("portfolio-top-asset")).toHaveTextContent("Bijan Robinson");
+    expect(screen.getByTestId("portfolio-top-asset")).toHaveTextContent("B. Robinson");
     unmount();
     render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ power_rank: 5, roster_value_rank: null, top_asset: null })] }} />);
     expect(screen.queryByTestId("portfolio-value-rank")).toBeNull();
