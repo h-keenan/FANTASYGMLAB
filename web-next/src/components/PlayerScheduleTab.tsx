@@ -10,8 +10,8 @@ import { SkeletonList } from "@/components/Skeleton";
  * Schedule tab (ports mobile's PlayerDetailScreen ScheduleSection,
  * mobile/src/screens/PlayerDetailScreen.tsx ~line 919) for the full Player
  * Profile page — the "PQV parity gap" (see PlayerQuickView.tsx's own header
- * doc comment and docs/roadmap.md). GET .../schedule is league-independent,
- * same endpoint mobile already calls.
+ * doc comment and docs/roadmap.md). GET .../schedule takes the league
+ * for its scoring, same endpoint mobile already calls.
  */
 
 /** Tough defense = bad matchup for this player's offense (danger/red); weak
@@ -50,7 +50,7 @@ function scheduleSpreadText(spreadLine: number | null): string | null {
   return "Even";
 }
 
-function ScheduleRow({ week }: { week: ScheduleWeek }) {
+function ScheduleRow({ week, projLabel }: { week: ScheduleWeek; projLabel: string }) {
   const spreadText = scheduleSpreadText(week.spread_line);
   const projection = scheduleProjectionDisplay(week.projection);
   return (
@@ -95,7 +95,7 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
       {projection.value ? (
         <div className="flex flex-col items-end shrink-0">
           <span className="text-caption  font-bold" style={{ color: "var(--color-text-muted)" }}>
-            Proj
+            {projLabel}
           </span>
           <span className="text-sm font-extrabold" style={{ color: "var(--color-accent)" }}>
             {projection.value}
@@ -110,10 +110,12 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
   );
 }
 
-export function PlayerScheduleTab({ playerId }: { playerId: string }) {
+export function PlayerScheduleTab({ playerId, leagueId }: { playerId: string; leagueId?: string | null }) {
   const [weeks, setWeeks] = useState<ScheduleWeek[] | null>(null);
   const [heading, setHeading] = useState("");
   const [notice, setNotice] = useState("");
+  // In the league's scoring only when the server says so; a read with no league (or one it could not read) is PPR and says PPR.
+  const [leagueScoring, setLeagueScoring] = useState(false);
   const [loadError, setLoadError] = useState(false);
   // Which player `weeks`/`loadError` actually belong to — compared against
   // `playerId` below to derive "still loading" without a second setState
@@ -127,12 +129,13 @@ export function PlayerScheduleTab({ playerId }: { playerId: string }) {
     let cancelled = false;
 
     api
-      .getPlayerSchedule(playerId)
+      .getPlayerSchedule(playerId, leagueId)
       .then((result) => {
         if (cancelled) return;
         setWeeks(result.weeks);
         setHeading(result.heading ?? "");
         setNotice(result.notice ?? "");
+        setLeagueScoring(result.scoring === "league");
         setLoadError(false);
       })
       .catch(() => {
@@ -147,7 +150,7 @@ export function PlayerScheduleTab({ playerId }: { playerId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [playerId]);
+  }, [playerId, leagueId]);
 
   if (loadedFor !== playerId) {
     return <SkeletonList label="schedule" count={5} />;
@@ -179,7 +182,7 @@ export function PlayerScheduleTab({ playerId }: { playerId: string }) {
         adjust this player&apos;s value or rankings.
       </p>
       {weeks.map((week) => (
-        <ScheduleRow key={week.week} week={week} />
+        <ScheduleRow key={week.week} week={week} projLabel={leagueScoring ? "Proj" : "PPR proj"} />
       ))}
     </div>
   );

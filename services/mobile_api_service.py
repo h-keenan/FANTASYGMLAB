@@ -12584,6 +12584,7 @@ def _with_game_weather(summary: dict[str, Any], result: dict[str, Any]) -> dict[
 @app.get("/v1/players/{player_id}/schedule")
 def get_player_schedule(
     player_id: str,
+    league_id: str | None = None,
     _user: dict[str, Any] = Depends(require_user),
 ) -> dict[str, Any]:
     """This player's team's real regular-season schedule — opponent, home/
@@ -12601,18 +12602,29 @@ def get_player_schedule(
     (the final score) or moot (bye), so this never draws two competing
     numbers on one row. This is an ADDITIVE field: existing consumers of
     this endpoint that don't know about `projection` are unaffected.
+
+    ``league_id`` is optional and additive: with it the projections are in that
+    league's own scoring (the same conversion the Matchup page applies, so one
+    player and week read the same number in both), checked for access like every
+    league-scoped route. Without it, or when the league has no scoring to read,
+    they are PPR. With a league named, ``scoring`` ("league" or "ppr") says which one the client got.
     """
 
+    if league_id and not _league_access_allowed(_user, league_id):
+        raise FreeLeagueLocked(league_id, _user)
+    scoring_settings = _schedule_scoring_settings(league_id)
+    # Named only when the caller named a league, so a read without one is byte-identical to before.
+    scoring_extra: dict[str, Any] = {"scoring": "league" if scoring_settings else "ppr"} if league_id else {}
     players_df = rankings.load_players(PLAYERS_DB_PATH)
     if players_df is None or players_df.empty:
         players_df = rankings.build_players_table(PLAYERS_DB_PATH)
     matches = players_df[players_df["player_id"] == player_id]
     if matches.empty:
-        return {"ok": True, "team": None, "weeks": []}
+        return {"ok": True, "team": None, "weeks": [], **scoring_extra}
 
     team = _clean_json_value(matches.iloc[0].get("team"))
     if not team:
-        return {"ok": True, "team": None, "weeks": []}
+        return {"ok": True, "team": None, "weeks": [], **scoring_extra}
 
     clock = season_clock.season_clock()
     view = player_schedule.build_player_schedule(
@@ -12676,6 +12688,7 @@ def get_player_schedule(
                     weekly_stats=weekly_stats,
                     defense_strength=projection_defense_strength,
                     team_qb_pass_attempts_by_team=team_qb_pass_attempts,
+                    scoring_settings=scoring_settings,
                     prior_weekly_by_player=player_projections.prior_season_weekly_map(season),
                 )
         except Exception:
@@ -12694,7 +12707,22 @@ def get_player_schedule(
         "heading": view["heading"],
         "notice": view["notice"],
         "weeks": weeks,
+        **scoring_extra,
     }
+
+
+def _schedule_scoring_settings(league_id: str | None) -> dict[str, Any] | None:
+    """The league's Sleeper scoring_settings for a schedule read, or None (PPR) when no league
+    was named or its scoring cannot be read. Same source the Matchup page reads."""
+
+    if not league_id:
+        return None
+    try:
+        scoring = (sleeper.get_league(league_id) or {}).get("scoring_settings")
+    except Exception:
+        logger.warning("schedule_league_scoring_unavailable")
+        return None
+    return dict(scoring) if isinstance(scoring, dict) and scoring else None
 
 
 def _player_team_by_week(player_id: str, season: int) -> dict[int, str] | None:

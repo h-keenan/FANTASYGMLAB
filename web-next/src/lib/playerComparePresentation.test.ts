@@ -40,6 +40,7 @@ describe("fillWeeklyPointGaps", () => {
 
 import {
   buildHeadlineRows,
+  comparePpg,
   rowsWithData,
   buildHeadlineTextRows,
   compareRowWinner,
@@ -85,6 +86,17 @@ describe("compare page v2 helpers", () => {
     expect(byLabel["PPG"]).toBe("b");
     expect(byLabel["Age"]).toBeNull();
     expect(byLabel["Next game"]).toBeNull();
+  });
+  it("PPG is the league's number for both players or the PPR series for both, never one of each", () => {
+    const a = [point(1, 10), point(2, 20)];
+    const b = [point(1, 30)];
+    expect(comparePpg(a, b, 11.1, 12.2)).toEqual({ a: 11.1, b: 12.2, scoring: "league" });
+    expect(comparePpg(a, b, 11.1, null)).toEqual({ a: 15, b: 30, scoring: "ppr" });
+    expect(comparePpg(a, b, undefined, undefined).scoring).toBe("ppr");
+  });
+  it("the headline rows say PPR when the numbers are PPR", () => {
+    const rows = buildHeadlineRows(rp("a", "WR", 100), rp("b", "WR", 90), { ppg: 12, projection: 10, schedule: null }, { ppg: 14, projection: 9, schedule: null }, { ppg: "ppr", next: "ppr" });
+    expect(rows.map((r) => r.label)).toEqual(expect.arrayContaining(["PPR PPG", "PPR next game"]));
   });
   it("suggests the same position at the nearest value, excluding the base and anyone excluded", () => {
     const base = rp("base", "WR", 1000);

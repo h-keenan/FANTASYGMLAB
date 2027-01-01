@@ -301,7 +301,7 @@ export function PlayerQuickView({
     if (!remote || isSim) return;
     let cancelled = false;
     api
-      .getPlayerSchedule(identity.player_id)
+      .getPlayerSchedule(identity.player_id, leagueIdForStats)
       .then((schedule) => {
         if (!cancelled) setWeeks(schedule.weeks);
       })
@@ -309,7 +309,7 @@ export function PlayerQuickView({
     return () => {
       cancelled = true;
     };
-  }, [identity.player_id, remote, isSim]);
+  }, [identity.player_id, leagueIdForStats, remote, isSim]);
 
   useEffect(() => {
     if (!remote || !realWorld.fetchNews) return;

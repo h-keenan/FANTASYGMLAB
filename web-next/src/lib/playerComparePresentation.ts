@@ -273,6 +273,20 @@ export function ppgFromWeeks(weeks: WeeklyStatPoint[]): number | null {
   return summary.games > 0 ? summary.average : null;
 }
 
+export type CompareScoring = "league" | "ppr";
+
+/** Points per game for both sides on ONE scoring: the league's own when the server sent it for both players
+ * (the same number the player pop-up shows), else the PPR weekly series for both. Never one of each. */
+export function comparePpg(
+  weeksA: WeeklyStatPoint[],
+  weeksB: WeeklyStatPoint[],
+  leagueA: number | null | undefined,
+  leagueB: number | null | undefined,
+): { a: number | null; b: number | null; scoring: CompareScoring } {
+  if (leagueA != null && leagueB != null) return { a: leagueA, b: leagueB, scoring: "league" };
+  return { a: ppgFromWeeks(weeksA), b: ppgFromWeeks(weeksB), scoring: "ppr" };
+}
+
 /** The next game's projected points: the first unplayed, non-bye week that carries a point estimate. */
 export function nextProjection(weeks: ScheduleWeek[]): number | null {
   for (const week of weeks) {
@@ -312,15 +326,21 @@ export interface CompareExtras {
 const formatPoints = (value: number) => (Math.round(value * 10) / 10).toFixed(1);
 
 /** The headline rows of the compact grid: value, ranks, age, PPG and next-game projection (numeric, winner marked). */
-export function buildHeadlineRows(a: RankedPlayer, b: RankedPlayer, extrasA: CompareExtras, extrasB: CompareExtras): CompareRow[] {
+export function buildHeadlineRows(
+  a: RankedPlayer,
+  b: RankedPlayer,
+  extrasA: CompareExtras,
+  extrasB: CompareExtras,
+  scoring: { ppg?: CompareScoring; next?: CompareScoring } = {},
+): CompareRow[] {
   const [value, overall, position, age] = buildValueRows(a, b);
   return [
     value,
     overall,
     position,
     { ...age, neutral: true },
-    { label: "PPG", a: extrasA.ppg, b: extrasB.ppg, format: formatPoints },
-    { label: "Next game", a: extrasA.projection, b: extrasB.projection, format: formatPoints },
+    { label: scoring.ppg === "ppr" ? "PPR PPG" : "PPG", a: extrasA.ppg, b: extrasB.ppg, format: formatPoints },
+    { label: scoring.next === "ppr" ? "PPR next game" : "Next game", a: extrasA.projection, b: extrasB.projection, format: formatPoints },
   ];
 }
 

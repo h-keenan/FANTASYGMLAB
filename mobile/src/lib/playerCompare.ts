@@ -188,6 +188,10 @@ export type HeldCompare = {
   sides?: [CompareSide, CompareSide];
   weeks?: [WeeklyStatPoint[], WeeklyStatPoint[]];
   schedules?: [ScheduleWeek[], ScheduleWeek[]];
+  /** The scoring the schedule projections are in ("league" only when both reads say so). */
+  scheduleScoring?: 'league' | 'ppr';
+  /** League points per game from each quick view (null when it sent none). */
+  leaguePpg?: [number | null, number | null];
   failed?: boolean;
 };
 
