@@ -21,7 +21,6 @@ export const FALLBACK_PREMIUM_COMPARISON: PremiumComparisonRow[] = [
   { key: "trade_hub", label: "Trade Hub ideas", free: "First 2", pro: "Every idea" },
   { key: "gm_targets", label: TERMS.watchlist, free: "3 players", pro: "50 players" },
   { key: "waivers", label: "Waiver board", free: "Priority Adds", pro: "Full board, stashes, FAAB" },
-  { key: "league_pulse", label: "League Pulse leaders", free: "Activity only", pro: "Contender, rebuilder, picks" },
   { key: "leagues", label: "Saved leagues", free: "1 league", pro: "Unlimited" },
 ];
 

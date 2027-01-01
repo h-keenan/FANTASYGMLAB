@@ -22,7 +22,7 @@ test('groups the weekly decisions first, the rest in server order', () => {
   const groups = proGroups(FALLBACK_PREMIUM_COMPARISON);
   assert.deepEqual(groups.map((g) => g.key), ['weekly', 'more']);
   assert.deepEqual(groups[0].rows.map((r) => r.key), ['next_moves', 'trade_hub', 'waivers']);
-  assert.deepEqual(groups[1].rows.map((r) => r.key), ['gm_targets', 'league_pulse', 'leagues']);
+  assert.deepEqual(groups[1].rows.map((r) => r.key), ['gm_targets', 'leagues']);
   assert.equal(haveRows(FALLBACK_PREMIUM_COMPARISON).length, FALLBACK_PREMIUM_COMPARISON.length);
   assert.deepEqual(proGroups([]), []);
 });
