@@ -1,5 +1,5 @@
 import type { AuthChangeEvent, AuthClient as AuthClientClass, Session, Subscription } from "@supabase/auth-js";
-import { PostgrestClient } from "@supabase/postgrest-js";
+import type { PostgrestClient } from "@supabase/postgrest-js";
 
 import { SLOW_REQUEST_MESSAGE } from "./badDayCopy";
 import { env } from "./env";
@@ -185,15 +185,59 @@ const fetchWithSession: typeof fetch = async (input, init) => {
   return fetch(input, { ...init, headers });
 };
 
-const rest = new PostgrestClient(new URL("rest/v1", baseUrl).href, {
-  schema: "public",
-  // The one place PostgREST reads get a client timeout (lib/requestTimeouts.ts); writes are never timed out.
-  fetch: withReadTimeout(fetchWithSession, { message: SLOW_REQUEST_MESSAGE }),
-});
+/**
+ * The PostgREST client (~110 KB raw) only ever answers `supabase.from(...)` reads and writes, and pages that never call it (the landing
+ * page, legal pages, the try-it demos) should not download it. `from` therefore returns a recording of the chained calls
+ * (`.select(...).order(...)`), and the real client is loaded with `import()` the first time the chain is awaited, which replays them.
+ * Callers see the same thenable builder they had before. A failed download is not cached, so the next call asks again.
+ */
+let restPromise: Promise<PostgrestClient> | null = null;
+
+function loadRest(): Promise<PostgrestClient> {
+  if (!restPromise) {
+    const promise = import("@supabase/postgrest-js").then(
+      (m) =>
+        new m.PostgrestClient(new URL("rest/v1", baseUrl).href, {
+          schema: "public",
+          // The one place PostgREST reads get a client timeout (lib/requestTimeouts.ts); writes are never timed out.
+          fetch: withReadTimeout(fetchWithSession, { message: SLOW_REQUEST_MESSAGE }),
+        }),
+    );
+    restPromise = promise;
+    promise.catch(() => {
+      if (restPromise === promise) restPromise = null;
+    });
+  }
+  return restPromise;
+}
+
+type RecordedCall = readonly [method: string, args: readonly unknown[]];
+
+function recordChain(calls: readonly RecordedCall[]): unknown {
+  return new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === "then") {
+          return (onFulfilled?: (v: unknown) => unknown, onRejected?: (e: unknown) => unknown) =>
+            loadRest()
+              .then((rest) => {
+                let builder: unknown = rest;
+                for (const [method, args] of calls) builder = (builder as Record<string, (...a: unknown[]) => unknown>)[method]!(...args);
+                return builder; // a thenable: the promise settles with the request's own result
+              })
+              .then(onFulfilled, onRejected);
+        }
+        if (typeof prop === "symbol") return undefined;
+        return (...args: unknown[]) => recordChain([...calls, [prop, args]]);
+      },
+    },
+  );
+}
 
 export const supabase = {
   auth,
-  from: rest.from.bind(rest),
+  from: ((table: string) => recordChain([["from", [table]]])) as unknown as PostgrestClient["from"],
 };
 
 /**

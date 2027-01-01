@@ -13,6 +13,24 @@ vi.mock("./supabaseAuth", () => {
   };
 });
 
+const postgrestLoaded = vi.fn();
+const fromCalls: unknown[][] = [];
+vi.mock("@supabase/postgrest-js", () => {
+  postgrestLoaded();
+  class PostgrestClient {
+    from(table: string) {
+      fromCalls.push(["from", table]);
+      const builder = {
+        select: (cols: string) => (fromCalls.push(["select", cols]), builder),
+        order: (col: string, opts: unknown) => (fromCalls.push(["order", col, opts]), builder),
+        then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [{ league_id: "L1" }], error: null }).then(ok),
+      };
+      return builder;
+    }
+  }
+  return { PostgrestClient };
+});
+
 const KEY = "sb-abcdefgh-auth-token";
 
 function stored(overrides: Record<string, unknown> = {}) {
@@ -109,5 +127,19 @@ describe("supabase auth facade", () => {
     await supabase.auth.signOut();
     await Promise.resolve();
     expect(realOnAuthStateChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("supabase.from (PostgREST loads on first use)", () => {
+  it("does not load the PostgREST client until a chain is awaited, then replays the chain", async () => {
+    const { supabase } = await freshModule();
+    postgrestLoaded.mockClear();
+    fromCalls.length = 0;
+    const chain = supabase.from("saved_leagues").select("league_id").order("is_default", { ascending: false });
+    expect(postgrestLoaded).not.toHaveBeenCalled();
+    const result = await Promise.resolve(chain);
+    expect(postgrestLoaded).toHaveBeenCalledTimes(1);
+    expect(fromCalls).toEqual([["from", "saved_leagues"], ["select", "league_id"], ["order", "is_default", { ascending: false }]]);
+    expect(result).toEqual({ data: [{ league_id: "L1" }], error: null });
   });
 });
