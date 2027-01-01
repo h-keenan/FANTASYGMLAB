@@ -58,3 +58,28 @@ describe("untouchable players", () => {
     expect(tags?.map((t) => t.key)).toContain("untouchable");
   });
 });
+
+describe("the Autosub row of My team settings", () => {
+  const WITH: SimMySettings = { ...ALL, autosub: ON };
+  it("is the fourth row, with its own glyph, only when the league sent it", () => {
+    expect(mySettingsRows(WITH).map((r) => r.key)).toEqual(["ai_cover", "ai_trades", "best_lineup", "autosub"]);
+    expect(mySettingsRows(WITH)[3]).toMatchObject({ glyph: "shield", label: "Autosub when a starter does not play", checked: true, disabled: false });
+    expect(mySettingsRows(ALL).map((r) => r.key)).toEqual(["ai_cover", "ai_trades", "best_lineup"]);
+  });
+  it("is disabled with the Commissioner wording when the league turned it off, and shows off", () => {
+    const row = mySettingsRows({ ...ALL, autosub: { on: false, by_commissioner: true } })[3];
+    expect(row).toMatchObject({ checked: false, disabled: true, reason: "The Commissioner turned this off for the whole league." });
+  });
+  it("does not need AI cover, and a flip not yet confirmed shows at once", () => {
+    expect(mySettingsRows({ ...WITH, ai_cover: { on: false, by_commissioner: false } })[3].disabled).toBe(false);
+    expect(mySettingsRows(WITH, { autosub: false })[3].checked).toBe(false);
+  });
+  it("adds subs on or off to the summary only when present", () => {
+    expect(mySettingsSummary(WITH)).toBe("AI covers for you and can trade, subs on");
+    expect(mySettingsSummary(WITH, { autosub: false })).toBe("AI covers for you and can trade, subs off");
+    expect(mySettingsSummary(ALL)).toBe("AI covers for you and can trade");
+  });
+  it("still shows the card for a league with no autosub key", () => {
+    expect(hasMySettings(ALL)).toBe(true);
+  });
+});

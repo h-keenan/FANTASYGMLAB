@@ -15,6 +15,8 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
+import { SimRecapSubNote } from "@/components/SimAutosubParts";
+import { recapAutosubCount } from "@/lib/simAutosub";
 import { PillRow } from "@/components/PillRow";
 import { SimPlayerChip, SimPlayerLine, SimStat, SimToneBadge, simToneColor, useSimWide, type SimCtx } from "@/components/SimGameParts";
 import { SimDynastyResult } from "@/components/SimGameDynasty";
@@ -117,7 +119,7 @@ export function SimWeekRecapView({
       <div className="flex flex-col gap-3 xl:grid xl:grid-cols-2 xl:items-start xl:gap-6">
       {game ? (
         <section className="flex flex-col gap-1" aria-label="Your starters">
-          <SectionHeading><span className="inline-flex items-center gap-2"><ReviewGlyphChip glyph="lineup" tone="accent" size={24} />Your starters</span></SectionHeading>
+          <SectionHeading><span className="inline-flex items-center gap-2"><ReviewGlyphChip glyph="lineup" tone="accent" size={24} />Your starters{recapAutosubCount(game.starters) ? <span className="text-xs font-bold" style={{ color: "var(--color-success)" }} data-testid="recap-autosub-count">{recapAutosubCount(game.starters)}</span> : null}</span></SectionHeading>
           {game.starters.map((s, i) => (
             <div key={`${s.slot}-${i}`} className="flex items-center gap-2">
               <span className="w-12 shrink-0">
@@ -138,6 +140,7 @@ export function SimWeekRecapView({
                 ) : (
                   <p className="py-2 text-sm" style={{ color: "var(--color-warning)" }}>Empty slot (0 points)</p>
                 )}
+                <SimRecapSubNote row={s} />
               </div>
             </div>
           ))}

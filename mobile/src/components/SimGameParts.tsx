@@ -309,6 +309,7 @@ export function SimPlayerLine({
   suppressBadges,
   move,
   expandedExtra,
+  note,
   testID = 'sim-player-line',
 }: {
   player: SimGamePlayer;
@@ -331,6 +332,8 @@ export function SimPlayerLine({
   move?: SimMoveHandle;
   /** More controls for the open tile (a queue's up / down / remove). */
   expandedExtra?: ReactNode;
+  /** One extra status line under the stats line (autosub's Sub / Backup line). */
+  note?: ReactNode;
   testID?: string;
 }) {
   const { colors } = useThemeMode();
@@ -366,6 +369,7 @@ export function SimPlayerLine({
         grade={model.gradeText}
         adp={model.adp}
         proj={model.proj}
+        note={note}
         trailingAction={hasMove ? <SimMoveButton name={player.name} open={open} onToggle={toggle} /> : trailing}
         onOpenProfile={strip || !onOpen ? undefined : () => onOpen(player)}
       >
@@ -397,9 +401,12 @@ export function SimRosterLine({
   extra,
   week = null,
   suppressBadges,
+  note,
 }: {
   player: SimGamePlayer;
   slot?: { slot: SimSlot; label: string };
+  /** One extra status line under the stats line (autosub). */
+  note?: ReactNode;
   trailing?: ReactNode;
   move?: SimMoveHandle;
   onOpen?: (player: SimGamePlayer) => void;
@@ -417,6 +424,7 @@ export function SimRosterLine({
       move={move}
       onOpen={onOpen}
       suppressBadges={suppressBadges}
+      note={note}
     />
   );
   if (!slot) return line;

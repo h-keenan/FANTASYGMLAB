@@ -36,7 +36,7 @@ export function simRecapPageKeys(recap: SimWeekRecap, facts: SimRecapFacts): Sim
   if (recap.kind === "regular" && (recap.awards ?? []).length > 0) keys.push("awards");
   if (recap.your_game && recap.your_game.result !== "bye" && recap.your_game.starters.length > 0) keys.push("matchup");
   const hurt = (recap.injuries ?? []).length > 0;
-  const flagged = (recap.your_game?.starters ?? []).some((s) => s.flag != null);
+  const flagged = (recap.your_game?.starters ?? []).some((s) => s.flag != null || Boolean(s.sub_reason) || Boolean(s.sub_for));  // an autosub is a lineup event too: its story line lives on this page
   if (hurt || flagged || facts.lineupWarnings > 0) keys.push("injuries");
   if (recap.scores.length > 0) keys.push("league");
   if (recap.kind === "regular" && (recap.standings ?? []).length > 0) keys.push("standings");

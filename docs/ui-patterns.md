@@ -1914,3 +1914,19 @@ Rules:
   reaches 3:1 as a glyph, bare and under its own tile tint (`TILE_TINT`), on every surface in dark and light; the state tones a tile can carry
   are checked the same way.
 - The Account menu row keeps its neutral grey (its menu look is unchanged); the settings glyphs inside the page use the account topic.
+
+## Autosub (Fantasy Sim, web + app)
+
+A starter who does not play is replaced by a bench player who did. Solo games and friends leagues share the same screens; the server decides, the client words it
+(`lib/simAutosub.ts`, byte-identical web/mobile). Every helper answers "nothing" when the field is missing (older game, ranked, real NFL league), so no line, no gap, no error.
+
+- **Lineup row.** Only a row that matters grows one line, through the shared `note` slot of `PlayerAccordionRow` (passed by `SimPlayerLine` / `SimRosterLine`): "Sub: A. Keller Jr." in green with a 20px
+  avatar, "Backup: E. Stone" in secondary text, "No sub available" (no avatar, secondary). A healthy row keeps its height. Lines come from the server's `sub` and `backup`; the client never computes a sub.
+- **Header.** The Lineup module adds a part after "1 out": "sub in" (green), "2 subs in", "No sub available" (yellow, never red).
+- **Row details.** One Backup line in the open tile ("Auto: <name>", the chosen name, or "Auto") with a single 44px Change link. It opens the existing `SimSheet` picker with the bench players the slot accepts
+  (`simSlotAccepts`) plus an "Automatic" row that sends null. No new button on rows.
+- **Switches.** Solo: an "Autosub" row right under "Auto-manage my lineup" (only when the response has `autosub`). Friends: a fourth row in My team settings (`simMySettings.ts`), disabled with "The Commissioner turned
+  this off for the whole league." when `by_commissioner`. Commissioner rules and lobby setup draw it through the existing switch list (`RULE_SWITCH_KEYS`); the server never sends it for a real league.
+- **Recap and box score.** The sub's row gets a green "Sub" `SimToneBadge` and "In for M. Ross, out (ankle)" (`SimRecapSubNote`); a row nobody could replace says "No sub available". The "Your starters" heading counts
+  "1 autosub". The recap story adds one line per sub ("Autosub put A. Keller Jr. in for M. Ross.") on the lineup page, which also opens for a week whose only lineup event was a sub.
+- **Colour.** Green for the sub, yellow for Questionable and "No sub available", red only for injuries. Names always have an avatar where a player is named. Real NFL leagues never show any of it.

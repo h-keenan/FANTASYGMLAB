@@ -14,9 +14,9 @@ import { waiverBody } from "./simFriendWaivers.ts";
 
 export type DraftOrderMode = "lot" | "set";
 
-/** The commissioner's on or off switches (modules/sim/friend_rules.py). `free_pickups` is only in a real NFL league. */
-export type RuleSwitchKey = "ai_takeover" | "best_lineup" | "free_pickups";
-export const RULE_SWITCH_KEYS: RuleSwitchKey[] = ["ai_takeover", "best_lineup", "free_pickups"];
+/** The commissioner's on or off switches (modules/sim/friend_rules.py). `free_pickups` is only in a real NFL league, `autosub` only in a simulated one (the server sends the switch only where it applies; a real league never lists it). */
+export type RuleSwitchKey = "ai_takeover" | "best_lineup" | "autosub" | "free_pickups";
+export const RULE_SWITCH_KEYS: RuleSwitchKey[] = ["ai_takeover", "best_lineup", "autosub", "free_pickups"];
 
 /** One switch as the server sends it: its own label and words, so a page never writes them. `editable` and `choices` come only to the commissioner who can change it. */
 export interface RuleSwitch {

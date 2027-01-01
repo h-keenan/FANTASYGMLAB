@@ -91,6 +91,8 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
   nonInteractive?: string;
   /** The ONE short reason line under the meta line (News headline, waiver or trade reason). Shown in full: it wraps, it is never clamped. Names never take this slot. */
   headline?: string | null;
+  /** ONE extra status line under the meta line, for a row that needs it (the lineup's "Sub: A. Keller Jr." / "Backup: E. Stone"). Rows without one keep their height. */
+  note?: ReactNode;
 };
 
 let reduceMotion = false;
@@ -113,7 +115,7 @@ export function animateRowExpand() {
  * expands it. Tapped it swells in place into a glass tile with the facts and the actions.
  * `mode="sim"` shows grade / ADP / projection, never OVR or trade value.
  */
-export default function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testID = 'player-accordion-row', gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, shortName = false, ...input }: PlayerAccordionRowProps) {
+export default function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testID = 'player-accordion-row', gradeTile, metaParts, hidePosition = false, trailingAction, headline, note, onOpenPlayer, nonInteractive, shortName = false, ...input }: PlayerAccordionRowProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { player } = input;
@@ -138,6 +140,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], role, 
               <PlayerMetaLine parts={metaLine} trailing={gradeTile ? <LetterGrade grade={gradeTile} size="xs" testID="row-grade" /> : null} />
             ) : null}
             {headline ? <AppText style={styles.headline} testID="row-headline">{headline}</AppText> : null}
+            {note}
           </View>
           {model.trailing && input.mode !== 'sim' ? (
             <View style={styles.trailing}>

@@ -217,6 +217,7 @@ export const IDENTICAL = [
   "simTradeSheet.ts",
   "simSetupView.ts",
   "simMySettings.ts",
+  "simAutosub.ts",
   "tradeSheetPicker.ts",
   "tradeScale.ts",
   "confirmInPlace.ts",

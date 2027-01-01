@@ -182,3 +182,15 @@ describe("simRecapMoveLines", () => {
     expect(lines).toEqual(["Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7.", "Your Week 3 pickup Q. Moore scored 25.0 in your lineup."]);
   });
 });
+
+describe("autosub in the recap story", () => {
+  const clean = recap({ injuries: [], your_game: { ...recap().your_game!, starters: [starter("QB", p("q", "Quinn", "QB"), 25)] } });
+  it("an ordinary clean week has no lineup page", () => {
+    expect(simRecapPageKeys(clean, { ...facts, lineupWarnings: 0 })).not.toContain("injuries");
+  });
+  it("a week with an autosub and nothing else flagged still gets the lineup page, where its story line lives", () => {
+    const sub = { ...starter("WR", p("k", "Keller", "WR"), 14), sub_for: p("m", "Ross", "WR"), sub_reason: "out", sub_note: "Out (ankle)" } as never;
+    const subbed = recap({ injuries: [], your_game: { ...clean.your_game!, starters: [sub] } });
+    expect(simRecapPageKeys(subbed, { ...facts, lineupWarnings: 0 })).toContain("injuries");
+  });
+});

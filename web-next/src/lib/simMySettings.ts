@@ -1,8 +1,8 @@
-// "My team settings" in a friends league: the person's own three choices for their seat (the server keeps them in the league log, only while one is off).
+// "My team settings" in a friends league: the person's own choices (three, and a fourth, Autosub, in a league that has it) for their seat (the server keeps them in the league log, only while one is off).
 // Pure and byte-identical web/mobile (scripts/check_lib_twins.mjs). The screens draw `mySettingsRows` and nothing else.
 import type { SimGlyphName } from "./simGame";
 
-export type SimMyChoice = "ai_cover" | "ai_trades" | "best_lineup";
+export type SimMyChoice = "ai_cover" | "ai_trades" | "best_lineup" | "autosub";
 
 export interface SimMyChoiceState {
   on: boolean;
@@ -15,6 +15,8 @@ export interface SimMySettings {
   ai_cover: SimMyChoiceState;
   ai_trades: SimMyChoiceState;
   best_lineup: SimMyChoiceState;
+  /** Autosub: only when the league has it (absent in a league that predates it and in a real NFL league). */
+  autosub?: SimMyChoiceState;
   ai_running: boolean;
   /** The players this person marked Untouchable (absent when none). */
   untouchable?: string[];
@@ -62,6 +64,12 @@ const COPY: { key: SimMyChoice; glyph: SimGlyphName; label: string; note: string
     label: "Fix my lineup before games",
     note: "If you set no lineup for a week, the best healthy players start. Off: your last lineup stays.",
   },
+  {
+    key: "autosub",
+    glyph: "shield",
+    label: "Autosub when a starter does not play",
+    note: "If a starter is out, on a bye or inactive, a bench player steps in. Off: that spot scores 0.",
+  },
 ];
 
 export interface SimMyRow {
@@ -81,8 +89,8 @@ const NEEDS_COVER = "Needs AI runs my team when I'm away.";
 /** The rows as drawn; the AI trades row only where AI teams trade at all (`aiTrades`, the league's own `ai_trades`: never in a real NFL league). `pending` holds a choice the person just flipped and the server has not confirmed (shown at once, rolled back on a failure). */
 export function mySettingsRows(settings: SimMySettings, pending: Partial<Record<SimMyChoice, boolean>> = {}, closed = false, aiTrades = true): SimMyRow[] {
   const cover = pending.ai_cover ?? settings.ai_cover.on;
-  return COPY.filter((c) => aiTrades || c.key !== "ai_trades").map((c) => {
-    const state = settings[c.key];
+  return COPY.filter((c) => (aiTrades || c.key !== "ai_trades") && (c.key !== "autosub" || settings.autosub)).map((c) => {
+    const state = settings[c.key] as SimMyChoiceState;
     const checked = pending[c.key] ?? state.on;
     let reason = "";
     if (state.by_commissioner) reason = BY_COMMISSIONER;
@@ -98,7 +106,9 @@ export function mySettingsSummary(settings: SimMySettings, pending: Partial<Reco
   const trades = pending.ai_trades ?? settings.ai_trades.on;
   const lineup = pending.best_lineup ?? settings.best_lineup.on;
   const head = !cover ? "Nobody runs your team while you are away" : !aiTrades ? "AI covers for you" : trades ? "AI covers for you and can trade" : "AI covers for you, no trades";
-  return lineup ? head : `${head}, last lineup stays`;
+  const base = lineup ? head : `${head}, last lineup stays`;
+  if (!settings.autosub) return base;
+  return (pending.autosub ?? settings.autosub.on) ? `${base}, subs on` : `${base}, subs off`;
 }
 
 /** Is the card worth showing: only when the league sent the own-seat settings. */
