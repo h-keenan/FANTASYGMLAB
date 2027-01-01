@@ -2019,3 +2019,19 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-31T20:06:15Z,2026,17,12474,HOU,RB,Active,Questionable,Ankle,,,sleeper_live
 2026-12-31T20:06:15Z,2026,17,6803,WAS,WR,Active,Out,Lower Body,,,sleeper_live
 2026-12-31T20:06:15Z,2026,17,8135,WAS,WR,Active,Out,Quadriceps,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,10225,DAL,WR,Inactive,IR,Ankle,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,10871,DAL,TE,Inactive,IR,Ankle,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,11320,HOU,WR,Active,Questionable,Concussion,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,11435,SEA,RB,Active,,,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,11624,KC,WR,Active,Out,Shoulder,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,11631,JAX,WR,Active,Out,Hamstring,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,12495,MIA,RB,Active,,,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,12547,NE,WR,Active,Questionable,Knee,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,13299,JAX,TE,Active,,,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,13346,CLE,WR,Active,Questionable,Hamstring,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,13394,JAX,WR,Active,,,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,4034,SF,RB,Active,Doubtful,Abdomen,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,5850,GB,RB,Active,Questionable,Quadriceps,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,6798,MIA,WR,Active,,,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,7090,NYG,WR,Active,Questionable,Knee,,,sleeper_live
+2027-01-01T01:33:09Z,2026,17,9221,DET,RB,Active,Questionable,Ankle,,,sleeper_live
