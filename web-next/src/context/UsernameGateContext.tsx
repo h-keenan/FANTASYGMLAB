@@ -1,20 +1,22 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import dynamic from "next/dynamic";
+import type { AccountFirstSheet } from "@/components/AccountFirstSheet";
+import type { UsernamePopup } from "@/components/UsernamePopup";
+import { lazyOverlay } from "@/components/lazyOverlay";
 import { api } from "@/lib/api";
 import { loadWithRetry, warmChunks } from "@/lib/lazyChunk";
 import { createGate, createUsernameSession, type GateResult } from "@/lib/simUsername";
 
 // This provider wraps every page, but the sign-in sheet and the username pop-up only exist once a tap asks for them, so their code (and the
-// sign-in form) loads on demand: fetched when the browser is idle, so the pop-up still opens at once. A failed download is asked for again
-// once, then the page's error screen offers "Try again".
-const loadAccountSheet = loadWithRetry(() => import("@/components/AccountFirstSheet"));
-const loadUsernamePopup = loadWithRetry(() => import("@/components/UsernamePopup"));
-const AccountFirstSheet = dynamic(() => loadAccountSheet().then((m) => m.AccountFirstSheet), { ssr: false });
-const UsernamePopup = dynamic(() => loadUsernamePopup().then((m) => m.UsernamePopup), { ssr: false });
+// sign-in form) loads on demand: fetched when the browser is idle, so the pop-up still opens at once. When the download fails the question
+// counts as closed, so the waiting tap is answered and nothing hangs.
+const loadAccountSheet = loadWithRetry(() => import("@/components/AccountFirstSheet").then((m) => m.AccountFirstSheet));
+const loadUsernamePopup = loadWithRetry(() => import("@/components/UsernamePopup").then((m) => m.UsernamePopup));
+const LazyAccountFirstSheet = lazyOverlay<ComponentProps<typeof AccountFirstSheet>>(loadAccountSheet, (p) => p.onClose());
+const LazyUsernamePopup = lazyOverlay<ComponentProps<typeof UsernamePopup>>(loadUsernamePopup, (p) => p.onDone(false));
 
 type Require = <T>(action: () => T | Promise<T>, buttonLabel: string) => Promise<GateResult<T>>;
 
@@ -80,8 +82,8 @@ export function UsernameGateProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={core.gate as Require}>
       {children}
-      {accountOpen ? <AccountFirstSheet open onClose={() => core.settleAccount(false)} /> : null}
-      {label !== null ? <UsernamePopup open buttonLabel={label} onDone={done} /> : null}
+      <LazyAccountFirstSheet open={accountOpen} onClose={() => core.settleAccount(false)} />
+      <LazyUsernamePopup open={label !== null} buttonLabel={label ?? ""} onDone={done} />
     </Ctx.Provider>
   );
 }

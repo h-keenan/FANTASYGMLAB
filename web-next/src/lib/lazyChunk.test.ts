@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadWithRetry, warmChunks, warmNow } from "./lazyChunk";
+import { loadWithRetry, openChunk, pageRefresh, warmChunks, warmNow } from "./lazyChunk";
 
 afterEach(() => vi.useRealTimers());
 
@@ -45,5 +45,28 @@ describe("warming", () => {
     warmChunks(load);
     vi.advanceTimersByTime(10_000);
     expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("openChunk", () => {
+  afterEach(() => {
+    window.sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("refreshes the page once when the file is gone, and never loops", async () => {
+    const run = vi.spyOn(pageRefresh, "run").mockImplementation(() => undefined);
+    const load = vi.fn().mockRejectedValue(new Error("gone"));
+    void openChunk(load);
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    await expect(openChunk(load)).rejects.toThrow("gone");
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not refresh while offline: the caller says so", async () => {
+    const run = vi.spyOn(pageRefresh, "run").mockImplementation(() => undefined);
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    await expect(openChunk(vi.fn().mockRejectedValue(new Error("offline")))).rejects.toThrow("offline");
+    expect(run).not.toHaveBeenCalled();
   });
 });

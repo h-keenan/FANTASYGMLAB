@@ -3,7 +3,7 @@
 import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { loadWithRetry, warmChunks } from "@/lib/lazyChunk";
+import { loadWithRetry, openChunk, warmChunks } from "@/lib/lazyChunk";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -71,9 +71,9 @@ const loadOnboardingCards = loadWithRetry(() => import("@/components/OnboardingC
 const loadSleeperForm = loadWithRetry(() => import("@/components/SleeperImportForm"));
 const loadSignInForm = loadWithRetry(() => import("@/components/SignInForm"));
 const slot = () => <LandingAuthSlotPlaceholder />;
-const OnboardingCards = dynamic(() => loadOnboardingCards().then((m) => m.OnboardingCards), { ssr: false, loading: slot });
-const SleeperImportForm = dynamic(() => loadSleeperForm().then((m) => m.SleeperImportForm), { ssr: false, loading: slot });
-const SignInForm = dynamic(() => loadSignInForm().then((m) => m.SignInForm), { ssr: false, loading: slot });
+const OnboardingCards = dynamic(() => openChunk(loadOnboardingCards).then((m) => m.OnboardingCards), { ssr: false, loading: slot });
+const SleeperImportForm = dynamic(() => openChunk(loadSleeperForm).then((m) => m.SleeperImportForm), { ssr: false, loading: slot });
+const SignInForm = dynamic(() => openChunk(loadSignInForm).then((m) => m.SignInForm), { ssr: false, loading: slot });
 
 export function LandingAuthSlotPlaceholder() {
   // 8.25rem = the measured height of the signed-out sign-in card at phone

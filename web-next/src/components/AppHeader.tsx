@@ -2,7 +2,6 @@
 
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { shellLeagueContext } from "@/lib/shellNav";
-import dynamic from "next/dynamic";
 import Image from "next/image";
 import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import Link from "next/link";
@@ -17,6 +16,9 @@ import { LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { BRAND_NAME } from "@/lib/brand";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
 import { PAGE_INFO_SLOT_ID } from "@/components/PageTitle";
+import type { GuestSignOutSheet } from "@/components/GuestSignOutSheet";
+import type { PlaceSwitcherPopover } from "@/components/PlaceSwitcher";
+import { lazyOverlay } from "@/components/lazyOverlay";
 import { Menu } from "@/components/ui/Menu";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { pathOwnsPhoneChrome } from "@/lib/bottomNav";
@@ -34,18 +36,11 @@ import { loadWithRetry, warmChunks, warmNow } from "@/lib/lazyChunk";
 
 // Both only matter after a tap (the wide place menu, the guest sign-out question), so their code (and the sign-in form the second one
 // carries) loads on demand instead of in every route's first-load JS. They are fetched when the browser is idle and on touch/hover, so
-// the tap opens at once; a failed download is asked for again once, then the page's error screen offers "Try again".
-const loadPlaceSwitcher = loadWithRetry(() => import("@/components/PlaceSwitcher"));
-const loadGuestSheet = loadWithRetry(() => import("@/components/GuestSignOutSheet"));
-const PlaceSwitcherPopover = dynamic(() => loadPlaceSwitcher().then((m) => m.PlaceSwitcherPopover), { ssr: false });
-
-/** Mounts the real menu on its first open, so the download starts then at the latest and nothing is fetched for a menu never opened. */
-function LazyPlaceSwitcherPopover(props: ComponentProps<typeof PlaceSwitcherPopover>) {
-  const [seen, setSeen] = useState(props.open);
-  if (props.open && !seen) setSeen(true);
-  return seen ? <PlaceSwitcherPopover {...props} /> : null;
-}
-const GuestSignOutSheet = dynamic(() => loadGuestSheet().then((m) => m.GuestSignOutSheet), { ssr: false });
+// the tap opens at once (components/lazyOverlay.tsx says what happens when the download fails).
+const loadPlaceSwitcher = loadWithRetry(() => import("@/components/PlaceSwitcher").then((m) => m.PlaceSwitcherPopover));
+const loadGuestSheet = loadWithRetry(() => import("@/components/GuestSignOutSheet").then((m) => m.GuestSignOutSheet));
+const LazyPlaceSwitcherPopover = lazyOverlay<ComponentProps<typeof PlaceSwitcherPopover>>(loadPlaceSwitcher, (p) => p.onClose());
+const LazyGuestSignOutSheet = lazyOverlay<ComponentProps<typeof GuestSignOutSheet>>(loadGuestSheet, (p) => p.onClose());
 
 const LEGAL_LINKS: { pageKey: string; label: string }[] = [
   { pageKey: "about_disclaimer", label: "About / Disclaimer" },
@@ -304,7 +299,7 @@ export function AppHeader() {
       </div>
       </div>
     </header>
-    {guestLeaving ? <GuestSignOutSheet open onClose={() => setGuestLeaving(false)} onLeave={() => signOut().then(() => router.replace("/"))} /> : null}
+    <LazyGuestSignOutSheet open={guestLeaving} onClose={() => setGuestLeaving(false)} onLeave={() => signOut().then(() => router.replace("/"))} />
     </>
   );
 }
