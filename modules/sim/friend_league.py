@@ -1,4 +1,4 @@
-"""Friend leagues on the shared engine: one league everybody plays in, with settings the host chooses.
+"""Friends leagues on the shared engine: one league everybody plays in, with settings the host chooses.
 
 A friend lobby (modules/sim/lobby.py) used to give every member their own save of the same league. With ``SIM_FRIEND_SHARED_ENABLED`` on,
 starting a lobby makes ONE shared league instead (modules/sim/league_core.py): the members hold the real seats, AI GMs hold the empty ones,

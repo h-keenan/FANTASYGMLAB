@@ -1,3 +1,4 @@
+import type { DeskGlance, DeskLive, DeskMoves, GameKeyPlayers } from "./deskTypes";
 import { createBasketballClient } from "./basketball";
 import type { DraftSignalRow } from "./draftSignals";
 import type { PlayoffBracket } from "./playoffBracket";
@@ -5440,6 +5441,16 @@ export const api = {
   getPortfolioIndex: (lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<PortfolioIndexResponse>(`/v1/portfolio/leagues?lens=${encodeURIComponent(lens)}&include_archived=1`, { signal }),
 
+  // The Desk reads the phone app's Moves and Games pages are built on (types in lib/deskTypes.ts, identical to the app's).
+  // An older server answers 404 for any of them; lib/deskStore.ts and the pages treat that as "not there", never an error.
+  getDeskMoves: (signal?: AbortSignal) => authorizedRequest<DeskMoves>("/v1/desk/moves", { signal }),
+  postDeskMoveDone: (moveId: string, done: boolean) =>
+    authorizedRequest<{ ok: boolean; done?: Record<string, number> }>("/v1/desk/moves/done", { method: "POST", jsonBody: { move_id: moveId, done }, idempotent: true }),
+  getDeskLive: (signal?: AbortSignal) => authorizedRequest<DeskLive>("/v1/desk/live", { signal }),
+  getLeaguesGlance: (signal?: AbortSignal) => authorizedRequest<DeskGlance>("/v1/leagues-glance", { signal }),
+  getGameKeyPlayers: (gameId: string, signal?: AbortSignal) =>
+    authorizedRequest<GameKeyPlayers>(`/v1/nfl/games/${encodeURIComponent(gameId)}/key-players`, { signal }),
+
   getPortfolioExposure: (lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<PortfolioExposureResponse>(`/v1/portfolio/exposure?lens=${encodeURIComponent(lens)}`, { signal }),
 
@@ -5659,7 +5670,7 @@ export const api = {
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
     lobbyCall<SimLobbyEnvelope>(code, "", { method: "DELETE" }),
-  // Friend leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
+  // Friends leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
   // Real NFL leagues (REAL_LEAGUES_ENABLED): the options page answers 404 while the flag is off, so the choice never appears.
   getRealLeagueOptions: () => authorizedRequest<RealOptions>("/v1/sim/real-leagues/options"),
   createRealLeague: async (body: SimLobbyCreateBody & { birth_month?: number; birth_year?: number }) =>

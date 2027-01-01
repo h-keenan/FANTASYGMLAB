@@ -32,9 +32,8 @@ const calls = () => trackUse.mock.calls.map(([feature, action, opts]) => ({ feat
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
 const next = () => fireEvent.click(screen.getByRole("button", { name: /^(get started|continue|next|finish)/i }));
 
-/** Welcome and sports come first; this walks to the level card and answers it. */
+/** Welcome comes first; this walks to the level card and answers it. */
 function chooseLevel(name: RegExp) {
-  next();
   next();
   fireEvent.click(screen.getByRole("radio", { name }));
   next();
@@ -62,15 +61,13 @@ describe("OnboardingCards", () => {
     page.remove();
   });
 
-  it("starts with what we do, then sports, then the level question; nothing past the question until it is answered", () => {
+  it("starts with what we do, then the level question; nothing past the question until it is answered", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     expect(heading()).toBe(ONBOARDING_CARDS.welcome.title);
     next();
-    expect(heading()).toBe(ONBOARDING_CARDS.sports.title);
-    next();
     expect(heading()).toBe(ONBOARDING_CARDS.level.title);
     expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
-    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(3);
+    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(2);
     // A swipe never skips the question.
     const content = document.querySelector(".onboarding-content") as HTMLElement;
     fireEvent.touchStart(content, { touches: [{ clientX: 300, clientY: 100 }] });
@@ -95,7 +92,8 @@ describe("OnboardingCards", () => {
 
   it("sports: only Football is shown, as plain information (no fake checkbox); no unfinished sport or soon wording", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
-    next();
+    chooseNew();
+    expect(heading()).toBe(ONBOARDING_CARDS.sports.title);
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(within(screen.getByRole("list", { name: "Sports" })).getByText("Football")).toBeInTheDocument();
 
@@ -137,6 +135,7 @@ describe("OnboardingCards", () => {
   it("closed half-way and reopened: starts at the card they left, with the level answer already given", () => {
     const first = render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
+    next(); // sports -> team
     next(); // team -> roles
     const left = heading();
     expect(left).toBe(ONBOARDING_CARDS.roles.title);
@@ -145,12 +144,11 @@ describe("OnboardingCards", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     expect(heading()).toBe(left);
     // The level question is not asked again: Back walks through the cards of the answered path.
-    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(BEGINNER_STEPS.length);
+    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(BEGINNER_STEPS.length - 1);
   });
 
   it("closed before answering the level: comes back on that card, nothing chosen", () => {
     const first = render(<OnboardingCards onDone={vi.fn()} />);
-    next();
     next();
     expect(heading()).toBe(ONBOARDING_CARDS.level.title);
     first.unmount();
@@ -180,7 +178,7 @@ describe("OnboardingCards", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(api.setExperienceLevel).not.toHaveBeenCalled();
-    expect(calls().find((c) => c.action === "skipped")).toMatchObject({ step: "sports", step_index: 1 });
+    expect(calls().find((c) => c.action === "skipped")).toMatchObject({ step: "level", step_index: 1 });
   });
 
   it("hides the account link when the visitor is already signed in (no onSignIn)", () => {
@@ -190,14 +188,14 @@ describe("OnboardingCards", () => {
     expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
   });
 
-  it("Beginner maps to new_to_fantasy and walks team, roles, how it works, practice, plans, then connect", async () => {
+  it("Beginner maps to new_to_fantasy and walks sports, team, roles, how it works, practice, plans, then connect", async () => {
     render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
     chooseNew();
     await waitFor(() => expect(api.setExperienceLevel).toHaveBeenCalledWith("new_to_fantasy"));
     expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(BEGINNER_STEPS.length);
-    // chooseNew already moved to the team card (index 3).
+    // chooseNew already moved to the sports card (index 2).
     const seen: (string | null)[] = [heading()];
-    for (let i = 4; i < BEGINNER_STEPS.length; i += 1) {
+    for (let i = 3; i < BEGINNER_STEPS.length; i += 1) {
       if (heading() === ONBOARDING_CARDS.plans.title) {
         fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
       } else {
@@ -205,7 +203,7 @@ describe("OnboardingCards", () => {
       }
       seen.push(heading());
     }
-    expect(seen).toEqual(BEGINNER_STEPS.slice(3).map((k) => ONBOARDING_CARDS[k].title));
+    expect(seen).toEqual(BEGINNER_STEPS.slice(2).map((k) => ONBOARDING_CARDS[k].title));
     expect(screen.getByText("REAL FORM")).toBeInTheDocument();
     expect(screen.getByTestId("onboarding-guide-link")).toHaveAttribute("href", "/start-your-first-league");
   });
@@ -249,7 +247,7 @@ describe("OnboardingCards", () => {
 
   it("plans: when no plans load, Free stays usable with Try again and no invented price", async () => {
     fetchPlans.mockResolvedValue(null);
-    render(<OnboardingCards onDone={vi.fn()} />);
+    render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
     chooseAdvanced();
     next();
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
@@ -267,24 +265,26 @@ describe("OnboardingCards", () => {
     chooseNew();
     next();
     next();
+    next();
     expect(heading()).toBe(ONBOARDING_CARDS.how.title);
     expect(screen.getByTestId("onboarding-how").children).toHaveLength(3);
     expect(screen.getByTestId("onboarding-how-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
   });
 
-  it("advanced path without a slot finishes through a Connect my league button", () => {
+  it("without a slot the plans card is the last one: the page behind has the connect form, so nothing only points at it", () => {
     const onDone = vi.fn();
     render(<OnboardingCards onDone={onDone} />);
     chooseAdvanced();
+    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(ADVANCED_STEPS.length - 1);
     next();
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
-    fireEvent.click(screen.getByRole("button", { name: "Connect my league" }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("team picker shows all 32 teams, remembers the pick locally, and draws our own helmets", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
+    next();
     expect(heading()).toBe("Pick a team you like");
     // Sports moved to their own card.
     expect(screen.queryByText("More sports soon")).toBeNull();
@@ -316,17 +316,17 @@ describe("OnboardingCards", () => {
     expect(screen.getByText("Step 2")).toBeInTheDocument();
     expect(screen.queryByText(/Step 2 of/)).toBeNull();
     expect(document.querySelector(".onboarding-eyebrow")).toBeNull();
-    next();
     fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
     next();
-    expect(screen.getByText(`Step 4 of ${BEGINNER_STEPS.length}`)).toBeInTheDocument();
+    expect(screen.getByText(`Step 3 of ${BEGINNER_STEPS.length - 1}`)).toBeInTheDocument();
     // Segments up to and including the current step are filled.
-    expect(document.querySelectorAll(".onboarding-dot--active")).toHaveLength(4);
+    expect(document.querySelectorAll(".onboarding-dot--active")).toHaveLength(3);
   });
 
   it("marks the chosen team with a selected state and a confirm row", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
+    next();
     expect(screen.queryByTestId("onboarding-team-confirm")).toBeNull();
     const chiefs = screen.getByRole("button", { name: "Kansas City Chiefs" });
     fireEvent.click(chiefs);
@@ -352,7 +352,7 @@ describe("OnboardingCards", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     next();
     const viewed = calls().filter((c) => c.action === "step_viewed");
-    expect(viewed.map((c) => c.step)).toEqual(["welcome", "sports", "level", "team"]);
+    expect(viewed.map((c) => c.step)).toEqual(["welcome", "level", "sports"]);
     expect(calls().filter((c) => c.action === "back")).toHaveLength(1);
     for (const c of calls()) {
       expect(Object.keys(c).every((k) => ["feature", "action", "step", "step_index", "experience"].includes(k))).toBe(true);

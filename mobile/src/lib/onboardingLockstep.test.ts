@@ -33,12 +33,12 @@ test('the shared onboarding flow is byte-identical to web', () => {
 });
 
 test('only the cards up to the level question until a path is chosen; the answer maps to existing experience levels', () => {
-  assert.deepEqual(stepsForPath(null), ['welcome', 'sports', 'level']);
+  assert.deepEqual(stepsForPath(null), ['welcome', 'level']);
   assert.deepEqual(stepsForPath(null), PRE_LEVEL_STEPS);
   assert.deepEqual(stepsForPath('beginner'), BEGINNER_STEPS);
   assert.deepEqual(stepsForPath('advanced'), ADVANCED_STEPS);
-  assert.deepEqual(BEGINNER_STEPS, ['welcome', 'sports', 'level', 'team', 'roles', 'how', 'practice', 'plans', 'connect']);
-  assert.deepEqual(ADVANCED_STEPS, ['welcome', 'sports', 'level', 'team', 'plans', 'connect']);
+  assert.deepEqual(BEGINNER_STEPS, ['welcome', 'level', 'sports', 'team', 'roles', 'how', 'practice', 'plans', 'connect']);
+  assert.deepEqual(ADVANCED_STEPS, ['welcome', 'level', 'team', 'plans', 'connect']);
   assert.equal(levelForPath('beginner'), 'new_to_fantasy');
   assert.equal(levelForPath('advanced'), 'advanced');
   assert.equal(bucketForPath('beginner'), 'new');

@@ -12,6 +12,7 @@ import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import GridBackground from './GridBackground';
 import Input from './Input';
+import JoinWithCode from './JoinWithCode';
 import LeagueCrest from './LeagueCrest';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import { InviteFriendsSheet } from './friends/InviteFriendsSheet';
@@ -31,11 +32,13 @@ import { ListRow, SegmentedControl, Surface } from './kit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { api } from '../lib/api';
+import { clearFormDraft, useFormDraft } from '../lib/formDraft';
 import { DRAFT_CHOICE_DEFAULT, draftChoiceBody, draftChoiceEffective, draftChoiceProblem, draftChoiceSummary, draftPlanLine, draftStartPrompt, draftSupportsManual, type DraftChoice } from '../lib/simLeagueDraft';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { usePlanVersion } from '../lib/planChange';
 import { useOrbClearance } from '../lib/orbLayout';
 import {
+  JOIN_LEAGUE_COPY,
   LOBBY_TABS,
   LOBBY_WHO,
   LOBBY_OPEN_LABEL,
@@ -207,16 +210,11 @@ export function SimLobbyHubView({ onOpen, onCreate, onOpenLeague }: { onOpen: (c
   return (
     <LobbyScroll>
       <View style={styles.titleRow}>
-        <AppText style={styles.pageTitle} accessibilityRole="header">Public leagues</AppText>
+        <AppText style={styles.pageTitle} accessibilityRole="header">{JOIN_LEAGUE_COPY.title}</AppText>
         <Button label="Create" size="sm" onPress={onCreate} />
       </View>
-      <Surface open>
-        <View style={styles.stack}>
-          <AppText style={styles.label}>Join with a code</AppText>
-          <Input value={code} maxLength={12} autoCapitalize="characters" autoCorrect={false} placeholder="K7QX2M" accessibilityLabel="League code" onChangeText={(t) => setCode(lobbyNormalizeCode(t))} />
-          <Button label="Find league" variant="secondary" disabled={!lobbyCodeReady(code)} onPress={() => onOpen(lobbyNormalizeCode(code))} />
-        </View>
-      </Surface>
+      <JoinWithCode onFind={onOpen} />
+      <AppText style={styles.cardTitle} accessibilityRole="header">{JOIN_LEAGUE_COPY.open}</AppText>
       <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setError(null); setTab(key); }} />
       {error && lobbies !== null ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
       {error && lobbies === null ? (
@@ -256,15 +254,15 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const planVersion = usePlanVersion(); // a purchase made anywhere reloads whether this person can create
-  const [visibility, setVisibility] = useState<SimLobbyVisibility>('invite');
-  const [hours, setHours] = useState<number | null>(null);
-  const [teams, setTeams] = useState<number | null>(null);
+  const [visibility, setVisibility] = useFormDraft<SimLobbyVisibility>('new-league:who', 'invite');
+  const [hours, setHours] = useFormDraft<number | null>('new-league:hours', null);
+  const [teams, setTeams] = useFormDraft<number | null>('new-league:teams', null);
   const draftOptions = useDraftOptions();
-  const [draftChoice, setDraftChoice] = useState<DraftChoice>(DRAFT_CHOICE_DEFAULT);
-  const [name, setName] = useState('');
-  const [teamName, setTeamName] = useState('');
+  const [draftChoice, setDraftChoice] = useFormDraft<DraftChoice>('new-league:draft', DRAFT_CHOICE_DEFAULT);
+  const [name, setName] = useFormDraft('new-league:name', '');
+  const [teamName, setTeamName] = useFormDraft('new-league:team-name', '');
   const [busy, setBusy] = useState(false);
-  const [settings, setSettings] = useState<Record<string, FriendValue> | null>(null);
+  const [settings, setSettings] = useFormDraft<Record<string, FriendValue> | null>('new-league:settings', null);
   const [refusal, setRefusal] = useState<FriendRefusal>({ byField: {}, general: '' });
   // A real NFL league is a second choice. The choice appears only when the server answers the real options (404 while the flag is off).
   const [realOptions, setRealOptions] = useState<RealOptions | null>(null);
@@ -334,8 +332,10 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
       const res: SimLobbyEnvelope = real
         ? await api.createRealLeague({ ...body, visibility: 'invite', week_hours: 0, ...(needsBirth ? (birthBody(birth) ?? {}) : {}) })
         : await api.createSimLobby(body);
-      if (res.ok && res.lobby) onCreated(res.lobby.code);
-      else {
+      if (res.ok && res.lobby) {
+        clearFormDraft('new-league:');
+        onCreated(res.lobby.code);
+      } else {
         const refused = friend ? friendRefusal(res, null, friend.fields) : null;
         if (refused && (refused.general || Object.keys(refused.byField).length)) setRefusal(refused);
         else setError(res.message || lobbyReasonMessage(res.reason));
@@ -349,6 +349,28 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
     }
   };
 
+  const card = real ? realCreateCard(real) : lobbyCreateCard(options);
+  const cardView = (
+    <Surface open>
+        <View style={styles.titleRow}>
+          <AppText style={styles.cardTitle}>{card.title}</AppText>
+          {card.needsPro ? <Tag label="Pro" tone="caution" /> : null}
+        </View>
+        <AppText style={styles.body}>{card.note}</AppText>
+        {card.line ? <AppText style={styles.strong}>{card.line}</AppText> : null}
+        {card.needsPro ? <Button label="See Pro" variant="secondary" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} /> : null}
+      </Surface>
+  );
+  // Nobody fills in a form they cannot send: without Pro the page says so first, and offers the league they can join for free.
+  if (card.needsPro) {
+    return (
+      <LobbyScroll>
+        <AppText style={styles.pageTitle} accessibilityRole="header">{real ? REAL_NEW_TITLE : 'New sim league'}</AppText>
+        {cardView}
+        <JoinWithCode onFind={(found) => navigation.navigate('SimLobbyDetail', { code: found })} />
+      </LobbyScroll>
+    );
+  }
   return (
     <LobbyScroll>
       <AppText style={styles.pageTitle} accessibilityRole="header">{real ? REAL_NEW_TITLE : 'New sim league'}</AppText>
@@ -407,20 +429,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
           <AppText style={styles.body}>{real ? REAL_NO_MONEY : FRIEND_CREATE_NOTE}</AppText>
         </>
       ) : null}
-      {(() => {
-        const card = real ? realCreateCard(real) : lobbyCreateCard(options);
-        return (
-          <Surface open>
-            <View style={styles.titleRow}>
-              <AppText style={styles.cardTitle}>{card.title}</AppText>
-              {card.needsPro ? <Tag label="Pro" tone="caution" /> : null}
-            </View>
-            <AppText style={styles.body}>{card.note}</AppText>
-            {card.line ? <AppText style={styles.strong}>{card.line}</AppText> : null}
-            {card.needsPro ? <Button label="See Pro" variant="secondary" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} /> : null}
-          </Surface>
-        );
-      })()}
+      {cardView}
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       <Button label="Create league" loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onPress={() => void requireUsername(() => create(), 'Save and create')} />
     </LobbyScroll>
@@ -553,7 +562,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   if (notFound) {
     return (
       <LobbyScroll>
-        <EmptyState icon="people-outline" title={lobbyGoneCopy(notFound).title} subtitle={lobbyGoneCopy(notFound).subtitle} actionLabel="Public leagues" onPressAction={onOpenHub} />
+        <EmptyState icon="people-outline" title={lobbyGoneCopy(notFound).title} subtitle={lobbyGoneCopy(notFound).subtitle} actionLabel={JOIN_LEAGUE_COPY.title} onPressAction={onOpenHub} />
       </LobbyScroll>
     );
   }
@@ -561,7 +570,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   if (!lobby) return <LobbyScroll><SkeletonCard /></LobbyScroll>;
 
   if (stage === 'left') {
-    return <LobbyScroll><EmptyState icon="people-outline" title={FRIEND_LEFT_TITLE} subtitle={FRIEND_LEFT_BODY} actionLabel="Public leagues" onPressAction={onOpenHub} /></LobbyScroll>;
+    return <LobbyScroll><EmptyState icon="people-outline" title={FRIEND_LEFT_TITLE} subtitle={FRIEND_LEFT_BODY} actionLabel={JOIN_LEAGUE_COPY.title} onPressAction={onOpenHub} /></LobbyScroll>;
   }
   if (stage === 'open') return <LobbyScroll><AppText style={styles.body} accessibilityLiveRegion="polite">{FRIEND_OPENING}</AppText></LobbyScroll>;
   const friendLobby = stage === 'before' || stage === 'drafting';

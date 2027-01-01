@@ -14,7 +14,7 @@ export const TODAY_COPY = {
   alsoToday: "Also today",
   allClear: "All clear",
   nextLockPrefix: "Next lock",
-  setLineup: "Set lineup",
+  setLineup: "Plan lineup",
   pointsThisWeek: "points this week",
   stepDone: "done",
   stepOpen: "not done yet",

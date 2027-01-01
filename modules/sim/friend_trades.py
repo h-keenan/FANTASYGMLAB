@@ -75,7 +75,7 @@ FAIR_LEAN = 0.30  # below it "leans toward", above it "clearly favors"
 
 MESSAGES = {
     "league_not_found": "That league was not found.",
-    "friend_leagues_unavailable": "Friend leagues are not available.",
+    "friend_leagues_unavailable": "Friends leagues are not available.",
     "not_available": "Trades between people are not open yet.",
     "people_trades_not_available": "Trades between people are only in friend leagues.",
     "league_not_playing": "Trades open once the season has started.",

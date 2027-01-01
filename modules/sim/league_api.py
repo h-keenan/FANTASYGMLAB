@@ -171,7 +171,7 @@ def add_league_routes(
         return results.report_profile_name(store(), uid_of(user), public_id, str(body.get("reason") or ""), now())
 
     # ---------------------------------------------------------------- the live draft room
-    # Friend leagues and real leagues whose commissioner chose a live draft (modules/sim/live_draft.py). A ranked league, or a friend league with an
+    # Friends leagues and real leagues whose commissioner chose a live draft (modules/sim/live_draft.py). A ranked league, or a friend league with an
     # automatic draft, answers ``league_not_found`` / ``draft_not_available``. Same answer shape as every route here: 200 with ``{ok, reason, message?}``,
     # 422 for a malformed body, 429 when a person is over the rate limit. Every pick takes a ``command_id``.
     clock_s = lambda: now().timestamp()  # noqa: E731 - the league clock, so a test's fake clock moves the window
@@ -976,7 +976,7 @@ def add_league_routes(
 
 
     # ---------------------------------------------------------------- trades between people
-    # Friend leagues only (modules/sim/friend_trades.py). Same answer shape as every route here: 200 with ``{ok, reason, message?, ...}``, 422 for a
+    # Friends leagues only (modules/sim/friend_trades.py). Same answer shape as every route here: 200 with ``{ok, reason, message?, ...}``, 422 for a
     # malformed body. Every change takes a ``command_id`` (a double tap answers ``duplicate: true``); a league without the trades table answers
     # ``not_available`` and a ranked league ``people_trades_not_available``.
 

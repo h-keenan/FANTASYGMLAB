@@ -17,7 +17,10 @@ import sys
 from pathlib import Path
 
 
+import pytest
 from tests import posture_golden_support as S
+
+pytestmark = pytest.mark.usefixtures("mid_season_2026")
 
 GOLDEN = Path(__file__).parent / "fixtures" / "posture_golden.json"
 ROOT = Path(__file__).resolve().parent.parent

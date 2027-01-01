@@ -28,7 +28,6 @@ import { DEVICE_PROGRESS_ID, clearOnboardingResume, markOnboardingStepCompleted,
 import { parseResume, resumeIndex, serializeResume } from "@/lib/onboardingResume";
 import {
   BACK_LABEL,
-  CONNECT_CTA,
   FINISH_LABEL,
   HOW_POINTS,
   LANDING_VISUAL_ALT,
@@ -82,8 +81,8 @@ function ListItem({ lead, title, body }: { lead?: string; title: string; body: s
  * "Get started" and, when `onSignIn` is given, a plain "I already have an account" link. Every later card has a plain Skip
  * text link in the top bar, so nothing is ever a trap. Portaled to <body> like the old carousel.
  *
- * `connectSlot` is the real connect form (the landing island owns its league-chosen handler); without it the connect
- * card shows the same tabs and a button that finishes the intro and scrolls to the form.
+ * `connectSlot` is the real connect form (the landing island owns its league-chosen handler). Without it the page behind the
+ * cards has the form, so the cards end there: no last card that only points at it.
  */
 export function OnboardingCards({
   onDone,
@@ -100,14 +99,15 @@ export function OnboardingCards({
   // these cards render only after the page is interactive, never in the static HTML.
   const [resumed] = useState(() => parseResume(readOnboardingResume(DEVICE_PROGRESS_ID), stepsForPath));
   const [path, setPath] = useState<OnboardingPath | null>(resumed?.path ?? null);
-  const [step, setStep] = useState(() => (resumed ? resumeIndex(resumed, stepsForPath) : 0));
+  const cardsFor = (p: OnboardingPath | null) => (connectSlot ? stepsForPath(p) : stepsForPath(p).filter((s) => s !== "connect"));
+  const [step, setStep] = useState(() => (resumed ? Math.min(resumeIndex(resumed, stepsForPath), cardsFor(resumed.path).length - 1) : 0));
   const [direction, setDirection] = useState<"next" | "back">("next");
   // Rendered only after the page is interactive (never in the static HTML), so reading storage up front is safe.
   const [team, setTeam] = useState<string | null>(() => readFavoriteTeam());
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
-  const steps = stepsForPath(path);
+  const steps = cardsFor(path);
   const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
   const isLast = step >= steps.length - 1;
   // Friends leagues: only when the Fantasy Sim lobbies answer that they are on (the read the Sim home uses). Anything else (off, slow, failed, signed
@@ -287,7 +287,7 @@ export function OnboardingCards({
 
             {key === "plans" ? (
               <OnboardingPlans
-                onContinue={() => go(step + 1)}
+                onContinue={() => (isLast ? finish() : go(step + 1))}
                 onLeave={() => {
                   // The link leaves the page for checkout; mark the intro seen so it does not replay on return.
                   markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
@@ -376,7 +376,8 @@ export function OnboardingCards({
               <ModeChoice
                 onLeave={() => markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel")}
                 onPractice={startPractice}
-                onHaveLeague={() => go(steps.indexOf("connect"))}
+                // Without a connect card the page's own connect form comes next, so the cards are done.
+                onHaveLeague={() => (steps.includes("connect") ? go(steps.indexOf("connect")) : finish())}
               />
             ) : null}
 
@@ -396,11 +397,7 @@ export function OnboardingCards({
             {connectCard ? (
               <div className="onboarding-connect">
                 <ConnectModeTabs>
-                  {connectSlot ?? (
-                    <Button variant="primary" fullWidth onClick={finish}>
-                      {CONNECT_CTA}
-                    </Button>
-                  )}
+                  {connectSlot}
                 </ConnectModeTabs>
                 <ButtonLink
                   href={PRACTICE_WEB_PATH}

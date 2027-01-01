@@ -348,7 +348,7 @@ export function SwapSheet({
   );
 }
 
-/** Edit lineup, or while editing: the win change, Reset to suggested,
+/** Plan lineup, or while editing: the win change, Reset to suggested,
  * Open in Sleeper and Done. */
 export function PlannerBar({
   editing,
@@ -376,7 +376,7 @@ export function PlannerBar({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   if (!editing) {
-    return <Button label="Edit lineup" variant="secondary" onPress={onEdit} />;
+    return <Button label="Plan lineup" variant="secondary" onPress={onEdit} />;
   }
   const changed = baselinePct != null && currentPct != null && baselinePct !== currentPct;
   const platformUrl = leaguePlatformUrl(leagueId);

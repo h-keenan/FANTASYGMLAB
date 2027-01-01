@@ -12,6 +12,7 @@ import { BottomTabBar } from "@/components/ui/BottomTabBar";
 import { SampleConnectModule, SampleLeagueBanner } from "@/components/SampleLeagueBanner";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ToneBadge } from "@/components/ToneBadge";
+import { Toast, ToastSlot } from "@/components/ui/Toast";
 import { SAMPLE_DASHBOARD_LEAGUE_ID, sampleDashboardResponse, sampleTeamRankings } from "@/lib/sampleDashboard";
 import {
   SAMPLE_BLOCKED_MESSAGE,
@@ -63,21 +64,27 @@ function tradeAsset(player: SamplePlayer): TradeCardAsset {
 function DashboardTab() {
   const [data] = useState(sampleDashboardResponse);
   const [teamRankings] = useState(sampleTeamRankings);
-  const [blocked, setBlocked] = useState(false);
+  // Counts taps, so a second tap keeps the message up. It shows over the page: the tapped card can be far below the top.
+  const [blocked, setBlocked] = useState(0);
+  useEffect(() => {
+    if (!blocked) return;
+    const timer = window.setTimeout(() => setBlocked(0), 4000);
+    return () => window.clearTimeout(timer);
+  }, [blocked]);
   return (
     <section className="flex flex-col gap-4" aria-label="Sample dashboard">
-      {blocked ? (
-        <p role="status" className="text-xs font-bold" style={{ color: "var(--color-accent)" }} data-testid="sample-blocked">
-          {SAMPLE_BLOCKED_MESSAGE}
-        </p>
-      ) : null}
+      <ToastSlot show={blocked > 0}>
+        <div data-testid="sample-blocked">
+          <Toast message={SAMPLE_BLOCKED_MESSAGE} />
+        </div>
+      </ToastSlot>
       <DashboardContent
         leagueId={SAMPLE_DASHBOARD_LEAGUE_ID}
         leagueName={SAMPLE_LEAGUE_NAME}
         data={data}
         teamRankings={teamRankings}
         lens="Dynasty"
-        sample={{ onBlockedLink: () => setBlocked(true) }}
+        sample={{ onBlockedLink: () => setBlocked((n) => n + 1) }}
       />
     </section>
   );

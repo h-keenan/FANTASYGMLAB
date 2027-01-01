@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
 import pandas as pd
 
 from modules import trade_ideas
+
+pytestmark = pytest.mark.usefixtures("mid_season_2026")
 
 
 class _Adapter:

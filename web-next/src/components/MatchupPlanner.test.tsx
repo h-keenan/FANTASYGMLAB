@@ -118,13 +118,13 @@ beforeEach(() => {
 describe("Matchup lineup planner", () => {
   it("is hidden for best ball", () => {
     render(<MatchupContent leagueName="L" leagueId="9" matchup={matchup({ best_ball: true })} />);
-    expect(screen.queryByRole("button", { name: "Edit lineup" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Plan lineup" })).toBeNull();
   });
 
   it("sends the league's own lens with the lineup update and with a slot's options", async () => {
     post.mockResolvedValue(whatIf(60));
     render(<MatchupContent leagueName="L" leagueId="9" lens="Non-Dynasty" matchup={matchup()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan lineup" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0][1].lens).toBe("Non-Dynasty");
     fireEvent.click(screen.getByRole("button", { name: "Swap Wes Receiver" }));
@@ -135,11 +135,11 @@ describe("Matchup lineup planner", () => {
   it("drops a plan graded under another lens when the lens changes", async () => {
     post.mockResolvedValue(whatIf(60));
     const { rerender } = render(<MatchupContent leagueName="L" leagueId="9" lens="Dynasty" matchup={matchup()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan lineup" }));
     await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("Win chance 60%"));
     rerender(<MatchupContent leagueName="L" leagueId="9" lens="Non-Dynasty" matchup={matchup()} />);
-    expect(screen.getByRole("button", { name: "Edit lineup" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    expect(screen.getByRole("button", { name: "Plan lineup" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Plan lineup" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(post.mock.calls[1][1].lens).toBe("Non-Dynasty");
   });
@@ -147,7 +147,7 @@ describe("Matchup lineup planner", () => {
   it("edits a slot, shows pros and cons, updates the win bar, and resets", async () => {
     post.mockResolvedValueOnce(whatIf(60));
     render(<MatchupContent leagueName="L" leagueId="9" matchup={matchup()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan lineup" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0][1].lineup).toEqual([
       { slot: "QB", player_id: "qb" },
@@ -219,7 +219,7 @@ describe("Matchup lineup planner", () => {
   it("a failed lineup update says so with a Retry that asks again for the lineup on screen", async () => {
     post.mockRejectedValueOnce(new Error("offline"));
     render(<MatchupContent leagueName="L" leagueId="9" matchup={matchup()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan lineup" }));
     expect(await screen.findByTestId("planner-failed")).toBeInTheDocument();
     post.mockResolvedValueOnce(whatIf(60));
     fireEvent.click(screen.getByTestId("planner-failed-retry"));
@@ -264,7 +264,7 @@ describe("Matchup lineup planner", () => {
   it("every player on the swap sheet and in the edited lineup opens the quick view", async () => {
     post.mockResolvedValueOnce(whatIf(60));
     render(<MatchupContent leagueName="L" leagueId="9" matchup={matchup()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan lineup" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
 
     // Editing: the photo and name of my own row still open the quick view; the swap is its own control.

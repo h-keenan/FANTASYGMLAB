@@ -143,7 +143,7 @@ export function LandingPlay() {
       </div>
       <div className="onboarding-glass lv3-card lv3-play" data-testid="landing-new-to-fantasy">
         <h2 className="lv2-h2">New to fantasy?</h2>
-        <p>Pick a team you like and play a practice season. We suggest every pick and explain it in plain words.</p>
+        <p>Pick a team you like and play a practice season in Fantasy Sim. We suggest every pick and explain it in plain words.</p>
         <p className="lv3-small">Your first season is free. It uses made-up players.</p>
         <ButtonLink href={SIM_QUICKSTART_PATH} variant="secondary" fullWidth>
           Play a practice season
