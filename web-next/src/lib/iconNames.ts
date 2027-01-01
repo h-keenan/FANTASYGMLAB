@@ -31,6 +31,12 @@ export const ICON_NAMES = [
   "people",
   "clock",
   "trophy",
+  "eye",
+  "compare",
+  "expand",
+  "copy",
+  "chat",
+  "settings",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -88,6 +94,12 @@ export const ICON_DEFAULT_LABEL: Record<IconName, string> = {
   people: "People",
   clock: "Time",
   trophy: "Trophy",
+  eye: "Watch",
+  compare: "Compare",
+  expand: "Full page",
+  copy: "Copy",
+  chat: "Chat",
+  settings: "Settings",
 };
 
 export type IconA11y = { hidden: true } | { hidden: false; label: string };

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PlayerLeagueActions } from "./PlayerLeagueActions";
+import { PlayerLeagueActions, PlayerQuickFooter, PlayerQuickMore, PlayerQuickPills, usePlayerLeagueActions } from "./PlayerLeagueActions";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/api", async () => {
@@ -21,17 +21,32 @@ vi.mock("@/lib/api", async () => {
   };
 });
 
-function renderActions(playerId: string, hideAddToTrade = false, showUntouchable = false) {
-  return render(
-    <PlayerLeagueActions
-      leagueId="L1"
-      leagueName="Dynasty Overlords"
-      playerId={playerId}
-      sourceSurface="player_quick_view"
-      hideAddToTrade={hideAddToTrade}
-      showUntouchable={showUntouchable}
-    />,
+type Args = { leagueId: string; leagueName: string; playerId: string; sourceSurface: string; hideAddToTrade?: boolean; showUntouchable?: boolean };
+
+/** The Player card's three slots drawn together: the pills, the other trade actions and the footer (the pop-up draws them apart). */
+function QuickActions(props: Args) {
+  const m = usePlayerLeagueActions(props);
+  return (
+    <>
+      <PlayerQuickPills m={m} compareHref="/c" fullHref="/f" />
+      <PlayerQuickMore m={m} />
+      <PlayerQuickFooter m={m} />
+    </>
   );
+}
+
+function renderActions(playerId: string, hideAddToTrade = false) {
+  return render(<QuickActions leagueId="L1" leagueName="Dynasty Overlords" playerId={playerId} sourceSurface="player_quick_view" hideAddToTrade={hideAddToTrade} />);
+}
+
+/** The player page's row, with the league actions behind its "More actions" menu. */
+function renderProfileRow(playerId: string) {
+  return render(<PlayerLeagueActions leagueId="L1" leagueName="Dynasty Overlords" playerId={playerId} sourceSurface="player_profile" showUntouchable rowTrailing={null} />);
+}
+async function openMore() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /More actions/ }));
+  });
 }
 
 describe("PlayerLeagueActions", () => {
@@ -69,7 +84,7 @@ describe("PlayerLeagueActions", () => {
   it("says Free agent when no roster holds the player", async () => {
     renderActions("nobody-has-me");
     await act(async () => {});
-    expect(screen.getByTestId("player-league-status")).toHaveTextContent("Free agent");
+    expect(screen.getByTestId("player-league-status")).toHaveTextContent("Free agent in your league");
   });
 
   it("shows no status for my own player", async () => {
@@ -122,13 +137,27 @@ describe("PlayerLeagueActions", () => {
     );
   });
 
-  it("makes only the first trade action primary and keeps Add to Trade and the Watchlist secondary", async () => {
+  it("makes only the first trade action the main footer button; Add to Trade is quiet and Watch is a pill", async () => {
     renderActions("other-1");
     await act(async () => {});
-    const accent = "var(--color-accent-strong)";
-    expect(screen.getByRole("link", { name: "Build an offer" }).style.background).toContain(accent);
-    expect(screen.getByRole("link", { name: "Add to Trade" }).style.background).not.toContain(accent);
-    expect(screen.getByRole("button", { name: "☆ Add to Watchlist" }).style.background).not.toContain(accent);
+    expect(screen.getByRole("link", { name: "Build an offer" }).className).toContain("btn-primary");
+    expect(screen.getByRole("link", { name: "Add to Trade" }).className).toContain("btn-secondary");
+    expect(screen.getByRole("button", { name: "Watch" }).className).toContain("quick-pill");
+  });
+
+  it("a free agent gets View on Waivers as the main button under the green note, and keeps Add to Trade", async () => {
+    renderActions("free-1");
+    await act(async () => {});
+    expect(screen.getByRole("link", { name: "View on Waivers" }).className).toContain("btn-primary");
+    expect(screen.getByTestId("player-league-status")).toHaveTextContent("Free agent in your league");
+    expect(screen.getByRole("button", { name: "Watch" })).toBeInTheDocument();
+  });
+
+  it("has no footer when there is no main action", async () => {
+    vi.mocked(api.getMyRoster).mockRejectedValue(new Error("offline"));
+    renderActions("other-1");
+    await act(async () => {});
+    expect(document.querySelector("[data-floating-footer]")).toBeNull();
   });
 
   it("never offers Build an offer for my own player, a free agent, before ownership is known, or inside the Analyzer", async () => {
@@ -156,7 +185,7 @@ describe("PlayerLeagueActions", () => {
       "href",
       "/trade-finder/L1?name=Dynasty+Overlords&playerId=mine-1",
     );
-    expect(screen.queryByRole("button", { name: /Watchlist/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Watch" })).toBeNull();
     expect(api.getGmTargets).not.toHaveBeenCalled();
   });
 
@@ -167,19 +196,19 @@ describe("PlayerLeagueActions", () => {
     await act(async () => {});
     expect(screen.queryByRole("link", { name: "Find trades" })).toBeNull();
 
+    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "false");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "☆ Add to Watchlist" }));
+      fireEvent.click(screen.getByRole("button", { name: "Watch" }));
     });
     expect(api.addGmTarget).toHaveBeenCalledWith("L1", "other-1", "player_quick_view");
-    // The words change ("★ Watching"), so the button is not also aria-pressed (a changing name and a pressed state contradict).
-    const watching = screen.getByRole("button", { name: "★ Watching" });
-    expect(watching).not.toHaveAttribute("aria-pressed");
+    // One fixed name with aria-pressed (the name never changes, so the two never contradict).
+    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "true");
 
     await act(async () => {
-      fireEvent.click(watching);
+      fireEvent.click(screen.getByRole("button", { name: "Watch" }));
     });
     expect(api.removeGmTarget).toHaveBeenCalledWith("L1", "other-1");
-    expect(screen.getByRole("button", { name: "☆ Add to Watchlist" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("shows an already-watched player as Watching", async () => {
@@ -189,7 +218,7 @@ describe("PlayerLeagueActions", () => {
     });
     renderActions("other-1");
     await act(async () => {});
-    expect(screen.getByRole("button", { name: "★ Watching" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("explains a full Watchlist list", async () => {
@@ -197,10 +226,10 @@ describe("PlayerLeagueActions", () => {
     renderActions("other-1");
     await act(async () => {});
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "☆ Add to Watchlist" }));
+      fireEvent.click(screen.getByRole("button", { name: "Watch" }));
     });
     expect(screen.getByRole("status")).toHaveTextContent("Watchlist is full (25). Remove a target before adding another.");
-    expect(screen.getByRole("button", { name: "☆ Add to Watchlist" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("shows no trade actions when the roster can't be loaded", async () => {
@@ -209,88 +238,93 @@ describe("PlayerLeagueActions", () => {
     await act(async () => {});
     expect(screen.queryByRole("link", { name: "Add to Trade" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Find trades" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Watchlist/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Watch" })).toBeNull();
   });
 
   describe("untouchable lock (player page only)", () => {
     const watched = (untouchable: boolean) => vi.mocked(api.getGmTargets).mockResolvedValue({ ok: true, targets: [{ player_id: "other-1", source_surface: "x", created_at: null, untouchable }] });
+    const item = (name: string) => screen.getByRole("menuitem", { name });
 
-    it("is hidden on the quick view and while not watching", async () => {
-      watched(false);
+    it("is not on the quick view, and not offered while not watching", async () => {
+      watched(true);
       const { unmount } = renderActions("other-1");
       await act(async () => {});
-      expect(screen.queryByTestId("player-untouchable-button")).toBeNull();
+      expect(screen.queryByText(/untouchable/i)).toBeNull();
       unmount();
       vi.mocked(api.getGmTargets).mockResolvedValue({ ok: true, targets: [] });
-      renderActions("other-1", false, true);
+      renderProfileRow("other-1");
       await act(async () => {});
-      expect(screen.queryByTestId("player-untouchable-button")).toBeNull();
+      await openMore();
+      expect(screen.queryByRole("menuitem", { name: /untouchable/i })).toBeNull();
     });
 
     it("marks and unmarks with the shared API and shows the saved state", async () => {
       watched(true);
       vi.mocked(api.setGmTargetUntouchable).mockResolvedValue({ ok: true, reason: "" });
-      renderActions("other-1", false, true);
+      renderProfileRow("other-1");
       await act(async () => {});
-      const button = screen.getByTestId("player-untouchable-button");
-      expect(button).toHaveTextContent("Unmark untouchable");
+      await openMore();
       await act(async () => {
-        fireEvent.click(button);
+        fireEvent.click(item("Unmark untouchable"));
       });
       expect(api.setGmTargetUntouchable).toHaveBeenCalledWith("L1", "other-1", false);
-      expect(screen.getByTestId("player-untouchable-button")).toHaveTextContent("Mark untouchable");
+      await openMore();
+      expect(item("Mark untouchable")).toBeInTheDocument();
     });
 
     it("ignores a second tap while the first is saving", async () => {
       watched(false);
       let finish: (v: Awaited<ReturnType<typeof api.setGmTargetUntouchable>>) => void = () => undefined;
       vi.mocked(api.setGmTargetUntouchable).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-      renderActions("other-1", false, true);
+      renderProfileRow("other-1");
       await act(async () => {});
-      const button = screen.getByTestId("player-untouchable-button");
+      await openMore();
+      const mark = item("Mark untouchable");
       await act(async () => {
-        fireEvent.click(button);
-        fireEvent.click(button);
+        fireEvent.click(mark);
+        fireEvent.click(mark);
       });
       expect(api.setGmTargetUntouchable).toHaveBeenCalledTimes(1);
-      expect(button).toBeDisabled();
       await act(async () => finish({ ok: true, reason: "" }));
-      expect(screen.getByTestId("player-untouchable-button")).not.toBeDisabled();
+      await openMore();
+      expect(item("Unmark untouchable")).toBeInTheDocument();
     });
 
     it("puts the flag back and says so when saving fails", async () => {
       watched(false);
       vi.mocked(api.setGmTargetUntouchable).mockRejectedValue(new Error("down"));
-      renderActions("other-1", false, true);
+      renderProfileRow("other-1");
       await act(async () => {});
+      await openMore();
       await act(async () => {
-        fireEvent.click(screen.getByTestId("player-untouchable-button"));
+        fireEvent.click(item("Mark untouchable"));
       });
-      expect(screen.getByTestId("player-untouchable-button")).toHaveTextContent("Mark untouchable");
+      await openMore();
+      expect(item("Mark untouchable")).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent("Could not update untouchable");
     });
 
     it("reads the flag again when the tab comes back after a change in GM Plan", async () => {
       watched(false);
-      renderActions("other-1", false, true);
+      renderProfileRow("other-1");
       await act(async () => {});
-      expect(screen.getByTestId("player-untouchable-button")).toHaveTextContent("Mark untouchable");
       watched(true);
       await act(async () => {
         document.dispatchEvent(new Event("visibilitychange"));
       });
-      expect(screen.getByTestId("player-untouchable-button")).toHaveTextContent("Unmark untouchable");
+      await openMore();
+      expect(item("Unmark untouchable")).toBeInTheDocument();
     });
   });
 });
 
-describe("PlayerLeagueActions for an imported league", () => {
+describe("Player card actions for an imported league", () => {
   it("offers Add to Trade but not Build an offer or Find trades, which have no page for that league", async () => {
     vi.mocked(api.getMyRoster).mockResolvedValue({ ok: true, roster: { roster_id: 1, players: ["mine-1"] }, reason: "" });
     vi.mocked(api.getLeagueRosters).mockResolvedValue({ ok: true, rosters: [{ roster_id: 1, players: ["mine-1"] }, { roster_id: 2, players: ["other-1"] }] });
     vi.mocked(api.getLeagueTeamProfiles).mockResolvedValue({ ok: true, profiles: {} });
     vi.mocked(api.getGmTargets).mockResolvedValue({ ok: true, targets: [] });
-    render(<PlayerLeagueActions leagueId="espn:42654852:2026" leagueName="FFLR" playerId="other-1" sourceSurface="player_quick_view" hideAddToTrade={false} showUntouchable={false} />);
+    render(<QuickActions leagueId="espn:42654852:2026" leagueName="FFLR" playerId="other-1" sourceSurface="player_quick_view" hideAddToTrade={false} showUntouchable={false} />);
     await act(async () => {});
     expect(screen.getByRole("link", { name: "Add to Trade" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Build an offer" })).toBeNull();

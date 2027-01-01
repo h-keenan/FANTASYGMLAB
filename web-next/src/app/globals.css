@@ -208,8 +208,11 @@
   --radius-md: 14px;
   --radius-lg: 20px;
   --radius-control: 14px;
-  --radius-button: 10px;
-  --button-height: 48px;
+  --radius-button: 999px; /* the capsule family: main, secondary, quiet and destructive buttons */
+  --button-height: 52px;
+  --button-height-compact: 44px; /* size="sm": rows and cards; never under the touch target */
+  --round-button: 44px; /* the round icon button: close X, Back, story arrows, Settings */
+  --pill-action-height: 44px;
   --radius-panel: 20px;
   --radius-sheet: 28px;
   /* Brand-continuity audit, 2026-10-17: this was 2px — barely rounds a
@@ -257,7 +260,7 @@
   --font-weight-bold: 700;
   --font-weight-body: 500;
   --font-weight-metadata: 650;
-  --font-weight-button: 750;
+  --font-weight-button: 600;
   --font-weight-title: 800;
   --font-weight-display: 900;
   --line-height-display: 1.05;
@@ -699,6 +702,11 @@ body {
   --glass-shade: rgba(0, 0, 0, 0.35);
   --glass-sheen: rgba(255, 255, 255, 0.14);
   --btn-primary-ink: #0b1220;
+  /* The main button (approved 2026-12-31): a soft top-to-bottom gradient, a light top edge, a quiet glow. Mirrors mobile colors.btnMain*. */
+  --btn-main-from: #5fe3f6;
+  --btn-main-to: #22c3dd;
+  --btn-main-edge: rgba(255, 255, 255, 0.35);
+  --btn-main-glow: rgba(34, 211, 238, 0.18);
   --glass-glow-border: rgba(103, 232, 249, 0.45);
   --glass-glow-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
@@ -728,6 +736,10 @@ body {
     --glass-shade: rgba(10, 30, 45, 0.12);
     --glass-sheen: rgba(255, 255, 255, 0.6);
     --btn-primary-ink: #ffffff; /* white on the dark teal fill: dark ink there was 2.06:1 */
+    --btn-main-from: #0a6b7c;
+    --btn-main-to: #004f5e;
+    --btn-main-edge: rgba(255, 255, 255, 0.35);
+    --btn-main-glow: rgba(0, 79, 94, 0.22);
     --glass-glow-border: rgba(0, 118, 140, 0.55);
     --glass-glow-shadow:
       inset 0 1px 0 #fff,
@@ -759,6 +771,10 @@ body {
   --glass-shade: rgba(10, 30, 45, 0.12);
   --glass-sheen: rgba(255, 255, 255, 0.6);
   --btn-primary-ink: #ffffff; /* white on the dark teal fill: dark ink there was 2.06:1 */
+  --btn-main-from: #0a6b7c;
+  --btn-main-to: #004f5e;
+  --btn-main-edge: rgba(255, 255, 255, 0.35);
+  --btn-main-glow: rgba(0, 79, 94, 0.22);
   --glass-glow-border: rgba(0, 118, 140, 0.55);
   --glass-glow-shadow:
     inset 0 1px 0 #fff,
@@ -1884,22 +1900,25 @@ a {
   z-index: 2;
   display: inline-grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-surface-raised) 45%, transparent);
-  border: var(--border-width-default) solid var(--color-border);
-  color: var(--color-text-secondary);
+  width: var(--round-button);
+  height: var(--round-button);
+  border-radius: 50%;
+  background: var(--glass-input-bg);
+  border: var(--border-width-default) solid var(--glass-input-border);
+  color: var(--color-text-primary);
   line-height: 1;
   font-size: var(--text-title);
   cursor: pointer;
+  transition: transform var(--motion-fast) var(--ease-out), filter var(--motion-fast) var(--ease-out);
 }
+.pqv-close:active { transform: scale(0.94); filter: brightness(0.92); }
+@media (prefers-reduced-motion: reduce) { .pqv-close { transition: none; } .pqv-close:active { transform: none; } }
 /* Inline placement (SheetHeader rows, trade picker): the same X as the last item of a header row, 44px target. */
 .pqv-close.sheet-close-inline {
   position: static;
   flex-shrink: 0;
-  width: var(--touch-target-min);
-  height: var(--touch-target-min);
+  width: var(--round-button);
+  height: var(--round-button);
   margin: -4px -4px 0 0;
 }
 .pqv-close:hover,
@@ -2445,20 +2464,20 @@ a {
   border-color: var(--color-position-te);
   color: var(--color-position-te);
 }
+/* Secondary trade actions (Add to Trade, Find trades) as quiet compact buttons at the end of the content; the main action is the floating footer. */
 .pqv-actions {
   border-top: var(--border-width-default) solid var(--color-border);
   padding-top: var(--space-md);
-  /* One grid: two equal columns spanning the same gutters as the content
-     above; an odd last button spans the full width. */
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-sm);
 }
-.pqv-actions > a:nth-last-child(1):nth-child(odd),
-.pqv-actions > button:nth-last-child(1):nth-child(odd),
-.pqv-actions > .pqv-action-primary,
-.pqv-actions > .pqv-action-status {
-  grid-column: 1 / -1;
+.pqv-actions > .pqv-action-status,
+.pqv-actions > .pqv-action-message { flex: 1 0 100%; }
+/* The floating footer closes the scroller: flush with its edges, faded into the sheet. */
+.pqv-scroll > .floating-footer {
+  --floating-footer-fade: var(--sheet-backing);
+  margin: 0 calc(-1 * var(--space-xl)) calc(-1 * var(--space-xl));
 }
 /* "On Rival GM" / "Free agent": one plain line above the buttons (the kit Buttons carry the actions). */
 .pqv-action-status {
@@ -2689,9 +2708,110 @@ a {
   border-color: var(--color-premium);
 }
 
-/* Plain buttons (components/Button.tsx): one height, one radius, a simple darker-fill press state. */
-.btn-plain:active:not(:disabled):not([aria-disabled="true"]) { filter: brightness(0.9); }
+/* The button family (components/Button.tsx, approved 2026-12-31): one capsule shape and one height (52, compact 44), 17px semi-bold.
+   Main = a soft gradient with a light top edge and a quiet glow (tokens --btn-main-*); secondary, quiet and destructive share the
+   shape and height but stay flat. The look lives here (not inline) so every page, link and state follows. */
+.btn-plain {
+  position: relative;
+  min-height: var(--button-height);
+  gap: var(--space-xs);
+  border-radius: var(--radius-button);
+  font-size: var(--text-title-sm);
+  font-weight: var(--font-weight-button);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--motion-fast) var(--ease-out), filter var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+  --btn-shadow: 0 0 0 0 transparent;
+  box-shadow: var(--btn-shadow);
+}
+.btn-plain.btn-sm { min-height: var(--button-height-compact); font-size: var(--text-body-sm); padding-inline: var(--space-md); }
+.btn-plain:focus-visible { box-shadow: var(--focus-ring), var(--btn-shadow); }
+.btn-primary {
+  background: linear-gradient(180deg, var(--btn-main-from), var(--btn-main-to));
+  color: var(--btn-primary-ink);
+  --btn-shadow: inset 0 1px 0 var(--btn-main-edge), 0 8px 24px var(--btn-main-glow);
+}
+.btn-secondary { background: transparent; color: var(--color-text-primary); border: var(--border-width-default) solid var(--color-border-strong); }
+.btn-ghost { background: transparent; color: var(--color-accent); font-size: var(--text-body-sm); }
+.btn-danger { background: var(--color-danger); color: var(--color-on-accent); }
+.btn-plain:disabled, .btn-plain[aria-disabled="true"] { cursor: not-allowed; color: var(--color-text-muted); --btn-shadow: inset 0 0 0 var(--border-width-default) var(--color-border-strong); }
+.btn-primary:disabled, .btn-danger:disabled { background: var(--glass-input-bg); }
+.btn-danger:disabled { background: var(--color-surface-muted); }
+.btn-secondary:disabled, .btn-ghost:disabled { --btn-shadow: 0 0 0 0 transparent; }
+.btn-plain:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.98); filter: brightness(0.92); }
 .btn-ghost:active:not(:disabled) { filter: none; opacity: 0.7; }
+/* Working: the label stays in the layout (so the width never jumps, and a screen reader still reads it) and a centred spinner covers it. */
+.btn-plain[aria-busy="true"] { cursor: progress; }
+.btn-plain[aria-busy="true"] > .btn-label { opacity: 0; }
+.btn-plain > .btn-spinner {
+  position: absolute; inset: 0; margin: auto;
+  width: var(--space-lg); height: var(--space-lg);
+  border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-plain { transition: none; }
+  .btn-plain:active:not(:disabled):not([aria-disabled="true"]) { transform: none; }
+}
+
+/* Round icon button (44): close X on every sheet and pop-up, Back in the welcome steps, story arrows, the lobby's Settings. */
+.round-btn {
+  display: inline-grid; place-items: center; flex: none;
+  width: var(--round-button); height: var(--round-button);
+  padding: 0; border-radius: 50%;
+  background: var(--glass-input-bg); color: var(--color-text-primary);
+  border: var(--border-width-default) solid var(--glass-input-border);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--motion-fast) var(--ease-out), filter var(--motion-fast) var(--ease-out);
+}
+.round-btn:active:not(:disabled) { transform: scale(0.94); filter: brightness(0.92); }
+.round-btn:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .round-btn { transition: none; } .round-btn:active:not(:disabled) { transform: none; } }
+
+/* Action pills (ActionPills.tsx): one row of icon + label pills, 44 tall, sharing the row equally. */
+.action-pills { display: flex; gap: var(--space-sm); }
+.quick-pill {
+  flex: 1 1 0; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm);
+  min-height: var(--pill-action-height); padding: 0 var(--space-md);
+  border-radius: var(--radius-pill); border: 0;
+  background: var(--color-accent-soft); color: var(--color-text-primary);
+  font-size: var(--text-body-sm); font-weight: var(--font-weight-button); white-space: nowrap;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--motion-fast) var(--ease-out), filter var(--motion-fast) var(--ease-out);
+}
+.quick-pill > svg { width: var(--space-lg); height: var(--space-lg); flex: none; color: var(--color-accent); }
+.quick-pill:active { transform: scale(0.97); filter: brightness(0.92); }
+@media (prefers-reduced-motion: reduce) { .quick-pill { transition: none; } .quick-pill:active { transform: none; } }
+
+/* Floating footer (FloatingFooter.tsx): the main action over a soft fade. Sticky at the bottom of its scroller, so it takes its own space and
+   never covers the last content. Safe-area aware; on a page it sits above the bottom bar (--bottom-clearance, published by the dock) and
+   lifts above the keyboard (--kb-inset). Sheets and full-screen flows set --floating-footer-lift and --floating-footer-kb themselves
+   (they have no dock under them and already lift for the keyboard). */
+.floating-footer {
+  position: sticky;
+  bottom: calc(var(--floating-footer-lift, var(--bottom-clearance, env(safe-area-inset-bottom, 0px))) + var(--floating-footer-kb, var(--kb-inset, 0px)));
+  z-index: 2;
+  display: flex; flex-direction: column; gap: var(--space-sm);
+  margin-top: auto;
+  padding: var(--space-3xl) var(--space-lg) var(--space-lg);
+  pointer-events: none;
+}
+/* The fade. On a page it runs to the page edges and down behind the bottom bar, so it never ends in a box over the moving background. */
+.floating-footer::before {
+  content: ""; position: absolute; z-index: -1;
+  inset: 0 calc(-1 * var(--floating-footer-bleed, var(--space-lg))) calc(-1 * var(--floating-footer-drop, var(--bottom-clearance, 0px)));
+  background: linear-gradient(to bottom, transparent, var(--floating-footer-fade, var(--color-bg)) 46%);
+}
+@media (min-width: 768px) {
+  .floating-footer::before { mask-image: linear-gradient(to right, transparent, #000 var(--space-3xl), #000 calc(100% - var(--space-3xl)), transparent); }
+}
+.pqv-scroll > .floating-footer, .onboarding-content > .floating-footer { --floating-footer-lift: env(safe-area-inset-bottom, 0px); --floating-footer-kb: 0px; --floating-footer-bleed: 0px; --floating-footer-drop: 0px; }
+.pqv-scroll > .floating-footer::before, .onboarding-content > .floating-footer::before { mask-image: none; }
+.floating-footer > * { pointer-events: auto; }
+.floating-footer > .btn-plain { align-self: stretch; }
+.floating-footer__note { text-align: center; font-size: var(--text-body-sm); font-weight: var(--font-weight-button); color: var(--color-text-secondary); }
+.floating-footer__note--ok { color: var(--color-success); }
 
 /* The landing follows the phone's light or dark setting like every other page (ocyws, 2026-12-28; also scripts/sim_layout_playwright/theme_contrast.mjs).
    .fd-landing-dark keeps its name and its animated field; it no longer forces dark tokens. */
@@ -2994,11 +3114,6 @@ a {
   justify-content: space-between;
   gap: var(--space-sm);
 }
-/* One sentence-case anchor line ("Step 2 of 8") replaces the caps eyebrow. */
-.onboarding-anchor {
-  font-size: var(--text-body);
-  color: var(--color-text-muted);
-}
 /* coridian_, 2026-10-18 (screenshot): "next buttons are screwed up, cant
    continue past this" — Lightning CSS (Next.js/Turbopack's minifier) was
    silently dropping the LAST rule(s) in this file from the production
@@ -3072,41 +3187,18 @@ a {
     animation: none;
   }
 }
-.onboarding-back {
-  padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--color-text-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-button);
-  cursor: pointer;
-}
-/* Segmented progress bar: one segment per step, the current and earlier ones filled. */
-.onboarding-dots {
-  display: flex;
-  gap: 4px;
-  padding: var(--space-xs) 0 var(--space-sm);
-}
-.onboarding-dot {
-  flex: 1 1 0;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background 0.2s;
-}
-.onboarding-dot--active {
-  background: var(--color-accent-strong);
-}
-/* 44px glass pill, present on every slide. */
+/* Step flow top row: round Back, a thin progress bar, a plain Skip (StepProgress.tsx). */
+.onboarding-topbar--steps { gap: var(--space-md); }
+.step-progress { flex: 1 1 auto; height: var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); overflow: hidden; }
+.step-progress__fill { display: block; width: 100%; height: 100%; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--btn-main-from), var(--btn-main-to)); transform-origin: left center; transition: transform var(--motion-base) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .step-progress__fill { transition: none; } }
+/* A plain Skip (accent text, no pill), 44 tall, present on every step. */
 .onboarding-skip {
-  font-size: var(--text-body);
-  font-weight: 600;
-  color: var(--color-text-primary);
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  backdrop-filter: blur(14px) saturate(160%);
+  font-size: var(--text-body-lg);
+  font-weight: var(--font-weight-button);
+  color: var(--color-accent);
+  background: none;
+  border: 0;
   cursor: pointer;
 }
 .onboarding-hero {
@@ -3506,9 +3598,6 @@ a {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-}
-.onboarding-dot--active {
-  box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent-strong) 80%, transparent);
 }
 /* The halo belongs to a LIVE primary button only. It used to hang on the last child, which is the disabled-reason wrapper span
    (never :disabled), so a disabled Continue glowed cyan. */
@@ -4432,18 +4521,11 @@ a.pqv-news-title { text-decoration: underline; text-underline-offset: 2px; }
 /* Stat rows: the one presentation for usage + season stats in Player Quick View
    and the profile. Label/value on top, percentile bar, pool caption, trend line.
    Headline tiles carry the few numbers that matter, large. */
+/* The headline facts are ONE divided strip (approved drawing, 2026-12-31): no tile borders or fills, a hairline between facts. */
 .hl-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
-}
-.hl-strip--four {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-@media (min-width: 640px) {
-  .hl-strip--four {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 .hl-sub {
   font-size: var(--text-caption);
@@ -4452,15 +4534,18 @@ a.pqv-news-title { text-decoration: underline; text-underline-offset: 2px; }
 .hl-tile {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--space-md) var(--space-sm);
-  border: var(--border-width-default) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-secondary);
+  gap: var(--space-2xs);
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md);
+  border: 0;
+  border-left: var(--border-width-default) solid var(--color-border);
+  background: none;
   text-align: left;
   font: inherit;
   color: inherit;
+  overflow-wrap: anywhere;
 }
+.hl-tile:first-child { border-left: 0; padding-left: 0; }
 button.hl-tile {
   cursor: pointer;
 }
@@ -4470,7 +4555,7 @@ button.hl-tile {
   color: var(--color-text-muted);
 }
 .hl-value {
-  font-size: var(--text-headline);
+  font-size: var(--text-title);
   line-height: 1.1;
   font-weight: 800;
   color: var(--color-text-primary);
@@ -6270,7 +6355,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .onboarding-content--hero { padding-top: 0; padding-left: 0; padding-right: 0; }
 .onboarding-topbar--welcome { position: absolute; z-index: 3; top: max(var(--space-md), env(safe-area-inset-top)); right: max(var(--space-lg), env(safe-area-inset-right)); }
 /* Over the picture the pill is solid, so the word stays readable on any part of it in light and dark. */
-.onboarding-topbar--welcome .onboarding-skip { background: var(--color-bg); backdrop-filter: none; }
+.onboarding-topbar--welcome .onboarding-skip { background: var(--color-bg); color: var(--color-text-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-pill); }
 .onboarding-welcome { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
 .onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }

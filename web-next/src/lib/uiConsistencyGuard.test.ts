@@ -53,11 +53,11 @@ describe("ui consistency guard (audit 4)", () => {
     const re = /color:\s*"var\(--color-accent\)"[^}]*border:\s*"1px solid var\(--color-accent\)"/;
     const hits = scan(WEB_ROOT, re, /components\/Button\.tsx$/);
     expect(hits).toEqual([]);
-    // Both platforms have the same four plain variants and no gold or glow look.
+    // Both platforms have the same four variants and no gold (premium) look. The main button's soft gradient and quiet glow are the approved look (2026-12-31).
     for (const file of [path.join(WEB_ROOT, "components/Button.tsx"), path.join(APP_ROOT, "components/Button.tsx")]) {
       const src = readFileSync(file, "utf8");
       expect(src).toMatch(/ButtonVariant = .primary. \| .secondary. \| .ghost. \| .danger.;/);
-      expect(src).not.toMatch(/premium|Glow|LinearGradient/);
+      expect(src).not.toMatch(/premium/i);
     }
   });
 

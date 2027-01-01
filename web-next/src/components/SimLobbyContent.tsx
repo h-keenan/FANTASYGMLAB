@@ -22,6 +22,9 @@ import { FriendDrafting } from "@/components/SimFriendLeagueParts";
 import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary, LobbyTeamName } from "@/components/SimFriendSettings";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
+import { ActionPills, type ActionPill } from "@/components/ui/ActionPills";
+import { FloatingFooter } from "@/components/ui/FloatingFooter";
+import { RoundLink } from "@/components/ui/RoundButton";
 import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
 import { useNow } from "@/components/SimLeagueHooks";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
@@ -68,7 +71,6 @@ import {
   FRIEND_LEFT_BODY,
   FRIEND_LEFT_BODY_ENDED,
   FRIEND_LEFT_BODY_READ,
-  LOBBY_COMMISSIONER_NOTE,
   lobbyDeletePrompt,
   FRIEND_LEFT_READ_ACTION,
   FRIEND_LEFT_TITLE,
@@ -80,7 +82,6 @@ import {
   friendInitialValues,
   friendLeaguePath,
   friendLobbyWeekNote,
-  friendMainAction,
   friendOptionsOn,
   friendPoolScoring,
   friendRefusal,
@@ -96,6 +97,7 @@ import { seatJoinBody, visitorSeatStage } from "@/lib/simFriendRules";
 import {
   LOBBY_OPEN_LABEL,
   LOBBY_START_LABEL,
+  LOBBY_AI_FILL_NOTE,
   JOIN_LEAGUE_COPY,
   LOBBY_TABS,
   showLobbyTabs,
@@ -609,8 +611,6 @@ export function SimLobbyDetail({ code }: { code: string }) {
       }} />
   );
   const drafting = stage === "drafting" && !visitor;
-  // A commissioner's lobby: Share link is the main button until a second person is in, then Start (one main button on screen).
-  const mainIsStart = friendLobby && friendMainAction(lobby) === "start";
   const startNode = confirmStart ? (
     <div className="mt-3">
       <p className="text-sm" role="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft, firstGameLine(lobby, now, undefined, viewerTimeZone())) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</p>
@@ -620,7 +620,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
       </div>
     </div>
   ) : (
-    <Button className="mt-3" fullWidth variant={friendLobby && !mainIsStart ? "secondary" : "primary"} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
+    <Button className="mt-3" fullWidth loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
       onClick={() => setConfirmStart(true)}>{LOBBY_START_LABEL}</Button>
   );
   // Someone who opened an invite came to join: in a friend league that is the first card, and the code to pass on waits until they are in.
@@ -668,6 +668,10 @@ export function SimLobbyDetail({ code }: { code: string }) {
   ) : null;
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   const inviteFriends = friendsOn && friendLobby && lobby.is_member && !lobby.started;
+  // The commissioner page (Settings): the host of a friend league that has not started.
+  // Chat is the league's own page: only a member of a friend league that has its league id yet.
+  const chatHref = friendLobby && lobby.is_member && lobby.league_id ? `/sim-leagues/${encodeURIComponent(lobby.league_id)}/chat` : null;
+  const commissionerOpen = Boolean(lobby.is_host && lobby.is_member && stage === "before" && friendLobby && lobby.settings);
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
       <DeskColumns
@@ -676,32 +680,31 @@ export function SimLobbyDetail({ code }: { code: string }) {
       <>
       {inviteFriends ? <InviteFriendsSheet code={lobby.code} open={inviteOpen} onClose={() => setInviteOpen(false)} onShareLink={() => void share()} /> : null}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold">{lobby.name}</h1>
-        <div className="flex items-center gap-2">
-          <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? "positive" : "neutral"} />
-          <Tag label={isRealLobby(lobby) ? REAL_CHIP : lobbyWeekChip(lobby.week_hours)} tone="accent" />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h1 className="min-w-0 text-xl font-extrabold">{lobby.name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? "positive" : "neutral"} />
+            <Tag label={isRealLobby(lobby) ? REAL_CHIP : lobbyWeekChip(lobby.week_hours)} tone="accent" />
+          </div>
         </div>
+        {commissionerOpen ? <RoundLink icon="settings" label={COMMISSIONER_TITLE} href={`/sim-lobby/${encodeURIComponent(lobby.code)}/commissioner`} testId="commissioner-entry" /> : null}
       </div>
       {isRealLobby(lobby) && lobby.real.status !== "started" ? <p className="text-sm" style={muted} data-testid="real-start-line">{realStartLine(lobby.real)}</p> : null}
       {drafting ? <FriendDrafting room={lobby.rules?.draft?.type === "live" && lobby.league_id ? { href: draftRoomPath(lobby.league_id), when: draftPlanLine(lobby.rules.draft) } : undefined} /> : null}
       {visiting ? (seatsNode ?? joinNode) : null}
       {visiting ? errorNode : null}
       {drafting || visiting ? null : (
-        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility, isRealLobby(lobby))} testId="lobby-invite-card">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <span className="text-label font-semibold" style={muted}>Invite code</span>
-            <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>
-            <span className="text-sm select-all break-all" style={muted}>{isRealCodeLink(lobby.code)}</span>
-            <div className="flex w-full gap-2">
-              {inviteFriends ? (
-                <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={() => setInviteOpen(true)}>{INVITE_BUTTON}</Button>
-              ) : (
-                <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={share}>Share link</Button>
-              )}
-              <Button variant="ghost" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
-            </div>
-          </div>
-        </InfoCard>
+        <div className="flex flex-col gap-2" data-testid="lobby-invite-card">
+          <ActionPills
+            label="League actions"
+            pills={[
+              { key: "invite", label: "Invite", ariaLabel: inviteFriends ? INVITE_BUTTON : "Share link", icon: "share", onClick: inviteFriends ? () => setInviteOpen(true) : () => void share(), testId: "lobby-pill-invite" },
+              { key: "copy", label: copied ? "Copied" : "Copy link", icon: "copy", onClick: () => void copy(), testId: "lobby-pill-copy" },
+              ...(chatHref ? [{ key: "chat", label: "Chat", icon: "chat" as const, href: chatHref, testId: "lobby-pill-chat" } satisfies ActionPill] : []),
+            ]}
+          />
+          <p className="text-sm" style={muted}>{lobbyWhoNote(lobby.visibility, isRealLobby(lobby))}</p>
+        </div>
       )}
       {isRealLobby(lobby) ? whoIsIn : null}
       {isRealLobby(lobby) ? (
@@ -711,7 +714,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
           <p className="text-sm" style={muted}>{REAL_NO_MONEY}</p>
         </InfoCard>
       ) : null}
-      <InfoCard glyph="people" title="Seats" summary={`${lobbySeatsFilled(lobby)} seats filled`} testId="lobby-seats-card">
+      <InfoCard glyph="people" title="Seats" summary={`${lobbySeatsFilled(lobby)} spots taken`} testId="lobby-seats-card" action={drafting || visiting ? undefined : <span className="text-sm font-semibold" style={muted}>Code <span className="tabular-nums" data-testid="lobby-code">{lobby.code}</span></span>}>
         <div className="flex flex-col gap-2">
           <SeatBar people={lobby.seats_filled} total={lobby.teams} />
           <p className="text-label" style={muted} data-testid="lobby-seats-legend">{isRealLobby(lobby) ? REAL_AI_NOTE : lobbySeatsLegend(lobby)}</p>
@@ -727,10 +730,17 @@ export function SimLobbyDetail({ code }: { code: string }) {
             {lobby.is_member ? <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobbyStatusNote(lobby)}</p> : null}
           </div>
         )}
-        {startInSeats ? startNode : null}
+        {startInSeats && confirmStart ? startNode : null}
       </InfoCard>
       {isRealLobby(lobby) ? null : whoIsIn}
       {visiting ? null : errorNode}
+      {startInSeats && !confirmStart ? (
+        <FloatingFooter below={lobby.can_start && lobby.seats_open > 0 ? LOBBY_AI_FILL_NOTE : null}>
+          <Button fullWidth loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")} onClick={() => setConfirmStart(true)}>
+            {LOBBY_START_LABEL}
+          </Button>
+        </FloatingFooter>
+      ) : null}
       {upsell ? (
         <Surface>
           <h2 className="text-base font-bold">{upsell.title}</h2>
@@ -744,11 +754,6 @@ export function SimLobbyDetail({ code }: { code: string }) {
       <>
       {friendLobby && lobby.settings ? (
         <>
-          {lobby.is_host && lobby.is_member && stage === "before" ? (
-            <Surface padding="none">
-              <ListRow title={COMMISSIONER_TITLE} subtitle={LOBBY_COMMISSIONER_NOTE} href={`/sim-lobby/${encodeURIComponent(lobby.code)}/commissioner`} testId="commissioner-entry" />
-            </Surface>
-          ) : null}
           {lobby.is_member && stage === "before" ? <LobbyTeamName code={lobby.code} current={lobby.members.find((m) => m.is_you)?.team_name ?? ""} onSaved={() => void reloadLobby()} /> : null}
           {editing !== "closed" && editing !== "loading" && stage === "before" ? (
             <FriendSettingsEditor options={editing} lobby={lobby} teamCounts={editing.team_counts.filter((n) => n >= lobby.seats_filled)}

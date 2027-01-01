@@ -1235,12 +1235,12 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   top: 50%;
   transform: translateY(-50%);
   display: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: var(--round-button);
+  height: var(--round-button);
   place-items: center;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-surface-raised) 60%, transparent);
-  border: var(--border-width-default) solid var(--color-border);
+  border-radius: 50%;
+  background: var(--glass-input-bg);
+  border: var(--border-width-default) solid var(--glass-input-border);
   color: var(--color-text-primary);
 }
 .ui-story-nav[data-side="prev"] { left: var(--space-md); }

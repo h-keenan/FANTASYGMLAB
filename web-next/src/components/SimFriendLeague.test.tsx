@@ -254,7 +254,7 @@ describe("the create form is four cards and a settings card", () => {
 });
 
 describe("the waiting room is cards and rows", () => {
-  it("fills the seat bar with people, names the AI, and keeps Start in the Seats card", async () => {
+  it("fills the seat bar with people, names the AI, and puts the code on the spots-taken line", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
     render(<SimLobbyDetail code="K7QX2M" />);
     const seats = await screen.findByTestId("lobby-seats-card");
@@ -262,9 +262,10 @@ describe("the waiting room is cards and rows", () => {
     const segments = within(seats).getAllByTestId("seat-bar")[0].children;
     expect(segments).toHaveLength(12);
     expect(Array.from(segments).filter((n) => n.getAttribute("data-filled") === "true")).toHaveLength(3);
-    expect(seats).toHaveTextContent("3 of 12 seats filled");
+    expect(seats).toHaveTextContent("3 of 12 spots taken");
     expect(screen.getByTestId("lobby-seats-legend")).toHaveTextContent("3 people, 9 AI");
-    expect(within(seats).getByRole("button", { name: "Start league" })).toBeEnabled();
+    expect(within(seats).getByTestId("lobby-code")).toHaveTextContent("K7QX2M");
+    expect(screen.getByRole("button", { name: "Start the league" })).toBeEnabled();
     expect(screen.getByTestId("lobby-seats-card").querySelector("[data-testid=seat-bar]")).toHaveAttribute("aria-hidden", "true");
   });
 
@@ -317,26 +318,28 @@ describe("a lobby before the start", () => {
     expect(screen.getByTestId("friend-rules")).not.toHaveTextContent("Draft order");
     expect(screen.getByRole("button", { name: "Edit settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose players" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start league" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Start the league" })).toBeEnabled();
     expect(screen.getByTestId("friend-changes")).toHaveTextContent("The commissioner changed Scoring");
     expect(screen.getByTestId("friend-settings-summary")).toHaveTextContent("48-hour weeks");
   });
 
-  it("puts Start league in the Seats card, with Share link as the one main button until a second person is in", async () => {
+  it("Start the league is the one main button, in the floating footer (commissioner only), with the AI note; Invite is a pill", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_AS_HOST, can_start: false, seats_filled: 1 }));
     const { unmount } = render(<SimLobbyDetail code="K7QX2M" />);
-    const start = await screen.findByRole("button", { name: "Start league" });
-    expect(start.className).toContain("btn-secondary");
-    expect(screen.getByRole("button", { name: "Share link" }).className).toContain("btn-primary");
-    expect(screen.getByTestId("lobby-seats-card")).toContainElement(start);
+    const start = await screen.findByRole("button", { name: "Start the league" });
+    expect(start).toBeDisabled();
+    expect(start.className).toContain("btn-primary");
+    expect(start.closest("[data-floating-footer]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Share link" }).className).toContain("quick-pill");
     unmount();
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect((await screen.findByRole("button", { name: "Start league" })).className).toContain("btn-primary");
-    expect(screen.getByRole("button", { name: "Share link" }).className).toContain("btn-secondary");
+    const live = await screen.findByRole("button", { name: "Start the league" });
+    expect(live).toBeEnabled();
+    expect(live.closest("[data-floating-footer]")).toHaveTextContent("AI teams fill any open spots");
     // Start comes before the changes and the draft list; Delete league stays last.
     const order = (name: string) => screen.getByRole("button", { name }).compareDocumentPosition(screen.getByTestId("friend-changes"));
-    expect(order("Start league") & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order("Start the league") & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const all = screen.getAllByRole("button").map((b) => b.textContent);
     expect(all[all.length - 1]).toBe("Delete league");
   });
@@ -379,7 +382,7 @@ describe("a lobby before the start", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     await screen.findByTestId("friend-settings-summary");
     expect(screen.queryByRole("button", { name: "Edit settings" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Start league" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start the league" })).toBeNull();
     expect(screen.getByRole("button", { name: "Choose players" })).toBeInTheDocument();
     expect(screen.getByTestId("draft-card")).toBeInTheDocument();  // everyone sees the draft card, without the Change button
     expect(within(screen.getByTestId("draft-card")).queryByRole("button", { name: "Change" })).toBeNull();
@@ -510,20 +513,20 @@ describe("start and the draft", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
     apiMock.startSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_DRAFTING));
     render(<SimLobbyDetail code="K7QX2M" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     expect(apiMock.startSimLobby).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("Start now? The computer drafts every team right away. New people can only join a team you open later.");
     fireEvent.click(screen.getByRole("button", { name: "Start the league" }));
     expect(await screen.findByTestId("friend-drafting")).toHaveTextContent("The draft is running");
     expect(push).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Start league" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start the league" })).toBeNull();
   });
 
   it("shows the Pro upsell when the host's free season is gone", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
     apiMock.startSimLobby.mockResolvedValue({ ok: false, reason: "premium_required", upsell: { title: "Go Pro to host", body: "Hosting more leagues needs Pro." }, lobby: LOBBY_AS_HOST });
     render(<SimLobbyDetail code="K7QX2M" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     expect(await screen.findByText("Go Pro to host")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/premium");
@@ -534,7 +537,7 @@ describe("start and the draft", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
     apiMock.startSimLobby.mockResolvedValueOnce({ ok: false, reason: "not_enough_members", lobby: LOBBY_AS_HOST });
     render(<SimLobbyDetail code="K7QX2M" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     expect(await screen.findByText(/needs at least 2 teams/)).toBeInTheDocument();
   });

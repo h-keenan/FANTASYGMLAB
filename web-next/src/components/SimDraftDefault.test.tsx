@@ -180,13 +180,13 @@ describe("the waiting room's draft card", () => {
   it("the start question matches the draft: a live draft moves to the room, an automatic one is drafted at once", async () => {
     apiMock.getSimLobby.mockResolvedValue(answer(withDraft(LOBBY_RULES_AS_HOST, MANUAL)));
     const view = render(<SimLobbyDetail code="K7QX2M" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Your league moves to its draft room");
     expect(screen.getByRole("alert")).not.toHaveTextContent(/by itself/);
     view.unmount();
     apiMock.getSimLobby.mockResolvedValue(answer(withDraft(LOBBY_RULES_AS_HOST, AUTO)));
     render(<SimLobbyDetail code="K7QX2M" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     expect(screen.getByRole("alert")).toHaveTextContent("The computer drafts every team right away");
   });
 

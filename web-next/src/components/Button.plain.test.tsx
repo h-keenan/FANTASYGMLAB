@@ -1,10 +1,27 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { Button, ButtonLink } from "@/components/Button";
 
-describe("plain Button", () => {
-  it("uses one height and one radius for every variant, with no glow, gradient or pill", () => {
+const CSS = readFileSync(join(__dirname, "../app/globals.css"), "utf8");
+
+function channel(v: number) {
+  const c = v / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+function lum(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+}
+function ratio(a: string, b: string) {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe("capsule Button", () => {
+  it("every variant is the same capsule family, with the compact size at 44", () => {
     const variants = ["primary", "secondary", "ghost", "danger"] as const;
     render(
       <>
@@ -14,37 +31,49 @@ describe("plain Button", () => {
         <ButtonLink href="/x" variant="primary" size="sm">Link</ButtonLink>
       </>,
     );
-    const els = [...variants.map((v) => screen.getByRole("button", { name: `Go ${v}` })), screen.getByRole("link", { name: "Link" })];
-    for (const el of els) {
-      expect(el.className).toContain("min-h-[var(--button-height)]");
-      expect(el.style.borderRadius).toBe("var(--radius-button)");
-      expect(el.className).not.toMatch(/glow|gradient/);
-      expect(el.style.background).not.toMatch(/gradient/);
-      expect(el.style.boxShadow).toBe("");
-    }
+    for (const v of variants) expect(screen.getByRole("button", { name: `Go ${v}` }).className).toContain(`btn-${v}`);
+    expect(screen.getByRole("link", { name: "Link" }).className).toContain("btn-sm");
+    expect(CSS).toMatch(/--radius-button: 999px/);
+    expect(CSS).toMatch(/--button-height: 52px/);
+    expect(CSS).toMatch(/--button-height-compact: 44px/);
   });
 
-  it("primary is solid cyan, danger is solid red, ghost is text only", () => {
-    render(
-      <>
-        <Button variant="primary">A</Button>
-        <Button variant="danger">B</Button>
-        <Button variant="ghost">C</Button>
-      </>,
-    );
-    expect(screen.getByRole("button", { name: "A" }).style.background).toContain("--color-accent-strong");
-    expect(screen.getByRole("button", { name: "B" }).style.background).toContain("--color-danger");
-    expect(screen.getByRole("button", { name: "C" }).style.background).toBe("transparent");
+  it("the main button is a gradient in both themes and its ink is at least 4.5:1 on both gradient ends", () => {
+    expect(CSS).toMatch(/\.btn-primary \{\s*background: linear-gradient\(180deg, var\(--btn-main-from\), var\(--btn-main-to\)\)/);
+    const get = (name: string) => [...CSS.matchAll(new RegExp(`--${name}: (#[0-9a-fA-F]{6});`, "g"))].map((m) => m[1]);
+    const from = get("btn-main-from");
+    const to = get("btn-main-to");
+    const ink = get("btn-primary-ink");
+    expect(from).toHaveLength(3); // dark, light media query, light manual override
+    const [dFrom, lFrom] = from;
+    const [dTo, lTo] = to;
+    const [dInk, lInk] = ink;
+    for (const [bg, fg] of [[dFrom, dInk], [dTo, dInk], [lFrom, lInk], [lTo, lInk]] as const) expect(ratio(bg, fg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("disabled buttons are disabled; loading sets aria-busy", () => {
-    render(
-      <>
-        <Button variant="primary" disabled>Off</Button>
-        <Button loading>Busy</Button>
-      </>,
-    );
+  it("disabled buttons are disabled", () => {
+    render(<Button variant="primary" disabled>Off</Button>);
     expect(screen.getByRole("button", { name: "Off" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Busy" })).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("working: busy, disabled, label kept, and no second submit", () => {
+    const onClick = vi.fn();
+    render(<Button loading onClick={onClick}>Saving</Button>);
+    const el = screen.getByRole("button", { name: "Saving" });
+    expect(el).toHaveAttribute("aria-busy", "true");
+    expect(el).toBeDisabled();
+    expect(el.querySelector(".btn-spinner")).not.toBeNull();
+    fireEvent.click(el);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("shows the disabledReason under a disabled button", () => {
+    render(<Button disabled disabledReason="Pick one to continue">Go</Button>);
+    expect(screen.getByText("Pick one to continue")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go" })).toHaveAccessibleDescription("Pick one to continue");
+  });
+
+  it("presses scale only when motion is allowed", () => {
+    expect(CSS).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.btn-plain \{ transition: none; \}\s*\.btn-plain:active[^}]*transform: none/);
   });
 });

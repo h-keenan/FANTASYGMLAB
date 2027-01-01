@@ -22,6 +22,8 @@ export function useRosterOwnershipWithTeams(leagueId: string): RosterOwnershipWi
   const [state, setState] = useState<RosterOwnershipWithTeams>({ ownership: null, teamNameByRosterId: {} });
 
   useEffect(() => {
+    // No league (a pop-up opened without one): nothing to read.
+    if (!leagueId) return undefined;
     let cancelled = false;
     setState({ ownership: null, teamNameByRosterId: {} });
     Promise.all([

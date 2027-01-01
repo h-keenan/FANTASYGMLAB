@@ -19,7 +19,6 @@ import { SeasonStatsRows } from "@/components/SeasonStatsRows";
 import { HeadlineTiles } from "@/components/StatRows";
 import { byeTile, nextGameTile, type NextGameWeek } from "@/lib/playerPage";
 import { headlineRows, withNextGame } from "@/lib/statRowsPresentation";
-import { PlayerLeagueActions } from "@/components/PlayerLeagueActions";
 import { PlayerValueHistory } from "@/components/PlayerValueHistory";
 import { PlayerTrendsPanel } from "@/components/PlayerTrendsPanel";
 import { PercentileExplorerSheet } from "@/components/PercentileExplorerSheet";
@@ -39,7 +38,8 @@ import { InjuryPanel } from "@/components/InjuryPanel";
 import { injuryChipView, injuryPanelView } from "@/lib/injuryChip";
 import type { DepthChartData, InjuryRecordData } from "@/lib/playerDepthInjury";
 import { Tabs } from "@/components/Tabs";
-import { ButtonLink, ListRow, Surface } from "@/components/ui/kit";
+import { ListRow, Surface } from "@/components/ui/kit";
+import { PlayerQuickFooter, PlayerQuickMore, PlayerQuickPills, usePlayerLeagueActions } from "@/components/PlayerLeagueActions";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { bioRows } from "@/lib/playerHeroView";
 import { pqvBioForContext, pqvRealWorld } from "@/lib/pqvContext";
@@ -52,7 +52,6 @@ import {
   overallRatingBand,
   ordinal,
   rookieBadge,
-  seasonStatGroups,
   statPercentileBand,
   tierOpportunityMismatchCaption,
   opportunityUsageCaption,
@@ -184,6 +183,15 @@ export function PlayerQuickView({
   const remote = remoteProp && (!isSim || /^\d+$/.test(identity.player_id));
   const realWorld = pqvRealWorld(isSim);
   const pathname = usePathname();
+  // Who holds the player and the trade / Watchlist actions: one owner, drawn as pills under the header, the footer and the extras.
+  const leagueActions = usePlayerLeagueActions({
+    leagueId: identity.leagueId ?? "",
+    leagueName: identity.leagueName || "",
+    playerId: identity.player_id,
+    sourceSurface: "player_quick_view",
+    hideAddToTrade: (pathname ?? "").startsWith("/trade-analyzer"),
+    enabled: Boolean(identity.leagueId),
+  });
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -555,6 +563,14 @@ export function PlayerQuickView({
           ) : null}
           </div>
 
+          {identity.leagueId ? (
+            <PlayerQuickPills
+              m={leagueActions}
+              compareHref={`/player-compare/${encodeURIComponent(identity.leagueId)}?a=${encodeURIComponent(identity.player_id)}&name=${encodeURIComponent(identity.leagueName || "")}`}
+              fullHref={`/players/${encodeURIComponent(identity.leagueId)}/${encodeURIComponent(identity.player_id)}?name=${encodeURIComponent(identity.leagueName || "")}`}
+            />
+          ) : null}
+
           <ExplorerLeagueProvider leagueId={identity.leagueId}>
             <Tabs
               id="pqv"
@@ -667,42 +683,9 @@ export function PlayerQuickView({
             />
           </ExplorerLeagueProvider>
 
-          {identity.leagueId ? (
-            <div className="pqv-actions">
-              <PlayerLeagueActions
-                leagueId={identity.leagueId}
-                leagueName={identity.leagueName || ""}
-                playerId={identity.player_id}
-                sourceSurface="player_quick_view"
-                hideAddToTrade={(pathname ?? "").startsWith("/trade-analyzer")}
-              />
-              {/* coridian_, 2026-10-19: "the pqv on the app has tabs that the
-                  site doesnt. Thats a consistency error" — this is the real
-                  product fix: a destination for mobile's Stats/Trends/
-                  Schedule/Career/Model tabs, which this condensed modal
-                  deliberately never carries (see this file's own header doc
-                  comment). */}
-              <ButtonLink
-                variant="ghost"
-                fullWidth
-                href={`/players/${encodeURIComponent(identity.leagueId)}/${encodeURIComponent(
-                  identity.player_id,
-                )}?name=${encodeURIComponent(identity.leagueName || "")}`}
-              >
-                Open Full Profile
-              </ButtonLink>
-              <ButtonLink
-                variant="ghost"
-                fullWidth
-                href={`/player-compare/${encodeURIComponent(identity.leagueId)}?a=${encodeURIComponent(
-                  identity.player_id,
-                )}&name=${encodeURIComponent(identity.leagueName || "")}`}
-              >
-                Compare
-              </ButtonLink>
-            </div>
-          ) : null}
+          {identity.leagueId ? <PlayerQuickMore m={leagueActions} /> : null}
           {customSections || sim?.noMarket ? null : <ValuesCredit className="text-center" freshness={["values", "injuries"]} />}
+          {identity.leagueId ? <PlayerQuickFooter m={leagueActions} /> : null}
           </div>
         </div>
       </div>

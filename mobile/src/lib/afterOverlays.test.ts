@@ -184,8 +184,8 @@ test("the stacked and navigating pop-ups are held until their Modal reports; sim
 test("the quick view leaves through one closeOverlaysThen path on all of its exits", () => {
   const src = readFileSync("src/components/PlayerQuickViewSheet.tsx", "utf8");
   assert.equal((src.match(/closeOverlaysThen\(/g) ?? []).length, 1);
-  assert.equal((src.match(/leaveQuickView\(/g) ?? []).length, 4); // waivers, news, full profile, compare (the actions row passes it as onNavigate)
-  assert.match(src, /onNavigate=\{leaveQuickView\}/);
+  assert.equal((src.match(/leaveQuickView\(/g) ?? []).length, 4); // waivers, news, full profile, compare (the league actions hook gets it as onNavigate)
+  assert.match(src, /onNavigate: leaveQuickView/);
   assert.doesNotMatch(src, /onClose\(\);\s*\n\s*if \(navigationRef\.isReady\(\)\)/);
   // Closing the pop-ups unmounts the sheet: its queued navigation must not be cancelled by that unmount.
   assert.doesNotMatch(src, /useEffect\(\(\) => \(\) => cancelLeave/);

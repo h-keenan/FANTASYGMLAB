@@ -41,6 +41,8 @@ function chooseLevel(name: RegExp) {
 const chooseNew = () => chooseLevel(/beginner/i);
 const chooseAdvanced = () => chooseLevel(/advanced/i);
 
+const progressMax = () => Number(screen.getByRole("progressbar").getAttribute("aria-valuemax"));
+
 describe("OnboardingCards", () => {
   beforeEach(() => {
     trackUse.mockClear();
@@ -79,7 +81,9 @@ describe("OnboardingCards", () => {
     expect(heading()).toBe(ONBOARDING_CARDS.level.title);
     expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
     expect(screen.getByText("Pick one to continue")).toBeInTheDocument(); // the same reason the app says
-    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(2);
+    // The flow length is not known until the answer picks the path: no total yet, only "Step 2" for a screen reader.
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByText("Step 2")).toBeInTheDocument();
     // A swipe never skips the question.
     const content = document.querySelector(".onboarding-content") as HTMLElement;
     fireEvent.touchStart(content, { touches: [{ clientX: 300, clientY: 100 }] });
@@ -129,8 +133,8 @@ describe("OnboardingCards", () => {
   it("the first screen has only a floating Skip at the top: no Sign in, no step bar, no numbered boxes", () => {
     const onDone = vi.fn();
     render(<OnboardingCards onDone={onDone} onSignIn={vi.fn()} />);
-    expect(document.querySelector(".onboarding-dots")).toBeNull();
-    expect(document.querySelector(".onboarding-anchor")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onDone).toHaveBeenCalledTimes(1);
     cleanup();
@@ -145,7 +149,7 @@ describe("OnboardingCards", () => {
     for (const choose of [chooseNew, chooseAdvanced]) {
       const { unmount } = render(<OnboardingCards onDone={vi.fn()} onSignIn={vi.fn()} />);
       choose();
-      const total = document.querySelectorAll(".onboarding-dot").length;
+      const total = progressMax();
       for (let i = 1; i < total; i += 1) {
         const bar = document.querySelector(".onboarding-topbar") as HTMLElement;
         expect(bar.contains(screen.getByRole("button", { name: "Skip" }))).toBe(true);
@@ -171,7 +175,7 @@ describe("OnboardingCards", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     expect(heading()).toBe(left);
     // The level question is not asked again: Back walks through the cards of the answered path.
-    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(BEGINNER_STEPS.length - 1);
+    expect(progressMax()).toBe(BEGINNER_STEPS.length - 1);
   });
 
   it("closed before answering the level: comes back on that card, nothing chosen", () => {
@@ -219,7 +223,7 @@ describe("OnboardingCards", () => {
     render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
     chooseNew();
     await waitFor(() => expect(api.setExperienceLevel).toHaveBeenCalledWith("new_to_fantasy"));
-    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(BEGINNER_STEPS.length);
+    expect(progressMax()).toBe(BEGINNER_STEPS.length);
     // chooseNew already moved to the sports card (index 2).
     const seen: (string | null)[] = [heading()];
     for (let i = 3; i < BEGINNER_STEPS.length; i += 1) {
@@ -239,7 +243,7 @@ describe("OnboardingCards", () => {
     render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
     chooseAdvanced();
     await waitFor(() => expect(api.setExperienceLevel).toHaveBeenCalledWith("advanced"));
-    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(ADVANCED_STEPS.length);
+    expect(progressMax()).toBe(ADVANCED_STEPS.length);
     expect(heading()).toBe(ONBOARDING_CARDS.team.title);
     next();
     expect(heading()).toBe(ONBOARDING_CARDS.plans.title);
@@ -302,7 +306,7 @@ describe("OnboardingCards", () => {
     const onDone = vi.fn();
     render(<OnboardingCards onDone={onDone} />);
     chooseAdvanced();
-    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(ADVANCED_STEPS.length - 1);
+    expect(progressMax()).toBe(ADVANCED_STEPS.length - 1);
     next();
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
     expect(onDone).toHaveBeenCalledTimes(1);
@@ -335,7 +339,7 @@ describe("OnboardingCards", () => {
     expect(screen.getByText(/shown for the Kansas City Chiefs/)).toBeInTheDocument();
   });
 
-  it("shows one sentence-case anchor line and a segmented bar, with no caps eyebrow", () => {
+  it("shows a thin progress bar that speaks the step, with no caps eyebrow", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     // The first screen has no step line. The flow length is not known until the level answer picks the path, so step 2 claims no total.
     expect(screen.queryByText(/^Step 1/)).toBeNull();
@@ -345,9 +349,9 @@ describe("OnboardingCards", () => {
     expect(document.querySelector(".onboarding-eyebrow")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
     next();
-    expect(screen.getByText(`Step 3 of ${BEGINNER_STEPS.length - 1}`)).toBeInTheDocument();
-    // Segments up to and including the current step are filled.
-    expect(document.querySelectorAll(".onboarding-dot--active")).toHaveLength(3);
+    // The progress bar speaks the place ("Step 3 of N") and is filled up to and including the current step.
+    const bar = screen.getByRole("progressbar", { name: `Step 3 of ${BEGINNER_STEPS.length - 1}` });
+    expect(bar).toHaveAttribute("aria-valuenow", "3");
   });
 
   it("marks the chosen team with a selected state and a confirm row", () => {

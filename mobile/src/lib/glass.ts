@@ -41,6 +41,11 @@ export interface GlassTokens {
   glassSheen: string;
   /** Ink on the primary button: dark in dark AND light (web `--btn-primary-ink`). */
   btnPrimaryInk: string;
+  /** The main button's gradient: top and bottom colour, the light top edge and the quiet glow (web `--btn-main-from`, `-to`, `-edge`, `-glow`). */
+  btnMainFrom: string;
+  btnMainTo: string;
+  btnMainEdge: string;
+  btnMainGlow: string;
 }
 
 const darkFrosted: GlassTokens = {
@@ -60,6 +65,10 @@ const darkFrosted: GlassTokens = {
   glassShade: 'rgba(0,0,0,0.35)',
   glassSheen: 'rgba(255,255,255,0.14)',
   btnPrimaryInk: '#0b1220',
+  btnMainFrom: '#5fe3f6',
+  btnMainTo: '#22c3dd',
+  btnMainEdge: 'rgba(255,255,255,0.35)',
+  btnMainGlow: 'rgba(34,211,238,0.18)',
 };
 
 const lightFrosted: GlassTokens = {
@@ -79,6 +88,10 @@ const lightFrosted: GlassTokens = {
   glassShade: 'rgba(10,30,45,0.12)',
   glassSheen: 'rgba(255,255,255,0.6)',
   btnPrimaryInk: '#ffffff',
+  btnMainFrom: '#0a6b7c',
+  btnMainTo: '#004f5e',
+  btnMainEdge: 'rgba(255,255,255,0.35)',
+  btnMainGlow: 'rgba(0,79,94,0.22)',
 };
 
 
@@ -99,6 +112,10 @@ const darkSolid: GlassTokens = {
   glassShade: CLEAR,
   glassSheen: CLEAR,
   btnPrimaryInk: '#ffffff',
+  btnMainFrom: '#5fe3f6',
+  btnMainTo: '#22c3dd',
+  btnMainEdge: 'rgba(255,255,255,0.35)',
+  btnMainGlow: 'rgba(34,211,238,0.18)',
 };
 
 const lightSolid: GlassTokens = {
@@ -116,6 +133,10 @@ const lightSolid: GlassTokens = {
   glassShade: CLEAR,
   glassSheen: CLEAR,
   btnPrimaryInk: '#ffffff',
+  btnMainFrom: '#0a6b7c',
+  btnMainTo: '#004f5e',
+  btnMainEdge: 'rgba(255,255,255,0.35)',
+  btnMainGlow: 'rgba(0,79,94,0.22)',
 };
 
 
