@@ -30,25 +30,20 @@ def _want():
     return json.loads(GOLDEN.read_text())
 
 
+def _snapshot(*parts, coherence, **env):
+    """The named parts, built in a fresh process because the flags are read at import."""
+
+    env = {**os.environ, "DYNASTYGM_POSTURE_COHERENCE_V1": coherence, "POSTURE_GOLDEN_PARTS": ",".join(parts),
+           "PYTHONPATH": str(ROOT), **env}
+    out = subprocess.run(
+        [sys.executable, "-m", "tests.posture_golden_support"], cwd=ROOT, env=env, capture_output=True, text=True, check=True,
+    ).stdout
+    line = next(x for x in out.splitlines() if x.startswith("GOLDEN_JSON="))
+    return json.loads(line[len("GOLDEN_JSON="):])
+
+
 def _floor_off_snapshot():
-    env = {**os.environ, "DYNASTYGM_STARTER_WEIGHT_FLOOR_V1": "0", "DYNASTYGM_POSTURE_COHERENCE_V1": "0"}
-    out = subprocess.run(
-        [sys.executable, "-m", "tests.posture_golden_support"], cwd=ROOT, env={**env, "PYTHONPATH": str(ROOT)},
-        capture_output=True, text=True, check=True,
-    ).stdout
-    line = next(x for x in out.splitlines() if x.startswith("GOLDEN_JSON="))
-    return json.loads(line[len("GOLDEN_JSON="):])
-
-
-def _legacy_snapshot():
-    """Pre-coherence goldens: the coherence flag defaults ON, so they are checked with it switched OFF (subprocess)."""
-    env = {**os.environ, "DYNASTYGM_POSTURE_COHERENCE_V1": "0", "POSTURE_GOLDEN_MODE": "legacy"}
-    out = subprocess.run(
-        [sys.executable, "-m", "tests.posture_golden_support"], cwd=ROOT, env={**env, "PYTHONPATH": str(ROOT)},
-        capture_output=True, text=True, check=True,
-    ).stdout
-    line = next(x for x in out.splitlines() if x.startswith("GOLDEN_JSON="))
-    return json.loads(line[len("GOLDEN_JSON="):])
+    return _snapshot(*S.TABLE_PARTS, coherence="0", DYNASTYGM_STARTER_WEIGHT_FLOOR_V1="0")
 
 
 def _compare(got, want, label):
@@ -57,12 +52,23 @@ def _compare(got, want, label):
         assert got[key] == want[key], f"{label}: {key}"
 
 
+def _league(section: dict, part: str) -> dict:
+    """The stored rows of one fixture league ("engine:10t-sf" -> every "10t-sf|<posture>")."""
+
+    rows = {key: value for key, value in section.items() if key.split("|")[0] == part.partition(":")[2]}
+    assert len(rows) == len(S.POSTURES), part
+    return rows
+
+
+# Pre-coherence goldens: the coherence flag defaults ON, so they are checked with it switched OFF.
+
+
 def test_posture_tables_and_age_curves_are_unchanged():
-    _compare(_legacy_snapshot()["tables"], _want()["tables_on"], "tables (floor on, coherence off)")
+    _compare(_snapshot("tables", coherence="0")["tables"], _want()["tables_on"], "tables (floor on, coherence off)")
 
 
 def test_trade_grade_verdicts_are_unchanged_for_every_posture_and_format():
-    _compare(_legacy_snapshot()["grade"], _want()["grade_on"], "grade (floor on, coherence off)")
+    _compare(_snapshot("grade", coherence="0")["grade"], _want()["grade_on"], "grade (floor on, coherence off)")
 
 
 def test_floor_off_tables_and_grades_are_unchanged():
@@ -71,32 +77,37 @@ def test_floor_off_tables_and_grades_are_unchanged():
     _compare(got["grade"], _want()["grade_off"], "grade (floor off)")
 
 
-def test_hub_finder_and_gm_plan_are_unchanged():
-    _compare(_legacy_snapshot()["engine"], _want()["engine"], "hub/finder/gm plan (coherence off)")
+@pytest.mark.parametrize("part", S.ENGINE_PARTS)
+def test_hub_finder_and_gm_plan_are_unchanged(part):
+    _compare(_snapshot(part, coherence="0")["engine"], _league(_want()["engine"], part), "hub/finder/gm plan (coherence off)")
 
 
-def test_three_team_finder_is_unchanged():
-    _compare(_legacy_snapshot()["multi"], _want()["multi"], "multi-team finder (coherence off)")
+@pytest.mark.parametrize("part", S.MULTI_PARTS)
+def test_three_team_finder_is_unchanged(part):
+    _compare(_snapshot(part, coherence="0")["multi"], _league(_want()["multi"], part), "multi-team finder (coherence off)")
 
 
 COHERENCE_GOLDEN = Path(__file__).parent / "fixtures" / "posture_golden_coherence.json"
 
 
-def _coherence_snapshot():
-    env = {**os.environ, "DYNASTYGM_POSTURE_COHERENCE_V1": "1", "POSTURE_GOLDEN_MODE": "coherence"}
-    out = subprocess.run(
-        [sys.executable, "-m", "tests.posture_golden_support"], cwd=ROOT, env={**env, "PYTHONPATH": str(ROOT)},
-        capture_output=True, text=True, check=True,
-    ).stdout
-    line = next(x for x in out.splitlines() if x.startswith("GOLDEN_JSON="))
-    return json.loads(line[len("GOLDEN_JSON="):])
-
-
-def test_coherence_flag_on_matches_its_own_golden():
+@pytest.mark.parametrize("part", S.ALL_PARTS)
+def test_coherence_flag_on_matches_its_own_golden(part):
     """DYNASTYGM_POSTURE_COHERENCE_V1=1 (default ON since 2026-11-19): every table, grade, Hub/Finder/GM Plan and 3-team result."""
 
-    got, want = _coherence_snapshot(), json.loads(COHERENCE_GOLDEN.read_text())
-    _compare(got, want, "coherence on")
+    want = json.loads(COHERENCE_GOLDEN.read_text())
+    for section, rows in _snapshot(part, coherence="1").items():
+        _compare(rows, _league(want[section], part) if ":" in part else want[section], f"coherence on: {section}")
+
+
+def test_the_parts_together_cover_every_stored_row():
+    """Splitting the goldens by league must not leave a stored row that no test compares."""
+
+    want, coherent = _want(), json.loads(COHERENCE_GOLDEN.read_text())
+    assert set(coherent) == {"injury_weight", "pick_sale_priority", "pick_want", "tables", "grade", "engine", "multi"}
+    assert set(want) == {"tables_on", "grade_on", "tables_off", "grade_off", "engine", "multi"}
+    for stored in (want, coherent):
+        for section, parts in (("engine", S.ENGINE_PARTS), ("multi", S.MULTI_PARTS)):
+            assert {key for part in parts for key in _league(stored[section], part)} == set(stored[section])
 
 
 def test_coherence_flag_on_is_the_default(monkeypatch):
@@ -109,7 +120,7 @@ def test_coherence_flag_on_is_the_default(monkeypatch):
 
 
 if __name__ == "__main__" and os.environ.get("POSTURE_GOLDEN_CAPTURE_COHERENCE"):  # pragma: no cover - capture helper
-    COHERENCE_GOLDEN.write_text(json.dumps(_coherence_snapshot(), sort_keys=True, indent=0))
+    COHERENCE_GOLDEN.write_text(json.dumps(_snapshot(*S.ALL_PARTS, coherence="1"), sort_keys=True, indent=0))
 
 if __name__ == "__main__" and os.environ.get("POSTURE_GOLDEN_CAPTURE"):  # pragma: no cover - capture helper
     snap = {

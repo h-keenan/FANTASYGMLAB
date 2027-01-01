@@ -246,8 +246,8 @@ def multi_team_snapshot(specs=MULTI_SPECS):
     return _json(out)
 
 
-def coherence_snapshot():
-    """Everything the posture-coherence flag (DYNASTYGM_POSTURE_COHERENCE_V1) can move, captured with it ON."""
+def coherence_terms_snapshot():
+    """The small tables only the posture-coherence flag (DYNASTYGM_POSTURE_COHERENCE_V1) can move."""
 
     from modules import posture_model, trade_grade, trade_ideas
 
@@ -260,20 +260,36 @@ def coherence_snapshot():
         "pick_want": {f"{g}|{p}": posture_model.pick_want(g, p) for g, p in (
             ("contender", "contender"), ("contender", "fringe_contender"), ("retool", "retool"),
             ("rebuild", "rebuild"), ("rebuild", "tank"))},
-        "tables": tables_snapshot(),
-        "grade": grade_snapshot(),
-        "engine": engine_snapshot(),
-        "multi": multi_team_snapshot(),
     })
 
 
+# One part per test, so a test builds only what it compares. A part is a cheap table set, or one fixture league of the
+# Hub / Finder / GM Plan run ("engine:<league>") or of the three-team search ("multi:<league>").
+TABLE_PARTS = ("tables", "grade")
+ENGINE_PARTS = tuple(f"engine:{spec[0]}" for spec in SPECS)
+MULTI_PARTS = tuple(f"multi:{spec[0]}" for spec in MULTI_SPECS)
+ALL_PARTS = ("coherence_terms", *TABLE_PARTS, *ENGINE_PARTS, *MULTI_PARTS)
+
+
+def part_snapshot(part: str) -> dict:
+    """``{section: {key: value}}`` for one part, under the caller's env flags."""
+
+    section, _, league = part.partition(":")
+    if section == "coherence_terms":
+        return coherence_terms_snapshot()
+    if section == "engine":
+        return {"engine": engine_snapshot([next(s for s in SPECS if s[0] == league)])}
+    if section == "multi":
+        return {"multi": multi_team_snapshot([next(s for s in MULTI_SPECS if s[0] == league)])}
+    return {section: {"tables": tables_snapshot, "grade": grade_snapshot}[section]()}
+
+
 def _main() -> dict:
-    mode = os.environ.get("POSTURE_GOLDEN_MODE")
-    if mode == "coherence":  # flag ON
-        return coherence_snapshot()
-    if mode == "legacy":  # flag OFF (pre-coherence goldens)
-        return {"tables": tables_snapshot(), "grade": grade_snapshot(), "engine": engine_snapshot(), "multi": multi_team_snapshot()}
-    return {"tables": tables_snapshot(), "grade": grade_snapshot()}  # cheap snapshots under the caller's env flags
+    out: dict = {}
+    for part in os.environ["POSTURE_GOLDEN_PARTS"].split(","):
+        for section, values in part_snapshot(part).items():
+            out.setdefault(section, {}).update(values)
+    return out
 
 
 if __name__ == "__main__":  # subprocess entry; the files pin the numbers together with the words of their day
