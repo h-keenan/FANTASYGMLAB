@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   badgeWrap: { position: 'absolute', top: 2, right: 0 },
   badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: FS.caption, fontWeight: '800', lineHeight: 14 },
-  groupLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, paddingBottom: spacing.xs },
+  groupLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, paddingBottom: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth },
   iconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   headline: { flex: 1, fontSize: FS.bodySm },

@@ -6,10 +6,14 @@ import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { Ionicons } from '@expo/vector-icons';
 
-import { bentoMinHeight, type BentoMode } from '../lib/todayBento';
+import { BENTO_QUIET_WIDE_MIN_HEIGHT, bentoMinHeight, type BentoMode } from '../lib/todayBento';
 import type { OverviewState } from '../lib/todayOverview';
 import type { CategoryKey } from '../lib/colorMeaning';
+import { TILE_RADIUS, TILE_SIZE, TILE_TINT, alphaHex } from '../lib/topicColors';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+
+/** A status row is at least this tall (web TILE_ROW_MIN_HEIGHT): the 36 icon tile, a 17 title and a 14 line with room to breathe. */
+export const TILE_ROW_MIN_HEIGHT = BENTO_QUIET_WIDE_MIN_HEIGHT;
 
 const DOT_NAME: Record<OverviewState, string> = { ok: 'Handled', act: 'Needs action', muted: 'Unavailable' };
 
@@ -34,13 +38,13 @@ export function categoryColor(category: CategoryKey, colors: ThemeColors): strin
   }
 }
 
-/** The category icon tile (28px, rounded, tinted). Decorative: the kicker names the module. */
+/** The category icon tile (module 5: 36, radius 11, tinted fill, no outline). Decorative: the title names the module. */
 export function CategoryTile({ category }: { category: CategoryKey }) {
   const { colors } = useThemeMode();
   const k = categoryColor(category, colors);
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no" testID="tile-category-icon" style={{ width: 28, height: 28, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: `${k}29`, borderWidth: 1, borderColor: `${k}61` }}>
-      <Ionicons name={CATEGORY_ICON[category]} size={16} color={k} />
+    <View accessibilityElementsHidden importantForAccessibility="no" testID="tile-category-icon" style={{ width: TILE_SIZE, height: TILE_SIZE, borderRadius: TILE_RADIUS, alignItems: 'center', justifyContent: 'center', backgroundColor: `${k}${alphaHex(TILE_TINT)}` }}>
+      <Ionicons name={CATEGORY_ICON[category]} size={20} color={k} />
     </View>
   );
 }
@@ -65,7 +69,7 @@ function QuietIcon({ state }: { state?: OverviewState }) {
 }
 
 /**
- * THE glass tile of the bento layouts (docs/ui-patterns.md, "Tile"): a liquid-glass surface with an uppercase kicker, a status
+ * THE glass tile of the bento layouts (docs/ui-patterns.md, "Tile"): a liquid-glass surface with a kicker, a status
  * dot and free content. Height follows the tile's mode (`lib/todayBento.ts`): fixed per span with content, compact when `quiet` (`summary`
  * centred with a status icon; a wide one is a single line), full while `loading` (the skeleton). With `onToggle` the whole tile is the tap target; buttons inside the content keep their own press. Web twin:
  * components/ui/Tile.tsx.
@@ -86,6 +90,7 @@ export default function Tile({
   summary,
   category,
   info,
+  grouped = false,
 }: {
   kicker: string;
   state?: OverviewState;
@@ -107,21 +112,25 @@ export default function Tile({
   category?: CategoryKey;
   /** The tile's beginner-only "?" (InfoMark), inline right after the kicker. */
   info?: ReactNode;
+  /** One row of the Today status card: drawn as a plain row (no surface of its own) inside the parent glass card. Wide quiet tiles only. */
+  grouped?: boolean;
 }) {
   const mode: BentoMode = loading ? 'loading' : quiet ? 'quiet' : 'full';
   const wideQuiet = mode === 'quiet' && span === 2;
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, category), [colors, category]);
   const body = wideQuiet ? (
-    <View style={styles.head}>
+    <View style={styles.rowWrap}>
       {category ? <CategoryTile category={category} /> : <QuietIcon state={state} />}
-      <AppText style={[styles.kicker, { flexShrink: 0 }]} numberOfLines={1}>
-        {kicker.toUpperCase()}
-      </AppText>
-      {info}
-      <AppText style={styles.quietLine} testID="overview-status">
-        {summary}
-      </AppText>
+      <View style={styles.rowText}>
+        <View style={styles.rowTitleLine}>
+          <AppText style={styles.rowTitle}>{kicker}</AppText>
+          {info}
+        </View>
+        <AppText style={styles.rowLine} testID="overview-status">
+          {summary}
+        </AppText>
+      </View>
       <View style={styles.headEnd}>
         {trailing}
         {state ? <StatusDot state={state} category={category} /> : null}
@@ -133,7 +142,7 @@ export default function Tile({
         <View style={styles.kickerWrap}>
           {category ? <CategoryTile category={category} /> : null}
           <AppText style={styles.kicker}>
-            {kicker.toUpperCase()}
+            {kicker}
           </AppText>
           {info}
         </View>
@@ -155,7 +164,7 @@ export default function Tile({
     </>
   );
   const minHeight = bentoMinHeight(span, mode);
-  const box = [styles.tile, wideQuiet && styles.tileLine, { minHeight, width: span === 2 ? '100%' : '48.5%' }, style] as StyleProp<ViewStyle>;
+  const box = [styles.tile, wideQuiet && (grouped ? styles.tileRow : styles.tileLine), { minHeight, width: span === 2 ? '100%' : '48.5%' }, style] as StyleProp<ViewStyle>;
   if (!onToggle || loading) {
     return (
       <View style={box} testID={testID} importantForAccessibility={loading ? 'no-hide-descendants' : 'auto'}>
@@ -173,14 +182,20 @@ export default function Tile({
 function createStyles(colors: ThemeColors, category?: CategoryKey) {
   return StyleSheet.create({
     tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: spacing.md, gap: spacing.sm },
+    tileRow: { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, minHeight: TILE_ROW_MIN_HEIGHT, justifyContent: 'center' },
+    rowWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    rowText: { flex: 1, minWidth: 0 },
+    rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    rowTitle: { flexShrink: 1, fontSize: FS.titleSm, fontWeight: '600', color: colors.textPrimary },
+    rowLine: { fontSize: FS.bodySm, color: colors.textSecondary },
     tileLine: { paddingVertical: spacing.sm, justifyContent: 'center' },
     quietBody: { flexGrow: 1, flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     quietText: { fontSize: FS.bodySm, fontWeight: '700', textAlign: 'center', color: colors.textSecondary },
     quietLine: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
-    head: { flexDirection: 'row', alignItems: 'center', minHeight: category ? 28 : 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
+    head: { flexDirection: 'row', alignItems: 'center', minHeight: category ? TILE_SIZE : 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
     kickerWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1, minWidth: 0 },
     headEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
-    kicker: { flexShrink: 1, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },
+    kicker: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     contentWide: { justifyContent: 'center' },
     content: { flexGrow: 1, flexShrink: 0, gap: spacing.sm, justifyContent: 'flex-start' },
   });

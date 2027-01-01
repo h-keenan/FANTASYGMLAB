@@ -1256,7 +1256,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.sm,
   },
   partnerBlock: { marginBottom: spacing.sm, gap: spacing.xs },
-  partnerLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+  partnerLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
   partnerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
   pill: {
     minHeight: 44,
@@ -1322,7 +1322,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.pill,
     marginBottom: spacing.sm,
   },
-  extremeEyebrowText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent, letterSpacing: 0.3 },
+  extremeEyebrowText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent, letterSpacing: 0.1 },
   verdictHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   verdictBand: { fontSize: FS.title, fontWeight: '800', marginBottom: spacing.xs },
   verdictBandExtreme: { fontSize: FS.headline },
@@ -1378,7 +1378,7 @@ function createStyles(colors: ThemeColors) {
   lineupWarningHeadline: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   lineupWarningDetail: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19, marginTop: 2 },
   lineupModel: { marginTop: spacing.sm, gap: 2 },
-  lineupModelLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+  lineupModelLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
   lineupModelHeadline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
   lineupModelFootnote: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 2 },
   resultsList: { paddingBottom: spacing.xl },
@@ -1394,7 +1394,7 @@ function createStyles(colors: ThemeColors) {
   planningNote: { color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: spacing.sm },
   roleNotes: { gap: spacing.xs, marginBottom: spacing.sm },
   roleNotesLock: { gap: spacing.sm, alignItems: 'flex-start', marginBottom: spacing.sm },
-  roleNotesTitle: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+  roleNotesTitle: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
   roleNote: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
   });
 }

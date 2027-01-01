@@ -27,7 +27,7 @@ export function LargeTitle({ children, id }: { children: ReactNode; id?: string 
  * Sentence-case section heading with an optional right slot (a count, a link). The older SectionHeading stays for
  * pages not yet migrated; this is the default for new and restyled pages.
  */
-export function SectionTitle({ children, right, id, style, icon, topic }: { children: ReactNode; right?: ReactNode; id?: string; style?: React.CSSProperties; /** A registry glyph before the title, in the topic colour. Only for a title that stands alone or heads a card; never beside a player photo. */ icon?: TabIconName; /** The page topic (lib/topicColors.ts) that colours `icon`. */ topic?: Topic }) {
+export function SectionTitle({ children, right, count, id, style, icon, topic }: { children: ReactNode; right?: ReactNode; /** Optional count on the right (15px muted): "9" on Starters. */ count?: ReactNode; id?: string; style?: React.CSSProperties; /** A registry glyph before the title, in the topic colour. Only for a title that stands alone or heads a card; never beside a player photo. */ icon?: TabIconName; /** The page topic (lib/topicColors.ts) that colours `icon`. */ topic?: Topic }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <h2
@@ -43,7 +43,12 @@ export function SectionTitle({ children, right, id, style, icon, topic }: { chil
         ) : null}
         {icon ? <span className="min-w-0">{children}</span> : children}
       </h2>
-      {right ? <div className="shrink-0">{right}</div> : null}
+      {right || count != null ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {count != null ? <span data-testid="section-count" className="text-body font-normal tabular-nums" style={{ color: "var(--color-text-muted)" }}>{count}</span> : null}
+          {right}
+        </div>
+      ) : null}
     </div>
   );
 }

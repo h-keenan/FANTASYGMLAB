@@ -16,10 +16,10 @@ describe("ui pass 5 picks", () => {
     expect(read(APP, "components/SegmentedTabBar.tsx")).toContain("borderRadius: radii.pill");
   });
 
-  it("D2: one section title scale; SectionHeading has no size prop and uses --type-app-section-title", () => {
+  it("D2: one section title scale; SectionHeading has no size prop and uses the one section-title step (--text-title, 20px bold, module 5)", () => {
     const src = read(WEB, "components/SectionHeading.tsx");
     expect(src).not.toMatch(/size\??:/);
-    expect(src).toContain("--type-app-section-title");
+    expect(src).toContain("--text-title");
     expect(src).not.toContain('"var(--type-section-title)"');
   });
 

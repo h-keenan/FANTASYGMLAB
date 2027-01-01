@@ -329,7 +329,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.sm },
     kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.accent },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.accent },
     scores: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     side: { flex: 1, minWidth: 0 },
     sideEnd: { alignItems: 'flex-end' },
@@ -340,7 +340,7 @@ function createStyles(colors: ThemeColors) {
     barFill: { height: '100%', backgroundColor: colors.success },
     detail: { fontSize: FS.label, color: colors.textTertiary },
     swing: { gap: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
-    swingTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary, paddingTop: spacing.xs },
+    swingTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary, paddingTop: spacing.xs },
     swingRow: { flexDirection: 'row', gap: spacing.sm },
     swingItemInner: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     swingItem: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

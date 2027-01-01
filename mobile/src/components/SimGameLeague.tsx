@@ -128,7 +128,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: status.tone === 'success' ? colors.success : colors.textTertiary }} />
-              <AppText style={{ fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: status.tone === 'success' ? colors.success : colors.textTertiary }}>{status.label}</AppText>
+              <AppText style={{ fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: status.tone === 'success' ? colors.success : colors.textTertiary }}>{status.label}</AppText>
             </View>
           </View>
           {team(right)}

@@ -808,7 +808,7 @@ function createStyles(colors: ThemeColors) {
     record: { fontSize: FS.label, color: colors.textTertiary, marginTop: spacing.xs },
     valueRank: { fontSize: FS.label, color: colors.textTertiary },
     topAssetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-    topAssetKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5, color: colors.textTertiary },
+    topAssetKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     topAssetName: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     healthBadge: { alignSelf: 'flex-start', marginTop: spacing.xs },
     skeletonGap: { marginTop: spacing.xs },

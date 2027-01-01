@@ -925,7 +925,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.caption,
     fontWeight: '700',
     color: colors.accent,
-    letterSpacing: 0.6,
+    letterSpacing: 0.1,
   },
   sheetTitle: { flexShrink: 0, fontSize: FS.title, lineHeight: FS.title + 8, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
   // Same searchInput treatment Players/Waivers already use (border + sm
@@ -949,7 +949,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textSecondary,
-    letterSpacing: 0.5,
+    letterSpacing: 0.1,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },

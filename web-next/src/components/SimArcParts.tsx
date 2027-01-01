@@ -53,7 +53,7 @@ export function SimRaceChart({ model, height = 150, label }: { model: SimRaceMod
       {cutY != null ? (
         <>
           <line x1={padX} x2={W - padX} y1={cutY} y2={cutY} stroke="var(--color-success)" strokeWidth={1} strokeDasharray="5 4" opacity={0.7} />
-          <text x={padX} y={cutY - 4} fontSize={9} fontWeight={800} fill="var(--color-success)" style={{ letterSpacing: "0.08em" }}>{`PLAYOFF CUT · TOP ${model.cutAfter}`}</text>
+          <text x={padX} y={cutY - 4} fontSize={9} fontWeight={800} fill="var(--color-success)" style={{ letterSpacing: "0.01em" }}>{`PLAYOFF CUT · TOP ${model.cutAfter}`}</text>
         </>
       ) : null}
       {order.map((s) => {

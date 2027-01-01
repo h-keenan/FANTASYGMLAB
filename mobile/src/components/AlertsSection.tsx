@@ -293,7 +293,7 @@ function createRowStyles(colors: ThemeColors) {
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs },
     unreadDot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.accent },
     relationshipPill: { paddingVertical: 1 },
-    relationshipPillText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
+    relationshipPillText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
     metaSpacer: { flex: 1 },
     time: { fontSize: FS.caption, color: colors.textTertiary },
     linkChevron: { marginLeft: spacing.xs },
@@ -316,7 +316,7 @@ function createStyles(colors: ThemeColors) {
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
     groupAccentBar: { width: 3, height: 14, borderRadius: radii.pill },
     groupIcon: { marginLeft: -2 },
-    groupLabel: { flex: 1, fontSize: FS.label, fontWeight: '700', letterSpacing: 0.5 },
+    groupLabel: { flex: 1, fontSize: FS.label, fontWeight: '700', letterSpacing: 0.1 },
     groupCards: { gap: spacing.sm },
   });
 }

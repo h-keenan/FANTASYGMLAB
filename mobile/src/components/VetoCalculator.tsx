@@ -543,7 +543,7 @@ function createStyles(colors: ThemeColors) {
     teamName: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     body: { fontSize: FS.body, color: colors.textSecondary },
     muted: { fontSize: FS.label, color: colors.textTertiary },
-    caption: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+    caption: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
     bullets: { gap: spacing.xs },
     bullet: { fontSize: FS.bodySm, color: colors.textSecondary },
   });

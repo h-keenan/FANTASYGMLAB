@@ -466,7 +466,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 1,
     },
     trendingPillText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent },
-    label: { fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary, letterSpacing: 0.3 },
+    label: { fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary, letterSpacing: 0.1 },
     context: { fontSize: FS.label, color: colors.textTertiary },
     // Colors (background/text) are applied inline per-row from
     // injuryTone/ruledOut — see the component body — since they vary per
@@ -481,7 +481,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: spacing.xs + 1,
       paddingVertical: 1,
     },
-    injuryText: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.3 },
+    injuryText: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.1 },
     chevron: { marginLeft: spacing.sm },
     trailingBlock: { alignItems: 'flex-end', marginLeft: spacing.sm },
     trailingValue: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },

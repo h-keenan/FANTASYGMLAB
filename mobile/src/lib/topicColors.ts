@@ -141,13 +141,23 @@ export function topicForIcon(name: string | undefined): Topic | undefined {
 
 /**
  * The one icon tile every platform draws (docs/ui-patterns.md, "Topic colours"): a rounded square of TILE_SIZE with the glyph at
- * TILE_GLYPH inside, filled with TILE_TINT percent of the topic colour and edged with a thin TILE_BORDER percent line, so the colour
- * is what you see first. All on the 4px grid, and no taller than the 32px rows already leave room for.
+ * TILE_GLYPH inside, filled with TILE_TINT percent of the topic colour and no outline, so the tint is what you see first. 36px, radius 11 (module 5).
  */
-export const TILE_SIZE = 32;
+export const TILE_SIZE = 36;
+export const TILE_RADIUS = 11;
+/** The number on a stat tile: 22, bold, tight tracking, tabular figures (the label under it is the 13 label step). */
+export const TILE_NUMBER_SIZE = 22;
+/** The number's size for its length, so a long value (a 4-up strip at 320) shrinks to fit and is never cut with an ellipsis. Twin of web `compactValueFontSize`. */
+export function tileNumberSize(text: string): number {
+  const len = Array.from(text).length;
+  if (len <= 4) return TILE_NUMBER_SIZE;
+  if (len === 5) return 18;
+  if (len === 6) return 15;
+  if (len === 7) return 13;
+  return 12;
+}
 export const TILE_GLYPH = 20;
 export const TILE_TINT = 24;
-export const TILE_BORDER = 40;
 /** The grey (muted) tone is not a topic: its tile keeps the softer tint so the grey glyph still reaches 3:1 on it. */
 export const TILE_TINT_NEUTRAL = 16;
 

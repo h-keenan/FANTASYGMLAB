@@ -185,7 +185,7 @@ function createStyles(colors: ThemeColors) {
     cell: { flex: 1, height: 18, borderRadius: 4 },
     stripWrap: { gap: 4 },
     stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     boardLink: { minHeight: 32, justifyContent: 'center' },
     card: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
     cardPlayer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

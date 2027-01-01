@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   badgeMd: { height: 24, minWidth: 38, paddingHorizontal: spacing.sm },
-  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.44 },
-  textMd: { fontSize: FS.bodySm, letterSpacing: 0.52 },
+  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
+  textMd: { fontSize: FS.bodySm, letterSpacing: 0.1 },
 });

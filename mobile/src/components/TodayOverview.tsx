@@ -179,7 +179,7 @@ export default function TodayOverview({
     return (
       <View testID="overview-status-chip" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs, backgroundColor: `${color}26`, borderColor: `${color}61`, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 1 }}>
         <Icon name={chip.icon} size="sm" color={color} />
-        <AppText style={{ color, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 }} numberOfLines={1}>
+        <AppText style={{ color, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 }} numberOfLines={1}>
           {chip.text.toUpperCase()}
         </AppText>
       </View>
@@ -394,6 +394,13 @@ export default function TodayOverview({
   const tiles: ReactNode[] = [];
   let panel: ReactNode = null;
   let col = 0;
+  // A run of quiet wide tiles is ONE glass card of rows (web .tile-group).
+  let run: ReactNode[] = [];
+  const flushRun = () => {
+    if (run.length === 0) return;
+    tiles.push(<View key={`group-${tiles.length}`} style={styles.tileGroup} testID="overview-status-rows">{run}</View>);
+    run = [];
+  };
   for (const slot of BENTO_SLOTS) {
     const r = byKey.get(slot.key);
     if (!r || folded.has(r.key)) continue;
@@ -401,9 +408,11 @@ export default function TodayOverview({
     const panelAction = r.action && !INLINE_ACTION.has(r.key) ? actionButton(r) : null;
     const hasPanel = r.details.length > 0 || body != null || panelAction != null;
     const open = openKey === r.key && hasPanel;
-    tiles.push(
+    const wideQuiet = slot.span === 2 && isQuietRow(r);
+    const tile = (
       <Tile
         key={r.key}
+        grouped={wideQuiet}
         kicker={r.key === 'waivers' && r.label === 'Waiver adds' ? 'Waiver add' : r.label}
         state={r.state}
         span={slot.span}
@@ -418,8 +427,15 @@ export default function TodayOverview({
         trailing={r.chip && r.state === 'act' ? headChip(r) : undefined}
       >
         {renderBody(r)}
-      </Tile>,
+      </Tile>
     );
+    if (wideQuiet) {
+      if (run.length > 0) run.push(<View key={`sep-${r.key}`} style={styles.alsoDivider} />);
+      run.push(tile);
+    } else {
+      flushRun();
+      tiles.push(tile);
+    }
     if (open) {
       panel = (
         <View key={`${r.key}-panel`} style={styles.panel} testID={`overview-${r.key}-panel`}>
@@ -432,10 +448,14 @@ export default function TodayOverview({
     col += slot.span;
     if (col >= 2) {
       col = 0;
-      if (panel) tiles.push(panel);
-      panel = null;
+      if (panel) {
+        flushRun();
+        tiles.push(panel);
+        panel = null;
+      }
     }
   }
+  flushRun();
   if (panel) tiles.push(panel);
 
   const alsoChip = (chip: NonNullable<AlsoTodayRow['chip']>) =>
@@ -478,7 +498,7 @@ export default function TodayOverview({
   const renderGroup = (heading: string, prefix: string, rows: ReadonlyArray<AlsoTodayRow | MoreTodayRow>) =>
     rows.length > 0 ? (
       <View style={styles.also} testID={prefix}>
-        <SectionHeading title={heading} sentenceCase />
+        <SectionHeading title={heading} icon={heading === 'More' ? 'ellipsis-horizontal-circle-outline' : 'list-outline'} topic="today" />
         <View style={styles.alsoSurface}>
           {rows.map((row, i) => {
             const r = byKey.get(row.key) as OverviewRow;
@@ -527,6 +547,8 @@ export default function TodayOverview({
       {also.length > 0 || more.length > 0 ? null : (
         <SectionHeading
           title="This week"
+          icon="calendar-outline"
+          topic="today"
           info={
             <InfoMark
               label="Your week at a glance"
@@ -613,6 +635,7 @@ function createStyles(colors: ThemeColors) {
     newsHeadline: { minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     seeAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     also: { gap: spacing.sm },
+    tileGroup: { width: '100%', overflow: 'hidden', ...cardSurface(colors) },
     alsoSurface: { overflow: 'hidden', ...cardSurface(colors) },
     alsoDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     alsoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },

@@ -45,7 +45,7 @@ function SummaryParts({ parts }: { parts: ReadonlyArray<CompactPart> }) {
       {parts.map((part, i) => {
         const prev = i > 0 ? parts[i - 1] : null;
         const sameLine = prev != null && tops[prev.key] != null && tops[part.key] != null && Math.abs(tops[prev.key] - tops[part.key]) < 2;
-        const color = part.tone ? toneColor(part.tone, colors) : colors.textTertiary;
+        const color = part.tone ? toneColor(part.tone, colors) : colors.textSecondary;
         return (
           <View
             key={part.key}
@@ -56,7 +56,7 @@ function SummaryParts({ parts }: { parts: ReadonlyArray<CompactPart> }) {
             }}
           >
             {sameLine ? <AppText style={styles.partDot} accessible={false}>{'\u00B7'}</AppText> : null}
-            <AppText style={[styles.part, { color }, part.strong ? { fontWeight: '700' } : null]}>
+            <AppText style={[styles.part, { color }]}>
               <Money>{keepUnits(part.text)}</Money>
             </AppText>
           </View>
@@ -228,8 +228,8 @@ function createStyles(colors: ThemeColors) {
     toggle: { flex: 1, minWidth: 0, minHeight: EXPAND_ROW_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     partsRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
     partCell: { flexShrink: 1 },
-    partDot: { position: 'absolute', left: -spacing.sm - 2, fontSize: FS.caption, color: colors.textTertiary },
-    part: { fontSize: FS.caption, color: colors.textTertiary },
+    partDot: { position: 'absolute', left: -spacing.sm - 2, fontSize: FS.bodySm, color: colors.textSecondary },
+    part: { fontSize: FS.bodySm, color: colors.textSecondary },
     action: { flexShrink: 0 },
   });
 }

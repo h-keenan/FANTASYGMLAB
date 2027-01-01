@@ -676,9 +676,9 @@ export const typography = {
   body: { fontSize: 16, lineHeight: 24, fontWeight: '400' as const },
   bodyMuted: { fontSize: 14, lineHeight: 20, fontWeight: '400' as const },
   label: { fontSize: 13, lineHeight: 16, fontWeight: '600' as const },
-  kicker: { fontSize: 12, lineHeight: 16, fontWeight: '600' as const, letterSpacing: 0.8 },
+  kicker: { fontSize: 12, lineHeight: 16, fontWeight: '600' as const, letterSpacing: 0.1 },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: '500' as const },
-  badge: { fontSize: 12, lineHeight: 16, fontWeight: '800' as const, letterSpacing: 0.3 },
+  badge: { fontSize: 12, lineHeight: 16, fontWeight: '800' as const, letterSpacing: 0.1 },
 };
 
 /**

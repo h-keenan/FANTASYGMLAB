@@ -182,7 +182,7 @@ function createStyles(colors: ThemeColors) {
     icon: { alignSelf: 'flex-start', marginTop: 2 },
     contentGroup: { flex: 1, gap: 3 },
     labelRow: { flexDirection: 'row', alignItems: 'center' },
-    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
+    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1 },
     headline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     actionChip: {
       borderWidth: 1,
@@ -192,6 +192,6 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.xs,
       alignSelf: 'center',
     },
-    actionChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.3 },
+    actionChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.1 },
   });
 }

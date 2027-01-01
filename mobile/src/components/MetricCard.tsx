@@ -10,6 +10,7 @@ import AppText from './AppText';
 import PercentileBar from './PercentileBar';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { percentileColor, percentileLabel, percentileTrendIcon } from '../lib/percentile';
+import { TILE_NUMBER_SIZE, tileNumberSize } from '../lib/topicColors';
 import { layout, radii, spacing, type ThemeColors, FS } from '../theme';
 import Money from './Money';
 import TickNumber from './TickNumber';
@@ -114,13 +115,12 @@ export default function MetricCard({
     const denseBody = (
       <>
         <View style={styles.denseLabelRow}>
-          {icon ? <Ionicons name={icon} size={11} color={iconColor ?? (topic ? topicColor(colors, topic) : colors.accent)} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
           <AppText style={styles.denseLabel}>
             {label}
           </AppText>
         </View>
         <View style={styles.denseValueRow}>
-          <AppText style={[styles.denseValue, valueColor ? { color: valueColor } : null]} numberOfLines={1}>
+          <AppText style={[styles.denseValue, { fontSize: tileNumberSize(typeof display === 'string' ? display : String(display)) }, valueColor ? { color: valueColor } : null]} numberOfLines={1}>
             <Money>{typeof display === 'string' ? display : String(display)}</Money>
           </AppText>
           {note ? (
@@ -142,7 +142,7 @@ export default function MetricCard({
   const content = (
     <>
       <AppText
-        style={[styles.value, centered && styles.valueCentered, valueColor ? { color: valueColor } : null]}
+        style={[styles.value, { fontSize: tileNumberSize(typeof display === 'string' ? display : String(display)) }, centered && styles.valueCentered, valueColor ? { color: valueColor } : null]}
         numberOfLines={1}
       >
         {amount !== undefined ? (
@@ -155,7 +155,6 @@ export default function MetricCard({
       </AppText>
       <View style={[styles.labelRow, centered && styles.labelRowCentered]}>
         <View style={[styles.labelTextRow, centered && styles.centeredText]}>
-          {icon ? <Ionicons name={icon} size={11} color={iconColor ?? (topic ? topicColor(colors, topic) : colors.accent)} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
           <AppText style={[styles.label, centered && styles.centeredText]} numberOfLines={2}>
             {label}
           </AppText>
@@ -212,8 +211,6 @@ function createStyles(colors: ThemeColors) {
       minHeight: layout.tileMinHeight,
       backgroundColor: colors.glassInset,
       borderRadius: radii.md,
-      borderWidth: StyleSheet.hairlineWidth * 1.5,
-      borderColor: colors.glassBorder,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.md,
     },
@@ -224,11 +221,11 @@ function createStyles(colors: ThemeColors) {
       gap: spacing.xs,
       marginTop: 2,
     },
-    denseCard: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs, paddingVertical: spacing.xs, gap: 2 },
+    denseCard: { alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: spacing.xs, paddingVertical: spacing.xs, gap: 2 },
     denseLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
-    denseLabel: { flexShrink: 1, textAlign: 'center', fontSize: FS.caption, color: colors.textTertiary },
-    denseValueRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', gap: 4, maxWidth: '100%' },
-    denseValue: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    denseLabel: { flexShrink: 1, textAlign: 'left', fontSize: FS.label, color: colors.textTertiary },
+    denseValueRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'flex-start', gap: 4, maxWidth: '100%' },
+    denseValue: { fontSize: TILE_NUMBER_SIZE, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     denseNote: { fontSize: FS.caption, color: colors.textTertiary },
     labelRowCentered: { justifyContent: 'center' },
     centeredText: { textAlign: 'center', justifyContent: 'center' },
@@ -238,14 +235,13 @@ function createStyles(colors: ThemeColors) {
     labelAccessory: { marginLeft: spacing.xs, flexShrink: 0 },
     label: {
       flexShrink: 1,
-      fontSize: FS.caption,
-      color: colors.textSecondary,
-      letterSpacing: 0.3,
+      fontSize: FS.label,
+      color: colors.textTertiary,
     },
-    value: { fontSize: FS.headline, lineHeight: 30, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    value: { fontSize: TILE_NUMBER_SIZE, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     pctlRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: spacing.xs },
     pctlText: { fontSize: FS.caption, fontWeight: '600', letterSpacing: 0.2 },
-    noteText: { fontSize: FS.caption, fontWeight: '600', letterSpacing: 0.2, marginTop: spacing.xs },
+    noteText: { fontSize: FS.caption, fontWeight: '600', marginTop: spacing.xs },
     // Neutral pill, deliberately quieter than the percentile/position
     // badges — it's disambiguating metadata ("is this a season total or a
     // per-game rate"), not a judgment on the number, so it borrows
@@ -259,7 +255,7 @@ function createStyles(colors: ThemeColors) {
     periodTagText: {
       fontSize: FS.caption,
       fontWeight: '700',
-      letterSpacing: 0.3,
+      letterSpacing: 0.1,
       color: colors.textTertiary,
     },
   });

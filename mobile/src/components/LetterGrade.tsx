@@ -145,7 +145,7 @@ export function GradeTile({ grade, style }: { grade: SimGradeInput | null | unde
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${simGradeAria(grade)}. What the grades mean`} style={[{ minHeight: 44, alignItems: 'center', justifyContent: 'center', rowGap: 4 }, style]} testID="hero-grade">
         <LetterGrade grade={grade} size="lg" testID="hero-letter-grade" />
-        <AppText style={{ fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary }}>GRADE</AppText>
+        <AppText style={{ fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary }}>GRADE</AppText>
       </Pressable>
       <GradeLegendSheet open={open} onClose={() => setOpen(false)} />
     </>

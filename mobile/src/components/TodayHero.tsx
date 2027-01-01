@@ -159,7 +159,7 @@ function createStyles(colors: ThemeColors) {
     laterLabel: {
       fontSize: FS.caption,
       fontWeight: '700',
-      letterSpacing: 0.5,
+      letterSpacing: 0.1,
       color: colors.textTertiary,
     },
   });

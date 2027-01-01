@@ -462,7 +462,7 @@ function createStyles(colors: ThemeColors) {
     sideName: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
     sidePoints: { fontSize: FS.titleSm, fontWeight: '800', fontVariant: ['tabular-nums'] },
     statusRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-    statusText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
+    statusText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
     dot: { width: 6, height: 6, borderRadius: 3 },
     empty: { fontSize: FS.caption, fontStyle: 'italic', color: colors.textTertiary },
     leadSmall: { fontSize: FS.caption, fontWeight: '800', fontVariant: ['tabular-nums'] },

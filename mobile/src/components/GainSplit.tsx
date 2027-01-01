@@ -36,6 +36,6 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
   col: { gap: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5 },
+  kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
   text: { fontSize: FS.label, lineHeight: 18 },
 });

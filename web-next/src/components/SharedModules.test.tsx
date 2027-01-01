@@ -46,9 +46,10 @@ describe("shared UI modules", () => {
     expect(screen.getByRole("heading", { name: "Starters" }).className).not.toContain("uppercase");
   });
 
-  it("AccentCard draws the semantic left rail", () => {
+  it("AccentCard is plain glass: no coloured left bar, the accent is only data", () => {
     render(<AccentCard accent="var(--color-warning)">Body</AccentCard>);
-    expect(screen.getByText("Body").style.borderLeft).toContain("var(--color-warning)");
+    expect(screen.getByText("Body").style.borderLeft).toBe("");
+    expect(screen.getByText("Body").getAttribute("data-accent")).toBe("var(--color-warning)");
   });
 
   it("PickPlate shows round over pick number", () => {

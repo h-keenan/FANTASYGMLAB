@@ -1831,8 +1831,8 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.xs + 2,
     paddingVertical: 1,
   },
-  ageChipLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.3 },
-  ageChipValue: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
+  ageChipLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1 },
+  ageChipValue: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
   trendText: { fontSize: FS.label, fontWeight: '600' },
   usageTrendBlock: { marginTop: spacing.sm, gap: spacing.xs },
   usageTrendChip: {
@@ -1882,7 +1882,7 @@ function createStyles(colors: ThemeColors) {
     flexShrink: 1,
     fontSize: FS.caption,
     color: colors.textSecondary,
-    letterSpacing: 0.3,
+    letterSpacing: 0.1,
   },
   statCellValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   // Suffix, not a second stat: it sits on the value's baseline and shrinks
@@ -1967,10 +1967,10 @@ function createStyles(colors: ThemeColors) {
     borderTopColor: colors.border,
   },
   scheduleWeekCol: { minWidth: 52 },
-  scheduleWeekLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
+  scheduleWeekLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.1 },
   scheduleOpponentCol: { flex: 1 },
   scheduleOpponent: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
-  scheduleBye: { fontSize: FS.body, fontWeight: '700', color: colors.danger, letterSpacing: 0.4 },
+  scheduleBye: { fontSize: FS.body, fontWeight: '700', color: colors.danger, letterSpacing: 0.1 },
   scheduleDetail: { fontSize: FS.label, color: colors.textSecondary, marginTop: 1 },
   scheduleDetailMuted: { fontSize: FS.label, color: colors.textTertiary, marginTop: 1, fontStyle: 'italic' },
   // Far-right projection slot — a supporting figure, sized/weighted well
@@ -1981,7 +1981,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textTertiary,
-    letterSpacing: 0.5,
+    letterSpacing: 0.1,
   },
   scheduleProjectionValue: { fontSize: FS.body, fontWeight: '700', color: colors.accent, marginTop: 1 },
   scheduleProjectionMuted: {

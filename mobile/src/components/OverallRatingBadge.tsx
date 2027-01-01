@@ -127,6 +127,6 @@ const styles = StyleSheet.create({
   // recolored version of the ordinary pill.
   badgeCrowned: { alignItems: 'center', paddingTop: 2, gap: 1 },
   crown: { marginBottom: -1 },
-  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
+  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
   textMd: { fontSize: FS.caption },
 });

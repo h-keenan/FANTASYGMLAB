@@ -13,7 +13,7 @@ import type { TopMoveRow } from "@/lib/todayRail";
 import { Icon } from "@/components/ui/Icon";
 import { availableLeagueHref } from "@/lib/leaguePlatform";
 
-const KICKER = { color: "var(--color-text-muted)", letterSpacing: "0.08em" } as const;
+const KICKER = { color: "var(--color-text-muted)" } as const;
 
 /**
  * Desktop only (from 1024): the Top-moves rail beside the matchup hero. Each row is a face, one line of what and why, and
@@ -24,7 +24,7 @@ export function TodayTopMovesRail({ rows, leagueId, leagueName, tradeHref, userI
   const planHref = `/gm-plan/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
   return (
     <section className={`today-rail glass-surface flex-col gap-2 p-3.5${solo ? " today-rail-solo" : ""}`} aria-labelledby="today-rail-heading" data-testid="today-rail">
-      <h2 id="today-rail-heading" className="m-0 text-label font-extrabold " style={KICKER}>
+      <h2 id="today-rail-heading" className="m-0 text-title font-bold" style={{ color: "var(--color-text-primary)" }}>
         Top moves
       </h2>
       {rows.length === 0 ? (

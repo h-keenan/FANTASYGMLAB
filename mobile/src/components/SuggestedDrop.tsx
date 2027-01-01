@@ -474,7 +474,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     badge: { borderRadius: radii.pill, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: 2 },
     badgeText: { fontSize: FS.caption, fontWeight: '700' },
     headline: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },

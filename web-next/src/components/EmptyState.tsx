@@ -88,7 +88,6 @@ export function EmptyState({
   return (
     <div
       className={`glass-surface flex gap-3 px-4 ${compact ? "py-3" : "py-5"} ${centered ? "flex-col items-center text-center" : compact ? "items-center" : "items-start"}`}
-      style={{ borderLeft: `var(--border-width-semantic) solid ${accent}` }}
       data-testid="empty-state"
     >
       <StateIconRing accent={accent} size={compact ? 32 : 44}>{icon ?? <EmptyStateGlyph />}</StateIconRing>

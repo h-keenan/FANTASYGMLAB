@@ -54,7 +54,7 @@ export default function MeterRow({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     meter: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-    meterLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
+    meterLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.1 },
     meterSegments: { flexDirection: 'row', gap: 3 },
     meterSegment: { width: 14, height: 4, borderRadius: 2 },
     meterValue: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },

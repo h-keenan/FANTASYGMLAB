@@ -4,11 +4,12 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import AppText from './AppText';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { TILE_NUMBER_SIZE, tileNumberSize } from '../lib/topicColors';
 import { FS, fontWeights, layout, radii, spacing, type ThemeColors } from '../theme';
 
 /**
- * THE stat tile and the row of them (docs/ui-patterns.md "One look"). A tile is a small inset surface: the number on top, then its
- * label, then an optional one-line note. The number is always first and always starts at the same height, so when one label wraps to
+ * THE stat tile and the row of them (docs/ui-patterns.md "One look"). A tile is a small nested tint (no outline): the 22pt bold number on top, then its
+ * 13pt muted label (normal case, left aligned), then an optional one-line note. The number is always first and always starts at the same height, so when one label wraps to
  * two lines in a row the numbers still line up; every tile in a StatTiles row has the same width (flex 1) and the same height
  * (the row stretches them, never shorter than layout.tileMinHeight), and together they fill the row edge to edge.
  *
@@ -78,7 +79,7 @@ export function StatTile({
     <StatTileFrame onPress={onPress} accessibilityLabel={accessibilityLabel ?? [valueText, label, note].filter(Boolean).join(', ')} testID={testID}>
       <View style={styles.valueSlot}>
         {typeof value === 'string' || typeof value === 'number' ? (
-          <AppText style={[styles.value, color ? { color } : null]} numberOfLines={1}>
+          <AppText style={[styles.value, { fontSize: tileNumberSize(String(value)) }, color ? { color } : null]} numberOfLines={1}>
             {value}
           </AppText>
         ) : (
@@ -113,18 +114,16 @@ function createStyles(colors: ThemeColors) {
       minHeight: layout.tileMinHeight,
       backgroundColor: colors.glassInset,
       borderRadius: radii.md,
-      borderWidth: StyleSheet.hairlineWidth * 1.5,
-      borderColor: colors.glassBorder,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.md,
       gap: 2,
       justifyContent: 'flex-start',
     },
     // Fixed heights, not minimums: every tile in a row puts its value, label and note on the same lines, whatever sits inside (a ring, a help mark, a wrapped label).
-    valueSlot: { height: 40, justifyContent: 'center', alignItems: 'stretch', alignSelf: 'stretch', overflow: 'hidden' },
-    value: { fontSize: FS.headline, lineHeight: 30, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    valueSlot: { height: 30, justifyContent: 'center', alignItems: 'stretch', alignSelf: 'stretch' },
+    value: { fontSize: TILE_NUMBER_SIZE, lineHeight: 28, fontWeight: fontWeights.bold, letterSpacing: -0.4, color: colors.textPrimary, fontVariant: ['tabular-nums'], textAlign: 'left' },
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 16 },
-    label: { fontSize: FS.caption, lineHeight: 16, color: colors.textSecondary },
+    label: { fontSize: FS.label, lineHeight: 16, color: colors.textTertiary },
     note: { fontSize: FS.caption, lineHeight: 16, fontWeight: fontWeights.semibold, color: colors.textTertiary },
   });
 }

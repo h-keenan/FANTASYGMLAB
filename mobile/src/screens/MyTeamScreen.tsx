@@ -546,7 +546,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textTertiary,
-    letterSpacing: 0.5,
+    letterSpacing: 0.1,
     marginTop: spacing.xs,
   },
   analyticsTeamAvatar: { borderWidth: 2, borderColor: colors.accent },
@@ -572,7 +572,7 @@ function createStyles(colors: ThemeColors) {
   // of MetricCard's default `minWidth: '46%'`, which is tuned for a 2-up
   // grid and would wrap a 3rd tile onto its own oversized row here.
   analyticsMetricTile: { flexBasis: 0, flexGrow: 1, minWidth: 0, paddingHorizontal: spacing.sm },
-  sectionTotal: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.4 },
+  sectionTotal: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.1 },
   headerLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   // One grouped surface per lineup section (Starters, Bench) with a
   // PlayerIdentityRow per player and hairline dividers between them,
@@ -589,7 +589,7 @@ function createStyles(colors: ThemeColors) {
   compactDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   compactIdentity: { flex: 1 },
   keeperLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  valueLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
+  valueLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.1 },
   settingsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   linkRowText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
   notice: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20 },

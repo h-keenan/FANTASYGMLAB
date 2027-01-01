@@ -1,7 +1,6 @@
 import { compactValueFontSize } from "@/lib/snapshotTileSizing";
-import { SnapshotTileGlyph, type SnapshotGlyphName } from "@/components/SnapshotTileGlyph";
+import type { SnapshotGlyphName } from "@/components/SnapshotTileGlyph";
 import { Money } from "@/components/Money";
-import { topicVar } from "@/lib/destinationAccent";
 import type { Topic } from "@/lib/topicColors";
 import { ProgressFill } from "@/components/Motion";
 
@@ -24,7 +23,7 @@ export function FillBar({ fill, label }: { fill: number; label: string }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct}
-      className="h-1.5 w-full overflow-hidden"
+      className="mt-1 h-1 w-full overflow-hidden"
       style={{ background: "var(--color-surface-muted)", borderRadius: "var(--radius-pill)" }}
     >
       <ProgressFill percent={pct} color={fillColor(fill)} />
@@ -38,34 +37,14 @@ export function rankFill(rank: number | null | undefined, size: number | null | 
   return (size - rank) / (size - 1);
 }
 
-// coridian_, 2026-10-18 (screenshot): "team snapshot still has no color" —
-// every glyph inherited the label's --color-text-muted, so the whole
-// section read as flat grayscale regardless of tone. A fixed accent per
-// metric (reusing this app's existing semantic color lanes, not new ones)
-// gives each tile its own identity even when tone is "neutral", matching
-// the FantasyDesk visual-identity mockup's per-tile snapshot coloring.
-const GLYPH_ACCENT: Record<SnapshotGlyphName, string> = {
-  record: "var(--color-accent)",
-  power: "var(--color-accent)",
-  franchise: "var(--color-diagnostic)",
-  starter: "var(--color-success)",
-  bench: "var(--color-opportunity)",
-  age: "var(--color-text-secondary)",
-  injury: "var(--color-danger)",
-  draft: "var(--color-opportunity)",
-};
-
 export function SnapshotTile({
   label,
   value,
   tone = "neutral",
   note,
-  glyph,
-  topic,
   wrapNote = false,
   compact = false,
   dense = false,
-  reserveLabelLines = false,
   fill,
 }: {
   /** 0..1 relative standing (rank position, win share): draws a thin meter
@@ -100,29 +79,6 @@ export function SnapshotTile({
    * ones (Record) keep their values on the same line across a 4-up strip. */
   reserveLabelLines?: boolean;
 }) {
-  if (dense) {
-    return (
-      <div
-        className="glass-surface flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center"
-        style={tone === "premium" ? { borderColor: "var(--color-accent)" } : undefined}
-        data-dense-tile=""
-      >
-        <span data-tile-label="" className="flex max-w-full items-center gap-0.5 text-caption leading-tight" style={{ color: "var(--color-text-muted)" }}>
-          <span className="min-w-0 break-words">{label}</span>
-        </span>
-        <span className="flex max-w-full flex-wrap items-baseline justify-center gap-x-1 gap-y-0.5 whitespace-nowrap tabular-nums leading-none">
-          <span style={{ font: "var(--type-primary-metric)", fontSize: "var(--text-body-lg)", color: tone === "risk" ? "var(--color-warning)" : tone === "positive" ? "var(--color-success)" : "var(--color-text-primary)" }}>
-            <Money>{value}</Money>
-          </span>
-          {note ? (
-            <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
-              <Money>{note}</Money>
-            </span>
-          ) : null}
-        </span>
-      </div>
-    );
-  }
   const toneColor =
     tone === "risk"
       ? "var(--color-danger)"
@@ -131,33 +87,25 @@ export function SnapshotTile({
         : tone === "premium"
           ? "var(--color-accent)"
           : "var(--color-text-primary)";
-
+  // Module 5: the tile is number first, label under, no glyph, no outline. A state stays visible: a risk / positive / premium value is drawn in its colour, and the tile keeps
+  // its accessible name (label then value) for a reader.
   return (
     <div
-      className={`glass-surface flex flex-col gap-1 ${compact ? "px-1.5 py-2 min-w-0 items-center text-center" : `p-3 min-w-[7rem]${note && wrapNote ? " max-w-[16rem]" : ""}`}`}
-      style={tone === "premium" ? { borderColor: "var(--color-accent)" } : undefined}
+      className={`nested-tile flex min-w-0 flex-col items-start gap-0.5 text-left ${dense ? "px-3 py-2" : compact ? "px-3 py-2.5" : `min-w-[7rem] p-3${note && wrapNote ? " max-w-[16rem]" : ""}`}`}
+      data-dense-tile={dense ? "" : undefined}
     >
       <span
-        data-tile-label=""
-        className={compact ? "flex flex-col items-center gap-0.5 text-caption leading-tight text-center min-w-0 max-w-full" + (reserveLabelLines ? " min-h-[3.25rem]" : "") : "flex items-center gap-1 text-xs"}
-        style={{ color: "var(--color-text-muted)" }}
-      >
-        {glyph ? (
-          <span className={compact ? "shrink-0" : undefined} style={{ color: tone === "neutral" ? (topic && glyph !== "injury" ? topicVar(topic) : GLYPH_ACCENT[glyph]) : toneColor }}>
-            <SnapshotTileGlyph name={glyph} />
-          </span>
-        ) : null}
-        {label}
-      </span>
-      <span
-        className={compact ? "flex h-6 w-full items-center justify-center overflow-hidden text-ellipsis whitespace-nowrap tabular-nums" : undefined}
-        style={{ font: "var(--type-primary-metric)", color: toneColor, ...(compact ? { fontSize: compactValueFontSize(value) } : {}) }}
+        className="max-w-full whitespace-nowrap font-bold tabular-nums leading-tight"
+        style={{ fontSize: compactValueFontSize(value), letterSpacing: "-0.02em", color: toneColor }}
       >
         <Money>{value}</Money>
       </span>
+      <span data-tile-label="" className="min-w-0 max-w-full break-words text-label leading-tight" style={{ color: "var(--color-text-muted)" }}>
+        {label}
+      </span>
       {fill !== null && fill !== undefined ? <FillBar fill={fill} label={label} /> : null}
       {note ? (
-        <span className={compact ? "text-xs text-center" : "text-xs"} style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption leading-tight" style={{ color: "var(--color-text-muted)" }}>
           <Money>{note}</Money>
         </span>
       ) : null}

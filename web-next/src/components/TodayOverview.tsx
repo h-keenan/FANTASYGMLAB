@@ -413,7 +413,7 @@ function RowShell({ expandable, onToggle, open, panelId, label, testId, children
 function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", rows, byKey, openKey, setOpenKey, leagueId, leagueName, userId, tradeHref, newsBody }: { heading?: string; prefix?: string; rows: ReadonlyArray<AlsoTodayRow | MoreTodayRow>; byKey: Map<OverviewKey, OverviewRow>; openKey: OverviewKey | null; setOpenKey: (k: OverviewKey | null) => void; leagueId: string; leagueName: string; userId: string; tradeHref: string; newsBody?: ReactNode }) {
   return (
     <div className="flex flex-col gap-[var(--heading-gap)] lg:hidden" data-testid={prefix}>
-      <SectionHeading id={`${prefix}-heading`} sentenceCase>{heading}</SectionHeading>
+      <SectionHeading id={`${prefix}-heading`} icon={prefix === "today-more" ? "more" : "feed"} topic="today">{heading}</SectionHeading>
       <ul className="glass-surface m-0 flex list-none flex-col overflow-hidden p-0" aria-labelledby={`${prefix}-heading`}>
         {rows.map((row, i) => {
           const r = byKey.get(row.key) as OverviewRow;
@@ -529,6 +529,8 @@ export function TodayOverview({
       <div className={also.length > 0 || more.length > 0 ? "hidden lg:block" : undefined}>
       <SectionHeading
         id="today-overview-heading"
+        icon="overview"
+        topic="today"
         help={<InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} glossary={["playoffs"]} beginnerOnly />}
       >
         This week
@@ -542,6 +544,13 @@ export function TodayOverview({
           const out: ReactNode[] = [];
           let panel: ReactNode = null;
           let col = 0;
+          // A run of quiet wide tiles (Lineup, Waiver add, Trades, News with nothing to draw) is ONE glass card of rows on the phone.
+          let run: ReactNode[] = [];
+          const flushRun = () => {
+            if (run.length === 0) return;
+            out.push(<div key={`group-${out.length}`} className="tile-group glass-surface" style={{ gridColumn: "1 / -1" }} data-testid="overview-status-rows">{run}</div>);
+            run = [];
+          };
           for (const slot of BENTO_SLOTS) {
             const r = byKey.get(slot.key);
             if (!r) continue;
@@ -551,7 +560,7 @@ export function TodayOverview({
             const hasPanel = r.details.length > 0 || body != null || Boolean(a && href && !INLINE_ACTION.has(r.key));
             const open = openKey === r.key && hasPanel;
             const panelId = `overview-panel-${r.key}`;
-            out.push(
+            const tile = (
               <Tile
                 key={r.key}
                 kicker={r.key === "waivers" && r.label === "Waiver adds" ? "Waiver add" : r.label}
@@ -571,16 +580,27 @@ export function TodayOverview({
                 trailing={r.chip && r.state === "act" ? <OverviewChip r={r} /> : undefined}
               >
                 <TileBody r={r} href={href} userId={userId} leagueId={leagueId} />
-              </Tile>,
+              </Tile>
             );
+            const wideQuiet = slot.span === 2 && isQuietRow(r);
+            // A tile that is folded away on phones stays inside the run, so it never splits the list in two (News used to get its own card).
+            if (wideQuiet || (run.length > 0 && folded.has(r.key))) run.push(tile);
+            else {
+              flushRun();
+              out.push(tile);
+            }
             if (open) panel = <DetailPanel key={`${r.key}-panel`} r={r} panelId={panelId} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} folded={folded.has(r.key)} />;
             col += slot.span;
             if (col >= 2) {
               col = 0;
-              if (panel) out.push(panel);
-              panel = null;
+              if (panel) {
+                flushRun();
+                out.push(panel);
+                panel = null;
+              }
             }
           }
+          flushRun();
           if (panel) out.push(panel);
           return out;
         })()}

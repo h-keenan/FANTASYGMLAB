@@ -118,7 +118,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: FS.label,
       fontWeight: '700',
       color: colors.textTertiary,
-      letterSpacing: 0.5,
+      letterSpacing: 0.1,
     },
     card: { padding: spacing.md, paddingVertical: spacing.xs },
     muted: { fontSize: FS.label, color: colors.textTertiary },

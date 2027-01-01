@@ -109,7 +109,7 @@ function createStyles(colors: ThemeColors) {
     detailLabel: {
       fontSize: FS.caption,
       fontWeight: '700',
-      letterSpacing: 0.4,
+      letterSpacing: 0.1,
       marginBottom: 2,
     },
     tradeLine: {

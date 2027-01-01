@@ -1,5 +1,6 @@
 "use client";
 
+import { ToneBadge } from "@/components/ToneBadge";
 import { plural } from "@/lib/displayFormat";
 import { Delta } from "@/components/ui/Delta";
 import { AdpCredit, AdpInline } from "@/components/AdpInline";
@@ -122,6 +123,7 @@ function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; pr
       style={{
         background: primary ? "var(--color-surface-secondary)" : "var(--color-surface-primary)",
         border: `var(--border-width-default) solid ${primary ? "var(--color-accent)" : "var(--color-border)"}`,
+        borderRadius: "var(--radius-md)",
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -142,28 +144,9 @@ function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; pr
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <span
-          className="px-1.5 py-0.5 text-xs font-bold"
-          style={{ background: "var(--color-information-soft)", color: "var(--color-text-secondary)" }}
-        >
-          {rec.recommendation_role}
-        </span>
-        {!primary ? (
-          <span
-            className="px-1.5 py-0.5 text-xs font-bold"
-            style={{ background: "var(--color-surface-muted)", color: "var(--color-text-secondary)" }}
-          >
-            {rec.confidence} confidence
-          </span>
-        ) : null}
-        {rec.position_need_impact ? (
-          <span
-            className="px-1.5 py-0.5 text-xs font-bold"
-            style={{ background: "var(--color-success-soft)", color: "var(--color-success)" }}
-          >
-            {rec.position_need_impact}
-          </span>
-        ) : null}
+        <ToneBadge label={rec.recommendation_role} color="var(--color-accent)" size="xs" />
+        {!primary ? <ToneBadge label={`${rec.confidence} confidence`} color="var(--color-text-secondary)" size="xs" /> : null}
+        {rec.position_need_impact ? <ToneBadge label={rec.position_need_impact} color="var(--color-success)" size="xs" /> : null}
         {primary ? <AdpFaceSignals signals={adpSignals(rec)} /> : null}
       </div>
       {primary ? (

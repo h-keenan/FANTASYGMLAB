@@ -139,7 +139,7 @@ function createStyles(colors: ThemeColors) {
     strong: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     muted: { fontSize: FS.caption, color: colors.textTertiary },
     small: { flex: 1, fontSize: FS.label, color: colors.textSecondary },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.glass, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.accent },
     etaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

@@ -101,7 +101,7 @@ export function SimGameDayRows({ recap, ctx, youName, inHero = false }: { recap:
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
+    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
     performer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1, backgroundColor: colors.surface },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1, backgroundColor: colors.surface },
     chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },

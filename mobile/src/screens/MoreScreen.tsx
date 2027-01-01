@@ -1353,7 +1353,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: FS.label,
       fontWeight: fontWeights.bold,
       color: colors.textTertiary,
-      letterSpacing: 0.5,
+      letterSpacing: 0.1,
       marginTop: spacing.lg,
       marginBottom: spacing.sm,
     },

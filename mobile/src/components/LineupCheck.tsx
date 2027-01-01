@@ -157,7 +157,7 @@ function createStyles(colors: ThemeColors) {
     teamLink: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     muted: { fontSize: FS.label, color: colors.textTertiary },
     group: { gap: spacing.xs },
-    groupTitle: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+    groupTitle: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
     starter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     starterName: { flex: 1, minWidth: 0, fontSize: FS.bodySm, color: colors.textPrimary },
     points: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },

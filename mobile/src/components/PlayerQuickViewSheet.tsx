@@ -753,7 +753,7 @@ function createStyles(colors: ThemeColors) {
     sheetPeek: { minHeight: '88%', maxHeight: '88%' },
     sheetFull: { minHeight: '94%', maxHeight: '94%' },
     ownerTag: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-    ownerLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    ownerLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     grip: { height: 24, alignItems: 'center', justifyContent: 'center' },
     gripBar: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong },
     // No fill: an opaque strip read as a separate box on the glass sheet ("still has that rectangle above and
@@ -767,7 +767,7 @@ function createStyles(colors: ThemeColors) {
     // The two buttons float over scrolling content: each gets the header button's round opaque backing (a 32 disc in its 44 cell), so text never shows through them.
     actionCell: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
     actionBacking: { position: 'absolute', width: layout.roundButton, height: layout.roundButton, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder },
-    kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+    kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
     rankLine: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: '600', color: colors.textSecondary },
     note: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     signalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },

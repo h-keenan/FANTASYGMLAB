@@ -50,7 +50,7 @@ export function TradeVerdictHero({ verdict, headerExtra }: { verdict: TradeVerdi
       className="glass-surface flex flex-col items-center gap-2 p-4 text-center"
       data-testid="verdict-hero"
       aria-label="Trade verdict"
-      style={{ borderRadius: "var(--radius-panel)", borderLeft: `var(--border-width-semantic) solid ${color}` }}
+      style={{ borderRadius: "var(--radius-panel)" }}
     >
       <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         Trade verdict

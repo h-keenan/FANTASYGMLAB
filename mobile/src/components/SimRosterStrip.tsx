@@ -95,7 +95,7 @@ function createStyles(colors: ThemeColors) {
     needs: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
     needChip: { minHeight: 20, paddingHorizontal: 6, justifyContent: 'center' },
     needText: { fontSize: FS.caption, fontWeight: '800' },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     bench: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     slots: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 6 },
     cell: { flexGrow: 1, flexBasis: AVATAR + 8, minWidth: AVATAR + 8, minHeight: 44, alignItems: 'center', gap: 2 },

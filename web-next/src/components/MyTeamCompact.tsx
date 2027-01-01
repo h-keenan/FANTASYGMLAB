@@ -169,7 +169,7 @@ export function PositionStrength({
           </span>
         ) : null}
       </div>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className={`grid gap-1.5 max-[359px]:grid-cols-2 ${tiles.length <= 3 ? "grid-cols-3" : "grid-cols-4"}`}>
         {tiles.map((tile) => {
           const color = TONE_VAR[tile.tone];
           const isOpen = open === tile.position;

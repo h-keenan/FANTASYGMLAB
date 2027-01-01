@@ -175,7 +175,7 @@ export function CompactModule({
                 ? shown.map((part, i) => (
                     <span key={part.key}>
                       {i > 0 ? <span>{" · "}</span> : null}
-                      <span style={part.tone ? { color: TONE_COLOR[part.tone], fontWeight: part.strong ? 700 : undefined } : part.strong ? { fontWeight: 700 } : undefined}><Money>{part.text}</Money></span>
+                      <span style={part.tone ? { color: TONE_COLOR[part.tone] } : undefined}><Money>{part.text}</Money></span>
                     </span>
                   ))
                 : shown.length === 0 && summary

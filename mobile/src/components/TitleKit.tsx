@@ -28,7 +28,7 @@ export function LargeTitle({ children, style }: { children: React.ReactNode; sty
  * Sentence-case section heading ("All leagues") with an optional right slot (a count, a link). The older
  * SectionHeading stays for screens not yet migrated; this is the default for new and restyled screens.
  */
-export function SectionTitle({ children, right, icon, topic }: { children: React.ReactNode; right?: React.ReactNode; /** A registry glyph before the title, in the topic colour. Only for a title that stands alone or heads a card; never beside a player photo. */ icon?: TabIconName; /** The page topic (lib/topicColors.ts) that colours `icon`. */ topic?: Topic }) {
+export function SectionTitle({ children, right, count, icon, topic }: { children: React.ReactNode; right?: React.ReactNode; /** Optional count on the right (15 muted): 9 on Starters. */ count?: number | string | null; /** A registry glyph before the title, in the topic colour. Only for a title that stands alone or heads a card; never beside a player photo. */ icon?: TabIconName; /** The page topic (lib/topicColors.ts) that colours `icon`. */ topic?: Topic }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
@@ -39,7 +39,12 @@ export function SectionTitle({ children, right, icon, topic }: { children: React
           {children}
         </AppText>
       </View>
-      {right ? <View style={styles.right}>{right}</View> : null}
+      {count != null || right ? (
+        <View style={styles.right}>
+          {count != null ? <AppText style={styles.count} testID="section-count">{count}</AppText> : null}
+          {right}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -50,6 +55,7 @@ function createStyles(colors: ThemeColors) {
     sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     sectionTitle: { flexShrink: 1, fontSize: FS.title, lineHeight: 26, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     titleWrap: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    right: { marginLeft: 'auto' },
+    right: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    count: { fontSize: FS.body, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
   });
 }

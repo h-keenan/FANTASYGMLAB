@@ -80,6 +80,8 @@ describe("the username popup and its gate", () => {
     const action = open();
     fireEvent.click(screen.getByText("Join league"));
     await screen.findByText("Create a free account");
+    // The sheet takes the keyboard just after it appears; a key pressed before that goes to the page behind it.
+    await waitFor(() => expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true));
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByText("Create a free account")).toBeNull());
     expect(action).not.toHaveBeenCalled();

@@ -652,7 +652,7 @@ function createStyles(colors: ThemeColors) {
   slotPlus: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   slotPlusText: { fontSize: FS.display, color: colors.accent, lineHeight: 36 },
   chipSection: { gap: spacing.sm, marginBottom: spacing.md },
-  chipSectionTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+  chipSectionTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   oppChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
   oppName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
@@ -713,7 +713,7 @@ function createStyles(colors: ThemeColors) {
     fontWeight: '700',
     color: colors.textSecondary,
     textAlign: 'center',
-    letterSpacing: 0.3,
+    letterSpacing: 0.1,
   },
   rowValueColumn: { flex: 1, alignItems: 'center' },
   rowValuePill: {
@@ -738,7 +738,7 @@ function createStyles(colors: ThemeColors) {
     padding: spacing.md,
     gap: 4,
   },
-  narrativeName: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.3 },
+  narrativeName: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.1 },
   narrativeText: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
   });
 }
