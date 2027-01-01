@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -71,14 +72,20 @@ describe("PillRow", () => {
       // Six icon tabs split the width equally while their labels fit and never get narrower than a label (a long one scrolls the row instead of being cut).
       expect(tab.className).toContain("flex-1");
       expect(tab.className).toContain("min-w-fit");
-      expect(tab.style.minHeight).toBe("var(--segmented-height)");
+      expect(tab.style.minHeight).toBe("var(--segmented-height-icon)");
     }
     expect(screen.getByLabelText("2 new")).toBeInTheDocument();
   });
 
+  it("icon tabs are 52px on phones and never under the touch target", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const heights = [...css.matchAll(/--segmented-height-icon: ([^;]+);/g)].map((m) => m[1]);
+    expect(heights).toEqual(["3.25rem", "var(--touch-target-min)"]);
+  });
+
   it("uses the full touch target on sticky bars that carry icons", () => {
     render(<PillRow sticky fullWidth options={[{ label: "Hub", value: "hub", glyph: "hub" }, { label: "Finder", value: "finder", glyph: "finder" }]} active="hub" />);
-    expect(screen.getAllByRole("tab")[0].style.minHeight).toBe("var(--segmented-height)");
+    expect(screen.getAllByRole("tab")[0].style.minHeight).toBe("var(--segmented-height-icon)");
   });
 
   it("scroll variant: a short row shares its width (no empty bordered box after the last tab) and still scrolls when it overflows", () => {
