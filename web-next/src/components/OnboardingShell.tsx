@@ -22,7 +22,8 @@ export function usePortalRoot(): HTMLElement | null {
         document.body.appendChild(created);
         const hidden: Array<{ el: Element; inert: boolean; aria: string | null }> = [];
         for (const el of Array.from(document.body.children)) {
-          if (el === created) continue;
+          // The screen-reader announcer (components/LiveAnnouncer.tsx) must keep speaking for the cards themselves.
+          if (el === created || el.hasAttribute("data-live-announcer")) continue;
           hidden.push({ el, inert: el.hasAttribute("inert"), aria: el.getAttribute("aria-hidden") });
           el.setAttribute("inert", "");
           el.setAttribute("aria-hidden", "true");

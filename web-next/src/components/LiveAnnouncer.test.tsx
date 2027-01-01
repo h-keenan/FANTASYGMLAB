@@ -50,6 +50,23 @@ describe("LiveAnnouncer", () => {
     expect(screen.getByTestId("announcer-assertive")).toHaveTextContent("Could not save");
   });
 
+  it("reads two different lines that land together as one, so the first is not lost", () => {
+    render(<LiveAnnouncer />);
+    act(() => {
+      announce("Lineup saved");
+      vi.advanceTimersByTime(20);
+      announce("You are on the clock.");
+      vi.advanceTimersByTime(100);
+    });
+    expect(screen.getByTestId("announcer-polite")).toHaveTextContent("Lineup saved. You are on the clock.");
+    act(() => {
+      vi.advanceTimersByTime(2000);
+      announce("Pick made");
+      vi.advanceTimersByTime(100);
+    });
+    expect(screen.getByTestId("announcer-polite").textContent).toBe("Pick made");
+  });
+
   it("useAnnounceChange skips old content on first render and speaks only changes", () => {
     render(<LiveAnnouncer />);
     const { rerender } = render(<Probe text="Already here" />);
