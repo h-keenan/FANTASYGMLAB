@@ -20,6 +20,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Files allowed to build or render a destination list, each with the reason. */
 const WEB_HOOK_OK = new Map([
+  ["web-next/src/components/PlaceSwitcher.tsx", "the header menu: the same registry, as the grids of the button menu"],
   ["web-next/src/components/NavSheet.tsx", "the shared sheet"],
   ["web-next/src/components/DesktopSidebar.tsx", "the desktop rail: same registry, always-visible form of the same list"],
   ["web-next/src/lib/navDestinations.ts", "defines the hook"],
