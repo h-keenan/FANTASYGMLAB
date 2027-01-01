@@ -515,15 +515,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
                 />
               ))}
             </View>
-          ) : moreRowsStartOpen(group) ? (
-            // A short list is just more of the same list: no toggle to tap.
-            <View key={group.key} testID="pro-comparison">
-              {group.rows.map((row, i) => (
-                <CompareRow key={row.key} title={row.title} freeLine={row.freeLine} proText={row.proText} styles={styles} last={i === group.rows.length - 1} />
-              ))}
-            </View>
           ) : (
             <View key={group.key} testID="pro-comparison">
+              {/* A short list is just more of the same list: no toggle, always open. */}
+              {moreRowsStartOpen(group) ? null : (
               <PressableScale
                 accessibilityRole="button"
                 accessibilityState={{ expanded: moreOpen }}
@@ -535,7 +530,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
                 </AppText>
                 <Ionicons name={moreOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textTertiary} />
               </PressableScale>
-              <Collapse open={moreOpen}>
+              )}
+              <Collapse open={moreRowsStartOpen(group) || moreOpen}>
                 {group.rows.map((row, i) => (
                   <CompareRow
                     key={row.key}
