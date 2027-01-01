@@ -300,7 +300,7 @@ export function PlayerProfileContent({
             </div>
           </PlayerHeroPanel>
           {/* What to do, one tidy row right under the hero: the first action, Compare, Share, and the rest behind More. */}
-          <div className="flex flex-col gap-2" data-testid="player-action-block">
+          <div className="pp-order-1 flex flex-col gap-2" data-testid="player-action-block">
             <PlayerLeagueActions
               leagueId={leagueId}
               leagueName={leagueName}
@@ -325,11 +325,11 @@ export function PlayerProfileContent({
         </div>
 
         <div className="pp-rail">
+          {/* ONE compact strip: value, workload, peak, this season's PPG and usage, last four weeks, next game. */}
           <PlayerStatTiles
-            tiles={strip}
+            tiles={[...strip, ...tiles]}
             compact
-            label="Value summary"
-            testId="player-value-strip"
+            label="Player summary"
             wrapTile={(key, node) =>
               key === "value" ? (
                 <TapForWhy metric="value" variant="tile" spoken="Value">
@@ -340,7 +340,6 @@ export function PlayerProfileContent({
               )
             }
           />
-          <PlayerStatTiles tiles={tiles} compact />
         </div>
 
         <div className="pp-rows pp-order-4">

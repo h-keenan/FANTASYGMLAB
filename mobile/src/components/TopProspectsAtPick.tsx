@@ -66,9 +66,8 @@ export default function TopProspectsAtPick({
       >
         <View style={styles.compactText}>
           <AppText style={styles.title}>Top prospects at your pick</AppText>
-          <AppText style={styles.body}>{message}</AppText>
+          <AppText style={styles.body}>{[chip, message].filter(Boolean).join(' · ')}</AppText>
         </View>
-        {chip ? <ToneBadge label={chip} color={colors.accent} /> : null}
         <Icon name="arrow-right" size="md" color={colors.accent} />
       </PressableScale>
     );

@@ -1406,6 +1406,10 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-insight:has(> .ui-insight-chevron) > .glass-surface {
   padding-inline-end: 1.75rem;
 }
+/* A strip tile is narrow (three or four to a row): its chevron sits in the top corner over the tile's own padding instead of taking a column of its own. */
+.ui-insight.ui-insight--strip:has(> .ui-insight-chevron) > .glass-surface {
+  padding-inline-end: 0.375rem;
+}
 .ui-insight-chevron {
   position: absolute;
   top: 4px;

@@ -1412,6 +1412,10 @@ a {
 @media (max-width: 359.98px) {
   .pp-tiles--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* In the desktop side rail (a third of the page) the four facts sit two by two. */
+@media (min-width: 1024px) {
+  .pp-rail .pp-tiles--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 /* The action row under the hero: the first action, Compare and Share on one wrapping line, the rest behind a More menu. */
 .pp-action-row {
   display: flex;
@@ -1422,8 +1426,9 @@ a {
 .pp-action-row > a,
 .pp-action-row > button:not(.ui-menu-trigger),
 .pp-action-row > span {
-  flex: 1 1 6.5rem;
+  flex: 1 1 4.5rem;
 }
+.pp-action-row > a:first-child:not(:last-child) { flex-basis: 7rem; }
 .pp-action-row .ui-menu { flex: 0 0 auto; }
 .pp-action-more {
   display: inline-flex;
@@ -4848,6 +4853,9 @@ main > header:has(> h1.sr-only:only-child) {
 .page-controls > *,
 .page-controls > .contents > * {
   min-width: 0;
+}
+.page-controls--wrap {
+  flex-wrap: wrap;
 }
 .page-controls .ui-fs {
   flex: 0 0 auto;

@@ -60,10 +60,9 @@ export function TopProspectsAtPick({
       >
         <span className="flex min-w-0 flex-col py-2">
           <span className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>Top prospects at your pick</span>
-          <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{message}</span>
+          <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{[chip, message].filter(Boolean).join(" · ")}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-2" style={{ color: "var(--color-accent)" }}>
-          {chip ? <ToneBadge label={chip} color="var(--color-warning)" /> : null}
+        <span className="shrink-0" style={{ color: "var(--color-accent)" }}>
           <Icon name="arrow-right" size="md" />
         </span>
       </button>

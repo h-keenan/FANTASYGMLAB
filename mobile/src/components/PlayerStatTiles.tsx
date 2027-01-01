@@ -39,10 +39,15 @@ export default function PlayerStatTiles({ tiles, wrapTile, compact = false }: { 
         );
         return wrapTile ? wrapTile(tile.key, node) : node;
   });
-  // Compact and narrow (under 360pt): two rows of two instead of four cramped tiles.
-  if (compact && width < 360 && nodes.length > 2) {
+  // Compact: rows of four (two under 360pt wide); a short last row keeps the same tile width with empty cells.
+  const perRow = compact ? (width < 360 ? 2 : 4) : nodes.length;
+  if (compact && nodes.length > perRow) {
     const rows: React.ReactElement[][] = [];
-    for (let i = 0; i < nodes.length; i += 2) rows.push(nodes.slice(i, i + 2));
+    for (let i = 0; i < nodes.length; i += perRow) {
+      const row = nodes.slice(i, i + perRow);
+      while (row.length < perRow) row.push(<View key={`pad-${i}-${row.length}`} />);
+      rows.push(row);
+    }
     return (
       <View style={styles.rows} testID="player-stat-tiles">
         {rows.map((row, index) => (

@@ -1485,7 +1485,6 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
         peakRatingTile(trend?.points ?? []),
       ].filter((tile): tile is PlayerTile => tile !== null);
-      overview.push(<PlayerStatTiles key="strip" tiles={strip} compact />);
       const headline = headlineRows(stats ?? null, model?.usage_profile, quickViewQuery.data?.league_ppg);
       const ppgRow = headline.find((row) => row.key === 'ppg');
       const usageRow = headline.find((row) => row.key !== 'ppg');
@@ -1497,7 +1496,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         last4Tile(model?.usage_trend ?? null),
         nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
       ].filter((tile): tile is PlayerTile => tile !== null);
-      overview.push(<PlayerStatTiles key="tiles" tiles={tiles} compact />);
+      overview.push(<PlayerStatTiles key="tiles" tiles={[...strip, ...tiles]} compact />);
       // Actions sit under the stat tiles, before the section rows (website order); Compare is always there.
       if (rosterRec || hasNews) overview.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
       const sections = playerSections({
