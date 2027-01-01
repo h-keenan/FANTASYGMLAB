@@ -246,7 +246,7 @@ export function DraftCenterContent({
                   insight: "strategy",
                   glyph: "power",
                   label: "Strategy",
-                  value: posture.strategy_display || "—",
+                  value: posture.strategy_display || "N/A",
                   note: `Power ${formatRank(posture.power_rank, posture.power_rank_tied)} · Franchise ${formatRank(posture.franchise_rank, posture.franchise_rank_tied)}`,
                 },
               ]}

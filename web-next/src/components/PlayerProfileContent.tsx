@@ -35,7 +35,7 @@ import { PlayerScheduleTab } from "@/components/PlayerScheduleTab";
 import { PlayerLeagueActions } from "@/components/PlayerLeagueActions";
 import { PlayerTrendsPanel } from "@/components/PlayerTrendsPanel";
 import { waiverInjuryDisplay } from "@/lib/waiversPresentation";
-import { opportunityLabelTone, rookieBadge, seasonStatGroups, tierOpportunityMismatchCaption } from "@/lib/playerQuickViewPresentation";
+import { opportunityLabelTone, rookieBadge, tierOpportunityMismatchCaption } from "@/lib/playerQuickViewPresentation";
 import { ToneBadge } from "@/components/ToneBadge";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { BRAND_NAME } from "@/lib/brand";
@@ -147,7 +147,7 @@ function SharePlayerButton({ player, leagueId, lens }: { player: RankedPlayer; l
   return (
     <>
       <Button ref={observe} variant="secondary" onClick={onClick} disabled={busy} aria-label="Share card">
-        {copied ? "Copied!" : label("Share")}
+        {copied ? "Copied" : label("Share")}
       </Button>
       {status ? <span role="status" className="text-xs">{status}</span> : null}
     </>

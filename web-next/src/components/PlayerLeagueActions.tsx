@@ -44,6 +44,53 @@ import {
  * Trade Analyzer itself.
  * Rendered inside the caller's existing `.pqv-actions` row.
  */
+/** The player page's "More actions" menu: the league actions that are not the visible primary. */
+function MoreActionsMenu({
+  keys,
+  links,
+  watching,
+  watchBusy,
+  untouchable,
+  untouchableBusy,
+  showUntouchable,
+  onToggleWatch,
+  onToggleUntouchable,
+  onTrack,
+}: {
+  keys: readonly LeagueActionKey[];
+  links: Partial<Record<LeagueActionKey, { label: string; href: string; feature: string }>>;
+  watching: boolean;
+  watchBusy: boolean;
+  untouchable: boolean;
+  untouchableBusy: boolean;
+  showUntouchable: boolean;
+  onToggleWatch: () => void;
+  onToggleUntouchable: () => void;
+  onTrack: (feature: string) => void;
+}) {
+  const items: MenuItem[] = keys.flatMap((key): MenuItem[] => {
+    const link = links[key];
+    if (link) return [{ key, label: link.label, href: link.href, onSelect: () => onTrack(link.feature) }];
+    return [
+      { key: "watch", label: watching ? "Remove from Watchlist" : "Add to Watchlist", onSelect: onToggleWatch, disabled: watchBusy },
+      ...(showUntouchable && watching ? [{ key: "untouchable", label: untouchable ? "Unmark untouchable" : "Mark untouchable", onSelect: onToggleUntouchable, disabled: untouchableBusy }] : []),
+    ];
+  });
+  if (items.length === 0) return null;
+  return (
+    <Menu
+      label="More actions"
+      testId="player-more-actions"
+      items={items}
+      trigger={
+        <span className="pp-action-more" aria-hidden="true">
+          <Icon name="more" size="md" />
+        </span>
+      }
+    />
+  );
+}
+
 export function PlayerLeagueActions({
   leagueId,
   leagueName,
@@ -237,49 +284,46 @@ export function PlayerLeagueActions({
           {playerLeagueStatusLabel(leagueStatus)}
         </span>
       ) : null;
-    const itemFor = (key: LeagueActionKey): MenuItem[] => {
-      if (key === "build_offer") return [{ key, label: "Build an offer", href: offerBuilderHref(leagueId, leagueName, playerId), onSelect: () => trackFeatureUse("pqv_build_offer", { leagueId, dedupe: false }) }];
-      if (key === "add_to_trade") return [{ key, label: "Add to Trade", href: gamePlanTileHref("trade-analyzer", leagueId, leagueName, playerId), onSelect: () => trackFeatureUse("pqv_add_to_trade", { leagueId, dedupe: false }) }];
-      if (key === "find_trades") return [{ key, label: "Find trades", href: gamePlanTileHref("trade-finder", leagueId, leagueName, playerId), onSelect: () => trackFeatureUse("pqv_find_trades", { leagueId, dedupe: false }) }];
-      return [
-        { key: "watch", label: watching ? "Remove from Watchlist" : "Add to Watchlist", onSelect: () => void toggleWatch(), disabled: watchBusy },
-        ...(showUntouchable && watching ? [{ key: "untouchable", label: untouchable ? "Unmark untouchable" : "Mark untouchable", onSelect: () => void toggleUntouchable(), disabled: untouchableBusy }] : []),
-      ];
-    };
     const isFree = leagueStatus?.kind === "free_agent";
     const visibleKey = isFree ? null : order[0] ?? null;
-    const menuItems = (isFree ? order : order.slice(1)).flatMap(itemFor);
-    const primaryItem = visibleKey ? itemFor(visibleKey)[0] : null;
+    const menuKeys = isFree ? order : order.slice(1);
+    const track = (feature: string) => () => trackFeatureUse(feature, { leagueId, dedupe: false });
+    const links: Partial<Record<LeagueActionKey, { label: string; href: string; feature: string }>> = {
+      build_offer: { label: "Build an offer", href: offerBuilderHref(leagueId, leagueName, playerId), feature: "pqv_build_offer" },
+      add_to_trade: { label: "Add to Trade", href: gamePlanTileHref("trade-analyzer", leagueId, leagueName, playerId), feature: "pqv_add_to_trade" },
+      find_trades: { label: "Find trades", href: gamePlanTileHref("trade-finder", leagueId, leagueName, playerId), feature: "pqv_find_trades" },
+    };
+    const primaryLink = visibleKey ? links[visibleKey] : undefined;
     return (
       <>
         {statusLine}
         <div className="pp-action-row" data-testid="player-actions">
           {isFree ? (
-            <ButtonLink variant="primary" href={gamePlanTileHref("waivers", leagueId, leagueName, "")} onClick={() => trackFeatureUse("pqv_view_waivers", { leagueId, dedupe: false })}>
+            <ButtonLink variant="primary" href={gamePlanTileHref("waivers", leagueId, leagueName, "")} onClick={track("pqv_view_waivers")}>
               View on Waivers
             </ButtonLink>
-          ) : primaryItem?.href ? (
-            <ButtonLink variant="primary" href={primaryItem.href} onClick={primaryItem.onSelect}>
-              {primaryItem.label}
+          ) : primaryLink ? (
+            <ButtonLink variant="primary" href={primaryLink.href} onClick={track(primaryLink.feature)}>
+              {primaryLink.label}
             </ButtonLink>
-          ) : primaryItem ? (
-            <Button variant="primary" onClick={primaryItem.onSelect} disabled={primaryItem.disabled}>
-              {primaryItem.label}
+          ) : visibleKey === "watch" ? (
+            <Button variant="primary" onClick={() => void toggleWatch()} disabled={watchBusy}>
+              {watching ? "Remove from Watchlist" : "Add to Watchlist"}
             </Button>
           ) : null}
           {rowTrailing}
-          {menuItems.length > 0 ? (
-            <Menu
-              label="More actions"
-              testId="player-more-actions"
-              items={menuItems}
-              trigger={
-                <span className="pp-action-more" aria-hidden="true">
-                  <Icon name="more" size="md" />
-                </span>
-              }
-            />
-          ) : null}
+          <MoreActionsMenu
+            keys={menuKeys}
+            links={links}
+            watching={watching === true}
+            watchBusy={watchBusy}
+            untouchable={untouchable}
+            untouchableBusy={untouchableBusy}
+            showUntouchable={showUntouchable}
+            onToggleWatch={() => void toggleWatch()}
+            onToggleUntouchable={() => void toggleUntouchable()}
+            onTrack={(feature) => trackFeatureUse(feature, { leagueId, dedupe: false })}
+          />
         </div>
         {watchMessage ? (
           <p className="pqv-action-message" role="status">
