@@ -766,7 +766,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
               >
                 {/* team-tap-exempt: a partner picker pill, tapping selects the trade partner (picker rule); the selected team's sheet opens from the link below */}
                 <TeamAvatar avatarId={team.avatarId} name={team.ownerName} size={16} />
-                <AppText style={[styles.pillText, selectedTeamId === team.rosterId && styles.pillTextActive]} numberOfLines={1}>
+                <AppText style={[styles.pillText, selectedTeamId === team.rosterId && styles.pillTextActive]}>
                   {team.ownerName}
                 </AppText>
               </PressableScale>
@@ -1272,6 +1272,7 @@ function createStyles(colors: ThemeColors) {
   // show next to the owner name — "All Teams" keeps the plain `pill` style
   // since it has no single team/avatar to show.
   teamPill: {
+    maxWidth: 240,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1284,7 +1285,7 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.glassBorder,
   },
   pillActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  pillText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
+  pillText: { flexShrink: 1, fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   pillTextActive: { color: colors.onAccent },
   analyzeButton: { marginBottom: spacing.sm },
   analyzeHint: { color: colors.textTertiary, fontSize: FS.label, marginBottom: spacing.md },

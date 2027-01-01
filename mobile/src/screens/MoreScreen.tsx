@@ -666,7 +666,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           <View style={styles.profileCard}>
             <TeamAvatar avatarId={null} name={profileName} size={56} />
             <View style={styles.profileText}>
-              <AppText style={styles.profileName} numberOfLines={1}>{profileName}</AppText>
+              <AppText style={styles.profileName} numberOfLines={2}>{profileName}</AppText>
               {me?.sleeper_username && (me.email || session?.user?.email) ? (
                 <AppText style={styles.rowDescription} numberOfLines={1}>{me.email || session?.user?.email}</AppText>
               ) : null}
