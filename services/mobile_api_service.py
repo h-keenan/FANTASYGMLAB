@@ -270,6 +270,7 @@ from modules import (
     percentile_explorer,
     player_availability,
     player_quick_view,
+    position_season_stats,
     player_rating_history,
     player_value_trend,
     player_state_authority,
@@ -11772,19 +11773,24 @@ def get_player_quick_view(
         # Not in the valued frame (no FantasyCalc row, filtered out, ...):
         # identity still resolves from Sleeper's directory so the client
         # never has to render "FA" for a player Sleeper lists on a team.
+        # Defenders are never in it, but their season and bio are known.
+        identity = _quick_view_identity(player_id, None)
+        stats, bio = _quick_view_defender(player_id, identity.get("position"))
         return {
             "ok": True,
-            "stats": None,
-            "bio": None,
+            "stats": stats,
+            "bio": bio,
             "model": None,
-            "identity": _quick_view_identity(player_id, None),
-            "reason": "not_found",
+            "identity": identity,
+            "reason": "" if stats or bio else "not_found",
         }
 
     row = matches.iloc[0]
     # The full frame (not `matches`) is the percentile pool: build_stats_view
     # ranks this player against their position inside it.
     stats = player_quick_view.build_stats_view(row, players_df)
+    if stats.position.upper() == "K":
+        stats = _with_kicking_stats(player_id, stats)
     bio = player_quick_view.build_executive_snapshot(row)
     return {
         "ok": True,
@@ -11795,6 +11801,56 @@ def get_player_quick_view(
         "identity": _quick_view_identity(player_id, row),
         "reason": "",
     }
+
+
+def _player_season_stats(player_id: str, season: int) -> dict[str, Any] | None:
+    """One player's kept season (weekly rows included), or None. Best effort: a pop-up never fails over extra stats."""
+
+    try:
+        found = sleeper.get_season_player_stats(season, retain_weekly=True).get(str(player_id))
+    except Exception:
+        logger.warning("quick_view_season_stats_unavailable season=%s", season)
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def _with_kicking_stats(
+    player_id: str, stats: player_quick_view.PlayerQuickViewStats
+) -> player_quick_view.PlayerQuickViewStats:
+    """The kicker's own season with field goals and extra points, matched to the season already shown."""
+
+    if not stats.seasons or stats.seasons[0].season is None:
+        return stats
+    shown = stats.seasons[0]
+    items = position_season_stats.kicking_items(_player_season_stats(player_id, int(shown.season)))
+    if not items:
+        return stats
+    season = dataclasses.replace(shown, key_stats=(*(item for item in shown.key_stats if item.label == "Games"), *items))
+    return dataclasses.replace(stats, seasons=(season, *stats.seasons[1:]))
+
+
+def _quick_view_defender(player_id: str, position: Any) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Season stats and bio for a defender, who has no row in the valued frame. (None, None) for anyone else."""
+
+    if not idp_scoring.is_idp_position(position):
+        return None, None
+    try:
+        directory = (sleeper.get_players() or {}).get(str(player_id))
+    except Exception:
+        directory = None
+    bio = dataclasses.asdict(player_quick_view.build_executive_snapshot(directory)) if isinstance(directory, dict) else None
+    season = sleeper.default_player_stats_season()
+    view = position_season_stats.defender_season(_player_season_stats(player_id, season), season)
+    if view is None:
+        return None, bio
+    return (
+        _quick_view_stats_dict(
+            player_quick_view.PlayerQuickViewStats(
+                seasons=(view,), college=(), college_available=False, position=str(position)
+            )
+        ),
+        bio,
+    )
 
 
 def _quick_view_adp(row: Any, players_df: Any, *, is_rookie: bool) -> dict[str, Any] | None:

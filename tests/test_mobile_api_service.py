@@ -4795,6 +4795,49 @@ def test_quick_view_reports_not_found_for_unknown_player(monkeypatch):
     assert body["reason"] == "not_found"
 
 
+def _quick_view_body(monkeypatch, player_id, *, frame, directory, season_stats):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    with (
+        patch_http("get", return_value=auth_user_response),
+        patch("modules.rankings.load_players", return_value=frame),
+        patch("modules.sleeper.get_players", return_value=directory),
+        patch("modules.sleeper.get_season_player_stats", return_value=season_stats),
+    ):
+        response = client.get(f"/v1/players/{player_id}/quick-view", headers={"Authorization": "Bearer good-token"})
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_quick_view_shows_a_defenders_season_and_bio(monkeypatch):
+    body = _quick_view_body(
+        monkeypatch,
+        "7001",
+        frame=_fake_quick_view_frame(),
+        directory={"7001": {"full_name": "Sample Linebacker", "position": "LB", "team": "KC", "years_exp": 2, "college": "Ohio State"}},
+        season_stats={"7001": {"weekly": [{"week": 1, "games_played": 1, "defensive_snaps": 50, "idp_tkl": 8.0}]}},
+    )
+    assert body["reason"] == ""
+    assert body["stats"]["position"] == "LB"
+    assert [(i["label"], i["value"]) for i in body["stats"]["seasons"][0]["key_stats"]][:2] == [("Games", "1"), ("Tackles", "8")]
+    assert body["stats"]["seasons"][0]["fantasy"] == []
+    assert body["bio"]["years_in_league"] == "2 seasons"
+
+
+def test_quick_view_shows_a_kickers_field_goals(monkeypatch):
+    frame = pd.DataFrame([{"player_id": "8001", "name": "Sample Kicker", "position": "K", "stats_season": 2026, "games_played": 1, "fantasy_points_ppr": 11.0, "ppg": 11.0}])
+    body = _quick_view_body(
+        monkeypatch,
+        "8001",
+        frame=frame,
+        directory={"8001": {"full_name": "Sample Kicker", "position": "K", "team": "KC"}},
+        season_stats={"8001": {"weekly": [{"week": 1, "games_played": 1, "field_goals_made": 3, "field_goals_attempted": 4}]}},
+    )
+    labels = [(i["label"], i["value"]) for i in body["stats"]["seasons"][0]["key_stats"]]
+    assert labels == [("Games", "1"), ("Field Goals", "3/4"), ("Field Goal %", "75%")]
+
+
 def _qv_identity(player_id, row):
     from services import mobile_api_service
 
