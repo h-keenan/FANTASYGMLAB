@@ -316,7 +316,7 @@ export function TradePickerSheet<T = unknown>({
                             className="tps-row-main"
                             aria-pressed={on}
                             disabled={blocked}
-                            aria-label={single ? `Choose ${item.label}` : `${on ? "Remove" : "Add"} ${item.label}`}
+                            aria-label={single ? `Choose ${item.label}` : `Add ${item.label}`}
                             onClick={() => (single ? onApply([item.key]) : dispatch({ type: "toggle", key: item.key, max }))}
                           >
                             <SheetItemIdentity item={item} valueLabel={valueLabel} />

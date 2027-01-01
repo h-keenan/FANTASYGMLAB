@@ -19,3 +19,13 @@ export function pageMetadata(segment: string, options: { signedInOnly?: boolean 
     ...(options.signedInOnly ? { robots: { index: false, follow: false } } : {}),
   };
 }
+
+/**
+ * A title for a page that is not a menu destination (a sub-page of a section, a sign-in-only tool): "Lineup · FantasyDesk".
+ * Same shape as `pageMetadata`, but the words are given here instead of looked up in PAGE_TITLE_BY_SEGMENT, which also feeds the
+ * visible header (adding a row there would change the header). Only the title: descriptions, canonical URLs and indexing stay
+ * with the layout above, which Next.js merges in. scripts/check_web_a11y.mjs fails a route that has no title of its own.
+ */
+export function titleMetadata(title: string): Metadata {
+  return { title: `${title} · ${BRAND_NAME}` };
+}

@@ -195,7 +195,7 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
           {max !== null ? <SimBidField value={bidText} max={max} onChange={setBidText} /> : standing ? <p className="text-sm" style={muted}>{standing}</p> : null}
           <SectionHeading note="Optional">Drop a player</SectionHeading>
           <Surface padding="none">
-            <button type="button" className="w-full p-3 text-left text-sm font-semibold" aria-pressed={drop === null} onClick={() => setDrop(null)}>{drop === null ? "Keep everyone (selected)" : "Keep everyone"}</button>
+            <button type="button" className="w-full p-3 text-left text-sm font-semibold" onClick={() => setDrop(null)}>{drop === null ? "Keep everyone (selected)" : "Keep everyone"}</button>
             {(meta?.roster.drop_candidates ?? []).filter((p) => !p.being_dropped).map((p) => (
               <LeaguePlayerRow key={p.id} player={p} subtitle={p.starting ? `${p.team} · Starting` : p.team} trailing={drop === p.id ? <Tag label="Drop" tone="accent" /> : undefined} onPress={() => setDrop(p.id)} />
             ))}

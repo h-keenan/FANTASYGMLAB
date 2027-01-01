@@ -727,7 +727,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
                             stats={simListStats(p, { adp: false })}
                             onOpen={ctx.openPlayer}
                             selected={drops.includes(p.id)}
-                            trailing={<Button size="sm" variant={drops.includes(p.id) ? "primary" : "secondary"} aria-pressed={drops.includes(p.id)} onClick={() => setDropsFor({ key, ids: toggleDrop(drops, p.id, need) })}>{drops.includes(p.id) ? "Dropping" : "Drop"}</Button>}
+                            trailing={<Button size="sm" variant={drops.includes(p.id) ? "primary" : "secondary"} onClick={() => setDropsFor({ key, ids: toggleDrop(drops, p.id, need) })}>{drops.includes(p.id) ? "Dropping" : "Drop"}</Button>}
                           />
                         </li>
                       ))}

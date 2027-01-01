@@ -63,7 +63,6 @@ export function SimUntouchableToggle({ id, week, player, on, onChanged, onFail }
       size="sm"
       variant="secondary"
       loading={cmd.busy}
-      aria-pressed={value}
       aria-label={`${value ? UNTOUCHABLE_OFF : UNTOUCHABLE_ON}: ${player.name}`}
       title={UNTOUCHABLE_HELP}
       onClick={async () => {

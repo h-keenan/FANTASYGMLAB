@@ -360,7 +360,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
         <button
           type="button"
           aria-pressed={inQueue}
-          aria-label={inQueue ? `Remove ${player.name} from queue` : full ? `Queue is full, ${SIM_QUEUE_MAX} players` : `Queue ${player.name}`}
+          aria-label={`Queue ${player.name}`}
           className="relative inline-flex items-center gap-1 rounded-full px-2 text-caption font-bold after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
           style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: inQueue ? "var(--color-accent-soft)" : "var(--glass-input-bg)" }}
           onClick={() => toggleQueue(row)}

@@ -87,7 +87,7 @@ export function ProspectListRow({
             <button
               type="button"
               onClick={onToggleWatchlist}
-              aria-label={prospect.on_watchlist ? "Unfollow" : "Follow"}
+              aria-label={`Follow ${prospect.name}`}
               aria-pressed={prospect.on_watchlist}
               className="inline-flex items-center justify-center"
               style={{ width: "var(--touch-target-min)", minHeight: "var(--touch-target-min)", color: prospect.on_watchlist ? "var(--color-premium)" : "var(--color-text-secondary)" }}
