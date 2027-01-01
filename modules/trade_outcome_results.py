@@ -41,12 +41,14 @@ codebase — nothing fabricated):
        mobile/src/components/TradeSharePreviewModal.tsx. This sweep
        re-values the same players under the *same* lens (see
        modules.league_value_settings) and compares baseline vs current.
-    2. Real production — modules.sleeper.get_season_player_stats's retained
-       weekly PPR fantasy-points rows for each tracked player, summed over
-       their most recent games since the trade. This is the more concrete,
-       assumption-free signal (no valuation model involved at all), so it's
-       the primary driver of the verdict; value-score trend is secondary,
-       corroborating context.
+    2. Real production — what the trade did to the lineup (see
+       lineup_effect_after_trade): per week since the trade, the best legal
+       lineup with the received players against the same roster with them
+       out and the sent players back, on the league's own points from its
+       weekly matchups. The per-player PPR rows (get_season_player_stats)
+       only decide whether enough games have been played. With no roster or
+       league to work a lineup from there is no points verdict, never a sum
+       of everyone's PPR points; value-score trend is secondary context.
 
 Both signals are optional and independently gated — a row with only one
 signal (e.g. a player_id present but no season stats yet) still gets a
@@ -76,7 +78,7 @@ from typing import Any, Mapping
 import pandas as pd
 from modules import supabase_http
 
-from modules import app_config, league_settings_check, league_value_settings, player_eligibility, rankings, season_clock, sleeper
+from modules import app_config, team_eval, league_settings_check, league_value_settings, player_eligibility, rankings, season_clock, sleeper
 from modules.coerce import float_nan_to_none
 
 PLAYERS_DB_PATH = "data/players.db"
@@ -98,7 +100,11 @@ MIN_GAMES_AFTER_TRADE = 2
 # summary without it was made from a player's most recent games whatever the
 # date, so it can be last season's games from before the trade: readers treat
 # it as not yet judged (current_result_summary) and the sweep redoes it.
-RESULT_BASIS_VERSION = 2
+RESULT_BASIS_VERSION = 3
+# Version 3 judges the production half by the lineup (see lineup_effect_after_trade), not by a raw sum of the traded
+# players' PPR points. A stored version 2 verdict is a raw sum: the sweep redoes it quietly (no push is ever sent from
+# this sweep) and readers show it as stored until then, labelled PPR because it has no `basis`.
+LINEUP_BASIS = "lineup"
 
 # Thresholds below which a delta reads as noise rather than a real signal —
 # deliberately conservative so a marginal edge doesn't get dressed up as a
@@ -164,7 +170,8 @@ def fetch_pending_trade_outcome_results(config: ResultSweepConfig) -> list[dict[
                 # Not yet judged, or judged by the old rule (a verdict with no basis_version).
                 "or": (
                     "(result_computed_at.is.null,"
-                    "and(result_summary->>status.eq.ready,result_summary->>basis_version.is.null))"
+                    "and(result_summary->>status.eq.ready,result_summary->>basis_version.is.null),"
+                    f"and(result_summary->>status.eq.ready,result_summary->>basis_version.neq.{RESULT_BASIS_VERSION}))"
                 ),
                 "outcome_recorded_at": f"lte.{cutoff}",
             },
@@ -415,6 +422,81 @@ def _combine_directions(
     return ("worked_out" if direction > 0 else "didnt_pan_out"), confidence
 
 
+def lineup_effect_after_trade(
+    *,
+    receive_ids: list[str],
+    send_ids: list[str],
+    matchups_by_week: Mapping[int, list[Mapping[str, Any]]],
+    positions: Mapping[str, str],
+    slots: Mapping[str, int],
+    after_week: int,
+) -> dict[str, Any] | None:
+    """What the trade did to the lineup, in the league's own scoring, or None when that cannot be known.
+
+    For each week after the trade that the league has played: the best legal lineup (the one lineup fill,
+    trade_lineup_model.solve_lineup) from the roster as it was that week, against the same roster with the received
+    players taken out and the sent players put back. Points are Sleeper's own per-player `players_points` from the
+    weekly matchups, which are already in the league's scoring. The week's difference is `with - without`.
+
+    Approximated, on purpose: the roster is the one the user's team had each week, so later adds and drops
+    on it are inside both sides (a received player dropped later simply stops counting for the trade), and the
+    counting stops for good once another team holds a received player; the user's
+    team is the one holding most of the received players in the first week they are held; a sent player nobody
+    rosters that week scores 0; kickers and defences follow the league's slots, IDP slots are not scored.
+    """
+
+    from modules import trade_lineup_model
+
+    recv = {str(pid) for pid in receive_ids if pid}
+    sent = {str(pid) for pid in send_ids if pid}
+    if not recv or not sent or not slots or not matchups_by_week:
+        return None
+    roster_id: Any = None
+    weeks: list[dict[str, Any]] = []
+    for week in sorted(w for w in matchups_by_week if isinstance(w, int) and w > after_week):
+        entries = [e for e in (matchups_by_week.get(week) or []) if isinstance(e, Mapping)]
+        points: dict[str, float] = {}
+        for entry in entries:
+            pp = entry.get("players_points")
+            if isinstance(pp, Mapping):
+                for pid, pts in pp.items():
+                    value = float_nan_to_none(pts)
+                    if value is not None:
+                        points[str(pid)] = value
+        if not points or not any(points.values()):
+            continue  # a week not played yet
+        if roster_id is None:
+            best = 0
+            for entry in entries:
+                held = len(recv & {str(p) for p in (entry.get("players") or [])})
+                if held > best:
+                    best, roster_id = held, entry.get("roster_id")
+            if roster_id is None:
+                continue
+        mine = next((e for e in entries if e.get("roster_id") == roster_id), None)
+        if mine is None:
+            continue
+        if any(
+            recv & {str(p) for p in (e.get("players") or [])} for e in entries if e.get("roster_id") != roster_id
+        ):
+            break  # a received player was moved on: from here a later deal decides, and its return would count twice
+        roster = {str(p) for p in (mine.get("players") or [])}
+
+        def _best(ids: set[str]) -> float:
+            candidates = [(pid, positions[pid], points.get(pid, 0.0)) for pid in ids if positions.get(pid)]
+            return trade_lineup_model.solve_lineup(candidates, slots)[0]
+
+        with_trade = _best(roster)
+        without_trade = _best((roster - recv) | sent)
+        weeks.append({"week": week, "with": round(with_trade, 1), "without": round(without_trade, 1)})
+        if len(weeks) >= MAX_WEEKS_CONSIDERED:
+            break
+    if not weeks:
+        return None
+    net = sum(w["with"] - w["without"] for w in weeks)
+    return {"weeks": weeks, "net_points": round(net, 1), "weeks_counted": len(weeks)}
+
+
 def compute_trade_result(
     *,
     trade_summary: Mapping[str, Any],
@@ -422,6 +504,7 @@ def compute_trade_result(
     current_value_by_player: Mapping[str, float],
     stats_by_season: Mapping[int, Mapping[str, Any]],
     now: datetime | None = None,
+    lineup: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Pure computation (no network I/O) — everything provider-facing is
     resolved by the caller first, so this is exhaustively unit-testable
@@ -469,15 +552,20 @@ def compute_trade_result(
     send_value = _side_value(send_assets, current_value_by_player)
     receive_value = _side_value(receive_assets, current_value_by_player)
 
+    # The points verdict is the lineup effect in the league's scoring. With no roster or league to work it out, there
+    # is no points verdict at all (never a raw sum of everyone's PPR points): the value half alone, or "not enough".
     production_signal: dict[str, Any] | None = None
-    if send_production["has_data"] or receive_production["has_data"]:
-        weeks_for_avg = max(send_production["weeks_counted"], receive_production["weeks_counted"], 1)
-        net_points = receive_production["points_ppr"] - send_production["points_ppr"]
-        production_signal = {
-            "net_points_ppr": round(net_points, 1),
-            "avg_net_per_week": round(net_points / weeks_for_avg, 2),
-            "weeks_counted": weeks_for_avg,
-        }
+    if lineup:
+        weeks_counted = int(lineup.get("weeks_counted") or 0)
+        net_points = float(lineup.get("net_points") or 0.0)
+        if weeks_counted > 0:
+            production_signal = {
+                "net_points_ppr": round(net_points, 1),
+                "avg_net_per_week": round(net_points / weeks_counted, 2),
+                "weeks_counted": weeks_counted,
+                "basis": LINEUP_BASIS,
+                "scoring": "league",
+            }
 
     value_signal: dict[str, Any] | None = None
     if send_value["matched"] and receive_value["matched"] and send_value["baseline"] and receive_value["baseline"]:
@@ -554,6 +642,67 @@ def load_valued_players_for_result(lens: str, league_settings: Mapping[str, Any]
     return valued, score_field
 
 
+def _lineup_for_row(
+    trade_summary: Mapping[str, Any],
+    recorded: datetime | None,
+    league_id: str,
+    league: Any,
+    valued_df: pd.DataFrame,
+    matchups_cache: dict[tuple[str, int], list[Mapping[str, Any]]],
+) -> dict[str, Any] | None:
+    """The lineup effect for one trade, from the league's cached weekly matchups; None when the league, its slots, the
+    trade date or the weeks are not available (the result then has no points verdict). Sweep only: a slow provider
+    read never happens on a page load."""
+
+    if recorded is None or not league_id or not isinstance(league, Mapping) or valued_df is None or valued_df.empty:
+        return None
+    window = games_windows(recorded)[0]
+    # Sleeper starts a new league id each season; the ids saved on a trade are the one it was shared in. Only a
+    # league still in the season the games are counted from can be read here.
+    if str(league.get("season") or "") != str(window[0]) or window[0] > season_clock.current_season():
+        return None
+    try:
+        slots = team_eval._lineup_slots(league_value_settings.detect_league_value_settings_from_payload(league))
+    except Exception:
+        return None
+    if "player_id" not in valued_df.columns or "position" not in valued_df.columns:
+        return None
+    positions = {
+        str(pid): str(pos).upper()
+        for pid, pos in zip(valued_df["player_id"].astype(str), valued_df["position"].fillna("").astype(str))
+        if pos
+    }
+    for side in ("send", "receive"):
+        for asset in _tracked_assets(_asset_list(trade_summary, side)):
+            positions.setdefault(_safe_text(asset.get("player_id")), _safe_text(asset.get("position")).upper())
+    from modules import league_recaps
+
+    # Finished weeks only: a week with just its Thursday game played would compare half lineups.
+    weeks = range(window[1] + 1, min(league_recaps.last_scored_week(league), season_clock.REGULAR_SEASON_WEEKS) + 1)
+    matchups: dict[int, list[Mapping[str, Any]]] = {}
+    for week in weeks:
+        if (league_id, week) not in matchups_cache:
+            matchups_cache[(league_id, week)] = sleeper.get_matchups(league_id, week) or []
+        matchups[week] = matchups_cache[(league_id, week)]
+        if not any(
+            float_nan_to_none(pts)
+            for entry in matchups[week]
+            if isinstance(entry, Mapping) and isinstance(entry.get("players_points"), Mapping)
+            for pts in entry["players_points"].values()
+        ):
+            break  # first week not played yet
+        if len([w for w in matchups if matchups[w]]) >= MAX_WEEKS_CONSIDERED + 2:
+            break
+    return lineup_effect_after_trade(
+        receive_ids=[_safe_text(a.get("player_id")) for a in _tracked_assets(_asset_list(trade_summary, "receive"))],
+        send_ids=[_safe_text(a.get("player_id")) for a in _tracked_assets(_asset_list(trade_summary, "send"))],
+        matchups_by_week=matchups,
+        positions=positions,
+        slots=slots,
+        after_week=window[1],
+    )
+
+
 def _current_value_by_player(valued_df: pd.DataFrame, score_field: str) -> dict[str, float]:
     if valued_df is None or valued_df.empty or not score_field or score_field not in valued_df.columns:
         return {}
@@ -602,6 +751,7 @@ def run_trade_outcome_result_sweep(*, environ: dict | None = None, secrets: Any 
     season_stats_cache: dict[int, Mapping[str, Any]] = {}
     valued_cache: dict[tuple[str, str, str], tuple[pd.DataFrame, str]] = {}
     league_payloads: dict[tuple[str, str], Any] = {}
+    matchups_cache: dict[tuple[str, int], list[Mapping[str, Any]]] = {}
 
     for row in pending:
         stats["outcomes_checked"] += 1
@@ -676,12 +826,16 @@ def run_trade_outcome_result_sweep(*, environ: dict | None = None, secrets: Any 
                 valued_cache[cache_key] = load_valued_players_for_result(lens, league_settings)
             valued_df, score_field = valued_cache[cache_key]
             current_value_by_player = _current_value_by_player(valued_df, score_field)
+            lineup = _lineup_for_row(
+                trade_summary, recorded, league_id, league, valued_df, matchups_cache
+            )
 
             result_summary = compute_trade_result(
                 trade_summary=trade_summary,
                 outcome_recorded_at=row.get("outcome_recorded_at"),
                 current_value_by_player=current_value_by_player,
                 stats_by_season=stats_by_season,
+                lineup=lineup,
             )
             store_trade_outcome_result(config, outcome_id=outcome_id, result_summary=result_summary)
             stats["results_computed"] += 1

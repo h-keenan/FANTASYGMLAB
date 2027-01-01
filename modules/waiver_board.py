@@ -723,8 +723,8 @@ def _roster_player_cost(
     }
 
 
-def drop_cost_line(cost: Mapping[str, Any], add_name: str | None) -> str:
-    """One sentence: what you give up and how the add compares."""
+def drop_cost_line(cost: Mapping[str, Any], add_name: str | None, action: str = "drop") -> str:
+    """One sentence: what you give up and how the add compares. A move to IR gives nothing up: he stays on the roster."""
 
     bits = []
     if cost.get("position_rank"):
@@ -732,6 +732,8 @@ def drop_cost_line(cost: Mapping[str, Any], add_name: str | None) -> str:
     if cost.get("ppg") is not None:
         bits.append(f"{cost['ppg']:.1f} ppg")
     bits.append(f"value {cost['value']:,}")
+    if action == "move_to_ir":
+        return f"{cost['name']} ({', '.join(bits)}) moves to IR and stays on your roster."
     line = f"You lose {cost['name']} ({', '.join(bits)})."
     deltas = [f"{cost['value_delta']:+,} value"]
     if cost.get("ppg_delta") is not None:
@@ -900,7 +902,7 @@ def build_waiver_board(
             )
             if drop_cost is not None:
                 drop_cost["lineup_pts_ros"] = (cut.get("effect") or {}).get("lineup_points_ros")
-                drop_cost["text"] = drop_cost_line(drop_cost, base.get("name"))
+                drop_cost["text"] = drop_cost_line(drop_cost, base.get("name"), str(cut.get("action") or "drop"))
             kind = CATEGORY_KIND[cat]
             depth = _depth_context(rvc, row) if cat == "dynasty_upside" else None
             u = usage_for(row) if usage_for else None

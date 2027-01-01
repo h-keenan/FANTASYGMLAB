@@ -83,6 +83,22 @@ def _iso_days_ago(days: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
 
 
+def _lineup(stats, after_week=0, send="1", receive="2"):
+    """The lineup effect of a 1-for-1 in a one-spot league, worked out by the real rule from the same weekly points."""
+    rows = {pid: {g["week"]: g["fantasy_points_ppr"] for g in stats[pid]["weekly"]} for pid in (send, receive)}
+    matchups = {
+        week: [
+            {"roster_id": 1, "players": [receive], "players_points": {receive: rows[receive][week]}},
+            {"roster_id": 2, "players": [send], "players_points": {send: rows[send][week]}},
+        ]
+        for week in rows[send]
+    }
+    return tor.lineup_effect_after_trade(
+        receive_ids=[receive], send_ids=[send], matchups_by_week=matchups,
+        positions={send: "RB", receive: "WR"}, slots={"FLEX": 1}, after_week=after_week,
+    )
+
+
 # A trade recorded in the January offseason: only the 2027 season's games count.
 OFFSEASON_TRADE = "2027-01-20T12:00:00+00:00"
 
@@ -133,6 +149,7 @@ def test_compute_trade_result_production_signal_clearly_worked_out():
         outcome_recorded_at=OFFSEASON_TRADE,
         current_value_by_player={},
         stats_by_season={2027: season_stats},
+        lineup=_lineup(season_stats),
     )
     assert result["status"] == "ready"
     assert result["verdict"] == "worked_out"
@@ -155,6 +172,7 @@ def test_compute_trade_result_didnt_pan_out_when_production_clearly_negative():
         outcome_recorded_at=OFFSEASON_TRADE,
         current_value_by_player={},
         stats_by_season={2027: season_stats},
+        lineup=_lineup(season_stats),
     )
     assert result["verdict"] == "didnt_pan_out"
 
@@ -175,6 +193,7 @@ def test_compute_trade_result_agreeing_signals_yield_high_confidence():
         outcome_recorded_at=OFFSEASON_TRADE,
         current_value_by_player=current_value_by_player,
         stats_by_season={2027: season_stats},
+        lineup=_lineup(season_stats),
     )
     assert result["verdict"] == "worked_out"
     assert result["confidence"] == "high"
@@ -198,6 +217,7 @@ def test_compute_trade_result_conflicting_signals_are_mixed():
         outcome_recorded_at=OFFSEASON_TRADE,
         current_value_by_player=current_value_by_player,
         stats_by_season={2027: season_stats},
+        lineup=_lineup(season_stats),
     )
     assert result["verdict"] == "mixed"
     assert result["confidence"] == "low"
@@ -217,6 +237,7 @@ def test_compute_trade_result_neutral_when_deltas_are_within_noise():
         outcome_recorded_at=OFFSEASON_TRADE,
         current_value_by_player={},
         stats_by_season={2027: season_stats},
+        lineup=_lineup(season_stats),
     )
     assert result["verdict"] == "neutral"
 
@@ -376,11 +397,13 @@ def test_offseason_trade_is_not_judged_from_last_seasons_games():
 
 
 def test_offseason_trade_is_judged_once_enough_new_season_games_exist():
+    stats = {"1": _games([1, 2, 3], 5.0), "2": _games([1, 2, 3], 20.0)}
     result = tor.compute_trade_result(
         trade_summary=_one_for_one(),
         outcome_recorded_at="2027-01-20T12:00:00+00:00",
         current_value_by_player={},
-        stats_by_season={2027: {"1": _games([1, 2, 3], 5.0), "2": _games([1, 2, 3], 20.0)}},
+        stats_by_season={2027: stats},
+        lineup=_lineup(stats),
         now=datetime(2027, 10, 1, tzinfo=timezone.utc),
     )
     assert result["status"] == "ready"
@@ -397,6 +420,7 @@ def test_in_season_trade_counts_only_later_weeks_of_that_season():
         outcome_recorded_at="2026-10-06T12:00:00+00:00",
         current_value_by_player={},
         stats_by_season={2026: stats},
+        lineup=_lineup(stats, after_week=tor.games_windows(datetime(2026, 10, 6, 12, tzinfo=timezone.utc))[0][1]),
         now=datetime(2026, 11, 20, tzinfo=timezone.utc),
     )
     assert result["status"] == "ready"

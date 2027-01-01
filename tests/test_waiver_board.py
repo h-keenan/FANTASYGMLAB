@@ -430,3 +430,12 @@ def test_has_real_role_rules():
     assert wb.has_real_role({"category": "upgrades", "evidence": {"usage": {"snap_pct": 5.0, "volume": None}}}, {"ppg": 9.0}) is False
     assert wb.has_real_role({"category": "upgrades", "evidence": {"usage": None}}, {"ppg": 9.0}) is True
     assert wb.has_real_role({"category": "upgrades", "evidence": {"usage": None}}, {}) is False
+
+
+def test_a_move_to_ir_says_he_stays_on_the_roster_and_never_you_lose():
+    cost = {"name": "Hurt RB", "position": "RB", "position_rank": 9, "ppg": 12.5, "value": 2500, "value_delta": -1200, "ppg_delta": -3.0}
+    ir = wb.drop_cost_line(cost, "Add WR", "move_to_ir")
+    assert ir == "Hurt RB (RB9, 12.5 ppg, value 2,500) moves to IR and stays on your roster."
+    assert "lose" not in ir.lower()
+    assert wb.drop_cost_line(cost, "Add WR", "drop").startswith("You lose Hurt RB")
+    assert wb.drop_cost_line(cost, "Add WR").startswith("You lose Hurt RB")

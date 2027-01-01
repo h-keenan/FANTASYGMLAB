@@ -33,3 +33,17 @@ def test_generated_ts_matches_python():
         capture_output=True, text=True, cwd=ROOT,
     )
     assert result.returncode == 0, result.stdout + "\nRun: python scripts/sync_injury_tone.py"
+
+
+def test_label_table_has_one_short_and_long_form_per_status():
+    from modules import injury_status
+
+    table = injury_status.label_table()
+    assert table["shorts"]["out"] == "OUT" and table["shorts"]["o"] == "OUT"
+    assert table["labels"]["nfi"] == "Non-Football Injury"
+    assert table["labels"]["covid-19"] == "COVID-19 list"
+    assert table["shorts"]["questionable"] == "Q"
+    # Every short code is one the row's own spellings reach.
+    for row in injury_status.ROWS:
+        if row.short:
+            assert table["shorts"][row.label.lower()] == row.short

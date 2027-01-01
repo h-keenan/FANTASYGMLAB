@@ -234,6 +234,7 @@ export const IDENTICAL = [
   "freeLimits.ts",
   "portfolioFree.ts",
   "injuryTone.generated.ts",
+  "injuryLabels.generated.ts",
   "limitWall.ts",
   "lineupSlots.ts",
   "liveFeed.ts",

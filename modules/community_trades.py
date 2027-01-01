@@ -307,7 +307,7 @@ def fetch_reaction_rows(config: CommunityFeedConfig, outcome_ids: Iterable[str])
 def _magnitude_score(result_summary: Mapping[str, Any]) -> float:
     """"Craziest" = biggest real edge, not a complex ranking algorithm (per
     coridian_'s "craziest trades this week" framing and explicit de-
-    emphasis of a strict algorithm). Production (PPR pts/wk) and value-trend
+    emphasis of a strict algorithm). Production (lineup pts/wk; PPR on results made before the lineup rule) and value-trend
     (a %) are different units with no principled single scale to convert
     between them, so this is a simple, documented, deliberately rough
     reconciliation (dividing the value-trend % by 4 puts a "large" value

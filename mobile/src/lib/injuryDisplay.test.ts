@@ -43,7 +43,7 @@ test('injuryAbbreviation maps common statuses to short pill codes', () => {
   assert.equal(injuryAbbreviation('Questionable'), 'Q');
   assert.equal(injuryAbbreviation('QUESTIONABLE'), 'Q');
   assert.equal(injuryAbbreviation('Doubtful'), 'D');
-  assert.equal(injuryAbbreviation('Out'), 'O');
+  assert.equal(injuryAbbreviation('Out'), 'OUT');
   assert.equal(injuryAbbreviation('IR'), 'IR');
   assert.equal(injuryAbbreviation('Injured Reserve'), 'IR');
   assert.equal(injuryAbbreviation('Suspended'), 'SUS');
@@ -63,4 +63,12 @@ import { INJURY_TONE_GOLDEN } from './injuryTone.generated.ts';
 
 test('the TS tone map replays the Python golden rows', () => {
   for (const { status, tone } of INJURY_TONE_GOLDEN) assert.equal(injuryTone(status), tone, status);
+});
+
+test('the short pill code is the one table both clients share: Out is OUT, never O', () => {
+  assert.equal(injuryAbbreviation('Out'), 'OUT');
+  assert.equal(injuryAbbreviation('O'), 'OUT');
+  assert.equal(injuryAbbreviation('Questionable'), 'Q');
+  assert.equal(injuryAbbreviation('Non-Football Injury'), 'NFI');
+  assert.equal(injuryAbbreviation('Hamstring'), 'HAM');
 });

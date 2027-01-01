@@ -640,3 +640,40 @@ def test_every_server_card_builder_uses_the_shared_share_destination():
     assert "fantasygmlab" not in renderer and "fantasydesk.app" not in renderer
     assert "share_card_qr.SHARE_QR_TRACKED_URL" in renderer
     assert "share_card_qr.SHARE_SITE_DOMAIN" in renderer
+
+
+def _hub_idea(**extra):
+    base = {
+        "send_assets": [{"player_id": "1", "label": "Mine WR", "name": "Mine WR", "value_score": 5000}],
+        "receive_assets": [{"player_id": "2", "label": "Their WR", "name": "Their WR", "value_score": 4660}],
+        "my_score": 5000,
+        "their_score": 4660,
+        "trade_gain": -340,
+        "partner_team_name": "Partner",
+    }
+    return {**base, **extra}
+
+
+def test_trade_share_card_uses_the_analyzers_own_band_and_keeps_the_edge_line_consistent():
+    from modules.share_recommendation_cards import build_trade_share_card
+
+    # Raw value says a slight overpay; the Analyzer (value plus lineup fit) graded it FAIR.
+    fair = build_trade_share_card(_hub_idea(analyzer_verdict="FAIR", analyzer_label="FAIR / PREFERENCE"), my_team_name="Mine")
+    assert fair.verdict == "Fair"
+    assert fair.edge_summary == "Edge: Even"
+    assert "Partner" not in fair.edge_summary
+    assert fair.value_change == "-340"
+    accept = build_trade_share_card(_hub_idea(analyzer_verdict="ACCEPT", analyzer_label="ACCEPT"), my_team_name="Mine")
+    assert accept.verdict == "Favorable"
+    assert "Partner" not in accept.edge_summary
+    decline = build_trade_share_card(_hub_idea(analyzer_verdict="DECLINE", analyzer_label="DECLINE", trade_gain=400, their_score=5400), my_team_name="Mine")
+    assert decline.verdict == "Major Overpay"
+    assert decline.edge_summary == "Edge: Partner on lineup fit"
+
+
+def test_trade_share_card_without_an_analyzer_verdict_keeps_the_value_band():
+    from modules.share_recommendation_cards import build_trade_share_card
+
+    card = build_trade_share_card(_hub_idea(), my_team_name="Mine")
+    assert card.verdict in {"Fair", "Slight Overpay", "Major Overpay", "Favorable"}
+    assert card.edge_summary.startswith("Edge: Partner")
