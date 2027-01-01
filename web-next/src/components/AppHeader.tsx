@@ -20,6 +20,7 @@ import { GuestSignOutSheet } from "@/components/GuestSignOutSheet";
 import { Menu } from "@/components/ui/Menu";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { pathOwnsPhoneChrome } from "@/lib/bottomNav";
+import { WideHeaderBack } from "@/components/HeaderBack";
 import { PlaceButton } from "@/components/PlaceButton";
 import { SocialIcon } from "@/components/friends/SocialIcon";
 import { PlaceSwitcherPopover } from "@/components/PlaceSwitcher";
@@ -29,6 +30,7 @@ import { headerSlotsFor, headerTemplateFor, headerTitleFor } from "@/lib/appHead
 import { useShellNav } from "@/lib/useShellNav";
 import { usePlace } from "@/lib/usePlace";
 import { useRouter } from "@/lib/useAppRouter";
+import { useBackTrailTracker } from "@/lib/useBackTrail";
 
 const LEGAL_LINKS: { pageKey: string; label: string }[] = [
   { pageKey: "about_disclaimer", label: "About / Disclaimer" },
@@ -130,9 +132,10 @@ const ICON_BUTTON_STYLE = {
  */
 export function HeaderIconActions() {
   const { session } = useAuth();
+  const pathname = usePathname();
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();
-  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
+  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE, pathname);
   if (!session) return null;
   const name = searchParams.get("name");
   const alertsHref = leagueId
@@ -177,6 +180,7 @@ export function AppHeader() {
   const { session, isGuest, loading, signOut } = useAuth();
   const [guestLeaving, setGuestLeaving] = useState(false);
   const router = useRouter();
+  useBackTrailTracker();
   const pathname = usePathname();
   // Pages with their own phone header + bottom bar (the Fantasy Sim game) hide this one below 768px.
   const ownChrome = Boolean(session) && pathOwnsPhoneChrome(pathname);
@@ -202,6 +206,9 @@ export function AppHeader() {
     >
       <div className="flex flex-wrap items-center justify-between gap-x-1">
       <div className="flex items-center min-w-0">
+        <Suspense fallback={null}>
+          <WideHeaderBack />
+        </Suspense>
         {minimal ? null : (
           <Suspense fallback={null}>
             <WidePlaceControl />

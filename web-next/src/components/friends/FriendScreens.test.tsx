@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, back: vi.fn() }), useParams: () => ({}), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, back: vi.fn() }), useParams: () => ({}), usePathname: () => "/learn/week", useSearchParams: () => new URLSearchParams() }));
 const guest = vi.hoisted(() => vi.fn().mockResolvedValue({ error: null }));
 const auth = vi.hoisted(() => ({ session: null as unknown }));
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: auth.session, signInAsGuest: guest, loading: false }) }));
@@ -149,10 +149,10 @@ describe("lessons", () => {
     expect(push).toHaveBeenCalledWith("/learn/waivers?league=K7M2QX");
   });
 
-  it("the last lesson finishes back at the league", () => {
+  it("the last lesson finishes back at the league (no page before it: the league's own page)", () => {
     render(<LessonView lessonKey="week" leagueCode="K7M2QX" />);
     fireEvent.click(screen.getByRole("button", { name: "Finish lessons" }));
-    expect(push).toHaveBeenCalledWith("/friends/K7M2QX");
+    expect(push).toHaveBeenCalledWith("/sim-lobby/K7M2QX");
   });
 
   it("says so when the answer could not be saved, and the lesson still works", async () => {

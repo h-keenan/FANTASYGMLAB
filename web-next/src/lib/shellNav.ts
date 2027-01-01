@@ -40,14 +40,16 @@ export function shellNavQueryToStore(queryNav: string | null | undefined): "bott
   return queryNav === "bottom" || queryNav === "off" ? queryNav : null;
 }
 
-export type ShellContext = { leagueId: string | null; leagueName: string };
+export type ShellContext = { leagueId: string | null; leagueName: string; /** A Fantasy Sim league code carried as `?league=` (Learn pages): it is not a real league. */ simCode?: string | null };
 
 /**
  * The league the shell should treat as current. League pages carry it in the path (`/x/[leagueId]`); the
  * few account-wide pages reached from inside a league (Trade History) carry it as `?league=` so the bar,
  * title and back target stay in the league instead of silently switching to the outside-league tabs.
  */
-export function shellLeagueContext(pathLeagueId: string | null | undefined, search: { get(key: string): string | null }, unnamed: string): ShellContext {
+export function shellLeagueContext(pathLeagueId: string | null | undefined, search: { get(key: string): string | null }, unnamed: string, pathname?: string | null): ShellContext {
+  // A lesson opened from a Fantasy Sim league carries that league's CODE in `?league=`. It is not one of the person's real leagues.
+  if (!pathLeagueId && (pathname || "").split("/").filter(Boolean)[0] === "learn") return { leagueId: null, leagueName: "", simCode: search.get("league") || null };
   const leagueId = pathLeagueId || search.get("league") || null;
   return { leagueId, leagueName: search.get("name") || (leagueId ? unnamed : "") };
 }
@@ -138,13 +140,17 @@ const PARENT_SEGMENT: Record<string, string> = {
 };
 
 /** The Fantasy Sim league pages belong to the Sim, not to the open real league: each goes back to the page above it. */
-function simParent(parts: string[]): { label: string; href: string } | null {
+function simParent(parts: string[], simCode?: string | null): { label: string; href: string } | null {
   const [root, id, sub] = parts;
   if (root === "sim-daily" && id === "profile" && sub) return { label: "Leaderboard", href: "/sim-daily/leaderboard" };
   if (root === "sim-daily") return { label: TERMS.fantasySim, href: "/gm-game" };
   if (root === "sim-gauntlet" && id === "night") return { label: "The Gauntlet", href: "/sim-gauntlet" };
   if (root === "sim-gauntlet") return { label: TERMS.fantasySim, href: "/gm-game" };
   if (root === "friends" && id === "add") return { label: "Social", href: "/friends" };
+  if (root === "friends" && id && sub === "invite") return { label: "League", href: `/sim-lobby/${encodeURIComponent(id)}` };
+  if (root === "friends" && id) return { label: "Social", href: "/friends" };
+  if (root === "join" && id) return { label: "Social", href: "/friends" };
+  if (root === "learn" && simCode) return { label: "League", href: `/sim-lobby/${encodeURIComponent(simCode)}` };
   if (root !== "sim-leagues" && root !== "sim-lobby") return null;
   if (!id) return { label: TERMS.fantasySim, href: "/gm-game" };
   if (root === "sim-leagues" && id === "profile" && sub) return { label: "Leaderboard", href: "/sim-leagues/leaderboard" };
@@ -161,7 +167,7 @@ export function shellParent(pathname: string | null | undefined, ctx: ShellConte
   const id = ctx.leagueId ? encodeURIComponent(ctx.leagueId) : "";
   const parts = (pathname || "").split("/").filter(Boolean);
   if (segment === "players" && parts.length > 2 && ctx.leagueId) return { label: PAGE_TITLE_BY_SEGMENT.players ?? "Players", href: `/players/${id}${q}` };
-  const sim = simParent(parts);
+  const sim = simParent(parts, ctx.simCode);
   if (sim) return sim;
   const mapped = PARENT_SEGMENT[segment];
   // Under Trades the parent is the first Trades page this league can open; when that is this very page, it is a tab root.

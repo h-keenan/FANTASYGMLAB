@@ -42,7 +42,7 @@ export function GmOrb() {
   const gameStackShown = useSimGameOwnsOrb();
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();
-  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
+  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE, pathname);
   const leagueName = searchParams.get("name") || (leagueId ? UNNAMED_LEAGUE : "");
 
   if (!hydrated || !session) return null; // hydrated: session can resolve before this Suspense boundary hydrates (React #418)

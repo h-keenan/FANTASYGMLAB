@@ -102,6 +102,19 @@ describe("shellBarVisible", () => {
 
 describe("shellParent (back label)", () => {
   const ctx = { leagueId: "L1", leagueName: "My League" };
+  it("Learn with a Sim code goes to that league, not a real league", () => {
+    const fromUrl = shellLeagueContext(null, new URLSearchParams("league=ABCD"), "Unnamed", "/learn/lineups");
+    expect(fromUrl).toMatchObject({ leagueId: null, simCode: "ABCD" });
+    expect(shellParent("/learn/lineups", fromUrl)).toEqual({ label: "League", href: "/sim-lobby/ABCD" });
+    expect(shellLeagueContext(null, new URLSearchParams("league=L1"), "Unnamed", "/trade-history").leagueId).toBe("L1");
+    expect(shellParent("/learn/lineups", { leagueId: null, leagueName: "" })).toEqual({ label: "Your leagues", href: "/" });
+  });
+  it("friends and join pages have parents", () => {
+    const c = { leagueId: null, leagueName: "" };
+    expect(shellParent("/friends/ABCD", c)).toEqual({ label: "Social", href: "/friends" });
+    expect(shellParent("/friends/ABCD/invite", c)).toEqual({ label: "League", href: "/sim-lobby/ABCD" });
+    expect(shellParent("/join/ABCD", c)).toEqual({ label: "Social", href: "/friends" });
+  });
   it("names the parent page", () => {
     expect(shellParent("/trade-analyzer/L1", ctx)).toEqual({ label: "Trade Hub", href: "/trade-hub/L1?name=My%20League" });
     expect(shellParent("/players/L1/4046", ctx)?.label).toBe("Players");
