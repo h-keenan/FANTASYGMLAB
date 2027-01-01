@@ -22,6 +22,7 @@ import { simShowsProjections } from '../lib/simSource';
 import { LeagueScroll } from './SimLeagueChrome';
 import { useDraftRoom, useTicker } from './SimLeagueDraftHooks';
 import { RoomDraftCard } from './SimDraftCard';
+import { SimLeagueReplaceWithStandings } from './SimLeagueReplace';
 import { SimLeagueDraftCommissioner, SimLeagueDraftTeams, SimLeagueScheduled } from './SimLeagueDraftParts';
 import { SimRosterStrip } from './SimRosterStrip';
 import { SkeletonCard } from './Skeleton';
@@ -71,15 +72,10 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
  */
 type Panel = 'clock' | 'board' | 'queue' | 'team';
 
-export function SimLeagueDraft({ id, onOpenLeague }: { id: string; onOpenLeague: () => void }) {
+export function SimLeagueDraft({ id, onOpenLeague, onStandings }: { id: string; onOpenLeague: () => void; onStandings: () => void }) {
   const { room, offsetMs, status, feed } = useDraftRoom(id);
-  if (status.phase === 'gone') {
-    return (
-      <LeagueScroll>
-        <EmptyState icon="people-outline" title={DRAFT_GONE} subtitle="Your league plays without a draft room." actionLabel="Open your league" onPressAction={onOpenLeague} />
-      </LeagueScroll>
-    );
-  }
+  // A league with no live draft open or coming has no draft room to show (and no entry to one): open the standings, replacing this page so Back is not trapped.
+  if (status.phase === 'gone') return <SimLeagueReplaceWithStandings onGo={onStandings} />;
   if (!room) {
     if (status.phase === 'error') {
       return (

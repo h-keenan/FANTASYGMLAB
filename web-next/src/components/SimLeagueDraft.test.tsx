@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DraftRoom, RoomPlayer, RoomPick, RoomTeam } from "@/lib/simLeagueDraft";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 const apiMock = vi.hoisted(() => ({
   getLeagueDraft: vi.fn(),
@@ -155,10 +156,11 @@ describe("the live draft room", () => {
     expect(push).toHaveBeenCalledWith("/sim-leagues/lg1");
   });
 
-  it("a league with no live draft says so", async () => {
+  it("a league with no live draft opens the league standings, replacing the page so Back is not trapped", async () => {
     apiMock.getLeagueDraft.mockResolvedValue({ ok: false, reason: "draft_not_available", message: "This league does not have a live draft." });
     render(<SimLeagueDraft id="lg1" />);
-    expect(await screen.findByText("This league does not have a live draft.")).toBeInTheDocument();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/sim-leagues/lg1/league"));
+    expect(push).not.toHaveBeenCalledWith("/sim-leagues/lg1/league");
   });
 });
 
