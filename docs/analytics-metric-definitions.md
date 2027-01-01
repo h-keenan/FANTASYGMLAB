@@ -87,7 +87,7 @@ The exporter is not in this repo, so this is the exact contract to update (do no
 ## Sequential conversion funnel (2026-12, `modules/onboarding_funnel.py`)
 Exposed as `report.onboarding_conversion` on `GET /v1/founder/analytics` and on the read-only export route below. Aggregates only
 (no account key, anon id, email, name, username or league id). Same cleaned rows and the same stitched person as above.
-- `steps[]` (strict, sequential): visit -> started a league import -> completed an import -> completed sign-up -> viewed a league
+- `steps[]` (SUPERSEDED 2026-12-31, see the section at the end): visit -> started a league import -> completed an import -> completed sign-up -> viewed a league
   (`dashboard_reached` / `first_game_plan_seen` / `league_overview_opened`). A person counts at a step only if they reached the
   previous one and the event is at or after it; `ever_reached_any_order` shows the unordered count (guests usually import before they register).
 - `onboarding_branch[]`: sequential among people who saw onboarding: saw -> connect step -> import started -> import completed.
@@ -126,3 +126,59 @@ and, for a thrown error, `error_class` (`http_401`, `network`, ...). Mobile now 
 - Count tables, rebuilt from fixed fields only and left out when empty: `product_modules` (`module`, `users`, `sessions`, `views`, `meaningful_interactions`; Feature Adoption tab) and `premium` (`event`, `label`, `count`; premium funnel tab).
 - `audience.history` (60 days) is only present with `window=all`: the Audience History tab needs its own `window=all` request.
 - Owner steps: (1) generate a key: `openssl rand -base64 48 | tr -d '\n='`; (2) put `FOUNDER_EXPORT_KEY=<key>` in the API's environment on the box (next to `ANALYTICS_HASH_SALT`) and restart the API; (3) in the desktop exporter, send `Authorization: Bearer <key>` to the URL above instead of a founder user session; keep the key in the exporter's own secret store, never in the repo; (4) to rotate or revoke, change or unset the variable and restart.
+
+
+## Corrections of 2026-12-31 (export schema version 2)
+Audit: "Viewed a league" read 0 and sign-up read 0 or near 0. Causes confirmed in code, then fixed.
+
+**Funnel.** The main chain is now visit, import started, import completed, viewed a league (`steps[].in_chain` true). Sign-up is
+measured on its own beside it (`in_chain` false): `steps[step=signup_completed].persons` is the distinct people with a
+`signup_completed` event in any order (same as `signups_any_order.persons_total`); the real account count is still
+`auth_signups.new_permanent_accounts`. Step keys, their list order and every JSON field are unchanged, so the sheet script keeps
+working; two numbers change meaning, which is why `export_schema_version` is 2: the sign-up `persons` (was strict, usually 0) and
+`first_league_view.persons` (no longer has to come after sign-up). New: `onboarding_conversion.league_views` =
+`{persons, persons_in_chain, returning_without_import_in_window, by_platform}`, the people who viewed a league whether or not they
+imported in the window. Stored web history is recounted at read time under this definition; nothing is rewritten.
+
+**Viewed a league.** Web: the `/dashboard/:id` page view (stored as `dashboard_reached`). App: the server maps the page view
+`mobile/Dashboard` (the Today tab root, `mobile/src/navigation/routeTable.ts`) to the same event, with `platform` ios or android.
+This is a server change, so it also covers app versions already installed. Other app screens are not mapped. App history before
+this release cannot be recovered (no event existed).
+
+**Once per person per UTC day.** A repeat of an "opened" event (route milestones and any event sent with a once key) is decided by
+person, event, UTC day, league key (where known), platform. Write time: the in-process marker now carries the UTC day (it used to
+live until the process restarted, and each of the API processes had its own). It is only an optimisation. Report time is what
+makes it stable across restarts and processes: `analytics_metrics.collapse_daily_repeats` keeps the first stored row per key, using
+only the rows already read (no database read per event, no migration). Cost: up to one stored row per process per person per
+day instead of one in total, and a small in-memory set (cleared each UTC day, capped at 200,000 keys). Rows written by the server
+under a once key carry `props.daily_once`; route-milestone rows are collapsed by event name so older rows are treated alike.
+
+**Failed reads.** If the durable log is configured but the read fails, the report is `available: false`, `read_source:
+"unavailable"`, every number absent, never 0, and the host-local file is no longer substituted. The local file is shown only when no
+durable log is configured, labelled `read_source: "local_jsonl"`. The export adds top-level `available`, `read_source`, `window_key`
+and the same keys inside `report`; a failed export is not cached. Billing-derived Pro rows (trial, subscribed, churned, checkout
+completed, entitlement activated) read `available: false` when the webhook table cannot be read. Retention returns
+`available: false` on a failed read.
+
+**Paging.** The log is read newest first by keyset (`ts`, `id`), not by offset, so live inserts cannot repeat rows; rows are also
+de-duplicated by `id`. A page that fails half way discards everything.
+
+**Windows, bot rule, retention.** Every report reads at least the last 30 days; the bot rule and DAU/WAU/MAU are decided over that
+basis whatever window was asked, then the other counts are cut back to the asked window. Retention uses the same cleaning (test
+rows, bot rule, daily repeats). An unknown export window is a 400 (it used to be answered as 30d).
+
+**Events nothing sends** read `status: "not_tracked"` with `count: null` instead of 0 (`founder_analytics.NOT_TRACKED_EVENTS`); the
+four player pop-up events (`pqv_find_trades`, `pqv_build_offer`, `pqv_add_to_trade`, `pqv_view_waivers`) are now accepted.
+
+**Main actions counted on the server** (`modules/action_counts.py`, `feature_use` feature `action_count`), only after a 2xx answer
+whose body does not say it failed: `lineup_set` (manual save), `draft_started`, `league_created`, `league_joined`,
+`chat_message_sent` (a repeated send is not counted), `web_alerts_opt_in`. Identity is the hashed account key; `source_surface` is
+`web` or `app`; never message text, names or ids. Friends and Sim leagues share these names (the request does not say which).
+Waiver claims happen in Sleeper, so the tap on "Add now in Sleeper" is counted as `feature_use waivers sleeper_add_tapped`. The
+Pro page view was already counted (`premium_viewed`, web and app).
+
+**Privacy.** Account deletion clears the device analytics id, session id, first-touch attribution and (app) the queued events. The web
+sends no analytics when Global Privacy Control or Do Not Track is on.
+
+**Not done:** a settings toggle to opt out, excluding founder and tester accounts (needs a list from the founders), anything that
+needs a database migration or a server setting.
