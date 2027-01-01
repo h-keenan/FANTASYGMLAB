@@ -1102,10 +1102,17 @@ function SetupForm({
         </section>
       </MotionIn>
       ) : null}
-      <SetupStickyBar warning={block}>
+      {/* One primary per step: Next until the last step, then the start. Starting early stays one tap away as the quiet action under the row. */}
+      <SetupStickyBar
+        warning={block}
+        quiet={step < lastStep ? <Button type="submit" variant="ghost" loading={creating} disabled={Boolean(block)}>{league ? "Start the season" : "Start the draft"}</Button> : undefined}
+      >
         <Button type="button" variant="ghost" onClick={step > 0 ? () => setStep(step - 1) : onBack}>Back</Button>
-        {step < lastStep ? <Button type="button" variant="secondary" onClick={() => setStep(step + 1)}>Next: {SIM_SETUP_STEPS[step + 1].title}</Button> : null}
-        <Button type="submit" className="flex-1 glass-start" fullWidth loading={creating} disabled={Boolean(block)}>{league ? "Start the season" : "Start the draft"}</Button>
+        {step < lastStep ? (
+          <Button type="button" className="flex-1" fullWidth onClick={() => setStep(step + 1)}>Next: {SIM_SETUP_STEPS[step + 1].title}</Button>
+        ) : (
+          <Button type="submit" className="flex-1 glass-start" fullWidth loading={creating} disabled={Boolean(block)}>{league ? "Start the season" : "Start the draft"}</Button>
+        )}
       </SetupStickyBar>
     </form>
   );

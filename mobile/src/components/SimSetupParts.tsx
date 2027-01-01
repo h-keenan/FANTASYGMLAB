@@ -231,7 +231,8 @@ export function useSetupBarStacked(): boolean {
 }
 
 /** Pinned above the home indicator while the form scrolls. */
-export function SetupStickyBar({ children, warning }: { children: ReactNode; warning?: string | null }) {
+/** `quiet` is the one secondary action under the row (starting before the last step); the row holds Back and the step's one primary. */
+export function SetupStickyBar({ children, warning, quiet }: { children: ReactNode; warning?: string | null; quiet?: ReactNode }) {
   const { styles } = useStyles();
   const insets = useSafeAreaInsets();
   const stacked = useSetupBarStacked();
@@ -239,6 +240,7 @@ export function SetupStickyBar({ children, warning }: { children: ReactNode; war
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} testID="sim-setup-bar">
       {warning ? <AppText style={styles.warning}>{warning}</AppText> : null}
       <View style={[styles.barRow, stacked ? styles.barRowStacked : null]}>{children}</View>
+      {quiet ? <View style={styles.barQuiet}>{quiet}</View> : null}
     </View>
   );
 }
@@ -246,6 +248,7 @@ export function SetupStickyBar({ children, warning }: { children: ReactNode; war
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     grow: { flex: 1, minWidth: 0 },
+    barQuiet: { alignItems: 'center' },
     card: { gap: spacing.lg },
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     cardTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },

@@ -864,12 +864,16 @@ describe("SimGameContent", () => {
       expect(screen.getByRole("button", { name: "Step 1 of 3: Team" })).toHaveAttribute("aria-current", "step");
       expect(screen.getByTestId("sim-setup-card-start")).toBeInTheDocument();
       expect(screen.queryByTestId("sim-setup-card-difficulty")).not.toBeInTheDocument();
+      // One primary per step: Next now, Start stays as the quiet action under the row.
+      expect(screen.getByRole("button", { name: "Start the draft" })).not.toHaveClass("glass-start");
       fireEvent.click(screen.getByRole("button", { name: "Next: Difficulty" }));
       expect(screen.getByTestId("sim-setup-card-difficulty")).toBeInTheDocument();
       expect(screen.queryByTestId("sim-setup-card-start")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Next: League" }));
       expect(screen.getByRole("switch", { name: "Auto-set my lineup" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Next:/ })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "Start the draft" })).toHaveLength(1);
+      expect(screen.getByRole("button", { name: "Start the draft" })).toHaveClass("glass-start");
       fireEvent.click(screen.getByRole("button", { name: "Back" }));
       expect(screen.getByTestId("sim-setup-card-difficulty")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Start the draft" })).toBeEnabled();
