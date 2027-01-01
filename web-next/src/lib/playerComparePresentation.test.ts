@@ -40,6 +40,7 @@ describe("fillWeeklyPointGaps", () => {
 
 import {
   buildHeadlineRows,
+  rowsWithData,
   buildHeadlineTextRows,
   compareRowWinner,
   nextProjection,
@@ -101,5 +102,17 @@ describe("compare page v2 helpers", () => {
     });
     expect(readRecentOpponents("L")).toEqual([]);
     spy.mockRestore();
+  });
+});
+
+describe("rowsWithData", () => {
+  it("drops a row when both values are missing and keeps one-sided rows", () => {
+    const fmt = (v: number) => String(v);
+    const rows = [
+      { label: "PPG", a: null, b: null, format: fmt },
+      { label: "Next game", a: 12, b: null, format: fmt },
+      { label: "Age", a: 22, b: 30, format: fmt },
+    ];
+    expect(rowsWithData(rows).map((row) => row.label)).toEqual(["Next game", "Age"]);
   });
 });
