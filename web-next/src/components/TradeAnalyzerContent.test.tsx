@@ -271,6 +271,27 @@ describe("TradeAnalyzerContent", () => {
     expect(screen.queryByText("Could not analyze this trade.")).toBeNull();
   });
 
+  it("names the players the analyzer could not find and removes one on its own Remove", async () => {
+    vi.mocked(api.postTradeAnalyzer).mockResolvedValue({
+      ok: true,
+      verdict: null,
+      reason: "assets_unresolved",
+      assets: { requested: 2, resolved: 1, unresolved_ids: ["receive-1"] },
+    });
+    renderPage();
+    addVia("You send", "My RB");
+    addVia("You receive", "Their WR");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Analyze$/ }));
+    });
+    const list = await screen.findByTestId("unresolved-assets");
+    expect(within(list).getByText("Their WR")).toBeInTheDocument();
+    expect(within(list).queryByText("My RB")).toBeNull();
+    fireEvent.click(within(list).getByRole("button", { name: "Remove Their WR" }));
+    expect(screen.queryByTestId("unresolved-assets")).toBeNull();
+    expect(screen.queryByText(/could not be found/)).toBeNull();
+  });
+
   it("shows what the verdict assumed and offers Report a bad verdict with the analyzed trade", async () => {
     vi.mocked(api.postTradeAnalyzer).mockResolvedValue({
       ok: true,
