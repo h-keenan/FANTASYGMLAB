@@ -6,6 +6,7 @@ import Icon from './Icon';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { KIT_MIN_TARGET, listRowSpoken, PRIMITIVE_TEST_IDS } from '../lib/uiPrimitives';
+import { glueFacts } from '../lib/textGlue';
 import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
 /** A value this short ("4-1", "+3.0", "$12") never breaks over two lines; a longer one may wrap. Same number in the web row. */
@@ -72,7 +73,7 @@ export default function ListRow({
       ) : null}
       <View style={styles.main}>
         <AppText style={styles.title}>{title}</AppText>
-        {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}
+        {subtitle ? <AppText style={styles.subtitle}>{glueFacts(subtitle)}</AppText> : null}
       </View>
       {trailing || value ? (
         <View style={[styles.trailing, !trailing && (value?.length ?? 0) <= SHORT_VALUE && styles.trailingShort]}>

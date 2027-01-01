@@ -25,6 +25,7 @@ import {
   type RankingsView,
 } from '../lib/leagueRankingsView';
 import { rankingsRowSignals } from '../lib/rankingsRowSignals';
+import { glueFacts } from '../lib/textGlue';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
 
@@ -97,7 +98,7 @@ function TeamRow({ team, view, total, myRosterId, avatarId, onOpen, divider, sty
           <AppText style={styles.rowName}>{row.name}</AppText>
           {row.mine ? <Tag label={RANKINGS_COPY.you} tone="positive" /> : null}
         </View>
-        <AppText style={styles.muted}>{row.sub}</AppText>
+        <AppText style={styles.muted}>{glueFacts(row.sub)}</AppText>
         {signals.length > 0 ? <AppText style={styles.signals}>{signals.join(' · ')}</AppText> : null}
       </View>
       <View style={styles.metricCol}>
