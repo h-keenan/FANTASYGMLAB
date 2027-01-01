@@ -1,9 +1,11 @@
 "use client";
 
 import { watchlistFullText } from "@/lib/watchlistFull";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/kit";
+import { Icon } from "@/components/ui/Icon";
+import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { api } from "@/lib/api";
 import { leagueActionLayout, type LeagueActionKey } from "@/lib/playerHeroView";
 import { trackFeatureUse } from "@/lib/analytics";
@@ -49,6 +51,7 @@ export function PlayerLeagueActions({
   sourceSurface,
   hideAddToTrade = false,
   showUntouchable = false,
+  rowTrailing,
 }: {
   leagueId: string;
   leagueName: string;
@@ -59,6 +62,12 @@ export function PlayerLeagueActions({
   hideAddToTrade?: boolean;
   /** The player page only: a lock beside "Watching" that marks the player untouchable (same flag as the app and GM Plan). */
   showUntouchable?: boolean;
+  /**
+   * The player page's tidy action row (one row under the hero): the first action (or View on Waivers for a free agent) is
+   * the visible primary, `rowTrailing` (Compare, Share) follows it, and every other league action moves into one "More
+   * actions" menu. Without it the component renders the full stacked list (Quick View, unchanged).
+   */
+  rowTrailing?: ReactNode;
 }) {
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [ownership, setOwnership] = useState<RosterOwnership | null>(null);
@@ -216,6 +225,70 @@ export function PlayerLeagueActions({
   // One primary spans the row; the rest sit two to a row in the grid.
   const slotFor = (key: LeagueActionKey) => (key === primary ? "pqv-action-primary" : "");
   const order = primary ? [primary, ...secondary] : secondary;
+
+  if (rowTrailing !== undefined) {
+    const statusLine =
+      leagueStatus && leagueStatus.kind !== "mine" ? (
+        <span
+          className="pqv-action-status"
+          data-testid="player-league-status"
+          style={{ color: leagueStatus.kind === "free_agent" ? "var(--color-success)" : "var(--color-accent)" }}
+        >
+          {playerLeagueStatusLabel(leagueStatus)}
+        </span>
+      ) : null;
+    const itemFor = (key: LeagueActionKey): MenuItem[] => {
+      if (key === "build_offer") return [{ key, label: "Build an offer", href: offerBuilderHref(leagueId, leagueName, playerId), onSelect: () => trackFeatureUse("pqv_build_offer", { leagueId, dedupe: false }) }];
+      if (key === "add_to_trade") return [{ key, label: "Add to Trade", href: gamePlanTileHref("trade-analyzer", leagueId, leagueName, playerId), onSelect: () => trackFeatureUse("pqv_add_to_trade", { leagueId, dedupe: false }) }];
+      if (key === "find_trades") return [{ key, label: "Find trades", href: gamePlanTileHref("trade-finder", leagueId, leagueName, playerId), onSelect: () => trackFeatureUse("pqv_find_trades", { leagueId, dedupe: false }) }];
+      return [
+        { key: "watch", label: watching ? "Remove from Watchlist" : "Add to Watchlist", onSelect: () => void toggleWatch(), disabled: watchBusy },
+        ...(showUntouchable && watching ? [{ key: "untouchable", label: untouchable ? "Unmark untouchable" : "Mark untouchable", onSelect: () => void toggleUntouchable(), disabled: untouchableBusy }] : []),
+      ];
+    };
+    const isFree = leagueStatus?.kind === "free_agent";
+    const visibleKey = isFree ? null : order[0] ?? null;
+    const menuItems = (isFree ? order : order.slice(1)).flatMap(itemFor);
+    const primaryItem = visibleKey ? itemFor(visibleKey)[0] : null;
+    return (
+      <>
+        {statusLine}
+        <div className="pp-action-row" data-testid="player-actions">
+          {isFree ? (
+            <ButtonLink variant="primary" href={gamePlanTileHref("waivers", leagueId, leagueName, "")} onClick={() => trackFeatureUse("pqv_view_waivers", { leagueId, dedupe: false })}>
+              View on Waivers
+            </ButtonLink>
+          ) : primaryItem?.href ? (
+            <ButtonLink variant="primary" href={primaryItem.href} onClick={primaryItem.onSelect}>
+              {primaryItem.label}
+            </ButtonLink>
+          ) : primaryItem ? (
+            <Button variant="primary" onClick={primaryItem.onSelect} disabled={primaryItem.disabled}>
+              {primaryItem.label}
+            </Button>
+          ) : null}
+          {rowTrailing}
+          {menuItems.length > 0 ? (
+            <Menu
+              label="More actions"
+              testId="player-more-actions"
+              items={menuItems}
+              trigger={
+                <span className="pp-action-more" aria-hidden="true">
+                  <Icon name="more" size="md" />
+                </span>
+              }
+            />
+          ) : null}
+        </div>
+        {watchMessage ? (
+          <p className="pqv-action-message" role="status">
+            {watchMessage}
+          </p>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>

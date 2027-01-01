@@ -1399,6 +1399,42 @@ a {
   padding: var(--space-sm) var(--space-xs);
   border-radius: var(--radius-panel);
 }
+/* The compact strip (signed-in player page): four facts on one line, two by two under 360px. */
+.pp-tiles--compact {
+  grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  gap: var(--space-xs);
+}
+.pp-tiles--compact .pp-tile {
+  padding: var(--space-xs);
+  gap: 0;
+}
+.pp-tiles--compact .pp-tile-value { font-size: var(--text-title); line-height: 1.2; }
+@media (max-width: 359.98px) {
+  .pp-tiles--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The action row under the hero: the first action, Compare and Share on one wrapping line, the rest behind a More menu. */
+.pp-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.pp-action-row > a,
+.pp-action-row > button:not(.ui-menu-trigger),
+.pp-action-row > span {
+  flex: 1 1 6.5rem;
+}
+.pp-action-row .ui-menu { flex: 0 0 auto; }
+.pp-action-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  border-radius: var(--radius-panel);
+  border: var(--border-width-default) solid var(--color-border);
+  color: var(--color-text-secondary);
+}
 .pp-tile-label { order: 2; color: var(--color-text-secondary); }
 .pp-tile-value { order: 1; align-self: stretch; text-align: center; }
 .pp-tile-sub { order: 3; }

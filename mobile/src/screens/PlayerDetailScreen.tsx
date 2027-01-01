@@ -88,6 +88,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
 import HoldWhileClosing from '../components/HoldWhileClosing';
 import GlassCard from '../components/GlassCard';
+import Menu, { type MenuItem } from '../components/Menu';
 import { ListRow, Surface } from '../components/kit';
 import { bioRows } from '../lib/playerHeroView';
 import { listRowDivider } from '../lib/uiPrimitives';
@@ -1293,19 +1294,67 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
           />
         </View>
       ) : null}
-      <View style={styles.playerShareRow}>
-        <PlayerTags tags={tags} />
-        <PressableScale
-          style={styles.playerShareButton}
-          onPress={() => setShareOpen(true)}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={`Share ${player.name ?? 'this player'}'s card`}
-        >
-          <Ionicons name="share-outline" size={18} color={colors.textSecondary} />
-        </PressableScale>
-      </View>
+      <PlayerTags tags={tags} />
     </>
+  );
+  // What to do: ONE tidy row right under the hero (website twin: the player page's action row). The first league action is the
+  // visible primary, then Compare and Share; every other action (trade shortcuts, Watchlist, untouchable) sits behind More.
+  const playerLabel = player.name ?? 'this player';
+  const leagueActions: Array<{ key: string; label: string; a11y: string; onSelect: () => void; disabled?: boolean }> = [
+    ...(tradeShortcuts.canAddToTrade && !tradeShortcuts.canFindTrades
+      ? [{ key: 'offer', label: 'Build an offer', a11y: `Build an offer for ${playerLabel}`, onSelect: () => navigation.push('TradeOffer', { leagueId, leagueName, playerId: player.player_id }) }]
+      : []),
+    ...(tradeShortcuts.canAddToTrade
+      ? [{ key: 'trade', label: 'Add to Trade', a11y: `Add ${playerLabel} to a trade`, onSelect: () => navigation.push('Trades', { leagueId, leagueName, initialTab: 'make', tradePlayer: player }) }]
+      : []),
+    ...(tradeShortcuts.canFindTrades
+      ? [{ key: 'find', label: 'Find trades', a11y: `Find trades for ${playerLabel}`, onSelect: () => navigation.push('Trades', { leagueId, leagueName, initialTab: 'search', tradePlayer: player }) }]
+      : []),
+    ...(hasWatchControls
+      ? [{ key: 'watch', label: watching ? 'Remove from Watchlist' : 'Add to Watchlist', a11y: watching ? `Remove ${playerLabel} from your Watchlist` : `Add ${playerLabel} to your Watchlist`, onSelect: toggleWatch, disabled: watchBusy }]
+      : []),
+  ];
+  const primaryAction = leagueActions.find((action) => action.key !== 'watch') ?? null;
+  const moreItems: MenuItem[] = [
+    ...leagueActions.filter((action) => action !== primaryAction).map((action) => ({ key: action.key, label: action.label, onSelect: action.onSelect, disabled: action.disabled })),
+    ...(hasWatchControls && watching
+      ? [{ key: 'untouchable', label: untouchable ? 'Unmark untouchable' : 'Mark untouchable', onSelect: toggleUntouchable, disabled: untouchableBusy }]
+      : []),
+  ];
+  const actionRowNode = (
+    <View key="action-row" style={styles.topActionRow} testID="player-action-row">
+      {primaryAction ? (
+        <PressableScale style={styles.topPrimary} onPress={primaryAction.onSelect} accessibilityRole="button" accessibilityLabel={primaryAction.a11y} testID="player-primary-action">
+          <AppText style={styles.watchButtonText}>{primaryAction.label}</AppText>
+        </PressableScale>
+      ) : null}
+      <PressableScale
+        style={styles.topSecondary}
+        onPress={() => navigation.navigate('PlayerCompare', { player, leagueId, leagueName })}
+        accessibilityRole="button"
+        accessibilityLabel={`Compare ${playerLabel} with another player`}
+        testID="player-compare-button"
+      >
+        <Ionicons name="swap-vertical-outline" size={14} color={colors.accent} />
+        <AppText style={styles.compareButtonText}>Compare</AppText>
+      </PressableScale>
+      <PressableScale style={styles.topSecondary} onPress={() => setShareOpen(true)} accessibilityRole="button" accessibilityLabel={`Share ${playerLabel}'s card`}>
+        <Ionicons name="share-outline" size={14} color={colors.accent} />
+        <AppText style={styles.compareButtonText}>Share</AppText>
+      </PressableScale>
+      {moreItems.length > 0 ? (
+        <Menu
+          label="More actions"
+          testID="player-more-actions"
+          items={moreItems}
+          trigger={
+            <View style={styles.topMore}>
+              <Icon name="more" size="md" color={colors.textSecondary} />
+            </View>
+          }
+        />
+      ) : null}
+    </View>
   );
   // Bench advice, news, watchlist, compare and the trade shortcuts: one tidy group under the stat tiles (website order).
   const actionGroup = (
@@ -1322,90 +1371,6 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       {hasNews ? (
         <View style={styles.newsRow}>
           <NewsImpactBadge items={newsItems} onPress={() => setNewsModalOpen(true)} />
-        </View>
-      ) : null}
-      <View style={styles.actionRow}>
-        {hasWatchControls ? (
-          <>
-            <PressableScale
-              style={[styles.watchButton, watching && styles.watchButtonActive]}
-              onPress={toggleWatch}
-              disabled={watchBusy}
-              accessibilityRole="button"
-              accessibilityLabel={watching ? `Remove ${player.name ?? 'this player'} from your Watchlist` : `Add ${player.name ?? 'this player'} to your Watchlist`}
-              accessibilityState={{ selected: Boolean(watching), busy: watchBusy }}
-              testID="player-watch-button"
-            >
-              <AppText style={[styles.watchButtonText, watching && styles.watchButtonTextActive]}>
-                {watching ? '★ Watching' : '☆ Add to Watchlist'}
-              </AppText>
-            </PressableScale>
-            {watching ? (
-              <PressableScale
-                style={[styles.untouchableButton, untouchable && styles.untouchableButtonActive]}
-                hitSlop={5}
-                onPress={toggleUntouchable}
-                disabled={untouchableBusy}
-                accessibilityRole="button"
-                accessibilityLabel={untouchable ? 'Remove untouchable flag' : 'Mark untouchable'}
-              >
-                <Ionicons
-                  name={untouchable ? 'lock-closed' : 'lock-open-outline'}
-                  size={16}
-                  color={untouchable ? colors.background : colors.textSecondary}
-                />
-              </PressableScale>
-            ) : null}
-          </>
-        ) : null}
-        <PressableScale
-          style={styles.compareButton}
-          onPress={() => navigation.navigate('PlayerCompare', { player, leagueId, leagueName })}
-          accessibilityRole="button"
-          accessibilityLabel={`Compare ${player.name ?? 'this player'} with another player`}
-          testID="player-compare-button"
-        >
-          <Ionicons name="swap-vertical-outline" size={14} color={colors.accent} />
-          <AppText style={styles.compareButtonText}>Compare</AppText>
-        </PressableScale>
-      </View>
-      {tradeShortcuts.canAddToTrade ? (
-        <View style={styles.actionRow}>
-          <PressableScale
-            style={styles.compareButton}
-            onPress={() =>
-              navigation.push('Trades', { leagueId, leagueName, initialTab: 'make', tradePlayer: player })
-            }
-            accessibilityRole="button"
-            accessibilityLabel={`Add ${player.name ?? 'this player'} to a trade`}
-          >
-            <Ionicons name="swap-horizontal-outline" size={14} color={colors.accent} />
-            <AppText style={styles.compareButtonText}>Add to Trade</AppText>
-          </PressableScale>
-          {!tradeShortcuts.canFindTrades ? (
-            <PressableScale
-              style={styles.compareButton}
-              onPress={() => navigation.push('TradeOffer', { leagueId, leagueName, playerId: player.player_id })}
-              accessibilityRole="button"
-              accessibilityLabel={`Build an offer for ${player.name ?? 'this player'}`}
-            >
-              <Ionicons name="hammer-outline" size={14} color={colors.accent} />
-              <AppText style={styles.compareButtonText}>Build an offer</AppText>
-            </PressableScale>
-          ) : null}
-          {tradeShortcuts.canFindTrades ? (
-            <PressableScale
-              style={styles.compareButton}
-              onPress={() =>
-                navigation.push('Trades', { leagueId, leagueName, initialTab: 'search', tradePlayer: player })
-              }
-              accessibilityRole="button"
-              accessibilityLabel={`Find trades for ${player.name ?? 'this player'}`}
-            >
-              <Icon name="search" size="sm" color={colors.accent} />
-              <AppText style={styles.compareButtonText}>Find trades</AppText>
-            </PressableScale>
-          ) : null}
         </View>
       ) : null}
     </>
@@ -1500,6 +1465,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   // Overview: value trend, the headline tiles, what to do, then the compact reads.
   const overview: React.ReactNode[] = [];
   if (activeTab === 'overview') {
+    overview.push(actionRowNode);
     const trend = trendQuery.data ?? null;
     overview.push(
       <PlayerTrendCard
@@ -1519,7 +1485,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
         peakRatingTile(trend?.points ?? []),
       ].filter((tile): tile is PlayerTile => tile !== null);
-      overview.push(<PlayerStatTiles key="strip" tiles={strip} />);
+      overview.push(<PlayerStatTiles key="strip" tiles={strip} compact />);
       const headline = headlineRows(stats ?? null, model?.usage_profile, quickViewQuery.data?.league_ppg);
       const ppgRow = headline.find((row) => row.key === 'ppg');
       const usageRow = headline.find((row) => row.key !== 'ppg');
@@ -1531,9 +1497,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         last4Tile(model?.usage_trend ?? null),
         nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
       ].filter((tile): tile is PlayerTile => tile !== null);
-      overview.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
+      overview.push(<PlayerStatTiles key="tiles" tiles={tiles} compact />);
       // Actions sit under the stat tiles, before the section rows (website order); Compare is always there.
-      overview.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
+      if (rosterRec || hasNews) overview.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
       const sections = playerSections({
         tier: player.tier,
         opportunityLabel: player.opportunity_label,
@@ -1775,57 +1741,14 @@ function createStyles(colors: ThemeColors) {
   // line with the buttons) — now its own row, positioned above actionRow, so
   // it never crowds or unpredictably wraps against the buttons.
   newsRow: { marginTop: spacing.sm },
+  topActionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  topPrimary: { flexGrow: 1, flexBasis: 110, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.accent },
+  topSecondary: { flexGrow: 1, flexBasis: 90, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder },
+  topMore: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder },
   actionGroup: { gap: spacing.sm },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  // Primary CTA of this row (Magna Carta §17 button hierarchy /
-  // Hierarchy Directive §14: one primary action per module) — solid accent
-  // fill + white bold text, the same filled-button convention this app uses
-  // elsewhere (e.g. PaywallScreen's primaryButton), not a one-off treatment.
-  watchButton: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
-    backgroundColor: colors.accent,
-  },
-  // Already-added state: quieter "done" confirmation rather than a second
-  // competing solid button — accent outline on a neutral fill instead of the
-  // bold CTA treatment above.
-  watchButtonActive: {
-    backgroundColor: colors.backgroundElevated,
-    borderWidth: 1,
-    borderColor: colors.accent,
-  },
   watchButtonText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.onAccent },
-  watchButtonTextActive: { color: colors.accent },
-  untouchableButton: {
-    width: 34,
-    height: 34,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  untouchableButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  // True secondary (ghost/no-border, lighter weight) — no longer shares the
-  // primary button's chrome (same 1px cardBorder + near-equal text weight).
-  compareButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
-  },
   compareButtonText: { fontSize: FS.bodySm, fontWeight: '500', color: colors.accent },
-  // Always-visible row (unlike the conditional tag/news/action rows around
-  // it) so there is a share entry point regardless of watch/news state —
-  // same icon-only "share-outline" treatment TradeHub's share trigger uses.
-  playerShareRow: { flexDirection: 'row', alignItems: 'center' },
-  // marginLeft: 'auto' (not justifyContent on the row) so the button still
-  // pins to the right edge when PlayerTags renders nothing (it returns null
-  // for an empty tag list) instead of collapsing to the row's start.
-  playerShareButton: { alignItems: 'center', justifyContent: 'center', padding: spacing.xs, marginLeft: 'auto' },
   newsImpactBadge: {
     flexDirection: 'row',
     alignItems: 'center',
