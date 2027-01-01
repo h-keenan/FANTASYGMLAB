@@ -7,6 +7,9 @@ import { createPortal } from "react-dom";
 import { OnboardingFeatureCard } from "@/components/OnboardingFeatureCard";
 import { usePortalRoot } from "@/components/OnboardingShell";
 import { Button } from "@/components/Button";
+import { FloatingFooter } from "@/components/ui/FloatingFooter";
+import { RoundButton } from "@/components/ui/RoundButton";
+import { StepProgress } from "@/components/ui/StepProgress";
 import { ONBOARDING_FEATURES } from "@/lib/onboardingFeatures";
 import { BACK_LABEL, NEXT_LABEL, SKIP_LABEL, featureAnchor } from "@/lib/onboardingFlow";
 import { useAnnounceChange } from "@/lib/useAnnounceChange";
@@ -72,16 +75,12 @@ export function OnboardingCarousel({ onDone }: { onDone: () => void; replay?: bo
         }}
         onTouchEnd={(e) => onTouchEnd(e.changedTouches[0]?.clientX ?? 0, e.changedTouches[0]?.clientY ?? 0)}
       >
-        <div className="onboarding-topbar">
-          <span className="onboarding-anchor">{featureAnchor(feature.title, step, featureCount)}</span>
+        <div className="onboarding-topbar onboarding-topbar--steps">
+          {step > 0 ? <RoundButton icon="chevron-left" label={BACK_LABEL} onClick={back} /> : null}
+          <StepProgress label={featureAnchor(feature.title, step, featureCount)} value={step + 1} total={featureCount} />
           <button type="button" onClick={onDone} className="onboarding-skip">
             {SKIP_LABEL}
           </button>
-        </div>
-        <div className="onboarding-dots" aria-hidden="true">
-          {ONBOARDING_FEATURES.map((f, i) => (
-            <span key={f.key} className={`onboarding-dot${i <= step ? " onboarding-dot--active" : ""}`} />
-          ))}
         </div>
 
         <div className="onboarding-scroll">
@@ -91,16 +90,11 @@ export function OnboardingCarousel({ onDone }: { onDone: () => void; replay?: bo
           </div>
         </div>
 
-        <div className="onboarding-footer">
-          {step > 0 ? (
-            <button type="button" onClick={back} className="onboarding-back">
-              {BACK_LABEL}
-            </button>
-          ) : null}
-          <Button onClick={next} className="flex-1" style={{ alignSelf: "auto" }}>
+        <FloatingFooter>
+          <Button onClick={next} fullWidth>
             {step === lastStep ? "Done" : NEXT_LABEL}
           </Button>
-        </div>
+        </FloatingFooter>
       </div>
     </div>,
     portalRoot,

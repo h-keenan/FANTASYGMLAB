@@ -26,7 +26,7 @@ describe("OnboardingCarousel (replay tour)", () => {
   it("shows only the feature slides, ends with Done, and never saves a preference", () => {
     const onDone = vi.fn();
     render(<OnboardingCarousel replay onDone={onDone} />);
-    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(ONBOARDING_FEATURES.length);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", String(ONBOARDING_FEATURES.length));
     for (let i = 0; i < ONBOARDING_FEATURES.length - 1; i += 1) fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -43,7 +43,7 @@ describe("OnboardingCarousel (replay tour)", () => {
 
   it("shows a live example card (shared HeroCard and PhotoRow, labeled sample data) instead of a screenshot", () => {
     render(<OnboardingCarousel replay onDone={vi.fn()} />);
-    expect(screen.getByText("Today, 1 of 8")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Today, 1 of 8" })).toBeInTheDocument();
     expect(screen.getByTestId("onboarding-sample")).toBeInTheDocument();
     expect(screen.getByText("Sample data, not your league")).toBeInTheDocument();
     expect(document.querySelector("img[src*='/onboarding/']")).toBeNull();

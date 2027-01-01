@@ -24,6 +24,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import AppText from '../components/AppText';
 import Button from '../components/Button';
+import FloatingFooter from '../components/FloatingFooter';
+import RoundButton from '../components/RoundButton';
+import StepProgress from '../components/StepProgress';
 import CardFrost from '../components/CardFrost';
 import OnboardingFeatureCard from '../components/OnboardingFeatureCard';
 import PhotoRow from '../components/PhotoRow';
@@ -312,6 +315,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
   }, [currentKey, path, isReplay]);
 
+  // The floating footer's height: the slides pad by it so the last row is never covered.
+  const [footerHeight, setFooterHeight] = useState(0);
   // Set by the first tap that leaves the flow (Skip, Finish, Practice, Connect, Sample), so a double tap cannot leave twice,
   // send the funnel event twice or open the same deep link twice. The screen unmounts when the leave lands.
   const leaving = useRef(false);
@@ -688,9 +693,12 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       {onWelcome ? null : (
         <>
       <View style={[styles.topRow, { paddingTop: insets.top + spacing.sm }]}>
-        <AppText style={styles.anchor} accessibilityRole="header">
-          {isReplay ? featureAnchor(FEATURES[Math.min(index, FEATURES.length - 1)].title, index, stepKeys.length) : stepAnchor(index, path ? stepKeys.length : null)}
-        </AppText>
+        {onboardingBackTarget(index, startIndex) !== null ? <RoundButton icon="chevron-left" label={BACK_LABEL} onPress={() => goTo(index - 1)} /> : null}
+        <StepProgress
+          label={isReplay ? featureAnchor(FEATURES[Math.min(index, FEATURES.length - 1)].title, index, stepKeys.length) : stepAnchor(index, path ? stepKeys.length : null)}
+          value={index + 1}
+          total={isReplay || path ? stepKeys.length : null}
+        />
         <PressableScale
           onPress={onSkip}
           hitSlop={12}
@@ -701,12 +709,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           <AppText style={styles.skipText}>{SKIP_LABEL}</AppText>
         </PressableScale>
       </View>
-      <View style={[styles.segments, !isReplay && !path ? { opacity: 0 } : null]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {stepKeys.map((key, i) => (
-          <View key={key} style={[styles.segment, i <= index ? styles.segmentOn : null]} />
-        ))}
-      </View>
-
         </>
       )}
 
@@ -727,7 +729,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             accessibilityElementsHidden={stepKeys[index] !== key}
             importantForAccessibility={stepKeys[index] === key ? 'auto' : 'no-hide-descendants'}
             style={{ width }}
-            contentContainerStyle={[!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide, keyboardInset > 0 ? { paddingBottom: keyboardInset } : null]}
+            contentContainerStyle={[!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide, showPrimary ? { paddingBottom: footerHeight } : null, keyboardInset > 0 ? { paddingBottom: keyboardInset } : null]}
             showsVerticalScrollIndicator={false}
             // First tap on a button (Join, Find) must act, not just dismiss the keyboard; the focused code box scrolls above the keyboard
             // (iOS: automaticallyAdjustKeyboardInsets; Android, edge-to-edge: the keyboardInset padding above).
@@ -741,29 +743,16 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         ))}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
-        <View style={styles.controlsRow}>
-          {onboardingBackTarget(index, startIndex) !== null && !onWelcome ? (
-            <PressableScale
-              style={styles.backButton}
-              onPress={() => goTo(index - 1)}
-              accessibilityRole="button"
-              accessibilityLabel="Previous slide"
-            >
-              <AppText style={styles.backText}>{BACK_LABEL}</AppText>
-            </PressableScale>
-          ) : null}
-          {showPrimary ? (
-            <Button
-              label={primaryLabel}
-              onPress={onPrimary}
-              disabled={primaryDisabled}
-              disabledReason={primaryDisabled ? PLAIN_COPY.onboardingPickOne : undefined}
-              style={styles.primaryButton}
-            />
-          ) : null}
-        </View>
-      </View>
+      {showPrimary ? (
+        <FloatingFooter onHeight={setFooterHeight}>
+          <Button
+            label={primaryLabel}
+            onPress={onPrimary}
+            disabled={primaryDisabled}
+            disabledReason={primaryDisabled ? PLAIN_COPY.onboardingPickOne : undefined}
+          />
+        </FloatingFooter>
+      ) : null}
     </View>
   );
 }
@@ -777,13 +766,12 @@ function createStyles(colors: ThemeColors) {
       alignSelf: 'center',
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      gap: spacing.md,
       paddingHorizontal: spacing.lg,
       paddingBottom: spacing.xs,
       zIndex: 1,
     },
-    anchor: { fontSize: FS.body, color: colors.textSecondary },
-    skipText: { fontSize: FS.body, fontWeight: '600', color: colors.accent },
+    skipText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.accent },
     skipHit: {
       minHeight: 44,
       minWidth: 44,
@@ -792,13 +780,10 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    segments: { width: '100%', maxWidth: PAGE_MAX_WIDTH, alignSelf: 'center', flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, zIndex: 1 },
     sportCards: { alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.md },
     sportCardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
     sportCardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     sportCardBody: { fontSize: FS.body, color: colors.textSecondary },
-    segment: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.border },
-    segmentOn: { backgroundColor: colors.accent },
     scroll: { flex: 1 },
     slide: {
       flexGrow: 1,
@@ -888,10 +873,5 @@ function createStyles(colors: ThemeColors) {
     teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     teamCode: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
-    footer: { width: '100%', maxWidth: PAGE_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
-    controlsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    backButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
-    backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.accent },
-    primaryButton: { flex: 1 },
   });
 }

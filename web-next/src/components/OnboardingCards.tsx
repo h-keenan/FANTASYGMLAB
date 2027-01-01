@@ -18,6 +18,9 @@ import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
 import { PhotoRow } from "@/components/ui/PhotoRow";
 import { usePortalRoot } from "@/components/OnboardingShell";
+import { RoundButton } from "@/components/ui/RoundButton";
+import { StepProgress } from "@/components/ui/StepProgress";
+import { FloatingFooter } from "@/components/ui/FloatingFooter";
 import { PLAIN_COPY } from "@/lib/experienceCopy";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { TeamHelmet } from "@/components/ui/TeamHelmet";
@@ -238,16 +241,12 @@ export function OnboardingCards({
           </div>
         ) : (
           <>
-            <div className="onboarding-topbar">
-              <span className="onboarding-anchor">{stepAnchor(step, path ? steps.length : null)}</span>
+            <div className="onboarding-topbar onboarding-topbar--steps">
+              <RoundButton icon="chevron-left" label={BACK_LABEL} onClick={() => go(step - 1)} />
+              <StepProgress label={stepAnchor(step, path ? steps.length : null)} value={step + 1} total={path ? steps.length : null} />
               <button type="button" onClick={skip} className="onboarding-skip">
                 {SKIP_LABEL}
               </button>
-            </div>
-            <div className="onboarding-dots" aria-hidden="true" style={path ? undefined : { visibility: "hidden" }}>
-              {steps.map((s, i) => (
-                <span key={s} className={`onboarding-dot${i <= step ? " onboarding-dot--active" : ""}`} />
-              ))}
             </div>
           </>
         )}
@@ -431,33 +430,24 @@ export function OnboardingCards({
           )}
         </div>
 
-        <div className={`onboarding-footer${welcome ? " onboarding-footer--welcome" : ""}`}>
-          {welcome ? (
-            <>
-              <Button onClick={next} fullWidth>
-                {primaryLabel}
-              </Button>
-              {onSignIn ? (
-                <button type="button" onClick={onSignIn} className="onboarding-link">
-                  {HAVE_ACCOUNT_LABEL}
-                </button>
-              ) : null}
-            </>
-          ) : (
-            <>
-              {step > 0 ? (
-                <button type="button" onClick={() => go(step - 1)} className="onboarding-back">
-                  {BACK_LABEL}
-                </button>
-              ) : null}
-              {connectCard || key === "plans" || modeCard ? null : (
-                <Button onClick={next} disabled={key === "level" && !path} disabledReason={key === "level" && !path ? PLAIN_COPY.onboardingPickOne : undefined} className="flex-1" style={{ alignSelf: "auto" }}>
-                  {primaryLabel}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+        {welcome ? (
+          <div className="onboarding-footer onboarding-footer--welcome">
+            <Button onClick={next} fullWidth>
+              {primaryLabel}
+            </Button>
+            {onSignIn ? (
+              <button type="button" onClick={onSignIn} className="onboarding-link">
+                {HAVE_ACCOUNT_LABEL}
+              </button>
+            ) : null}
+          </div>
+        ) : connectCard || key === "plans" || modeCard ? null : (
+          <FloatingFooter>
+            <Button onClick={next} fullWidth disabled={key === "level" && !path} disabledReason={key === "level" && !path ? PLAIN_COPY.onboardingPickOne : undefined}>
+              {primaryLabel}
+            </Button>
+          </FloatingFooter>
+        )}
       </div>
     </div>,
     portalRoot,
