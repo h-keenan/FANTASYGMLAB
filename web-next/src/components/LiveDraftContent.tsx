@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/displayFormat";
 import { Delta } from "@/components/ui/Delta";
 import { AdpCredit, AdpInline } from "@/components/AdpInline";
 import { deltaText } from "@/lib/adpPresentation";
@@ -585,7 +586,7 @@ export function LiveDraftContent({
                 parts={[
                   { key: "pick", text: `Pick ${state.current_pick} · Round ${state.current_round}`, strong: true },
                   { key: "mgr", text: state.current_team_name || state.current_manager_name },
-                  { key: "away", text: state.is_my_pick ? "You are on the clock" : state.picks_until_mine !== null ? `${state.picks_until_mine} picks away` : "Slot unavailable", tone: state.is_my_pick ? "action" : "muted" },
+                  { key: "away", text: state.is_my_pick ? "You are on the clock" : state.picks_until_mine !== null ? `${plural(state.picks_until_mine, "pick")} away` : "Slot unavailable", tone: state.is_my_pick ? "action" : "muted" },
                 ]}
               >
                 <div className="flex flex-col gap-2">
@@ -599,7 +600,7 @@ export function LiveDraftContent({
                   {state.current_manager_name} · {state.current_team_name}
                 </span>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  <span>{state.is_my_pick ? "On the clock" : state.picks_until_mine !== null ? `${state.picks_until_mine} picks away` : "Slot unavailable"}</span>
+                  <span>{state.is_my_pick ? "On the clock" : state.picks_until_mine !== null ? `${plural(state.picks_until_mine, "pick")} away` : "Slot unavailable"}</span>
                   <span>
                     Your next picks: {state.my_upcoming_picks.length > 0 ? state.my_upcoming_picks.map((p) => `#${p}`).join(", ") : "Unavailable"}
                   </span>

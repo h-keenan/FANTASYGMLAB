@@ -21,14 +21,6 @@ FREE_INCLUDES = (
 # Launch-ready Premium depth only — must match effective_entitlement gates.
 PREMIUM_INCLUDED_NOW = (
     ("More next moves", "Expanded Dashboard stack with deeper roster, trade, waiver, and health signals."),
-    # League Pulse is only partly Pro: the mobile Dashboard locks its leader
-    # tiles for Free (mobile/src/screens/DashboardScreen.tsx), but web-next's
-    # League Pulse activity/streak card is free (LeaguePulseCard.tsx). This
-    # names only the gated part.
-    (
-        "League Pulse leaders",
-        "Top contender, rebuilder, draft-capital, and activity leader tiles on the mobile app Dashboard.",
-    ),
     (product_copy.PREMIUM_FULL_TRADE_HUB, "More generated trade ideas, partner context, and player return search."),
     ("Full waiver board", "Stash candidates, watchlist depth, FAAB shortlist, and add/drop context."),
     ("Advanced roster decisions", "Trade-away, hold, drop, Deep Analysis, and bench-insulation reads."),
@@ -60,10 +52,6 @@ PREMIUM_INCLUDED_NOW = (
 # as an offline/fetch-failure fallback only — see mobile/src/screens/PaywallScreen.tsx.
 MOBILE_PREMIUM_BENEFIT_LINES: tuple[dict[str, str], ...] = (
     {"title": "More next moves", "line": "Your full Next Move briefing, not just the top 4"},
-    {
-        "title": "League Pulse leaders",
-        "line": "League Pulse leaders in the mobile app: the league’s top contender, rebuilder, draft capital, and most active manager",
-    },
     {
         "title": "Full waiver board",
         "line": "The complete waiver board: stash candidates, watchlist depth, and a FAAB shortlist",
@@ -132,12 +120,6 @@ def premium_comparison() -> list[dict[str, str]]:
             "label": "Waiver board",
             "free": "Priority Adds",
             "pro": "Full board, stashes, FAAB",
-        },
-        {
-            "key": "league_pulse",
-            "label": "League Pulse leaders",
-            "free": "Activity only",
-            "pro": "Contender, rebuilder, picks",
         },
         {
             "key": "leagues",

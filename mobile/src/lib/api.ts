@@ -3269,6 +3269,8 @@ export interface ScheduleResponse {
   heading?: string;
   /** Plain line under the heading, e.g. "The 2027 schedule is not out yet." Empty when there is nothing to add. */
   notice?: string;
+  /** Only when a league was named: "league" when the projections are in its scoring, "ppr" when its scoring could not be read. */
+  scoring?: "league" | "ppr";
   weeks: ScheduleWeek[];
 }
 
@@ -5537,8 +5539,9 @@ export const api = {
   getPlayerValueSignals: () => authorizedFetch<ValueSignalsResponse>('/v1/players/value-signals'),
   getPlayerCareer: (playerId: string) =>
     authorizedFetch<CareerResponse>(`/v1/players/${encodeURIComponent(playerId)}/career`),
-  getPlayerSchedule: (playerId: string) =>
-    authorizedFetch<ScheduleResponse>(`/v1/players/${encodeURIComponent(playerId)}/schedule`),
+  // With a league the projections are in that league's scoring; without one they are PPR.
+  getPlayerSchedule: (playerId: string, leagueId?: string | null) =>
+    authorizedFetch<ScheduleResponse>(`/v1/players/${encodeURIComponent(playerId)}/schedule${leagueId ? `?league_id=${encodeURIComponent(leagueId)}` : ''}`),
   // A read: it saves nothing and credits nobody (an invite is redeemed by `redeemReferral`).
   lookupSleeperLeagues: (username: string) => {
     const query = username ? `?username=${encodeURIComponent(username)}` : '';

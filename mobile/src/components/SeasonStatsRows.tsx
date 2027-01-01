@@ -1,3 +1,4 @@
+import { plural } from '../lib/displayFormat';
 import React from 'react';
 import { View } from 'react-native';
 
@@ -33,7 +34,7 @@ export default function SeasonStatsRows({
         <View key={season.label}>
           <AppText style={{ fontSize: FS.bodyLg, fontWeight: '700', marginVertical: spacing.sm, color: colors.textPrimary }}>
             {season.label}
-            {season.games != null ? ` · ${season.games} games` : ''}
+            {season.games != null ? ` · ${plural(season.games, 'game')}` : ''}
           </AppText>
           {seasonStatGroups(season)
             .filter((group) => !(hideLegacyUsage && group.title === 'Usage'))

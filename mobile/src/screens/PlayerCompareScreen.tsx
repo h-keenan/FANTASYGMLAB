@@ -34,7 +34,7 @@ import {
   buildHeadlineTextRows,
   headlineWinner,
   nextProjection,
-  ppgFromWeeks,
+  comparePpg,
   scheduleOutlook,
   suggestedOpponents,
   type CompareExtras,
@@ -370,11 +370,12 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     const patch = (next: Partial<HeldCompare>) => {
       if (!cancelled) setHeld((prev) => mergeHeld(prev, key, next));
     };
-    const main = Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerB.player_id)])
+    const main = Promise.all([api.getPlayerQuickView(playerA.player_id, leagueId), api.getPlayerQuickView(playerB.player_id, leagueId)])
       .then(([a, b]) => {
         if (!cancelled) setPullFailed(false);
         patch({
           failed: false,
+          leaguePpg: [a.league_ppg ?? null, b.league_ppg ?? null],
           sides: [
             { player: playerA, overallRating: a.stats?.overall_rating ?? null, model: a.model },
             { player: playerB, overallRating: b.stats?.overall_rating ?? null, model: b.model },
@@ -391,8 +392,8 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     const weeksRead = Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerB.player_id)])
       .then(([a, b]) => patch({ weeks: [a.weeks, b.weeks] }))
       .catch(() => undefined);
-    const scheduleRead = Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerB.player_id)])
-      .then(([a, b]) => patch({ schedules: [a.weeks ?? [], b.weeks ?? []] }))
+    const scheduleRead = Promise.all([api.getPlayerSchedule(playerA.player_id, leagueId), api.getPlayerSchedule(playerB.player_id, leagueId)])
+      .then(([a, b]) => patch({ schedules: [a.weeks ?? [], b.weeks ?? []], scheduleScoring: a.scoring === 'league' && b.scoring === 'league' ? 'league' : 'ppr' }))
       .catch(() => undefined);
     void Promise.all([main, weeksRead, scheduleRead]).then(() => {
       const end = settle.current;
@@ -402,7 +403,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [playerA, playerB, compareAttempt]);
+  }, [playerA, playerB, compareAttempt, leagueId]);
 
   const pull = usePullRefresh(
     useCallback(async () => {
@@ -452,17 +453,20 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     setPicking(null);
   };
 
+  // One scoring for both sides: the league's when both players have it, else PPR (and the row labels say so).
+  const leaguePpg = current?.leaguePpg ?? null;
+  const ppgRead = weeks && leaguePpg ? comparePpg(weeks[0], weeks[1], leaguePpg[0], leaguePpg[1]) : null;
   const extrasFor = (index: 0 | 1): CompareExtras =>
     playerB
       ? {
-          ppg: weeks ? ppgFromWeeks(weeks[index]) : null,
+          ppg: ppgRead ? (index === 0 ? ppgRead.a : ppgRead.b) : null,
           projection: schedules ? nextProjection(schedules[index]) : null,
           schedule: schedules ? scheduleOutlook(schedules[index]) : null,
         }
       : NO_EXTRAS;
   const extrasA = extrasFor(0);
   const extrasB = extrasFor(1);
-  const headlineRows = playerB ? rowsWithData(buildHeadlineRows(playerA, playerB, extrasA, extrasB)) : [];
+  const headlineRows = playerB ? rowsWithData(buildHeadlineRows(playerA, playerB, extrasA, extrasB, { ppg: ppgRead?.scoring, next: current?.scheduleScoring })) : [];
   const headlineTextRows = sides ? buildHeadlineTextRows(sides[0].model, sides[1].model, extrasA, extrasB) : [];
   const valueRows = sides ? buildValueRows(sides[0], sides[1]) : [];
   const modelRows = sides ? rowsWithData(buildModelRows(sides[0], sides[1])) : [];

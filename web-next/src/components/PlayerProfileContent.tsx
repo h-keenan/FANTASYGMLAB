@@ -196,7 +196,7 @@ export function PlayerProfileContent({
       .catch(() => {});
     // The next game tile reads the same schedule the Schedule tab does; best-effort (the tile falls back to the bye week).
     api
-      .getPlayerSchedule(player.player_id)
+      .getPlayerSchedule(player.player_id, leagueId)
       .then((data) => {
         if (!cancelled) setSchedule({ id: player.player_id, data });
       })
@@ -400,7 +400,7 @@ export function PlayerProfileContent({
                     </ExplorerLeagueProvider>
                   ) : null}
                   {tab === "trends" ? <PlayerTrendsPanel playerId={player.player_id} name={name} gradientId="profile-weekly-fill" /> : null}
-                  {tab === "schedule" ? <PlayerScheduleTab playerId={player.player_id} /> : null}
+                  {tab === "schedule" ? <PlayerScheduleTab playerId={player.player_id} leagueId={leagueId} /> : null}
                   {tab === "career" ? <PlayerCareerTab playerId={player.player_id} /> : null}
                   {tab === "news" ? <PlayerNewsTab playerId={player.player_id} availability={identity?.availability ?? null} /> : null}
                   {tab === "model" ? (

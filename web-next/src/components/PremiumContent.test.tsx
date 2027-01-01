@@ -83,7 +83,7 @@ describe("PremiumContent", () => {
 
     const preview = screen.getByTestId("pro-preview");
     expect(screen.getByRole("heading", { level: 1, name: "Make the right call every week" })).toBeInTheDocument();
-    expect(preview.querySelectorAll("li")).toHaveLength(6); // the three weekly rows, then the three more-with-Pro rows, all open
+    expect(preview.querySelectorAll("li")).toHaveLength(5); // the three weekly rows, then the two more-with-Pro rows, all open
     expect(within(preview).getByText("Free: top 4")).toBeInTheDocument();
     expect(within(preview).getByText("Every idea")).toBeInTheDocument();
     expect(within(preview).getByText("Free: priority adds")).toBeInTheDocument();

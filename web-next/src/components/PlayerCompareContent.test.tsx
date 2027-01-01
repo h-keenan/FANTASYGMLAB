@@ -100,7 +100,7 @@ describe("PlayerCompareContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Compare with Player Two" }));
 
     expect(await screen.findByTestId("compare-grid")).toBeInTheDocument();
-    await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("p2"));
+    await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("p2", "L1"));
     expect(JSON.parse(window.localStorage.getItem("u:user-1:fgl:compare-recent:L1") ?? "[]")).toEqual(["p2"]);
   });
 
@@ -270,5 +270,49 @@ describe("PlayerCompareContent", () => {
 
     await waitFor(() => expect(api.getPlayerWeeklyStats).toHaveBeenCalled());
     expect(screen.queryByText("Points By Week")).not.toBeInTheDocument();
+  });
+
+  it("reads both players in the league it is opened in and shows that league's PPG and next game", async () => {
+    vi.mocked(api.getPlayerQuickView).mockImplementation((playerId: string) =>
+      Promise.resolve({ ...quickViewResult(model({})), league_ppg: playerId === "p1" ? 11.1 : 12.2 }),
+    );
+    const week = { week: 9, opponent: "DAL", is_home: true, spread_line: null, total_line: null, played: false, team_score: null, opponent_score: null, bye: false, opponent_defense_tier: null };
+    vi.mocked(api.getPlayerSchedule).mockImplementation((playerId: string) =>
+      Promise.resolve({
+        ok: true,
+        team: "SF",
+        scoring: "league",
+        weeks: [{ ...week, projection: { status: "ok", point_estimate: playerId === "p1" ? 9.5 : 10.5, low: 1, high: 2, confidence: "high", opponent: "DAL" } }],
+      } as never),
+    );
+
+    render(<PlayerCompareContent leagueId="L1" leagueName="Dynasty Overlords" playerA={PLAYER_A} initialPlayerB={PLAYER_B} pool={POOL} />);
+
+    expect(await screen.findByText("PPG")).toBeInTheDocument();
+    expect(screen.getByText("Next game")).toBeInTheDocument();
+    expect(screen.getByText("11.1")).toBeInTheDocument();
+    expect(screen.getByText("10.5")).toBeInTheDocument();
+    expect(api.getPlayerSchedule).toHaveBeenCalledWith("p1", "L1");
+    expect(api.getPlayerSchedule).toHaveBeenCalledWith("p2", "L1");
+  });
+
+  it("labels the numbers PPR when the league's scoring is not available", async () => {
+    vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickViewResult(model({})));
+    vi.mocked(api.getPlayerWeeklyStats).mockResolvedValue(
+      weeklyStatsResult([{ week: 1, fantasy_points_ppr: 10, snap_share: null }]),
+    );
+    const week = { week: 9, opponent: "DAL", is_home: true, spread_line: null, total_line: null, played: false, team_score: null, opponent_score: null, bye: false, opponent_defense_tier: null };
+    vi.mocked(api.getPlayerSchedule).mockResolvedValue({
+      ok: true,
+      team: "SF",
+      scoring: "ppr",
+      weeks: [{ ...week, projection: { status: "ok", point_estimate: 9.5, low: 1, high: 2, confidence: "high", opponent: "DAL" } }],
+    } as never);
+
+    render(<PlayerCompareContent leagueId="L1" leagueName="Dynasty Overlords" playerA={PLAYER_A} initialPlayerB={PLAYER_B} pool={POOL} />);
+
+    expect(await screen.findByText("PPR PPG")).toBeInTheDocument();
+    expect(screen.getByText("PPR next game")).toBeInTheDocument();
+    expect(screen.queryByText("PPG")).not.toBeInTheDocument();
   });
 });

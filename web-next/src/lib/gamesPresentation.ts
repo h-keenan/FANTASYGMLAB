@@ -4,6 +4,8 @@
  * `reason` code from modules/games.py or modules/playoff_simulator.py.
  */
 
+import { formatSigned } from "./displayFormat.ts";
+
 export const GAMES_REASON_MESSAGES: Record<string, string> = {
   offseason: "Opens once the regular season starts.",
   no_playoff_format: "This league has no playoff format set yet.",
@@ -55,9 +57,7 @@ export function formatTitleOdds(value: number | null | undefined): string {
 
 /** "+4.2" / "-1.0" / "0.0" for a points change. */
 export function formatDelta(value: number, digits = 1): string {
-  const fixed = value.toFixed(digits);
-  if (Number(fixed) === 0) return (0).toFixed(digits);
-  return value > 0 ? `+${fixed}` : fixed;
+  return formatSigned(value, digits);
 }
 
 /** Seed moves: negative is better (a lower seed number). */

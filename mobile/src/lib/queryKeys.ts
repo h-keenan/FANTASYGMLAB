@@ -105,8 +105,9 @@ export const queryKeys = {
   playerRatingHistoryYear: (playerId: string) =>
     [...userScopeKey(), 'player-rating-history-365', playerId] as const,
   // Player Detail's next-game tile (the Schedule tab reads the same endpoint).
-  playerSchedule: (playerId: string) =>
-    [...userScopeKey(), 'player-schedule', playerId] as const,
+  // The league is part of the key: the projections on it are in that league's scoring.
+  playerSchedule: (playerId: string, leagueId?: string | null) =>
+    [...userScopeKey(), 'player-schedule', playerId, 'in-league', leagueId ?? 'none'] as const,
   playerValueSignals: () => [...userScopeKey(), 'player-value-signals'] as const,
   // PortfolioScreen's cross-league GET /v1/portfolio — no per-league params
   // (the lens is server-defaulted), so this is a single flat key per user,

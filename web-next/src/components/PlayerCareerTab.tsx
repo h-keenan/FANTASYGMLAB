@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/displayFormat";
 import { Icon } from "@/components/ui/Icon";
 import { useEffect, useState } from "react";
 
@@ -44,7 +45,7 @@ function CareerSeasonCard({
       >
         <h3 style={{ margin: 0 }}>
           {label}
-          {season.games != null ? ` · ${season.games} games` : ""}
+          {season.games != null ? ` · ${plural(season.games, "game")}` : ""}
           {season.age != null ? ` · Age ${season.age}` : ""}
         </h3>
         <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>

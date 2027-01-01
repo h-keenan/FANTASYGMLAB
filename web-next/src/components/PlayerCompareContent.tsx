@@ -26,12 +26,13 @@ import {
   hasAnyValue,
   rowsWithData,
   nextProjection,
-  ppgFromWeeks,
+  comparePpg,
   readRecentOpponents,
   rememberOpponent,
   scheduleOutlook,
   suggestedOpponents,
   type CompareExtras,
+  type CompareScoring,
   type CompareRow,
   type CompareTextRow,
 } from "@/lib/playerComparePresentation";
@@ -388,6 +389,9 @@ export function PlayerCompareContent({
   const [scheduleA, setScheduleA] = useState<ScheduleWeek[]>([]);
   const [scheduleB, setScheduleB] = useState<ScheduleWeek[]>([]);
   const [scheduleLoadedFor, setScheduleLoadedFor] = useState<string | null>(null);
+  // The scoring the schedule projections are in, and the league points per game the quick views sent (null when they sent none).
+  const [scheduleScoring, setScheduleScoring] = useState<CompareScoring>("ppr");
+  const [leaguePpg, setLeaguePpg] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
   // The pair a read failed for (compared with the pair on screen, so a failure never carries over to a new pair), and the Retry counter.
   const [failedFor, setFailedFor] = useState<{ models: string | null; weekly: string | null; schedule: string | null }>({ models: null, weekly: null, schedule: null });
   const [readAttempt, setReadAttempt] = useState(0);
@@ -401,17 +405,19 @@ export function PlayerCompareContent({
   useEffect(() => {
     if (!playerBId) return;
     let cancelled = false;
-    Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerBId)])
+    Promise.all([api.getPlayerQuickView(playerA.player_id, leagueId), api.getPlayerQuickView(playerBId, leagueId)])
       .then(([a, b]) => {
         if (cancelled) return;
         setModelA(a.model);
         setModelB(b.model);
+        setLeaguePpg({ a: a.league_ppg ?? null, b: b.league_ppg ?? null });
         setFailedFor((f) => ({ ...f, models: null }));
       })
       .catch(() => {
         if (!cancelled) {
           setModelA(null);
           setModelB(null);
+          setLeaguePpg({ a: null, b: null });
           setFailedFor((f) => ({ ...f, models: `${playerA.player_id}|${playerBId}` }));
         }
       })
@@ -421,7 +427,7 @@ export function PlayerCompareContent({
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerBId, readAttempt]);
+  }, [playerA.player_id, playerBId, readAttempt, leagueId]);
 
   useEffect(() => {
     if (!playerBId) return;
@@ -453,11 +459,12 @@ export function PlayerCompareContent({
   useEffect(() => {
     if (!playerBId) return;
     let cancelled = false;
-    Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerBId)])
+    Promise.all([api.getPlayerSchedule(playerA.player_id, leagueId), api.getPlayerSchedule(playerBId, leagueId)])
       .then(([a, b]) => {
         if (cancelled) return;
         setScheduleA(a.weeks ?? []);
         setScheduleB(b.weeks ?? []);
+        setScheduleScoring(a.scoring === "league" && b.scoring === "league" ? "league" : "ppr");
         setFailedFor((f) => ({ ...f, schedule: null }));
       })
       .catch(() => {
@@ -473,7 +480,7 @@ export function PlayerCompareContent({
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerBId, readAttempt]);
+  }, [playerA.player_id, playerBId, readAttempt, leagueId]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
   const [pickSearchAttempt, setPickSearchAttempt] = useState(0);
@@ -523,18 +530,21 @@ export function PlayerCompareContent({
   const readFailed = pairKey !== null && (failedFor.models === pairKey || failedFor.weekly === pairKey || failedFor.schedule === pairKey);
   const scheduleReady = loaded(pairKey, scheduleLoadedFor);
   const weeklyReady = loaded(pairKey, weeklyLoadedFor);
+  // One scoring for both sides: the league's when both players have it, else PPR (and the row labels say so).
+  const ppgRead = comparePpg(weeksA, weeksB, leaguePpg.a, leaguePpg.b);
+  const ppgReady = weeklyReady && modelsReady;
   const extrasA: CompareExtras = playerB
-    ? { ppg: weeklyReady ? ppgFromWeeks(weeksA) : null, projection: scheduleReady ? nextProjection(scheduleA) : null, schedule: scheduleReady ? scheduleOutlook(scheduleA) : null }
+    ? { ppg: ppgReady ? ppgRead.a : null, projection: scheduleReady ? nextProjection(scheduleA) : null, schedule: scheduleReady ? scheduleOutlook(scheduleA) : null }
     : NO_EXTRAS;
   const extrasB: CompareExtras = playerB
-    ? { ppg: weeklyReady ? ppgFromWeeks(weeksB) : null, projection: scheduleReady ? nextProjection(scheduleB) : null, schedule: scheduleReady ? scheduleOutlook(scheduleB) : null }
+    ? { ppg: ppgReady ? ppgRead.b : null, projection: scheduleReady ? nextProjection(scheduleB) : null, schedule: scheduleReady ? scheduleOutlook(scheduleB) : null }
     : NO_EXTRAS;
   const showWeeklyPoints =
     playerB !== null &&
     weeklyReady &&
     weeklySeason !== null &&
     (weeksA.some((week) => week.fantasy_points_ppr != null) || weeksB.some((week) => week.fantasy_points_ppr != null));
-  const headlineRows = playerB ? rowsWithData(buildHeadlineRows(playerA, playerB, extrasA, extrasB)) : [];
+  const headlineRows = playerB ? rowsWithData(buildHeadlineRows(playerA, playerB, extrasA, extrasB, { ppg: ppgRead.scoring, next: scheduleScoring })) : [];
   const headlineTextRows = playerB ? buildHeadlineTextRows(shownModelA, shownModelB, extrasA, extrasB) : [];
   const modelRows = playerB ? rowsWithData(buildModelRows(shownModelA, shownModelB)) : [];
   const showModelRows = playerB !== null && hasAnyValue(modelRows);

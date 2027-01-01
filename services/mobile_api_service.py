@@ -1822,7 +1822,6 @@ def _fetch_profile_fields_uncached(config: dict, user_id: str, access_token: str
 # fails, so this is strictly a server-side belt-and-suspenders default.
 _FALLBACK_PREMIUM_BENEFIT_LINES = [
     "Your full Next Move briefing, not just the top 4",
-    "League Pulse leaders in the mobile app: the league’s top contender, rebuilder, draft capital, and most active manager",
     "The complete waiver board: stash candidates, watchlist depth, and a FAAB shortlist",
     "Every Trade Hub idea, not just the first 2",
     "GM Targets watchlist up to 50 players (Free is capped at 3)",
@@ -4971,14 +4970,10 @@ def get_league_team_sheet(
                     players_lookup=sleeper.get_players(),
                     projection_context=context,
                 )
-                # A team total is a sum, so it uses the mean-calibrated estimate (the median-like
-                # point_estimate under-sums a lineup by 6-8 points); older payloads fall back to it.
-                points = [
-                    float(_proj.get("mean_estimate") if isinstance(_proj.get("mean_estimate"), (int, float)) else _proj.get("point_estimate"))
-                    for _proj in ((p.get("projection") or {}) for p in side.get("starters") or [])
-                    if isinstance(_proj.get("mean_estimate"), (int, float)) or isinstance(_proj.get("point_estimate"), (int, float))
-                ]
-                projected_total = round(sum(points), 1) if points else None
+                # A team total is a sum, so it is the shared mean-basis total (the median-like point_estimate
+                # under-sums a lineup by 6-8 points): the same figure Matchup shows for this team.
+                total = matchup_win_probability.team_projected_total(side.get("starters") or [])
+                projected_total = round(total, 1) if total is not None else None
         except Exception:
             projected_total = None
 
@@ -8535,6 +8530,27 @@ def post_trade_analyzer(
     return result
 
 
+def _untouchable_sent_caution(
+    user: dict[str, Any], league_id: str, send_assets: list[dict[str, Any]], send_player_ids: list[str]
+) -> dict[str, Any] | None:
+    """The Analyzer's one extra line when the send side holds a player the person marked untouchable.
+
+    Silent for a signed-out caller, an empty list, a trade that sends no player, and a failed read
+    (the cached GM Targets read is skipped entirely when no player is sent)."""
+
+    user_id = str(user.get("id") or "")
+    if not user_id or not send_player_ids:
+        return None
+    try:
+        _targets, untouchable_ids = _fetch_gm_target_player_ids(
+            auth_supabase.get_supabase_config(), user_id, str(user.get("_access_token") or ""), league_id
+        )
+    except GmTargetsUnavailable:
+        logger.warning("untouchable caution skipped: gm targets unavailable (league=%s)", league_id)
+        return None
+    return trade_cautions.untouchable_sent(send_assets, untouchable_ids, gm_targets.normalize_player_id)
+
+
 def _compute_trade_analyzer(
     body: TradeAnalyzerRequest,
     league_id: str,
@@ -8916,6 +8932,10 @@ def _compute_trade_analyzer(
     # can be sent today (modules.league_calendar).
     trade_window = league_calendar.trade_window(league)
     verdict_public = verdict.to_public_dict()
+    untouchable_line = _untouchable_sent_caution(user, league_id, send_assets, body.send_player_ids)
+    if untouchable_line is not None:
+        # One added line; the grade, the numbers and the label were decided above and stay as they are.
+        verdict_public["cautions"] = [*(verdict_public.get("cautions") or []), untouchable_line]
     model_status.merge_into(analyzer_status, fit.get("model_status"))
     if counter_search_status:
         # Lets clients say "No better package found" instead of showing a
@@ -12584,6 +12604,7 @@ def _with_game_weather(summary: dict[str, Any], result: dict[str, Any]) -> dict[
 @app.get("/v1/players/{player_id}/schedule")
 def get_player_schedule(
     player_id: str,
+    league_id: str | None = None,
     _user: dict[str, Any] = Depends(require_user),
 ) -> dict[str, Any]:
     """This player's team's real regular-season schedule — opponent, home/
@@ -12601,18 +12622,29 @@ def get_player_schedule(
     (the final score) or moot (bye), so this never draws two competing
     numbers on one row. This is an ADDITIVE field: existing consumers of
     this endpoint that don't know about `projection` are unaffected.
+
+    ``league_id`` is optional and additive: with it the projections are in that
+    league's own scoring (the same conversion the Matchup page applies, so one
+    player and week read the same number in both), checked for access like every
+    league-scoped route. Without it, or when the league has no scoring to read,
+    they are PPR. With a league named, ``scoring`` ("league" or "ppr") says which one the client got.
     """
 
+    if league_id and not _league_access_allowed(_user, league_id):
+        raise FreeLeagueLocked(league_id, _user)
+    scoring_settings = _schedule_scoring_settings(league_id)
+    # Named only when the caller named a league, so a read without one is byte-identical to before.
+    scoring_extra: dict[str, Any] = {"scoring": "league" if scoring_settings else "ppr"} if league_id else {}
     players_df = rankings.load_players(PLAYERS_DB_PATH)
     if players_df is None or players_df.empty:
         players_df = rankings.build_players_table(PLAYERS_DB_PATH)
     matches = players_df[players_df["player_id"] == player_id]
     if matches.empty:
-        return {"ok": True, "team": None, "weeks": []}
+        return {"ok": True, "team": None, "weeks": [], **scoring_extra}
 
     team = _clean_json_value(matches.iloc[0].get("team"))
     if not team:
-        return {"ok": True, "team": None, "weeks": []}
+        return {"ok": True, "team": None, "weeks": [], **scoring_extra}
 
     clock = season_clock.season_clock()
     view = player_schedule.build_player_schedule(
@@ -12676,6 +12708,7 @@ def get_player_schedule(
                     weekly_stats=weekly_stats,
                     defense_strength=projection_defense_strength,
                     team_qb_pass_attempts_by_team=team_qb_pass_attempts,
+                    scoring_settings=scoring_settings,
                     prior_weekly_by_player=player_projections.prior_season_weekly_map(season),
                 )
         except Exception:
@@ -12694,7 +12727,22 @@ def get_player_schedule(
         "heading": view["heading"],
         "notice": view["notice"],
         "weeks": weeks,
+        **scoring_extra,
     }
+
+
+def _schedule_scoring_settings(league_id: str | None) -> dict[str, Any] | None:
+    """The league's Sleeper scoring_settings for a schedule read, or None (PPR) when no league
+    was named or its scoring cannot be read. Same source the Matchup page reads."""
+
+    if not league_id:
+        return None
+    try:
+        scoring = (sleeper.get_league(league_id) or {}).get("scoring_settings")
+    except Exception:
+        logger.warning("schedule_league_scoring_unavailable")
+        return None
+    return dict(scoring) if isinstance(scoring, dict) and scoring else None
 
 
 def _player_team_by_week(player_id: str, season: int) -> dict[int, str] | None:
@@ -19223,9 +19271,15 @@ def get_league_guillotine(
                     entries[rid], valued, score_field,
                     projection_context=projection_context, settings=settings, roster_positions=positions,
                 )
-                points = [matchup_win_probability.starter_expected_points(s) for s in lineup.get("real_starters") or []]
-                complete = bool(points) and not lineup.get("real_empty_slots") and all(p is not None for p in points)
-                projected[rid] = sum(points) if complete else None
+                real_starters = lineup.get("real_starters") or []
+                # Every starter must be modeled (no imputed number decides who is chopped); the total itself is the
+                # one shared mean-basis sum, the figure Matchup shows for the same team.
+                complete = (
+                    bool(real_starters)
+                    and not lineup.get("real_empty_slots")
+                    and all(matchup_win_probability.starter_expected_points(s) is not None for s in real_starters)
+                )
+                projected[rid] = matchup_win_probability.team_projected_total(real_starters) if complete else None
             chop = guillotine_module.chop_line(alive_ids, projected, str(my_roster.get("roster_id")))
     return {
         "ok": True,
@@ -20376,7 +20430,7 @@ def _position_edges(my_starters: list[dict[str, Any]], opponent_starters: list[d
       teams start a different number there it is not a like-for-like
       comparison, so those starters fold into the FLEX block instead.
 
-    Each starter contributes modules.matchup_win_probability.
+    Each starter contributes (on the mean basis, so the rows add to the team totals) modules.matchup_win_probability.
     starter_expected_points: his real score once his game has started, this
     week's projection before that. A starter with no usable number is counted
     in `unmodeled`, never as a guessed 0. Sorted strongest edge for you first.
@@ -20431,7 +20485,8 @@ def _position_edges(my_starters: list[dict[str, Any]], opponent_starters: list[d
 
     def tally(bucket: dict[str, Any], side: str, starter: dict[str, Any]) -> None:
         bucket[f"{side}_count"] += 1
-        points = matchup_win_probability.starter_expected_points(starter)
+        # A group's points are a sum, so each player counts on the mean basis, like the team totals above the rows.
+        points = matchup_win_probability.starter_expected_points(starter, basis="mean")
         if points is None:
             bucket["unmodeled"] += 1
             return

@@ -63,6 +63,8 @@ def _project(monkeypatch, svc, pts):
         lambda entry, *a, **k: {"real_starters": [{"pts": pts[str(entry["roster_id"])]}], "real_empty_slots": []},
     )
     monkeypatch.setattr("modules.matchup_win_probability.starter_expected_points", lambda s: s["pts"])
+    # The total is the shared mean-basis sum (modules.matchup_win_probability.team_projected_total); the stub starters carry plain points.
+    monkeypatch.setattr("modules.matchup_win_probability.team_projected_total", lambda starters: sum(s["pts"] for s in starters))
 
 
 def test_requires_auth(monkeypatch):
@@ -144,3 +146,26 @@ def test_set_league_type_stores_and_clears(monkeypatch):
     assert r.json()["league_type"] is None and saved["league_type_override_by_league"] == {}
     with _auth():
         assert client.post("/v1/leagues/abc/league-type", json={"league_type": "x"}, headers=AUTH).status_code == 422
+
+
+def test_chop_line_shows_the_mean_basis_total_matchup_shows(monkeypatch):
+    client, svc = _client(monkeypatch)
+    rosters = [{"roster_id": 1, "players": ["a"]}, {"roster_id": 3, "players": ["c"]}]
+    _wire(monkeypatch, svc, league=_league(), rosters=rosters, weeks=_weeks(5), override="guillotine")
+    monkeypatch.setattr(
+        "modules.league_value_settings.build_valued_players_frame_cached", lambda **k: pd.DataFrame([{"player_id": "a"}])
+    )
+    monkeypatch.setattr(svc, "_build_projection_context", lambda week, *_a, **_k: object())
+
+    def starter(point, mean):
+        return {"position": "RB", "slot": "RB", "game_started": False,
+                "projection": {"status": "ok", "point_estimate": point, "mean_estimate": mean, "low": point - 6, "high": point + 8}}
+
+    lineups = {"1": [starter(12, 14), starter(9, 11)], "3": [starter(10, 12), starter(8, 9.5)]}
+    monkeypatch.setattr(
+        svc, "_real_current_lineup", lambda entry, *a, **k: {"real_starters": lineups[str(entry["roster_id"])], "real_empty_slots": []}
+    )
+    with _auth():
+        body = client.get("/v1/leagues/abc/guillotine", headers=AUTH).json()
+    # 14 + 11 and 12 + 9.5 (the point basis would say 21 and 18).
+    assert body["chop_line"] == {"line": 21.5, "my_projected": 25.0, "margin": 3.5, "at_risk": False}

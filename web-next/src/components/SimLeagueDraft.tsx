@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/displayFormat";
 import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -694,7 +695,7 @@ function LeaguePlayerSheet({
               ...(real && player.age == null ? [] : [["Age", player.age != null ? String(Math.floor(player.age)) : "Not listed"]]),
               ...(real && player.bye_week == null ? [] : [["Bye week", player.bye_week != null ? `Week ${player.bye_week}` : "Not listed"]]),
               ...(real ? (rank ? [["Overall rank", `#${rank}`]] : []) : [["Projection", player.projection ? `${player.projection.toFixed(1)} a game` : "Not listed"]]),
-              ["Status", player.status === "out" ? (player.out_weeks > 0 ? `Out ${player.out_weeks} weeks` : "Out") : "Healthy"],
+              ["Status", player.status === "out" ? (player.out_weeks > 0 ? `Out ${plural(player.out_weeks, "week")}` : "Out") : "Healthy"],
             ].map(([label, value]) => (
               <div key={label} className="flex flex-col">
                 <dt className="text-label font-semibold" style={muted}>{label}</dt>

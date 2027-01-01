@@ -1,3 +1,4 @@
+import { plural } from '../lib/displayFormat';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon';
 import { Pressable, View } from 'react-native';
@@ -73,7 +74,7 @@ export function SimRealHistory({ playerId, asOf }: { playerId: string; asOf: num
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === index }} onPress={() => setOpen(open === index ? -1 : index)} style={common.rowBetween}>
                 <AppText style={common.bodyStrong}>
                   {season.season}
-                  {season.games != null ? ` · ${season.games} games` : ''}
+                  {season.games != null ? ` · ${plural(season.games, 'game')}` : ''}
                   {season.age != null ? ` · Age ${season.age}` : ''}
                 </AppText>
                 <Icon name={open === index ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} />
@@ -95,7 +96,7 @@ export function SimRealHistory({ playerId, asOf }: { playerId: string; asOf: num
       {summary.games > 0 ? (
         <PqvSection title={`Game log · ${asOf}`}>
           <AppText style={common.small}>
-            {summary.games} games · {summary.total.toFixed(1)} pts{summary.avg != null ? ` · ${summary.avg.toFixed(1)} avg` : ''}
+            {plural(summary.games, 'game')} · {summary.total.toFixed(1)} pts{summary.avg != null ? ` · ${summary.avg.toFixed(1)} avg` : ''}
             {summary.best ? ` · best Wk ${summary.best.week} (${summary.best.fantasy_points_ppr == null ? '-' : summary.best.fantasy_points_ppr.toFixed(1)})` : ''}
           </AppText>
           {summary.weeks.map((w) => (
