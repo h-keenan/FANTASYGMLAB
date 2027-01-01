@@ -194,12 +194,15 @@ export type TradeStep = "partner" | "players" | "review";
 
 export const TRADES_TITLE = "Trades";
 export const TRADES_ENTRY_NOTE = "Offer players to another manager";
+export const TRADES_ENTRY_OVER = "This season's trades";
 export const TRADES_LOAD_ERROR = "Could not load trades. Try again.";
 export const TRADES_TRY_AGAIN = "Could not send that. Try again.";
 export const TRADES_NOT_AVAILABLE = { title: "Trades are not open yet", subtitle: "Trades between managers will show up here." };
 export const TRADES_MAKE_LABEL = "Make an offer";
 export const TRADES_PAUSED = "The league is paused. Offers stay open until games start again.";
 export const TRADES_NONE = "No trades yet. Make an offer to another manager.";
+export const TRADES_NONE_CLOSED = "No trades yet.";
+export const TRADES_NONE_OVER = "No trades were made this season.";
 export const TRADES_NO_PARTNERS = "There is nobody to trade with yet. Trades are between managers, not AI GMs.";
 export const TRADES_NO_TEAM = "You need a team in this league to trade.";
 export const TRADES_FOOT = "Trades are between two managers. Players only, up to 4 each way.";
@@ -366,12 +369,13 @@ function count(n: number, one: string, many: string): string {
 }
 
 /** Offers for you first, then what waits for the commissioner, then your own open offers. */
-export function tradesEntryLine(trades: TradeCounters, isCommissioner: boolean): string {
+export function tradesEntryLine(trades: TradeCounters, isCommissioner: boolean, complete = false): string {
   const bits: string[] = [];
   if (trades.incoming > 0) bits.push(count(trades.incoming, "offer for you", "offers for you"));
   if (trades.waiting > 0) bits.push(isCommissioner ? `${trades.waiting} to review` : `${trades.waiting} waiting for the commissioner`);
   if (trades.outgoing > 0) bits.push(count(trades.outgoing, "offer out", "offers out"));
   if (bits.length) return bits.join(", ");
+  if (complete) return TRADES_ENTRY_OVER;
   return trades.deadline ? `${TRADES_ENTRY_NOTE}. Deadline: ${trades.deadline.charAt(0).toLowerCase()}${trades.deadline.slice(1)}` : TRADES_ENTRY_NOTE;
 }
 
@@ -498,6 +502,17 @@ export function offerSideLists(offer: TradeOffer): { title: string; players: Tra
 }
 
 /** The rules in two short sentences: until when, and who reviews. */
+/** The empty-list line: it never invites an offer when trading is closed, and after the season it says so plainly. */
+export function tradesNoneLine(centre: Pick<TradeCentre, "open" | "closed">): string {
+  if (centre.closed === "league_complete") return TRADES_NONE_OVER;
+  return centre.open ? TRADES_NONE : TRADES_NONE_CLOSED;
+}
+
+/** The deadline and review rules say nothing once the season is over (they only repeat a deadline that no longer matters). */
+export function tradeRulesShown(centre: Pick<TradeCentre, "closed">): boolean {
+  return centre.closed !== "league_complete";
+}
+
 export function tradeRulesLine(centre: Pick<TradeCentre, "rules">): string {
   const until = centre.rules.deadline.text;
   const first = /^After /.test(until) ? `The trade deadline is after ${until.slice(6)}` : until;

@@ -49,6 +49,7 @@ import {
   toggleDrop,
   tradeLedger,
   tradeRulesLine,
+  tradeRulesShown,
   tradesPausedLine,
   type TradeCentre,
 } from '../lib/simFriendTrades';
@@ -870,7 +871,7 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
       {kit?.failed && !centre ? <RefreshFailedStrip text="Could not load the league's trade rules. Try again." onRetry={kit.reload} /> : null}
       {centre ? (
         <View style={common.tight} testID="trades-league-notes">
-          <AppText style={common.muted} testID="trades-rules">{tradeRulesLine(centre)}</AppText>
+          {tradeRulesShown(centre) ? <AppText style={common.muted} testID="trades-rules">{tradeRulesLine(centre)}</AppText> : null}
           {tradesPausedLine(centre) ? <AppText style={common.muted} testID="trades-paused">{tradesPausedLine(centre)}</AppText> : null}
         </View>
       ) : null}
