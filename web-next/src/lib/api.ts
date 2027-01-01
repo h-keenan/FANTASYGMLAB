@@ -4210,7 +4210,7 @@ export interface TradeOutcomeResultSummary {
   verdict_label?: string;
   confidence?: "low" | "medium" | "high";
   days_since_trade: number | null;
-  production?: { net_points_ppr: number; avg_net_per_week: number; weeks_counted: number } | null;
+  production?: { net_points_ppr: number; avg_net_per_week: number; weeks_counted: number; basis?: string; scoring?: string } | null;
   value?: { sent_delta_pct: number; received_delta_pct: number; net_delta_pct: number } | null;
 }
 
@@ -4469,7 +4469,7 @@ export interface CommunityTradeItem {
   verdict: "worked_out" | "didnt_pan_out";
   verdict_label: string;
   confidence: "high";
-  production: { net_points_ppr: number; avg_net_per_week: number; weeks_counted: number } | null;
+  production: { net_points_ppr: number; avg_net_per_week: number; weeks_counted: number; basis?: string; scoring?: string } | null;
   value: { sent_delta_pct: number; received_delta_pct: number; net_delta_pct: number } | null;
   occurred_at: string | null;
   /** Emoji -> count. Only emoji present in reaction_emoji ever appear here. */

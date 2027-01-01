@@ -349,7 +349,7 @@ function verdictDetailText(result: PastTradeOutcome['result_summary']): string {
   if (result.production) {
     const avg = result.production.avg_net_per_week;
     const sign = avg > 0 ? '+' : '';
-    parts.push(`${sign}${avg.toFixed(1)} PPR pts/wk edge since the trade`);
+    parts.push(`${sign}${avg.toFixed(1)} ${result.production.basis === 'lineup' ? 'lineup' : 'PPR'} pts/wk edge since the trade`);
   }
   if (result.value) {
     const net = result.value.net_delta_pct;

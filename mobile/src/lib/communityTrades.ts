@@ -113,15 +113,15 @@ export function reportFailed(result: { ok?: boolean } | null | undefined): boole
   return !result || result.ok !== true;
 }
 
-/** "+3.2 PPR pts/wk edge since the trade · +12% value trend edge" (same rounding as Trade History). */
+/** "+3.2 lineup pts/wk edge (PPR on older results) since the trade · +12% value trend edge" (same rounding as Trade History). */
 export function communityVerdictDetail(result: {
-  production: { avg_net_per_week: number } | null;
+  production: { avg_net_per_week: number; basis?: string } | null;
   value: { net_delta_pct: number } | null;
 }): string {
   const parts: string[] = [];
   if (result.production) {
     const avg = result.production.avg_net_per_week;
-    parts.push(`${avg > 0 ? "+" : ""}${avg.toFixed(1)} PPR pts/wk edge since the trade`);
+    parts.push(`${avg > 0 ? "+" : ""}${avg.toFixed(1)} ${result.production.basis === "lineup" ? "lineup" : "PPR"} pts/wk edge since the trade`);
   }
   if (result.value) {
     const net = result.value.net_delta_pct;
