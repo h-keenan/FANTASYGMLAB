@@ -18,6 +18,7 @@ import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
 import { PhotoRow } from "@/components/ui/PhotoRow";
 import { usePortalRoot } from "@/components/OnboardingShell";
+import { PLAIN_COPY } from "@/lib/experienceCopy";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { TeamHelmet } from "@/components/ui/TeamHelmet";
 import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
@@ -196,7 +197,8 @@ export function OnboardingCards({
     else if (dx >= SWIPE_THRESHOLD_PX) go(step - 1);
   };
 
-  const { ref: overlayRef, onKeyDown: overlayKeyDown } = useFullScreenOverlay<HTMLDivElement>(skip, Boolean(portalRoot));
+  const { ref: overlayRef, onKeyDown: overlayKeyDown } = useFullScreenOverlay<HTMLDivElement>(() => (step > 0 ? go(step - 1) : skip()), Boolean(portalRoot));
+  // Esc goes one card back (like the Back link); only the first card, which has nothing before it, lets Esc leave.
   if (!portalRoot) return null;
 
   const card = modeCard ? { ...ONBOARDING_CARDS[key], title: MODE_TITLE, body: MODE_BODY } : ONBOARDING_CARDS[key];
@@ -438,7 +440,7 @@ export function OnboardingCards({
                 </button>
               ) : null}
               {connectCard || key === "plans" || modeCard ? null : (
-                <Button onClick={next} disabled={key === "level" && !path} className="flex-1" style={{ alignSelf: "auto" }}>
+                <Button onClick={next} disabled={key === "level" && !path} disabledReason={key === "level" && !path ? PLAIN_COPY.onboardingPickOne : undefined} className="flex-1" style={{ alignSelf: "auto" }}>
                   {primaryLabel}
                 </Button>
               )}

@@ -29,6 +29,7 @@ import OnboardingFeatureCard from '../components/OnboardingFeatureCard';
 import PhotoRow from '../components/PhotoRow';
 import ScoreboardHero from '../components/ScoreboardHero';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
+import { PLAIN_COPY } from '../lib/experienceCopy';
 import type { ConnectMode } from '../lib/connectFlow';
 import { PAGE_MAX_WIDTH } from '../lib/pageColumn';
 import { Ionicons } from '@expo/vector-icons';
@@ -753,7 +754,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
               label={primaryLabel}
               onPress={onPrimary}
               disabled={primaryDisabled}
-              disabledReason={primaryDisabled ? 'Pick one to continue' : undefined}
+              disabledReason={primaryDisabled ? PLAIN_COPY.onboardingPickOne : undefined}
               style={styles.primaryButton}
             />
           ) : null}

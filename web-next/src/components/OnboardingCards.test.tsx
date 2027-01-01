@@ -67,6 +67,7 @@ describe("OnboardingCards", () => {
     next();
     expect(heading()).toBe(ONBOARDING_CARDS.level.title);
     expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
+    expect(screen.getByText("Pick one to continue")).toBeInTheDocument(); // the same reason the app says
     expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(2);
     // A swipe never skips the question.
     const content = document.querySelector(".onboarding-content") as HTMLElement;
@@ -88,6 +89,16 @@ describe("OnboardingCards", () => {
     unmount();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+
+  it("Escape on a later card goes one card back instead of dropping the whole tour", () => {
+    const onDone = vi.fn();
+    render(<OnboardingCards onDone={onDone} />);
+    next();
+    expect(heading()).toBe(ONBOARDING_CARDS.level.title);
+    fireEvent.keyDown(screen.getByRole("region", { name: "Welcome tour" }), { key: "Escape" });
+    expect(heading()).toBe(ONBOARDING_CARDS.welcome.title);
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it("sports: only Football is shown, as plain information (no fake checkbox); no unfinished sport or soon wording", () => {
