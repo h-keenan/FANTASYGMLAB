@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-import { Button } from "@/components/Button";
 import { ErrorState } from "@/components/ErrorState";
 import type { SimCtx } from "@/components/SimGameParts";
 import { SimWeekRecapStory } from "@/components/simLazy";
+import { ListRow, Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
 import { simPlayoffRoundLabel, type SimWeekRecap } from "@/lib/simGame";
 
@@ -14,16 +14,22 @@ export function leagueRecapLabel(week: number, settings: Pick<SimCtx["game"]["se
   return week > settings.regular_weeks ? `${simPlayoffRoundLabel(week, settings)} recap` : `Week ${week} recap`;
 }
 
+/** Does this league have a last week to look back on (the entry draws, and Home's small row counts it)? */
+export function leagueRecapShown(ctx: Pick<SimCtx, "caps" | "game">): boolean {
+  return Boolean(ctx.caps.can_recap) && ctx.game.week - 1 >= 1;
+}
+
 /**
  * The solo recap story for a shared league's last played week. A solo game is handed its recap when it advances; a league plays on its own
- * clock, so the same story is read on demand (`caps.can_recap`) from the member's own seat. The story is the solo one, not a copy.
+ * clock, so the same story is read on demand (`caps.can_recap`) from the member's own seat. The story is the solo one, not a copy. The entry is
+ * one of the two small cards of Home's Trades and recap row.
  */
 export function SimLeagueRecapEntry({ ctx, onFixLineup }: { ctx: SimCtx; onFixLineup: () => void }) {
   const [recap, setRecap] = useState<SimWeekRecap | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const week = ctx.game.week - 1;
-  if (!ctx.caps.can_recap || week < 1) return null;
+  if (!leagueRecapShown(ctx)) return null;
 
   const open = async () => {
     setBusy(true);
@@ -42,7 +48,9 @@ export function SimLeagueRecapEntry({ ctx, onFixLineup }: { ctx: SimCtx; onFixLi
 
   return (
     <>
-      <Button variant="secondary" fullWidth loading={busy} onClick={open}>{leagueRecapLabel(week, ctx.game.settings)}</Button>
+      <Surface padding="none">
+        <ListRow title={leagueRecapLabel(week, ctx.game.settings)} subtitle={busy ? "Loading" : "See how it went"} onPress={busy ? undefined : open} chevron divider={false} testId="league-recap-entry" />
+      </Surface>
       {failed ? <ErrorState compact message="Could not load the recap. Try again." onRetry={open} /> : null}
       {recap ? <SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={close} onClose={close} onFixLineup={() => { close(); onFixLineup(); }} /> : null}
     </>

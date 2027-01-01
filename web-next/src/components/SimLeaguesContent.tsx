@@ -88,7 +88,7 @@ import {
 } from "@/lib/simLeagues";
 import { GAUNTLET_PATH, GAUNTLET_TITLE, isGauntletPool, poolChipLines, poolTonightTitle } from "@/lib/simGauntlet";
 import type { LeagueResult } from "@/lib/simLeagueRanks";
-import type { TradeCounters } from "@/lib/simFriendTrades";
+import { tradesEntryShown, type TradeCounters } from "@/lib/simFriendTrades";
 import type { ChatAvailability } from "@/lib/simChat";
 import { SimChatEntry } from "@/components/SimChat";
 import { SimLeagueScreens } from "@/components/SimLeagueGame";
@@ -451,6 +451,13 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
       {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
     </div>
   );
+  // On the league's own Home the Trades card sits in a small row under the week (Trades and the recap), so the chat entry is all that is left of this block.
+  const chatBlock = (
+    <div className="flex flex-col gap-3 min-[1440px]:hidden empty:hidden" data-testid="league-quick">
+      <SimChatEntry leagueId={id} chat={chat} />
+    </div>
+  );
+  const tradesCard = friend && trades && tradesEntryShown(trades) ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} small /> : null;
   // Today's home cards: drawn for a league the solo screens cannot show (real NFL players); everything else reads the solo Home.
   const legacyCards = (
     <>
@@ -518,16 +525,15 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
   // What only a league has beside the solo Home: the name note, where the lineup stands, and a quick reaction before and after a game.
   const drawsBefore = Boolean(day.tonight?.kind === "game" && opp) && reactionDraws(rx.block, day.league.week, "before", Boolean(opp?.is_person));
   const drawsAfter = Boolean(last) && reactionDraws(rx.block, lastWeek, "after", true);
-  const extrasShow = Boolean(you.name_hidden) || !ai || drawsBefore || drawsAfter;
+  const extrasShow = Boolean(you.name_hidden) || drawsBefore || drawsAfter;
   // Phones and mid-width pages: the chat entry and the trades row sit right above the solo screen. From 1440px they sit in the side column (one copy at a time: the other is display none).
   const leagueExtras = (
     <>
-      {quickBlock}
+      {chatBlock}
       {extrasShow ? (
         <Surface>
           <div className="flex flex-col gap-3" data-testid="league-extras">
             {you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
-            {ai ? null : <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</p>}
             {drawsBefore && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
             {drawsAfter ? <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? "your opponent"} opponentIsPerson /> : null}
           </div>
@@ -538,14 +544,14 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
 
   return (
     <>
-      <h1 className="text-xl font-extrabold">{day.league.name}</h1>
+      <h1 className={pool ? "text-xl font-extrabold" : "sr-only"}>{day.league.name}</h1>
       <TwistLine twist={day.league.twist} tagged />
       <DeskColumns
         sideSize="wide"
         main={
           <>
             <FriendPausedBanner league={day.league} friend={friend} />
-            {pool ? legacyCards : <SimLeagueScreens id={id} screen="home" fallback={legacyCards} aside={leagueExtras} />}
+            {pool ? legacyCards : <SimLeagueScreens id={id} screen="home" fallback={legacyCards} aside={leagueExtras} tradesCard={tradesCard} />}
           </>
         }
         side={

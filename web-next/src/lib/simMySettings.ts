@@ -115,3 +115,13 @@ export function mySettingsSummary(settings: SimMySettings, pending: Partial<Reco
 export function hasMySettings(raw: SimMySettings | null | undefined): raw is SimMySettings {
   return Boolean(raw && raw.ai_cover && raw.ai_trades && raw.best_lineup);
 }
+
+/**
+ * The one quiet line under This week's buttons, in words that are true for this person: what happens to their lineup if they are away.
+ * Empty when an AI GM already runs the seat (the seat note says it). `settings` null: the league defaults (the lineup sets itself).
+ */
+export function seatAwayLine(settings: Pick<SimMySettings, "best_lineup"> | null | undefined, closed: boolean, seatTaken = false): string {
+  if (seatTaken) return "";
+  if (closed) return "Moves are closed until the games are played.";
+  return settings && !settings.best_lineup.on ? "Your last lineup stays if you are away." : "Your lineup sets itself if you are away.";
+}

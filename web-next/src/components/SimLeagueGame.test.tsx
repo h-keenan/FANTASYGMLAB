@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,9 +11,18 @@ const apiMock = vi.hoisted(() => ({
   sendLeagueCommand: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
-const nav = vi.hoisted(() => ({ query: "", push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: nav.push }), useSearchParams: () => new URLSearchParams(nav.query) }));
-vi.mock("@/components/SimGameHome", () => ({ SimHomeTab: ({ ctx }: { ctx: { gameId: string } }) => <p data-testid="solo-home">{ctx.gameId}</p> }));
+const nav = vi.hoisted(() => ({ query: "", push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: nav.push, replace: nav.replace }), useSearchParams: () => new URLSearchParams(nav.query) }));
+// The real SimHomeTab draws the league's words (`leagueHome`) on its week card and what sits under it; the stand-in draws the same three things.
+vi.mock("@/components/SimGameHome", () => ({
+  SimHomeTab: ({ ctx, leagueHome }: { ctx: { gameId: string }; leagueHome?: { playsAt: string; note: string; after: ReactNode } }) => (
+    <div>
+      <p data-testid="solo-home">{ctx.gameId}</p>
+      {leagueHome ? <p data-testid="solo-week">{`${leagueHome.playsAt}|${leagueHome.note}`}</p> : null}
+      {leagueHome?.after}
+    </div>
+  ),
+}));
 vi.mock("@/components/simLazy", () => ({
   SimFinalView: ({ ctx }: { ctx: { gameId: string } }) => <p data-testid="solo-final">{ctx.gameId}</p>,
   SimWeekRecapStory: ({ recap, onClose }: { recap: { week: number }; onClose: () => void }) => <button data-testid="solo-recap" onClick={onClose}>{`story ${recap.week}`}</button>,
@@ -27,7 +37,7 @@ vi.mock("@/components/simLazy", () => ({
   SimTeamTab: ({ ctx }: { ctx: { caps: { can_advance: boolean } } }) => <p data-testid="solo-team">{String(ctx.caps.can_advance)}</p>,
 }));
 
-import { SimLeagueScreens, SimLeagueTradesPage, leagueTabPath } from "./SimLeagueGame";
+import { SimLeagueScreens, SimLeagueSeasonPage, SimLeagueTradesPage, leagueTabPath } from "./SimLeagueGame";
 
 const GAME = { id: "L1", status: "in_season", week: 3, settings: { start_year: 2027 }, you: { team_id: "t1", name: "Ann FC" } };
 const LEAGUE_CAPS = { ...SOLO_CAPS, kind: "league", can_advance: false, can_undo: false, can_skip: false, can_auto_manage: false, next_game_at: new Date(Date.now() + 3_600_000).toISOString(), commands_close_at: null };
@@ -39,13 +49,56 @@ beforeEach(() => {
 });
 
 describe("a shared league on the solo screens", () => {
-  it("draws the solo Home for the league's game id, with the next game where Advance would be", async () => {
+  it("draws the solo Home for the league's game id, with when the game plays on the week card (not as a tag above the team)", async () => {
     apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: LEAGUE_CAPS });
     render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
     expect(await screen.findByTestId("solo-home")).toHaveTextContent("league:L1");
     expect(apiMock.getSimGame).toHaveBeenCalledWith("league:L1");
-    expect(screen.getByTestId("league-clock")).toHaveTextContent("Next game:");
+    expect(screen.getByTestId("solo-week")).toHaveTextContent(/^Plays \d{1,2}:\d{2}\s?[AP]M\|Your lineup sets itself if you are away\.$/);
+    expect(screen.queryByTestId("league-clock")).toBeNull();
     expect(screen.queryByText("classic")).toBeNull();
+  });
+
+  it("keeps the Next game tag on the other league screens, and the paused and closed tags on Home", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: LEAGUE_CAPS });
+    render(<SimLeagueScreens id="L1" screen="team" fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("league-clock")).toHaveTextContent("Next game:");
+    cleanup();
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: { ...LEAGUE_CAPS, paused: true, commands_close_at: new Date(Date.now() - 60_000).toISOString() } });
+    render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
+    const clock = await screen.findByTestId("league-clock");
+    expect(clock).toHaveTextContent("Paused by the commissioner");
+    expect(clock).toHaveTextContent("Moves closed until game time");
+    expect(clock).not.toHaveTextContent("Next game:");
+    expect(screen.getByTestId("solo-week")).toHaveTextContent("Moves are closed until the games are played.");
+  });
+
+  it("says what is true for this person's own settings under the week buttons, and nothing when an AI GM already runs the seat", async () => {
+    const mine = { ai_cover: { on: true, by_commissioner: false }, ai_trades: { on: true, by_commissioner: false }, best_lineup: { on: false, by_commissioner: false }, ai_running: false };
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: { ...LEAGUE_CAPS, my_settings: mine } });
+    render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("solo-week")).toHaveTextContent("Your last lineup stays if you are away.");
+    cleanup();
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: { ...LEAGUE_CAPS, seat_mode: "autopilot" } });
+    render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("solo-week")).toHaveTextContent(/\|$/);
+  });
+
+  it("puts Trades and the recap in one row of two small cards under the week, and only the ones that exist", async () => {
+    const SETTINGS = { start_year: 2027, regular_weeks: 14, playoff_weeks: 3 };
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: { ...GAME, settings: SETTINGS }, capabilities: { ...LEAGUE_CAPS, can_recap: true } });
+    render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} tradesCard={<p data-testid="trades-card">Trades</p>} aside={<p data-testid="rest">chat</p>} />);
+    const row = await screen.findByTestId("league-quick-row");
+    expect(row).toContainElement(screen.getByTestId("trades-card"));
+    expect(row).toContainElement(screen.getByRole("button", { name: /Week 2 recap/ }));
+    // the rest follows the row, after the week
+    expect(row.compareDocumentPosition(screen.getByTestId("rest")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("solo-home").compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: { ...GAME, settings: SETTINGS }, capabilities: LEAGUE_CAPS });
+    render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} aside={<p data-testid="rest">chat</p>} />);
+    await screen.findByTestId("rest");
+    expect(screen.queryByTestId("league-quick-row")).toBeNull();
   });
 
   it("hands the Team screen the league's capabilities, so it never offers Advance", async () => {
@@ -85,7 +138,7 @@ describe("a shared league on the solo screens", () => {
     apiMock.getSimGame.mockResolvedValue({ ok: true, game: { ...GAME, settings: { start_year: 2027, regular_weeks: 14, playoff_weeks: 3 } }, capabilities: { ...LEAGUE_CAPS, can_recap: true, can_review: true } });
     apiMock.getSimGameRecap.mockResolvedValue({ ok: true, recap: { week: 2, kind: "regular" } });
     render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Week 2 recap" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Week 2 recap/ }));
     expect(await screen.findByTestId("solo-recap")).toHaveTextContent("story 2");
     expect(apiMock.getSimGameRecap).toHaveBeenCalledWith("league:L1", 2);
     fireEvent.click(screen.getByTestId("solo-recap"));
@@ -96,7 +149,7 @@ describe("a shared league on the solo screens", () => {
     apiMock.getSimGame.mockResolvedValue({ ok: true, game: { ...GAME, settings: { start_year: 2027, regular_weeks: 14, playoff_weeks: 3 } }, capabilities: { ...LEAGUE_CAPS, can_recap: true } });
     apiMock.getSimGameRecap.mockResolvedValue({ ok: true, reason: "no_recap", recap: null });
     render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Week 2 recap" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Week 2 recap/ }));
     expect(await screen.findByText("Could not load the recap. Try again.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     cleanup();
@@ -123,6 +176,15 @@ describe("a shared league on the solo screens", () => {
     expect(await screen.findByText("classic")).toBeInTheDocument();
     expect(screen.queryByTestId("solo-final")).toBeNull();
     await waitFor(() => expect(apiMock.getSimGame).toHaveBeenCalledTimes(2));
+  });
+
+  it("opens the league standings, replacing the page, when the season review is asked for before the season is over", async () => {
+    nav.replace.mockClear();
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: { ...LEAGUE_CAPS, can_review: true } });
+    render(<SimLeagueSeasonPage id="L1" />);
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/sim-leagues/L1/league"));
+    expect(screen.queryByText("No season review yet")).toBeNull();
+    expect(nav.push).not.toHaveBeenCalledWith("/sim-leagues/L1/league");
   });
 
   it("sends every solo tab to a page the league has", () => {

@@ -123,6 +123,7 @@ function createStyles(colors: ThemeColors) {
     endCol: { alignItems: 'flex-end', gap: spacing.xs },
     centerText: { textAlign: 'center' },
     pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
     cardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     eyebrow: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     label: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },

@@ -93,7 +93,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
 }
 
 /** This week's game card: both crests, win chance, the top projected starters' faces, Set lineup and Matchup. */
-export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onMatchup }: { model: SimThisWeekModel; youName: string; onOpenPlayer: (player: SimGamePlayer) => void; onSetLineup: () => void; onMatchup: () => void }) {
+export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onMatchup, playsAt, note }: { model: SimThisWeekModel; youName: string; onOpenPlayer: (player: SimGamePlayer) => void; onSetLineup: () => void; onMatchup: () => void; /** A shared league: when the game plays ("Plays 9:05 AM"), top right. */ playsAt?: string; /** A shared league: the one quiet line under the buttons. */ note?: string }) {
   const { colors, styles } = useStyles();
   if (model.bye || !model.opponentName) {
     return (
@@ -115,7 +115,12 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
             <View style={[styles.dot, { backgroundColor: simToneColor(tone, colors) }]} />
             <AppText style={[styles.eyebrow, { color: colors.success }]}>{model.playoff ? `Playoffs · Week ${model.week}` : `This week · Week ${model.week}`}</AppText>
           </View>
-          {model.tag ? <ToneBadge label={model.tag} color={colors.premium} /> : null}
+          {model.tag || playsAt ? (
+            <View style={styles.dotRow}>
+              {model.tag ? <ToneBadge label={model.tag} color={colors.premium} /> : null}
+              {playsAt ? <AppText style={[styles.caption, { color: colors.textSecondary }]} testID="sim-this-week-plays">{playsAt}</AppText> : null}
+            </View>
+          ) : null}
         </View>
         <View style={styles.vsRow}>
           <View style={styles.side}>
@@ -149,6 +154,7 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
           <View style={styles.grow}><Button label="Set lineup" onPress={onSetLineup} /></View>
           <View style={styles.grow}><Button label="Matchup" variant="secondary" onPress={onMatchup} /></View>
         </View>
+        {note ? <AppText style={[styles.caption, { textAlign: 'center' }]} testID="sim-this-week-note">{note}</AppText> : null}
       </View>
     </GlassCard>
   );

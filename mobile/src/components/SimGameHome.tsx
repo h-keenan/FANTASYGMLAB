@@ -69,7 +69,16 @@ import RefreshFailedStrip from './RefreshFailedStrip';
  * around the league. One read-only call (GET /home); each card links to the
  * tab that handles it. Mirrors web-next's SimHomeTab.
  */
-export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: (claims: SimWaiverClaim[]) => void; onTab: (tab: SimTab) => void }) {
+export function SimHomeTab({ ctx, setClaims, onTab, leagueHome }: {
+  ctx: SimCtx;
+  setClaims: (claims: SimWaiverClaim[]) => void;
+  onTab: (tab: SimTab) => void;
+  /**
+   * A shared league's own words for this page (solo passes nothing): when the game plays, the one quiet line under the buttons, and what sits
+   * right under the week (Trades and recap, chat, reactions), so the team and its week come first.
+   */
+  leagueHome?: { playsAt: string; note: string; after: React.ReactNode };
+}) {
   const { gameId } = ctx;
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
@@ -151,17 +160,27 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
 
   if (failed && !home) {
     return (
-      <ErrorState
-        title={SIM_LOAD_ERROR.home}
-        message={failed}
-        onRetry={() => {
-          setFailed(null);
-          setAttempt((n) => n + 1);
-        }}
-      />
+      <>
+        <ErrorState
+          title={SIM_LOAD_ERROR.home}
+          message={failed}
+          onRetry={() => {
+            setFailed(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+        {leagueHome?.after}
+      </>
     );
   }
-  if (!home) return <SkeletonCard rows={6} />;
+  if (!home) {
+    return (
+      <>
+        <SkeletonCard rows={6} />
+        {leagueHome?.after}
+      </>
+    );
+  }
 
   const names = { ...leagueNames, ...Object.fromEntries((home.standings?.rows ?? []).map((r) => [r.team_id, r.name])) };
   const youName = ctx.game.you?.name ?? 'Your team';
@@ -187,7 +206,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
       ) : null}
       {inLeague ? null : <SimRealismBanner ctx={ctx} />}
       <SimHomeHero model={hero} onOpen={() => onTab('team')} />
-      {thisWeek ? <SimThisWeekCard model={thisWeek} youName={youName} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab('team')} onMatchup={() => setMatchupOpen(true)} /> : null}
+      {thisWeek ? <SimThisWeekCard model={thisWeek} youName={youName} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab('team')} onMatchup={() => setMatchupOpen(true)} playsAt={leagueHome?.playsAt} note={leagueHome?.note} /> : null}
       <HoldWhileClosing>
         {matchupOpen && home.matchup && !home.matchup.bye ? (
           <SimSheet title={`Week ${home.matchup.week} matchup`} onClose={() => setMatchupOpen(false)}>
@@ -195,6 +214,14 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
           </SimSheet>
         ) : null}
       </HoldWhileClosing>
+      {/* A league whose week card has no game to time (a bye, no matchup read) still says when it plays and what happens if you are away. */}
+      {leagueHome && !(thisWeek && !thisWeek.bye && thisWeek.opponentName) && (leagueHome.playsAt || leagueHome.note) ? (
+        <View style={common.tight} testID="sim-league-week-line">
+          {leagueHome.playsAt ? <AppText style={common.muted}>{leagueHome.playsAt}</AppText> : null}
+          {leagueHome.note ? <AppText style={common.muted}>{leagueHome.note}</AppText> : null}
+        </View>
+      ) : null}
+      {leagueHome?.after}
       <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} onFull={() => onTab('league')} />
       {arc ? <SimArcCard model={arc} arc={home.arc} onOpen={() => (home.arc ? setArcOpen(true) : onTab('league'))} /> : null}
       <HoldWhileClosing>
