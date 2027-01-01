@@ -1706,7 +1706,7 @@ def add_lobby_routes(
     free_season_used: Callable[[dict[str, Any]], bool], backend_factory: Callable[[], lobby.LobbyBackend] | None = None,
     new_game: Callable[..., dict[str, Any]] | None = None, friend_enabled: Callable[[], bool] | None = None,
     league_backend_factory: Callable[[], Any] | None = None, game_store: Callable[[dict[str, Any]], Any] | None = None,
-    now: Callable[[], datetime] | None = None, inputs: Any = None,
+    now: Callable[[], datetime] | None = None,
 ) -> None:
     """``/v1/sim/lobbies*`` (modules/sim/lobby.py holds the rules and storage). Without a ``backend_factory`` (no service role
     configured) every endpoint answers ``sim_storage_unavailable``. With ``friend_enabled`` (SIM_FRIEND_SHARED_ENABLED) a started
@@ -1714,18 +1714,6 @@ def add_lobby_routes(
 
     friend_on = friend_enabled or friend_league.enabled
     clock = now or (lambda: datetime.now(timezone.utc))
-
-    def pool_ids(row: Mapping[str, Any]) -> set[str] | None:
-        """The player ids a lobby's draft can pick from, or None when the pool cannot be read (a queue is then not checked, never refused)."""
-
-        if inputs is None:
-            return None
-        try:
-            scoring = str(friend_settings.terms(row)["scoring"])
-            pool = _pool_for(inputs, SCORING_PRESETS[scoring])
-            return set(finalize_pool(pool.rows, GameSettings.parse({"scoring": scoring})))
-        except Exception:  # noqa: BLE001 - no player data right now: the queue is saved as it was before this check existed
-            return None
 
     def leagues() -> LeagueStore:
         if league_backend_factory is None:
@@ -1935,6 +1923,8 @@ def add_lobby_routes(
             if not any(str(m["user_id"]) == uid and m.get("status", "active") not in GONE for m in lg.members([lid])[lid]):  # people already in are never sent away
                 if (refused := age_refusal(s.b, uid, body)) is not None:
                     return refused
+                if friend_commissioner.lobby_removed(row, uid):  # removed before the start: an opened team is not theirs to take either
+                    return {**friend_commissioner.say("removed_from_league"), "lobby": view_of(row, existing, uid)}
             taken = friend_commissioner.take_open_seat(lg, row, uid, body, clock())
             taken["lobby"] = view_of(s.by_code(clean) or row, s.members([lid])[lid], uid)
             return taken
@@ -2227,4 +2217,4 @@ def add_lobby_routes(
         row = s.by_code(clean) if clean else None
         if row is None:
             return lobby.reply("lobby_not_found")
-        return friend_league.set_queue(s, row, str(user.get("id") or ""), body.get("pids"), pool_ids(row))
+        return friend_league.set_queue(s, row, str(user.get("id") or ""), body.get("pids"))

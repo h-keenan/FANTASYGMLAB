@@ -512,7 +512,7 @@ describe("start and the draft", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
     expect(apiMock.startSimLobby).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Start now? The computer drafts every team right away, and nobody else can join after this.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Start now? The computer drafts every team right away. New people can only join a team you open later.");
     fireEvent.click(screen.getByRole("button", { name: "Start the league" }));
     expect(await screen.findByTestId("friend-drafting")).toHaveTextContent("The draft is running");
     expect(push).not.toHaveBeenCalled();

@@ -837,7 +837,7 @@ def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
 # The same commissioner, the same tools and the same words, before the first game: rename the league, make a new code, switch invite and public,
 # remove a person, hand the role over, invite a removed person back. A lobby has no league row yet, so each tool is one conditional write of the
 # LOBBY row (``LobbyStore.update_settings``: it holds only while the lobby has not started and nobody changed it since it was read), and the
-# change log is the lobby's own (its id is the league's id). What a lobby needs to remember that has no column of its own (who was removed) lives in
+# change log is the lobby's own (its id is the league's id). What a lobby needs to remember that has no column of its own (who was removed, as an opaque ref and never an account id) lives in
 # the lobby's existing ``rules`` JSON under ``LOBBY_KEY``; friend_rules never reads it and the start does not copy it.
 
 LOBBY_KEY = "lobby"
@@ -851,7 +851,8 @@ def lobby_extra(row: Mapping[str, Any]) -> dict[str, Any]:
 def lobby_removed(row: Mapping[str, Any], user_id: str) -> bool:
     """True when the commissioner removed this person from the lobby (they cannot join again with the code until invited back)."""
 
-    return any(str(r.get("user")) == user_id for r in lobby_extra(row).get("removed") or [])
+    ref = friend_rules.member_ref(str(row["id"]), user_id)
+    return any(str(r.get("ref")) == ref for r in lobby_extra(row).get("removed") or [])
 
 
 def _lobby_gate(lobbies: LobbyStore, lobby_id: str, user_id: str, *, host: bool = True):
@@ -958,8 +959,8 @@ def lobby_remove(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_
         if str(target["user_id"]) == user_id:
             return say("cannot_remove_self")
         who.update(target)
-        removed = [r for r in lobby_extra(row).get("removed") or [] if str(r.get("user")) != str(target["user_id"])]
-        removed.append({"user": str(target["user_id"]), "team_name": str(target["team_name"])[:TEAM_NAME_MAX]})
+        removed = [r for r in lobby_extra(row).get("removed") or [] if str(r.get("ref")) != str(ref)]
+        removed.append({"ref": str(ref), "team_name": str(target["team_name"])[:TEAM_NAME_MAX]})
         return {"values": _with_extra(row, removed=removed), "reply": {"team_id": ref}}
 
     out = _lobby_change(lobbies, leagues, lobby_id, user_id, make, now, kind="member_removed", summary="The commissioner removed a manager.")
@@ -971,7 +972,7 @@ def lobby_remove(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_
 def lobby_invite_back(lobbies: LobbyStore, leagues: LeagueStore, lobby_id: str, user_id: str, ref: str, now: datetime) -> dict[str, Any]:
     def make(row, _members):
         removed = lobby_extra(row).get("removed") or []
-        keep = [r for r in removed if friend_rules.member_ref(lobby_id, str(r.get("user"))) != str(ref)]
+        keep = [r for r in removed if str(r.get("ref")) != str(ref)]
         if len(keep) == len(removed):
             return say("seat_not_found")
         return {"values": _with_extra(row, removed=keep), "reply": {"team_id": ref}}
@@ -1046,7 +1047,7 @@ def lobby_tools(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer
 
     lid = str(row["id"])
     others = [friend_rules.member_ref(lid, str(m["user_id"])) for m in members if str(m["user_id"]) != viewer]
-    removed = [friend_rules.member_ref(lid, str(r.get("user"))) for r in lobby_extra(row).get("removed") or []]
+    removed = [str(r.get("ref")) for r in lobby_extra(row).get("removed") or []]
     off = lambda: _tool(False, "not_started", message="")  # noqa: E731
     return {
         "rename": _tool(True, current=str(row["name"]), max_length=NAME_MAX),
@@ -1069,7 +1070,7 @@ def lobby_block(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer
     seats_out = [{"team_id": friend_rules.member_ref(lid, str(m["user_id"])), "team_name": str(m["team_name"]), "state": "person", "is_you": str(m["user_id"]) == viewer,
                   "is_host": str(m["user_id"]) == host, "ai_running": False, "untouched": False} for m in members]
     if host == viewer:
-        seats_out += [{"team_id": friend_rules.member_ref(lid, str(r.get("user"))), "team_name": str(r.get("team_name") or "A manager"), "state": "removed",
+        seats_out += [{"team_id": str(r.get("ref")), "team_name": str(r.get("team_name") or "A manager"), "state": "removed",
                        "is_you": False, "is_host": False, "ai_running": False, "untouched": False} for r in lobby_extra(row).get("removed") or []]
     hours = int(row["week_hours"])
     return {"stage": "lobby", "is_commissioner": host == viewer, "available": True, "seats": seats_out,

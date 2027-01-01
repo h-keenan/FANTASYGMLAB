@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from modules.sim import friend_rules
+from modules.sim.lobby import LobbyStore
 from tests.test_sim_friend_leagues import _fresh, code_of, edit, hdr, join, make_app, start, view  # noqa: F401 - the autouse cache reset
 
 
@@ -76,6 +77,17 @@ def test_a_removal_survives_a_settings_edit_and_the_start():
     assert edit(env, code, playoff_teams=4)["ok"]
     assert join(env, code, "ben", "Ben FC")["reason"] == "removed_from_league"
     assert start(env, code)["ok"]
+
+
+def test_a_removal_keeps_no_account_id_and_still_counts_for_a_team_opened_after_the_start():
+    env = make_app()
+    code = lobby(env)
+    assert tool(env, code, f"teams/{ref_of(env, code, 'Ben FC')}/remove")["ok"]
+    lid = start(env, code)["lobby"]["league_id"]
+    row = LobbyStore(env.lobby).by_id(lid)
+    assert [set(r) for r in row["rules"]["lobby"]["removed"]] == [{"ref", "team_name"}]
+    run_pass(env, env.clock[0])
+    assert join(env, code, "ben", "Ben FC")["reason"] == "removed_from_league"
 
 
 def test_the_commissioner_role_can_be_handed_over_before_the_start():
