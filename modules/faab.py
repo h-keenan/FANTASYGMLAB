@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping, Sequence
 
 from modules import lineup_assignment
@@ -841,10 +841,16 @@ def recommend_faab_guidance(
         rationale="No bid: player is unavailable or has no usable dynasty value.",
         dollars_known=dollars_known,
     )
-    if not available or player_score <= 0 or spend_pool <= 0:
+    if not available or player_score <= 0:
         return empty
+    if spend_pool <= 0:
+        return replace(empty, rationale=(
+            "You have $0 FAAB left. This league allows a $0 claim, so you can still claim him for $0."
+            if min_bid_i == 0
+            else f"You have $0 FAAB left, and the minimum bid is ${min_bid_i}, so you cannot bid."
+        ))
     if min_bid_i > spend_pool:
-        return empty
+        return replace(empty, rationale=f"The minimum bid is ${min_bid_i} and you have ${spend_pool} left, so you cannot bid.")
 
     # Baseline % by position, loosely inspired by typical FAAB strategy ranges.
     base_pct = 0.03  # 3%
