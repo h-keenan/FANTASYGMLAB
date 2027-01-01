@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SOLO_CAPS } from "@/lib/simSource";
 
@@ -40,13 +40,17 @@ vi.mock("@/components/simLazy", () => ({
 import { SimLeagueScreens, SimLeagueSeasonPage, SimLeagueTradesPage, leagueTabPath } from "./SimLeagueGame";
 
 const GAME = { id: "L1", status: "in_season", week: 3, settings: { start_year: 2027 }, you: { team_id: "t1", name: "Ann FC" } };
-const LEAGUE_CAPS = { ...SOLO_CAPS, kind: "league", can_advance: false, can_undo: false, can_skip: false, can_auto_manage: false, next_game_at: new Date(Date.now() + 3_600_000).toISOString(), commands_close_at: null };
+const LEAGUE_CAPS = { ...SOLO_CAPS, kind: "league", can_advance: false, can_undo: false, can_skip: false, can_auto_manage: false, next_game_at: new Date(2027, 8, 15, 13).toISOString(), commands_close_at: null };
 
+// Noon on a fixed day: with the real clock this file failed in the hour before midnight, when the next game is "Sat 12:00 AM".
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2027, 8, 15, 12));
   nav.query = "";
   apiMock.getSimGame.mockReset();
   apiMock.getSimGamePlayers.mockResolvedValue({ queued_claims: [] });
 });
+afterEach(() => vi.useRealTimers());
 
 describe("a shared league on the solo screens", () => {
   it("draws the solo Home for the league's game id, with when the game plays on the week card (not as a tag above the team)", async () => {
