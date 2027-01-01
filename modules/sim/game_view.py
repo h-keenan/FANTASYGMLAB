@@ -12,7 +12,8 @@ from modules.sim import game_autosub, game_grades, scouting
 from modules.sim.game_story import depth_chart_view
 from modules.sim.injuries import out_label
 from modules.sim.game_state import auto_manage_on, untouchable_anywhere
-from modules.sim.game_ai import ai_lineup, trade_window
+from modules.sim.game_ai import trade_window
+from modules.sim.game_lineup_plan import auto_sets, planned_lineup
 from modules.sim.game_dynasty import season_seed
 from modules.sim.game_draft import DraftContext, advice_reason, auto_draft_view, best_for_user, clock_view, hint_reason
 from modules.sim.game_engine import rank_teams, standing_rows
@@ -352,7 +353,9 @@ def lineup_view(snap: GameSnapshot, state: GameState, seed: int = 0) -> dict[str
     owners = state.owner_map()
     user = snap.user_team.tid
     week = max(state.week, 1)
-    lineup = state.lineups[user]
+    live = state.status in ("in_season", "playoffs")
+    # the lineup that will play (the week's best one when the game sets it), so the page, the projection and the warnings agree with the week that is played
+    lineup = planned_lineup(snap, state, ev, user, week, seed) if live and auto_sets(snap, state, user, week) else state.lineups[user]
     started = {pid for _, pid in lineup if pid}
     slots = [
         {"slot": slot, "player": player_row(snap, state, ev, pid, owners, week=week) if pid else None}
@@ -363,8 +366,7 @@ def lineup_view(snap: GameSnapshot, state: GameState, seed: int = 0) -> dict[str
         for pid in sorted(state.rosters[user], key=lambda p: (-ev.ros_mean(p), p)) if pid not in started
     ]
     extra: dict[str, Any] = {}
-    live = state.status in ("in_season", "playoffs")
-    block = game_autosub.lineup_block(snap, state, ev, user, week) if live else None
+    block = game_autosub.lineup_block(snap, state, ev, user, week, lineup) if live else None
     if block is not None:  # autosub (additive): the switch, each slot's chosen backup and the sub who would play now
         extra["autosub"] = block["autosub"]
         for row, info in zip(slots, block["slots"]):
@@ -375,7 +377,7 @@ def lineup_view(snap: GameSnapshot, state: GameState, seed: int = 0) -> dict[str
         "week": week, "slots": slots, "bench": bench, **extra,
         # Auto-manage my lineup: the switch, and whether this week's lineup was set by hand (so the engine leaves it).
         "auto_manage": auto_manage_on(snap, state), "lineup_edited": state.manual_lineup_week == week,
-        "projected_total": shown_total(ev, lineup, week),  # as set: every page shows this same number (a sub's projection is on his own row)
+        "projected_total": shown_total(ev, planned_lineup(snap, state, ev, user, week, seed) if live else lineup, week),  # what plays: every page shows this same number
         "warnings": game_autosub.open_warnings(snap, state, ev, user, week) if state.status in ("in_season", "playoffs") else [],
         "roster_size": len(state.rosters[user]), "roster_limit": snap.settings.roster_limit,
         "opponent": _opponent(snap, state, ev, week, seed), "locked": state.status in ("complete", "offseason"),
@@ -422,7 +424,7 @@ def _opponent(snap: GameSnapshot, state: GameState, ev: Evaluator, week: int, se
     team = snap.team(opp)
     return {
         "team_id": opp, "name": team.name, "persona_id": team.persona_id,
-        "projection": shown_total(ev, ai_lineup(ev, opp, week, seed), week),
+        "projection": shown_total(ev, planned_lineup(snap, state, ev, opp, week, seed), week),
     }
 
 
@@ -486,7 +488,7 @@ def game_view(
     if opp is not None or state.status in ("in_season", "playoffs"):
         this_week = {
             "week": state.week, "opponent": {k: opp[k] for k in ("team_id", "name", "persona_id")} if opp else None,
-            "bye": opp is None, "your_projection": shown_total(ev, state.lineups[user], week),
+            "bye": opp is None, "your_projection": shown_total(ev, planned_lineup(snap, state, ev, user, week, season_seed(int(row["seed"]), state.view_no)), week),
             "opponent_projection": opp["projection"] if opp else None,
         }
     return {

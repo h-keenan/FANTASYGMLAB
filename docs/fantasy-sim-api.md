@@ -408,6 +408,12 @@ hole or upgrade a starter, each with `gain_now`, `gain_ros`, `reasons`, optional
 `hot_cold` (`hot`, `cold`, `wire`), `standings` (rows, cut line `margin`) and `league` (`recent` moves + a
 `spotlight` trade). Everything is derived from the frozen snapshot and state; nothing is written.
 
+**The lineup that is shown is the lineup that is played** (`game_lineup_plan.planned_lineup`). When the game sets your lineup itself
+(Auto-manage on and not set by hand this week) the matchup rows, `you_projection`, `win_prob`, the lineup checklist item and
+warnings, `GET /lineup` (`slots`, `projected_total`, `warnings`), `this_week.your_projection` and your `teams/{id}` lineup are built
+on the week's best lineup, the same one the engine sets when you press Next, not on last week's lineup. A lineup you set by hand stays as
+set, with the autosub swaps it will get. An AI opponent's is the lineup its manager is about to set.
+
 ### `GET /v1/sim/games/{id}/teams/{team_id}`
 Scouting view of any team (yours included): `players` (unchanged), plus `team` (record, persona, power rank),
 `lineup` and `projected_total` (an AI team's is the lineup its manager will start), `positions` (league rank and

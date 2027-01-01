@@ -41,7 +41,8 @@ from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
 from modules.sim.game_state import apply_swaps as autosub_swaps
-from modules.sim.game_state import Emitter, GameState, auto_manage_on, best_lineup_for, managed_tids, no_ai_trades, untouchable
+from modules.sim.game_lineup_plan import auto_sets
+from modules.sim.game_state import Emitter, GameState, managed_tids, no_ai_trades, untouchable
 from modules.sim import game_watch as watch
 from modules.sim.game_usage import group_factors
 from modules.sim.game_types import GameError, GameSnapshot, headshot_id, slot_positions
@@ -833,15 +834,15 @@ def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
         if S.reserves:
             ai_manage_reserves(em, ev, tid)
         em.emit(W, tid, "lineup_set", team=tid, slots=ai_lineup(ev, tid, W, seed), auto=True)
-    if S.watch_v and not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:  # the week's trades and adds are in: set the best lineup now
+    if S.watch_v and not shared and auto_sets(snap, state, user, W):  # the week's trades and adds are in: set the best lineup now
         slots, _ = ev.best_lineup(state.rosters[user], W)
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
     if shared:  # after waivers and trades, so a claimed player can start and a dropped starter never leaves a hole
         for tid in sorted(people):
-            if state.seats[tid]["manual_week"] == W or not best_lineup_for(state, tid):  # what a person set for the week wins; with "Best lineup" off the last lineup stays
-                fill_empty_slots(em, ev, tid, W)
-            else:
+            if auto_sets(snap, state, tid, W):
                 em.emit(W, "engine", "lineup_set", team=tid, slots=ev.best_lineup(state.rosters[tid], W)[0], auto=True)
+            else:  # what a person set for the week wins; with "Best lineup" off the last lineup stays
+                fill_empty_slots(em, ev, tid, W)
         auto_filled: list[str] = []
     else:
         auto_filled = fill_empty_slots(em, ev, user, W)
@@ -993,7 +994,7 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
 
     # 1. the user's optional autopilot lineup
     # Auto-manage keeps the best healthy lineup each week, but a lineup the user set by hand THIS week is theirs.
-    if not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:
+    if not shared and auto_sets(snap, state, user, W):
         ev0 = Evaluator(snap, state)
         slots, _ = ev0.best_lineup(state.rosters[user], W)
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
