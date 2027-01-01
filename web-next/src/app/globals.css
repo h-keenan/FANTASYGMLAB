@@ -1351,6 +1351,12 @@ a {
   flex-direction: column;
   gap: var(--space-xs);
   min-width: 0;
+  container-type: inline-size;
+}
+/* The name shrinks just enough for its longest word to fit its column (about 0.62em a letter), so a surname never splits in two. */
+.pp-hero-name {
+  font-size: clamp(1rem, calc(100cqi / (var(--longest-word, 1) * 0.62)), var(--text-headline));
+  overflow-wrap: break-word;
 }
 .pp-hero-chips {
   display: flex;
@@ -1371,6 +1377,7 @@ a {
     padding: var(--space-lg);
     gap: var(--space-lg);
   }
+  .pp-hero-name { font-size: clamp(1rem, calc(100cqi / (var(--longest-word, 1) * 0.62)), var(--text-display)); }
 }
 /* Phone reading order: hero, stat strip, value trend, rows, then the primary action. The columns dissolve into the one
    flex column and each block carries its slot; from 1024 the columns return and the order only sorts inside them. */

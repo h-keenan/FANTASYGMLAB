@@ -109,6 +109,7 @@ const PUBLIC_PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
 
 function HeaderPageTitle() {
   const pathname = usePathname();
+  const { session, loading } = useAuth();
   const segment = (pathname || "").split("/").filter(Boolean)[0] || "";
   const title = PAGE_TITLE_BY_SEGMENT[segment];
   const template = headerTemplateFor(pathname);
@@ -116,8 +117,10 @@ function HeaderPageTitle() {
     // Public pages (no league nav destination) still say where you are, compactly; they own their own <h1>.
     const publicTitle = PUBLIC_PAGE_TITLE_BY_SEGMENT[segment];
     if (!publicTitle || template === "immersive") return null;
+    // Signed out on a phone the row holds Log in and Start free, and the page's own <h1> is right below: the small repeat gives way.
+    const roomForStart = !session && !loading && showsPublicHeaderStart(pathname);
     return (
-      <span className="flex items-center min-w-0 text-xs font-bold  leading-tight break-words" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }} data-testid="header-public-title">
+      <span className={`flex items-center min-w-0 text-xs font-bold leading-tight break-words${roomForStart ? " max-sm:hidden" : ""}`} style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }} data-testid="header-public-title">
         {publicTitle}
       </span>
     );

@@ -581,7 +581,7 @@ export function PublicTradeAnalyzer({ preset, example }: { preset?: TradePreset;
           {isExample ? (
             <div className="flex items-center justify-between gap-3" data-testid="trade-example-note">
               <p className="min-w-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                <strong>Example trade.</strong> Add a player to start your own.
+                <strong>Example trade: {evaluation.headline.toLowerCase()}.</strong> Add a player to start your own.
               </p>
               <Button variant="secondary" size="sm" onClick={clearExample}>
                 Clear

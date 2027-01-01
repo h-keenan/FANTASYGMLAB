@@ -238,7 +238,7 @@ describe("PublicTradeAnalyzer", () => {
       mockFetch();
       render(<PublicTradeAnalyzer example={EXAMPLE} />);
       const note = await screen.findByTestId("trade-example-note");
-      expect(note).toHaveTextContent("Example trade.");
+      expect(note).toHaveTextContent(/Example trade: .+\. Add a player/);
       expect(screen.getByTestId("trade-result")).toHaveTextContent("Example verdict, value only");
       expect(screen.getByTestId("public-trade-analyzer")).toHaveTextContent("Josh Allen");
       expect(screen.queryByRole("button", { name: "Copy share link" })).toBeNull();
