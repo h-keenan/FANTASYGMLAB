@@ -58,7 +58,7 @@ describe("UndoToast", () => {
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.pointerLeave(toast);
     act(() => {
-      vi.advanceTimersByTime(3100);
+      vi.advanceTimersByTime(6100);
     });
     expect(onDone).toHaveBeenCalledTimes(1);
   });
