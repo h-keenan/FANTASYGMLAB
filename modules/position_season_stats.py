@@ -1,6 +1,7 @@
-"""Season totals for the positions the player table has no columns for: kickers and defenders.
+"""Season totals for the positions the player table has no columns for: kickers, defenders and team defenses.
 
-Inputs are the weekly rows ``modules.sleeper`` already keeps (``WEEKLY_BOX_SCORE_FIELD_MAP`` and ``WEEKLY_IDP_FIELD_MAP``),
+Inputs are the weekly rows ``modules.sleeper`` already keeps (``WEEKLY_BOX_SCORE_FIELD_MAP``,
+``WEEKLY_IDP_FIELD_MAP`` and ``WEEKLY_TEAM_DEFENSE_FIELD_MAP``),
 so this adds no provider call. Sleeper leaves zero-valued stats out of a week, so a missing stat in a game the player
 appeared in is a real 0, while a season with no such games has no totals at all (never a made up row of zeros).
 """
@@ -79,4 +80,39 @@ def defender_season(player_stats: Mapping[str, Any] | None, season: int | None) 
     return SeasonStatView(
         season=season, season_type="Regular Season", games=len(rows), complete=None,
         key_stats=tuple(items), fantasy=(), usage=usage,
+    )
+
+
+def team_defense_season(player_stats: Mapping[str, Any] | None, season: int | None) -> SeasonStatView | None:
+    """A team defense's season, or None when no kept week has one. Points and yards allowed are per game."""
+
+    rows = [row for row in _games(player_stats) if "team_def_points_allowed" in row]
+    if not rows:
+        return None
+    touchdowns = _total(rows, "team_def_touchdowns") + _total(rows, "team_def_special_teams_touchdowns")
+    takeaways = _total(rows, "team_def_interceptions") + _total(rows, "team_def_fumbles_recovered")
+    items = [
+        _item("Games", str(len(rows)), "Season games played."),
+        _item("Points Allowed/Gm", f"{_total(rows, 'team_def_points_allowed') / len(rows):.1f}", "Points given up per game."),
+    ]
+    with_yards = [row for row in rows if "team_def_yards_allowed" in row]
+    if with_yards:
+        per_game = _total(with_yards, "team_def_yards_allowed") / len(with_yards)
+        items.append(_item("Yards Allowed/Gm", str(round(per_game)), "Yards given up per game."))
+    items += [
+        _item("Sacks", _number(_total(rows, "team_def_sacks")), "Season sacks."),
+        _item("Takeaways", _number(takeaways), "Interceptions and fumbles recovered."),
+        _item("Interceptions", _number(_total(rows, "team_def_interceptions")), "Passes intercepted."),
+        _item("Touchdowns", _number(touchdowns), "Scored by the defense and special teams."),
+    ]
+    for label, field, note in (
+        ("Safeties", "team_def_safeties", "Two point safeties."),
+        ("Blocked Kicks", "team_def_blocked_kicks", "Kicks and punts blocked."),
+    ):
+        total = _total(rows, field)
+        if total > 0:
+            items.append(_item(label, _number(total), note))
+    return SeasonStatView(
+        season=season, season_type="Regular Season", games=len(rows), complete=None,
+        key_stats=tuple(items), fantasy=(), usage=(),
     )

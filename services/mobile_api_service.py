@@ -11773,7 +11773,7 @@ def get_player_quick_view(
         # Not in the valued frame (no FantasyCalc row, filtered out, ...):
         # identity still resolves from Sleeper's directory so the client
         # never has to render "FA" for a player Sleeper lists on a team.
-        # Defenders are never in it, but their season and bio are known.
+        # Defenders and team defenses are never in it, but their season and bio are known.
         identity = _quick_view_identity(player_id, None)
         stats, bio = _quick_view_defender(player_id, identity.get("position"))
         return {
@@ -11830,17 +11830,23 @@ def _with_kicking_stats(
 
 
 def _quick_view_defender(player_id: str, position: Any) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    """Season stats and bio for a defender, who has no row in the valued frame. (None, None) for anyone else."""
+    """Season stats (and a defender's bio) for defenders and team defenses, who have no row in the valued frame.
+    (None, None) for anyone else."""
 
-    if not idp_scoring.is_idp_position(position):
+    is_team = str(position or "").strip().upper() in {"DEF", "DST"}
+    if not is_team and not idp_scoring.is_idp_position(position):
         return None, None
-    try:
-        directory = (sleeper.get_players() or {}).get(str(player_id))
-    except Exception:
-        directory = None
-    bio = dataclasses.asdict(player_quick_view.build_executive_snapshot(directory)) if isinstance(directory, dict) else None
+    bio: dict[str, Any] | None = None
+    if not is_team:
+        try:
+            directory = (sleeper.get_players() or {}).get(str(player_id))
+        except Exception:
+            directory = None
+        if isinstance(directory, dict):
+            bio = dataclasses.asdict(player_quick_view.build_executive_snapshot(directory))
     season = sleeper.default_player_stats_season()
-    view = position_season_stats.defender_season(_player_season_stats(player_id, season), season)
+    build = position_season_stats.team_defense_season if is_team else position_season_stats.defender_season
+    view = build(_player_season_stats(player_id, season), season)
     if view is None:
         return None, bio
     return (

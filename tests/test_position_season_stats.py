@@ -38,3 +38,22 @@ def test_defender_season_shows_real_zeros_and_hides_empty_extras():
 def test_no_defensive_data_is_no_season():
     assert position_season_stats.defender_season(_stats(({"gp": 1, "rec": 3},)), 2026) is None
     assert position_season_stats.defender_season({}, 2026) is None
+
+
+def test_team_defense_season_per_game_and_takeaways():
+    raw = (
+        {"gp": 1, "pts_allow": 27, "yds_allow": 394, "sack": 3, "int": 1, "fum_rec": 1, "def_td": 1, "pts_ppr": 4},
+        {"gp": 1, "pts_allow": 0, "yds_allow": 216, "sack": 2, "def_st_td": 1, "pts_ppr": 20},
+    )
+    view = position_season_stats.team_defense_season(_stats(raw), 2026)
+    assert view is not None
+    assert _pairs(view.key_stats) == [
+        ("Games", "2"), ("Points Allowed/Gm", "13.5"), ("Yards Allowed/Gm", "305"), ("Sacks", "5"),
+        ("Takeaways", "2"), ("Interceptions", "1"), ("Touchdowns", "2"),
+    ]
+
+
+def test_only_team_rows_keep_team_defense_fields():
+    row = sleeper._extract_week_observation(1, {"gp": 1, "pass_att": 30, "int": 2, "sack": 4, "pts_ppr": 10})
+    assert not any(key.startswith("team_def_") for key in row)
+    assert position_season_stats.team_defense_season({"weekly": [row]}, 2026) is None

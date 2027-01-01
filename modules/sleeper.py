@@ -158,6 +158,19 @@ WEEKLY_IDP_FIELD_MAP = {
     "idp_pass_def_3p": "idp_pass_def_3p",
     "gs": "games_started",
 }
+# Team defenses ("KC") come in the same payloads; only their rows carry ``pts_allow``, and only those rows get these
+# keys (an offensive player's own ``int``/``sack`` mean something else). Same zero rule as above.
+WEEKLY_TEAM_DEFENSE_FIELD_MAP = {
+    "pts_allow": "team_def_points_allowed",
+    "yds_allow": "team_def_yards_allowed",
+    "sack": "team_def_sacks",
+    "int": "team_def_interceptions",
+    "fum_rec": "team_def_fumbles_recovered",
+    "def_td": "team_def_touchdowns",
+    "def_st_td": "team_def_special_teams_touchdowns",
+    "safe": "team_def_safeties",
+    "blk_kick": "team_def_blocked_kicks",
+}
 # Marker: a weekly row carrying this key was written after IDP retention shipped.
 WEEKLY_IDP_SCHEMA_MARKER_FIELD = "defensive_snaps"
 
@@ -341,6 +354,14 @@ def _extract_week_observation(week: int, raw_stats: Dict[str, Any]) -> Dict[str,
             continue
         if numeric == numeric:
             row[target] = numeric
+    if raw_stats.get("pts_allow") is not None:
+        for source_field, target in WEEKLY_TEAM_DEFENSE_FIELD_MAP.items():
+            try:
+                numeric = float(raw_stats[source_field])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if numeric == numeric:
+                row[target] = numeric
     try:
         def_snp = float(raw_stats.get("def_snp")) if raw_stats.get("def_snp") is not None else None
         tm_def = float(raw_stats.get("tm_def_snp")) if raw_stats.get("tm_def_snp") is not None else None
