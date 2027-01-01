@@ -864,7 +864,7 @@ export function AccountContent({
         <RowList>
           {[
             <div key="community">
-              <SettingsRow icon="people" label="Show my trades in the Community Trade Feed">
+              <SettingsRow icon="people" label="Show my trades in the Social feed">
                 {communityOptedOut === null ? (
                   communityError ? (
                     <Button variant="secondary" size="sm" onClick={onRetryCommunity}>
@@ -873,7 +873,7 @@ export function AccountContent({
                   ) : null
                 ) : (
                   <Toggle
-                    label="Show my trades in the Community Trade Feed"
+                    label="Show my trades in the Social feed"
                     checked={!communityOptedOut}
                     disabled={togglingCommunity}
                     stateLabel={communityOptedOut ? "Off" : "On"}

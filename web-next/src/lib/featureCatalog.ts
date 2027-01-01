@@ -47,7 +47,7 @@ export const FEATURE_ITEMS: readonly FeatureItem[] = [
   { id: "trade-hub", group: "trade", name: "Trade ideas", line: "Offers built for your roster and what each manager needs.", extra: "Free shows a few ideas; Pro shows them all.", segment: "trade-hub", leagueScoped: true, glyph: "tradeHub", color: accentVar("trade-hub") },
   { id: "trade-finder", group: "trade", name: "Trade Finder", line: "Shop your players and picks and see what partners could pay.", pro: true, segment: "trade-finder", leagueScoped: true, glyph: "tradeFinder", color: accentVar("trade-finder") },
   { id: "trade-history", group: "trade", name: "Trade History", line: "Trades you confirmed, and how they worked out.", segment: "trade-history", leagueScoped: false, glyph: "tradeHistory", color: accentVar("trade-history") },
-  { id: "community", group: "trade", name: "Community", line: "Trades other users chose to share, anonymized.", segment: "community", leagueScoped: false, glyph: "community", color: accentVar("community") },
+  { id: "community", group: "trade", name: "Social", line: "Friends, chats and the trades other users chose to share, anonymized.", segment: "community", leagueScoped: false, glyph: "community", color: accentVar("community") },
 
   { id: "my-team", group: "lineup", name: "My Team", line: "Your roster, lineup, strengths and needs.", segment: "my-team", leagueScoped: true, glyph: "myTeam", color: accentVar("my-team") },
   { id: "matchup", group: "lineup", name: "Matchup", line: "This week's win odds and any swap worth making.", segment: "matchup", leagueScoped: true, glyph: "matchup", color: accentVar("matchup") },

@@ -123,13 +123,13 @@ export function CommunityBody({ header }: { header?: React.ReactNode }) {
   const sharedReactions = useSharedTradeReactions(shared?.trades ?? [], setSharedTrades);
 
   if (!shared && !failed) {
-    if (!header) return <SkeletonPage label="the Community feed" layout="list" topInset={headerHeight} />;
+    if (!header) return <SkeletonPage label="the feed" layout="list" topInset={headerHeight} />;
     return (
       <View style={styles.root}>
         <GridBackground />
         <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}>
           {header}
-          <SkeletonList label="the Community feed" count={4} />
+          <SkeletonList label="the feed" count={4} />
         </ScrollView>
       </View>
     );
@@ -166,7 +166,7 @@ export function CommunityBody({ header }: { header?: React.ReactNode }) {
           </>
         ) : null}
         {failed ? (
-          <ErrorState compact title="Couldn't load the Community feed" onRetry={() => void load(false)} />
+          <ErrorState compact title="Couldn't load the feed" onRetry={() => void load(false)} />
         ) : shared && shared.available ? (
           <>
             <SectionHeading

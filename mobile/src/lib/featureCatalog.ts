@@ -48,7 +48,7 @@ export const FEATURE_ITEMS: readonly FeatureItem[] = [
   { id: 'trade-hub', group: 'trade', name: 'Trade ideas', line: 'Offers built for your roster and what each manager needs.', extra: 'Free shows a few ideas; Pro shows them all.', route: 'Trades', tab: 'block', leagueScoped: true, icon: 'shuffle-outline', color: accentFor('trade-hub') },
   { id: 'trade-finder', group: 'trade', name: 'Trade Finder', line: 'Shop your players and picks and see what partners could pay.', pro: true, route: 'Trades', tab: 'search', leagueScoped: true, icon: 'shuffle-outline', color: accentFor('trade-finder') },
   { id: 'trade-history', group: 'trade', name: 'Trade History', line: 'Trades you confirmed, and how they worked out.', route: 'TradeHistory', leagueScoped: false, icon: 'time-outline', color: accentFor('trade-history') },
-  { id: 'community', group: 'trade', name: 'Community', line: 'Trades other users chose to share, anonymized.', route: 'Community', leagueScoped: false, icon: 'people-circle-outline', color: accentFor('community') },
+  { id: 'community', group: 'trade', name: 'Social', line: 'Friends, chats and the trades other users chose to share, anonymized.', route: 'Community', leagueScoped: false, icon: 'people-circle-outline', color: accentFor('community') },
 
   { id: 'my-team', group: 'lineup', name: 'My Team', line: 'Your roster, lineup, strengths and needs.', route: 'MyTeam', leagueScoped: true, icon: 'shirt-outline', color: accentFor('my-team') },
   { id: 'matchup', group: 'lineup', name: 'Matchup', line: "This week's win odds and any swap worth making.", route: 'Matchup', leagueScoped: true, icon: 'american-football-outline', color: accentFor('matchup') },

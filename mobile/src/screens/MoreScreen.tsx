@@ -989,14 +989,14 @@ export default function MoreScreen({ navigation, route }: Props) {
             <SettingsRow
               icon="people-outline"
               iconColor={colors.textSecondary}
-              label="Show my trades in the Community Trade Feed"
+              label="Show my trades in the Social feed"
               showDivider
               right={
                 <Toggle
                   value={!communityOptedOut}
                   onValueChange={(show) => onToggleCommunityOptOut(!show)}
                   disabled={togglingCommunity}
-                  label="Show my trades in the Community Trade Feed"
+                  label="Show my trades in the Social feed"
                 />
               }
             />
@@ -1004,7 +1004,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             <SettingsRow
               icon="people-outline"
               iconColor={colors.textSecondary}
-              label="Show my trades in the Community Trade Feed"
+              label="Show my trades in the Social feed"
               description="Could not load this setting."
               value="Try again"
               onPress={() => {

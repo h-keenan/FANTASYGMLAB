@@ -26,7 +26,7 @@ export const SOCIAL_NO_MESSAGES = "No messages yet";
 export const SOCIAL_CHAT_ROUTE_NEW = "/sim-lobby/new";
 
 export type SocialTab = "friends" | "chats" | "community";
-export const SOCIAL_TAB_LABEL: Record<SocialTab, string> = { friends: "Friends", chats: "Chats", community: "Community" };
+export const SOCIAL_TAB_LABEL: Record<SocialTab, string> = { friends: "Friends", chats: "Chats", community: "Feed" };
 
 // ----------------------------------------------------------------------------------------------------------- counts
 

@@ -164,7 +164,7 @@ export function CommunityTradesContent({
     <Shell className={embedded ? "flex flex-col gap-4" : "page-shell page-shell-desk"}>
       <header className="flex flex-col gap-2">
         <PageTitle
-          page="Community"
+          page="Social"
           hideHeading={embedded}
           info={
             <p>{COMMUNITY_FEED_INFO}</p>

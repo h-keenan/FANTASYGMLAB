@@ -70,7 +70,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'HowWeEvaluate':
       return { title: 'How We Evaluate' };
     case 'Community':
-      return { title: 'Community' };
+      return { title: 'Social' };
     case 'Features':
       return { title: 'What FantasyDesk can do' };
     case 'GmGame':

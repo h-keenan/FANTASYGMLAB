@@ -88,7 +88,6 @@ const BASELINE: Record<string, number> = {
   'screens/OnboardingScreen.tsx': 8,
   'screens/PaywallScreen.tsx': 5,
   'screens/PickDetailScreen.tsx': 1,
-  'screens/PlayScreen.tsx': 1,
   'screens/PlayerCompareScreen.tsx': 4,
   'screens/TeamRosterScreen.tsx': 1,
   'screens/TradeOfferScreen.tsx': 4,

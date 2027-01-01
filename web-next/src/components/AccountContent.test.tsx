@@ -127,11 +127,11 @@ describe("AccountContent", () => {
     expect(screen.getByText("College football")).toBeInTheDocument();
   });
 
-  it("shows the Community Trade Feed opt-out toggle and calls onToggleCommunityOptOut with the flipped value", () => {
+  it("shows the Social feed opt-out toggle and calls onToggleCommunityOptOut with the flipped value", () => {
     const onToggleCommunityOptOut = vi.fn();
     renderContent({ communityOptedOut: false, onToggleCommunityOptOut });
 
-    const communityToggle = screen.getByRole("switch", { name: /Show my trades in the Community Trade Feed/ });
+    const communityToggle = screen.getByRole("switch", { name: /Show my trades in the Social feed/ });
     expect(communityToggle).toHaveAttribute("aria-checked", "true");
     expect(communityToggle).toHaveTextContent("On");
 

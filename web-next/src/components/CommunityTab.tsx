@@ -41,7 +41,7 @@ export function CommunityTab() {
         : new Promise<CommunityRead>(() => {}),
     ready ? "feed" : "waiting",
     0,
-    (err) => toUserErrorMessage(err, "Could not load the Community feed."),
+    (err) => toUserErrorMessage(err, "Could not load the feed."),
   );
   const read = loadData(feed.state);
   // Edits belong to the read they were made on: a fresh read starts clean.
@@ -151,12 +151,12 @@ export function CommunityTab() {
   const sharedEmoji = sharedReactionEmoji(shared);
 
   if (authLoading || feed.state.status === "loading") {
-    return <SkeletonList label="Community feed" count={4} />;
+    return <SkeletonList label="Feed" count={4} />;
   }
 
   if (feed.state.status === "error" || !data) {
     return (
-      <ErrorState message={feed.state.status === "error" ? feed.state.message : "Could not load the Community feed."} onRetry={feed.retry} />
+      <ErrorState message={feed.state.status === "error" ? feed.state.message : "Could not load the feed."} onRetry={feed.retry} />
     );
   }
 
