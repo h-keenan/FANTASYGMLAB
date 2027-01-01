@@ -5,8 +5,8 @@
  * one. Longer pieces (names) still wrap as before. Mobile twin: same file.
  */
 function glue(piece: string, joinHyphens: boolean): string {
-  const spaced = piece.replace(/ /g, " ");
-  return joinHyphens ? spaced.replace(/-/g, "-⁠") : spaced;
+  const spaced = piece.replace(/ /g, "\u00a0");
+  return joinHyphens ? spaced.replace(/-/g, "-\u2060") : spaced;
 }
 
 export function glueFacts(text: string, joinHyphens = false, maxLen = 16): string {
