@@ -96,8 +96,9 @@ def bench_points(state: GameState) -> dict[str, Any]:
             "weeks": weeks, "biggest_miss": biggest, "lost_by_lineup": lost, "complete": complete}
 
 
-def player_lines(snap: GameSnapshot, state: GameState) -> list[dict[str, Any]]:
-    """The user's starters across the season: points, projection (what was shown going into each week he played), games and a reason tag."""
+def starter_totals(state: GameState) -> dict[str, dict[str, Any]]:
+    """The ONE definition of what a player scored for the user this season: only the regular-season weeks he was in the lineup that played (an autosub counts,
+    a bench week or a week for another team does not). Wrapped's player lines and the season archive's top scorers both read it."""
 
     agg: dict[str, dict[str, Any]] = {}
     for key in sorted(state.recaps, key=int):
@@ -121,8 +122,14 @@ def player_lines(snap: GameSnapshot, state: GameState) -> list[dict[str, Any]]:
                 a["proj"] += float(proj or 0.0)
                 if a["best"] is None or r["pts"] > a["best"]["pts"]:
                     a["best"] = {"week": wk, "pts": r["pts"]}
+    return agg
+
+
+def player_lines(snap: GameSnapshot, state: GameState) -> list[dict[str, Any]]:
+    """The user's starters across the season: points, projection (what was shown going into each week he played), games and a reason tag."""
+
     out = []
-    for a in agg.values():
+    for a in starter_totals(state).values():
         a["pts"], a["proj"] = round(a["pts"], 1), round(a["proj"], 1)
         a["over_proj"] = round(a["pts"] - a["proj"], 1)
         a["ppg"] = round(a["pts"] / a["games"], 1) if a["games"] else 0.0

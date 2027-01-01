@@ -105,6 +105,23 @@ All fields optional (defaults above). Posture sets the win-now vs future
 horizon the auto-GM values players with; aggressiveness sets how often it
 looks for trades and how thin an edge it accepts.
 
+## Newer rules of new solo games
+
+Each is a version gate in the game's settings (`settings.credit_v`, `fill_v`, `steady_v`). They are set only when a NEW solo game is made: a save
+from before them, a Daily Season, Ranked and a friends league never have them, and every such log replays byte-identical.
+
+- `credit_v` 1: credit only for what is yours. The dynasty archive's `top_scorers` (offseason view and `dynasty_history`) add up only the weeks a
+  player was in YOUR lineup (the same weeks and the same numbers Wrapped's player lines use, `game_wrapped_data.starter_totals`), not the weeks he scored
+  for another team or on your bench. The result's "decisions that mattered" never says "points sat on your bench" about a week the game set the lineup
+  itself (Auto-manage, or Auto-set pressed); a week you set by hand can still say it.
+- `fill_v` 1: with Auto-manage on and the lineup not set by hand this week, a starting slot your roster cannot fill THIS week (a lone kicker on his bye, a
+  hurt TE with no backup) is filled with the best free agent by the rule the AI teams use (`ai_waiver_claims`, emergency only). Nobody who starts in the
+  next three weeks and nobody marked Untouchable is ever the drop. The recap's `waivers` gets a row for you with `auto: true` and a plain-word `note`
+  ("Auto-manage added X (K) because a starter is on his bye and nobody on your roster could fill the spot."); the league feed says "Auto-manage added X".
+- `steady_v` 1: an AI team's answer to the same offer does not flip from week to week for the week's sake. The trade noise a verdict uses is keyed to the
+  season, the team and the two sets of assets (not the week), so the same offer gets the same draw all season; it still moves when rosters, injuries or
+  standings move, and a different set of assets is a different draw. Counters are judged the same way, so a counter you send is accepted.
+
 ## Endpoints
 
 ### `GET /v1/sim/status`
