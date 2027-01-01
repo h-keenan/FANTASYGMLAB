@@ -43,3 +43,9 @@ test('monogram is never empty', () => {
 test('a defense with an unknown team goes straight to the monogram', () => {
   assert.deepEqual(avatarChain({ playerId: '12', position: 'DEF', team: '12' }).map((s) => s.kind), ['monogram']);
 });
+
+test('a whole name passed as the label becomes initials, a short code stays', () => {
+  assert.equal(avatarMonogram({ label: 'Test Q' }), 'TQ');
+  assert.equal(avatarMonogram({ label: 'Aaron' }), 'AA');
+  assert.equal(avatarMonogram({ label: 'DEN' }), 'DEN');
+});

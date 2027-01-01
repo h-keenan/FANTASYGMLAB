@@ -126,6 +126,11 @@ describe("PlayerAvatar shape", () => {
   });
 
   // Batch F (2026-11): the fallback chain is headshot -> team logo (DEF) -> position-coloured monogram, never an empty disc.
+  it("draws initials, never a whole name, when the caller passes a name as the label and there is no photo", () => {
+    const { container } = render(<PlayerAvatar playerId={null} size={40} fallbackLabel="Test Q" />);
+    expect(container.querySelector("[data-avatar-fallback]")?.textContent).toBe("TQ");
+  });
+
   it("falls back to a monogram when the headshot fails to load", () => {
     const { container } = render(<PlayerAvatar playerId="4046" name="Patrick Mahomes" position="QB" />);
     fireEvent.error(container.querySelector("img")!);
