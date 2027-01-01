@@ -200,7 +200,7 @@ describe("the clock", () => {
     apiMock.commissionerAction.mockResolvedValue(ok({ changed: true, game_time_utc: "03:00", next_due_at: COMMISSIONER_NEXT_DUE }));
     fireEvent.click(within(dialog()).getByRole("button", { name: "Save game time" }));
     expect(await screen.findByTestId("commissioner-done")).toHaveTextContent("Games now run at");
-    expect(apiMock.commissionerAction).toHaveBeenCalledWith(ID, "game-time", { game_hour: 3 });
+    expect(apiMock.commissionerAction).toHaveBeenCalledWith(ID, "game-time", { game_hour: 3, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
   });
 
   it("gives more time and sends the game time it was looking at", async () => {

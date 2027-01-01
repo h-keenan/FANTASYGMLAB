@@ -76,3 +76,12 @@ test('a league Sleeper says is gone has its own sentence and is never told to li
     assert.equal(message, sentence);
   }
 });
+
+test('an empty roster in a live or finished league never says the draft is in progress', () => {
+  for (const status of [undefined, null, '', 'pre_draft', 'drafting']) assert.match(String(todayReasonMessage('empty_roster', '', status)), /draft is still in progress/);
+  for (const status of ['in_season', 'complete']) {
+    const text = String(todayReasonMessage('empty_roster', '', status));
+    assert.match(text, /no players/);
+    assert.ok(!/draft|\u2014/.test(text));
+  }
+});

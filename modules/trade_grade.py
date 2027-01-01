@@ -78,7 +78,6 @@ The three adjustments, all in the same value units as the scores:
 from __future__ import annotations
 
 import logging
-import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping, Sequence
@@ -87,7 +86,7 @@ import pandas as pd
 
 from modules import injury_status as injury_table
 from modules import posture_model
-from modules import model_status, season_clock
+from modules import model_status, playoff_weeks, season_clock
 from modules.frame_records import frame_records
 from modules.player_state_authority import is_suspended
 from modules.rankings import (
@@ -429,8 +428,8 @@ def _playoff_schedule(settings: Mapping[str, Any]) -> tuple[int | None, int, flo
     default when the league does not say.
 
     ``playoff_week_start`` and ``playoff_teams`` come from the Sleeper league;
-    the number of rounds is log2 of the field, so a 4-team bracket ends a week
-    before a 6-team one. ``playoff_odds`` (0-1, optional, set by a caller that
+    the weeks come from modules.playoff_weeks (log2 of the field, two-week
+    rounds counted), so a 4-team bracket ends a week before a 6-team one. ``playoff_odds`` (0-1, optional, set by a caller that
     has the team's real playoff odds) makes the reach chance the team's own;
     without it the base rate playoff_teams / league_size is used."""
 
@@ -441,8 +440,7 @@ def _playoff_schedule(settings: Mapping[str, Any]) -> tuple[int | None, int, flo
     size = _settings_int(settings, "league_size")
     last = FANTASY_SEASON_WEEKS
     if start is not None and teams is not None:
-        rounds = max(1, math.ceil(math.log2(teams))) if teams > 1 else 1
-        last = max(start, min(FANTASY_SEASON_WEEKS, start + rounds - 1))
+        last = max(start, min(FANTASY_SEASON_WEEKS, playoff_weeks.playoff_last_week(settings, start)))
     reach = None
     raw_odds = settings.get("playoff_odds")
     try:

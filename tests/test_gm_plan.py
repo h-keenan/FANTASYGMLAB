@@ -527,3 +527,19 @@ def test_trade_focus_area_assets_from_real_trade_ideas_carry_player_name():
     assert item["send_assets"][0]["tier"] == "Elite"
     assert item["receive_assets"][0]["name"] == "Tetairoa McMillan"
     assert item["send_assets"][1]["label"] == "2027 Round 3"
+
+
+def test_a_finished_fantasy_season_is_its_own_phase_whatever_sleeper_still_says():
+    assert gm_plan.derive_season_phase(17, 14, 11, "champion", season_over=True) == gm_plan.PHASE_SEASON_OVER
+    assert gm_plan.derive_season_phase(17, 14, 11, "eliminated", season_over=True) == gm_plan.PHASE_SEASON_OVER
+    assert gm_plan.derive_season_phase(17, 14, 11, "consolation", season_over=False) == gm_plan.PHASE_POST_DEADLINE
+    assert gm_plan.derive_season_phase(17, 14, 11, "alive") == gm_plan.PHASE_PLAYOFF_PUSH  # the default is unchanged
+    assert gm_plan.derive_season_phase(0, 14, 11, None, season_over=True) == gm_plan.PHASE_OFFSEASON_ADJACENT  # no live week: never "over"
+    assert gm_plan.phase_label(gm_plan.PHASE_SEASON_OVER) == "Season Over" and gm_plan.PHASE_SEASON_OVER in gm_plan.SEASON_PHASES
+
+
+def test_the_season_over_headline_is_honest_for_dynasty_and_redraft():
+    dynasty = gm_plan._headline("competing", gm_plan.PHASE_SEASON_OVER)
+    redraft = gm_plan._headline("competing", gm_plan.PHASE_SEASON_OVER, one_season=True)
+    assert "look ahead to next season" in dynasty and "win-now" not in dynasty and "playoff" not in dynasty.lower()
+    assert redraft == "Your fantasy season is over."

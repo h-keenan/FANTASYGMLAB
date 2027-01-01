@@ -2019,7 +2019,7 @@ def add_lobby_routes(
 
     @router.post("/lobbies/{code}/start")
     @guarded
-    def start_lobby(code: str, user: dict[str, Any] = Depends(require_user)):
+    def start_lobby(code: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
         """Host only. Locks the lobby, fixes its seed and builds the host's save (empty seats are AI GMs). Idempotent:
         a repeat call, or a retry after a failed first save, returns the started lobby without a second league."""
 
@@ -2038,7 +2038,7 @@ def add_lobby_routes(
             if game_store is None:
                 raise SimStoreError("Sim games are not available.")
             pro = bool(is_pro(user))
-            out = friend_league.start(s, leagues(), row, uid, pro=pro, game_store=game_store(user), now=clock())
+            out = friend_league.start(s, leagues(), row, uid, pro=pro, game_store=game_store(user), now=clock(), time_zone=body.get("time_zone") if isinstance(body, dict) else None)  # the commissioner's device zone (optional: an old build sends none)
             if out.get("reason"):
                 extra = {k: out[k] for k in ("is_premium", "upsell") if k in out}
                 return lobby.reply(out["reason"], lobby=view_of(row, members, uid), **extra)

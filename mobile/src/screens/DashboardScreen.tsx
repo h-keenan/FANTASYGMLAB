@@ -599,7 +599,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       >
         <NotReadyState
           reason={notReadyReason}
-          message={todayReasonMessage(notReadyReason, importedPlatformLabel(leagueId)) ?? "Couldn't build Today for this league."}
+          message={todayReasonMessage(notReadyReason, importedPlatformLabel(leagueId), dashboardData?.league_status) ?? "Couldn't build Today for this league."}
           onRetry={() => void refreshToday()}
         />
         <TodayHero

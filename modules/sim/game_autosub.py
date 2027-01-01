@@ -244,9 +244,9 @@ def alert_sentence(snap: GameSnapshot, state: GameState, tid: str) -> str:
 
 
 def _in_now(state: GameState, ev: Evaluator, tid: str, week: int) -> set[str]:
-    """The players known to be in before kickoff: a player already out, on a bye or without a team counts as not playing."""
+    """The players known to be in before kickoff: a player already out, on a bye, without a team or a quarterback behind the one who plays is not."""
 
-    return {p for p in state.rosters[tid] if ev.status(p, week) == "healthy" and not state.no_team(p)}
+    return {p for p in state.rosters[tid] if ev.status(p, week) == "healthy" and not state.no_team(p) and not ev.sits_behind(p, week)}
 
 
 def open_warnings(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str, week: int) -> list[dict[str, Any]]:

@@ -91,8 +91,15 @@ def offseason_this_week(league: Mapping[str, Any] | None) -> dict[str, Any] | No
     )
 
 
-def not_ready_this_week(reason: str) -> dict[str, Any] | None:
-    """The single next action when the Dashboard can't build a roster view."""
+# An empty roster in a league past its draft is not a draft still running: no "open the draft center" then.
+PAST_DRAFT_STATUSES = frozenset({"in_season", "complete"})
+
+
+def not_ready_this_week(reason: str, league_status: str = "") -> dict[str, Any] | None:
+    """The single next action when the Dashboard can't build a roster view.
+
+    ``league_status`` (Sleeper's, lower case, "" when unknown) only matters for an empty roster: in a league that is in season or finished
+    there is no draft to open, so there is no next action at all (the clients say "Your team has no players")."""
 
     if reason in {
         "no_sleeper_username_linked",
@@ -106,6 +113,8 @@ def not_ready_this_week(reason: str) -> dict[str, Any] | None:
             "connect_league",
             "Connect a league to get started",
         )
+    if reason == "empty_roster" and league_status in PAST_DRAFT_STATUSES:
+        return None
     if reason == "empty_roster":
         return _next_action(
             "Open the draft center",
@@ -333,11 +342,23 @@ def build_this_week(
     trade_records: list[Any] | None,
     stance: str = "",
     locked_player_ids: Iterable[str] = (),
+    season_over: bool = False,
+    one_season: bool = False,
 ) -> dict[str, Any] | None:
-    """The "This week" payload, or None when there is nothing real to show."""
+    """The "This week" payload, or None when there is nothing real to show.
+
+    ``season_over`` (``modules.playoff_bracket.roster_standing``: the final has a winner or the bracket's weeks are past) replaces the
+    three rows whatever Sleeper's status still says: a dynasty or keeper team is pointed at next season, a redraft team gets no strip."""
 
     if not league_calendar.is_in_season(league):
         return offseason_this_week(league)
+    if season_over:
+        return None if one_season else _next_action(
+            "Find trade targets",
+            "Your fantasy season is over. Start planning your trades for next season.",
+            "trade_hub",
+            "Look ahead to next season",
+        )
     league = league or {}
     week = league_calendar.current_league_week(league)
     item_list = list(items)

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   COMMISSIONER_STALE, commissionerEntryShown, commissionerNotAvailableLine, commissionerOutcome, commissionerPage, commissionerPath, commissionerReasonMessage, commissionerRoute,
-  commissionerRowLine, commissionerRows, extendBody, friendPauseBanner, gameHourOf, gameTimeBody, gameTimeChoices, gameTimeLocalText, nextGameText, seatActions, seatBlockedText,
+  commissionerRowLine, commissionerRows, extendBody, friendPauseBanner, gameHourOf, gameTimeBody, viewerTimeZone, gameTimeChoices, gameTimeLocalText, nextGameText, seatActions, seatBlockedText,
   localizeUtcTimes, seatConfirmText, seatLine, seatsSummary, weekLengthBody,
 } from "./simFriendCommissioner";
 import {
@@ -29,6 +29,12 @@ T("the entry shows only for the commissioner, and nothing draws when the block i
   EQ(commissionerPage({ commissioner: { ...COMMISSIONER_NORMAL, available: false, tools: null } }), "off");
   EQ(commissionerPage({ commissioner: COMMISSIONER_NORMAL }), "ready");
   EQ(commissionerPath("a b"), "/sim-leagues/a%20b/commissioner");
+});
+
+T("game time also sends the person's IANA zone when the device knows it", () => {
+  EQ(gameTimeBody("23:00", "America/New_York"), { game_hour: 23, time_zone: "America/New_York" });
+  EQ(gameTimeBody("23:00", ""), { game_hour: 23 });
+  EQ(viewerTimeZone(), Intl.DateTimeFormat().resolvedOptions().timeZone || undefined);
 });
 
 T("game time is shown in the person's own zone and sent as a UTC hour", () => {

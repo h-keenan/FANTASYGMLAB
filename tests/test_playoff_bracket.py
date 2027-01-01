@@ -233,3 +233,64 @@ def _lineup_items_with(starters, status):
         my_roster={"players": ["p1", "p2", "p3"], "starters": starters},
         players_df=_lineup_players(), games=_games_frame(), now=_NOW, bracket_status=status,
     )
+
+
+# ---- "the fantasy season is over": built on playoff_weeks and the bracket, never on Sleeper's status
+
+def _still_in_season(week, **settings):
+    return {"status": "in_season", "settings": {"leg": week, "playoff_week_start": 14, "playoff_teams": 6, **settings}}
+
+
+def test_the_week_rule_counts_a_two_week_final():
+    assert not pb.week_past_bracket(_still_in_season(16))  # 14, 15, 16 for six teams
+    assert pb.week_past_bracket(_still_in_season(17))
+    assert not pb.week_past_bracket(_still_in_season(17, playoff_round_type=1))  # the two-week final runs 16-17
+    assert pb.week_past_bracket(_still_in_season(18, playoff_round_type=1))
+    assert not pb.week_past_bracket(_still_in_season(12)) and not pb.week_past_bracket({"status": "pre_draft", "settings": {"leg": 17}})
+
+
+def test_final_decided_and_standing(monkeypatch):
+    from modules import sleeper
+
+    assert pb.final_decided(DONE_W) and not pb.final_decided(LIVE_W) and not pb.final_decided(None)
+    monkeypatch.setattr(sleeper, "get_winners_bracket", lambda lid: DONE_W)
+    monkeypatch.setattr(sleeper, "get_losers_bracket", lambda lid: DONE_L)
+    league = _still_in_season(16)
+    champ = pb.roster_standing("123", 6, league)
+    assert champ["status"] == "champion" and champ["season_over"] is True
+    other = pb.roster_standing("123", 4, league)  # out, and the final is decided: over for everyone, with Sleeper still saying in_season
+    assert other["status"] == "eliminated" and other["season_over"] is True
+
+
+def test_a_live_consolation_or_final_is_not_over(monkeypatch):
+    from modules import sleeper
+
+    monkeypatch.setattr(sleeper, "get_winners_bracket", lambda lid: LIVE_W)
+    monkeypatch.setattr(sleeper, "get_losers_bracket", lambda lid: LIVE_L)
+    league = _still_in_season(15)
+    assert pb.roster_standing("123", 10, league) == {"status": "consolation", "round": 1, "rounds": 3, "season_over": False}
+    assert pb.roster_standing("123", 6, league)["season_over"] is False
+
+
+def test_the_week_alone_ends_the_season_when_the_bracket_cannot_be_read(monkeypatch):
+    from modules import sleeper
+
+    def boom(lid):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(sleeper, "get_winners_bracket", boom)
+    assert pb.roster_standing("123", 6, _still_in_season(17))["season_over"] is True
+    assert pb.roster_standing("123", 6, _still_in_season(15))["season_over"] is False
+    assert pb.roster_standing("123", 6, _still_in_season(8)) == {**pb.unknown(), "season_over": False}  # before the playoffs: no read at all
+
+
+def test_waiver_pushes_are_quiet_only_for_redraft_teams_that_are_out_or_done(monkeypatch):
+    from modules import league_value_settings
+
+    out = {"status": "eliminated", "season_over": False}
+    done = {"status": "alive", "season_over": True}
+    live = {"status": "alive", "season_over": False}
+    for fmt, expect_quiet in (("redraft", True), ("dynasty", False), ("keeper", False)):
+        monkeypatch.setattr(league_value_settings, "detect_league_value_settings_from_payload", lambda lg, fmt=fmt: {"league_format": fmt})
+        assert pb.waiver_push_quiet({}, out) is expect_quiet and pb.waiver_push_quiet({}, done) is expect_quiet, fmt
+        assert pb.waiver_push_quiet({}, live) is False and pb.waiver_push_quiet({}, None) is False and pb.waiver_push_quiet({}, pb.unknown()) is False
