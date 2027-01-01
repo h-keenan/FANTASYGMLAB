@@ -6,7 +6,7 @@ import AppText from './AppText';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { SPRING } from '../lib/motion';
-import { PRIMITIVE_TEST_IDS, segmentedPill } from '../lib/uiPrimitives';
+import { PRIMITIVE_TEST_IDS } from '../lib/uiPrimitives';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 export interface SegmentedControlOption<T extends string> {
@@ -15,7 +15,7 @@ export interface SegmentedControlOption<T extends string> {
 }
 
 /**
- * Equal-width segmented control (each label stays on one line; it shrinks a little before it would ever wrap) with a sliding neutral fill (Apple segmented control) (batch-1 primitive; twin of web-next
+ * Segmented control sized to its labels (a segment never shrinks below its own text, so a label never wraps; spare room is shared out) with a sliding neutral fill (Apple segmented control) (batch-1 primitive; twin of web-next
  * components/ui/SegmentedControl.tsx, same props and test ids). Sentence-case labels. The pill slides with the smooth
  * spring and snaps instantly under reduce motion. For long or scrolling tab strips keep using
  * SegmentedTabBar; this is the short two-to-four option switch from the approved sheets.
@@ -41,14 +41,16 @@ export default function SegmentedControl<T extends string>({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const reduceMotion = useReducedMotion();
-  const [inner, setInner] = useState(0);
+  // Each segment reports where it sits; the pill follows the measured box of the chosen one (the segments are not equal widths).
+  const [boxes, setBoxes] = useState<Array<{ x: number; width: number } | undefined>>([]);
   const slide = useRef(new Animated.Value(0)).current;
   const placed = useRef(false);
   const found = options.findIndex((option) => option.key === active);
   const index = Math.max(0, found);
-  const pill = segmentedPill(options.length, index);
-  const pillWidth = (inner * pill.widthPct) / 100;
-  const target = (inner * pill.offsetPct) / 100;
+  const box = boxes[index];
+  const inner = box ? box.width : 0;
+  const pillWidth = box ? box.width : 0;
+  const target = box ? box.x : 0;
 
   useEffect(() => {
     if (!inner) return;
@@ -62,21 +64,25 @@ export default function SegmentedControl<T extends string>({
 
   return (
     <View testID={testID} style={styles.track} accessibilityRole={radio ? 'radiogroup' : 'tablist'} accessibilityLabel={accessibilityLabel}>
-      <View style={styles.inner} onLayout={(event: LayoutChangeEvent) => setInner(event.nativeEvent.layout.width)}>
+      <View style={styles.inner}>
         {inner && found >= 0 ? <Animated.View pointerEvents="none" style={[styles.pill, { width: pillWidth, transform: [{ translateX: slide }] }]} /> : null}
-        {options.map((option) => {
+        {options.map((option, i) => {
           const selected = option.key === active;
           return (
             <PressableScale
               key={option.key}
               style={[styles.segment, selected && !inner && styles.segmentSelected]}
               onPress={() => onChange(option.key)}
+              onLayout={(event: LayoutChangeEvent) => {
+                const { x, width } = event.nativeEvent.layout;
+                setBoxes((prev) => (prev[i]?.x === x && prev[i]?.width === width ? prev : Object.assign([], prev, { [i]: { x, width } })));
+              }}
               hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole={radio ? 'radio' : 'tab'}
               accessibilityState={radio ? { checked: selected } : { selected }}
               accessibilityLabel={option.label}
             >
-              <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.label, selected && styles.labelSelected]}>{option.label}</AppText>
+              <AppText style={[styles.label, selected && styles.labelSelected]}>{option.label}</AppText>
             </PressableScale>
           );
         })}
@@ -90,7 +96,7 @@ function createStyles(colors: ThemeColors) {
     track: { padding: 2, borderRadius: radii.segment, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     inner: { flexDirection: 'row' },
     pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.segmentInner, backgroundColor: colors.segmentSelected, borderWidth: 1, borderColor: colors.accent },
-    segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segmentInner },
+    segment: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segmentInner },
     segmentSelected: { backgroundColor: colors.segmentSelected, borderWidth: 1, borderColor: colors.accent },
     label: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     labelSelected: { color: colors.accent, fontWeight: '700' },

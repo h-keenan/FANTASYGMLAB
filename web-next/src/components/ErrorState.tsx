@@ -144,7 +144,7 @@ export function ErrorState({
         title={headline}
         body={cause}
         extra={
-          technical ? (
+          technical && !compact ? (
             <details className="text-xs w-full" style={{ color: "var(--color-text-muted)" }}>
               <summary className="cursor-pointer font-semibold">Details</summary>
               <p className="mt-1 break-words" data-testid="error-details">
