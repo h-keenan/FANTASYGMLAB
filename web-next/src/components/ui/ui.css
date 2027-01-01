@@ -1643,9 +1643,17 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 }
 .kit-row-title {
   display: block;
+  overflow-wrap: anywhere; /* one long name wraps instead of running under the buttons */
   font-size: var(--text-body-lg);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
+}
+/* Narrow phones: a tighter row; two buttons go on their own line under the name, so they never cover it. */
+@media (max-width: 359.98px) {
+  .kit-row { gap: var(--space-sm); padding-inline: var(--space-md); }
+  .kit-row:has(.kit-row-trailing :is(a, button) + button) { flex-wrap: wrap; }
+  .kit-row:has(.kit-row-trailing :is(a, button) + button) .kit-row-main { flex-basis: 60%; }
+  .kit-row:has(.kit-row-trailing :is(a, button) + button) .kit-row-trailing { margin-left: auto; }
 }
 .kit-row-subtitle {
   display: block;

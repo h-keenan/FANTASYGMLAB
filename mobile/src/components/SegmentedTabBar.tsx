@@ -10,6 +10,7 @@ import TabIcon from './TabIcon';
 import ToneBadge from './ToneBadge';
 import { SkeletonTabs } from './Skeleton';
 import { slimTabInset } from '../lib/sheetTabs';
+import { KIT_MIN_TARGET } from '../lib/uiPrimitives';
 import { tabFontSize, tabsOverflow } from '../lib/tabFit';
 import { pageTabFamily, type PageTabFamilyKey } from '../lib/pageFamilies';
 import type { TabIconName } from '../lib/tabIcons';
@@ -156,7 +157,7 @@ export default function SegmentedTabBar<T extends string>({
         return (
           <PressableScale
             key={option.key}
-            style={[styles.segment, scrolls && styles.segmentScroll, dense && styles.segmentDense, slim && scrollable && options.length >= 5 && { paddingHorizontal: slimTabInset(options.length) }, isActive && !target && (slim ? styles.segmentActiveSlim : styles.segmentActive)]}
+            style={[styles.segment, Boolean(option.glyph || option.icon) && styles.segmentIcon, scrolls && styles.segmentScroll, dense && styles.segmentDense, slim && scrollable && options.length >= 5 && { paddingHorizontal: slimTabInset(options.length) }, isActive && !target && (slim ? styles.segmentActiveSlim : styles.segmentActive)]}
             onPress={() => onChange(option.key)}
             onLayout={onSegmentLayout(option.key)}
             accessibilityRole="tab"
@@ -224,6 +225,8 @@ function createStyles(colors: ThemeColors) {
       minHeight: 44,
       borderRadius: radii.segmentInner,
     },
+    // A stacked icon and label need a little more height, so neither touches the pill's edge (web: --segmented-height-icon).
+    segmentIcon: { minHeight: KIT_MIN_TARGET + spacing.sm },
     trackScroll: { alignSelf: 'stretch', flexGrow: 1 },
     trackSlim: { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 0, padding: 0, gap: 0 },
     sliderSlim: { top: undefined, bottom: 0, height: 2, borderRadius: 0, borderWidth: 0, backgroundColor: colors.accent },

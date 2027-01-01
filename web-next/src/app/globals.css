@@ -315,6 +315,7 @@
   --touch-target-min: 44px;
   /* Shared segmented/tab control tokens (PillRow, TabStack). */
   --segmented-height: var(--touch-target-min);
+  --segmented-height-icon: 3.25rem; /* phones stack a tab's icon over its label: 52 so neither touches the pill's edge */
   --segmented-padding-x: var(--space-md);
   --segmented-height-compact: 2.5rem;
   --segmented-gap: 0px;
@@ -5548,8 +5549,9 @@ main > header:has(> h1.sr-only:only-child) {
   gap: 0.125rem;
   color: var(--color-accent);
 }
+@media (min-width: 640px) { :root { --segmented-height-icon: var(--touch-target-min); } } /* side by side from here up */
 /* The Back button is the shared round button (RoundLink, 44): arrow only, the title sits right beside it. */
-.round-btn.shell-header-back { max-width: none; color: var(--color-text-primary); }
+.round-btn.shell-header-back { justify-content: center; max-width: none; margin-right: var(--space-xs); color: var(--color-text-primary); }
 /* Inner pages: ONE readable title in the header, 17px (Module 2); it wraps, never cut. */
 .shell-header-title { font-size: var(--text-title-sm); font-weight: 700; line-height: 1.2; color: var(--color-text-primary); }
 @media (max-width: 359.98px) {

@@ -222,8 +222,8 @@ export function PillRow({
           const tabbable = isActive || (!hasActive && index === 0);
           const className = `${segment} relative flex items-center justify-center whitespace-nowrap text-center`;
           const style = {
-            // Icon tabs keep the full 44px touch target even in the sticky bar.
-            minHeight: slim && !anyIcon ? "var(--segmented-height-compact)" : "var(--segmented-height)",
+            // Icon tabs stack icon over label on phones, so they stand a little taller (globals.css); never under the 44px target.
+            minHeight: anyIcon ? "var(--segmented-height-icon)" : slim ? "var(--segmented-height-compact)" : "var(--segmented-height)",
             fontSize: `${fontPx}px`,
             fontWeight: isActive ? "var(--font-weight-bold)" : "var(--font-weight-semibold)",
             padding: slim ? `0 ${slimTabInset(options.length)}px` : equalFit ? "0 var(--space-xs)" : mode === "fill" ? "0 min(var(--segmented-padding-x), 0.5rem)" : "0 var(--segmented-padding-x)",
