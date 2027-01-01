@@ -14,7 +14,7 @@ type Search = { get(key: string): string | null };
 const SIM_LEAGUE_SECTIONS: readonly SimLeagueSection[] = ["lineup", "players", "trades", "league", "chat", "commissioner"];
 /** Real-league pages carry the league id as their second path segment. News and the account-wide pages carry it as `?league=`. */
 const LEAGUE_SEGMENTS = new Set([
-  "dashboard", "alerts", "my-team", "matchup", "players", "waivers", "gm-plan", "fantasy-sim", "gm-targets", "team-situation", "draft-center", "live-draft",
+  "dashboard", "alerts", "my-team", "matchup", "players", "waivers", "gm-plan", "season-forecast", "gm-targets", "team-situation", "draft-center", "live-draft",
   "player-compare", "college-scouting", "trade-hub", "trade-finder", "trade-analyzer", "trade-offer", "trade-history", "league-rankings", "league-recaps", "games", "commissioner",
 ]);
 

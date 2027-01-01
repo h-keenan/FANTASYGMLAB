@@ -26,6 +26,11 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Season Forecast used to live at /fantasy-sim/[leagueId], a name that belongs to the game (/gm-game). Old links, bookmarks and
+  // server-made links go to the new address for good; the query string (?name=) is carried over by Next.
+  async redirects() {
+    return [{ source: "/fantasy-sim/:leagueId", destination: "/season-forecast/:leagueId", permanent: true }];
+  },
   // This app is a fully client-auth-gated SPA (every route reads the
   // Supabase session at runtime) — Next 16's Cache Components/PPR default
   // wants routes to be statically prerenderable up to a Suspense boundary,

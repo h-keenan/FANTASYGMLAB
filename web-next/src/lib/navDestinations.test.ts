@@ -57,11 +57,13 @@ describe("GM orb tab destinations", () => {
   });
 
   it("keeps the season simulation under GM Plan: no menu row, one searchable tab on its own route", () => {
-    expect(all().some((d) => d.path.startsWith("/fantasy-sim"))).toBe(false);
+    expect(all().some((d) => d.path.startsWith("/season-forecast"))).toBe(false);
     const plan = withTabs.find((d) => d.label === "GM Plan")!;
     const outlook = plan.tabs!.find((t) => t.label === TERMS.seasonForecast)!;
-    expect(outlook.path).toBe("/fantasy-sim/L%201?name=My%20League");
-    expect(searchNavDestinations(all(), "fantasy sim").map((h) => h.label)).toContain(`GM Plan > ${TERMS.seasonForecast}`);
+    expect(outlook.path).toBe("/season-forecast/L%201?name=My%20League");
+    // A real-league page no longer answers "fantasy sim" (that name belongs to the game); it is still found by its own name.
+    expect(searchNavDestinations(all(), "fantasy sim").map((h) => h.label)).not.toContain(`GM Plan > ${TERMS.seasonForecast}`);
+    expect(searchNavDestinations(all(), "season forecast").map((h) => h.label)).toContain(`GM Plan > ${TERMS.seasonForecast}`);
   });
 
   it("opens Playoff Odds on the League Rankings playoff-odds section", () => {
@@ -179,7 +181,7 @@ describe("searchNavDestinations", () => {
     expect(row?.path).toBe("/gm-game");
     expect(row?.pro).toBeFalsy();
     expect(PAGE_TITLE_BY_SEGMENT["gm-game"]).toBe("Fantasy Sim");
-    expect(PAGE_TITLE_BY_SEGMENT["fantasy-sim"]).toBe(TERMS.seasonForecast);
+    expect(PAGE_TITLE_BY_SEGMENT["season-forecast"]).toBe(TERMS.seasonForecast);
     const league = useNavDestinations("L 1", "My League");
     expect(league.gmToolsDestinations.some((d) => d.label === "Fantasy Sim" || d.label === TERMS.seasonForecast)).toBe(false);
   });

@@ -223,7 +223,7 @@ const ROUTES = [
   { name: "account-missing", path: `/account`, overflowOnly: true, missing: true },
   { name: "commissioner", path: `/commissioner/${LID}?name=Donk`, overflowOnly: true, expectText: "Team 1" },
   { name: "community", path: `/community?league=${LID}&name=Donk`, overflowOnly: true, expectText: "Opponent Wide Receiver" },
-  { name: "fantasy-sim", path: `/fantasy-sim/${LID}?name=Donk`, overflowOnly: true },
+  { name: "season-forecast", path: `/season-forecast/${LID}?name=Donk`, overflowOnly: true },
   { name: "account", path: `/account`, overflowOnly: true, expectText: "t@example.com" },
   { name: "landing", path: `/`, overflowOnly: true, noAuth: true },
 ];

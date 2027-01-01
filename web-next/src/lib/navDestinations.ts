@@ -94,7 +94,7 @@ const TAB_PATHS: Record<string, Record<string, (c: TabPathContext) => string>> =
     // The tab's id stays `watching` (stable URLs); only the label is Watchlist.
     Watchlist: ({ tabPath }) => tabPath("gm-plan", "watching"),
     // Its own route (the sim page), reached from GM Plan; no top-level menu row.
-    "Season Forecast": ({ id, query }) => `/fantasy-sim/${id}${query}`,
+    "Season Forecast": ({ id, query }) => `/season-forecast/${id}${query}`,
   },
   games: {
     "What-If Simulator": ({ tabPath }) => tabPath("games", "sim"),
@@ -234,7 +234,7 @@ export const PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
   friends: "Social",
   // Routes that are real pages but not menu rows (reached as tabs of a menu
   // page, or from a link): see navCatalog.ts for the tab homes.
-  "fantasy-sim": "Season Forecast",
+  "season-forecast": "Season Forecast",
   "trade-history": "Trade History",
   moves: "Moves",
   "nfl-games": "NFL games",

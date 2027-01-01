@@ -83,7 +83,7 @@ const LEAGUE_SEGMENT_TAB: Record<string, string> = {
   players: "team",
   waivers: "team",
   "gm-plan": "team",
-  "fantasy-sim": "team",
+  "season-forecast": "team",
   "gm-targets": "team",
   "team-situation": "team",
   "draft-center": "team",
@@ -136,7 +136,7 @@ const PARENT_SEGMENT: Record<string, string> = {
   "trade-finder": "trade-hub",
   "trade-analyzer": "trade-hub",
   "trade-offer": "trade-hub",
-  "fantasy-sim": "gm-plan",
+  "season-forecast": "gm-plan",
   "player-compare": "players",
   "trade-history": "trade-hub",
 };

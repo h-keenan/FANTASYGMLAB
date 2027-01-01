@@ -947,7 +947,7 @@ export function GmPlanContent({
           {leagueId ? (
             <LinkModule
               title="Season Forecast"
-              href={`/fantasy-sim/${base}?${q}`}
+              href={`/season-forecast/${base}?${q}`}
               parts={[
                 { key: "a", text: "Playoff odds, record, title odds", strong: true },
                 { key: "b", text: "what swings them" },

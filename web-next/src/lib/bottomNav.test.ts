@@ -55,7 +55,7 @@ describe("route ownership", () => {
   it("only the game owns phone chrome in phase A", () => {
     expect(pathOwnsPhoneChrome("/gm-game")).toBe(true);
     expect(pathOwnsPhoneChrome("/gm-game/")).toBe(true);
-    expect(pathOwnsPhoneChrome("/fantasy-sim/abc")).toBe(false);
+    expect(pathOwnsPhoneChrome("/season-forecast/abc")).toBe(false);
     expect(pathOwnsPhoneChrome("/dashboard/1")).toBe(false);
     // League chat fills the phone: no site header, no bottom bar; every other league page keeps both.
     expect(pathOwnsPhoneChrome("/sim-leagues/abc/chat")).toBe(true);
