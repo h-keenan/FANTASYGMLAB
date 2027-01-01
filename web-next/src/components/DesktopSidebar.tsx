@@ -24,6 +24,8 @@ import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import { placeBarActive, placeMenuGroup } from "@/lib/headerPlace";
 import { menuItemHref } from "@/lib/placeRoutes";
 import { usePlace } from "@/lib/usePlace";
+import { simMenuDestinations } from "@/lib/simMenuRows";
+import { useSimSwitches } from "@/lib/useSimSwitches";
 
 /**
  * Desktop-width persistent left nav — coridian_, 2026-10-17: "desktop side
@@ -36,9 +38,6 @@ import { usePlace } from "@/lib/usePlace";
  * GmOrb does (src/lib/navDestinations.ts) so neither surface can drift
  * out of sync with the other about what pages exist.
  */
-/** The Sim group's icons: the same ones a real league uses for the same page. */
-const SIM_MENU_GLYPH: Record<string, NavDestination["glyph"]> = { leagues: "leagueRankings", gauntlet: "leagueRankings", daily: "matchup", team: "myTeam", players: "players", trades: "tradeHub", chat: "news" };
-
 export function DesktopSidebar() {
   const { session } = useAuth();
   const hydrated = useHydrated();
@@ -52,7 +51,8 @@ export function DesktopSidebar() {
   const showProMarkers = useIsPro() === false;
   // The side menu follows the place like the header button and the bar do: a Sim place adds its own group (lib/headerPlace.ts placeMenuGroup).
   const { place } = usePlace(false);
-  const simGroup = placeMenuGroup(place);
+  const sim = useSimSwitches(place);
+  const simGroup = placeMenuGroup(place, { sim });
   const sample = isSamplePath(pathname);
   const [sampleActive, setSampleActive] = useState<SampleTab>("dashboard");
   useEffect(() => {
@@ -144,7 +144,7 @@ export function DesktopSidebar() {
           label={simGroup.label}
           pathname={pathname}
           activeKey={`place-${litSim}`}
-          destinations={simGroup.items.map((item) => ({ key: `place-${item.key}`, label: item.label, path: menuItemHref(place, item.key), glyph: SIM_MENU_GLYPH[item.key] ?? "fantasySim", color: "var(--color-accent)", subtitle: "" }) as NavDestination)}
+          destinations={simMenuDestinations(place, simGroup.items)}
         />
       ) : !session ? (
         <Link href={SAMPLE_PATH} className="px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>

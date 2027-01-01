@@ -14,7 +14,7 @@ export interface SimLobbyMember {
   team_name: string;
   is_host: boolean;
   is_you: boolean;
-  /** Before the start: an opaque id the host's draft order uses. After the start: this person's team. */
+  /** Before the start: an opaque id the commissioner's draft order uses. After the start: this person's team. */
   ref?: string;
   team_id?: string | null;
 }
@@ -271,7 +271,7 @@ export function lobbyReasonMessage(reason: string): string {
   return REASONS[reason] ?? "Something went wrong. Try again.";
 }
 
-/** What a lobby page says when its league cannot be opened: the code never matched, or the host deleted it while it was open. */
+/** What a lobby page says when its league cannot be opened: the code never matched, or the commissioner deleted it while it was open. */
 export type LobbyGone = "never_found" | "deleted";
 
 export function lobbyGoneCopy(gone: LobbyGone): { title: string; subtitle: string } {
@@ -288,7 +288,7 @@ export function lobbyStatusNote(lobby: Pick<SimLobby, "started" | "ai_seats" | "
   const one = lobby.ai_seats === 1;
   const ai = `${lobby.ai_seats} AI GM${one ? "" : "s"}`;
   if (lobby.started) return lobby.ai_seats > 0 ? `League started. ${ai} ${one ? "holds the empty seat" : "hold the empty seats"}.` : "League started. Every seat has a manager.";
-  if (!lobby.is_host) return "Waiting for the host to start. Empty seats are filled by AI GMs.";
+  if (!lobby.is_host) return "Waiting for the commissioner to start. Empty seats are filled by AI GMs.";
   if (!lobby.can_start) return `Starting needs ${LOBBY_MIN_TO_START} teams. Share the link to get a friend in.`;
   return lobby.ai_seats > 0 ? `Starting locks the lobby. ${ai} ${one ? "fills the empty seat" : "fill the empty seats"}.` : "Starting locks the lobby.";
 }

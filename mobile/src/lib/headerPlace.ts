@@ -213,18 +213,39 @@ export interface PlaceMenuItem {
 }
 
 /**
- * The extra side-menu group a Sim place adds on top of the always-present General and Account groups. Real-league places add nothing
- * here (their groups are the league's own destinations). Every item is a page the site already has.
+ * Which switchable Sim pages the server has on, as far as it has answered. A page that is off, still unknown or failed to answer is `false`:
+ * its row is not listed, so nothing is drawn and then taken away (the same rule the Fantasy Sim home's tiles follow, lib/simHomePage.ts).
+ * `chat` is this one league's chat (each league answers for itself).
  */
-export function placeMenuGroup(place: Place, _opts: BarOptions = {}): { label: string; items: PlaceMenuItem[] } | null {
-  if (place.kind === "simHome") {
+export interface SimSwitches {
+  daily: boolean;
+  gauntlet: boolean;
+  chat: boolean;
+}
+
+/** Nothing switched on: what a menu draws before the server has answered. */
+export const SIM_SWITCHES_NONE: SimSwitches = { daily: false, gauntlet: false, chat: false };
+
+export interface MenuOptions {
+  sim?: SimSwitches;
+}
+
+/**
+ * The extra menu group a Sim place adds on top of the always-present General and Account groups. The desktop side menu and the phone
+ * "Where to go" sheet (web and app) both list exactly this group, so they cannot differ. Real-league places add nothing here (their
+ * groups are the league's own destinations). Every item is a page the site already has; a row for a page that is switched off is left out.
+ * A solo game is listed like the Sim home (it draws its own bar, but the menu must still be the Sim's).
+ */
+export function placeMenuGroup(place: Place, opts: MenuOptions = {}): { label: string; items: PlaceMenuItem[] } | null {
+  const sim = opts.sim ?? SIM_SWITCHES_NONE;
+  if (place.kind === "simHome" || place.kind === "solo") {
     return {
       label: SIM_TITLE,
       items: [
         { key: "home", label: SIM_HOME_TITLE },
         { key: "leagues", label: "Leagues" },
-        { key: "daily", label: "Daily Season" },
-        { key: "gauntlet", label: "The Gauntlet" },
+        ...(sim.daily ? [{ key: "daily", label: "Daily Season" }] : []),
+        ...(sim.gauntlet ? [{ key: "gauntlet", label: "The Gauntlet" }] : []),
       ],
     };
   }
@@ -237,7 +258,8 @@ export function placeMenuGroup(place: Place, _opts: BarOptions = {}): { label: s
         { key: "team", label: "Team" },
         { key: "players", label: "Players" },
         { key: "trades", label: "Trades" },
-        { key: "chat", label: "Chat" },
+        { key: "league", label: "League standings" },
+        ...(sim.chat ? [{ key: "chat", label: "Chat" }] : []),
       ],
     };
   }
