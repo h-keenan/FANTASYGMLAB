@@ -18,7 +18,7 @@ describe("PublicPageHeader", () => {
     const { unmount } = render(<SupportPageView heading="Support" />);
     expect(screen.getByTestId("public-page-header")).toHaveTextContent("Support");
     unmount();
-    render(<LegalPageView pageKey="terms" />);
+    render(<LegalPageView pageKey="privacy" />);
     expect(screen.getByTestId("public-page-header")).toBeInTheDocument();
   });
 });
