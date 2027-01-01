@@ -67,8 +67,8 @@ async function reachTeamStep() {
   render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: /^MFL/ }));
   fireEvent.change(screen.getByLabelText(/mfl league id/i), { target: { value: "1" } });
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
-  fireEvent.click(screen.getByRole("button", { name: /find my mfl league/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
   await waitFor(() => expect(screen.getByText("Sample League")).toBeInTheDocument());
 }
 
@@ -112,8 +112,8 @@ describe("import step questions", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /^MFL/ }));
     fireEvent.change(screen.getByLabelText(/mfl league id/i), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: /find my mfl league/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     await waitFor(() => expect(screen.getByText("Sample League")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("radio", { name: /team one/i }));
     expect(screen.queryByTestId("import-settings-check")).toBeNull();

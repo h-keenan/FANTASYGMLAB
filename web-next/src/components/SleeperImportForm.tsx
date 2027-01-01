@@ -28,7 +28,6 @@ import { SkeletonRows } from "@/components/Skeleton";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import {
   CONNECT_ACCOUNT_LABEL,
-  CONNECT_BACK_LABEL,
   CONNECT_FIELD_LABEL,
   CONNECT_PLATFORMS,
   CONNECT_PLACEHOLDER,
