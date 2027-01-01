@@ -49,6 +49,7 @@ export default async function TradeValueChartPage({ params }: { params: Promise<
       title={TITLE}
       intro="Both formats side by side. The main value column is for 1QB leagues; the Superflex column re-values every player for leagues that start a second quarterback, so you can see how much quarterbacks move."
       updated={updated}
+      nudge={{ text: "See these values for your own league and roster", campaign: "seo_page" }}
       jsonLd={[
         webPageLd({ name: TITLE, description: DESCRIPTION, path: CHART_PATH, dateModified: updatedAt }),
         itemListLd({
@@ -58,7 +59,7 @@ export default async function TradeValueChartPage({ params }: { params: Promise<
         }),
       ]}
     >
-      <ValueTable rows={rows} valueHeader="1QB value" extraHeader="Superflex" caption="Dynasty trade value chart" />
+      <ValueTable rows={rows} valueHeader="1QB value" extraHeader="Superflex" caption="Dynasty trade value chart" initialRows={25} />
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         Ranks are 1QB overall ranks; the number under each Superflex value is that player&apos;s Superflex overall
         rank. Values assume a 12-team PPR league and are not tied to any specific league.

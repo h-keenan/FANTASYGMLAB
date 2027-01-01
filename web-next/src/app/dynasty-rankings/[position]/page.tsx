@@ -119,6 +119,7 @@ export default async function DynastyRankingsPage({ params }: { params: Promise<
       title={title}
       intro={intro}
       updated={updated}
+      nudge={{ text: `See these ${names.plural} ranked for your league and roster`, campaign: "rankings_page", content: key }}
       jsonLd={[
         webPageLd({ name: title, description, path, dateModified: oneQb.source_updated_at }),
         itemListLd({
