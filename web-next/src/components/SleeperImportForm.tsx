@@ -1,7 +1,7 @@
 "use client";
 
 import { HelpLink } from "@/components/HelpLink";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { api, type SaveLeagueResponse, type SleeperLeagueSummary } from "@/lib/api";
 import { LEAGUE_CAP_UPSELL, isSaveFailure, saveFailureMessage } from "@/lib/leagueSave";
@@ -323,7 +323,7 @@ function SleeperUsernameImport({
   // The last lookup answered for only one of the two seasons: offer "Check again" beside the note.
   const [partial, setPartial] = useState(false);
   const picking = leagues.length > 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!onStepBackChange) return;
     onStepBackChange(
       picking
