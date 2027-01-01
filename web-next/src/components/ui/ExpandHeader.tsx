@@ -88,8 +88,8 @@ export function ExpandHeaderFace({
   showChevron = true,
   leading,
   info,
-  wrapSummary = false,
-  wrapTitle = false,
+  wrapSummary = true,
+  wrapTitle = true,
 }: {
   icon: TabIconName;
   /** A custom glyph drawn inside the tile instead of `icon`. */
@@ -106,9 +106,9 @@ export function ExpandHeaderFace({
   /** Replaces the icon tile (a player avatar on a player row). */
   leading?: ReactNode;
   info?: ReactNode;
-  /** Let the summary wrap onto more lines instead of truncating (summaries that name teams or players, never cut off). */
+  /** The summary wraps onto more lines (default): it names teams, players and figures, and nothing is ever cut off with an ellipsis. Pass false only for a one-line strip with no names. */
   wrapSummary?: boolean;
-  /** Let the title wrap instead of truncating (a long alert headline must read in full). */
+  /** The title wraps (default); a long headline or team name reads in full. */
   wrapTitle?: boolean;
 }) {
   return (

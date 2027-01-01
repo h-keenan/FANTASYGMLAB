@@ -57,8 +57,8 @@ export function CompactModule({
   preview,
   loading = false,
   summaryWhenCollapsed = false,
-  wrapSummary = false,
-  wrapTitle = false,
+  wrapSummary = true,
+  wrapTitle = true,
 }: {
   /** Stable key for remembering the open state, e.g. "draft.clock". */
   id: string;
@@ -95,9 +95,9 @@ export function CompactModule({
   loading?: boolean;
   /** Show the summary line only while collapsed (its text repeats inside the body, e.g. a feed's newest headline). */
   summaryWhenCollapsed?: boolean;
-  /** Wrap the summary line instead of truncating it (the parts name teams or players). */
+  /** The summary wraps (default): it names teams, players and figures, so it is never cut off with an ellipsis. */
   wrapSummary?: boolean;
-  /** Let the title wrap instead of truncating. */
+  /** The title wraps (default), never an ellipsis. */
   wrapTitle?: boolean;
 }) {
   const key = simOpenKey(id);

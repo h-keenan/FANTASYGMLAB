@@ -45,7 +45,7 @@ describe("CompactModule", () => {
 });
 
 describe("CompactModule row anatomy", () => {
-  it("is icon tile + title + ONE truncated summary line + ONE value chip + chevron, with the chip in the accessible name", () => {
+  it("is icon tile + title + ONE summary that wraps (never an ellipsis) + ONE value chip + chevron, with the chip in the accessible name", () => {
     render(
       <CompactModule id="matchup.insights" title="Matchup insights" icon="insights" tone="warning" value="TE -13.7" valueTone="warning" persist={false} parts={[{ key: "v", text: "Opponent favored" }, { key: "g", text: "TE is your gap" }]}>
         <p>body</p>
@@ -56,7 +56,9 @@ describe("CompactModule row anatomy", () => {
     expect(header.querySelector('[data-testid="expand-tile"] use')?.getAttribute("href")).toContain("#scale-outline");
     expect(header.querySelectorAll('[data-testid="expand-value"]')).toHaveLength(1);
     expect(header.querySelector('[data-testid="expand-value"]')).toHaveTextContent("TE -13.7");
-    expect(header.querySelector('[data-testid="compact-summary"]')?.className).toContain("truncate");
+    expect(header.querySelector('[data-testid="compact-summary"]')?.className).not.toContain("truncate");
+    expect(header.querySelector('[data-testid="compact-summary"]')?.className).toContain("break-words");
+    expect(screen.getByText("Matchup insights").className).not.toContain("truncate");
     expect(header.querySelectorAll('[data-testid="compact-chevron"]')).toHaveLength(1);
     // Regular weight title, never a tiny caps label.
     expect(screen.getByText("Matchup insights").className).not.toContain("uppercase");
