@@ -467,7 +467,7 @@ function PostureTile({ label, value, note, onPress }: { label: string; value: st
         <AppText style={styles.tileLabel}>{label}</AppText>
         {onPress ? <View style={styles.tileChevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View> : null}
       </View>
-      <AppText style={styles.tileValue} numberOfLines={1}>
+      <AppText style={styles.tileValue}>
         {value}
       </AppText>
       {note ? (
@@ -530,7 +530,7 @@ function CapitalCell({
         {onPress ? <View style={styles.tileChevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View> : null}
       </View>
       <View style={styles.capitalValueRow}>
-        <AppText style={[styles.tileValue, first && styles.tileValueFirst]} numberOfLines={1}>
+        <AppText style={[styles.tileValue, first && styles.tileValueFirst]}>
           {formatRank(rank, tied)}
         </AppText>
         {percentile !== null ? (
