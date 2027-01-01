@@ -23,7 +23,7 @@ export function positionLeadParts(position: string | null | undefined, positionT
   const parts: MetaPart[] = [];
   const text = (positionText ?? position ?? '').trim();
   const slotText = (slot ?? '').trim();
-  if (slotText && slotText.toUpperCase() !== text.toUpperCase()) parts.push({ key: 'slot', text: slotText });
+  if (slotText && slotText.toLowerCase() !== text.toLowerCase()) parts.push({ key: 'slot', text: slotText });
   if (text) parts.push({ key: 'pos', text, position: position ?? null });
   return parts;
 }
