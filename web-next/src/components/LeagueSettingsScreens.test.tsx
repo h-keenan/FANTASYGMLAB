@@ -82,7 +82,7 @@ describe("import step questions", () => {
     expect(screen.getByText("Read from MFL: 12 teams")).toBeInTheDocument();
     // A guess is never preselected.
     expect(screen.getByTestId("import-settings-check").querySelectorAll('[aria-checked="true"]')).toHaveLength(0);
-    const add = screen.getByRole("button", { name: "Add this league" });
+    const add = screen.getByRole("button", { name: "Add league" });
     expect(add).toBeDisabled();
     fireEvent.click(within2("What kind of league is it?", "Keeper"));
     fireEvent.click(within2("Can you start two QBs?", "Yes"));
@@ -117,7 +117,7 @@ describe("import step questions", () => {
     await waitFor(() => expect(screen.getByText("Sample League")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("radio", { name: /team one/i }));
     expect(screen.queryByTestId("import-settings-check")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add this league" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add league" }));
     await waitFor(() => expect(api.saveLeague).toHaveBeenCalled());
     expect(vi.mocked(api.saveLeague).mock.calls[0][0].settingsAnswers).toBeUndefined();
   });
