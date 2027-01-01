@@ -55,7 +55,7 @@ export function placeForRoute(routeName: string | null | undefined, params: obje
   }
   const league = footerLeagueOf(params);
   if (league) return { kind: 'league', leagueId: league.leagueId, leagueName: league.leagueName };
-  if (routeName === 'Home' || routeName === 'News' || routeName === 'Portfolio') return { kind: 'all' };
+  if (routeName === 'Home' || routeName === 'Moves' || routeName === 'News' || routeName === 'Portfolio') return { kind: 'all' };
   return null;
 }
 
@@ -101,7 +101,7 @@ export function landingRoute(place: Place, remembered: RouteTarget | null): Rout
 export function placeTabTarget(place: Place, key: string): RouteTarget | null {
   switch (place.kind) {
     case 'all':
-      return key === 'home' ? { name: 'Home' } : key === 'news' ? { name: 'News' } : null;
+      return key === 'home' ? { name: 'Home' } : key === 'moves' ? { name: 'Moves' } : key === 'news' ? { name: 'News' } : null;
     case 'simHome':
       return key === 'home' ? { name: 'GmGame' } : key === 'leagues' ? { name: 'SimLeagues' } : null;
     case 'simLeague': {

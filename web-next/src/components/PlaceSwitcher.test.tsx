@@ -108,7 +108,7 @@ describe("the header button, per place", () => {
 });
 
 describe("the switcher", () => {
-  it("is one list in two groups: Real leagues then Fantasy Sim, with a check where you are", async () => {
+  it("is one list in two groups: FantasyDesk then Fantasy Sim, with a check where you are", async () => {
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
     await screen.findByRole("dialog", { name: "Your leagues" });

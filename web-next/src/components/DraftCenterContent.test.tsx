@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DraftSignalRow } from "@/lib/draftSignals";
@@ -69,13 +69,14 @@ const PICKS: DraftPickAsset[] = [
 ];
 
 describe("DraftCenterContent", () => {
-  it("Free callers keep the Prospects tab and pick module free; every other Draft section stays Pro", () => {
+  it("Free callers keep the top-prospects module free (its link opens Players > Prospects); every other Draft section stays Pro", () => {
     const locked: DraftCenterResponse = { ...BASE_RESPONSE, posture: null, decision_cards: [], partner_cards: [], is_premium: false };
+    const openProspects = vi.fn();
     render(
-      <DraftCenterContent leagueName="Test League" data={locked} picks={PICKS} myRosterId="1" initialTab="picks" proLock={{ upsell: null }} />,
+      <DraftCenterContent leagueName="Test League" data={locked} picks={PICKS} myRosterId="1" initialTab="picks" proLock={{ upsell: null }} onOpenProspects={openProspects} />,
     );
-    expect(screen.getByRole("tab", { name: "Overview" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Prospects" })).toBeInTheDocument();
+    // One page, no tab row: Prospects is not a Draft tab any more.
+    expect(screen.queryByRole("tab", { name: "Prospects" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Picks" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Live room" })).toBeNull();
     // A stale ?tab=picks lands on Overview: the free module plus the Pro upsell, no stance, signals or pick values.
@@ -83,14 +84,13 @@ describe("DraftCenterContent", () => {
     expect(screen.getByText("Know where you stand on draft capital")).toBeInTheDocument();
     expect(screen.queryByText("Your draft stance")).toBeNull();
     expect(screen.queryByText("2027 1st")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Prospects" }));
-    expect(screen.queryByTestId("top-prospects-at-pick")).toBeNull();
-    expect(screen.queryByText("Know where you stand on draft capital")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("top-prospects-at-pick")).getAllByRole("button").at(-1) as HTMLElement);
+    expect(openProspects).toHaveBeenCalledTimes(1);
   });
 
   it("renders posture tiles, pick values, and both card sections", () => {
     render(
-      <DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" />,
+      <DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" onOpenProspects={() => {}} />,
     );
     expandAll();
 
@@ -110,7 +110,7 @@ describe("DraftCenterContent", () => {
   });
 
   it("posture tiles link to the rankings and plan that explain them when the league is known", () => {
-    render(<DraftCenterContent leagueId="L1" leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" />);
+    render(<DraftCenterContent leagueId="L1" leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" onOpenProspects={() => {}} />);
     expandAll();
     expect(screen.getByRole("link", { name: /Draft Capital.*open the Draft Capital rankings/ })).toHaveAttribute("href", "/league-rankings/L1?name=Test%20League#board-draft_capital");
     expect(screen.getByRole("link", { name: /Strategy.*open your GM Plan/ })).toHaveAttribute("href", "/gm-plan/L1?name=Test%20League");
@@ -118,7 +118,7 @@ describe("DraftCenterContent", () => {
 
   it("switches to League scope and shows every pick, with owner context", () => {
     render(
-      <DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" initialTab="picks" />,
+      <DraftCenterContent onOpenProspects={() => {}} leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" initialTab="picks" />,
     );
     expandAll();
 
@@ -131,7 +131,7 @@ describe("DraftCenterContent", () => {
 
   it("when finding your team failed, My Picks says so with Retry instead of quietly showing the whole league", () => {
     const retry = vi.fn();
-    render(<DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="" rosterFailed onRetryRoster={retry} initialTab="picks" />);
+    render(<DraftCenterContent onOpenProspects={() => {}} leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="" rosterFailed onRetryRoster={retry} initialTab="picks" />);
     expandAll();
     expect(screen.getByTestId("picks-roster-failed")).toBeInTheDocument();
     expect(screen.queryByText("2027 1st (Rival)")).toBeNull();
@@ -143,17 +143,17 @@ describe("DraftCenterContent", () => {
   });
 
   it("never says there are no picks while they are loading or when the read failed", () => {
-    const { rerender } = render(<DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={null} myRosterId="1" initialTab="picks" />);
+    const { rerender } = render(<DraftCenterContent onOpenProspects={() => {}} leagueName="Test League" data={BASE_RESPONSE} picks={null} myRosterId="1" initialTab="picks" />);
     expandAll();
     expect(screen.queryByText(/No draft pick assets|don't hold any tracked picks/)).toBeNull();
-    rerender(<DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={null} picksFailed onRetryPicks={() => undefined} myRosterId="1" initialTab="picks" />);
+    rerender(<DraftCenterContent onOpenProspects={() => {}} leagueName="Test League" data={BASE_RESPONSE} picks={null} picksFailed onRetryPicks={() => undefined} myRosterId="1" initialTab="picks" />);
     expandAll();
     expect(screen.getByTestId("picks-load-failed")).toBeInTheDocument();
     expect(screen.queryByText(/No draft pick assets|don't hold any tracked picks/)).toBeNull();
   });
 
   it("hides the My Picks/League toggle when no roster id resolves, defaulting to league scope", () => {
-    render(<DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="" initialTab="picks" />);
+    render(<DraftCenterContent onOpenProspects={() => {}} leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="" initialTab="picks" />);
     expandAll();
 
     expect(screen.queryByText("My Picks")).not.toBeInTheDocument();
@@ -163,6 +163,7 @@ describe("DraftCenterContent", () => {
   it("shows the posture_reason message when posture is null", () => {
     render(
       <DraftCenterContent
+        onOpenProspects={() => {}}
         leagueName="Test League"
         data={{ ...BASE_RESPONSE, posture: null, posture_reason: "not_a_member_of_league" }}
         picks={[]}
@@ -202,7 +203,7 @@ describe("DraftCenterContent", () => {
     });
 
     it("renders fields, not the joined string: one Picks pill, a chip, a short reason", () => {
-      render(<DraftCenterContent leagueName="L" data={schema2([signalRow(1)])} picks={PICKS} myRosterId="9" />);
+      render(<DraftCenterContent onOpenProspects={() => {}} leagueName="L" data={schema2([signalRow(1)])} picks={PICKS} myRosterId="9" />);
       expandAll();
       expect(screen.getByText("Picks #10")).toBeInTheDocument();
       expect(screen.queryByText(/Draft #10/)).toBeNull();
@@ -212,7 +213,7 @@ describe("DraftCenterContent", () => {
     });
 
     it("shows the top 3 and expands the rest in place with See all (n)", () => {
-      render(<DraftCenterContent leagueName="L" data={schema2([1, 2, 3, 4, 5].map((n) => signalRow(n)))} picks={PICKS} myRosterId="9" />);
+      render(<DraftCenterContent onOpenProspects={() => {}} leagueName="L" data={schema2([1, 2, 3, 4, 5].map((n) => signalRow(n)))} picks={PICKS} myRosterId="9" />);
       expandAll();
       expect(screen.getByText("Team 3")).toBeInTheDocument();
       expect(screen.queryByText("Team 4")).toBeNull();
@@ -223,7 +224,7 @@ describe("DraftCenterContent", () => {
     });
 
     it("opens a detail sheet with the full sentence and evidence on tap", () => {
-      render(<DraftCenterContent leagueName="L" data={schema2([signalRow(1)])} picks={PICKS} myRosterId="9" />);
+      render(<DraftCenterContent onOpenProspects={() => {}} leagueName="L" data={schema2([signalRow(1)])} picks={PICKS} myRosterId="9" />);
       expandAll();
       fireEvent.click(screen.getByRole("button", { name: /Team 1 Picks #10/ }));
       const dialog = screen.getByRole("dialog", { name: "Team 1" });
@@ -232,14 +233,14 @@ describe("DraftCenterContent", () => {
     });
 
     it("outlines the signed-in user's own team", () => {
-      render(<DraftCenterContent leagueName="L" data={schema2([signalRow(1), signalRow(2)])} picks={PICKS} myRosterId="2" />);
+      render(<DraftCenterContent onOpenProspects={() => {}} leagueName="L" data={schema2([signalRow(1), signalRow(2)])} picks={PICKS} myRosterId="2" />);
       expandAll();
       expect(screen.getByRole("button", { name: /Team 2 / }).className).toContain("ui-srow-me");
       expect(screen.getByRole("button", { name: /Team 1 / }).className).not.toContain("ui-srow-me");
     });
 
     it("still renders legacy strings for a response without rows", () => {
-      render(<DraftCenterContent leagueName="L" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" />);
+      render(<DraftCenterContent leagueName="L" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" onOpenProspects={() => {}} />);
       expandAll();
       expect(screen.getByText("Team A has the leverage.")).toBeInTheDocument();
     });

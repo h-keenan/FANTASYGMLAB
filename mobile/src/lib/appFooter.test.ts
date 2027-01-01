@@ -72,14 +72,14 @@ test('where the footer is drawn', () => {
   assert.equal(footerEnabled({ ...base, routeName: 'Onboarding' }), false);
 });
 
-test('outside a league the bar is "All your leagues": Your leagues, News, More, going to the app\'s matching pages', () => {
+test('outside a league the bar is "All your leagues": Leagues, Moves, News, More, going to the app\'s matching pages', () => {
   const tabs = footerTabs(false);
   // web-next/src/lib/shellNav.ts shellTabs, no league
-  assert.deepEqual(tabs.map((t) => [t.key, t.label, t.glyph]), [['home', 'Your leagues', 'home'], ['news', 'News', 'news'], ['more', 'More', 'more']]);
-  assert.deepEqual([footerOutsideTarget('home'), footerOutsideTarget('news')], [{ name: 'Home' }, { name: 'News' }]);
+  assert.deepEqual(tabs.map((t) => [t.key, t.label, t.glyph]), [['home', 'Leagues', 'home'], ['moves', 'Moves', 'moves'], ['news', 'News', 'news'], ['more', 'More', 'more']]);
+  assert.deepEqual([footerOutsideTarget('home'), footerOutsideTarget('moves'), footerOutsideTarget('news')], [{ name: 'Home' }, { name: 'Moves' }, { name: 'News' }]);
   assert.equal(footerOutsideTarget('more'), null);
   assert.equal(footerOutsideTarget('sim'), null);
-  assert.deepEqual([footerActiveTab('Home', false), footerActiveTab('News', false), footerActiveTab('More', false), footerActiveTab('FirstLeagueGuide', false)], ['home', 'news', 'more', 'more']);
+  assert.deepEqual([footerActiveTab('Home', false), footerActiveTab('Moves', false), footerActiveTab('News', false), footerActiveTab('More', false), footerActiveTab('FirstLeagueGuide', false)], ['home', 'moves', 'news', 'more', 'more']);
 });
 
 test('a page the table does not list keeps the tab it was opened from lit; the table and the More section stay as they are', () => {

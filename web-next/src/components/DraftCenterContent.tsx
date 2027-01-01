@@ -48,7 +48,6 @@ import { TeamNameLink } from "@/components/TeamNameLink";
 import { cardRows, signalPills, signalSpokenLabel, strategyTone, type DraftSignalRow } from "@/lib/draftSignals";
 import { PageTitle } from "@/components/PageTitle";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
-import { ProspectsTab } from "@/components/ProspectsTab";
 import { TopProspectsAtPick } from "@/components/TopProspectsAtPick";
 import { needPositionsFrom } from "@/lib/scoutingLens";
 
@@ -65,12 +64,12 @@ const LiveDraftRoom = dynamic(() => import("@/components/LiveDraftRoom").then((m
  * (2026-11-16 consolidation): the live draft room is its "Live room" tab, which
  * exists only while a Sleeper draft is in progress or paused (the old Live Draft
  * route redirects to ?tab=live; with no live draft it opens Overview). College
- * prospect scouting moved to Players > Prospects (`?tab=scouting` here redirects there).
+ * prospect scouting lives only under Players > Prospects (`?tab=scouting` and `?tab=prospects` here redirect there).
  */
-export type DraftCenterTab = "overview" | "picks" | "prospects" | "live";
+export type DraftCenterTab = "overview" | "picks" | "live";
 
 export function parseDraftCenterTab(value: string | null | undefined): DraftCenterTab {
-  return value === "picks" || value === "live" || value === "prospects" ? value : "overview";
+  return value === "picks" || value === "live" ? value : "overview";
 }
 
 export function DraftCenterContent({
@@ -91,6 +90,7 @@ export function DraftCenterContent({
   onRetryRoster,
   liveDiscoveryPending = false,
   onRetry,
+  onOpenProspects,
 }: {
   /** With it, the posture cells link to the rankings / plan that explain them. */
   leagueId?: string;
@@ -104,6 +104,8 @@ export function DraftCenterContent({
   /** Reading "which team is mine" failed: My Picks says so with Retry instead of quietly showing the whole league. */
   rosterFailed?: boolean;
   onRetryRoster?: () => void;
+  /** Open Players > Prospects (the one home of the college prospect board): "Top prospects at your pick" and the rookie board link there. */
+  onOpenProspects: () => void;
   /** Read Draft Center again (the "not ready yet" note offers it as Try again). */
   onRetry?: () => void;
   /** The live-draft discovery has not answered yet: a `?tab=live` link waits on the Live room instead of showing Overview and jumping. */
@@ -116,8 +118,8 @@ export function DraftCenterContent({
   liveDiscovery?: LiveDraftDiscoveryResponse | null;
   lens?: string;
   /**
-   * Free callers: the Prospects tab and the "Top prospects at your pick" module are free, everything else here is Pro.
-   * With this set the page shows only Overview (that module plus the Pro upsell card) and Prospects.
+   * Free callers: the "Top prospects at your pick" module is free (its link opens Players > Prospects), everything else here is Pro.
+   * With this set the page shows only Overview: that module plus the Pro upsell card.
    */
   proLock?: { upsell: PremiumUpsell | null } | null;
 }) {
@@ -125,7 +127,7 @@ export function DraftCenterContent({
   const [selectedTab, setTab] = useState<DraftCenterTab>(initialTab);
   const liveAvailable = liveDraftIds(liveDiscovery).live.length > 0;
   // `?tab=live` with no live draft (a stale bookmark, the retired Live Draft route) is just the Draft page.
-  // A Free caller can only open Overview and Prospects; a stale ?tab=picks or ?tab=live lands on Overview.
+  // A Free caller can only open Overview; a stale ?tab=picks or ?tab=live lands on Overview.
   const tab: DraftCenterTab =
     (selectedTab === "live" && !liveAvailable && !liveDiscoveryPending) || (proLock && (selectedTab === "picks" || selectedTab === "live")) ? "overview" : selectedTab;
   // The GM orb can pick another Draft Center tab while this page is mounted.
@@ -165,33 +167,31 @@ export function DraftCenterContent({
         <PageTitle page="Draft" leagueName={leagueName} />
       </header>
 
-      <PillRow topic="draft"
-        sticky
-        fullWidth
-        ariaLabel="Draft section"
-        options={[
-          { label: "Overview", value: "overview", glyph: "overview" },
-          ...(proLock ? [] : [{ label: "Picks", value: "picks", glyph: "picks" as const }]),
-          { label: "Prospects", value: "prospects", glyph: "prospects" },
-          ...(liveAvailable && !proLock ? [{ label: "Live room", value: "live", glyph: "scores" as const }] : []),
-        ]}
-        active={tab}
-        onSelect={(value) => {
-          const next = parseDraftCenterTab(value);
-          setTab(next);
-          onTabChange?.(next);
-        }}
-      />
+      {proLock ? null : (
+        <PillRow topic="draft"
+          sticky
+          fullWidth
+          ariaLabel="Draft section"
+          options={[
+            { label: "Overview", value: "overview", glyph: "overview" },
+            { label: "Picks", value: "picks", glyph: "picks" as const },
+            ...(liveAvailable ? [{ label: "Live room", value: "live", glyph: "scores" as const }] : []),
+          ]}
+          active={tab}
+          onSelect={(value) => {
+            const next = parseDraftCenterTab(value);
+            setTab(next);
+            onTabChange?.(next);
+          }}
+        />
+      )}
 
       {tab === "overview" ? (
         <DeskGrid className="desk-fill gap-[var(--page-gap)]">
           <TopProspectsAtPick
           myPicks={myPicks}
           needPositions={needGroups ? needPositionsFrom(needGroups) : null}
-          onSeeAll={() => {
-            setTab("prospects");
-            onTabChange?.("prospects");
-          }}
+          onSeeAll={onOpenProspects}
         />
           {proLock ? (
         <PremiumUpsellCard
@@ -263,10 +263,7 @@ export function DraftCenterContent({
             <>
               <RookieAdpBoard
                 board={data.rookie_adp_board}
-                onOpenProspects={() => {
-                  setTab("prospects");
-                  onTabChange?.("prospects");
-                }}
+                onOpenProspects={onOpenProspects}
               />
               <DraftCardSection id="decision-signals-heading" title="League Draft Decision Signals" cards={decisionCards} myRosterId={myRosterId} leagueId={leagueId} />
               <DraftCardSection id="partner-discovery-heading" title="Draft Partner Discovery" cards={partnerCards} myRosterId={myRosterId} leagueId={leagueId} />
@@ -274,8 +271,6 @@ export function DraftCenterContent({
           ) : null}
         </DeskGrid>
       ) : null}
-
-      {tab === "prospects" ? <ProspectsTab leagueId={leagueId} lens={lens} /> : null}
 
       {tab === "picks" ? (
         <div className="desk-prose mx-auto w-full">

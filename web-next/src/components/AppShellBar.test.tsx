@@ -35,13 +35,17 @@ describe("AppShellBar", () => {
     expect(document.getElementById("shell-action-slot")).not.toBeNull();
   });
 
-  it("All your leagues is Your leagues / News / More (Fantasy Sim is in the header switcher)", () => {
-    nav.pathname = "/leagues";
+  it.each([
+    ["/leagues", "Leagues"],
+    ["/moves", "Moves"],
+    ["/news", "News"],
+  ])("All your leagues is Leagues / Moves / News / More and %s lights %s (Fantasy Sim is in the header switcher)", (path, lit) => {
+    nav.pathname = path;
     nav.leagueId = undefined;
     render(<AppShellBar />);
     const bar = screen.getByRole("navigation", { name: "Main sections" });
-    expect(within(bar).getAllByRole("link").map((l) => l.textContent)).toEqual(["Your leagues", "News"]);
-    expect(within(bar).getByRole("link", { name: "Your leagues" })).toHaveAttribute("aria-current", "page");
+    expect(within(bar).getAllByRole("link").map((l) => l.textContent)).toEqual(["Leagues", "Moves", "News"]);
+    expect(within(bar).getByRole("link", { name: lit })).toHaveAttribute("aria-current", "page");
     expect(within(bar).getByRole("button", { name: "More" })).toBeInTheDocument();
     nav.pathname = "/dashboard/league-1";
     nav.leagueId = "league-1";

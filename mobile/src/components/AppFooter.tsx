@@ -146,7 +146,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   useEffect(() => trackPlacePage(routeName, routeParams), [routeName, routeParams]);
   const tabs = inLeague ? footerTabs(true) : placeBarTabs(place);
   // A page the table does not know keeps lit the tab it was opened from: the focused tab of the Tabs host under it.
-  const lit = inLeague ? footerActiveTab(routeName, true, focusedTabKey()) : placeBarActive(place);
+  const lit = inLeague ? footerActiveTab(routeName, true, focusedTabKey()) : placeBarActive(place, routeName === 'Moves' ? 'moves' : routeName === 'News' ? 'news' : undefined);
   const lastTap = useRef(0);
   const go = (key: string) => {
     const target = key === 'more' ? { name: 'More' } : inLeague && league ? footerTabTarget(key, league) : placeTabTarget(place, key);

@@ -47,7 +47,7 @@ function ShellBarInner() {
   const { place: found } = usePlace(false);
   const place: Place = found.kind === "solo" ? { kind: "simHome", page: "home" } : found;
   const tabs = place.kind === "league" ? shellTabs({ leagueId, leagueName }) : placeTabs(place);
-  const active = place.kind === "league" ? shellActiveTab(pathname, true) : placeBarActive(place);
+  const active = place.kind === "league" ? shellActiveTab(pathname, true) : placeBarActive(place, pathname?.split("/").filter(Boolean)[0]);
   const [moreOpen, setMoreOpen] = useState(false);
   const pill = useSyncExternalStore(subscribePill, getPillState, getServerPillState);
   // Pro markers on paid tabs only for a person known to be on Free (null while loading: no marker rather than a wrong one).

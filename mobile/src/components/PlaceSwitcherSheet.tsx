@@ -26,7 +26,7 @@ import { goToPlace } from '../navigation/placeNavigation';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /**
- * THE switcher: one list, two groups. Real leagues ("All your leagues", then each league) and Fantasy Sim ("Fantasy Sim home", then your Sim
+ * THE switcher: one list, two groups. FantasyDesk ("All your leagues", then each league) and Fantasy Sim ("Fantasy Sim home", then your Sim
  * leagues and unfinished solo games). A check marks where you are, a dot marks a league that needs you. A sport row sits on top once there is
  * more than one sport. Search shows from 6 leagues; a failed league read says so and offers Try again; "Add a league", the sample league and
  * the value view for a real league end the list. The rules are in lib/placeSwitcher.ts (web twin: components/PlaceSwitcher.tsx).
@@ -87,7 +87,7 @@ export default function PlaceSwitcherSheet({ open, onClose, place }: { open: boo
         />
       ) : null}
       <View style={styles.group}>
-        <AppText style={styles.groupCaption}>Real leagues</AppText>
+        <AppText style={styles.groupCaption}>FantasyDesk</AppText>
         <GlassCard padding="none">{model.real.map(row)}</GlassCard>
       </View>
       {model.sim.length ? (

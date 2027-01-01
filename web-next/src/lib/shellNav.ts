@@ -54,7 +54,7 @@ export function shellLeagueContext(pathLeagueId: string | null | undefined, sear
   return { leagueId, leagueName: search.get("name") || (leagueId ? unnamed : "") };
 }
 
-/** League context: Today / Team / Trades / League / More. Outside a league ("All your leagues"): Your leagues / News / More. The Fantasy Sim places have their own bars (lib/headerPlace.ts placeBarTabs). */
+/** League context: Today / Team / Trades / League / More. Outside a league ("All your leagues"): Leagues / Moves / News / More. The Fantasy Sim places have their own bars (lib/headerPlace.ts placeBarTabs). */
 export function shellTabs(ctx: ShellContext): BottomTab[] {
   if (ctx.leagueId) {
     const id = encodeURIComponent(ctx.leagueId);
@@ -68,7 +68,8 @@ export function shellTabs(ctx: ShellContext): BottomTab[] {
     ];
   }
   return [
-    { key: "home", label: TERMS.yourLeagues, glyph: "home", href: HOME_PATH },
+    { key: "home", label: "Leagues", glyph: "home", href: HOME_PATH },
+    { key: "moves", label: "Moves", glyph: "moves", href: "/moves" },
     { key: "news", label: "News", glyph: "news", href: "/news" },
     { key: "more", label: "More", glyph: "more" },
   ];
@@ -110,6 +111,7 @@ const OUTSIDE_SEGMENT_TAB: Record<string, string> = {
   "sim-daily": "sim",
   "sim-gauntlet": "sim",
   news: "news",
+  moves: "moves",
 };
 
 /** The lit tab for a path. Anything that is not a tab's own section lights More. */
