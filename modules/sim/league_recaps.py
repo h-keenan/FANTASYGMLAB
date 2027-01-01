@@ -19,16 +19,16 @@ from __future__ import annotations
 from collections import OrderedDict
 from typing import Any, Callable, Collection, Mapping, Sequence
 
-from modules.sim import game_moves
+from modules.sim import game_autosub, game_moves
 from modules.sim.game_engine import _your_game
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_scoring import PlayerWeek
-from modules.sim.game_state import GameState, apply_event
+from modules.sim.game_state import GameState, apply_event, effective_lineup
 from modules.sim.game_types import GameSnapshot
 
 # What one person queues for the coming week. Another person's copy of any of these never reaches a view. (The trade block is
 # not here: a block is public.)
-PRIVATE_EVENTS = frozenset({"seat_prefs", "lineup_set", "waiver_claim", "waiver_cancel", "draft_queue", "auto_manage_set", "inbox_offer", "inbox_response"})
+PRIVATE_EVENTS = frozenset({"seat_prefs", "lineup_set", "backup_set", "waiver_claim", "waiver_cancel", "draft_queue", "auto_manage_set", "inbox_offer", "inbox_response"})
 DRAFT_EVENTS = ("draft_complete", "league_start", "midseason_start")
 
 
@@ -78,10 +78,12 @@ def _before_week(root: GameSnapshot, state: GameState, payload: Mapping[str, Any
     pts = {pid: float(v) for pid, v in payload["points"].items()}
     played = {pid: PlayerWeek(v) for pid, v in pts.items()}
     kind = "regular" if week <= view.settings.regular_weeks else "playoff"
-    lineups = {t: [list(r) for r in state.lineups[t]] for t in view.tids}
+    lineups = {t: effective_lineup(state, t) for t in view.tids}  # the week's autosub swaps (written before ``week_scored``) are part of what was scored
+    ran = {t: state.week_subs.get(t, []) for t in view.tids if game_autosub.team_on(view, state, t)}
+    marks = game_autosub.recap_marks(state, ran, pts, week) if ran else None
     alive = list(state.playoff["alive"]) if kind == "playoff" and state.playoff else []
     ros_before = {pid: ev.ros_mean(pid) for pid in state.rosters[tid]}
-    game = _your_game(view, ev, state, tid, payload["games"], lineups, played, pts, _Status(ev, week), ros_before, alive, kind, [])
+    game = _your_game(view, ev, state, tid, payload["games"], lineups, played, pts, _Status(ev, week), ros_before, alive, kind, [], marks)
     return game, pts, view
 
 

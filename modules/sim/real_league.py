@@ -652,7 +652,7 @@ class RealLeagues:
                 "rules": {"waiver": friend_rules.waiver_text(friend_rules.waiver_of(row)), "playoff_teams": friend_rules.say("playoff_teams", rules["playoff_teams"]),
                           "trade_deadline": friend_rules.say("trade_deadline", rules["trade_deadline"]),
                           "trade_review": friend_rules.say("trade_review", rules["trade_review"]),
-                          **{k: friend_rules.switch_text(k, on) for k, on in friend_rules.switches_of(row).items()}}}
+                          **{k: friend_rules.switch_text(k, on) for k, on in friend_rules.switches_of(row).items() if k not in friend_rules.NOT_REAL_SWITCHES}}}
 
     def mine(self, user_id: str, now: datetime) -> list[dict[str, Any]]:
         """The caller's real leagues, in a small summary each. Before a start the lobby says who is in; after it the league does (a person who took an

@@ -175,6 +175,7 @@ def rename(leagues: LeagueStore, lobby_backend: Any, league_id: str, user_id: st
 
 
 WHEN = {"ai_takeover": "It counts from the next game that runs.", "best_lineup": "It counts from the next game that runs.",
+        "autosub": "It counts from the next week that runs. Weeks already played stay as they were.",
         "free_pickups": "It counts right away."}
 
 
@@ -198,7 +199,7 @@ def set_switches(leagues: LeagueStore, lobby_backend: Any, league_id: str, user_
     changed: dict[str, tuple[bool, bool]] = {}
     for _ in range(EVENT_TRIES):
         state = leagues.load_state(league_id, snap)
-        changed = {k: (switch_on(state, k), v) for k, v in want.items() if switch_on(state, k) != v}
+        changed = {k: (switch_on(state, k, snap), v) for k, v in want.items() if switch_on(state, k, snap) != v}
         if not changed:
             break
         em = Emitter(state, snap)
@@ -213,7 +214,7 @@ def set_switches(leagues: LeagueStore, lobby_backend: Any, league_id: str, user_
     else:
         return say("busy")
     state = leagues.load_state(league_id, snap)
-    current = {k: switch_on(state, k) for k in friend_rules.SWITCHES}
+    current = {k: switch_on(state, k, snap) for k in friend_rules.SWITCHES}
     if changed:
         _store_switches(leagues, lobby_backend, league_id, current)
         if "ai_takeover" in changed and not changed["ai_takeover"][1]:  # now off: every team an AI GM was running for a person who is gone is an open team
@@ -226,28 +227,28 @@ def set_switches(leagues: LeagueStore, lobby_backend: Any, league_id: str, user_
             _log(leagues, league_id, "switch_changed", user_id,
                  f"The commissioner turned {label} {'on' if new else 'off'}. {WHEN[k]}", now,
                  changes=[{"field": k, "label": label, "from_text": friend_rules.switch_text(k, old), "to_text": friend_rules.switch_text(k, new)}])
-    return reply(changed=bool(changed), switches={k: v for k, v in current.items() if real or k not in friend_rules.REAL_ONLY_SWITCHES},
+    return reply(changed=bool(changed), switches={k: v for k, v in current.items() if (real or k not in friend_rules.REAL_ONLY_SWITCHES) and not (real and k in friend_rules.NOT_REAL_SWITCHES)},
                  takes_effect={k: WHEN[k] for k in changed})
 
 
 def _store_switches(leagues: LeagueStore, lobby_backend: Any, league_id: str, current: Mapping[str, bool]) -> None:
     """Keep the rows' copy of the rules in step with the log (the log is the truth; the rows are what a lobby page and a preview read)."""
 
-    def merged(rules: Mapping[str, Any] | None) -> dict[str, Any]:
+    def merged(rules: Mapping[str, Any] | None, row: Mapping[str, Any]) -> dict[str, Any]:
         out = {k: v for k, v in (rules or {}).items() if k not in friend_rules.SWITCHES}
-        out.update({k: False for k, on in current.items() if not on})
+        out.update({k: on for k, on in current.items() if on != friend_rules.switch_default(row, k)})  # only what differs from the default: OFF, or autosub ON in a league that never had it
         return out
 
     for _ in range(TRIES):
         league = _fresh(leagues, league_id)
         if league is None:
             return
-        if _write(leagues, league, {"rules": merged(league.get("rules"))}):
+        if _write(leagues, league, {"rules": merged(league.get("rules"), league)}):
             break
     if lobby_backend is not None:
         rows, err = lobby_backend.select(LOBBIES, filters={"id": league_id})
         if not err and rows:
-            lobby_backend.update(LOBBIES, filters={"id": league_id}, values={"rules": merged(rows[0].get("rules"))})
+            lobby_backend.update(LOBBIES, filters={"id": league_id}, values={"rules": merged(rows[0].get("rules"), rows[0])})
 
 
 # ------------------------------------------------------------------------ clock
@@ -751,7 +752,7 @@ def tools(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
         "invite_back": _tool(not why and any(str(m["tid"]) not in held for m in gone), why or "seat_not_found",
                              teams=sorted({str(m["tid"]) for m in gone if str(m["tid"]) not in held})),
         "transfer": _tool(not why and bool(people), why or "not_active_member", teams=[r["team_id"] for r in people]),
-        "rules": _tool(not why, why, keys=[k for k in friend_rules.SWITCHES if real_locks.is_real(league) or k not in friend_rules.REAL_ONLY_SWITCHES]),
+        "rules": _tool(not why, why, keys=[k for k in friend_rules.SWITCHES if (real_locks.is_real(league) or k not in friend_rules.REAL_ONLY_SWITCHES) and not (real_locks.is_real(league) and k in friend_rules.NOT_REAL_SWITCHES)]),
     }
     t["rename"]["available"] = True
     if real_locks.is_real(league):  # the NFL calendar owns time: these four make no sense, and the answer says so
@@ -782,7 +783,7 @@ def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
     return {
         "is_commissioner": host, "available": clock.available(league),
         "seats": rows,
-        "switches": friend_rules.switch_view(league, editable=host and league["status"] == "playing", current={k: switch_on(state, k) for k in friend_rules.SWITCHES}),
+        "switches": friend_rules.switch_view(league, editable=host and league["status"] == "playing", current={k: switch_on(state, k, snap) for k in friend_rules.SWITCHES}),
         "clock": {"week_hours": int(league["cadence_hours"]), "week_label": fs.WEEK_LABELS.get(int(league["cadence_hours"]), ""),
                   "game_time_utc": clock.game_time(league), "next_due_at": league.get("next_due_at"), "extended_hours": int(league.get("extended_hours") or 0)},
         "pause": {"paused": paused, "since": league.get("paused_at"), "resumes_by": clock.pause_ends_by(league),

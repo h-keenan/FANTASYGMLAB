@@ -68,6 +68,7 @@ POSTURE_VERSION = 1  # 1 = an AI team's win-now / future posture follows its sta
 INJURY_VERSION = 1  # 1 = every new injury has a type (hamstring, ankle, concussion, ACL ...) sampled by position and severity, shown with the weeks out and kept in the player's injury history (0 = a save from before it: weeks only, replays exactly as it did)
 DEFENSE_VERSION = 1  # 1 = every NFL defense has a per-position strength (vs QB/RB/WR/TE) that evolves season to season and scales a player's weekly expected points and projection by that week's opponent (0 = a save from before it: no opponent modeling, replays exactly as it did)
 HINT_VERSION = 1  # 1 = the user's draft hint / auto-pick / rookie auto-draft, counters and recaps use public information only (ADP, need, byes, projections, shown grade), never the hidden value (0 = a save from before it: the hidden-value helpers replay exactly as they were)
+AUTOSUB_VERSION = 1  # 1 = a starter who does not play is replaced by an eligible bench player who did, and his points count (0 = a save from before it, or a league that never turned it on: nothing is swapped, replays exactly as it did)
 ONESEASON_VERSION = 1  # 1 = a one-season (redraft) game's AI drafts ignore age: this season's projection already says what a player is worth (0 = a save from before it: the persona age taste, replays exactly as it did)
 BLOCK_VERSION = 2  # 1 = the trade block: user block, AI blocks, block-aware offers (0 = a save from before it: nothing changes); 2 = an asset leaving the team leaves the block for good
 TIEBREAKERS = ("points_for", "head_to_head")  # standings/seed tiebreak after win pct
@@ -287,6 +288,8 @@ class GameSettings:
     # A NEW friend league's AI GM that covers the first seat also manages its IR and taxi squad like every other AI seat (0 = a league made before it:
     # that seat was skipped, and its stored events replay as they were). Set only on the league row at creation (friend_league.ensure_league).
     seat_reserve_v: int = 0
+    # Autosub generation (0 = off). Set at creation of a NEW solo game or friend league, or by the Realism update (solo); never by any other path.
+    autosub_v: int = 0
     wrapped_v: int = 0
     # Draft & Watch (0 = an ordinary game): the waiver and trade sliders the engine plays for the user.
     watch_v: int = 0
@@ -513,7 +516,7 @@ class GameSettings:
             slots=slots, rounds=rounds, roster_limit=limit, playoff_teams=4 if teams <= 8 else 6,
             mode=mode, te_premium=float(te_premium), superflex=superflex, flex_type=flex_type, wr_slots=wr_slots, include_k=include_k,
             include_def=include_def, bench=bench, tiebreaker=tiebreaker,
-            reserve_v=RESERVE_VERSION, block_v=BLOCK_VERSION, kd_v=KD_VERSION, ir_slots=ir_slots, taxi_slots=taxi_slots, taxi_years=taxi_years, ai_v=AI_VERSION, limit_v=LIMIT_VERSION, hint_v=HINT_VERSION, world_v=WORLD_VERSION, econ_v=ECON_VERSION, stability_v=STABILITY_VERSION, vorp_v=VORP_VERSION, advice_v=ADVICE_VERSION, pos_v=POS_VERSION, incumbent_v=INCUMBENT_VERSION, defense_v=DEFENSE_VERSION, injury_v=INJURY_VERSION, wire_v=WIRE_VERSION, need_v=NEED_VERSION, cap_v=CAP_VERSION, posture_v=POSTURE_VERSION, cover_v=COVER_VERSION, oneseason_v=oneseason_v, seat_reserve_v=1 if raw.get("seat_reserve_v") == 1 else 0, wrapped_v=WRAPPED_VERSION, watch_v=WATCH_VERSION if watch else 0, watch_waivers=watch_waivers, watch_trades=watch_trades,
+            reserve_v=RESERVE_VERSION, block_v=BLOCK_VERSION, kd_v=KD_VERSION, ir_slots=ir_slots, taxi_slots=taxi_slots, taxi_years=taxi_years, ai_v=AI_VERSION, limit_v=LIMIT_VERSION, hint_v=HINT_VERSION, world_v=WORLD_VERSION, econ_v=ECON_VERSION, stability_v=STABILITY_VERSION, vorp_v=VORP_VERSION, advice_v=ADVICE_VERSION, pos_v=POS_VERSION, incumbent_v=INCUMBENT_VERSION, defense_v=DEFENSE_VERSION, injury_v=INJURY_VERSION, wire_v=WIRE_VERSION, need_v=NEED_VERSION, cap_v=CAP_VERSION, posture_v=POSTURE_VERSION, cover_v=COVER_VERSION, oneseason_v=oneseason_v, seat_reserve_v=1 if raw.get("seat_reserve_v") == 1 else 0, autosub_v=AUTOSUB_VERSION if raw.get("autosub_v") == AUTOSUB_VERSION else 0, wrapped_v=WRAPPED_VERSION, watch_v=WATCH_VERSION if watch else 0, watch_waivers=watch_waivers, watch_trades=watch_trades,
             seasons=seasons, start_year=start_year, rookie_rounds=rookie_rounds,
             pick_years=PICK_YEARS if mode == "dynasty" else 0, dynasty_v=DYNASTY_VERSION if mode == "dynasty" else 0,
             names_v=NAMES_VERSION if mode == "dynasty" else 0, aging_v=AGING_VERSION if mode == "dynasty" else 0,
@@ -580,6 +583,8 @@ class GameSettings:
             out["oneseason_v"] = self.oneseason_v
         if self.seat_reserve_v:  # absent on every save made before it
             out["seat_reserve_v"] = self.seat_reserve_v
+        if self.autosub_v:  # absent on every save made before it
+            out["autosub_v"] = self.autosub_v
         if self.wrapped_v:
             out["wrapped_v"] = self.wrapped_v
         if self.watch_v:
@@ -636,7 +641,7 @@ class GameSettings:
             dynasty_v=int(raw.get("dynasty_v") or 0), reserve_v=int(raw.get("reserve_v") or 0), block_v=int(raw.get("block_v") or 0), kd_v=int(raw.get("kd_v") or 0),
             ir_slots=int(raw.get("ir_slots") or 0), taxi_slots=int(raw.get("taxi_slots") or 0),
             taxi_years=int(raw.get("taxi_years", 2)), ai_v=int(raw.get("ai_v") or 0), names_v=int(raw.get("names_v") or 0),
-            limit_v=int(raw.get("limit_v") or 0), hint_v=int(raw.get("hint_v") or 0), world_v=int(raw.get("world_v") or 0), aging_v=int(raw.get("aging_v") or 0), econ_v=int(raw.get("econ_v") or 0), stability_v=int(raw.get("stability_v") or 0), vorp_v=int(raw.get("vorp_v") or 0), advice_v=int(raw.get("advice_v") or 0), pos_v=int(raw.get("pos_v") or 0), incumbent_v=int(raw.get("incumbent_v") or 0), defense_v=int(raw.get("defense_v") or 0), injury_v=int(raw.get("injury_v") or 0), posture_v=int(raw.get("posture_v") or 0), cover_v=int(raw.get("cover_v") or 0), oneseason_v=int(raw.get("oneseason_v") or 0), seat_reserve_v=int(raw.get("seat_reserve_v") or 0), wrapped_v=int(raw.get("wrapped_v") or 0), watch_v=int(raw.get("watch_v") or 0), watch_waivers=str(raw.get("watch_waivers") or DEFAULT_WATCH_WAIVERS), watch_trades=str(raw.get("watch_trades") or DEFAULT_WATCH_TRADES), cap_v=int(raw.get("cap_v") or 0), need_v=int(raw.get("need_v") or 0), wire_v=int(raw.get("wire_v") or 0), rookie_v=int(raw.get("rookie_v") or 0), start_week=int(raw.get("start_week") or 0),
+            limit_v=int(raw.get("limit_v") or 0), hint_v=int(raw.get("hint_v") or 0), world_v=int(raw.get("world_v") or 0), aging_v=int(raw.get("aging_v") or 0), econ_v=int(raw.get("econ_v") or 0), stability_v=int(raw.get("stability_v") or 0), vorp_v=int(raw.get("vorp_v") or 0), advice_v=int(raw.get("advice_v") or 0), pos_v=int(raw.get("pos_v") or 0), incumbent_v=int(raw.get("incumbent_v") or 0), defense_v=int(raw.get("defense_v") or 0), injury_v=int(raw.get("injury_v") or 0), posture_v=int(raw.get("posture_v") or 0), cover_v=int(raw.get("cover_v") or 0), oneseason_v=int(raw.get("oneseason_v") or 0), seat_reserve_v=int(raw.get("seat_reserve_v") or 0), autosub_v=int(raw.get("autosub_v") or 0), wrapped_v=int(raw.get("wrapped_v") or 0), watch_v=int(raw.get("watch_v") or 0), watch_waivers=str(raw.get("watch_waivers") or DEFAULT_WATCH_WAIVERS), watch_trades=str(raw.get("watch_trades") or DEFAULT_WATCH_TRADES), cap_v=int(raw.get("cap_v") or 0), need_v=int(raw.get("need_v") or 0), wire_v=int(raw.get("wire_v") or 0), rookie_v=int(raw.get("rookie_v") or 0), start_week=int(raw.get("start_week") or 0),
             waiver_mode=str(raw.get("waiver_mode") or "worst"), waiver_budget=int(raw.get("waiver_budget") or 0),
         )
 
@@ -1008,7 +1013,7 @@ __all__ = [
     "GAME_ENGINE_VERSION", "DIFFICULTIES", "TEAM_COUNTS", "SCORING_NAMES", "DEFAULT_SLOTS",
     "FREE_SEASONS", "MAX_GAMES_PRO", "MAX_GAMES_FREE", "SCORING_PRESETS", "POOL_CAPS",
     "TE_PREMIUMS", "BENCH_RANGE", "DEFAULT_BENCH", "DEFAULT_TEAMS", "DEFAULT_SCORING", "IMPORT_TEAM_COUNTS",
-    "KD_VERSION", "HINT_VERSION", "WORLD_VERSION", "AGING_VERSION", "ECON_VERSION", "STABILITY_VERSION", "VORP_VERSION", "ADVICE_VERSION", "POS_VERSION", "INCUMBENT_VERSION", "DEFENSE_VERSION", "INJURY_VERSION", "POSTURE_VERSION", "COVER_VERSION", "WATCH_VERSION", "WATCH_WAIVERS", "WATCH_TRADES", "WRAPPED_VERSION", "CAP_VERSION", "NEED_VERSION", "WIRE_VERSION", "ROOKIE_VERSION", "ONESEASON_VERSION", "FLEX_TYPES", "DEFAULT_FLEX_TYPE", "WR_SLOT_CHOICES", "DEFAULT_WR_SLOTS", "FLEX_SLOT_FOR_TYPE", "START_FRESH", "START_LEAGUE", "START_KINDS", "SINGLETON_POSITIONS", "NON_TRADABLE", "FLEX_SHARE",
+    "KD_VERSION", "HINT_VERSION", "WORLD_VERSION", "AGING_VERSION", "ECON_VERSION", "STABILITY_VERSION", "VORP_VERSION", "ADVICE_VERSION", "POS_VERSION", "INCUMBENT_VERSION", "DEFENSE_VERSION", "INJURY_VERSION", "POSTURE_VERSION", "COVER_VERSION", "WATCH_VERSION", "WATCH_WAIVERS", "WATCH_TRADES", "WRAPPED_VERSION", "CAP_VERSION", "NEED_VERSION", "WIRE_VERSION", "ROOKIE_VERSION", "ONESEASON_VERSION", "AUTOSUB_VERSION", "FLEX_TYPES", "DEFAULT_FLEX_TYPE", "WR_SLOT_CHOICES", "DEFAULT_WR_SLOTS", "FLEX_SLOT_FOR_TYPE", "START_FRESH", "START_LEAGUE", "START_KINDS", "SINGLETON_POSITIONS", "NON_TRADABLE", "FLEX_SHARE",
     "DRAFT_SPARE_SPOTS", "derive_layout", "scoring_label", "GAME_POSITIONS", "GAME_STRICT_SLOTS",
     "ImportedTeam", "RealWeek", "LeagueImport", "START_POINTS", "START_POINT_PRESEASON", "START_POINT_CURRENT", "MIN_START_WEEK", "LeagueTeamChoice", "LeagueTeams", "GameError", "GameSettings", "GamePlayer", "GameTeam", "GameSnapshot", "slot_positions",
     "playoff_rounds", "POSITIONS", "STRICT_SLOTS", "FLEX_SLOTS",

@@ -30,7 +30,7 @@ from modules.sim import draft_config, friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
 from modules.sim.game_state import Emitter, clear_seat_prefs, switch_on
-from modules.sim.game_types import ONESEASON_VERSION
+from modules.sim.game_types import AUTOSUB_VERSION, ONESEASON_VERSION
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import CHANGES, EPOCH, GONE, LEAGUES, LeagueStore, iso
 from modules.sim.lobby import MIN_START_MEMBERS, UPSELL_HOST, LobbyStore, reply, seated
@@ -325,7 +325,8 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         "id": lid, "name": str(row["name"])[:40], "variant": "private", "ranked": False, "status": "open", "cadence_hours": t["week_hours"],
         "teams": t["teams"], "season_days": friend_rules.season_weeks(t["teams"], rules["playoff_teams"]), "opens_at": iso(now), "starts_at": iso(now),
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
-        "host_user_id": str(row["host_user_id"]) if row.get("host_user_id") else None, "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1},  # a NEW league's AI drafts ignore age; older rows replay as they did
+        "host_user_id": str(row["host_user_id"]) if row.get("host_user_id") else None, "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1,
+                                                                                         **({} if row.get("real_season") is not None else {"autosub_v": AUTOSUB_VERSION})},  # autosub: a NEW league only, never a real NFL league  # a NEW league's AI drafts ignore age; older rows replay as they did
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })
@@ -576,9 +577,9 @@ def _waiver_view(row: Mapping[str, Any], *, editable: bool | None = None) -> dic
     return {**out, "editable": editable, "choices": opts["choices"], "budgets": opts["budgets"]}
 
 
-def rules_view(league: Mapping[str, Any], state: Any = None, *, editable: bool = False) -> dict[str, Any]:
+def rules_view(league: Mapping[str, Any], state: Any = None, *, editable: bool = False, snap: Any = None) -> dict[str, Any]:
     r = friend_rules.stored(league)
-    live = {k: switch_on(state, k) for k in friend_rules.SWITCHES} if state is not None else None
+    live = {k: switch_on(state, k, snap) for k in friend_rules.SWITCHES} if state is not None else None
     return {"waiver": _waiver_view(league), **friend_rules.switch_view(league, editable=editable, current=live), "playoff_teams": {"current": r["playoff_teams"], "text": friend_rules.say("playoff_teams", r["playoff_teams"]), "locked": True},
             "draft_order": {"current": r["draft_order"]["mode"], "text": friend_rules.say("draft_order", r["draft_order"]), "locked": True},
             "trade_deadline": {"current": r["trade_deadline"], "text": friend_rules.say("trade_deadline", r["trade_deadline"]), "locked": True},
@@ -601,7 +602,7 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
         changes = []
     out = {"kind": "friends", "is_host": host == user_id, "host_team": _name(host_row, user_id),
            "settings": {**fs.summary(t), "current": t, "editable": False}, "changes": changes,
-           "rules": rules_view(league, state, editable=host == user_id and league.get("status") == "playing")}
+           "rules": rules_view(league, state, editable=host == user_id and league.get("status") == "playing", snap=snap)}
     if league.get("real_season") is not None:  # the NFL's own weeks: the sim's week length is not a setting of this league
         shown = out["settings"]
         out["settings"] = {**shown, "items": [i for i in shown["items"] if i["key"] != "week_hours"], "headline": shown["headline"].replace(f"{t['week_hours']}-hour weeks", "NFL weeks"),

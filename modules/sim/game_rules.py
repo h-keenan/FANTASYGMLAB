@@ -52,6 +52,7 @@ from modules.sim.game_types import (
     NEED_VERSION,
     WIRE_VERSION,
     HINT_VERSION,
+    AUTOSUB_VERSION,
     KD_VERSION,
     LIMIT_VERSION,
     WORLD_VERSION,
@@ -83,6 +84,7 @@ UPGRADABLE_FLAGS: dict[str, tuple[int, str]] = {
     "need_v": (NEED_VERSION, NOW),
     "wire_v": (WIRE_VERSION, WEEK),
     "cover_v": (COVER_VERSION, WEEK),
+    "autosub_v": (AUTOSUB_VERSION, WEEK),
 }
 
 # What the UI shows for each flag: a short label, one sentence of what changes, and whether it needs a dynasty with offseasons.
@@ -180,6 +182,11 @@ FLAGS: dict[str, dict[str, Any]] = {
     "cover_v": {
         "label": "AI lineups with no empty slots",
         "body": "An AI manager whose only kicker, defense or other starter is on his bye or hurt picks up a stand-in from the waiver wire instead of leaving the slot empty, and a team defense is never injured. Fewer 40 to 60 point weeks that no real league has.",
+        "dynasty_only": False,
+    },
+    "autosub_v": {
+        "label": "Autosub",
+        "body": "When a starter does not play (hurt, on a bye, inactive), a bench player who did play at the same position takes his spot and his points count. A starter who gets hurt during the game keeps his spot and his points. You can pick a backup for any starter.",
         "dynasty_only": False,
     },
     "names_v": {

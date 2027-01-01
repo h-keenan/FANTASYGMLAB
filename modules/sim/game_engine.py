@@ -22,6 +22,7 @@ from modules.sim import game_dynasty as dyn
 from modules.sim import game_grades
 from modules.sim.game_awards import week_awards
 from modules.sim.game_actions import ai_manage_reserves, execute_trade
+from modules.sim import game_autosub as autosub
 from modules.sim import game_block as blockmod
 from modules.sim.game_ai import (
     MAX_AI_TRADES_PER_WEEK,
@@ -39,6 +40,7 @@ from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
+from modules.sim.game_state import apply_swaps as autosub_swaps
 from modules.sim.game_state import Emitter, GameState, auto_manage_on, best_lineup_for, managed_tids, no_ai_trades, untouchable
 from modules.sim import game_watch as watch
 from modules.sim.game_usage import group_factors
@@ -672,19 +674,29 @@ def _team_score(lineup: Sequence[Sequence[Any]], pts: dict[str, float]) -> float
 def _lineup_rows(
     snap: GameSnapshot, status_of: dict[str, str], lineup: Sequence[Sequence[Any]], roster: Sequence[str],
     played: dict[str, PlayerWeek], with_bench: bool, proj_of: Callable[[str], float] | None = None, season: int | None = None,
+    marks: autosub.SubMarks | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     def row(slot: str | None, pid: str) -> dict[str, Any]:
         pw = played.get(pid)
         status = status_of[pid]
-        return {
+        out = {
             "slot": slot, "player": _brief(snap, pid, season), "pts": round(pw.points, 2) if pw else 0.0,
             # the projection the game showed for this week (what the lineup was set against), so a recap row never has to guess
             "proj": round(proj_of(pid), 2) if proj_of else None,
             "stats": dict(pw.stats) if pw and pw.stats else None,
             "flag": status if status != "healthy" else (None if pw else "inactive"),
         }
+        if marks is not None and slot is not None:  # autosub (display only): the sub says whom he replaced, a starter nobody could replace says so
+            if pid in marks.subs:
+                was, reason = marks.subs[pid]
+                out["sub_for"] = _brief(snap, was, season)
+                out["sub_reason"] = reason
+                out["sub_note"] = marks.note(was, reason)
+            elif pid in marks.none:
+                out["no_sub"] = True
+        return out
 
-    starters = [row(slot, pid) if pid else {"slot": slot, "player": None, "pts": 0.0, "stats": None, "flag": "empty"}
+    starters = [row(slot, pid) if pid else {"slot": slot, "player": None, "pts": 0.0, "stats": None, "flag": "empty", **({"no_sub": True} if marks is not None else {})}
                 for slot, pid in lineup]
     started = {pid for _, pid in lineup if pid}
     bench = [row(None, pid) for pid in roster if pid not in started] if with_bench else []
@@ -692,10 +704,10 @@ def _lineup_rows(
     return starters, bench
 
 
-def _your_game(snap, ev, state, user, games, lineups, played, pts, status_of, ros_before, alive_before, kind, auto_filled):
+def _your_game(snap, ev, state, user, games, lineups, played, pts, status_of, ros_before, alive_before, kind, auto_filled, marks=None):
     mine = next((g for g in games if user in (g["home"], g["away"])), None)
     proj_of = lambda pid: ev.proj(pid, state.week)  # noqa: E731  (ev is the pre-week evaluator: the number shown going into the week)
-    starters, bench = _lineup_rows(snap, status_of, lineups[user], state.rosters[user], played, True, proj_of, state.view_no)
+    starters, bench = _lineup_rows(snap, status_of, lineups[user], state.rosters[user], played, True, proj_of, state.view_no, (marks or {}).get(user))
     if mine is None:
         if kind == "playoff" and user in alive_before:
             return {"result": "bye", "starters": starters, "bench": bench[:10]}
@@ -708,7 +720,7 @@ def _your_game(snap, ev, state, user, games, lineups, played, pts, status_of, ro
         result = "win" if mine["winner"] == user else "loss"
     else:
         result = "win" if you_pts > opp_pts + 1e-9 else "loss" if you_pts < opp_pts - 1e-9 else "tie"
-    o_starters, _ = _lineup_rows(snap, status_of, lineups[opp], state.rosters[opp], played, False, proj_of, state.view_no)
+    o_starters, _ = _lineup_rows(snap, status_of, lineups[opp], state.rosters[opp], played, False, proj_of, state.view_no, (marks or {}).get(opp))
     out = {
         "opponent_id": opp, "opponent_name": snap.team(opp).name, "your_pts": you_pts,
         "opp_pts": opp_pts, "result": result, "starters": starters, "bench": bench[:10],
@@ -839,9 +851,11 @@ def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
 
 def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev: Evaluator, played: dict[str, PlayerWeek],
                 hurt: list[list], kinds: dict[str, str], auto_filled: list[str], waiver_rows: list[dict[str, Any]], ai_trades: list[dict[str, Any]],
-                extra_payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                extra_payload: Mapping[str, Any] | None = None, swaps: Mapping[str, Sequence[Sequence[Any]]] | None = None) -> dict[str, Any]:
     """Everything after the points are known, shared by a nightly sim week and a real NFL week: the games or the bracket, the box score, the
-    ``week_scored`` event (``extra_payload`` rides on it), injuries, the playoff seeding, the champion, the recap, awards and ``week_advanced``."""
+    ``week_scored`` event (``extra_payload`` rides on it), injuries, the playoff seeding, the champion, the recap, awards and ``week_advanced``.
+    ``swaps`` is the autosub step's answer, {tid: [[slot, out, in, reason], ...]} for each team it ran for; the default (None) is no swaps, and a real week
+    (``extra_payload`` has ``real``) never takes any."""
 
     S = snap.settings
     W = state.week
@@ -853,8 +867,11 @@ def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev
     status_of = {pid: ev.status(pid, W) for pid in snap.pids}
     ros_before = {pid: ev.ros_mean(pid) for pid in state.rosters[user]}
     owners = state.owner_map()
-    lineups = {tid: [list(r) for r in state.lineups[tid]] for tid in snap.tids}
+    if extra_payload and "real" in extra_payload:  # a real NFL week: the real games decide who played, so nobody is ever swapped in
+        swaps = None
+    lineups = {tid: autosub_swaps(state.lineups[tid], (swaps or {}).get(tid)) for tid in snap.tids}
     scores = {tid: _team_score(lineups[tid], pts) for tid in snap.tids}
+    marks = autosub.recap_marks(state, swaps, played, W) if swaps is not None else None
 
     # 6. games and the user's box score (all from pre-fold data)
     games: list[dict[str, Any]] = []
@@ -866,7 +883,7 @@ def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev
             games.append({"home": home, "away": away, "home_pts": scores[home], "away_pts": scores[away], "winner": None})
     else:
         games, alive_next, eliminated = play_round(alive_before, scores, state.playoff["seeds"], rnd, S.playoff_weeks)
-    your_game = _your_game(snap, ev, state, user, games, lineups, played, pts, status_of, ros_before, alive_before, kind, auto_filled)
+    your_game = _your_game(snap, ev, state, user, games, lineups, played, pts, status_of, ros_before, alive_before, kind, auto_filled, marks)
     injuries = [
         {"player": _brief(snap, pid, state.view_no), "weeks": weeks, "team_id": owners.get(pid), "is_yours": owners.get(pid) == user, **({"injury": kinds[pid]} if pid in kinds else {})}
         for pid, weeks in hurt if pid in owners
@@ -1019,7 +1036,8 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
                 hurt.append([pid, weeks_out])
                 if S.injury_v:
                     kinds[pid] = draw_injury_type(snap.players[pid].pos, weeks_out, float(session.rng.stream(W, "ginjtype", snap.index[pid]).random()))
-    return _close_week(em, snap, state, seed, ev, played, hurt, kinds, auto_filled, waiver_rows, ai_trades)
+    ran = autosub.apply_autosubs(em, snap, state, ev, played)  # autosub: a starter who did not play is replaced by a bench player who did (before anything is scored)
+    return _close_week(em, snap, state, seed, ev, played, hurt, kinds, auto_filled, waiver_rows, ai_trades, swaps=ran if ran else None)
 
 
 def advance(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> list[dict[str, Any]]:
