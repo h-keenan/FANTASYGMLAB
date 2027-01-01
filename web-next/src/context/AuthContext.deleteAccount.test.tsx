@@ -2,7 +2,8 @@ import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 
-vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn() }));
+const clearAnalyticsIdentity = vi.fn();
+vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), clearAnalyticsIdentity: () => clearAnalyticsIdentity() }));
 
 const getSession = vi.fn();
 const signOut = vi.fn();
@@ -33,6 +34,7 @@ describe("AuthContext.deleteAccount", () => {
   }
   beforeEach(async () => {
     billingRequest.mockReset();
+    clearAnalyticsIdentity.mockReset();
     signOut.mockReset().mockResolvedValue({});
     getSession.mockReset().mockResolvedValue({ data: { session: { access_token: "tok" } } });
     auth = null;
@@ -53,6 +55,7 @@ describe("AuthContext.deleteAccount", () => {
     expect(billingRequest).toHaveBeenCalledWith("delete-account", "tok", expect.objectContaining({ method: "POST", backend: "supabase" }));
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ error: null });
+    expect(clearAnalyticsIdentity).toHaveBeenCalledTimes(1);
   });
 
   it("returns the server error and does not sign out when deletion fails", async () => {
@@ -64,5 +67,6 @@ describe("AuthContext.deleteAccount", () => {
     expect(result?.error).toMatch(/not deleted/);
     expect(result?.error).not.toMatch(/Email support|temporarily unavailable/);
     expect(signOut).not.toHaveBeenCalled();
+    expect(clearAnalyticsIdentity).not.toHaveBeenCalled();
   });
 });
