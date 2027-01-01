@@ -38,7 +38,6 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },
   turbopack: {
-    root: "/Users/turbo/dev/FANTASYGMLAB",
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
