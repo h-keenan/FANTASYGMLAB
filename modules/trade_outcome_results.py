@@ -438,8 +438,9 @@ def lineup_effect_after_trade(
     players taken out and the sent players put back. Points are Sleeper's own per-player `players_points` from the
     weekly matchups, which are already in the league's scoring. The week's difference is `with - without`.
 
-    Approximated, on purpose: the roster is the one the user's team had each week, so later adds, drops and trades
-    on it are inside both sides (a received player dropped later simply stops counting for the trade); the user's
+    Approximated, on purpose: the roster is the one the user's team had each week, so later adds and drops
+    on it are inside both sides (a received player dropped later simply stops counting for the trade), and the
+    counting stops for good once another team holds a received player; the user's
     team is the one holding most of the received players in the first week they are held; a sent player nobody
     rosters that week scores 0; kickers and defences follow the league's slots, IDP slots are not scored.
     """
@@ -475,6 +476,10 @@ def lineup_effect_after_trade(
         mine = next((e for e in entries if e.get("roster_id") == roster_id), None)
         if mine is None:
             continue
+        if any(
+            recv & {str(p) for p in (e.get("players") or [])} for e in entries if e.get("roster_id") != roster_id
+        ):
+            break  # a received player was moved on: from here a later deal decides, and its return would count twice
         roster = {str(p) for p in (mine.get("players") or [])}
 
         def _best(ids: set[str]) -> float:
@@ -670,7 +675,10 @@ def _lineup_for_row(
     for side in ("send", "receive"):
         for asset in _tracked_assets(_asset_list(trade_summary, side)):
             positions.setdefault(_safe_text(asset.get("player_id")), _safe_text(asset.get("position")).upper())
-    weeks = range(window[1] + 1, season_clock.REGULAR_SEASON_WEEKS + 1)
+    from modules import league_recaps
+
+    # Finished weeks only: a week with just its Thursday game played would compare half lineups.
+    weeks = range(window[1] + 1, min(league_recaps.last_scored_week(league), season_clock.REGULAR_SEASON_WEEKS) + 1)
     matchups: dict[int, list[Mapping[str, Any]]] = {}
     for week in weeks:
         if (league_id, week) not in matchups_cache:

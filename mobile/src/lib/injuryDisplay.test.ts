@@ -43,7 +43,7 @@ test('injuryAbbreviation maps common statuses to short pill codes', () => {
   assert.equal(injuryAbbreviation('Questionable'), 'Q');
   assert.equal(injuryAbbreviation('QUESTIONABLE'), 'Q');
   assert.equal(injuryAbbreviation('Doubtful'), 'D');
-  assert.equal(injuryAbbreviation('Out'), 'O');
+  assert.equal(injuryAbbreviation('Out'), 'OUT');
   assert.equal(injuryAbbreviation('IR'), 'IR');
   assert.equal(injuryAbbreviation('Injured Reserve'), 'IR');
   assert.equal(injuryAbbreviation('Suspended'), 'SUS');

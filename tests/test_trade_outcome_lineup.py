@@ -125,3 +125,37 @@ def test_lineup_for_row_needs_the_leagues_own_season(monkeypatch):
     rec = datetime(2026, 10, 1, tzinfo=timezone.utc)
     assert tor._lineup_for_row({"send": [], "receive": []}, rec, "L1", league, df, {}) is None
     assert calls == []  # no provider call for a league from another season
+
+
+def test_counting_stops_once_a_received_player_is_moved_on():
+    # Got c for a. From week 9 another team holds c: what he was traded for must not count next to a.
+    pts = {"c": 18.0, "z": 17.0, "a": 11.0, "other": 5.0}
+    m = _weeks(["c"], pts, weeks=range(5, 9))
+    for w in range(9, 13):
+        m[w] = [
+            {"roster_id": 1, "players": ["z"], "players_points": {"z": 17.0}},
+            {"roster_id": 2, "players": ["c"], "players_points": {"c": 18.0}},
+        ]
+    for w in range(5, 9):
+        m[w][1]["players"].append("a")
+        m[w][1]["players_points"]["a"] = 11.0
+    eff = tor.lineup_effect_after_trade(
+        receive_ids=["c"], send_ids=["a"], matchups_by_week=m, positions={p: "WR" for p in pts},
+        slots={"WR": 2}, after_week=AFTER,
+    )
+    assert [w["week"] for w in eff["weeks"]] == [5, 6, 7, 8]
+
+
+def test_a_week_still_being_played_is_not_counted(monkeypatch):
+    asked = []
+    monkeypatch.setattr(
+        tor.sleeper, "get_matchups",
+        lambda lid, wk: asked.append(wk) or _weeks(["c"], {"c": 9.0}, weeks=[wk])[wk],
+    )
+    df = pd.DataFrame({"player_id": ["a", "c"], "position": ["WR", "WR"]})
+    league = {"season": "2026", "roster_positions": ["WR"], "settings": {"last_scored_leg": 7}}
+    rec = datetime(2026, 10, 6, 12, tzinfo=timezone.utc)  # week 5
+    trade = {"send": [{"player_id": "a", "name": "a"}], "receive": [{"player_id": "c", "name": "c"}]}
+    eff = tor._lineup_for_row(trade, rec, "L1", league, df, {})
+    assert asked == [6, 7]
+    assert eff["weeks_counted"] == 2
