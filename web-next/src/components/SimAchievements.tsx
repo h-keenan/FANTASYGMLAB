@@ -143,6 +143,7 @@ export function SimBadgeChips({ items, label = "Achievements" }: { items: SimAch
         <li key={a.id} className="inline-flex items-center gap-2 pr-2" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} title={a.detail}>
           <SimAchievementBadge a={a} size={28} />
           <span className="text-xs font-bold">{a.name}<span style={{ color: "var(--color-text-muted)" }}> {a.season_label}</span></span>
+          {a.detail ? <span className="sr-only">{a.detail}</span> : null}
         </li>
       ))}
     </ul>

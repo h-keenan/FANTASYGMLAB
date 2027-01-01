@@ -136,7 +136,7 @@ export function PlayerBadges({
     </>
   );
   return (
-    <span className="inline-flex shrink-0 items-center gap-1" data-testid={testId} aria-label={badgesAriaLabel(r)}>
+    <span className="inline-flex shrink-0 items-center gap-1" data-testid={testId} role="img" aria-label={badgesAriaLabel(r)}>
       {strip}
     </span>
   );

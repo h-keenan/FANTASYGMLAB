@@ -45,6 +45,7 @@ export function Delta({
     <span
       data-testid={testId}
       data-delta={dir}
+      role="img"
       aria-label={spoken}
       className={`inline-flex items-center gap-1 whitespace-nowrap font-extrabold tabular-nums${className ? ` ${className}` : ""}`}
       style={{

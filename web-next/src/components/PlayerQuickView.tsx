@@ -888,7 +888,7 @@ export function AwardsStrip({ awards }: { awards: PlayerAward[] }) {
       <h3>Awards</h3>
       <div className="pqv-awards-row">
         {awards.map((award, index) => (
-          <span key={`${award.badge_id}-${award.season ?? index}`} className={`pqv-award pqv-award--${awardTierTone(award.tier)}`} title={award.description}>
+          <span key={`${award.badge_id}-${award.season ?? index}`} className={`pqv-award pqv-award--${awardTierTone(award.tier)}`} title={award.description} {...(award.description ? { role: "img", "aria-label": `${award.short_label}${award.season ? ` ${award.season}` : ""}: ${award.description}` } : {})}>
             {award.short_label}
             {award.season ? ` · ${award.season}` : ""}
           </span>
