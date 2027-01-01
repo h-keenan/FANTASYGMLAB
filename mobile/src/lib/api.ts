@@ -23,7 +23,7 @@ import type { FriendsEnvelope, FriendFindResponse, FriendLinkResponse, FriendSen
 import type { BlocksResponse, PersonCardResponse, SocialChatsResponse } from './simSocial';
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './simLobby';
 import { isRealCode, realEnvelope, type RealEnvelope, type RealOptions } from './simReal';
-import type { CommissionerResponse } from './simFriendCommissioner';
+import type { CommissionerResponse, LobbyCommissionerResponse } from './simFriendCommissioner';
 import type { TradeCentre, TradeResponse } from './simFriendTrades';
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from './simFriendLeague';
 import type { WaiverLog } from './simFriendWaivers';
@@ -4907,11 +4907,12 @@ export const api = {
   listSimLobbies: (weekHours = 0) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies${weekHours ? `?week_hours=${weekHours}` : ""}`),
   getSimLobby: (code: string) => lobbyCall<SimLobbyEnvelope>(code, ""),
+  // `age_supported` tells the server this screen can ask the birth month and year, so a person with no answer on file is asked (modules/sim/age_check.py).
   createSimLobby: (body: SimLobbyCreateBody) =>
-    authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: body }),
+    authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: { ...body, age_supported: true } }),
   // `seat` takes an open team of a started friend league as it stands (the team name is the team's own, so none is sent).
   joinSimLobby: (code: string, teamName: string, seat?: string, birth?: { birth_month: number; birth_year: number } | null) =>
-    lobbyCall<SimLobbyEnvelope>(code, "/join", { method: 'POST', jsonBody: seat ? { seat, ...(birth ?? {}) } : { team_name: teamName, ...(birth ?? {}) } }),
+    lobbyCall<SimLobbyEnvelope>(code, "/join", { method: 'POST', jsonBody: { ...(seat ? { seat } : { team_name: teamName }), ...(birth ?? {}), age_supported: true } }),
   leaveSimLobby: (code: string) =>
     lobbyCall<SimLobbyEnvelope>(code, "/leave", { method: "POST", jsonBody: {} }),
   // The starter's own IANA time zone goes with the start, so a new friends league keeps its game time on the wall clock through daylight saving.
@@ -5000,6 +5001,12 @@ export const api = {
   // Commissioner tools of a friend league (modules/sim/friend_commissioner.py): `route` is lib/simFriendCommissioner.ts commissionerRoute(). Every answer is 200 with `ok` and a `reason`.
   commissionerAction: (id: string, route: string, body?: object) =>
     authorizedRequest<CommissionerResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commissioner/${route}`, { method: 'POST', jsonBody: body ?? {} }),
+  // The same tools before the start: the lobby's commissioner block, one tool call (`route` as above; the code stands in for the id) and a person's own team name.
+  getLobbyCommissioner: (code: string) => authorizedRequest<LobbyCommissionerResponse>(`${lobbyPath(code)}/commissioner`),
+  lobbyCommissionerAction: (code: string, route: string, body?: object) =>
+    authorizedRequest<CommissionerResponse>(`${lobbyPath(code)}/commissioner/${route}`, { method: 'POST', jsonBody: body ?? {} }),
+  setSimLobbyTeamName: (code: string, teamName: string) =>
+    authorizedRequest<{ ok: boolean; reason: string; message?: string; team_name?: string }>(`${lobbyPath(code)}/team-name`, { method: 'POST', jsonBody: { team_name: teamName } }),
   // Trades between two people in a friend league (modules/sim/friend_trades.py): `route` is lib/simFriendTrades.ts tradeRoute(). Every answer is 200 with `ok` and a `reason`.
   getLeagueTrades: (id: string, partner?: string) =>
     authorizedRequest<TradeCentre>(`/v1/sim/leagues/${encodeURIComponent(id)}/trades${partner ? `?partner=${encodeURIComponent(partner)}` : ''}`),

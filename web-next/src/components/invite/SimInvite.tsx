@@ -69,8 +69,8 @@ function Seats({ code, invite }: { code: string; invite: SimInviteData }) {
 function Facts({ invite }: { invite: SimInviteData }) {
   return (
     <ul className="flex flex-col gap-2">
-      {inviteFacts(invite).map((f) => (
-        <li key={f.glyph} className="flex items-center gap-3 text-base">
+      {inviteFacts(invite).map((f, i) => (
+        <li key={`${f.glyph}-${i}`} className="flex items-center gap-3 text-base">
           <span style={{ color: "var(--color-accent)" }}><Icon name={f.glyph} size="md" /></span>
           <span className="min-w-0">{f.strong ? <strong className="font-extrabold">{f.strong}</strong> : null}{f.strong ? " " : ""}{f.text}</span>
         </li>

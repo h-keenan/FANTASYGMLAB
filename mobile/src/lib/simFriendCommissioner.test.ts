@@ -169,3 +169,35 @@ T("a change line with a UTC time is written in the reader's own zone, never in U
   const lines = friendChangeLines([{ seq: 1, at: "2027-01-04T15:00:00Z", kind: "game_time_changed", by: "x", by_you: false, summary: text }], L, TZ);
   OK(!/UTC/.test(lines[0].text));
 });
+
+const LOBBY_OFF = { available: false, reason: 'not_started', message: '' };
+const LOBBY_BLOCK = {
+  ...COMMISSIONER_NORMAL, stage: 'lobby' as const,
+  seats: [
+    { team_id: 'r1', team_name: 'Host FC', state: 'person' as const, is_you: true, is_host: true, ai_running: false },
+    { team_id: 'r2', team_name: 'Ann FC', state: 'person' as const, is_you: false, is_host: false, ai_running: false },
+    { team_id: 'r3', team_name: 'Bob FC', state: 'removed' as const, is_you: false, is_host: false, ai_running: false },
+  ],
+  tools: {
+    ...COMMISSIONER_NORMAL.tools!, week_length: { ...COMMISSIONER_NORMAL.tools!.week_length, ...LOBBY_OFF }, game_time: { ...COMMISSIONER_NORMAL.tools!.game_time, ...LOBBY_OFF },
+    remove_member: { available: true, reason: '', message: '', teams: ['r2'] }, invite_back: { available: true, reason: '', message: '', teams: ['r3'] },
+    visibility: { available: true, reason: '', message: '', current: 'invite' as const }, new_code: { available: true, reason: '', message: '', code: 'K7QX2M' },
+  },
+};
+
+T('before the start the tools page has the league name, who can join and the code, and no clock or pause rows', () => {
+  const rows = commissionerRows(LOBBY_BLOCK, NOW);
+  EQ(rows.map((r) => r.key), ['rename', 'visibility', 'new_code']);
+  EQ(rows[1].value, 'Invite only');
+  EQ(rows[2].value, 'K7QX2M');
+});
+
+T('a removed person can be invited back, and removing in a lobby never talks about an AI GM', () => {
+  const [, ann, bob] = LOBBY_BLOCK.seats;
+  EQ(seatActions(bob, LOBBY_BLOCK.tools).map((a) => a.action), ['invite-back']);
+  const remove = seatActions(ann, LOBBY_BLOCK.tools, true).find((a) => a.action === 'remove');
+  OK(remove && /leave the lobby/.test(remove.note));
+  OK(!/AI GM/.test(seatConfirmText('remove', 'Ann FC', true)));
+  EQ(commissionerRoute('new-code'), 'new-code');
+  EQ(commissionerRoute('visibility'), 'visibility');
+});

@@ -48,6 +48,7 @@ const apiMock = vi.hoisted(() => ({
   getFriendInviteSheet: vi.fn(),
   leaveLeague: vi.fn(),
   sendLeagueCommand: vi.fn(),
+  setSimLobbyTeamName: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
@@ -159,6 +160,34 @@ describe("create a friend lobby", () => {
     fireEvent.change(await screen.findByPlaceholderText("Sunday Scaries"), { target: { value: "X" } });
     fireEvent.click(screen.getByRole("button", { name: "Create league" }));
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+});
+
+describe("a lobby before the start: the commissioner's tools and your own team name", () => {
+  it("the commissioner gets the running league's tools page as a link, and everybody changes their own team name", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    apiMock.setSimLobbyTeamName.mockResolvedValue({ ok: true, reason: "", team_name: "Hosts United" });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const entry = await screen.findByTestId("commissioner-entry");
+    expect(entry).toHaveAttribute("href", "/sim-lobby/K7QX2M/commissioner");
+    const box = within(await screen.findByTestId("lobby-team-name")).getByRole("textbox");
+    expect(screen.getByRole("button", { name: "Save team name" })).toBeDisabled();
+    fireEvent.change(box, { target: { value: "Hosts United" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save team name" }));
+    await waitFor(() => expect(apiMock.setSimLobbyTeamName).toHaveBeenCalledWith("K7QX2M", "Hosts United"));
+  });
+
+  it("says when the first game will be, in the reader's own zone", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByTestId("lobby-first-game")).toHaveTextContent(/^The first game is \w{3}, \w{3} \d+ at \d+:\d\d [AP]M/);
+  });
+
+  it("a member has the team name box and no commissioner tools", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_MEMBER));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByTestId("lobby-team-name")).toBeInTheDocument();
+    expect(screen.queryByTestId("commissioner-entry")).toBeNull();
   });
 });
 
@@ -483,7 +512,7 @@ describe("start and the draft", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
     expect(apiMock.startSimLobby).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Start now? The computer drafts every team right away, and nobody else can join after this.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Start now? The computer drafts every team right away. New people can only join a team you open later.");
     fireEvent.click(screen.getByRole("button", { name: "Start the league" }));
     expect(await screen.findByTestId("friend-drafting")).toHaveTextContent("The draft is running");
     expect(push).not.toHaveBeenCalled();
@@ -551,6 +580,15 @@ describe("start and the draft", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_DRAFTING, is_member: false, left: true, league_id: null }));
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByText("You left this league")).toBeInTheDocument();
+  });
+
+  it("a person who left an ended league reads their season in review, read only, and is told the season is over", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_DRAFTING, is_member: false, left: true, league_id: null, league_status: "complete", result_league_id: ID }));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByText(/The season is over\. You can still read/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI GM/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Your season in review" }));
+    expect(push).toHaveBeenCalledWith(`/sim-leagues/${ID}/season`);
   });
 
   it("a lobby started the old way still opens each member's own draft through enter", async () => {

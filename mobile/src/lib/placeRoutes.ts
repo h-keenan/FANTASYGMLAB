@@ -29,6 +29,7 @@ const SIM_HOME_ROUTES: Record<string, SimPage> = {
   SimLobby: 'leagues',
   SimLobbyCreate: 'leagues',
   SimLobbyDetail: 'leagues',
+  SimLobbyCommissioner: 'leagues',
   SimDailyBoard: 'daily',
   SimGauntlet: 'gauntlet',
   SimGauntletNight: 'gauntlet',

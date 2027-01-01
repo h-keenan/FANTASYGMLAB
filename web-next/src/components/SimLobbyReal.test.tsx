@@ -94,4 +94,21 @@ describe("real lobby page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Join league" }));
     await waitFor(() => expect(apiMock.joinSimLobby).toHaveBeenLastCalledWith("0K7QX2MPQRS", "", undefined, { birth_month: 3, birth_year: new Date().getUTCFullYear() - 30 }));
   });
+
+  it("a friends league create that the server answers with age_needed shows the birth step and sends the answer with the next try", async () => {
+    apiMock.getRealLeagueOptions.mockRejectedValue({ status: 404 });
+    apiMock.createSimLobby.mockResolvedValueOnce({ ok: false, reason: "age_needed", message: "Tell us your birth month and year to go on." });
+    render(<SimLobbyCreate />);
+    fireEvent.change(await screen.findByPlaceholderText("Sunday Scaries"), { target: { value: "Sunday" } });
+    expect(screen.queryByTestId("birth-fields")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Create league" }));
+    expect(await screen.findByTestId("birth-fields")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create league" })).toBeDisabled();
+    apiMock.createSimLobby.mockResolvedValueOnce({ ok: true, reason: "", lobby: realLobby(raw) });
+    fireEvent.change(screen.getByTestId("birth-month"), { target: { value: "3" } });
+    fireEvent.change(screen.getByTestId("birth-year"), { target: { value: String(new Date().getUTCFullYear() - 30) } });
+    fireEvent.click(screen.getByRole("button", { name: "Create league" }));
+    await waitFor(() => expect(apiMock.createSimLobby).toHaveBeenCalledTimes(2));
+    expect(apiMock.createSimLobby.mock.calls[1][0]).toEqual(expect.objectContaining({ birth_month: 3 }));
+  });
 });

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
+import { Input } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
 import { SimSectionTitle } from "@/components/SimGameParts";
 import { RuleRows } from "@/components/SimRuleRows";
@@ -21,6 +22,8 @@ import {
   FRIEND_SETTINGS_SAVE,
   FRIEND_SETTINGS_SHOW,
   FRIEND_SETTINGS_TITLE,
+  FRIEND_TEAM_NAME_LABEL,
+  FRIEND_TEAM_NAME_SAVE,
   friendChangeLines,
   friendChangesShown,
   friendChoiceText,
@@ -356,5 +359,38 @@ export function FriendChanges({ changes }: { changes: FriendChange[] | undefined
       </Surface>
       {hidden > 0 || all ? <Button variant="ghost" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${lines.length + hidden}`}</Button> : null}
     </section>
+  );
+}
+
+/** Any person in a lobby that has not started changes their own team name here (the commissioner too). */
+export function LobbyTeamName({ code, current, onSaved }: { code: string; current: string; onSaved: () => void }) {
+  const [name, setName] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const same = name.trim() === current || !name.trim();
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api.setSimLobbyTeamName(code, name.trim());
+      if (res.ok) onSaved();
+      else setError(res.message || "Could not save the team name. Try again.");
+    } catch (e) {
+      setError(simErrorText(e, "Could not save the team name. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Surface>
+      <div className="flex flex-col gap-3" data-testid="lobby-team-name">
+        <label className="flex flex-col gap-2 text-sm font-semibold">
+          {FRIEND_TEAM_NAME_LABEL}
+          <Input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        </label>
+        {error ? <p role="alert" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{error}</p> : null}
+        <Button fullWidth variant="secondary" loading={busy} disabled={same} disabledReason="Change the name to save." onClick={() => void save()}>{FRIEND_TEAM_NAME_SAVE}</Button>
+      </div>
+    </Surface>
   );
 }

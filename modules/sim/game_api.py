@@ -37,7 +37,8 @@ from modules.sim import game_block as blockmod
 from modules.sim import game_history as hist
 from modules.sim import game_story as story
 from modules.sim import game_simto as simto
-from modules.sim import friend_commissioner, friend_league, lobby
+from modules.sim import age_check, friend_commissioner, friend_league, lobby
+from modules.sim.league_store import GONE
 from modules.sim import friend_settings
 from modules.sim import game_funnel_events as funnel_events
 from modules.sim import game_achievements as ach
@@ -1739,6 +1740,13 @@ def _draft_for_review(snap, events, state):
     return found if found is not None else _draft_from_state(snap, state)
 
 
+def age_refusal(backend: Any, uid: str, body: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The refusal reply from the one age gate (``age_check.gate``), or None when the person may go on."""
+
+    decision = age_check.gate(backend, uid, body)
+    return None if decision.allowed else lobby.reply(decision.reason, message=decision.message)
+
+
 def add_lobby_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], is_pro: Callable[[dict[str, Any]], bool],
     free_season_used: Callable[[dict[str, Any]], bool], backend_factory: Callable[[], lobby.LobbyBackend] | None = None,
@@ -1866,6 +1874,8 @@ def add_lobby_routes(
     def create_lobby(body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
         raw = dict(body or {})
         uid = str(user.get("id") or "")
+        if (refused := age_refusal(store().b, uid, raw)) is not None:  # before anything about the lobby is read or stored
+            return refused
         name = clean_name(raw.get("name"), lobby.NAME_MAX)
         if not name:
             raise ValueError("name is required.")
@@ -1888,6 +1898,8 @@ def add_lobby_routes(
             start_rules = friend_league.parse_create_draft(raw, teams, host_settings, clock())  # the draft choice, in the same call
         elif "draft" in raw:
             return lobby.reply("setting_not_available", message="Draft choices are not available yet.", fields=["draft"])
+        if friend_on() and (ignored := friend_league.unhandled_create_keys(raw)):  # rules are set after the league is made: say so, never answer ok and drop them
+            return lobby.reply("setting_not_available", message="Set those rules after you create the league, in its settings.", fields=ignored)
         pro = bool(is_pro(user))
         if not pro and free_season_used(user):
             return lobby.reply("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
@@ -1930,7 +1942,13 @@ def add_lobby_routes(
                 hidden |= {(str(a["user_id"]), str(a["team_name"])) for a in DailyStore(ls.b).hidden_attempts()}
             except SimStoreError:
                 pass  # storage for reports not set up: nothing is flagged
-        invite = lobby.invite_view(row, members, frozenset(hidden))
+        open_now = 0 if friend_on() else None  # None: friends leagues are off, the card carries no seats or rules
+        if open_now is not None and row.get("started_at") and friend_on() and friend_league.is_shared(row) and league_backend_factory is not None:
+            try:
+                open_now = friend_commissioner.open_seat_count(leagues(), row)
+            except SimStoreError:
+                pass  # the league tables are down: the card shows no open team rather than a wrong one
+        invite = lobby.invite_view(row, members, frozenset(hidden), open_now)
         if invite["status"] == "not_found":
             return {"ok": False, "reason": "lobby_not_found", "invite": invite}
         return {"ok": True, "reason": "", "invite": invite}
@@ -1947,11 +1965,21 @@ def add_lobby_routes(
         existing = s.members([lid])[lid]
         if row.get("started_at") and friend_on() and friend_league.is_shared(row):
             # A started friend league: the only way in is an open seat the commissioner made (friend_commissioner.take_open_seat).
-            taken = friend_commissioner.take_open_seat(leagues(), row, uid, body, clock())
+            lg = leagues()
+            if not any(str(m["user_id"]) == uid and m.get("status", "active") not in GONE for m in lg.members([lid])[lid]):  # people already in are never sent away
+                if (refused := age_refusal(s.b, uid, body)) is not None:
+                    return refused
+                if friend_commissioner.lobby_removed(row, uid):  # removed before the start: an opened team is not theirs to take either
+                    return {**friend_commissioner.say("removed_from_league"), "lobby": view_of(row, existing, uid)}
+            taken = friend_commissioner.take_open_seat(lg, row, uid, body, clock())
             taken["lobby"] = view_of(s.by_code(clean) or row, s.members([lid])[lid], uid)
             return taken
         if any(str(m["user_id"]) == uid for m in existing):
             return lobby.reply("already_joined", lobby=view_of(row, existing, uid))
+        if (refused := age_refusal(s.b, uid, body)) is not None:  # under 13 is always refused; no answer yet asks a client that can answer
+            return refused
+        if friend_commissioner.lobby_removed(row, uid):  # the commissioner removed this person: the same words a running league uses
+            return {**friend_commissioner.say("removed_from_league"), "lobby": view_of(row, existing, uid)}
         if row.get("started_at"):
             return lobby.reply("lobby_started", lobby=view_of(row, existing, uid))
         if len(existing) >= int(row["teams"]):
@@ -2136,6 +2164,78 @@ def add_lobby_routes(
             return lobby.reply("setting_not_available", message=exc.reason, fields=exc.fields)
         fresh = out.pop("row", None) or row
         return {**out, "lobby": view_of(fresh, s.members([str(fresh["id"])])[str(fresh["id"])], uid)}
+
+
+    # ---- the commissioner's tools before the start (modules/sim/friend_commissioner.py owns every one of them; the page is the running league's own)
+
+    def lobby_tool(code: str, user: dict[str, Any], call: Callable[[lobby.LobbyStore, LeagueStore, str, str], dict[str, Any]]) -> dict[str, Any]:
+        if not friend_on():
+            return friend_commissioner.say("friend_leagues_unavailable")
+        uid, s = str(user.get("id") or ""), store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return friend_commissioner.say("lobby_not_found")
+        return call(s, leagues(), str(row["id"]), uid)
+
+    @router.get("/lobbies/{code}/commissioner")
+    @guarded
+    def lobby_commissioner_block(code: str, user: dict[str, Any] = Depends(require_user)):
+        """The same ``commissioner`` block a running league sends (``stage`` is ``lobby``), for a member of a lobby that has not started."""
+
+        if not friend_on():
+            return friend_commissioner.say("friend_leagues_unavailable")
+        uid, s = str(user.get("id") or ""), store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        members = s.members([str(row["id"])])[str(row["id"])] if row is not None else []
+        if row is None or not any(str(m["user_id"]) == uid for m in members):
+            return friend_commissioner.say("lobby_not_found")
+        if row.get("started_at"):
+            return friend_commissioner.say("lobby_started")
+        return lobby.reply(commissioner=friend_commissioner.lobby_block(row, members, uid, clock()), name=str(row["name"]), code=str(row["code"]))
+
+    @router.post("/lobbies/{code}/commissioner/rename")
+    @guarded
+    def lobby_commissioner_rename(code: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_rename(s, lg, lid, uid, body, clock()))
+
+    @router.post("/lobbies/{code}/commissioner/visibility")
+    @guarded
+    def lobby_commissioner_visibility(code: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_visibility(s, lg, lid, uid, body, clock()))
+
+    @router.post("/lobbies/{code}/commissioner/game-time")
+    @guarded
+    def lobby_commissioner_game_time(code: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_game_time(s, lg, lid, uid, body, clock()))
+
+    @router.post("/lobbies/{code}/commissioner/new-code")
+    @guarded
+    def lobby_commissioner_new_code(code: str, user: dict[str, Any] = Depends(require_user)):
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_new_code(s, lg, lid, uid, clock()))
+
+    @router.post("/lobbies/{code}/commissioner/teams/{team_id}/remove")
+    @guarded
+    def lobby_commissioner_remove(code: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_remove(s, lg, lid, uid, team_id, clock()))
+
+    @router.post("/lobbies/{code}/commissioner/teams/{team_id}/invite-back")
+    @guarded
+    def lobby_commissioner_invite_back(code: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_invite_back(s, lg, lid, uid, team_id, clock()))
+
+    @router.post("/lobbies/{code}/commissioner/teams/{team_id}/make-commissioner")
+    @guarded
+    def lobby_commissioner_transfer(code: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_transfer(s, lg, lid, uid, team_id, clock()))
+
+    @router.post("/lobbies/{code}/team-name")
+    @guarded
+    def lobby_team_name(code: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        """Any person in a lobby that has not started changes their own team name."""
+
+        return lobby_tool(code, user, lambda s, lg, lid, uid: friend_commissioner.lobby_team_name(s, lid, uid, body))
 
     @router.get("/lobbies/{code}/draft-queue")
     @guarded

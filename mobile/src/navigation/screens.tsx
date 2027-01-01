@@ -86,6 +86,7 @@ const SimLeagueSeasonScreen = lazyScreen(() => require('../screens/SimLeagueSeas
 const SimLobbyScreen = lazyScreen(() => require('../screens/SimLobbyScreen'));
 const SimLobbyCreateScreen = lazyScreen(() => require('../screens/SimLobbyCreateScreen'));
 const SimLobbyDetailScreen = lazyScreen(() => require('../screens/SimLobbyDetailScreen'));
+const SimLobbyCommissionerScreen = lazyScreen(() => require('../screens/SimLobbyCommissionerScreen'));
 const FriendLeagueHomeScreen = lazyScreen(() => require('../screens/FriendLeagueHomeScreen'));
 const FriendInviteScreen = lazyScreen(() => require('../screens/FriendInviteScreen'));
 const FriendsScreen = lazyScreen(() => require('../screens/FriendsScreen'));
@@ -239,6 +240,7 @@ export const SCREEN_COMPONENTS: Record<RootRouteName, React.ComponentType<any>> 
   SimLobby: withScreenBackground(SimLobbyScreen, 'SimLobby'),
   SimLobbyCreate: withScreenBackground(SimLobbyCreateScreen, 'SimLobbyCreate'),
   SimLobbyDetail: withScreenBackground(SimLobbyDetailScreen, 'SimLobbyDetail'),
+  SimLobbyCommissioner: withScreenBackground(SimLobbyCommissionerScreen, 'SimLobbyCommissioner'),
   FriendLeagueHome: withScreenBackground(FriendLeagueHomeScreen, 'FriendLeagueHome'),
   FriendInvite: withScreenBackground(FriendInviteScreen, 'FriendInvite'),
   Friends: withScreenBackground(FriendsScreen, 'Friends'),

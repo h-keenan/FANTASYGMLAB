@@ -354,6 +354,7 @@ def _finish_start(store: LeagueStore, league: Mapping[str, Any], state: GameStat
     first_due = parse_time(league["starts_at"]) + timedelta(hours=int(league["cadence_hours"]))
     from modules.sim import friend_clock  # late: it reads this module
 
+    first_due = friend_clock.snap_first_game(league, first_due)  # a game time picked in the lobby: the first game runs at it
     settings = friend_clock.with_first_game(league, first_due)  # a friends league with the commissioner's zone keeps this time of day from here on
     store.set_league(league["id"], {"status": "playing", "started_at": iso(now), "tick_no": 0, "current_week": state.week,
                                     "next_due_at": iso(first_due), "locked_until": EPOCH, **({"settings": settings} if settings else {})})
