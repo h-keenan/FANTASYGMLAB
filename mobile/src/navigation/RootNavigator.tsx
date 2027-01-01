@@ -70,6 +70,8 @@ export type RootStackParamList = {
   Desk: undefined;
   /** Moves across every league (Today's "See all") and Play (from the menu). */
   Moves: undefined;
+  /** This week's NFL games (the menu's NFL games row); each game opens GameDetail. */
+  NflGames: undefined;
   Play: undefined;
   /** Your players across leagues (menu, General) and one NFL game opened from Today's scores. */
   YourPlayers: undefined;

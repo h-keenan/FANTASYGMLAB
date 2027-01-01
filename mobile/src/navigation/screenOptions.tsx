@@ -45,6 +45,8 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { headerShown: false, gestureEnabled: false };
     case 'Moves':
       return { title: '', headerRight: renderMenuButton };
+    case 'NflGames':
+      return { title: '', headerRight: renderMenuButton };
     case 'YourPlayers':
       return { title: '', headerRight: renderMenuButton };
     case 'GameDetail':

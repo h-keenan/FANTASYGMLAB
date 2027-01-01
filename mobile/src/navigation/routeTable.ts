@@ -73,6 +73,7 @@ export const ROOT_ONLY_PAGES = [
   'Home',
   'Desk',
   'Moves',
+  'NflGames',
   'Play',
   'YourPlayers',
   'GameDetail',

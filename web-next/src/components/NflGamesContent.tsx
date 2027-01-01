@@ -12,12 +12,9 @@ import { Tag } from "@/components/ui/Tag";
 import { TeamHelmet } from "@/components/ui/TeamHelmet";
 import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
 import type { DeskGameView } from "@/lib/deskView";
-import { gameHref, gameSections, nflTeamName } from "@/lib/nflGames";
+import { emptyGamesCopy, gameHref, gameSections, nflTeamName } from "@/lib/nflGames";
 
-/** The sentence under the title when there is nothing to list (the server's own words for the off season, else a plain line). */
-export function emptyGamesCopy(message: string | null | undefined): { title: string; subtitle: string } {
-  return { title: "No games to show right now", subtitle: message?.trim() || "Games show up here once the week's schedule is out." };
-}
+export { emptyGamesCopy };
 
 /**
  * This week's NFL games (web twin of the games list the app opens from its Desk): live games first, then what is coming up, then the

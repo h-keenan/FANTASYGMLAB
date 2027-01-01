@@ -71,3 +71,8 @@ export function gameSections(views: readonly DeskGameView[]): GameSection[] {
     { key: "final" as const, title: "Final", games: final },
   ].filter((s) => s.games.length > 0);
 }
+
+/** The sentence under the title when there is nothing to list (the server's own words for the off season, else a plain line). */
+export function emptyGamesCopy(message: string | null | undefined): { title: string; subtitle: string } {
+  return { title: "No games to show right now", subtitle: message?.trim() || "Games show up here once the week's schedule is out." };
+}

@@ -171,6 +171,7 @@ function generalDestinations(colors: ThemeColors): Destination[] {
   return [
     // Moves across every league, with the first-league guide for newcomers.
     { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
+    { label: 'NFL games', route: 'NflGames', icon: 'american-football-outline', color: colors.accent, subtitle: "This week's scores and key players" },
     { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: colors.accent, subtitle: 'Your players across leagues' },
     { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: colors.accent, subtitle: 'A short guide to your first league' },
     // The league switcher; Account (below) owns settings.

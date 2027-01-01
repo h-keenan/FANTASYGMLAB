@@ -31,6 +31,7 @@ function lazyScreen(load: () => { default: React.ComponentType<any> }): React.Co
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const MovesScreen = lazyScreen(() => require('../screens/MovesScreen'));
+const NflGamesScreen = lazyScreen(() => require('../screens/NflGamesScreen'));
 const YourPlayersScreen = lazyScreen(() => require('../screens/YourPlayersScreen'));
 const GameDetailScreen = lazyScreen(() => require('../screens/GameDetailScreen'));
 const OnboardingScreen = lazyScreen(() => require('../screens/OnboardingScreen'));
@@ -178,6 +179,7 @@ export const SCREEN_COMPONENTS: Record<RootRouteName, React.ComponentType<any>> 
   Home: withScreenBackground(HomeScreen, 'Home'),
   Desk: withScreenBackground(DeskRedirectScreen, 'Desk'),
   Moves: withScreenBackground(MovesScreen, 'Moves'),
+  NflGames: withScreenBackground(NflGamesScreen, 'NflGames'),
   Play: withScreenBackground(PlayRedirect, 'Play'),
   YourPlayers: withScreenBackground(YourPlayersScreen, 'YourPlayers'),
   GameDetail: withScreenBackground(GameDetailScreen, 'GameDetail'),

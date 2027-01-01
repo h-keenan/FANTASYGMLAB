@@ -55,7 +55,7 @@ export function placeForRoute(routeName: string | null | undefined, params: obje
   }
   const league = footerLeagueOf(params);
   if (league) return { kind: 'league', leagueId: league.leagueId, leagueName: league.leagueName };
-  if (routeName === 'Home' || routeName === 'Moves' || routeName === 'News' || routeName === 'Portfolio') return { kind: 'all' };
+  if (routeName === 'Home' || routeName === 'Moves' || routeName === 'NflGames' || routeName === 'News' || routeName === 'Portfolio') return { kind: 'all' };
   return null;
 }
 
