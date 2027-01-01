@@ -269,6 +269,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
   const [realOptions, setRealOptions] = useState<RealOptions | null>(null);
   const [kind, setKind] = useState<'sim' | 'real'>('sim');
   const [birth, setBirth] = useState<BirthPick>(EMPTY_BIRTH);
+  const [askAge, setAskAge] = useState(false); // the server said a birth month and year is needed (age_needed): the age card appears
 
   useEffect(() => {
     let cancelled = false;
@@ -301,10 +302,11 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
   const seatCount = teams ?? options.default_teams;
   const week = weekOptions.find((w) => w.hours === weekHours) ?? weekOptions[0];
   const real = kind === 'real' && realOptionsOn(realOptions) ? realOptions : null;
-  const needsBirth = Boolean(real && !real.age_known);
+  const needsBirth = real ? !real.age_known : askAge;
+  const ageBlock = needsBirth && !birthComplete(birth) ? REAL_AGE_NEEDED : null;
   const block = real
-    ? lobbyCreateBlock(name) ?? realCreateBlock(real) ?? (needsBirth && !birthComplete(birth) ? REAL_AGE_NEEDED : null)
-    : lobbyCreateBlock(name) ?? lobbyCreateWhy(options);
+    ? lobbyCreateBlock(name) ?? realCreateBlock(real) ?? ageBlock
+    : lobbyCreateBlock(name) ?? lobbyCreateWhy(options) ?? ageBlock;
 
   const friend: FriendOptions | null = real ? realFriendOptions(real) : friendOptionsOn(options) ? options.friend_settings : null;
   const layout = real ? realLayoutFor(real, seatCount, settingsPlayoff(friend, settings)) : null;
@@ -332,7 +334,8 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
       // Real: no pace or visibility (the NFL calendar and a private link), and the age answer travels with the call, never saved by this screen.
       const res: SimLobbyEnvelope = real
         ? await api.createRealLeague({ ...body, visibility: 'invite', week_hours: 0, ...(needsBirth ? (birthBody(birth) ?? {}) : {}) })
-        : await api.createSimLobby(body);
+        : await api.createSimLobby({ ...body, ...(askAge ? (birthBody(birth) ?? {}) : {}) });
+      if (res.reason === 'age_needed') setAskAge(true);
       if (res.ok && res.lobby) {
         clearFormDraft('new-league:');
         onCreated(res.lobby.code);

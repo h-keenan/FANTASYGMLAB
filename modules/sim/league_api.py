@@ -15,6 +15,7 @@ from typing import Any, Callable, Mapping
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
+from modules.sim import age_check
 from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
 from modules.sim import friend_ai_trades_view as ai_trades_view
@@ -258,6 +259,10 @@ def add_league_routes(
     @guarded
     def join(league_id: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
         uid, s = uid_of(user), store()
+        already = any(str(m["user_id"]) == uid for m in s.members([league_id]).get(league_id, []))  # people already in are never sent away
+        decision = age_check.gate(s.b, uid, body, now()) if not already else age_check.Decision(True)  # a public league puts you with other people: the one age gate
+        if not decision.allowed:
+            return {"ok": False, "reason": decision.reason, "message": decision.message, "league": None}
         out = core.join_league(s, league_id, uid, str((body or {}).get("team_name") or ""), now())
         row, members = loaded(s, league_id)
         private = row is not None and row.get("variant") in ("private", "gauntlet")  # a friend league or a Gauntlet pool shows nothing to someone who is not in it

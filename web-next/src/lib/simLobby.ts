@@ -104,6 +104,9 @@ export interface SimLobbyCreateBody {
   settings?: Record<string, FriendValue>;
   /** The draft choice, in the same call (friend leagues). Without it the league has the automatic draft. */
   draft?: DraftChoiceBody;
+  /** The birth month and year, sent once after the server asked for them (``age_needed``). Only the yes/no answer is kept. */
+  birth_month?: number;
+  birth_year?: number;
 }
 
 export const LOBBY_SEASON_WEEKS = 17;

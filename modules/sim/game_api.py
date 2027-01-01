@@ -37,7 +37,8 @@ from modules.sim import game_block as blockmod
 from modules.sim import game_history as hist
 from modules.sim import game_story as story
 from modules.sim import game_simto as simto
-from modules.sim import friend_commissioner, friend_league, lobby
+from modules.sim import age_check, friend_commissioner, friend_league, lobby
+from modules.sim.league_store import GONE
 from modules.sim import friend_settings
 from modules.sim import game_funnel_events as funnel_events
 from modules.sim import game_achievements as ach
@@ -1693,6 +1694,13 @@ def _draft_for_review(snap, events, state):
     return found if found is not None else _draft_from_state(snap, state)
 
 
+def age_refusal(backend: Any, uid: str, body: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The refusal reply from the one age gate (``age_check.gate``), or None when the person may go on."""
+
+    decision = age_check.gate(backend, uid, body)
+    return None if decision.allowed else lobby.reply(decision.reason, message=decision.message)
+
+
 def add_lobby_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], is_pro: Callable[[dict[str, Any]], bool],
     free_season_used: Callable[[dict[str, Any]], bool], backend_factory: Callable[[], lobby.LobbyBackend] | None = None,
@@ -1820,6 +1828,8 @@ def add_lobby_routes(
     def create_lobby(body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
         raw = dict(body or {})
         uid = str(user.get("id") or "")
+        if (refused := age_refusal(store().b, uid, raw)) is not None:  # before anything about the lobby is read or stored
+            return refused
         name = clean_name(raw.get("name"), lobby.NAME_MAX)
         if not name:
             raise ValueError("name is required.")
@@ -1901,11 +1911,17 @@ def add_lobby_routes(
         existing = s.members([lid])[lid]
         if row.get("started_at") and friend_on() and friend_league.is_shared(row):
             # A started friend league: the only way in is an open seat the commissioner made (friend_commissioner.take_open_seat).
-            taken = friend_commissioner.take_open_seat(leagues(), row, uid, body, clock())
+            lg = leagues()
+            if not any(str(m["user_id"]) == uid and m.get("status", "active") not in GONE for m in lg.members([lid])[lid]):  # people already in are never sent away
+                if (refused := age_refusal(s.b, uid, body)) is not None:
+                    return refused
+            taken = friend_commissioner.take_open_seat(lg, row, uid, body, clock())
             taken["lobby"] = view_of(s.by_code(clean) or row, s.members([lid])[lid], uid)
             return taken
         if any(str(m["user_id"]) == uid for m in existing):
             return lobby.reply("already_joined", lobby=view_of(row, existing, uid))
+        if (refused := age_refusal(s.b, uid, body)) is not None:  # under 13 is always refused; no answer yet asks a client that can answer
+            return refused
         if row.get("started_at"):
             return lobby.reply("lobby_started", lobby=view_of(row, existing, uid))
         if len(existing) >= int(row["teams"]):

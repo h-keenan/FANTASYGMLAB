@@ -4907,11 +4907,12 @@ export const api = {
   listSimLobbies: (weekHours = 0) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies${weekHours ? `?week_hours=${weekHours}` : ""}`),
   getSimLobby: (code: string) => lobbyCall<SimLobbyEnvelope>(code, ""),
+  // `age_supported` tells the server this screen can ask the birth month and year, so a person with no answer on file is asked (modules/sim/age_check.py).
   createSimLobby: (body: SimLobbyCreateBody) =>
-    authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: body }),
+    authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: { ...body, age_supported: true } }),
   // `seat` takes an open team of a started friend league as it stands (the team name is the team's own, so none is sent).
   joinSimLobby: (code: string, teamName: string, seat?: string, birth?: { birth_month: number; birth_year: number } | null) =>
-    lobbyCall<SimLobbyEnvelope>(code, "/join", { method: 'POST', jsonBody: seat ? { seat, ...(birth ?? {}) } : { team_name: teamName, ...(birth ?? {}) } }),
+    lobbyCall<SimLobbyEnvelope>(code, "/join", { method: 'POST', jsonBody: { ...(seat ? { seat } : { team_name: teamName }), ...(birth ?? {}), age_supported: true } }),
   leaveSimLobby: (code: string) =>
     lobbyCall<SimLobbyEnvelope>(code, "/leave", { method: "POST", jsonBody: {} }),
   // The starter's own IANA time zone goes with the start, so a new friends league keeps its game time on the wall clock through daylight saving.
