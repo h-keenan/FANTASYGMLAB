@@ -16,7 +16,11 @@ import { BRAND_NAME } from "@/lib/brand";
 import { useValuationLens } from "@/context/ValuationLensContext";
 import { PLAYER_SEARCH_MAX_RESULTS, PLAYER_SEARCH_MIN_CHARS, useLeaguePlayerSearchState } from "@/lib/leaguePlayerSearch";
 import { FOUNDER_DESTINATION, isFounderSession, searchNavDestinations, useNavDestinations, type NavDestination } from "@/lib/navDestinations";
-import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from "@/lib/navSheet";
+import { placeMenuGroup } from "@/lib/headerPlace";
+import { simMenuDestinations } from "@/lib/simMenuRows";
+import { usePlace } from "@/lib/usePlace";
+import { useSimSwitches } from "@/lib/useSimSwitches";
+import { NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoLeagueNote, navSheetNoMatch, navSheetSearchCopy } from "@/lib/navSheet";
 import { useIsPro } from "@/lib/useIsPro";
 
 /**
@@ -58,21 +62,22 @@ export function NavSheet({
   const wantsPlayers = Boolean(leagueId) && normalizedQuery.length >= PLAYER_SEARCH_MIN_CHARS;
   const playerResults = useMemo(() => playerSearch.players.slice(0, PLAYER_SEARCH_MAX_RESULTS), [playerSearch.players]);
 
-  const groups = useMemo(
-    () =>
-      navSheetGroups<NavDestination>({
-        leagueName: leagueId ? leagueName : null,
-        core: coreLeagueDestinations,
-        tools: gmToolsDestinations,
-        general: generalDestinations,
-        account: [...accountDestinations, ...(founder ? [FOUNDER_DESTINATION] : [])],
-      }),
-    [leagueId, leagueName, coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations, founder],
-  );
-  const destinationResults = useMemo(
-    () => (normalizedQuery ? searchNavDestinations(groups.flatMap((g) => g.rows), normalizedQuery) : []),
-    [normalizedQuery, groups],
-  );
+  // Inside the Fantasy Sim the sheet leads with the Sim's own group (the same rows the desktop side menu lists), never a real league's pages.
+  const { place } = usePlace(false);
+  const sim = useSimSwitches(place);
+  const simGroup = placeMenuGroup(place, { sim });
+  const simRows = simGroup ? simMenuDestinations(place, simGroup.items) : null;
+  const general = simGroup ? generalDestinations.filter((d) => d.key !== "gm-game") : generalDestinations;
+
+  const groups = navSheetGroups<NavDestination>({
+    leagueName: leagueId ? leagueName : null,
+    place: simRows ? { title: simGroup?.label ?? "", rows: simRows } : null,
+    core: coreLeagueDestinations,
+    tools: gmToolsDestinations,
+    general,
+    account: [...accountDestinations, ...(founder ? [FOUNDER_DESTINATION] : [])],
+  });
+  const destinationResults = normalizedQuery ? searchNavDestinations(groups.flatMap((g) => g.rows), normalizedQuery) : [];
 
   const close = () => {
     setQuery("");
@@ -157,9 +162,9 @@ export function NavSheet({
           )
         ) : (
           <>
-            {!leagueId ? (
+            {navSheetNoLeagueNote(Boolean(leagueId), simRows !== null) ? (
               <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-                {NAV_SHEET_NO_LEAGUE_NOTE}
+                {navSheetNoLeagueNote(Boolean(leagueId), simRows !== null)}
               </p>
             ) : null}
             {groups.map((group) => (

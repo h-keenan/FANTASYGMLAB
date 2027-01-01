@@ -626,7 +626,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
             avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
             title={m.team_name}
             subtitle={friendLobby ? (m.is_you ? 'You' : undefined) : m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}
-            trailing={m.is_host ? <Tag label={friendLobby ? FRIEND_COMMISSIONER : 'Host'} tone="accent" /> : undefined}
+            trailing={m.is_host ? <Tag label={FRIEND_COMMISSIONER} tone="accent" /> : undefined}
           />
         ))}
         {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}

@@ -260,7 +260,7 @@ export function SimLeagueDetail({ id }: { id: string }) {
     return (
       <Shell>
         <EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || "league_not_found")} centered>
-          <ButtonLink href="/sim-leagues" variant="secondary">{LEAGUES_TITLE}</ButtonLink>
+          <ButtonLink href="/sim-leagues" variant="secondary">{MY_LEAGUES_TITLE}</ButtonLink>
         </EmptyState>
       </Shell>
     );

@@ -42,7 +42,7 @@ import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
 import { pageTopicColor } from '../lib/destinationAccent';
 import { queryKeys } from '../lib/queryKeys';
 import { TERMS } from '../lib/terms';
-import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
+import { navSheetNoLeagueNote, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
 import { HOME_SUBTITLE, navPage, navPagesIn, type NavCatalogPage } from '../lib/navCatalog';
 import { ROUTE_BY_PAGE, searchOrbDestinations, type OrbSearchHit } from '../lib/orbTabs';
 import { getSeenTradeIdeaCount } from '../lib/tradeHubSeen';
@@ -57,6 +57,8 @@ import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 import { PLAYER_SEARCH_MAX_RESULTS, PLAYER_SEARCH_MIN_CHARS, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import { OPEN_ORB_MENU_EVENT, OPEN_ORB_SEARCH_EVENT, type OrbMenuRow } from '../lib/orbEvents';
 import { useAuth } from '../context/AuthContext';
+import { placeForRoute, placeMenuRows, type RouteTarget } from '../lib/placeRoutes';
+import { useSimSwitches } from '../lib/useSimSwitches';
 import { isFounderSession } from '../lib/founderAnalytics';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { motion, radii, shadows, spacing, type ThemeColors, FS } from '../theme';
@@ -86,6 +88,33 @@ interface Destination {
   pro?: boolean;
   /** The nav-catalog page key (lib/navCatalog.ts) when the row is a catalog page. */
   pageKey?: string;
+  /** Route params of a Fantasy Sim row (the league's id); a catalog row has none. */
+  params?: Record<string, unknown>;
+}
+
+/** The Fantasy Sim group's icons (the same ones a real league uses for the same page where there is one). */
+const SIM_ROW_ICON: Record<string, IconName> = {
+  sim: 'game-controller-outline',
+  home: 'home-outline',
+  leagues: 'trophy-outline',
+  daily: 'calendar-outline',
+  gauntlet: 'ribbon-outline',
+  team: 'people-outline',
+  players: 'people-outline',
+  trades: 'shuffle-outline',
+  league: 'list-outline',
+  chat: 'chatbubbles-outline',
+};
+
+function simDestinations(colors: ThemeColors, rows: { key: string; label: string; target: RouteTarget }[]): Destination[] {
+  return rows.map((row) => ({
+    label: row.label,
+    route: row.target.name,
+    params: row.target.params,
+    icon: SIM_ROW_ICON[row.key] ?? 'game-controller-outline',
+    color: colors.accent,
+    subtitle: '',
+  }));
 }
 
 // One icon per catalog page (the pages themselves, their order, labels,
@@ -193,12 +222,14 @@ function accountDestinations(colors: ThemeColors, storeSubscriber = false, found
 }
 
 /** `storeSubscriber`: an active App Store / Play subscription per RevenueCat (tap-depth audit #10) gets "Manage subscription" -> the store settings instead of a Paywall they've already bought through. */
-function navGroups(colors: ThemeColors, leagueName: string | null, storeSubscriber: boolean, founder: boolean) {
+function navGroups(colors: ThemeColors, leagueName: string | null, storeSubscriber: boolean, founder: boolean, sim: { label: string; rows: Destination[] } | null = null) {
   return navSheetGroups<Destination>({
     leagueName,
+    // Inside the Fantasy Sim the sheet leads with the Sim's own group and never lists a real league's pages.
+    place: sim ? { title: sim.label, rows: sim.rows } : null,
     core: coreLeagueDestinations(colors),
     tools: gmToolsDestinations(colors),
-    general: generalDestinations(colors),
+    general: sim ? generalDestinations(colors).filter((d) => d.pageKey !== 'gm-game') : generalDestinations(colors),
     account: accountDestinations(colors, storeSubscriber, founder),
   });
 }
@@ -442,8 +473,15 @@ export default function GmOrb() {
   const [pageRows, setPageRows] = useState<OrbMenuRow[]>([]);
   // One way to switch league: the page's own "Switch league or add one" row when it gave one, else the inline list (never both).
   const hasSwitchRow = pageRows.some((r) => r.key === 'switch');
-  const league = open ? currentLeagueContext() ?? fallbackLeague : null;
-  const currentRouteName = open && navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
+  const currentRoute = open && navigationRef.isReady() ? navigationRef.getCurrentRoute() : undefined;
+  const currentRouteName = currentRoute?.name;
+  // Where you are (lib/headerPlace.ts): in the Fantasy Sim the sheet shows the Sim's group, not the last real league's pages.
+  const place = currentRoute ? placeForRoute(currentRoute.name, currentRoute.params) : null;
+  const inSim = place?.kind === 'simHome' || place?.kind === 'solo' || place?.kind === 'simLeague';
+  const simSwitches = useSimSwitches(place, open);
+  const simMenu = place && inSim ? placeMenuRows(place, simSwitches) : null;
+  const simGroup = simMenu ? { label: simMenu.label, rows: simDestinations(colors, simMenu.rows) } : null;
+  const league = open && !inSim ? currentLeagueContext() ?? fallbackLeague : null;
   // The page's own rows ("This league") wear the page's topic colour; a page with no topic keeps them neutral.
   const currentPageKey = currentRouteName ? Object.keys(ROUTE_BY_PAGE).find((key) => ROUTE_BY_PAGE[key] === currentRouteName) : undefined;
   const pageRowColor = currentPageKey ? pageTopicColor(colors, currentPageKey) : colors.textSecondary;
@@ -481,8 +519,9 @@ export default function GmOrb() {
   // gated destination would otherwise appear in results but silently no-op
   // on tap (see `go()`).
   const searchableDestinations = useMemo(
-    () => navGroups(colors, league ? league.leagueName || '' : null, storeSubscriber, founder).flatMap((group) => group.rows),
-    [colors, league, storeSubscriber, founder],
+    () => navGroups(colors, league ? league.leagueName || '' : null, storeSubscriber, founder, simGroup).flatMap((group) => group.rows),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- simGroup is rebuilt from `simMenu` each render; its rows only change with the place or the switches
+    [colors, league, storeSubscriber, founder, simMenu],
   );
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const searchResults = useMemo(() => {
@@ -624,6 +663,10 @@ export default function GmOrb() {
     // instance of the destination if one is already on the stack, or
     // replaces the current screen with it if not - the stack never grows
     // past one screen per orb hop.
+    if (destination.params) {
+      navigationRef.dispatch(StackActions.popTo(destination.route, destination.params));
+      return;
+    }
     if (!destination.needsLeague) {
       // News is account-wide but still keeps the league in context: it opens on My League (or the NFL tab, if picked) for that league.
       if (destination.route === 'News' && league) {
@@ -788,7 +831,7 @@ export default function GmOrb() {
               )
             ) : (
               <>
-                {!league ? <AppText style={styles.sectionNote}>{NAV_SHEET_NO_LEAGUE_NOTE}</AppText> : null}
+                {navSheetNoLeagueNote(Boolean(league), inSim) ? <AppText style={styles.sectionNote}>{navSheetNoLeagueNote(Boolean(league), inSim)}</AppText> : null}
                 {pageRows.length > 0 ? (
                   <NavSection label="This league">
                     {pageRows.map((row) => (
@@ -801,10 +844,10 @@ export default function GmOrb() {
                     ))}
                   </NavSection>
                 ) : null}
-                {navGroups(colors, league ? league.leagueName || '' : null, storeSubscriber, founder).map((group) => (
+                {navGroups(colors, league ? league.leagueName || '' : null, storeSubscriber, founder, simGroup).map((group) => (
                   <React.Fragment key={group.id}>
                     {/* Switch League trails GM Tools, ahead of General (concept sheet order). */}
-                    {group.id === 'general' && (league || savedLeagues.length > 1) && !hasSwitchRow ? (
+                    {group.id === 'general' && !inSim && (league || savedLeagues.length > 1) && !hasSwitchRow ? (
                       <LeagueSwitcher league={league} savedLeagues={savedLeagues} onSwitch={switchToLeague} />
                     ) : null}
                     <NavSection label={group.title}>
@@ -812,7 +855,7 @@ export default function GmOrb() {
                         <NavRow
                           key={destination.route}
                           destination={destination}
-                          isCurrent={destination.route === currentRouteName}
+                          isCurrent={destination.route === currentRouteName && (!destination.params || destination.params.id === (currentRoute?.params as { id?: string } | undefined)?.id)}
                           unreadCount={destination.route === 'Dashboard' ? unreadAlertCount : undefined}
                           hasNew={destination.route === 'Trades' ? tradeHubHasNew : false}
                           showPro={showProTags}

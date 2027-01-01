@@ -59,7 +59,7 @@ test('waiting vs started copy and the start reasons', () => {
   assert.equal(lobbyStatusChip({ started: true }), 'Started');
   assert.equal(lobbyStatusNote(base), 'Starting locks the lobby. 10 AI GMs fill the empty seats.');
   assert.match(lobbyStatusNote({ ...base, can_start: false }), /needs 2 teams/);
-  assert.match(lobbyStatusNote({ ...base, is_host: false }), /Waiting for the host/);
+  assert.match(lobbyStatusNote({ ...base, is_host: false }), /Waiting for the commissioner/);
   assert.equal(lobbyStatusNote({ ...base, started: true, ai_seats: 1 }), 'League started. 1 AI GM holds the empty seat.');
   assert.equal(lobbySeatsLine({ seats_open: 4, teams: 8, started: true }), 'Started, 8 teams');
   for (const r of ['not_enough_members', 'lobby_started', 'lobby_not_started', 'not_member', 'game_limit_reached', 'sim_busy']) {

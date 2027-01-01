@@ -1,5 +1,5 @@
 import { footerLeagueOf } from './appFooter.ts';
-import { placeBarActive, placeBarTabs, placeHome, placeOfSocial, samePlace, type BarOptions, type Place, type SimLeagueSection, type SimPage } from './headerPlace.ts';
+import { SIM_SWITCHES_NONE, placeBarActive, placeBarTabs, placeHome, placeMenuGroup, placeOfSocial, samePlace, type BarOptions, type SimSwitches, type Place, type SimLeagueSection, type SimPage } from './headerPlace.ts';
 import { espnRouteSupported, isEspnLeagueId, leagueHomeRoute } from './leaguePlatform.ts';
 
 /**
@@ -110,6 +110,40 @@ export function placeTabTarget(place: Place, key: string): RouteTarget | null {
     default:
       return null;
   }
+}
+
+// ----------------------------------------------------------------------------------------------------------------------- the menu
+
+const SIM_HOME_MENU_ROUTES: Record<string, string> = { home: 'GmGame', leagues: 'SimLeagues', daily: 'SimDailyBoard', gauntlet: 'SimGauntlet' };
+const SIM_LEAGUE_MENU_ROUTES: Record<string, string> = {
+  sim: 'GmGame',
+  home: 'SimLeagueDetail',
+  team: 'SimLeagueLineup',
+  players: 'SimLeaguePlayers',
+  trades: 'SimLeagueTrades',
+  league: 'SimLeagueFeed',
+  chat: 'SimLeagueChat',
+};
+
+/** Where one item of a Sim place's menu group goes (lib/headerPlace.ts placeMenuGroup, the same rows web's side menu and phone sheet list). */
+export function placeMenuTarget(place: Place, key: string): RouteTarget | null {
+  if (place.kind === 'simLeague') {
+    const name = SIM_LEAGUE_MENU_ROUTES[key];
+    return name ? (key === 'sim' ? { name } : { name, params: { id: place.id } }) : null;
+  }
+  const name = SIM_HOME_MENU_ROUTES[key];
+  return name && (place.kind === 'simHome' || place.kind === 'solo') ? { name } : null;
+}
+
+/** The menu group's rows for a Sim place with the page they open: one list for the app's sheet, listing only pages that are switched on. */
+export function placeMenuRows(place: Place, sim: SimSwitches = SIM_SWITCHES_NONE): { label: string; rows: { key: string; label: string; target: RouteTarget }[] } | null {
+  const group = placeMenuGroup(place, { sim });
+  if (!group) return null;
+  const rows = group.items.flatMap((item) => {
+    const target = placeMenuTarget(place, item.key);
+    return target ? [{ key: item.key, label: item.label, target }] : [];
+  });
+  return { label: group.label, rows };
 }
 
 export { placeBarActive, placeBarTabs };

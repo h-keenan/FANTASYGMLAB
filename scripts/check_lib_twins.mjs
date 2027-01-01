@@ -152,6 +152,7 @@ export const IDENTICAL = [
   "simSocial.ts",
   "simFriendsFixtures.ts",
   "simHomePage.ts",
+  "simSwitches.ts",
   "simBirth.ts",
   "simReal.ts",
   "simCardStyles.ts",
@@ -388,6 +389,7 @@ export const DIVERGED = [
   "guessThePlayerNameMatchDismissed.ts",
   "onboardingAnalytics.ts",
   "sheetGesture.ts",
+  "useSimSwitches.ts", // platform hook over the shared simSwitches reads (web: one module store + useSyncExternalStore; app: React Query)
   "useSavedLeagues.ts", // platform hook over the same saved_leagues read (web: useState + share; app: one React Query entry for the menu, switcher and orb)
   "useMotion.ts", // platform glue: matchMedia / IntersectionObserver vs AccessibilityInfo
   "simRookieNotice.ts",

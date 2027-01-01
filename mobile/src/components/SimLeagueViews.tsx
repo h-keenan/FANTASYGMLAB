@@ -366,7 +366,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onLeague,
   if (screen === 'gone') {
     return (
       <LeagueScroll>
-        <EmptyState icon="trophy-outline" title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || 'league_not_found')} actionLabel={LEAGUES_TITLE} onPressAction={onLeft} />
+        <EmptyState icon="trophy-outline" title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || 'league_not_found')} actionLabel={MY_LEAGUES_TITLE} onPressAction={onLeft} />
       </LeagueScroll>
     );
   }

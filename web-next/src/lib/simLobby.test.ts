@@ -87,7 +87,7 @@ describe("simLobby copy", () => {
     expect(lobbyStatusChip({ started: true })).toBe("Started");
     expect(lobbyStatusNote(base)).toBe("Starting locks the lobby. 10 AI GMs fill the empty seats.");
     expect(lobbyStatusNote({ ...base, can_start: false })).toMatch(/needs 2 teams/);
-    expect(lobbyStatusNote({ ...base, is_host: false })).toMatch(/Waiting for the host/);
+    expect(lobbyStatusNote({ ...base, is_host: false })).toMatch(/Waiting for the commissioner/);
     expect(lobbyStatusNote({ ...base, started: true, ai_seats: 1 })).toBe("League started. 1 AI GM holds the empty seat.");
     expect(lobbyStatusNote({ ...base, started: true, ai_seats: 0 })).toBe("League started. Every seat has a manager.");
     expect(lobbySeatsLine({ seats_open: 4, teams: 8, started: true })).toBe("Started, 8 teams");
