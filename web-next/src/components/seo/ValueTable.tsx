@@ -66,7 +66,7 @@ function ValueRows({ rows, extraHeader }: { rows: readonly ValueRow[]; extraHead
                     </span>
                   </>
                 ) : (
-                  "—"
+                  "\u2014"
                 )}
               </td>
             ) : null}
