@@ -31,6 +31,31 @@ Ground rules for every pattern here:
 | `WaiverBoardSection` / `WaiverExploreTable` | `WaiverBoard.tsx` | `WaiverBoard.tsx` | `waiverBoard.ts` (identical twin: types, hero/tile copy, evidence rows, Explore sort) | built (Waiver Board): hero, "Best move today" with evidence rows and "N of 6 signals agree", top-2 category cards + see more, "Not shown today" reasons, sortable Explore all. Payload `waiver_board` from `modules/waiver_board.py`, additive to Priority Adds. Basic usage (snap %, volume) is free; last-4 trend and role flags stay Pro |
 | `Skeleton` set | `components/Skeleton.tsx` (+ `LoadingScreen`) | `components/Skeleton.tsx` (+ `screens/LoadingScreen.tsx`) | none (visual only) | built; see "Loading identity" |
 
+## Accessibility (website)
+
+Shared pieces, web only (no mobile twin; mobile has its own `accessibilityLiveRegion` and roles). Use these, never a one-off.
+
+- **One announcer.** `LiveAnnouncer` (root layout) holds one polite and one assertive region, always mounted. `announce(message, priority)`
+  (`lib/announcer.ts`) speaks a message once: the same text inside 1.2 s is dropped. Call it from an effect or a handler, never from render,
+  and never per tick. `useAnnounceChange(text)` speaks only changes and skips what was on screen at first render. `Toast` and `UndoToast`
+  speak through it (they mount already filled, and a live region that appears with its text is often skipped), so the toast node itself is not a
+  live region. Do not put `aria-live` on a value that ticks (clocks, "Updated 5s ago"): announce the real change instead.
+- **Draft rooms.** `useDraftAnnouncements` (`lib/draftAnnouncements.ts`): "You are on the clock" once, each pick once (quick AI picks are
+  one message), "30 seconds left" and "10 seconds left" on your own clock only. The visible clock is not a live region.
+- **Undo toast.** The countdown pauses while the pointer is over the toast or focus is inside it (it restarts with at least 3 s), Control or
+  Command+Z presses Undo outside a text field, and the announcement says so. Leaving the page still commits the removal.
+- **Radio groups.** `useRadioGroup(checkedIndex, { selectOnMove })` (`lib/useRadioGroup.ts`): one tab stop, Arrow, Home and End. Use
+  `selectOnMove: false` when choosing has a consequence (saves, submits, closes a sheet).
+- **Field errors.** `useFieldError(message)` (`lib/fieldError.ts`): spread `field` on the input (`aria-invalid`, `aria-describedby`) and
+  `error` on the message element. Nothing changes visually.
+- **Search.** `useSearchAnnouncement({ query, count, pending })` says "12 results." or "No results." once typing settles.
+- **Toggle buttons.** Either one fixed name with `aria-pressed`, or a changing label without it, never both. A note that only lives in
+  `title=` on something that cannot take focus is also put in visually hidden text (`sr-only`) or an `aria-label`.
+- **Titles.** Every route has its own title: a `layout.tsx` with `pageMetadata(segment)` or `titleMetadata("...")` (`lib/pageMetadata.ts`).
+- **The guard.** `node scripts/check_web_a11y.mjs` (also run by `web-next/src/lib/webA11yGuard.test.ts`) fails a route without its own
+  title, a `role="radio"` without `useRadioGroup`, and `aria-pressed` on a button whose name changes. Optional deeper scan:
+  `AXE_STATES=sheet` on `scripts/sim_layout_playwright/module_scan.mjs` runs axe again with the search sheet open.
+
 ## The look: Apple dark (web + app, founder decision 2026-12-27)
 
 The previous glass, glow and gradient style read as machine-made. The look is now plain black and grey like Apple's own apps,
