@@ -1,7 +1,7 @@
 "use client";
 
 import { DeskGrid } from "@/components/ui/DeskColumns";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/useAppRouter";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/Button";
