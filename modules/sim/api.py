@@ -319,7 +319,7 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     game_api.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
                               free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
                               new_game=new_lobby_game, friend_enabled=friend_on, league_backend_factory=league_backend,
-                              game_store=game_store_for, **({"now": deps.league_now} if deps.league_now else {}))
+                              game_store=game_store_for, inputs=inputs, **({"now": deps.league_now} if deps.league_now else {}))
 
     # Friends leagues are not on this server yet. The app and the website ask about every invite link (and for the options) and expect
     # this plain "not available" answer, not a bare 404 that reads as a lost connection. The real routes replace this one.

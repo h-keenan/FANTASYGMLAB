@@ -1706,7 +1706,7 @@ def add_lobby_routes(
     free_season_used: Callable[[dict[str, Any]], bool], backend_factory: Callable[[], lobby.LobbyBackend] | None = None,
     new_game: Callable[..., dict[str, Any]] | None = None, friend_enabled: Callable[[], bool] | None = None,
     league_backend_factory: Callable[[], Any] | None = None, game_store: Callable[[dict[str, Any]], Any] | None = None,
-    now: Callable[[], datetime] | None = None,
+    now: Callable[[], datetime] | None = None, inputs: Any = None,
 ) -> None:
     """``/v1/sim/lobbies*`` (modules/sim/lobby.py holds the rules and storage). Without a ``backend_factory`` (no service role
     configured) every endpoint answers ``sim_storage_unavailable``. With ``friend_enabled`` (SIM_FRIEND_SHARED_ENABLED) a started
@@ -1714,6 +1714,18 @@ def add_lobby_routes(
 
     friend_on = friend_enabled or friend_league.enabled
     clock = now or (lambda: datetime.now(timezone.utc))
+
+    def pool_ids(row: Mapping[str, Any]) -> set[str] | None:
+        """The player ids a lobby's draft can pick from, or None when the pool cannot be read (a queue is then not checked, never refused)."""
+
+        if inputs is None:
+            return None
+        try:
+            scoring = str(friend_settings.terms(row)["scoring"])
+            pool = _pool_for(inputs, SCORING_PRESETS[scoring])
+            return set(finalize_pool(pool.rows, GameSettings.parse({"scoring": scoring})))
+        except Exception:  # noqa: BLE001 - no player data right now: the queue is saved as it was before this check existed
+            return None
 
     def leagues() -> LeagueStore:
         if league_backend_factory is None:
@@ -1852,6 +1864,8 @@ def add_lobby_routes(
             start_rules = friend_league.parse_create_draft(raw, teams, host_settings, clock())  # the draft choice, in the same call
         elif "draft" in raw:
             return lobby.reply("setting_not_available", message="Draft choices are not available yet.", fields=["draft"])
+        if friend_on() and (ignored := friend_league.unhandled_create_keys(raw)):  # rules are set after the league is made: say so, never answer ok and drop them
+            return lobby.reply("setting_not_available", message="Set those rules after you create the league, in its settings.", fields=ignored)
         pro = bool(is_pro(user))
         if not pro and free_season_used(user):
             return lobby.reply("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
@@ -2213,4 +2227,4 @@ def add_lobby_routes(
         row = s.by_code(clean) if clean else None
         if row is None:
             return lobby.reply("lobby_not_found")
-        return friend_league.set_queue(s, row, str(user.get("id") or ""), body.get("pids"))
+        return friend_league.set_queue(s, row, str(user.get("id") or ""), body.get("pids"), pool_ids(row))

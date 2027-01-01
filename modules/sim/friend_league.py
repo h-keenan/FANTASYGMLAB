@@ -24,7 +24,7 @@ from __future__ import annotations
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping, Sequence
+from typing import Any, Collection, Mapping, Sequence
 
 from modules.sim import draft_config, friend_rules
 from modules.sim import friend_clock as clock
@@ -154,6 +154,16 @@ def _hours(value: Any) -> int:
     if isinstance(value, bool) or value not in fs.WEEK_HOURS:
         raise ValueError("week_hours must be 24, 48 or 72.")
     return int(value)
+
+
+CREATE_RULE_KEYS = tuple(k for k in ("playoff_teams", "draft_order", "trade_deadline", "trade_review", "waiver_mode", "waiver_budget")) + tuple(friend_rules.SWITCHES)
+
+
+def unhandled_create_keys(raw: Mapping[str, Any]) -> list[str]:
+    """The league rules a create call sent that a create call does not take (they are set after the league exists, with the settings). Naming them
+    beats answering ok and leaving the league on its defaults."""
+
+    return [k for k in CREATE_RULE_KEYS if k in raw]
 
 
 EDIT_KEYS = frozenset({"settings", "teams", "week_hours", "playoff_teams", "draft_order", "trade_deadline", "trade_review", "waiver_mode", "waiver_budget", "draft"})
@@ -383,7 +393,7 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
 # ----------------------------------------------------------------- draft queue
 
 
-def set_queue(lobbies: LobbyStore, row: Mapping[str, Any], user_id: str, pids: Any) -> dict[str, Any]:
+def set_queue(lobbies: LobbyStore, row: Mapping[str, Any], user_id: str, pids: Any, known: Collection[str] | None = None) -> dict[str, Any]:
     """A member's saved draft queue (the engine drafts from it at the start; an empty or taken queue falls back to the best public pick)."""
 
     if row.get("started_at"):
@@ -393,6 +403,8 @@ def set_queue(lobbies: LobbyStore, row: Mapping[str, Any], user_id: str, pids: A
         return reply("not_member")
     if not isinstance(pids, list) or len(pids) > QUEUE_MAX or not all(isinstance(p, str) and 0 < len(p) <= 40 for p in pids):
         raise ValueError("pids must be a list of up to 60 player ids.")
+    if known is not None and (unknown := [p for p in dict.fromkeys(pids) if p not in known]):  # ``known``: the ids of the league's player pool, when it can be read
+        return reply("unknown_players", message="Some of those players are not in this league's player pool. Pick from the list.", pids=unknown)
     lobbies.set_member_queue(lid, user_id, list(dict.fromkeys(pids)))
     return reply(queued=len(set(pids)))
 
