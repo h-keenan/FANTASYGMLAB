@@ -249,16 +249,20 @@ def build_league_glance(
     gm_target_player_ids: tuple[str, ...] = (),
     gm_untouchable_player_ids: tuple[str, ...] = (),
     include_pro: bool = True,
+    sleeper_user_id: str = "",
 ) -> dict[str, Any]:
     """The five trimmed glance fields for the caller's team in `league_id`.
 
     `include_pro=False` (a Free account's own league) leaves waiver, trade and need out
     and skips the engines that would compute them: record and news only."""
 
-    if not _text(sleeper_username):
+    # A saved row's own Sleeper user id wins over a name lookup (a renamed account keeps working).
+    sleeper_user_id = _text(sleeper_user_id)
+    if not sleeper_user_id and not _text(sleeper_username):
         return {"ok": False, "reason": "no_sleeper_username_linked"}
 
-    sleeper_user_id = sleeper_leagues.resolve_sleeper_user_id(sleeper_username)
+    if not sleeper_user_id:
+        sleeper_user_id = sleeper_leagues.resolve_sleeper_user_id(sleeper_username)
     if not sleeper_user_id:
         return {"ok": False, "reason": "sleeper_user_not_found"}
 

@@ -18523,3 +18523,23 @@ def test_trade_outcome_history_page_size_stays_sane(monkeypatch):
     auth2.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     with patch_http("get", side_effect=[auth2]):
         assert client.get("/v1/trade-outcomes/history?offset=-1", headers={"Authorization": "Bearer good-token"}).status_code == 422
+
+
+def test_save_league_writes_the_sleeper_owner_id_onto_the_row(monkeypatch):
+    from services import mobile_api_service as svc
+
+    client = _client(monkeypatch)
+    auth, profile, existing = _swap_responses([])
+    monkeypatch.setattr(svc.sleeper_leagues, "resolve_sleeper_user_id", lambda n: "U1")
+    written = []
+    monkeypatch.setattr(svc.account_store, "patch_saved_league", lambda *a, **k: written.append(k) or (True, ""))
+    write_response = Mock(status_code=201)
+    write_response.json.return_value = []
+    with patch_http("get", side_effect=[auth, profile, existing]):
+        with patch("modules.sleeper.get_league", return_value={"league_id": "123456789012345678", "name": "Nine"}):
+            with patch("modules.sleeper.get_user_roster_id", return_value=4):
+                with patch_http("patch", return_value=Mock(status_code=204)):
+                    with patch_http("post", return_value=write_response):
+                        response = client.post("/v1/leagues/save", json={"league_id": "123456789012345678"}, headers={"Authorization": "Bearer good-token"})
+    assert response.json()["ok"] is True
+    assert written == [{"user_id": "user-123", "league_id": "123456789012345678", "fields": {"owner_id": "U1"}}]
