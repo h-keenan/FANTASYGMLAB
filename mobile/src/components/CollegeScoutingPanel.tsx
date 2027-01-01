@@ -28,13 +28,10 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { PROSPECT_PAGE_SIZE, prospectShowingLine, type ProspectSortKey } from '../lib/prospectProfile';
 import { handOffPlayerId } from '../lib/prospectProfile';
 import { stubPlayer } from '../lib/playerQuickView';
-import { TERMS } from '../lib/terms';
 
 type FilterKey = 'all' | 'watchlist';
 type ScoutView = 'base' | 'league';
-type ShowOption = 'All prospects' | typeof TERMS.followedProspects;
 type ScoutOption = 'Best available' | 'For my league';
-const SHOW_OPTIONS: readonly ShowOption[] = ['All prospects', TERMS.followedProspects];
 const SCOUT_OPTIONS: readonly ScoutOption[] = ['Best available', 'For my league'];
 
 /**
@@ -219,6 +216,8 @@ export default function CollegeScoutingPanel({
 
   const leagueView = Boolean(lens) && view === 'league';
   const visible = useMemo(() => (lens && leagueView ? rankByFit(prospects, lens) : prospects), [prospects, lens, leagueView]);
+  // When nobody in the list has a season of stats yet, say so once instead of on every card.
+  const noneHaveStats = visible.length > 0 && visible.every((row) => !row.projected_rating && !row.last_season);
 
   const controls = (extra: React.ReactNode = null) => (leading || extra ? <PageControlRow testID="prospects-controls">{leading}{extra}</PageControlRow> : null);
 
@@ -285,16 +284,6 @@ export default function CollegeScoutingPanel({
       ) : null}
       {controls(
         <>
-          {isPremium ? (
-            <FilterDropdownButton<ShowOption>
-              select
-              label="Show"
-              options={SHOW_OPTIONS}
-              value={filter === 'watchlist' ? TERMS.followedProspects : 'All prospects'}
-              onChange={(next) => setFilter(next === TERMS.followedProspects ? 'watchlist' : 'all')}
-              testID="prospects-show-select"
-            />
-          ) : null}
           {lens ? (
             <FilterDropdownButton<ScoutOption>
               select
@@ -307,7 +296,7 @@ export default function CollegeScoutingPanel({
           ) : null}
         </>,
       )}
-      <ProspectListControls search={search} onSearchChange={setSearch} position={position} onPositionChange={setPosition} sort={sort} onSortChange={setSort} />
+      <ProspectListControls search={search} onSearchChange={setSearch} position={position} onPositionChange={setPosition} sort={sort} onSortChange={setSort} show={isPremium ? filter : undefined} onShowChange={isPremium ? setFilter : undefined} />
       {leagueView ? (
         <AppText style={styles.lensNote}>Prospects that fit a position you need or a round you hold are listed first and tagged. Same prospects and grades as Best available.</AppText>
       ) : null}
@@ -316,6 +305,9 @@ export default function CollegeScoutingPanel({
       <AppText style={styles.muted} testID="prospect-showing" accessibilityLiveRegion="polite" announce={false}>
         {loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : prospectShowingLine(visible.length, total, sort)}
       </AppText>
+      {noneHaveStats ? (
+        <AppText style={styles.muted} testID="prospect-no-stats-note">No stats yet. Stats appear after a prospect&apos;s first season.</AppText>
+      ) : null}
       {visible.length === 0 && !loadingRows && !error && !(filter === 'watchlist' && !ownListsOk) ? (
         <EmptyState
           icon={filter === 'watchlist' ? 'star-outline' : 'search-outline'}
@@ -329,6 +321,7 @@ export default function CollegeScoutingPanel({
               key={item.id}
               prospect={item}
               canFollow={isPremium && ownListsOk}
+              quietNoStats={noneHaveStats}
               fit={lens && leagueView ? prospectFit(item, lens) : null}
               onOpen={() => onOpenProspect(item)}
               onToggleWatchlist={() => void toggleWatchlist(item)}

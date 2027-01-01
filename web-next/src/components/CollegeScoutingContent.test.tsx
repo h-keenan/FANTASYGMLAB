@@ -84,9 +84,17 @@ describe("CollegeScoutingContent", () => {
     render(<CollegeScoutingContent data={response([prospect({})])} />);
 
     expect(screen.queryByText(/Scouted by/)).not.toBeInTheDocument();
-    expect(screen.getByTestId("prospect-no-stats")).toHaveTextContent("Stats appear after his first season.");
-    expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("No stats yet");
-    expect(screen.getByTestId("prospect-projected-rating")).not.toHaveTextContent("N/A");
+    // Nobody has stats: one note for the list, nothing repeated on the card.
+    expect(screen.getByTestId("prospect-no-stats-note")).toHaveTextContent("No stats yet. Stats appear after a prospect's first season.");
+    expect(screen.queryByTestId("prospect-no-stats")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("prospect-projected-rating")).not.toBeInTheDocument();
+  });
+
+  it("keeps the per-card no-stats line when only some prospects have no stats", () => {
+    const withStats = prospect({ id: "pr5", name: "Has Stats", last_season: { season: 2025, games: 12, passing_yards: 3000 } as never, projected_rating: { value: 81, confidence: "medium" } as never });
+    render(<CollegeScoutingContent data={response([prospect({}), withStats])} />);
+    expect(screen.queryByTestId("prospect-no-stats-note")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("prospect-no-stats")).toHaveLength(1);
   });
 
   it("asks the server to search, filter by position and sort, and shows the new total", async () => {
@@ -176,7 +184,8 @@ describe("CollegeScoutingContent", () => {
     render(<CollegeScoutingContent data={response([prospect({})], { is_premium: false })} />);
 
     expect(screen.queryByRole("button", { name: /^Follow / })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Following" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
+    expect(screen.queryByRole("radio", { name: "Following" })).not.toBeInTheDocument();
     expect(screen.getByText("Test Prospect".replace("Test", "T."))).toBeInTheDocument();
   });
 
@@ -206,7 +215,10 @@ describe("CollegeScoutingContent", () => {
     const data = response([prospect({ name: "Not Followed", on_watchlist: false })]);
     render(<CollegeScoutingContent data={data} />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Following" }));
+    // Following is a group in the Filters sheet, counted on the button.
+    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Following" }));
+    fireEvent.click(screen.getByRole("button", { name: /Show|Apply/ }));
 
     await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ watchlist: true })));
     expect(await screen.findByText("No prospects followed yet")).toBeInTheDocument();
