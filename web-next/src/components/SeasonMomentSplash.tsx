@@ -27,6 +27,7 @@ import {
 } from "@/lib/seasonMomentsView";
 import { normalizeWrappedDeck, type WrappedDeck } from "@/lib/wrapped";
 import { useRouter } from "@/lib/useAppRouter";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * One season-moment splash (lib/seasonMomentsView.ts decides which one is due): the halfway direction question, the
@@ -98,6 +99,7 @@ export function SeasonMomentSplash({
   }
 
   const dismiss = () => finish(changed.current ? "changed" : "dismissed");
+  const radios = useRadioGroup(STANCE_CHOICES.findIndex((c) => c.value === selected), { selectOnMove: false });
 
   if (kind === "halfway") {
     const choice = stanceChoice(selected);
@@ -136,15 +138,14 @@ export function SeasonMomentSplash({
         }
       >
         <div className="flex flex-col gap-3">
-          <div role="radiogroup" aria-label="Team stance" className="flex flex-col gap-2">
-            {STANCE_CHOICES.map((c) => {
+          <div {...radios.group} aria-label="Team stance" className="flex flex-col gap-2">
+            {STANCE_CHOICES.map((c, stanceIndex) => {
               const active = c.value === selected;
               return (
                 <button
                   key={c.value}
                   type="button"
-                  role="radio"
-                  aria-checked={active}
+                  {...radios.item(stanceIndex)}
                   disabled={busy}
                   onClick={() => void pick(c.value)}
                   className="flex min-h-[var(--touch-target-min)] items-center gap-3 px-3 py-2 text-left"

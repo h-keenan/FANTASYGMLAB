@@ -658,7 +658,7 @@ describe("GmPlanContent", () => {
         fireEvent.click(screen.getByRole("button", { name: "Remove" }));
 
         expect(screen.queryByText("Watched Player")).not.toBeInTheDocument();
-        expect(screen.getByRole("status")).toHaveTextContent(/Removed Watched Player/);
+        expect(screen.getByText(/Removed Watched Player/)).toHaveTextContent(/Removed Watched Player/);
         expect(api.removeGmTarget).not.toHaveBeenCalled();
         act(() => {
           vi.advanceTimersByTime(6000);

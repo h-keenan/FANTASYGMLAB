@@ -41,6 +41,7 @@ import {
   usableCheck,
   type SettingPicks,
 } from "@/lib/leagueSettingsCheck";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /** A thrown request failure in plain words: a connection problem says so (same rule as the Sleeper step), never a raw error string. */
 function importErrorText(error: unknown, fallback: string): string {
@@ -323,6 +324,7 @@ export function EspnImportForm({
   };
 
   // The questions the platform could not answer, asked once the team is picked (an older server sends none: nothing is asked).
+  const teamRadios = useRadioGroup((preview?.teams ?? []).findIndex((team) => team.roster_id === rosterId));
   const settingsCheck = usableCheck(preview?.settings_check);
   const askedRows = preview?.ok ? questionRows(settingsCheck) : [];
 
@@ -355,15 +357,14 @@ export function EspnImportForm({
             <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>
               {importStepTitle("team", copy.label)}
             </span>
-            <div className="flex flex-col gap-2" role="radiogroup" aria-label={`Your ${copy.label} team`}>
-              {(preview.teams ?? []).map((team) => {
+            <div className="flex flex-col gap-2" {...teamRadios.group} aria-label={`Your ${copy.label} team`}>
+              {(preview.teams ?? []).map((team, teamIndex) => {
                 const selected = team.roster_id === rosterId;
                 return (
                   <button
                     key={team.roster_id}
                     type="button"
-                    role="radio"
-                    aria-checked={selected}
+                    {...teamRadios.item(teamIndex)}
                     onClick={() => setRosterId(team.roster_id)}
                     className="glass-surface flex items-center gap-3 px-3 py-2 text-left"
                     style={{

@@ -32,7 +32,7 @@ export function PageStatusLine({
         {context}
       </div>
       <div className="flex shrink-0 items-center text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {freshness ? <span aria-live="polite">{freshness}</span> : null}
+        {freshness ? <span>{freshness}</span> : null}
         {onRefresh ? (
           <button
             type="button"

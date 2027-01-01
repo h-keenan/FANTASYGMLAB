@@ -147,7 +147,7 @@ export function ComparisonHeader({
           {ageSeconds != null ? (
             <>
               {" · "}
-              <span aria-live="polite" data-testid="header-asof">
+              <span data-testid="header-asof">
                 {freshnessLabel(ageSeconds)}
               </span>
             </>

@@ -1,4 +1,5 @@
 "use client";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * A labelled single-choice list: each option is a full-width row with a
@@ -19,13 +20,14 @@ export function OptionRadioGroup<T extends string>({
   value: T;
   onChange: (next: T) => void;
 }) {
+  const radios = useRadioGroup(options.findIndex((o) => o.value === value));
   return (
     <div className="flex flex-col gap-2">
       <span id={id} className="text-sm font-semibold">
         {label}
       </span>
       <div
-        role="radiogroup"
+        {...radios.group}
         aria-labelledby={id}
         className="flex flex-col"
         style={{ border: "var(--border-width-default) solid var(--color-border)" }}
@@ -36,8 +38,7 @@ export function OptionRadioGroup<T extends string>({
             <button
               key={option.value}
               type="button"
-              role="radio"
-              aria-checked={selected}
+              {...radios.item(index)}
               onClick={() => {
                 if (!selected) onChange(option.value);
               }}

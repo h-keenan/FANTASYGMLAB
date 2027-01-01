@@ -51,6 +51,7 @@ import {
 } from "@/lib/connectFlow";
 import { Icon } from "@/components/ui/Icon";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * Ports app.py's guest Sleeper-username import (load_leagues_for_username /
@@ -81,6 +82,58 @@ import { toUserErrorMessage } from "@/lib/errorMessages";
  * previous capability is still one tap away. Copy and rules live in lib/connectFlow.ts. Mobile twin: the Add league sheet
  * in screens/HomeScreen.tsx.
  */
+/** One season's leagues: a radio group when only one league may be picked (shared arrow keys), checkboxes when several may. */
+function SeasonLeagueGroup({ group, limit, selected, onToggle }: { group: { season: string; leagues: SleeperLeagueSummary[] }; limit: number | null; selected: string[]; onToggle: (leagueId: string) => void }) {
+  const radios = useRadioGroup(group.leagues.findIndex((league) => selected.includes(league.league_id)));
+  return (
+    <div className="flex flex-col gap-2" {...(limit === 1 ? radios.group : {})} aria-label={limit === 1 ? `${group.season} season` : undefined}>
+      <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>
+        {group.season} season
+      </span>
+      {group.leagues.map((league, leagueIndex) => {
+        const on = selected.includes(league.league_id);
+        return (
+          <button
+            key={league.league_id}
+            type="button"
+            {...(limit === 1 ? radios.item(leagueIndex) : { role: "checkbox" as const, "aria-checked": on })}
+            aria-label={`${league.name}, ${leagueMeta(league)}`}
+            onClick={() => onToggle(league.league_id)}
+            className="glass-surface flex items-center gap-3 px-3 py-2 text-left"
+            style={{
+              minHeight: "var(--touch-target-min)",
+              color: "var(--color-text-primary)",
+              borderLeft: on ? "var(--border-width-semantic) solid var(--color-accent)" : undefined,
+            }}
+          >
+            <TeamAvatar avatarUrl={league.avatar_url} name={league.name} size={36} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{league.name}</span>
+              <span className="block text-xs" style={{ color: "var(--color-text-muted)" }}>
+                {leagueMeta(league)}
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="flex shrink-0 items-center justify-center font-bold"
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: "var(--radius-control)",
+                border: "1px solid var(--color-border)",
+                background: on ? "var(--color-accent)" : "transparent",
+                color: "var(--color-on-accent)",
+              }}
+            >
+              {on ? <Icon name="check" size="sm" /> : null}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SleeperImportForm({
   onLeagueChosen,
   sampleCtaBelow = false,
@@ -565,52 +618,7 @@ function SleeperUsernameImport({
           </span>
         ) : null}
         {groups.map((group) => (
-          <div key={group.season} className="flex flex-col gap-2" role={limit === 1 ? "radiogroup" : undefined} aria-label={limit === 1 ? `${group.season} season` : undefined}>
-            <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>
-              {group.season} season
-            </span>
-            {group.leagues.map((league) => {
-              const on = selected.includes(league.league_id);
-              return (
-                <button
-                  key={league.league_id}
-                  type="button"
-                  role={limit === 1 ? "radio" : "checkbox"}
-                  aria-checked={on}
-                  aria-label={`${league.name}, ${leagueMeta(league)}`}
-                  onClick={() => setSelected((current) => togglePick(current, league.league_id, limit))}
-                  className="glass-surface flex items-center gap-3 px-3 py-2 text-left"
-                  style={{
-                    minHeight: "var(--touch-target-min)",
-                    color: "var(--color-text-primary)",
-                    borderLeft: on ? "var(--border-width-semantic) solid var(--color-accent)" : undefined,
-                  }}
-                >
-                  <TeamAvatar avatarUrl={league.avatar_url} name={league.name} size={36} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-bold">{league.name}</span>
-                    <span className="block text-xs" style={{ color: "var(--color-text-muted)" }}>
-                      {leagueMeta(league)}
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="flex shrink-0 items-center justify-center font-bold"
-                    style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: "var(--radius-control)",
-                      border: "1px solid var(--color-border)",
-                      background: on ? "var(--color-accent)" : "transparent",
-                      color: "var(--color-on-accent)",
-                    }}
-                  >
-                    {on ? <Icon name="check" size="sm" /> : null}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <SeasonLeagueGroup key={group.season} group={group} limit={limit} selected={selected} onToggle={(leagueId) => setSelected((current) => togglePick(current, leagueId, limit))} />
         ))}
         {message ? (
           <p role="alert" className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>

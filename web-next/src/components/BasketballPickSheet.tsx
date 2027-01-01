@@ -10,6 +10,7 @@ import type { BasketballPick } from "@/lib/basketball";
 import { BB_COPY, bbSheetView } from "@/lib/basketballView";
 
 import "./basketball.css";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 /**
  * The pick sheet for one player: why we picked, the player's games as one-choice rows, "Keep our pick" and "Use my choice".
@@ -32,6 +33,7 @@ export function BasketballPickSheet({
 }) {
   const view = bbSheetView(pick);
   const [chosen, setChosen] = useState<string | null>(pick.game?.game_id ?? null);
+  const radios = useRadioGroup(view.rows.findIndex((row) => row.gameId === chosen));
   const changed = chosen != null && chosen !== (pick.game?.game_id ?? null);
   return (
     <Sheet
@@ -88,13 +90,12 @@ export function BasketballPickSheet({
         <p className="text-body-sm font-bold" style={{ color: "var(--color-text-secondary)" }}>
           {BB_COPY.pickOneGame}
         </p>
-        <div role="radiogroup" aria-label={BB_COPY.pickOneGame} className="flex flex-col gap-2">
-          {view.rows.map((row) => (
+        <div {...radios.group} aria-label={BB_COPY.pickOneGame} className="flex flex-col gap-2">
+          {view.rows.map((row, rowIndex) => (
             <button
               key={row.gameId}
               type="button"
-              role="radio"
-              aria-checked={chosen === row.gameId}
+              {...radios.item(rowIndex)}
               disabled={!row.canPick && !row.isCurrent}
               className="bb-option"
               onClick={() => setChosen(row.gameId)}

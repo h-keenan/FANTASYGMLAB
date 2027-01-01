@@ -26,6 +26,7 @@ import { PAYWALL_TRIAL_REASSURANCE, perMonthEquivalent } from "@/lib/paywallCopy
 import { PRO_PAGE_COPY } from "@/lib/proPageView";
 import type { PremiumComparisonRow } from "@/lib/premiumComparison";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 const TIER_LABELS: Record<BillingPlan["tier"], string> = {
   pro: "Pro",
@@ -129,12 +130,13 @@ function TierPlans({ plans, publishableKey }: { plans: BillingPlan[]; publishabl
   const active = plans.find((p) => p.interval === interval) ?? plans[0];
   // Annual first: it is the recommended plan.
   const ordered = [...plans].sort((a, b) => Number(b.interval === "annual") - Number(a.interval === "annual"));
+  const radios = useRadioGroup(ordered.findIndex((p) => p.interval === active.interval));
   return (
     <div className="flex flex-col gap-3 max-lg:contents">
       {plans.length > 1 ? (
-        <div role="radiogroup" aria-label="Billing period" className="flex flex-col gap-2">
-          {ordered.map((p) => (
-            <PlanOption key={p.interval} plan={p} monthlyPlan={monthly} selected={p.interval === active.interval} onSelect={() => setInterval(p.interval)} />
+        <div {...radios.group} aria-label="Billing period" className="flex flex-col gap-2">
+          {ordered.map((p, i) => (
+            <PlanOption key={p.interval} plan={p} monthlyPlan={monthly} selected={p.interval === active.interval} onSelect={() => setInterval(p.interval)} radio={radios.item(i)} />
           ))}
         </div>
       ) : null}

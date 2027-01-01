@@ -3,6 +3,7 @@
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
+import { useRadioGroup } from "@/lib/useRadioGroup";
 
 export interface PickerOption<T extends string> {
   value: T;
@@ -33,18 +34,18 @@ export function PickerSheet<T extends string>({
   value: T | null;
   onPick: (next: T) => void;
 }) {
+  const radios = useRadioGroup(options.findIndex((o) => o.value === value), { selectOnMove: false });
   return (
     <Sheet open={open} onClose={onClose} title={title} description={description} size="sm">
       <Surface padding="none">
-        <div role="radiogroup" aria-label={title}>
+        <div {...radios.group} aria-label={title}>
           {options.map((option, i) => {
             const active = option.value === value;
             return (
               <button
                 key={option.value}
                 type="button"
-                role="radio"
-                aria-checked={active}
+                {...radios.item(i)}
                 onClick={() => {
                   onPick(option.value);
                   onClose();
