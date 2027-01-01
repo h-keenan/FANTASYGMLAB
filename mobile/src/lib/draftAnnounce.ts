@@ -3,7 +3,8 @@
  * `node --test` covers it.
  *
  *  - "You are on the clock" once per turn, not on every tick.
- *  - Each new pick once. Picks that land together (a run of quick AI picks) are ONE message, not a queue of them.
+ *  - Each new pick once. Picks that land together (a run of quick AI picks) are ONE message, not a queue of them: this returns the
+ *    lines and `joinDraftSpeech` (fed by the hook's short batching window) makes the one message.
  *  - 30 and 10 seconds left, on the person's own clock only, once each per turn.
  *  - The first read is the room as it already stands: nothing is spoken for picks that were made before the screen opened.
  */
@@ -21,7 +22,15 @@ export type DraftAnnounceInput = {
 
 export const CLOCK_WARNINGS = [30, 10] as const;
 
-export type DraftAnnouncer = { next: (input: DraftAnnounceInput) => string[] };
+/** What to say now: each new pick's line, and the turn and clock alerts. The caller batches them (`joinDraftSpeech`). */
+export type DraftSpeech = { picks: string[]; alerts: string[] };
+export type DraftAnnouncer = { next: (input: DraftAnnounceInput) => DraftSpeech };
+
+/** Picks that land close together are ONE message: one pick reads as is, several as a count and the lines, then the alerts. */
+export function joinDraftSpeech(picks: string[], alerts: string[]): string {
+  const pickPart = picks.length === 0 ? '' : picks.length === 1 ? picks[0] : `${picks.length} new picks. ${picks.join(' ')}`;
+  return [pickPart, ...alerts].filter(Boolean).join(' ');
+}
 
 export function createDraftAnnouncer(): DraftAnnouncer {
   let primed = false;
@@ -32,6 +41,7 @@ export function createDraftAnnouncer(): DraftAnnouncer {
   return {
     next({ picks, onClock, secondsLeft, turnKey }) {
       const out: string[] = [];
+      const said: string[] = [];
       const fresh = picks.filter((p) => !seen.has(p.id));
       for (const p of picks) seen.add(p.id);
       if (turnKey !== turn) {
@@ -47,10 +57,9 @@ export function createDraftAnnouncer(): DraftAnnouncer {
           markWarnings(secondsLeft, warned);
           out.push('You are on the clock.');
         }
-        return out;
+        return { picks: said, alerts: out };
       }
-      if (fresh.length === 1) out.push(fresh[0].text);
-      else if (fresh.length > 1) out.push(`${fresh.length} new picks. ${fresh.map((p) => p.text).join(' ')}`);
+      for (const p of fresh) said.push(p.text);
       if (onClock && !toldOnClock) {
         toldOnClock = true;
         // A clock that starts already under a mark (a 25 second clock) does not announce the mark it started past.
@@ -66,7 +75,7 @@ export function createDraftAnnouncer(): DraftAnnouncer {
           }
         }
       }
-      return out;
+      return { picks: said, alerts: out };
     },
   };
 }

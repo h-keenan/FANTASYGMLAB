@@ -110,6 +110,7 @@ export default function InsightRow({
     return (
       <View style={!last && styles.rowDivider}>
         <View style={styles.splitTop}>
+          {/* a11y-ok: the text group inside is this button's name. */}
           <PressableScale style={[styles.splitMain, !children && styles.splitMainPad]} onPress={onPress}>
             <View onLayout={(e) => setLeadWidth(e.nativeEvent.layout.width)}>{lead}</View>
             <View style={styles.textGroup}>{texts}</View>

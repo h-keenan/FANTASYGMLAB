@@ -123,6 +123,7 @@ export default function PlayerInsightRow({
     return (
       <View style={!last && styles.rowDivider}>
         <View style={styles.splitTop}>
+          {/* a11y-ok: the text group inside is this button's name. */}
           <PressableScale style={[styles.splitMain, !children && styles.splitMainPad]} onPress={onPress}>
             <View onLayout={(e) => setLeadWidth(e.nativeEvent.layout.width)} style={styles.leadSlot}>{lead}</View>
             <View style={styles.contentGroup}>{texts}</View>
