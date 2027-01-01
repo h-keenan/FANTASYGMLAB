@@ -221,8 +221,9 @@ describe("LeagueRecapsContent", () => {
     expect(screen.getByText("Week 5 recap")).toBeInTheDocument();
     // The week select is the single week control (one control row): every week is an option, no "More weeks" select.
     const weeks = screen.getByRole("combobox", { name: "Recap week" });
-    // The week picker is a labelled row, not a lone dropdown on an empty line.
-    expect(screen.getByTestId("recap-week-line")).toHaveTextContent("Recap for week");
+    // The week picker shares the one control row with the view tabs (no separate labelled week line).
+    expect(screen.queryByTestId("recap-week-line")).not.toBeInTheDocument();
+    expect(screen.getByTestId("league-memory-controls")).toContainElement(screen.getByRole("tablist", { name: "League memory view" }));
     expect(weeks.querySelectorAll("option")).toHaveLength(5);
     expect(screen.queryByLabelText("More weeks")).not.toBeInTheDocument();
     // One compact module per kind of story.

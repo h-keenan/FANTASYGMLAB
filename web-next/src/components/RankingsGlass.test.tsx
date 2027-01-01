@@ -16,13 +16,15 @@ function team(i: number): TeamRanking {
 const teams = Array.from({ length: 12 }, (_, i) => team(i + 1));
 
 describe("RankingsGlass", () => {
-  it("renders the hero with both seat rows and four rank bars", () => {
+  it("renders the hero with one line per rank (standings, roster power) and four rank bars", () => {
     render(<RankingsHero teams={teams} myRosterId="9" playoffTeams={6} weekLabel="Through week 14" standingsAvailable />);
     expect(screen.getByRole("heading", { name: "Roster Power #9 of 12" })).toBeInTheDocument();
-    expect(screen.getByTestId("seats-standings")).toBeInTheDocument();
-    expect(screen.getByTestId("seats-power")).toBeInTheDocument();
+    // The numbered bubbles are gone: each rank is one line with its position and a thin bar.
+    expect(screen.getByTestId("rank-bar-seats-standings")).toHaveTextContent("Standings · through week 14#9 of 12");
+    expect(screen.getByTestId("rank-bar-seats-power")).toHaveTextContent("Roster Power · roster strength#9 of 12");
+    expect(screen.queryByLabelText(/seats$/)).toBeNull();
     expect(screen.getByText("Playoff line after #6")).toBeInTheDocument();
-    expect(screen.getAllByRole("progressbar")).toHaveLength(4);
+    expect(screen.getAllByRole("progressbar")).toHaveLength(6);
   });
 
   it("lists the top three and you, then expands the rest in place", () => {

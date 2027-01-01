@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildHeadlineRows, buildHeadlineTextRows, headlineWinner, nextProjection, ppgFromWeeks, pushRecent, scheduleOutlook, suggestedOpponents } from './compareHeadToHead.ts';
+import { rowsWithData, buildHeadlineRows, buildHeadlineTextRows, headlineWinner, nextProjection, ppgFromWeeks, pushRecent, scheduleOutlook, suggestedOpponents } from './compareHeadToHead.ts';
 
 const rp = (id: string, position: string, score: number, over: Record<string, unknown> = {}) =>
   ({ player_id: id, name: id, position, team: 'KC', age: 25, status: null, injury_status: null, tier: null, score, overall_rank: 1, position_rank: 1, rank_unavailable_reason: null, opportunity_label: null, ...over }) as never;
@@ -44,4 +44,14 @@ test('recents are newest first, deduped and capped', () => {
   let r: string[] = [];
   for (const id of ['1', '2', '3', '4', '5', '6', '7', '2']) r = pushRecent(r, id);
   assert.deepEqual(r, ['2', '7', '6', '5', '4', '3']);
+});
+
+test('rowsWithData drops a row when both values are missing and keeps one-sided rows', () => {
+  const fmt = (v: number) => String(v);
+  const rows = [
+    { label: 'PPG', a: null, b: null, format: fmt },
+    { label: 'Next game', a: 12, b: null, format: fmt },
+    { label: 'Age', a: 22, b: 30, format: fmt },
+  ];
+  assert.deepEqual(rowsWithData(rows).map((row) => row.label), ['Next game', 'Age']);
 });

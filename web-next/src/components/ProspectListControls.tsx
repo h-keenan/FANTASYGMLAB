@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { FilterSheet } from "@/components/ui/FilterSheet";
 import { Icon } from "@/components/ui/Icon";
+import { TERMS } from "@/lib/terms";
 import { singleValue, valuesFromSingles, type FilterGroup } from "@/lib/filterSheet";
 import {
   PROJECTED_EXPLAINER,
@@ -12,6 +13,16 @@ import {
   type ProspectSortKey,
 } from "@/lib/prospectProfile";
 
+const SHOW_GROUP: FilterGroup = {
+  id: "show",
+  label: "Show",
+  anyValue: "all",
+  options: [
+    { value: "all", label: "All" },
+    { value: "watchlist", label: TERMS.followedProspects },
+  ],
+};
+
 const PROSPECT_FILTER_GROUPS: FilterGroup[] = [
   { id: "position", label: "Position", anyValue: "All", options: PROSPECT_POSITION_FILTERS.map((p) => ({ value: p, label: p === "All" ? "Any" : p })) },
   { id: "sort", label: "Sort by", anyValue: "projected", options: PROSPECT_SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label })) },
@@ -19,7 +30,7 @@ const PROSPECT_FILTER_GROUPS: FilterGroup[] = [
 
 /**
  * The Prospects list controls: ONE row with the search box (name or school) and a Filters button (position and sort in its
- * sheet, the same FilterSheet as Players), and a one-line "What is the projected score?" that opens the explainer.
+ * sheet, the same FilterSheet as Players; All / Following is a third group there for Pro viewers, counted on the button), and a one-line "What is the projected score?" that opens the explainer.
  * Mobile twin: components/ProspectListControls.tsx.
  */
 export function ProspectListControls({
@@ -29,6 +40,8 @@ export function ProspectListControls({
   onPositionChange,
   sort,
   onSortChange,
+  show,
+  onShowChange,
 }: {
   search: string;
   onSearchChange: (next: string) => void;
@@ -36,9 +49,14 @@ export function ProspectListControls({
   onPositionChange: (next: string) => void;
   sort: ProspectSortKey;
   onSortChange: (next: ProspectSortKey) => void;
+  /** "all" or "watchlist". Omit both for a viewer who cannot follow (the group is then left out of the sheet). */
+  show?: "all" | "watchlist";
+  onShowChange?: (next: "all" | "watchlist") => void;
 }) {
   const [explainerOpen, setExplainerOpen] = useState(false);
-  const values = useMemo(() => valuesFromSingles(PROSPECT_FILTER_GROUPS, { position: position || "All", sort }), [position, sort]);
+  const canShow = show !== undefined && onShowChange !== undefined;
+  const groups = useMemo(() => (canShow ? [...PROSPECT_FILTER_GROUPS, SHOW_GROUP] : PROSPECT_FILTER_GROUPS), [canShow]);
+  const values = useMemo(() => valuesFromSingles(groups, { position: position || "All", sort, ...(canShow ? { show } : {}) }), [groups, position, sort, canShow, show]);
   return (
     <section className="glass-surface flex flex-col gap-3 p-3" data-testid="prospect-controls">
       <div className="flex items-start gap-2">
@@ -56,13 +74,14 @@ export function ProspectListControls({
         </label>
         <FilterSheet
           title="Filter prospects"
-          groups={PROSPECT_FILTER_GROUPS}
+          groups={groups}
           values={values}
           showChips={false}
           testId="prospect-filters"
           onApply={(next) => {
             onPositionChange(singleValue(PROSPECT_FILTER_GROUPS[0], next));
             onSortChange(singleValue(PROSPECT_FILTER_GROUPS[1], next) as ProspectSortKey);
+            if (canShow) onShowChange(singleValue(SHOW_GROUP, next) === "watchlist" ? "watchlist" : "all");
           }}
         />
       </div>

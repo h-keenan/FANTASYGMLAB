@@ -15,10 +15,11 @@ import type { ProspectFit } from '../lib/scoutingLens';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /** The big projected number with its "Projected" tag and confidence. Shared by the list row and the Draft module. */
-export function ProjectedScore({ prospect, compact = false }: { prospect: CollegeProspect; compact?: boolean }) {
+export function ProjectedScore({ prospect, compact = false, quietNoStats = false }: { prospect: CollegeProspect; compact?: boolean; /** The list already says once that nobody has stats yet, so this card stays silent. */ quietNoStats?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const rating = prospect.projected_rating;
+  if (!rating && quietNoStats) return null;
   if (!rating) {
     return (
       <View style={styles.score} testID="prospect-projected-rating">
@@ -45,7 +46,10 @@ export default function ProspectListRow({
   fit = null,
   onOpen,
   onToggleWatchlist,
+  quietNoStats = false,
 }: {
+  /** True when no prospect in the list has stats: the list shows one note, so the card drops "No stats yet" and the per-card line. */
+  quietNoStats?: boolean;
   prospect: CollegeProspect;
   /** Following is a Pro action; free viewers get the row without the star. */
   canFollow: boolean;
@@ -75,7 +79,7 @@ export default function ProspectListRow({
             {fit?.pickNote ? <ToneBadge label={fit.pickNote} color={colors.accent} size="xs" /> : null}
           </View>
         </View>
-        <ProjectedScore prospect={prospect} />
+        <ProjectedScore prospect={prospect} quietNoStats={quietNoStats} />
       </PressableScale>
       <View style={styles.footer}>
         {stats ? (
@@ -87,6 +91,8 @@ export default function ProspectListRow({
               </View>
             ))}
           </View>
+        ) : quietNoStats ? (
+          <View style={styles.noStatsSpacer} />
         ) : (
           <AppText style={styles.noStats} testID="prospect-no-stats">Stats appear after his first season.</AppText>
         )}
@@ -138,6 +144,7 @@ function createStyles(colors: ThemeColors) {
     column: { flex: 1, minWidth: 0 },
     colValue: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     colLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
+    noStatsSpacer: { flex: 1 },
     noStats: { flex: 1, fontSize: FS.bodySm, color: colors.textTertiary },
     actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     star: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

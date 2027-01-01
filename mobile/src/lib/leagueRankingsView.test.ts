@@ -28,6 +28,22 @@ test('seat chips light the playoff seats and the viewer seat', () => {
   assert.equal(chips.find((c) => c.state === 'you')?.n, 9);
 });
 
+test('each rank is one line with a bar position that holds for 8 to 32 teams and ties', () => {
+  for (const total of [8, 12, 32]) {
+    const first = rankingsHeroView(team(1, { power_rank: 1 }), total, { standingsAvailable: true });
+    assert.equal(first.powerSeat.rankText, `#1 of ${total}`);
+    assert.equal(first.powerSeat.fill, 1);
+    assert.equal(first.powerSeat.tone, 'positive');
+    const last = rankingsHeroView(team(total, { power_rank: total }), total, { standingsAvailable: true });
+    assert.ok(last.powerSeat.fill > 0 && last.powerSeat.fill <= 0.125);
+    assert.equal(last.powerSeat.tone, 'neutral');
+  }
+  assert.equal(rankingsHeroView(team(3, { power_rank: 3, power_rank_tied: true }), 8, { standingsAvailable: true }).powerSeat.rankText, 'T3 of 8');
+  const unranked = rankingsHeroView(team(3, { power_rank: null }), 8, { standingsAvailable: true });
+  assert.equal(unranked.powerSeat.rankText, 'N/A');
+  assert.equal(unranked.powerSeat.fill, 0);
+});
+
 test('the hero reads the viewer ranks', () => {
   const hero = rankingsHeroView(team(9, { power_rank: 11, record_label: '6-8' }), 12, { playoffTeams: 6, weekLabel: 'Through week 14' });
   assert.equal(hero.title, 'Roster Power #11 of 12');

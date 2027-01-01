@@ -10,6 +10,7 @@ import { AccentCard } from "@/components/AccentCard";
 import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
+import { PageControl } from "@/components/ui/PageControls";
 import { ViewSelect } from "@/components/ui/ViewSelect";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -110,7 +111,8 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
     <div className="desk-grid flex flex-col gap-4" style={{ opacity: loading ? 0.6 : 1 }}>
       {failedWeek != null ? <div className="desk-span"><RefreshFailedStrip text={`Couldn't load week ${failedWeek}. Showing week ${data.week}.`} onRetry={() => setAttempt((n) => n + 1)} testId="roundup-week-failed" /></div> : null}
       {weeks.length > 1 ? (
-        <div className="desk-span flex justify-end">
+        // The week select sits in the page's one control row, next to the view tabs.
+        <PageControl>
           {/* view-select-ok: weeks (5+ and growing) */}
           <ViewSelect
             label="Roundup week"
@@ -119,7 +121,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
             options={weeks.map((w) => ({ value: String(w), label: `Wk ${w}` }))}
             onChange={(value) => setWeek(Number(value))}
           />
-        </div>
+        </PageControl>
       ) : null}
       <div className="desk-span">
         <RoundupSummary roundup={data.roundup} />

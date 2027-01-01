@@ -20,7 +20,7 @@ import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import GridBackground from '../components/GridBackground';
 import LineupCheck from '../components/LineupCheck';
 import IconRow, { type IconRowIcon } from '../components/IconRow';
-import MetricCard from '../components/MetricCard';
+import DashboardStatRow from '../components/DashboardStatRow';
 import PremiumLock from '../components/PremiumLock';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
@@ -444,7 +444,6 @@ function CalendarCard({
   accent: string;
   styles: ReturnType<typeof createStyles>;
 }) {
-  const { colors } = useThemeMode();
   if (!calendarLines(calendar).length || !calendar) return null;
   const d = calendar.trade_deadline_week;
   const deadlineNote =
@@ -466,23 +465,16 @@ function CalendarCard({
   return (
     <View style={styles.bullets}>
       <SectionHeading title="League calendar" icon="calendar-outline" topic="commissioner" />
-      <View style={styles.tileRow}>
-        {now ? (
-          <MetricCard style={styles.tile} topic="commissioner" icon="calendar-outline" label="Now" value={now.value} note={now.note} />
-        ) : null}
-        <MetricCard
-          style={styles.tile}
-          topic="commissioner"
-          icon="flag-outline"
-          label="Trade deadline"
-          value={d == null ? 'None' : `Wk ${d}`}
-          note={deadlineNote}
-          valueColor={calendar.deadline_phase === 'final_week' ? colors.warning : undefined}
-        />
-        {calendar.playoff_week_start ? (
-          <MetricCard style={styles.tile} topic="commissioner" icon="trophy-outline" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
-        ) : null}
-      </View>
+      <DashboardStatRow
+        dense
+        topic="commissioner"
+        style={styles.calendarStrip}
+        items={[
+          ...(now ? [{ icon: 'calendar-outline' as const, label: 'Now', value: now.value, note: now.note }] : []),
+          { icon: 'flag-outline' as const, label: 'Trade deadline', value: d == null ? 'None' : `Wk ${d}`, note: deadlineNote, tone: calendar.deadline_phase === 'final_week' ? ('risk' as const) : undefined },
+          ...(calendar.playoff_week_start ? [{ icon: 'trophy-outline' as const, label: 'Playoffs', value: `Wk ${calendar.playoff_week_start}`, note: 'Start' }] : []),
+        ]}
+      />
       {progress !== null ? (
         <View
           style={styles.progressTrack}
@@ -604,8 +596,7 @@ function createStyles(colors: ThemeColors) {
     bulletsTitle: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     cardHeadCenter: { alignItems: 'center' },
     summaryRow: { flexDirection: 'row', alignItems: 'center' },
-    tileRow: { flexDirection: 'row', gap: spacing.sm },
-    tile: { minWidth: 0, flexBasis: 0, flexGrow: 1 },
+    calendarStrip: { marginBottom: 0 },
     progressTrack: { height: 6, width: '100%', backgroundColor: colors.border, overflow: 'hidden' },
     progressFill: { height: '100%' },
     legend: { flexDirection: 'row', gap: spacing.md },

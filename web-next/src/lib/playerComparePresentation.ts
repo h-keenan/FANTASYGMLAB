@@ -122,6 +122,11 @@ export function buildModelRows(a: QuickViewModel | null, b: QuickViewModel | nul
   ];
 }
 
+/** A row with nothing on either side says nothing: it is left out (a row with one value keeps its dash on the other side). */
+export function rowsWithData(rows: readonly CompareRow[]): CompareRow[] {
+  return rows.filter((row) => row.a !== null || row.b !== null);
+}
+
 export function hasAnyValue(rows: CompareRow[]): boolean {
   return rows.some((row) => row.a !== null || row.b !== null);
 }

@@ -3,9 +3,8 @@
 import { DeskGrid } from "@/components/ui/DeskColumns";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonList } from "@/components/Skeleton";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 
-import { InsightLink } from "@/components/ui/InsightLink";
 import type { InsightKey } from "@/lib/insightLinks";
 
 import type { PositionNeedGroup, DraftCard, DraftCenterResponse, DraftPickAsset, LiveDraftDiscoveryResponse, PremiumUpsell } from "@/lib/api";
@@ -19,14 +18,13 @@ import { pickProvenance } from "@/lib/pickGroups";
 import { PillRow } from "@/components/PillRow";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { formatRank } from "@/components/SnapshotTile";
-import { SnapshotTileGlyph, type SnapshotGlyphName } from "@/components/SnapshotTileGlyph";
 import { AccentCard } from "@/components/AccentCard";
+import type { SnapshotGlyphName } from "@/components/SnapshotTileGlyph";
+import { StatStrip, type StatStripItem } from "@/components/StatStrip";
 import { EmptyState } from "@/components/EmptyState";
 import { IconRow } from "@/components/IconRow";
 import { ToneBadge } from "@/components/ToneBadge";
-import { ValueRing } from "@/components/ValueRing";
 import { percentileFromRank } from "@/lib/leagueRankingsPresentation";
-import { metricToneBand } from "@/lib/playerPresentation";
 import {
   POSTURE_REASON_MESSAGE,
   draftToneColor,
@@ -51,7 +49,6 @@ import { PageTitle } from "@/components/PageTitle";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { ProspectsTab } from "@/components/ProspectsTab";
 import { TopProspectsAtPick } from "@/components/TopProspectsAtPick";
-import { topicVar } from "@/lib/destinationAccent";
 import { needPositionsFrom } from "@/lib/scoutingLens";
 
 // The live room is only ever opened while a draft is live: its own chunk keeps it out of every Draft page visit.
@@ -234,61 +231,27 @@ export function DraftCenterContent({
         }
       >
         {posture ? (
-          <AccentCard accent={draftToneColor(posture.tone)} as="div">
-            <div className="flex flex-wrap items-center gap-2">
-              <ToneBadge label={posture.label} color={draftToneColor(posture.tone)} wrap />
-              <span className="ml-auto flex flex-wrap gap-1.5">
-                <ToneBadge label={`${posture.first_rounders ?? 0} firsts`} color="var(--color-accent)" />
-                <ToneBadge label={`${posture.pick_count ?? 0} picks`} color="var(--color-information)" />
-              </span>
-            </div>
-            <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          <div className="flex flex-col gap-3">
+            <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
               {posture.note}
             </p>
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-[repeat(3,minmax(min-content,1fr))] gap-2">
-              <CapitalCell
-                insight="draft_capital"
-                league={league}
-                label="Draft Capital"
-                rank={posture.draft_capital_rank}
-                tied={posture.draft_capital_rank_tied}
-                leagueSize={leagueSize}
-                note={posture.draft_capital != null ? `${Math.round(posture.draft_capital)} total capital` : undefined}
-                glyph="franchise"
-              />
-              <CapitalCell
-                insight="future_capital"
-                league={league}
-                label="Future Capital"
-                rank={posture.future_draft_capital_rank}
-                tied={posture.future_draft_capital_rank_tied}
-                leagueSize={leagueSize}
-                note={
-                  posture.future_draft_capital != null
-                    ? `${Math.round(posture.future_draft_capital)} beyond this draft`
-                    : undefined
-                }
-                glyph="bench"
-              />
-              <MaybeInsight insight="strategy" league={league} spoken={["Strategy", posture.strategy_display]}>
-              <div className="glass-surface flex flex-col gap-1 p-3 min-w-0">
-                <span className="flex items-center gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  <span style={{ color: topicVar("draft") }}><SnapshotTileGlyph name="power" /></span>
-                  Strategy
-                </span>
-                <span style={{ font: "var(--type-primary-metric)", color: "var(--color-text-primary)" }}>
-                  {posture.strategy_display || "—"}
-                </span>
-                <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  {`Roster Power ${formatRank(posture.power_rank, posture.power_rank_tied)} · Franchise ${formatRank(
-                    posture.franchise_rank,
-                    posture.franchise_rank_tied,
-                  )}`}
-                </span>
-              </div>
-              </MaybeInsight>
-            </div>
-          </AccentCard>
+            <StatStrip
+              columns={3}
+              league={league ?? undefined}
+              topic="draft"
+              items={[
+                capitalItem({ insight: "draft_capital", label: "Draft Capital", rank: posture.draft_capital_rank, tied: posture.draft_capital_rank_tied, leagueSize, note: posture.draft_capital != null ? `${Math.round(posture.draft_capital)} total` : undefined, glyph: "franchise" }),
+                capitalItem({ insight: "future_capital", label: "Future Capital", rank: posture.future_draft_capital_rank, tied: posture.future_draft_capital_rank_tied, leagueSize, note: posture.future_draft_capital != null ? `${Math.round(posture.future_draft_capital)} beyond this draft` : undefined, glyph: "bench" }),
+                {
+                  insight: "strategy",
+                  glyph: "power",
+                  label: "Strategy",
+                  value: posture.strategy_display || "N/A",
+                  note: `Power ${formatRank(posture.power_rank, posture.power_rank_tied)} · Franchise ${formatRank(posture.franchise_rank, posture.franchise_rank_tied)}`,
+                },
+              ]}
+            />
+          </div>
         ) : (
           <EmptyState title={POSTURE_REASON_MESSAGE[postureReason] ?? "Your draft stance isn't available right now."} />
         )}
@@ -374,66 +337,19 @@ export function DraftCenterContent({
   );
 }
 
-/** One capital metric: rank as the headline, a percentile ring when the league size is known. */
-function MaybeInsight({ insight, league, spoken, children }: { insight: InsightKey; league: { id: string; name: string } | null; spoken: ReadonlyArray<string | null | undefined>; children: ReactNode }) {
-  if (!league) return <>{children}</>;
-  return (
-    <InsightLink insight={insight} league={league} spoken={spoken}>
-      {children}
-    </InsightLink>
-  );
-}
-
-function CapitalCell({
-  insight,
-  league,
-  label,
-  rank,
-  tied,
-  leagueSize,
-  note,
-  glyph,
-}: {
-  insight: InsightKey;
-  league: { id: string; name: string } | null;
-  label: string;
-  rank: number | null;
-  tied: boolean;
-  leagueSize: number | null;
-  note?: string;
-  glyph: SnapshotGlyphName;
-}) {
+/** One capital metric as a stat strip tile: rank as the headline, the league percentile as the thin meter when the league size is known. */
+function capitalItem({ insight, label, rank, tied, leagueSize, note, glyph }: { insight: InsightKey; label: string; rank: number | null; tied: boolean; leagueSize: number | null; note?: string; glyph: SnapshotGlyphName }): StatStripItem {
   const percentile = leagueSize ? percentileFromRank(rank, leagueSize) : null;
   const percent = percentile === null ? null : Math.round(percentile);
-  return (
-    <MaybeInsight insight={insight} league={league} spoken={[label, formatRank(rank, tied), note]}>
-    <div className="glass-surface flex items-center gap-2 p-3 min-w-0" style={rank === 1 ? { borderColor: "var(--color-accent)" } : undefined}>
-      <div className="flex flex-col gap-1 min-w-0 flex-1">
-        <span className="flex items-center gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-          <span style={{ color: topicVar("draft") }}><SnapshotTileGlyph name={glyph} /></span>
-          {label}
-        </span>
-        <span style={{ font: "var(--type-primary-metric)", color: rank === 1 ? "var(--color-accent)" : "var(--color-text-primary)" }}>
-          {formatRank(rank, tied)}
-        </span>
-        {note ? (
-          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            {note}
-          </span>
-        ) : null}
-      </div>
-      {percent !== null ? (
-        <ValueRing
-          percent={percent}
-          tone={metricToneBand(percent) || "mid"}
-          display={`${percent}`}
-          ariaLabel={`${label} percentile ${percent}`}
-          size="sm"
-        />
-      ) : null}
-    </div>
-    </MaybeInsight>
-  );
+  return {
+    insight,
+    glyph,
+    label,
+    value: formatRank(rank, tied),
+    tone: rank === 1 ? "premium" : "neutral",
+    note: [note, percent !== null ? `Beats ${percent}%` : null].filter(Boolean).join(" · ") || undefined,
+    fill: percent === null ? null : percent / 100,
+  };
 }
 
 /**

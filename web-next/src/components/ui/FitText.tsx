@@ -9,13 +9,13 @@ import { TILE_VALUE_STEPS } from "@/lib/playerPage";
  * `word-break: keep-all`) and, when the longest word does not fit the tile width, steps the font down the type ramp
  * (display, headline, title) until it does. Re-fits on resize. Mobile twin: fitTileValueStep in lib/playerPage.ts.
  */
-export function FitText({ children, className, style, testId }: { children: ReactNode; className?: string; style?: CSSProperties; testId?: string }) {
+export function FitText({ children, className, style, testId, steps = TILE_VALUE_STEPS }: { /** Type ramp steps, largest first (default display, headline, title). */ steps?: readonly string[]; children: ReactNode; className?: string; style?: CSSProperties; testId?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
-      for (const step of TILE_VALUE_STEPS) {
+      for (const step of steps) {
         el.style.fontSize = `var(--text-${step})`;
         el.dataset.fitStep = step;
         if (el.scrollWidth <= el.clientWidth + 1) return;
@@ -33,7 +33,7 @@ export function FitText({ children, className, style, testId }: { children: Reac
     });
     ro.observe(parent);
     return () => ro.disconnect();
-  }, [children]);
+  }, [children, steps]);
   return (
     <span ref={ref} className={className} style={{ display: "block", overflowWrap: "normal", wordBreak: "keep-all", hyphens: "none", ...style }} data-testid={testId}>
       {children}
