@@ -150,12 +150,12 @@ export function LeagueRecapsContent({
         {/* ONE control row (docs/ui-patterns.md "One control row"): the four views as the compact tabs and, when the view has weeks, the week select on the same line (RecapWeekView and LeagueRoundupTab put it here with PageControl). */}
         <PageControlsRow testId="league-memory-controls" wrap>
           <ViewTabs label="League memory view" className="flex-1 min-w-[17rem]!" value={view} options={MEMORY_VIEWS.map((v) => ({ value: v, label: v }))} onChange={(value) => setView(value as MemoryView)} />
+          {embedded ? (
+            <span className="min-w-0 flex-1 break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="recap-league-name">
+              {leagueName}
+            </span>
+          ) : null}
         </PageControlsRow>
-        {embedded ? (
-          <span className="min-w-0 break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="recap-league-name">
-            {leagueName}
-          </span>
-        ) : null}
         {body}
         {view === "Recaps" ? (
           <SeasonWrappedLauncher label="Your season, wrapped" itemId={leagueId} variant="secondary" load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />

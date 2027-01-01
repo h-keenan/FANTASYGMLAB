@@ -94,7 +94,7 @@ export function SnapshotTile({
   wrapNote?: boolean;
   /** Equal-column strip form: no min width, tighter padding, smaller value. */
   compact?: boolean;
-  /** Half-height strip tile (GM Plan overview): tight label (no glyph, so a full label fits four-up at 390px) over a one-line value with its note inline. */
+  /** Half-height strip tile (GM Plan overview): tight label (no glyph, so a full label fits four-up at 390px) over a value with its note inline; a note that does not fit goes under the value, never past the tile. */
   dense?: boolean;
   /** Reserves two label lines so wrapped labels (Power Rank) and one-line
    * ones (Record) keep their values on the same line across a 4-up strip. */
@@ -103,14 +103,14 @@ export function SnapshotTile({
   if (dense) {
     return (
       <div
-        className="glass-surface flex min-w-0 flex-col items-center gap-0.5 px-1 py-1.5 text-center"
+        className="glass-surface flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center"
         style={tone === "premium" ? { borderColor: "var(--color-accent)" } : undefined}
         data-dense-tile=""
       >
         <span data-tile-label="" className="flex max-w-full items-center gap-0.5 text-caption leading-tight" style={{ color: "var(--color-text-muted)" }}>
-          <span className="truncate">{label}</span>
+          <span className="min-w-0 break-words">{label}</span>
         </span>
-        <span className="flex max-w-full items-baseline justify-center gap-1 whitespace-nowrap tabular-nums leading-none">
+        <span className="flex max-w-full flex-wrap items-baseline justify-center gap-x-1 gap-y-0.5 whitespace-nowrap tabular-nums leading-none">
           <span style={{ font: "var(--type-primary-metric)", fontSize: "var(--text-body-lg)", color: tone === "risk" ? "var(--color-warning)" : tone === "positive" ? "var(--color-success)" : "var(--color-text-primary)" }}>
             <Money>{value}</Money>
           </span>

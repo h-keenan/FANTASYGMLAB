@@ -16,7 +16,7 @@ const TONE_COLOR = { good: "var(--color-success)", neutral: "var(--color-text-pr
 
 /**
  * The 3-4 big-number tiles under the hero (this season's PPG, usage, last four weeks, next game). Takes the models from
- * lib/playerPage; renders nothing when none is known. `compact` is the one-line strip (the signed-in player page): smaller values, four across, two by two under 360px. Colour never goes red: good is green, everything else is text.
+ * lib/playerPage; renders nothing when none is known. `compact` is the one-line strip (the signed-in player page): smaller values, two by two on a phone, four across when wider. Colour never goes red: good is green, everything else is text.
  * Mobile twin: mobile/src/components/PlayerStatTiles.tsx.
  */
 export function PlayerStatTiles({ tiles, label = "Season at a glance", wrapTile, testId = "player-stat-tiles", compact = false }: { compact?: boolean; tiles: readonly PlayerTile[]; label?: string; /** Wraps one tile (the in-app profile makes Value a tap-for-why trigger). */ wrapTile?: (key: string, node: ReactNode) => ReactNode; testId?: string }) {

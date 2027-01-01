@@ -369,6 +369,8 @@
 .ui-why-tile::after {
   inset: 0;
 }
+/* A tappable tile is as tall as the tiles beside it. */
+.pp-tiles > .ui-why-tile { display: grid; height: 100%; }
 .ui-why-inline:hover,
 .ui-why-inline:focus-visible {
   text-decoration: underline dotted;
