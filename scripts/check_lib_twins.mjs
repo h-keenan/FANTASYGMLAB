@@ -103,6 +103,7 @@ export const IDENTICAL = [
   "headerContext.model.ts",
   "headerPlace.ts",
   "placeSwitcher.ts",
+  "headerMenu.ts",
   "formDraft.ts",
   "deskTypes.ts", // the Desk wire shapes (moves, live games, game key players): the website reads the same endpoints as the app
   "deskStore.ts", // the Desk store (check-off queue, 404 means missing); the website's Moves page runs on it

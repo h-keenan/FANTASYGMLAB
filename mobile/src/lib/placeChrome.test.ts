@@ -33,15 +33,17 @@ test('the switcher sheet closes before it navigates, never changes the page by c
   const dispatches = sheet.match(/navigationRef\.dispatch|goToPlace\(/g) ?? [];
   const wrapped = sheet.match(/leaveThen\([\s\S]*?(navigationRef\.dispatch|goToPlace\()/g) ?? [];
   assert.equal(wrapped.length, dispatches.length, 'a navigation in the switcher is not behind leaveThen');
-  assert.match(sheet, /onPress=\{\(\) => \(r\.current \? close\(\) : leaveThen/);
-  assert.match(sheet, /onRetry=\{\(\) => \{ void refetch\(\); if \(model\.simFailed\) reloadSim\(\); \}\}/); // one Try again reloads both lists when both failed
-  assert.match(sheet, /model\.simFailed && !failed \?/);
+  assert.match(sheet, /onPress=\{\(\) => \(r\.current \? onClose\(\) : leaveThen/);
+  // Each side keeps its own Try again: the leagues list reloads the leagues, the Sim list reloads the Sim reads.
+  assert.match(sheet, /onRetry=\{\(\) => void refetch\(\)\}/);
+  assert.match(sheet, /onRetry=\{reloadSim\}/);
   assert.doesNotMatch(sheet, /['"`]Retry['"`]/);
-  assert.match(sheet, /FantasyDesk/);
-  assert.match(sheet, /Fantasy Sim/);
-  assert.match(sheet, /Add a league/);
-  assert.match(sheet, /Try the sample league/);
-  assert.match(sheet, /Value view/);
+  assert.match(sheet, /MENU_SIDES/);
+  assert.match(sheet, /MENU_COPY\.addLeague/);
+  assert.match(sheet, /startCells\(\)/);
+  assert.match(sheet, /MENU_COPY\.valueView/);
+  const menu = read('lib/headerMenu.ts');
+  for (const text of ['FantasyDesk', 'Fantasy Sim', 'Add a league', 'Try the sample league', 'Value view', 'Try again']) assert.ok(menu.includes(text), text);
 });
 
 test('switching is one navigation to the remembered page; the stack header never gets a background', () => {

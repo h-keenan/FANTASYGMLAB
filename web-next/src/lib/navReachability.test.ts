@@ -3,9 +3,11 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { placeBarTabs } from "./headerPlace";
+import { MENU_COPY, acrossCells, buildDeskMenu, buildSimMenu, footProLabel, leagueCells, playItems, simLeagueCells, startCells } from "./headerMenu";
+import { placeBarTabs, placeMenuGroup, type SimSwitches } from "./headerPlace";
 import { navSheetGroups } from "./navSheet";
 import { useNavDestinations, type NavDestination } from "./navDestinations";
+import { EMPTY_SWITCHER_SOURCES } from "./placeSwitcher";
 import { prospectsHref } from "./retiredRoutes";
 
 /**
@@ -67,5 +69,70 @@ describe("nothing reachable became unreachable", () => {
     expect(existsSync(path.join(APP_DIR, "season-forecast", "[leagueId]", "page.tsx"))).toBe(true);
     const plan = sheet("L1").flatMap((g) => g.rows).find((d) => d.label === "GM Plan")!;
     expect(plan.tabs!.find((t) => t.label === "Season Forecast")!.path).toBe("/season-forecast/L1?name=My%20League");
+  });
+});
+
+/**
+ * The header menu replaced the switcher and now holds every place and page the switcher and the More sheet list. Nothing in either may be
+ * missing from it: every switcher place, every switched-on destination of the More sheet (a league open, and none), the Fantasy Sim pages.
+ */
+describe("the header menu still reaches everything the switcher and the More sheet list", () => {
+  const ALL_ON: SimSwitches = { daily: true, gauntlet: true, chat: true };
+  const menuKeys = () => new Set([...leagueCells(), ...acrossCells("web"), ...startCells(), ...simLeagueCells(ALL_ON), ...playItems(ALL_ON)].map((c) => c.key));
+  const leagues = [{ league_id: "L1", league_name: "One" }, { league_id: "L2", league_name: "Two" }];
+  const sources = { ...EMPTY_SWITCHER_SOURCES, leagues: { status: "on" as const, data: [{ id: "S1", name: "Sim One", kind: "friends", status: "playing", is_member: true, teams: 4, week_label: "Week 1" }] } as never, games: { status: "on" as const, data: [{ id: "G1", status: "drafting", settings: { teams: 12 } }] } as never };
+
+  it("every league page of the More sheet is a cell of the league grid", () => {
+    const nav = useNavDestinations("L1", "My League");
+    const keys = new Set(leagueCells().map((c) => c.key));
+    for (const d of [...nav.coreLeagueDestinations, ...nav.gmToolsDestinations]) expect(keys.has(d.key as string), d.label).toBe(true);
+    expect(leagueCells().map((c) => c.label)).toEqual(["Today", "Team", "Matchup", "Waivers", "Trades", "Players", "Rankings", "Draft", "GM Plan", "Games", "Commish"]);
+  });
+
+  it("every general, getting-started and account row of the More sheet has a place in the menu", () => {
+    const nav = useNavDestinations(null, "");
+    const across = acrossCells("web");
+    const byLabel: Record<string, boolean> = {
+      "Your leagues": true, // the "Your leagues" list and its "All your leagues" row
+      Moves: across.some((c) => c.key === "moves"),
+      "NFL games": across.some((c) => c.key === "nfl-games"),
+      "Fantasy Sim": true, // the switch's second side
+      News: across.some((c) => c.key === "news"),
+      Social: across.some((c) => c.key === "community"),
+    };
+    for (const d of nav.generalDestinations) expect(byLabel[d.label], d.label).toBe(true);
+    expect(across.some((c) => c.key === "standing")).toBe(true); // the Standing tab of Your leagues
+    for (const d of nav.startDestinations) expect(startCells().some((c) => c.name === d.label), d.label).toBe(true);
+    expect(startCells().map((c) => c.key)).toContain("sample");
+    // Account and Pro are the foot; the plan decides the right-hand word.
+    expect(nav.accountDestinations.map((d) => d.label)).toEqual(["Pro", "Account"]);
+    expect([footProLabel(false), footProLabel(true), footProLabel(null)]).toEqual([MENU_COPY.seePro, MENU_COPY.pro, null]);
+  });
+
+  it("every place the switcher listed is in the menu: All your leagues, each league, the Sim home, Sim leagues and solo games", () => {
+    const input = { place: { kind: "all" as const }, leagues, sources, query: "", sport: null };
+    const desk = buildDeskMenu(input);
+    expect(desk.all.place.kind).toBe("all");
+    expect(desk.leagues.map((r) => r.title)).toEqual(["One", "Two"]);
+    const sim = buildSimMenu(input);
+    expect(sim.home?.place.kind).toBe("simHome");
+    expect(sim.rows.map((r) => r.place.kind).sort()).toEqual(["simLeague", "solo"]);
+  });
+
+  it("Fantasy Sim pages: every item of the Sim side menu group has a menu item (Leagues is Create or join)", () => {
+    const home = placeMenuGroup({ kind: "simHome", page: "home" }, { sim: ALL_ON })!.items.map((i) => i.key);
+    const play = new Set(playItems(ALL_ON).map((i) => i.key as string));
+    for (const key of home) expect(key === "leagues" || play.has(key), key).toBe(true);
+    const inLeague = placeMenuGroup({ kind: "simLeague", id: "S1", section: "home" }, { sim: ALL_ON })!.items.map((i) => i.key);
+    const cells = new Set(simLeagueCells(ALL_ON).map((c) => c.key));
+    for (const key of inLeague) expect(key === "sim" || cells.has(key), key).toBe(true);
+    expect(menuKeys().has("chat")).toBe(true);
+  });
+
+  it("Daily Season, The Gauntlet and Chat are drawn only when switched on", () => {
+    const off: SimSwitches = { daily: false, gauntlet: false, chat: false };
+    expect(playItems(off).map((i) => i.key)).toEqual(["home"]);
+    expect(simLeagueCells(off).map((c) => c.key)).not.toContain("chat");
+    expect(playItems({ daily: true, gauntlet: false, chat: false }).map((i) => i.key)).toEqual(["home", "daily"]);
   });
 });

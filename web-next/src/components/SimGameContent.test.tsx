@@ -1138,6 +1138,8 @@ describe("SimGameContent", () => {
       fireEvent.click(screen.getByTestId("sim-game-orb"));
       const nav = await screen.findByTestId("sim-game-nav");
       fireEvent.click(within(nav).getByRole("button", { name: /Players/ }));
+      // Reach the top however busy the machine is, then prove nothing puts the old offset back afterwards.
+      await waitFor(() => expect(scrollY).toBe(0));
       await act(async () => { await new Promise((r) => setTimeout(r, 120)); });
       expect(scrollY).toBe(0);
     });

@@ -93,7 +93,7 @@ interface Destination {
 }
 
 /** The Fantasy Sim group's icons (the same ones a real league uses for the same page where there is one). */
-const SIM_ROW_ICON: Record<string, IconName> = {
+export const SIM_ROW_ICON: Record<string, IconName> = {
   sim: 'game-controller-outline',
   home: 'home-outline',
   leagues: 'trophy-outline',
@@ -120,7 +120,7 @@ function simDestinations(colors: ThemeColors, rows: { key: string; label: string
 // One icon per catalog page (the pages themselves, their order, labels,
 // subtitles, Pro flags and group come from lib/navCatalog.ts, the list shared
 // byte-for-byte with web; the route per page is in lib/orbTabs.ts).
-const ICON_BY_PAGE: Record<string, IconName> = {
+export const ICON_BY_PAGE: Record<string, IconName> = {
   dashboard: 'flash-outline',
   'my-team': 'shirt-outline',
   matchup: 'american-football-outline',
@@ -138,7 +138,7 @@ const ICON_BY_PAGE: Record<string, IconName> = {
 };
 
 // Pages whose icon is a custom registry glyph rather than an Ionicons name.
-const TAB_BY_PAGE: Record<string, TabIconName | undefined> = { 'gm-game': 'fantasySim' };
+export const TAB_BY_PAGE: Record<string, TabIconName | undefined> = { 'gm-game': 'fantasySim' };
 
 function destinationFor(colors: ThemeColors, page: NavCatalogPage): Destination {
   return {

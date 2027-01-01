@@ -94,15 +94,16 @@ describe("ShellHeader", () => {
     expect(screen.queryByTestId("header-ribbon")).toBeNull();
   });
 
-  it("tapping the identity opens the switcher sheet with league cards, the connect row and the sample league", async () => {
+  it("tapping the identity opens the menu with league cards, the connect link and the sample league", async () => {
     render(<ShellHeader actions={null} />);
     fireEvent.click(screen.getByTestId("league-identity"));
-    expect(await screen.findByRole("dialog", { name: "Your leagues" })).toBeInTheDocument();
-    // "All your leagues" and the two leagues, then "Fantasy Sim home": one list, two groups.
-    await waitFor(() => expect(screen.getAllByTestId("place-row")).toHaveLength(4));
+    expect(await screen.findByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+    // The two leagues, then "All your leagues"; Fantasy Sim home is on the other side of the switch.
+    await waitFor(() => expect(screen.getAllByTestId("place-row")).toHaveLength(3));
     expect(screen.getByRole("link", { name: /Add a league/ })).toHaveAttribute("href", "/connect-league");
     expect(screen.getByRole("link", { name: /Try the sample league/ })).toHaveAttribute("href", "/sample-league");
-    expect(screen.getByRole("button", { name: /Fantasy Sim home/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Fantasy Sim" }));
+    expect(await screen.findByRole("button", { name: /Fantasy Sim home/ })).toBeInTheDocument();
     // 2 leagues: no search field (it shows from 6).
     expect(screen.queryByRole("searchbox", { name: "Search leagues" })).toBeNull();
   });
@@ -112,7 +113,7 @@ describe("ShellHeader", () => {
     render(<ShellHeader actions={null} />);
     fireEvent.click(screen.getByTestId("league-identity"));
     expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent(/Couldn't load your (other )?leagues/);
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1)); // both lists failing still means one button
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1)); // each side has its own; only the side showing has its button
     saved([{ league_id: "L1", league_name: "A" }, { league_id: "L2", league_name: "B" }]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.queryByTestId("league-switcher-error")).toBeNull());
