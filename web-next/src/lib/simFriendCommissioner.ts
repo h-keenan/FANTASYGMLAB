@@ -8,7 +8,8 @@ import { countdownText, localDayTimeText, localTimeText, parseWhen } from "./sim
 
 // ----------------------------------------------------------------------------------------------------------- types
 
-export type SeatState = "person" | "ai" | "open";
+/** `removed` only before the start: a person the commissioner removed from the lobby (they can be invited back). */
+export type SeatState = "person" | "ai" | "open" | "removed";
 
 export interface CommissionerSeat {
   team_id: string;
@@ -50,6 +51,9 @@ export interface CommissionerTools {
   transfer: CommissionerTeamTool;
   /** The league's on or off switches (AI GM takes over, best lineup, free pickups). `keys` are the ones this league has. */
   rules?: CommissionerTool & { keys: string[] };
+  /** Before the start only: who can join ("invite" or "public") and the league code. */
+  visibility?: CommissionerTool & { current: "invite" | "public" };
+  new_code?: CommissionerTool & { code: string };
 }
 
 export interface CommissionerClock {
@@ -85,6 +89,8 @@ export interface CommissionerNotAvailable {
 
 /** `friend.commissioner` of GET /leagues/{id}. Every member gets seats, clock and pause; only the commissioner gets `tools`. */
 export interface FriendCommissioner {
+  /** `lobby` for a league that has not started: the same tools page, with the tools that fit before the first game. */
+  stage?: "lobby";
   is_commissioner: boolean;
   /** False until the server's commissioner tables exist: then there are no tools to show. */
   available: boolean;
@@ -96,6 +102,16 @@ export interface FriendCommissioner {
   tools: CommissionerTools | null;
   locked: Record<string, CommissionerLocked>;
   not_available: Record<string, CommissionerNotAvailable>;
+}
+
+/** GET /lobbies/{code}/commissioner: the block of a lobby that has not started (`stage` "lobby"), tools only for its commissioner. */
+export interface LobbyCommissionerResponse {
+  ok: boolean;
+  reason: string;
+  message?: string;
+  commissioner?: FriendCommissioner;
+  name?: string;
+  code?: string;
 }
 
 export type CommissionerAction =
@@ -111,6 +127,8 @@ export type CommissionerAction =
   | "close"
   | "invite-back"
   | "make-commissioner"
+  | "visibility"
+  | "new-code"
   | "rules";
 
 export interface CommissionerResponse {
@@ -131,6 +149,9 @@ export interface CommissionerResponse {
   team_id?: string;
   barred?: boolean;
   is_host?: boolean;
+  /** `new-code`: the league's new code. `visibility`: who can join now. */
+  code?: string;
+  visibility?: string;
   /** `rules`: what each switch is now, and for each one that changed when it counts from. */
   switches?: Record<string, boolean>;
   takes_effect?: Record<string, string>;
@@ -278,7 +299,7 @@ export function nextGameText(iso: string | null | undefined, locale?: string, ti
 
 // ------------------------------------------------------------------------------------------------------------- rows
 
-export type ToolKey = "rename" | "week_length" | "game_time" | "extend" | "pause" | "rules";
+export type ToolKey = "rename" | "week_length" | "game_time" | "extend" | "pause" | "rules" | "visibility" | "new_code";
 
 export interface CommissionerRow {
   key: ToolKey;
@@ -318,6 +339,7 @@ export function trimDays(days: number): string {
 export function commissionerRows(c: FriendCommissioner, nowMs: number, locale?: string, timeZone?: string): CommissionerRow[] {
   const t = c.tools;
   if (!t) return [];
+  if (c.stage === "lobby") return lobbyCommissionerRows(c, nowMs, locale, timeZone);
   const paused = c.pause.paused;
   const pauseTool = paused ? t.resume : t.pause;
   const next = nextGameText(c.clock.next_due_at, locale, timeZone);
@@ -341,6 +363,18 @@ export function commissionerRows(c: FriendCommissioner, nowMs: number, locale?: 
     rows.push({ key: "rules", title: COMMISSIONER_RULES_TITLE, value: sw.map((x) => x.text).join(". "), available: t.rules.available, message: t.rules.message });
   }
   return paused ? [pauseRow, ...rows] : [...rows, pauseRow];
+}
+
+export const VISIBILITY_WORDS = { invite: "Invite only", public: "Public" } as const;
+
+/** The rows before the start: the league name, who can join and the code. The clock and the pause begin with the season. */
+function lobbyCommissionerRows(c: FriendCommissioner, nowMs: number, locale?: string, timeZone?: string): CommissionerRow[] {
+  const t = c.tools!;
+  const rows: CommissionerRow[] = [{ key: "rename", title: "League name", value: t.rename.current, available: t.rename.available, message: t.rename.message }];
+  if (t.visibility) rows.push({ key: "visibility", title: "Who can join", value: VISIBILITY_WORDS[t.visibility.current] ?? t.visibility.current, available: t.visibility.available, message: t.visibility.message });
+  if (t.game_time?.available) rows.push({ key: "game_time", title: "Game time", value: t.game_time.current ? gameTimeLocalText(t.game_time.current, nowMs, locale, timeZone) : "Set at the start", available: true, message: "" });
+  if (t.new_code) rows.push({ key: "new_code", title: "League code", value: t.new_code.code, available: t.new_code.available, message: t.new_code.message });
+  return rows;
 }
 
 /** The line a row shows: its value, and when the tool is not available, the server's reason after it. */
@@ -457,6 +491,10 @@ function doneLines(action: CommissionerAction, res: CommissionerResponse, ctx: O
       return [`${team} is closed. An AI GM keeps running it.`];
     case "invite-back":
       return [`${team} is open for the person you removed to come back.`];
+    case "visibility":
+      return [res.changed === false ? COMMISSIONER_NOTHING_CHANGED : res.visibility === "public" ? "The league is public now. Anyone can find it in the list." : "The league is invite only now. People need the code."];
+    case "new-code":
+      return [`The new code is ${res.code}. The old code and old links no longer work. People already in stay in.`];
     case "make-commissioner":
       return [res.is_host === false ? "That person left, so the role went to the longest standing member." : `The person who runs ${team} is the commissioner now.`];
   }
@@ -490,15 +528,18 @@ export interface SeatAction {
 
 /** Who runs a team, in a few words. */
 export function seatLine(seat: CommissionerSeat): string {
+  if (seat.state === "removed") return "Removed. They cannot join with the code until you invite them back.";
   const who = seat.state === "person" ? (seat.is_you ? "You" : "A person") : seat.state === "ai" ? "AI GM" : seat.untouched ? "Open, nobody runs it until a new manager takes it" : "Open for a new manager";
   return seat.is_host ? `${who}, commissioner` : who;
 }
 
 export function seatTagLabel(seat: CommissionerSeat): string {
+  if (seat.state === "removed") return "Removed";
   return seat.state === "open" ? "Open" : seat.state === "ai" ? "AI GM" : seat.is_host ? "Commissioner" : "";
 }
 
 export function seatsSummary(seats: CommissionerSeat[]): string {
+  if (seats.some((s) => s.state === "removed")) seats = seats.filter((s) => s.state !== "removed");
   const people = seats.filter((s) => s.state === "person").length;
   const open = seats.filter((s) => s.state === "open").length;
   const ai = seats.length - people - open;
@@ -510,14 +551,16 @@ export function seatsSummary(seats: CommissionerSeat[]): string {
 const has = (tool: CommissionerTeamTool | undefined, id: string) => Boolean(tool?.available && tool.teams?.includes(id));
 
 /** Only the actions that fit this seat and that the server says work right now. */
-export function seatActions(seat: CommissionerSeat, tools: CommissionerTools | null): SeatAction[] {
+export function seatActions(seat: CommissionerSeat, tools: CommissionerTools | null, lobby = false): SeatAction[] {
   if (!tools || seat.is_you) return [];
   const out: SeatAction[] = [];
   const id = seat.team_id;
-  if (seat.state === "person") {
+  if (seat.state === "removed") {
+    if (has(tools.invite_back, id)) out.push({ action: "invite-back", label: "Invite back", note: "They can join with the code again.", confirm: false, danger: false });
+  } else if (seat.state === "person") {
     if (has(tools.hand_to_ai, id)) out.push({ action: "hand-to-ai", label: "Hand to AI GM", note: "An AI GM runs the team. The person can take an open seat later.", confirm: false, danger: false });
     if (has(tools.transfer, id)) out.push({ action: "make-commissioner", label: "Make commissioner", note: "They get these tools and you lose them.", confirm: true, danger: false });
-    if (has(tools.remove_member, id)) out.push({ action: "remove", label: "Remove", note: "They leave the league and cannot come back unless you invite them.", confirm: true, danger: true });
+    if (has(tools.remove_member, id)) out.push({ action: "remove", label: "Remove", note: lobby ? "They leave the lobby and cannot join with the code unless you invite them back." : "They leave the league and cannot come back unless you invite them.", confirm: true, danger: true });
   } else if (seat.state === "ai") {
     if (has(tools.open_seat, id)) out.push({ action: "open", label: "Open for a new manager", note: "Anyone with the league code can take this team as it stands.", confirm: false, danger: false });
     if (has(tools.invite_back, id)) out.push({ action: "invite-back", label: "Invite back", note: "Opens the team for the person you removed.", confirm: false, danger: false });
@@ -533,12 +576,15 @@ export function seatActions(seat: CommissionerSeat, tools: CommissionerTools | n
 export function seatBlockedText(seat: CommissionerSeat, tools: CommissionerTools | null): string {
   if (seat.is_you) return COMMISSIONER_YOUR_TEAM;
   if (!tools) return COMMISSIONER_NO_ACTIONS;
-  const tool = seat.state === "person" ? tools.remove_member : seat.state === "open" ? tools.close_seat : tools.open_seat;
+  const tool = seat.state === "person" ? tools.remove_member : seat.state === "removed" ? tools.invite_back : seat.state === "open" ? tools.close_seat : tools.open_seat;
   return !tool.available && tool.message ? tool.message : COMMISSIONER_NO_ACTIONS;
 }
 
 /** The second step for Remove and Make commissioner, in plain words. */
-export function seatConfirmText(action: SeatActionKey, teamName: string): string {
+export function seatConfirmText(action: SeatActionKey, teamName: string, lobby = false): string {
+  if (action === "remove" && lobby) {
+    return `Remove the person who runs ${teamName}? They leave the lobby and cannot join with the code unless you invite them back.`;
+  }
   if (action === "remove") {
     return `Remove the person who runs ${teamName}? They leave the league and cannot come back unless you invite them back. An AI GM runs the team and keeps its players and record.`;
   }

@@ -19,6 +19,10 @@ export interface SimInvite {
   host_team?: string | null;
   teams?: number;
   seats_filled?: number;
+  /** Teams a person could take: the empty seats of a lobby, or the teams a started league's commissioner opened. */
+  seats_open?: number;
+  /** The league's main rules in two short lines (scoring, draft). */
+  rules?: string[];
   seats?: SimInviteSeat[];
   starts_text?: string;
   week_hours?: number;
@@ -47,6 +51,7 @@ export type InviteView = "open" | "full" | "started" | "gone" | "offline" | "bus
 
 export function inviteView(p: SimInvitePreview): InviteView {
   if (p.ok && p.invite) {
+    if (p.invite.status === "started" && (p.invite.seats_open ?? 0) > 0) return "open"; // the commissioner opened a team of a running league
     if (p.invite.status === "open" || p.invite.status === "full" || p.invite.status === "started") return p.invite.status;
     return "gone";
   }
@@ -100,7 +105,7 @@ export function inviteSeats(invite: SimInvite): InviteSeatDraw[] {
   return out;
 }
 
-export type InviteFactGlyph = "people" | "clock" | "trophy";
+export type InviteFactGlyph = "people" | "clock" | "trophy" | "star" | "sort";
 export interface InviteFact {
   glyph: InviteFactGlyph;
   /** The leading bold part ("4 of 10") and the rest ("seats taken"), so the words around a number can be styled alike on both screens. */
@@ -113,10 +118,12 @@ export function inviteFacts(invite: SimInvite): InviteFact[] {
   const total = invite.teams ?? 0;
   const season = invite.season_text ?? "Full season with playoffs";
   const week = invite.week_text ? `, ${invite.week_text.charAt(0).toLowerCase()}${invite.week_text.slice(1)}` : "";
+  const rules: InviteFact[] = (invite.rules ?? []).slice(0, 2).filter((r) => r.trim()).map((text, i) => ({ glyph: i === 0 ? "star" : "sort", text }));
   return [
     { glyph: "people", strong: `${filled} of ${total}`, text: "seats taken" },
     { glyph: "clock", text: invite.starts_text ?? "Starts when the commissioner starts it" },
     { glyph: "trophy", text: `${season}${week}` },
+    ...rules,
   ];
 }
 
@@ -128,7 +135,7 @@ export function inviteStateCopy(view: InviteView, invite?: SimInvite): { title: 
     case "full":
       return { title: `${name} is full`, body: `Every seat is taken. Ask ${host} if a seat opens up, or start a league of your own.` };
     case "started":
-      return { title: `${name} has already started`, body: `The draft is under way, so new people cannot join. Ask ${host} if a team is open.` };
+      return { title: `${name} has already started`, body: `New people can only join a team the commissioner opens. Ask ${host} if one is open.` };
     case "gone":
       return { title: "We can't find that league", body: "Check the link or code with whoever sent it. The league may have been closed." };
     case "busy":

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
+import Input from './Input';
 import ListRow from './ListRow';
 import SegmentedTabBar from './SegmentedTabBar';
 import { ExpandRow } from './ExpandRow';
@@ -23,6 +24,8 @@ import {
   FRIEND_SETTINGS_SAVE,
   FRIEND_SETTINGS_SHOW,
   FRIEND_SETTINGS_TITLE,
+  FRIEND_TEAM_NAME_LABEL,
+  FRIEND_TEAM_NAME_SAVE,
   friendChangeLines,
   friendChangesShown,
   friendChoiceText,
@@ -301,6 +304,40 @@ export function FriendChanges({ changes }: { changes: FriendChange[] | undefined
       </Surface>
       {hidden > 0 || all ? <Button label={all ? 'Show fewer' : `Show all ${lines.length + hidden}`} variant="ghost" onPress={() => setAll((v) => !v)} /> : null}
     </View>
+  );
+}
+
+/** Any person in a lobby that has not started changes their own team name here (the commissioner too). */
+export function LobbyTeamName({ code, current, onSaved }: { code: string; current: string; onSaved: () => void }) {
+  const styles = useFriendStyles();
+  const [name, setName] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const same = name.trim() === current || !name.trim();
+  const save = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api.setSimLobbyTeamName(code, name.trim());
+      if (res.ok) onSaved();
+      else setError(res.message || 'Could not save the team name. Try again.');
+    } catch (e) {
+      setError(simErrorText(e, 'Could not save the team name. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Surface>
+      <View style={styles.stack} testID="lobby-team-name">
+        <View style={styles.tight}>
+          <AppText style={styles.label}>{FRIEND_TEAM_NAME_LABEL}</AppText>
+          <Input value={name} maxLength={40} accessibilityLabel={FRIEND_TEAM_NAME_LABEL} onChangeText={setName} />
+        </View>
+        {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
+        <Button label={FRIEND_TEAM_NAME_SAVE} variant="secondary" loading={busy} disabled={same} disabledReason="Change the name to save." onPress={() => void save()} />
+      </View>
+    </Surface>
   );
 }
 

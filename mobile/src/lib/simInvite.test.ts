@@ -29,3 +29,16 @@ test('copy has no em-dash, no emoji and says Try again', () => {
   assert.equal(inviteTeamName('maple'), "maple's Team");
   assert.equal(inviteTeamName(''), '');
 });
+
+test('the started card never says the draft is under way, and points at a team the commissioner opens', () => {
+  const c = inviteStateCopy('started', invite);
+  assert.doesNotMatch(c.body, /under way|draft/i);
+  assert.match(c.body, /commissioner opens/);
+});
+
+test('a started league with a team the commissioner opened offers the join, and the rules show as lines', () => {
+  const started: SimInvite = { ...invite, status: 'started', seats_open: 1, rules: ['Scoring: PPR', 'Automatic, the computer drafts'] };
+  assert.equal(inviteView({ ok: true, reason: '', invite: started }), 'open');
+  assert.equal(inviteView({ ok: true, reason: '', invite: { ...started, seats_open: 0 } }), 'started');
+  assert.deepEqual(inviteFacts(started).slice(3).map((f) => f.text), ['Scoring: PPR', 'Automatic, the computer drafts']);
+});

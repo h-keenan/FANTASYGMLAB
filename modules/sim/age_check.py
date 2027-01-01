@@ -137,6 +137,32 @@ def decide(backend: Any, user_id: str, birth_month: Any = None, birth_year: Any 
     return Decision(True, stored=OK)
 
 
+SUPPORT_FIELD = "age_supported"
+
+
+def supports_answer(body: Mapping[str, Any] | None) -> bool:
+    """True when the client says it can show the birth step (``age_supported: true``). App builds from before this field cannot, so they never get ``age_needed``."""
+
+    return isinstance(body, Mapping) and body.get(SUPPORT_FIELD) is True
+
+
+def gate(backend: Any, user_id: str, body: Mapping[str, Any] | None, now: datetime | None = None) -> Decision:
+    """THE check for putting a person in a league with other people (a friends lobby: create, join, a seat taken in a running league; a public league join).
+
+    * under 13 on file: always refused, whatever the client is or sends;
+    * 13 or older on file: allowed;
+    * nothing on file: a client that says it supports the question (``supports_answer``) gets ``age_needed`` (or its date is read and stored, as ``decide``
+      does); a client that does not say so cannot answer, so it is let through as before and nothing is stored."""
+
+    month, year = from_body(body)
+    if month is None and year is None and not supports_answer(body):
+        have = stored(backend, user_id)
+        if have == UNDER:
+            return Decision(False, UNDER_REASON, MESSAGES[UNDER_REASON], UNDER)
+        return Decision(True, stored=have)
+    return decide(backend, user_id, month, year, now)
+
+
 def from_body(body: Mapping[str, Any] | None) -> tuple[Any, Any]:
     """The month and year a request carries (``birth_month``, ``birth_year``). Nothing else of the body is read."""
 
@@ -144,4 +170,4 @@ def from_body(body: Mapping[str, Any] | None) -> tuple[Any, Any]:
     return raw.get("birth_month"), raw.get("birth_year")
 
 
-__all__ = ["MIN_AGE", "RULE_VERSION", "TABLE", "Decision", "decide", "result_for", "stored", "from_body", "MESSAGES", "NEEDED", "UNDER_REASON", "INVALID"]
+__all__ = ["SUPPORT_FIELD", "gate", "supports_answer", "MIN_AGE", "RULE_VERSION", "TABLE", "Decision", "decide", "result_for", "stored", "from_body", "MESSAGES", "NEEDED", "UNDER_REASON", "INVALID"]

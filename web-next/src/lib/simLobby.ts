@@ -45,7 +45,10 @@ export interface SimLobby {
   settings?: FriendLobbyExtras["settings"];
   shared?: boolean;
   league_id?: string | null;
+  result_league_id?: FriendLobbyExtras["result_league_id"];
   league_status?: FriendLobbyExtras["league_status"];
+  game_time_utc?: FriendLobbyExtras["game_time_utc"];
+  first_game_at?: FriendLobbyExtras["first_game_at"];
   changes?: FriendLobbyExtras["changes"];
   season_weeks?: number;
   left?: boolean;
@@ -104,6 +107,9 @@ export interface SimLobbyCreateBody {
   settings?: Record<string, FriendValue>;
   /** The draft choice, in the same call (friend leagues). Without it the league has the automatic draft. */
   draft?: DraftChoiceBody;
+  /** The birth month and year, sent once after the server asked for them (``age_needed``). Only the yes/no answer is kept. */
+  birth_month?: number;
+  birth_year?: number;
 }
 
 export const LOBBY_SEASON_WEEKS = 17;

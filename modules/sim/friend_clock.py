@@ -111,6 +111,29 @@ def with_first_game(league: Mapping[str, Any], first_due: datetime) -> dict[str,
     return {**settings, "game_clock": {"tz": zone.key, "local": first_due.astimezone(zone).strftime("%H:%M")}}
 
 
+def chosen_clock(row: Mapping[str, Any]) -> dict[str, str] | None:
+    """The game time a commissioner picked in the lobby (kept in the lobby's own rules JSON, see friend_commissioner.py): ``{"tz", "local"}``.
+    None when none was picked, which is every league that starts as it always has."""
+
+    rules = row.get("rules") if isinstance(row.get("rules"), Mapping) else {}
+    raw = (rules.get("lobby") or {}).get("game_clock") if isinstance(rules.get("lobby"), Mapping) else None
+    if not isinstance(raw, Mapping) or (zone := zone_info(raw.get("tz"))) is None or (parts := _hhmm(raw.get("local"))) is None:
+        return None
+    return {"tz": zone.key, "local": f"{parts[0]:02d}:{parts[1]:02d}"}
+
+
+def snap_first_game(league: Mapping[str, Any], first_due: datetime) -> datetime:
+    """The first game of a league whose commissioner picked a game time before the start: the first time the wall clock shows it at or after
+    the usual first game (one week length after the start), so it never comes earlier than members were told. Any other league: unchanged."""
+
+    zoned = zoned_clock(league)
+    if zoned is None:
+        return first_due
+    zone, local = zoned
+    at = _zoned_day(first_due, local, zone)
+    return at if at >= first_due else _zoned_day(first_due, local, zone, 1)
+
+
 def _resolve(day: date, hhmm: str, zone: ZoneInfo) -> datetime:
     """The UTC instant of ``hhmm`` on a calendar day in ``zone``. A time the clocks skip (spring forward) runs after the gap; a doubled time
     (fall back) runs at its first pass. So every day has exactly one game time."""

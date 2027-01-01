@@ -13,6 +13,7 @@ export default function SimLobbyDetailScreen({ navigation, route }: NativeStackS
       onOpenHub={() => navigation.popTo('SimLobby')}
       onOpenDraft={(gameId) => navigation.navigate('GmGame', { gameId })}
       onOpenLeague={(id) => navigation.replace('SimLeagueDetail', { id })}
+      onOpenSeason={(id) => navigation.navigate('SimLeagueSeason', { id })}
     />
   );
 }

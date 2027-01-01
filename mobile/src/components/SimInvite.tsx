@@ -190,8 +190,8 @@ export function SimInviteSignedOut({ code, onAccount }: { code: string; onAccoun
               </View>
               <Seats code={code} invite={invite} styles={styles} colors={colors} />
               <View style={{ gap: spacing.sm }}>
-                {inviteFacts(invite).map((f) => (
-                  <View key={f.glyph} style={styles.fact}>
+                {inviteFacts(invite).map((f, i) => (
+                  <View key={`${f.glyph}-${i}`} style={styles.fact}>
                     <Icon name={f.glyph} size="md" color={colors.accent} />
                     <AppText style={styles.factText}>
                       {f.strong ? <AppText style={styles.factStrong}>{f.strong} </AppText> : null}

@@ -508,3 +508,9 @@ test("the create form's draft summary follows the choice", () => {
   assert.equal(draftChoiceSummary({ type: "live", when: "manual", seconds: 60, startAt: "" }, false), "Live, pick a time, 60 seconds a pick");  // a server without "when I start it"
   assert.equal(draftChoiceSummary({ type: "auto", when: "manual", seconds: 90, startAt: "" }), "Automatic, the computer drafts");
 });
+
+test("the start prompt does not say nobody else can join: a team the commissioner opens later can be taken", () => {
+  assert.doesNotMatch(draftStartPrompt(null), /nobody else can join/);
+  assert.match(draftStartPrompt(null), /join a team you open later/);
+  assert.match(draftStartPrompt({ type: "live", text: "t", seconds: 90, start_at: null, start_text: null }), /join a team you open later/);
+});

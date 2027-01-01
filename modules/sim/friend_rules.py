@@ -32,6 +32,8 @@ TRADE_REVIEWS = ("none", "commissioner")
 TRADE_DEADLINE_WEEKS = (6, 8, 10, 12)  # regular season weeks; "none" keeps trading open until the playoffs start
 NO_DEADLINE = "none"
 _REVIEW_TEXT = {"none": "Trades go through when both managers agree", "commissioner": "The commissioner can approve or veto every trade"}
+# What the rule says once it is the league's rule: the commissioner's own trades are never reviewed (friend_trades.py), and the words say so.
+_REVIEW_SAID = {"commissioner": "The commissioner can approve or veto every trade except the commissioner's own"}
 
 
 # The commissioner's live switches. All default ON, and a lobby or league stores one only when it is OFF, so every answer that never changed one is
@@ -221,7 +223,7 @@ def say(key: str, value: Any, *, names: Mapping[str, str] | None = None) -> str:
     if key == "trade_deadline":
         return "No deadline until the playoffs" if value == NO_DEADLINE else f"After week {value}"
     if key == "trade_review":
-        return _REVIEW_TEXT[value]
+        return _REVIEW_SAID.get(value, _REVIEW_TEXT[value])
     if key == "waiver":
         return waiver_text(value)
     mode = value.get("mode", "lot")

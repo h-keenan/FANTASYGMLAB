@@ -15,6 +15,7 @@ from typing import Any, Callable, Mapping
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
+from modules.sim import age_check
 from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
 from modules.sim import friend_ai_trades_view as ai_trades_view
@@ -75,7 +76,7 @@ def add_league_routes(
         mine = next((m for m in s.members([league_id])[league_id] if str(m["user_id"]) == uid and m.get("status") in GONE), None)
         if mine is None:
             return out
-        return commissioner.say("removed_from_league" if mine.get("status") == "removed" else "left_league")
+        return commissioner.say_gone(mine.get("status"), row)
 
     def guarded(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
@@ -258,6 +259,10 @@ def add_league_routes(
     @guarded
     def join(league_id: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
         uid, s = uid_of(user), store()
+        already = any(str(m["user_id"]) == uid for m in s.members([league_id]).get(league_id, []))  # people already in are never sent away
+        decision = age_check.gate(s.b, uid, body, now()) if not already else age_check.Decision(True)  # a public league puts you with other people: the one age gate
+        if not decision.allowed:
+            return {"ok": False, "reason": decision.reason, "message": decision.message, "league": None}
         out = core.join_league(s, league_id, uid, str((body or {}).get("team_name") or ""), now())
         row, members = loaded(s, league_id)
         private = row is not None and row.get("variant") in ("private", "gauntlet")  # a friend league or a Gauntlet pool shows nothing to someone who is not in it
@@ -281,7 +286,7 @@ def add_league_routes(
         if row is None or not inside and (row["status"] != "open" or hidden):
             out = next((m for m in members if str(m["user_id"]) == uid and m.get("status") in GONE), None) if private else None
             if out is not None:  # somebody the commissioner removed (or handed to an AI GM) is told so, not "not found"
-                return commissioner.say("removed_from_league" if out.get("status") == "removed" else "left_league")
+                return commissioner.say_gone(out.get("status"), row)
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
             extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
@@ -400,10 +405,12 @@ def add_league_routes(
                                  "detail": f"{waiting} offer{'s' if waiting != 1 else ''} waiting for you." if waiting else "No offers waiting."})
         return shaped
 
-    def game_seen(league_id: str, user: dict[str, Any], have: Mapping[str, Any] | None = None, also: dict[str, Any] | None = None):
+    def game_seen(league_id: str, user: dict[str, Any], have: Mapping[str, Any] | None = None, also: dict[str, Any] | None = None, *, former_ok: bool = False):
         """``(store, row, members, Seen)`` or the reply to send instead. ``have`` is what a page that already read this league gives (``ctx``,
         ``me``, ``state`` and ``reported``, as ``friend_trades_view.centre`` keeps them) so none of it is read twice. ``also`` is ``{"read": fn}``
-        for one more read of a friends league that the same round can carry; its answer is left in ``also["out"]``."""
+        for one more read of a friends league that the same round can carry; its answer is left in ``also["out"]``.
+        ``former_ok`` (the game, result, recap and wrapped reads only): somebody who left or was removed reads their own old team once the
+        league has ENDED, read only. While it runs, and for every other read, they are out as before."""
 
         uid, s = uid_of(user), store()
         if have is not None:
@@ -412,6 +419,8 @@ def add_league_routes(
         else:
             row, members = loaded(s, league_id)
             member = seat_in(members, uid) if row is not None else None  # what ``s.member`` reads, from the list just loaded
+            if member is None and former_ok and row is not None and row.get("variant") == "private" and row["status"] == "complete":
+                member = next((m for m in members if str(m["user_id"]) == uid and m.get("status") in GONE and m.get("tid")), None)
         if row is None or member is None:
             return core.reply("not_member" if row is not None and row.get("variant") != "private" else "league_not_found")
         if not member.get("tid"):
@@ -435,7 +444,7 @@ def add_league_routes(
     @guarded
     def league_game(league_id: str, user: dict[str, Any] = Depends(require_user)):
         also: dict[str, Any] = {"read": lambda: trades.waiting_players(store(), league_id)}
-        got = game_seen(league_id, user, also=also)
+        got = game_seen(league_id, user, also=also, former_ok=True)
         if isinstance(got, dict):
             return got
         _, row, _, seen = got
@@ -587,7 +596,7 @@ def add_league_routes(
         """The recap of a played week (the last one by default), as the solo game writes it for this member's team: their game, bench, moves
         and rival line included, never another person's queued moves. Nothing is played to answer it."""
 
-        got = game_seen(league_id, user)
+        got = game_seen(league_id, user, former_ok=True)
         if isinstance(got, dict):
             return got
         s, seen = got[0], got[3]
@@ -601,7 +610,7 @@ def add_league_routes(
         """The solo "season in review" for this member's team once the league is complete: grade, decisions that mattered (what their own
         team would have done), the season review and the final table. The league's own results page keeps the league's final standings."""
 
-        got = game_seen(league_id, user)
+        got = game_seen(league_id, user, former_ok=True)
         if isinstance(got, dict):
             return got
         s, seen = got[0], got[3]
@@ -615,7 +624,7 @@ def add_league_routes(
     def league_game_wrapped(league_id: str, user: dict[str, Any] = Depends(require_user)):
         """Season Wrapped for this member's team: the whole season once the league is complete, "so far" while it plays."""
 
-        got = game_seen(league_id, user)
+        got = game_seen(league_id, user, former_ok=True)
         if isinstance(got, dict):
             return got
         s, seen = got[0], got[3]

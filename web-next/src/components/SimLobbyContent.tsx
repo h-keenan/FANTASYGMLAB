@@ -19,11 +19,13 @@ import { InfoCard, SeatBar } from "@/components/SimSetupParts";
 import { SimBirthFields } from "@/components/SimBirthFields";
 import { FriendDraftList } from "@/components/SimFriendDraftList";
 import { FriendDrafting } from "@/components/SimFriendLeagueParts";
-import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from "@/components/SimFriendSettings";
+import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary, LobbyTeamName } from "@/components/SimFriendSettings";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
+import { useNow } from "@/components/SimLeagueHooks";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
+import { COMMISSIONER_TITLE, viewerTimeZone } from "@/lib/simFriendCommissioner";
 import { JoinWithCode } from "@/components/JoinWithCode";
 import { Tag } from "@/components/ui/Tag";
 import { useRequireUsername } from "@/context/UsernameGateContext";
@@ -64,6 +66,11 @@ import {
   FRIEND_CREATE_NOTE,
   FRIEND_COMMISSIONER,
   FRIEND_LEFT_BODY,
+  FRIEND_LEFT_BODY_ENDED,
+  FRIEND_LEFT_BODY_READ,
+  LOBBY_COMMISSIONER_NOTE,
+  lobbyDeletePrompt,
+  FRIEND_LEFT_READ_ACTION,
   FRIEND_LEFT_TITLE,
   FRIEND_OPENING,
   FRIEND_SETTINGS_EDIT,
@@ -79,6 +86,7 @@ import {
   friendRefusal,
   friendStage,
   friendStatusNote,
+  firstGameLine,
   lobbyOpenTarget,
   type FriendOptions,
   type FriendRefusal,
@@ -244,7 +252,7 @@ export function SimLobbyCreate() {
   const [realOptions, setRealOptions] = useState<RealOptions | null>(null);
   const [kind, setKind] = useState<"sim" | "real">("sim");
   const [birth, setBirth] = useState<BirthPick>(EMPTY_BIRTH);
-
+  const [askAge, setAskAge] = useState(false); // the server said a birth month and year is needed (age_needed): the age card appears
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(() => api.getRealLeagueOptions()).then((res) => !cancelled && setRealOptions(realOptionsOn(res) ? res : null)).catch(() => undefined);
@@ -276,10 +284,11 @@ export function SimLobbyCreate() {
   const seatCount = teams ?? options.default_teams;
   const week = weekOptions.find((w) => w.hours === weekHours) ?? weekOptions[0];
   const real = kind === "real" && realOptionsOn(realOptions) ? realOptions : null;
-  const needsBirth = Boolean(real && !real.age_known);
+  const needsBirth = real ? !real.age_known : askAge;
+  const ageBlock = needsBirth && !birthComplete(birth) ? REAL_AGE_NEEDED : null;
   const block = real
-    ? lobbyCreateBlock(name) ?? realCreateBlock(real) ?? (needsBirth && !birthComplete(birth) ? REAL_AGE_NEEDED : null)
-    : lobbyCreateBlock(name) ?? lobbyCreateWhy(options);
+    ? lobbyCreateBlock(name) ?? realCreateBlock(real) ?? ageBlock
+    : lobbyCreateBlock(name) ?? lobbyCreateWhy(options) ?? ageBlock;
   const friend: FriendOptions | null = real ? realFriendOptions(real) : friendOptionsOn(options) ? options.friend_settings : null;
   const layout = real ? realLayoutFor(real, seatCount, settingsPlayoff(friend, settings)) : null;
   const cardCount = real ? 6 : friend ? 5 : 3;
@@ -306,7 +315,8 @@ export function SimLobbyCreate() {
       // Real: no pace or visibility (the NFL calendar and a private link), and the age answer travels with the call, never saved by this page.
       const res: SimLobbyEnvelope = real
         ? await api.createRealLeague({ ...body, visibility: "invite", week_hours: 0, ...(needsBirth ? (birthBody(birth) ?? {}) : {}) })
-        : await api.createSimLobby(body);
+        : await api.createSimLobby({ ...body, ...(askAge ? (birthBody(birth) ?? {}) : {}) });
+      if (res.reason === "age_needed") setAskAge(true);
       if (res.ok && res.lobby) {
         clearFormDraft("new-league:");
         router.replace(real ? realLobbyPath(res.lobby.code) : `/sim-lobby/${res.lobby.code}`);
@@ -437,6 +447,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
+  const now = useNow(60000); // the first game line is read from now, so it moves on if the page stays open
   const [upsell, setUpsell] = useState<{ title: string; body: string } | null>(null);
   // A real NFL league asks for a birth month and year (only the yes/no answer is kept) when the server says it still needs it.
   const [birth, setBirth] = useState<BirthPick>(EMPTY_BIRTH);
@@ -567,7 +578,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   if (!lobby) return <LobbyDetailSkeleton />;
 
   if (stage === "left") {
-    return <main className="page-shell page-shell-desk"><EmptyState title={FRIEND_LEFT_TITLE} subtitle={FRIEND_LEFT_BODY} actionLabel={JOIN_LEAGUE_COPY.title} onAction={() => router.push("/sim-lobby")} centered /></main>;
+    return <main className="page-shell page-shell-desk"><EmptyState title={FRIEND_LEFT_TITLE} subtitle={lobby.result_league_id ? FRIEND_LEFT_BODY_READ : lobby.league_status === "complete" ? FRIEND_LEFT_BODY_ENDED : FRIEND_LEFT_BODY} actionLabel={lobby.result_league_id ? FRIEND_LEFT_READ_ACTION : JOIN_LEAGUE_COPY.title} onAction={() => router.push(lobby.result_league_id ? `${friendLeaguePath(lobby.result_league_id)}/season` : "/sim-lobby")} centered /></main>;
   }
   if (stage === "open") return <main className="page-shell page-shell-desk"><p className="text-sm" role="status" style={muted}>{FRIEND_OPENING}</p></main>;
   const friendLobby = stage === "before" || stage === "drafting";
@@ -590,7 +601,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const reloadLobby = () => api.getSimLobby(code).then((res) => res.lobby && setLobby(res.lobby)).catch(() => undefined);
   const { shown, hidden } = lobbyMembersShown(lobby.members, expanded);
   const deleteControl = (
-    <ConfirmInPlace variant="button" label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
+    <ConfirmInPlace variant="button" label="Delete league" mode="ask" prompt={lobbyDeletePrompt(Math.max(0, lobby.seats_filled - 1))} confirmLabel="Delete" errorText="Could not delete the league."
       onConfirm={async () => {
         const res = await api.deleteSimLobby(lobby.code);
         if (!res.ok) return false;
@@ -602,7 +613,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const mainIsStart = friendLobby && friendMainAction(lobby) === "start";
   const startNode = confirmStart ? (
     <div className="mt-3">
-      <p className="text-sm" role="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</p>
+      <p className="text-sm" role="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft, firstGameLine(lobby, now, undefined, viewerTimeZone())) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</p>
       <div className="mt-3 flex gap-2">
         <Button fullWidth loading={busy} onClick={() => { setConfirmStart(false); openDraft(() => api.startSimLobby(lobby.code)); }}>Start the league</Button>
         <Button fullWidth variant="ghost" onClick={() => setConfirmStart(false)}>Keep waiting</Button>
@@ -705,7 +716,12 @@ export function SimLobbyDetail({ code }: { code: string }) {
           <SeatBar people={lobby.seats_filled} total={lobby.teams} />
           <p className="text-label" style={muted} data-testid="lobby-seats-legend">{isRealLobby(lobby) ? REAL_AI_NOTE : lobbySeatsLegend(lobby)}</p>
         </div>
-        {friendLobby ? (drafting ? null : <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</p>) : (
+        {friendLobby ? (drafting ? null : (
+          <>
+            <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</p>
+            {stage === "before" ? <p className="text-sm" style={muted} data-testid="lobby-first-game">{firstGameLine(lobby, now, undefined, viewerTimeZone())}</p> : null}
+          </>
+        )) : (
           <div className="flex flex-col gap-1">
             <p className="text-sm" style={muted}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</p>
             {lobby.is_member ? <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobbyStatusNote(lobby)}</p> : null}
@@ -728,6 +744,12 @@ export function SimLobbyDetail({ code }: { code: string }) {
       <>
       {friendLobby && lobby.settings ? (
         <>
+          {lobby.is_host && lobby.is_member && stage === "before" ? (
+            <Surface padding="none">
+              <ListRow title={COMMISSIONER_TITLE} subtitle={LOBBY_COMMISSIONER_NOTE} href={`/sim-lobby/${encodeURIComponent(lobby.code)}/commissioner`} testId="commissioner-entry" />
+            </Surface>
+          ) : null}
+          {lobby.is_member && stage === "before" ? <LobbyTeamName code={lobby.code} current={lobby.members.find((m) => m.is_you)?.team_name ?? ""} onSaved={() => void reloadLobby()} /> : null}
           {editing !== "closed" && editing !== "loading" && stage === "before" ? (
             <FriendSettingsEditor options={editing} lobby={lobby} teamCounts={editing.team_counts.filter((n) => n >= lobby.seats_filled)}
               onClose={() => setEditing("closed")}
