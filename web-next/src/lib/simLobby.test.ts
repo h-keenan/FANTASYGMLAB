@@ -11,6 +11,7 @@ import {
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyEmptyCopy,
+  showLobbyTabs,
   lobbyCreateCard,
   lobbyFreeSeasonLine,
   lobbyGoneCopy,
@@ -48,6 +49,14 @@ describe("simLobby copy", () => {
 
   it("filters the public list by week length", () => {
     expect(LOBBY_TABS.map((t) => lobbyTabHours(t.key))).toEqual([0, 24, 48, 72]);
+  });
+
+  it("hides the week-length row only when the whole public list is empty", () => {
+    expect(showLobbyTabs("all", [])).toBe(false);
+    expect(showLobbyTabs("all", null)).toBe(false);
+    expect(showLobbyTabs("all", [{}])).toBe(true);
+    expect(showLobbyTabs("48", [])).toBe(true);
+    expect(showLobbyTabs("48", null)).toBe(true);
   });
 
   it("reads seats, codes and links", () => {

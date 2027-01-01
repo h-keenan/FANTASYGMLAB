@@ -90,6 +90,7 @@ import {
   LOBBY_START_LABEL,
   JOIN_LEAGUE_COPY,
   LOBBY_TABS,
+  showLobbyTabs,
   LOBBY_WHO,
   lobbyCreateBlock,
   lobbyEmptyCopy,
@@ -200,7 +201,7 @@ export function SimLobbyHub() {
       <JoinWithCode onFind={(found) => router.push(`/sim-lobby/${found}`)} />
       <div className="desk-span flex flex-col gap-4">
       <h2 className="text-base font-bold">{JOIN_LEAGUE_COPY.open}</h2>
-      <SegmentedControl ariaLabel="Week length" options={LOBBY_TABS} active={tab} onChange={(key) => { setError(null); setLobbies(null); setTab(key); }} />
+      {showLobbyTabs(tab, lobbies) ? <SegmentedControl ariaLabel="Week length" options={LOBBY_TABS} active={tab} onChange={(key) => { setError(null); setLobbies(null); setTab(key); }} /> : null}
       {error ? (
         <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />
       ) : lobbies === null ? (
