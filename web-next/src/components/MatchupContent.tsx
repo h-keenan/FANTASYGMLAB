@@ -85,7 +85,7 @@ import { useRouter } from "@/lib/useAppRouter";
  * PositionBadge, ToneBadge, .winprob-bar-*).
  *
  * FantasyDesk can't set a Sleeper lineup, so the Suggested tab and the
- * moves list are a planner; the copy says so. "Edit lineup" turns the
+ * moves list are a planner; the copy says so. "Plan lineup" turns the
  * user's own column into a swap planner (components/MatchupPlanner.tsx):
  * every number for an edited lineup comes from POST .../matchup/what-if.
  */
@@ -602,7 +602,7 @@ function LineupComparison({
           <FilterDropdownButton<LineupView> label="Lineup shown" options={LINEUP_VIEW_OPTIONS} value={view} onChange={onViewChange} testId="matchup-lineup-view" />
           {canPlan ? (
             <Button variant="secondary" size="sm" onClick={() => planner!.start(view)}>
-              Edit lineup
+              Plan lineup
             </Button>
           ) : null}
         </div>

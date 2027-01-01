@@ -32,6 +32,7 @@ import { ListRow, SegmentedControl, Surface } from './kit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { api } from '../lib/api';
+import { clearFormDraft, useFormDraft } from '../lib/formDraft';
 import { DRAFT_CHOICE_DEFAULT, draftChoiceBody, draftChoiceEffective, draftChoiceProblem, draftChoiceSummary, draftPlanLine, draftStartPrompt, draftSupportsManual, type DraftChoice } from '../lib/simLeagueDraft';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { usePlanVersion } from '../lib/planChange';
@@ -253,15 +254,15 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const planVersion = usePlanVersion(); // a purchase made anywhere reloads whether this person can create
-  const [visibility, setVisibility] = useState<SimLobbyVisibility>('invite');
-  const [hours, setHours] = useState<number | null>(null);
-  const [teams, setTeams] = useState<number | null>(null);
+  const [visibility, setVisibility] = useFormDraft<SimLobbyVisibility>('new-league:who', 'invite');
+  const [hours, setHours] = useFormDraft<number | null>('new-league:hours', null);
+  const [teams, setTeams] = useFormDraft<number | null>('new-league:teams', null);
   const draftOptions = useDraftOptions();
-  const [draftChoice, setDraftChoice] = useState<DraftChoice>(DRAFT_CHOICE_DEFAULT);
-  const [name, setName] = useState('');
-  const [teamName, setTeamName] = useState('');
+  const [draftChoice, setDraftChoice] = useFormDraft<DraftChoice>('new-league:draft', DRAFT_CHOICE_DEFAULT);
+  const [name, setName] = useFormDraft('new-league:name', '');
+  const [teamName, setTeamName] = useFormDraft('new-league:team-name', '');
   const [busy, setBusy] = useState(false);
-  const [settings, setSettings] = useState<Record<string, FriendValue> | null>(null);
+  const [settings, setSettings] = useFormDraft<Record<string, FriendValue> | null>('new-league:settings', null);
   const [refusal, setRefusal] = useState<FriendRefusal>({ byField: {}, general: '' });
   // A real NFL league is a second choice. The choice appears only when the server answers the real options (404 while the flag is off).
   const [realOptions, setRealOptions] = useState<RealOptions | null>(null);
@@ -331,8 +332,10 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
       const res: SimLobbyEnvelope = real
         ? await api.createRealLeague({ ...body, visibility: 'invite', week_hours: 0, ...(needsBirth ? (birthBody(birth) ?? {}) : {}) })
         : await api.createSimLobby(body);
-      if (res.ok && res.lobby) onCreated(res.lobby.code);
-      else {
+      if (res.ok && res.lobby) {
+        clearFormDraft('new-league:');
+        onCreated(res.lobby.code);
+      } else {
         const refused = friend ? friendRefusal(res, null, friend.fields) : null;
         if (refused && (refused.general || Object.keys(refused.byField).length)) setRefusal(refused);
         else setError(res.message || lobbyReasonMessage(res.reason));

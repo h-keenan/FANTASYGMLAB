@@ -104,7 +104,7 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   practice: {
     eyebrow: "Practice season",
     title: "Try a practice season",
-    body: "Draft a team and play a short season in a few minutes. No real league needed.",
+    body: "Draft a team and play a short season in Fantasy Sim, our practice game. No real league needed.",
   },
   plans: {
     eyebrow: "Plans",

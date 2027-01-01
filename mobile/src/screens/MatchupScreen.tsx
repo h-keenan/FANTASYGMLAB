@@ -107,7 +107,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
  * Suggested | Actual tabs, Suggested Moves. Every number comes from
  * GET .../leagues/{id}/matchup (the same payload the web page reads); the
  * helpers in lib/matchupPresentation only format it. FantasyDesk can't set
- * a Sleeper lineup, so Suggested is a planner. "Edit lineup" turns the
+ * a Sleeper lineup, so Suggested is a planner. "Plan lineup" turns the
  * user's own column into a swap planner (components/MatchupPlanner.tsx);
  * every number for an edited lineup comes from POST .../matchup/what-if.
  */
@@ -902,7 +902,7 @@ function LineupComparison({
             onChange={(label) => onViewChange(LINEUP_VIEW_OPTIONS.find((o) => o.label === label)!.value)}
             testID="matchup-lineup-view"
           />
-          {canPlan ? <Button label="Edit lineup" variant="secondary" size="sm" onPress={() => planner.start(view)} /> : null}
+          {canPlan ? <Button label="Plan lineup" variant="secondary" size="sm" onPress={() => planner.start(view)} /> : null}
         </View>
       )}
       {rows.length === 0 ? (

@@ -39,7 +39,7 @@ export function FilterDropdownButton<T extends string>({
           minHeight: "var(--touch-target-min)",
           borderRadius: "var(--radius-md)",
           border: "var(--border-width-default) solid var(--color-border)",
-          background: "var(--color-surface-inset)",
+          background: "var(--segment-track)",
           color: "var(--color-text-secondary)",
         }}
       >

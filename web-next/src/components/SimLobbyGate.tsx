@@ -16,7 +16,7 @@ export function SimLobbyGate({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  if (loading) return <LoadingScreen label="Friend leagues" layout="dashboard" wide />;
+  if (loading) return <LoadingScreen label="Friends leagues" layout="dashboard" wide />;
   if (!session) {
     return (
       <main className="page-shell page-shell-desk flex flex-col gap-4">

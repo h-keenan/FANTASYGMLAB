@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
     except SimStoreError:
         print(json.dumps({"enabled": True, "error": "league tables are not available yet"}), file=out)
         return 1
-    # Friend leagues are on the same timer as ranked ones: ``run_pass`` plays every league that is due whichever flag is on, so the steps
+    # Friends leagues are on the same timer as ranked ones: ``run_pass`` plays every league that is due whichever flag is on, so the steps
     # below (hosts of deleted accounts, pauses that ran out, trade offers that ran out or are due for review) run on every pass too. Their results are reported only when the friend flag is on.
     for key, step in (("hosts_passed", friend_league.settle_hosts), ("lobby_hosts_passed", friend_league.settle_lobby_hosts), ("pauses_ended", friend_clock.resume_due), ("trades_settled", friend_trades.sweep)):
         try:  # a friend-league table or column that is not there yet never stops the leagues that just ticked

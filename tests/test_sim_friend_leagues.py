@@ -1,4 +1,4 @@
-"""Friend leagues on the shared engine: host settings, one shared league per lobby, the week length, leaving, privacy, the free season."""
+"""Friends leagues on the shared engine: host settings, one shared league per lobby, the week length, leaving, privacy, the free season."""
 
 from __future__ import annotations
 

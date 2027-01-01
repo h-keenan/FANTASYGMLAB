@@ -1,7 +1,7 @@
 // Twin file: web-next/src/lib/simFriendLeague.ts and mobile/src/lib/simFriendLeague.ts stay byte-identical (scripts/check_lib_twins.mjs).
 //
 // Fantasy Sim friend leagues on the shared engine: the response types, the words and the small rules the lobby and league pages
-// share. Pure, no React. Backend: modules/sim/friend_league.py and friend_settings.py (docs/fantasy-sim-api.md, "Friend leagues on the
+// share. Pure, no React. Backend: modules/sim/friend_league.py and friend_settings.py (docs/fantasy-sim-api.md, "Friends leagues on the
 // shared engine"). With the server flag off none of this appears: `friend_settings` is missing from the options and a lobby view has
 // no `settings`, so every page falls back to the lobby it always showed.
 import { awayTakenText, LEAGUE_AI_RUNNING, localDayTimeText, ordinal, type LeagueAway, type LeagueDayInfo, type LeagueTonight, type LeagueLastResult } from "./simLeagues.ts";
@@ -223,12 +223,12 @@ export const FRIEND_LIST_DRAFTING = "Drafting";
 export const FRIEND_HOST_YOU = "You are the commissioner";
 export const FRIEND_COMMISSIONER = "Commissioner";
 export const FRIEND_NOT_RANKED = "A friend league never changes your rank.";
-export const FRIEND_UNAVAILABLE = "Friend leagues are not available right now. Try again later.";
+export const FRIEND_UNAVAILABLE = "Friends leagues are not available right now. Try again later.";
 export const FRIEND_BACK_LABEL = "My leagues";
 
 const REASON_TEXT: Record<string, string> = {
   friend_leagues_unavailable: FRIEND_UNAVAILABLE,
-  sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
+  sim_storage_unavailable: "Friends leagues are not available yet. Try again later.",
   lobby_full: "That league is full.",
   lobby_started: "This league has already started.",
   not_enough_members: "A league needs at least 2 teams to start. Share the link to get a friend in.",

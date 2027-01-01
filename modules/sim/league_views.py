@@ -83,7 +83,7 @@ def _game_time(row: Mapping[str, Any]) -> str:
 
 
 def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
-    """Friend leagues say what they are, how long a week is and whether they are paused; a ranked league's answer is unchanged."""
+    """Friends leagues say what they are, how long a week is and whether they are paused; a ranked league's answer is unchanged."""
 
     if row.get("variant") == "gauntlet":  # a Gauntlet pool says what it is; the pool number is the end of its name
         return {"kind": "gauntlet"}

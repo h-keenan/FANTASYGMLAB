@@ -18,6 +18,7 @@ import { ListRow } from "@/components/ui/ListRow";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
+import { useFormDraft } from "@/lib/formDraft";
 import { api } from "@/lib/api";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 import {
@@ -148,7 +149,7 @@ export function SimLeagueChat({ id }: { id: string }) {
   const mutedTeams = useMemo<ReadonlySet<string>>(() => new Set(state.mutedTeams ?? []), [state.mutedTeams]);
   const finished = league?.status === "complete";
 
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useFormDraft(`chat:${id}`, "");
   const [reason, setReason] = useState("");
   const [calm, setCalm] = useState(false);
   const [holding, setHolding] = useState<ChatMessage | null>(null);

@@ -41,7 +41,7 @@ export interface SimLobby {
   can_start: boolean;
   /** The caller's own save of the started league; null until they open it. */
   game_id?: string | null;
-  /** Friend leagues on the shared engine (server flag on): settings, league id, draft state, changes. See simFriendLeague.ts. */
+  /** Friends leagues on the shared engine (server flag on): settings, league id, draft state, changes. See simFriendLeague.ts. */
   settings?: FriendLobbyExtras["settings"];
   shared?: boolean;
   league_id?: string | null;
@@ -250,8 +250,8 @@ const REASONS: Record<string, string> = {
   sim_busy: "The simulator is busy. Try again in a moment.",
   lobby_limit_reached: "You already run the most leagues your plan allows. A league stops counting when its season ends. You can also hand the Commissioner role on, or delete a league that has not started.",
   premium_required: "Creating a league needs Pro. Joining is free.",
-  sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
-  friend_leagues_unavailable: "Friend leagues are not available right now. Try again later.",
+  sim_storage_unavailable: "Friends leagues are not available yet. Try again later.",
+  friend_leagues_unavailable: "Friends leagues are not available right now. Try again later.",
   league_not_found: "We could not find that league.",
   setting_not_available: "That setting is not available in a friend league.",
   teams_below_members: "More people are in than that many teams. Pick a larger number of teams.",

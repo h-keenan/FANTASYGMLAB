@@ -13,5 +13,5 @@ export default function OldFriendLeagueLink() {
   useEffect(() => {
     router.replace(FRIEND_CREATE_WEB_PATH);
   }, [router]);
-  return <LoadingScreen label="Friend leagues" layout="dashboard" />;
+  return <LoadingScreen label="Friends leagues" layout="dashboard" />;
 }

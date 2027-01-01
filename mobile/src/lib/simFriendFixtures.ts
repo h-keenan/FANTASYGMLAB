@@ -1,6 +1,6 @@
 // Twin file: web-next/src/lib/simFriendFixtures.ts and mobile/src/lib/simFriendFixtures.ts stay byte-identical (scripts/check_lib_twins.mjs).
 //
-// Made-up server answers for Fantasy Sim friend leagues (the same shapes as docs/fantasy-sim-api.md, "Friend leagues on the shared
+// Made-up server answers for Fantasy Sim friend leagues (the same shapes as docs/fantasy-sim-api.md, "Friends leagues on the shared
 // engine"). The tests build every screen state from these, and pictures of each state can be taken by rendering a page with them:
 // options, a lobby before the start as host, member and visitor, the draft running, and a playing friend league home. No real people.
 import type { FriendChange, FriendLeagueExtras, FriendOptions, FriendSettingsView } from "./simFriendLeague.ts";
