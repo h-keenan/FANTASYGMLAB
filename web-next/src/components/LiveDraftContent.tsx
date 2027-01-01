@@ -48,6 +48,7 @@ import {
   type LiveDraftRankFilter,
 } from "@/lib/liveDraftPresentation";
 import { ValuesCredit } from "@/components/ValuesCredit";
+import { clockFromStamp } from "@/lib/displayFormat";
 import { PageTitle } from "@/components/PageTitle";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
@@ -117,14 +118,14 @@ function AutoDraftPreview({ state }: { state: LiveDraftStateResponse }) {
 function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; primary: boolean }) {
   return (
     <div
-      className="flex flex-col gap-2 p-3"
+      className="flex min-w-0 flex-col gap-2 p-3"
       style={{
         background: primary ? "var(--color-surface-secondary)" : "var(--color-surface-primary)",
         border: `var(--border-width-default) solid ${primary ? "var(--color-accent)" : "var(--color-border)"}`,
       }}
     >
-      <div className="flex items-center justify-between gap-3">
-        <PlayerIdentityTrigger identity={{ ...rec, sourceLabel: "Live Draft" }} className="flex items-center gap-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <PlayerIdentityTrigger identity={{ ...rec, sourceLabel: "Live Draft" }} className="flex min-w-0 flex-1 basis-40 items-center gap-3">
           <div className="min-w-0 flex-1">
             <CompactPlayerCard
               player={{ id: rec.player_id, name: rec.name || `Player ${rec.player_id}`, position: rec.position, team: rec.team, tier: rec.tier }}
@@ -757,7 +758,7 @@ export function LiveDraftContent({
                   Refresh Draft
                 </button>
                 <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  Last updated: {state.last_updated} · Polls every 12s
+                  Updated {clockFromStamp(state.last_updated)} · refreshes on its own
                 </span>
               </div>
                   </>
@@ -767,7 +768,7 @@ export function LiveDraftContent({
           )}
         </>
       )}
-      <ValuesCredit />
+      {embedded ? null : <ValuesCredit />}
     </Shell>
   );
 }
