@@ -437,6 +437,15 @@ describe("MyTeamContent", () => {
     expect(screen.getByText("Your roster in this league looks empty.")).toBeInTheDocument();
   });
 
+  it("says once how many rostered players are not shown, and nothing when none", () => {
+    const { rerender } = render(
+      <MyTeamContent leagueName="Dynasty Overlords" myTeam={{ ...MY_TEAM, not_shown_count: 2 }} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />,
+    );
+    expect(screen.getByTestId("not-shown-line")).toHaveTextContent("2 players on your Sleeper roster aren't shown: retired or no current NFL record.");
+    rerender(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    expect(screen.queryByTestId("not-shown-line")).toBeNull();
+  });
+
   it("says a league Sleeper deleted is gone and offers to remove it, not 'link your account'", () => {
     const gone: MyTeamResponse = { ok: true, reason: "league_deleted", starters: [], bench: [] };
     render(<MyTeamContent leagueId="L1" leagueName="Dynasty Overlords" myTeam={gone} needs={null} teamRanking={null} leagueSize={0} />);

@@ -18543,3 +18543,34 @@ def test_save_league_writes_the_sleeper_owner_id_onto_the_row(monkeypatch):
                         response = client.post("/v1/leagues/save", json={"league_id": "123456789012345678"}, headers={"Authorization": "Bearer good-token"})
     assert response.json()["ok"] is True
     assert written == [{"user_id": "user-123", "league_id": "123456789012345678", "fields": {"owner_id": "U1"}}]
+
+
+def test_my_team_counts_rostered_players_it_cannot_show(monkeypatch):
+    """A retired or stale record still holds a roster slot at Sleeper; My Team says how many are not shown (skill positions only)."""
+
+    from services import mobile_api_service as svc
+
+    assert svc._my_team_not_shown_count({"a", "b", "c", "DEN", "999"}, {"a"}, {
+        "a": {"position": "RB"},
+        "b": {"position": "WR"},  # dropped by the pool: counted
+        "c": {"position": "K"},  # a kicker: not a skill player, not counted
+        "DEN": {"position": "DEF"},
+    }) == 2  # b, and 999 which Sleeper no longer lists at all
+    assert svc._my_team_not_shown_count({"a", "b"}, {"a"}, {}) == 0  # no directory: nothing guessed
+    assert svc._my_team_not_shown_count({"a"}, {"a"}, {"a": {"position": "RB"}}) == 0
+
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    profile_response = Mock(status_code=200)
+    profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
+    my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb", "retired_rb"]
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
+        with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
+            with patch("modules.sleeper.get_rosters", return_value=[{"roster_id": 1, "owner_id": "sleeper-user-1", "players": my_roster_ids}]):
+                with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
+                    with patch("modules.sleeper.get_players", return_value={"retired_rb": {"position": "RB", "fantasy_positions": ["RB"]}}):
+                        with patch("modules.rankings.load_players", return_value=_fake_roster_frame()):
+                            with patch("modules.player_eligibility.filter_current_fantasy_players", side_effect=lambda df, **kwargs: df):
+                                response = client.get("/v1/leagues/abc/my-team", headers={"Authorization": "Bearer good-token"})
+    assert response.json()["not_shown_count"] == 1

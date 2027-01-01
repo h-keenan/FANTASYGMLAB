@@ -982,6 +982,8 @@ export interface MyTeamResponse {
   starters: LineupPlayer[];
   bench: LineupPlayer[];
   /** Rostered defenders (DL/LB/DB) in IDP leagues only; `score` is the IDP model value, null below replacement. Absent/empty otherwise. */
+  /** Rostered QB/RB/WR/TE that the page cannot show (retired or no current NFL record); absent or 0 when none. */
+  not_shown_count?: number;
   idp_players?: LineupPlayer[];
   reason: string;
   roster_id?: string;

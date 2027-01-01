@@ -18760,6 +18760,28 @@ def _waivers_idp_rows(league_id: str, league: dict[str, Any], rosters: list[dict
     return idp_roster_rows.free_agent_idp_rows(_league_idp_result(league_id, league), rostered)
 
 
+_NOT_SHOWN_POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
+
+
+def _my_team_not_shown_count(roster_ids: set[str], shown_ids: set[str], players_lookup: dict[str, Any] | None) -> int:
+    """How many rostered QB/RB/WR/TE My Team cannot show: a player the pool dropped (retired, or a stale record with no current
+    NFL team) still uses a roster slot at Sleeper but has no row here. Kickers, team defenses and (outside IDP leagues) defenders are
+    not counted, and nothing is guessed when Sleeper's player directory could not be read."""
+
+    if not players_lookup:
+        return 0
+    count = 0
+    for pid in roster_ids - shown_ids:
+        record = players_lookup.get(pid)
+        if record is None:
+            count += 1 if str(pid).isdigit() else 0  # a numeric id Sleeper no longer lists; team-defense ids are letters
+            continue
+        positions = {str(record.get("position") or "").upper(), *(str(x).upper() for x in (record.get("fantasy_positions") or []))}
+        if positions & _NOT_SHOWN_POSITIONS:
+            count += 1
+    return count
+
+
 @app.get("/v1/leagues/{league_id}/my-team")
 @_with_sleeper_as_of
 def get_league_my_team(
@@ -18841,18 +18863,25 @@ def get_league_my_team(
     lineup_basis = lineup_meta.get("lineup_basis", SEASON_VALUE_BASIS)
 
     best_ball = league_calendar.is_best_ball(league)
+    idp_rows = _my_team_idp_rows(
+        league_id,
+        league,
+        roster_player_ids
+        - {str(p.get("player_id")) for p in starters}
+        - {str(p.get("player_id")) for p in bench},
+        my_team_players_lookup,
+    )
     return {
         "ok": True,
         "starters": starters,
         "bench": bench,
         # Additive: rostered defenders, IDP leagues only ([] otherwise).
         # Defenders already placed in the lineup (starters/bench) are not repeated.
-        "idp_players": _my_team_idp_rows(
-            league_id,
-            league,
-            roster_player_ids
-            - {str(p.get("player_id")) for p in starters}
-            - {str(p.get("player_id")) for p in bench},
+        "idp_players": idp_rows,
+        # Additive: rostered QB/RB/WR/TE that the page cannot show (retired, or no current NFL record), so it can say so once.
+        "not_shown_count": _my_team_not_shown_count(
+            roster_player_ids,
+            {str(p.get("player_id")) for p in [*starters, *bench, *idp_rows]},
             my_team_players_lookup,
         ),
         "reason": "",

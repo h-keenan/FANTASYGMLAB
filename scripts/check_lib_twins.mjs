@@ -53,6 +53,7 @@ export const IDENTICAL = [
   "ageBlock.ts",
   "notReadyMessages.ts",
   "tradeUnresolved.ts",
+  "myTeamNotShown.ts",
   "notReadyCopy.ts",
   "reportProblem.ts",
   "useVerdictScorecard.ts",

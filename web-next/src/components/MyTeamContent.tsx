@@ -29,6 +29,7 @@ import { PillRow } from "@/components/PillRow";
 import type { KeepersResponse, MyTeamNeedsResponse, MyTeamResponse, TeamRanking } from "@/lib/api";
 import { RemoveLeagueAction } from "@/components/RemoveLeagueAction";
 import { LEAGUE_DELETED_REASON } from "@/lib/notReadyMessages";
+import { myTeamNotShownLine } from "@/lib/myTeamNotShown";
 import { usePageHelp } from "@/components/PageHelpLines";
 import { formatRank, rankFill } from "@/components/SnapshotTile";
 import {
@@ -149,6 +150,7 @@ export function MyTeamContent({
 
   const starters = myTeam.starters;
   const bench = myTeam.bench;
+  const notShownLine = myTeamNotShownLine(myTeam.not_shown_count);
     // One roster basis for web and app (lib/rosterBasis.ts): position-ordered bench, and the best-ball single roster list.
   const bestBall = myTeam.best_ball === true;
   const { activeBench, irBench, taxiBench } = buildRosterBasis(starters, bench, bestBall);
@@ -359,6 +361,11 @@ export function MyTeamContent({
                 after={t.value === "starters" ? lineupAction : undefined}
               />
             ))}
+            {notShownLine ? (
+              <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="not-shown-line">
+                {notShownLine}
+              </p>
+            ) : null}
             {keeperList.length > 0 && keepers ? (
               <ExpandRowGroup accent="var(--color-accent)" testId="roster-groups">
                 <ExpandRow
