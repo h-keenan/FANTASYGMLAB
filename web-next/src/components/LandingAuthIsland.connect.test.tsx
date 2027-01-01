@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LandingAuthIsland } from "@/components/LandingAuthIsland";
@@ -41,11 +41,11 @@ describe("LandingAuthIsland signed-out connect door", () => {
     expect(screen.queryByRole("heading", { name: "Connect your league" })).toBeNull();
   });
 
-  it("the header's Log in opens a pop-up over the page, without opening the connect section, and closes again", () => {
+  it("the header's Log in opens a pop-up over the page, without opening the connect section, and closes again", async () => {
     render(<LandingAuthIsland />);
     act(() => { window.dispatchEvent(new Event(LANDING_SIGNIN_EVENT)); });
     const popup = screen.getByRole("dialog", { name: "Log in" });
-    expect(popup).toHaveTextContent("SignInForm");
+    await waitFor(() => expect(popup).toHaveTextContent("SignInForm"));
     expect(screen.queryByTestId("connect-hero")).toBeNull();
     fireEvent.keyDown(popup, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Log in" })).toBeNull();
