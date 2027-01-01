@@ -115,7 +115,7 @@ export default function MetricCard({
       <>
         <View style={styles.denseLabelRow}>
           {icon ? <Ionicons name={icon} size={11} color={iconColor ?? (topic ? topicColor(colors, topic) : colors.accent)} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
-          <AppText style={styles.denseLabel} numberOfLines={1}>
+          <AppText style={styles.denseLabel}>
             {label}
           </AppText>
         </View>
@@ -224,10 +224,10 @@ function createStyles(colors: ThemeColors) {
       gap: spacing.xs,
       marginTop: 2,
     },
-    denseCard: { alignItems: 'center', paddingHorizontal: spacing.xs, paddingVertical: spacing.xs, gap: 2 },
+    denseCard: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs, paddingVertical: spacing.xs, gap: 2 },
     denseLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
-    denseLabel: { flexShrink: 1, fontSize: FS.caption, color: colors.textTertiary },
-    denseValueRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 4, maxWidth: '100%' },
+    denseLabel: { flexShrink: 1, textAlign: 'center', fontSize: FS.caption, color: colors.textTertiary },
+    denseValueRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', gap: 4, maxWidth: '100%' },
     denseValue: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     denseNote: { fontSize: FS.caption, color: colors.textTertiary },
     labelRowCentered: { justifyContent: 'center' },

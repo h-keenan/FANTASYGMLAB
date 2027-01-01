@@ -10,8 +10,9 @@ import { confidenceCaption, prospectListDetail, prospectStatColumns } from "@/li
 import type { ProspectFit } from "@/lib/scoutingLens";
 
 /** The big projected number with its "Projected" tag and confidence. Shared by the list row and the Draft module. */
-export function ProjectedScore({ prospect, size = "md" }: { prospect: CollegeProspect; size?: "md" | "sm" }) {
+export function ProjectedScore({ prospect, size = "md", quietNoStats = false }: { prospect: CollegeProspect; size?: "md" | "sm"; /** The list already says once that nobody has stats yet, so this card stays silent. */ quietNoStats?: boolean }) {
   const rating = prospect.projected_rating;
+  if (!rating && quietNoStats) return null;
   if (!rating) {
     return (
       <span className="flex flex-col items-end" data-testid="prospect-projected-rating">
@@ -39,7 +40,10 @@ export function ProspectListRow({
   fit,
   onOpen,
   onToggleWatchlist,
+  quietNoStats = false,
 }: {
+  /** True when no prospect in the list has stats: the list shows one note, so the card drops "No stats yet" and the per-card line. */
+  quietNoStats?: boolean;
   prospect: CollegeProspect;
   /** Following is a Pro action; free viewers get the row without the star. */
   canFollow: boolean;
@@ -67,7 +71,7 @@ export function ProspectListRow({
             {fit?.pickNote ? <ToneBadge label={fit.pickNote} color="var(--color-information)" size="xs" /> : null}
           </span>
         </span>
-        <ProjectedScore prospect={prospect} />
+        <ProjectedScore prospect={prospect} quietNoStats={quietNoStats} />
       </button>
       <div className="flex items-end gap-2 pt-2" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
         {stats ? (
@@ -79,6 +83,8 @@ export function ProspectListRow({
               </div>
             ))}
           </dl>
+        ) : quietNoStats ? (
+          <span className="min-w-0 flex-1" aria-hidden="true" />
         ) : (
           <p className="m-0 min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="prospect-no-stats">Stats appear after his first season.</p>
         )}

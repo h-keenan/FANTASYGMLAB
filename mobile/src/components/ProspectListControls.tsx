@@ -6,6 +6,7 @@ import FilterSheet from './FilterSheet';
 import Icon from './Icon';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { TERMS } from '../lib/terms';
 import { singleValue, valuesFromSingles, type FilterGroup } from '../lib/filterSheet';
 import {
   PROJECTED_EXPLAINER,
@@ -15,6 +16,16 @@ import {
 } from '../lib/prospectProfile';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
+const SHOW_GROUP: FilterGroup = {
+  id: 'show',
+  label: 'Show',
+  anyValue: 'all',
+  options: [
+    { value: 'all', label: 'All' },
+    { value: 'watchlist', label: TERMS.followedProspects },
+  ],
+};
+
 const PROSPECT_FILTER_GROUPS: FilterGroup[] = [
   { id: 'position', label: 'Position', anyValue: 'All', options: PROSPECT_POSITION_FILTERS.map((p) => ({ value: p, label: p === 'All' ? 'Any' : p })) },
   { id: 'sort', label: 'Sort by', anyValue: 'projected', options: PROSPECT_SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label })) },
@@ -22,7 +33,7 @@ const PROSPECT_FILTER_GROUPS: FilterGroup[] = [
 
 /**
  * The Prospects list controls: ONE row with the search box (name or school) and a Filters button (position and sort in its
- * sheet, the same FilterSheet as Players), and a one-line "What is the projected score?" that opens the explainer.
+ * sheet, the same FilterSheet as Players; All / Following is a third group there for Pro viewers, counted on the button), and a one-line "What is the projected score?" that opens the explainer.
  * Web twin: web-next/src/components/ProspectListControls.tsx.
  */
 export default function ProspectListControls({
@@ -32,6 +43,8 @@ export default function ProspectListControls({
   onPositionChange,
   sort,
   onSortChange,
+  show,
+  onShowChange,
 }: {
   search: string;
   onSearchChange: (next: string) => void;
@@ -39,11 +52,16 @@ export default function ProspectListControls({
   onPositionChange: (next: string) => void;
   sort: ProspectSortKey;
   onSortChange: (next: ProspectSortKey) => void;
+  /** 'all' or 'watchlist'. Omit both for a viewer who cannot follow (the group is then left out of the sheet). */
+  show?: 'all' | 'watchlist';
+  onShowChange?: (next: 'all' | 'watchlist') => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [explainerOpen, setExplainerOpen] = useState(false);
-  const values = useMemo(() => valuesFromSingles(PROSPECT_FILTER_GROUPS, { position: position || 'All', sort }), [position, sort]);
+  const canShow = show !== undefined && onShowChange !== undefined;
+  const groups = useMemo(() => (canShow ? [...PROSPECT_FILTER_GROUPS, SHOW_GROUP] : PROSPECT_FILTER_GROUPS), [canShow]);
+  const values = useMemo(() => valuesFromSingles(groups, { position: position || 'All', sort, ...(canShow ? { show } : {}) }), [groups, position, sort, canShow, show]);
   return (
     <View style={styles.panel} testID="prospect-controls">
       <View style={styles.row}>
@@ -64,13 +82,14 @@ export default function ProspectListControls({
         </View>
         <FilterSheet
           title="Filter prospects"
-          groups={PROSPECT_FILTER_GROUPS}
+          groups={groups}
           values={values}
           showChips={false}
           testID="prospect-filters"
           onApply={(next) => {
             onPositionChange(singleValue(PROSPECT_FILTER_GROUPS[0], next));
             onSortChange(singleValue(PROSPECT_FILTER_GROUPS[1], next) as ProspectSortKey);
+            if (canShow) onShowChange(singleValue(SHOW_GROUP, next) === 'watchlist' ? 'watchlist' : 'all');
           }}
         />
       </View>

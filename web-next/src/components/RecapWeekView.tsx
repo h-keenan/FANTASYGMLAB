@@ -8,6 +8,7 @@ import type { RecapResponse, RecapStory, RecapTradeAsset } from "@/lib/api";
 import { EmptyState } from "@/components/EmptyState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { Money } from "@/components/Money";
+import { PageControl } from "@/components/ui/PageControls";
 import { ViewSelect } from "@/components/ui/ViewSelect";
 import { SkeletonModule, SkeletonRegion, SkeletonStatusHeader } from "@/components/Skeleton";
 import { TeamAvatar } from "@/components/TeamAvatar";
@@ -506,12 +507,11 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
   return (
     <div className="flex flex-col gap-3" data-testid="recap-week-view">
       {chips.length > 1 ? (
-        <div className="flex items-center justify-between gap-3" data-testid="recap-week-line">
-          {/* A labelled row (not a lone dropdown floating on an empty line): what the week picker changes, then the picker. */}
-          <span className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-secondary)" }}>Recap for week</span>
+        // The week select sits in the page's one control row, next to the view tabs.
+        <PageControl>
           {/* view-select-ok: weeks (5+ and growing) */}
           <ViewSelect label="Recap week" className="w-auto shrink-0" value={String(requestedWeek ?? shownWeek)} options={chips} onChange={(value) => loadWeek(Number(value))} />
-        </div>
+        </PageControl>
       ) : null}
       {failedWeek != null && !loading ? <RefreshFailedStrip onRetry={() => loadWeek(failedWeek)} text={`Couldn't load week ${failedWeek}. Showing week ${shownWeek}.`} testId="recap-week-failed" /> : null}
       {loading ? <RecapSkeleton /> : <PresenceSwap swapKey={`week-${recap.week}`}>{header}</PresenceSwap>}

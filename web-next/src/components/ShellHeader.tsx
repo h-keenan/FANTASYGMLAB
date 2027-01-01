@@ -95,7 +95,7 @@ export function ShellHeader({ actions }: { actions: ReactNode }) {
     <header className="shell-header md:hidden" data-testid="shell-header" data-template={template} data-collapsed={collapsed ? "true" : "false"}>
       <div className="shell-header-row">
         {template !== "root" && parent ? (
-          <HeaderBack parent={parent} />
+          <HeaderBack parent={parent} pageTitle={showTitle ? title : undefined} />
         ) : null}
         {identity ? (
           <PlaceButton place={place} open={switcherOpen} onOpen={openSwitcher} sport={savedSport} />

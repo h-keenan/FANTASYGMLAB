@@ -35,7 +35,7 @@ import { PlayerScheduleTab } from "@/components/PlayerScheduleTab";
 import { PlayerLeagueActions } from "@/components/PlayerLeagueActions";
 import { PlayerTrendsPanel } from "@/components/PlayerTrendsPanel";
 import { waiverInjuryDisplay } from "@/lib/waiversPresentation";
-import { opportunityLabelTone, rookieBadge, seasonStatGroups, tierOpportunityMismatchCaption } from "@/lib/playerQuickViewPresentation";
+import { opportunityLabelTone, rookieBadge, tierOpportunityMismatchCaption } from "@/lib/playerQuickViewPresentation";
 import { ToneBadge } from "@/components/ToneBadge";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { BRAND_NAME } from "@/lib/brand";
@@ -146,8 +146,8 @@ function SharePlayerButton({ player, leagueId, lens }: { player: RankedPlayer; l
 
   return (
     <>
-      <Button ref={observe} variant="secondary" fullWidth onClick={onClick} disabled={busy}>
-        {copied ? "Copied!" : label("Share card")}
+      <Button ref={observe} variant="secondary" onClick={onClick} disabled={busy} aria-label="Share card">
+        {copied ? "Copied" : label("Share")}
       </Button>
       {status ? <span role="status" className="text-xs">{status}</span> : null}
     </>
@@ -299,14 +299,37 @@ export function PlayerProfileContent({
               {injury.label ? <span className={`pqv-chip pqv-chip--${injury.tone}`}>Health: {injury.label}</span> : null}
             </div>
           </PlayerHeroPanel>
+          {/* What to do, one tidy row right under the hero: the first action, Compare, Share, and the rest behind More. */}
+          <div className="pp-order-1 flex flex-col gap-2" data-testid="player-action-block">
+            <PlayerLeagueActions
+              leagueId={leagueId}
+              leagueName={leagueName}
+              playerId={player.player_id}
+              sourceSurface="player_profile"
+              showUntouchable
+              rowTrailing={
+                <>
+                  <ButtonLink
+                    variant="secondary"
+                    aria-label="Compare this player"
+                    href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(player.player_id)}&name=${encodeURIComponent(leagueName)}`}
+                  >
+                    Compare
+                  </ButtonLink>
+                  <SharePlayerButton player={player} leagueId={leagueId} lens={lens} />
+                </>
+              }
+            />
+          </div>
           <PlayerTrendLive playerId={player.player_id} name={name} currentRating={overallRating} onHistory={setTrendHistory} />
         </div>
 
         <div className="pp-rail">
+          {/* ONE compact strip: value, workload, peak, this season's PPG and usage, last four weeks, next game. */}
           <PlayerStatTiles
-            tiles={strip}
-            label="Value summary"
-            testId="player-value-strip"
+            tiles={[...strip, ...tiles]}
+            compact
+            label="Player summary"
             wrapTile={(key, node) =>
               key === "value" ? (
                 <TapForWhy metric="value" variant="tile" spoken="Value">
@@ -317,18 +340,6 @@ export function PlayerProfileContent({
               )
             }
           />
-          <PlayerStatTiles tiles={tiles} />
-          <div className="pqv-actions pp-order-5" data-testid="player-actions">
-            <PlayerLeagueActions leagueId={leagueId} leagueName={leagueName} playerId={player.player_id} sourceSurface="player_profile" showUntouchable />
-            <SharePlayerButton player={player} leagueId={leagueId} lens={lens} />
-            <ButtonLink
-              variant="secondary"
-              fullWidth
-              href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(player.player_id)}&name=${encodeURIComponent(leagueName)}`}
-            >
-              Compare this player
-            </ButtonLink>
-          </div>
         </div>
 
         <div className="pp-rows pp-order-4">

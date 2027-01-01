@@ -1,9 +1,11 @@
 "use client";
 
 import { watchlistFullText } from "@/lib/watchlistFull";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/kit";
+import { Icon } from "@/components/ui/Icon";
+import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { api } from "@/lib/api";
 import { leagueActionLayout, type LeagueActionKey } from "@/lib/playerHeroView";
 import { trackFeatureUse } from "@/lib/analytics";
@@ -42,6 +44,53 @@ import {
  * Trade Analyzer itself.
  * Rendered inside the caller's existing `.pqv-actions` row.
  */
+/** The player page's "More actions" menu: the league actions that are not the visible primary. */
+function MoreActionsMenu({
+  keys,
+  links,
+  watching,
+  watchBusy,
+  untouchable,
+  untouchableBusy,
+  showUntouchable,
+  onToggleWatch,
+  onToggleUntouchable,
+  onTrack,
+}: {
+  keys: readonly LeagueActionKey[];
+  links: Partial<Record<LeagueActionKey, { label: string; href: string; feature: string }>>;
+  watching: boolean;
+  watchBusy: boolean;
+  untouchable: boolean;
+  untouchableBusy: boolean;
+  showUntouchable: boolean;
+  onToggleWatch: () => void;
+  onToggleUntouchable: () => void;
+  onTrack: (feature: string) => void;
+}) {
+  const items: MenuItem[] = keys.flatMap((key): MenuItem[] => {
+    const link = links[key];
+    if (link) return [{ key, label: link.label, href: link.href, onSelect: () => onTrack(link.feature) }];
+    return [
+      { key: "watch", label: watching ? "Remove from Watchlist" : "Add to Watchlist", onSelect: onToggleWatch, disabled: watchBusy },
+      ...(showUntouchable && watching ? [{ key: "untouchable", label: untouchable ? "Unmark untouchable" : "Mark untouchable", onSelect: onToggleUntouchable, disabled: untouchableBusy }] : []),
+    ];
+  });
+  if (items.length === 0) return null;
+  return (
+    <Menu
+      label="More actions"
+      testId="player-more-actions"
+      items={items}
+      trigger={
+        <span className="pp-action-more" aria-hidden="true">
+          <Icon name="more" size="md" />
+        </span>
+      }
+    />
+  );
+}
+
 export function PlayerLeagueActions({
   leagueId,
   leagueName,
@@ -49,6 +98,7 @@ export function PlayerLeagueActions({
   sourceSurface,
   hideAddToTrade = false,
   showUntouchable = false,
+  rowTrailing,
 }: {
   leagueId: string;
   leagueName: string;
@@ -59,6 +109,12 @@ export function PlayerLeagueActions({
   hideAddToTrade?: boolean;
   /** The player page only: a lock beside "Watching" that marks the player untouchable (same flag as the app and GM Plan). */
   showUntouchable?: boolean;
+  /**
+   * The player page's tidy action row (one row under the hero): the first action (or View on Waivers for a free agent) is
+   * the visible primary, `rowTrailing` (Compare, Share) follows it, and every other league action moves into one "More
+   * actions" menu. Without it the component renders the full stacked list (Quick View, unchanged).
+   */
+  rowTrailing?: ReactNode;
 }) {
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [ownership, setOwnership] = useState<RosterOwnership | null>(null);
@@ -216,6 +272,67 @@ export function PlayerLeagueActions({
   // One primary spans the row; the rest sit two to a row in the grid.
   const slotFor = (key: LeagueActionKey) => (key === primary ? "pqv-action-primary" : "");
   const order = primary ? [primary, ...secondary] : secondary;
+
+  if (rowTrailing !== undefined) {
+    const statusLine =
+      leagueStatus && leagueStatus.kind !== "mine" ? (
+        <span
+          className="pqv-action-status"
+          data-testid="player-league-status"
+          style={{ color: leagueStatus.kind === "free_agent" ? "var(--color-success)" : "var(--color-accent)" }}
+        >
+          {playerLeagueStatusLabel(leagueStatus)}
+        </span>
+      ) : null;
+    const isFree = leagueStatus?.kind === "free_agent";
+    const visibleKey = isFree ? null : order[0] ?? null;
+    const menuKeys = isFree ? order : order.slice(1);
+    const track = (feature: string) => () => trackFeatureUse(feature, { leagueId, dedupe: false });
+    const links: Partial<Record<LeagueActionKey, { label: string; href: string; feature: string }>> = {
+      build_offer: { label: "Build an offer", href: offerBuilderHref(leagueId, leagueName, playerId), feature: "pqv_build_offer" },
+      add_to_trade: { label: "Add to Trade", href: gamePlanTileHref("trade-analyzer", leagueId, leagueName, playerId), feature: "pqv_add_to_trade" },
+      find_trades: { label: "Find trades", href: gamePlanTileHref("trade-finder", leagueId, leagueName, playerId), feature: "pqv_find_trades" },
+    };
+    const primaryLink = visibleKey ? links[visibleKey] : undefined;
+    return (
+      <>
+        {statusLine}
+        <div className="pp-action-row" data-testid="player-actions">
+          {isFree ? (
+            <ButtonLink variant="primary" href={gamePlanTileHref("waivers", leagueId, leagueName, "")} onClick={track("pqv_view_waivers")}>
+              View on Waivers
+            </ButtonLink>
+          ) : primaryLink ? (
+            <ButtonLink variant="primary" href={primaryLink.href} onClick={track(primaryLink.feature)}>
+              {primaryLink.label}
+            </ButtonLink>
+          ) : visibleKey === "watch" ? (
+            <Button variant="primary" onClick={() => void toggleWatch()} disabled={watchBusy}>
+              {watching ? "Remove from Watchlist" : "Add to Watchlist"}
+            </Button>
+          ) : null}
+          {rowTrailing}
+          <MoreActionsMenu
+            keys={menuKeys}
+            links={links}
+            watching={watching === true}
+            watchBusy={watchBusy}
+            untouchable={untouchable}
+            untouchableBusy={untouchableBusy}
+            showUntouchable={showUntouchable}
+            onToggleWatch={() => void toggleWatch()}
+            onToggleUntouchable={() => void toggleUntouchable()}
+            onTrack={(feature) => trackFeatureUse(feature, { leagueId, dedupe: false })}
+          />
+        </div>
+        {watchMessage ? (
+          <p className="pqv-action-message" role="status">
+            {watchMessage}
+          </p>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>

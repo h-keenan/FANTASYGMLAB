@@ -5,6 +5,7 @@ import { BRAND_NAME } from "@/lib/brand";
 import { absoluteUrl } from "@/lib/seo/site";
 import { SUPPORT_EMAIL, supportMailto } from "@/lib/support";
 import { PublicPageHeader } from "@/components/PublicPageHeader";
+import { PublicSections } from "@/components/PublicProse";
 
 /**
  * Public support / contact page, shared by /support and /contact (one copy of
@@ -50,40 +51,38 @@ export function SupportPageView({ heading, inApp = false }: { heading: string; i
     <main className="page-shell page-shell-prose">
       <PublicPageHeader title={heading} lede={SUPPORT_DESCRIPTION} />
 
-      <div className="flex flex-col gap-2">
-        <h2 style={{ font: "var(--type-section-title)" }}>Email us</h2>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          Write to{" "}
-          <a href={supportMailto({ topic: "support_page" })} className="underline" style={{ color: "var(--color-accent)" }}>
-            {SUPPORT_EMAIL}
-          </a>
-          . Include the email on your account and what you were doing when it went wrong.
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h2 style={{ font: "var(--type-section-title)" }}>What we can help with</h2>
-        <ul className="flex flex-col gap-1.5 pl-5 list-disc">
-          {TOPICS.map((topic) => (
-            <li key={topic} className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-              {topic}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h2 style={{ font: "var(--type-section-title)" }}>Related pages</h2>
-        <ul className="flex flex-col gap-1.5 pl-5 list-disc">
-          {relatedLinks(inApp).map((link) => (
-            <li key={link.href} className="text-sm">
-              <Link href={link.href} className="underline" style={{ color: "var(--color-text-secondary)" }}>
-                {link.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <PublicSections
+        testId="support-sections"
+        sections={[
+          {
+            title: "Email us",
+            extra: (
+              <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                Write to{" "}
+                <a href={supportMailto({ topic: "support_page" })} className="underline" style={{ color: "var(--color-accent)" }}>
+                  {SUPPORT_EMAIL}
+                </a>
+                . Include the email on your account and what you were doing when it went wrong.
+              </p>
+            ),
+          },
+          { title: "What we can help with", bullets: TOPICS },
+          {
+            title: "Related pages",
+            extra: (
+              <ul className="m-0 flex flex-col gap-1.5 pl-5 list-disc">
+                {relatedLinks(inApp).map((link) => (
+                  <li key={link.href} className="text-sm">
+                    <Link href={link.href} className="underline" style={{ color: "var(--color-text-secondary)" }}>
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ),
+          },
+        ]}
+      />
     </main>
   );
 }

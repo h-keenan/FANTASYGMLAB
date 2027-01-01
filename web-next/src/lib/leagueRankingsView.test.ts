@@ -30,6 +30,24 @@ describe("leagueRankingsView", () => {
     expect(chips.find((c) => c.state === "you")?.n).toBe(9);
   });
 
+  it("words each rank as one line with a bar position that holds for 8 to 32 teams and ties", () => {
+    for (const total of [8, 12, 32]) {
+      const first = rankingsHeroView(team(1, { power_rank: 1 }), total, { standingsAvailable: true });
+      expect(first.powerSeat.rankText).toBe(`#1 of ${total}`);
+      expect(first.powerSeat.fill).toBe(1);
+      expect(first.powerSeat.tone).toBe("positive");
+      const last = rankingsHeroView(team(total, { power_rank: total }), total, { standingsAvailable: true });
+      expect(last.powerSeat.fill).toBeGreaterThan(0);
+      expect(last.powerSeat.fill).toBeLessThanOrEqual(0.125);
+      expect(last.powerSeat.tone).toBe("neutral");
+    }
+    const tied = rankingsHeroView(team(3, { power_rank: 3, power_rank_tied: true }), 8, { standingsAvailable: true });
+    expect(tied.powerSeat.rankText).toBe("T3 of 8");
+    const unranked = rankingsHeroView(team(3, { power_rank: null }), 8, { standingsAvailable: true });
+    expect(unranked.powerSeat.rankText).toBe("N/A");
+    expect(unranked.powerSeat.fill).toBe(0);
+  });
+
   it("builds the hero from the viewer's ranks", () => {
     const me = team(9, { power_rank: 11, record_label: "6-8" });
     const hero = rankingsHeroView(me, 12, { playoffTeams: 6, weekLabel: "Through week 14" });

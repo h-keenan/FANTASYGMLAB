@@ -323,7 +323,7 @@ describe("PlayerProfileContent", () => {
     render(<PlayerProfileContent player={player()} leagueId="league-1" leagueName="My League" />);
     await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player profile/ })).not.toBeInTheDocument());
 
-    const link = screen.getByText("Compare this player");
+    const link = screen.getByText("Compare");
     expect(link.closest("a")).toHaveAttribute("href", "/player-compare/league-1?a=p1&name=My%20League");
   });
 
@@ -340,7 +340,7 @@ describe("PlayerProfileContent", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    fireEvent.click(screen.getByText("Share card"));
+    fireEvent.click(screen.getByText("Share"));
     expect(share).toHaveBeenCalledTimes(1);
     expect(api.getPlayerShareCardBlob).toHaveBeenCalledWith("league-1", "p1", "Rebuild");
     const data = (share.mock.calls[0] as unknown as [ShareData])[0];
@@ -380,6 +380,6 @@ describe("PlayerProfileContent", () => {
       expect(await screen.findByTestId(`player-section-${id}`)).toBeInTheDocument();
     }
     // the actions still reach compare
-    expect(screen.getByText("Compare this player")).toBeInTheDocument();
+    expect(screen.getByText("Compare")).toBeInTheDocument();
   });
 });

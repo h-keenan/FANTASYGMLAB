@@ -1,4 +1,5 @@
 import { PublicPageHeader } from "@/components/PublicPageHeader";
+import { PublicSections } from "@/components/PublicProse";
 
 import { DataSourcesSection } from "@/components/DataSourcesSection";
 import { VerdictScorecard } from "@/components/VerdictScorecard";
@@ -40,27 +41,7 @@ export default function MethodologyPage() {
     <main className="page-shell page-shell-prose">
       <PublicPageHeader title={CONTENT.title} kicker={CONTENT.kicker} lede={CONTENT.note} />
 
-      <div className="flex flex-col gap-6">
-        {CONTENT.sections.map((section) => (
-          <div key={section.title} className="flex flex-col gap-2">
-            <h2 style={{ font: "var(--type-section-title)" }}>{section.title}</h2>
-            {section.paragraphs.map((paragraph) => (
-              <p key={paragraph} className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                {paragraph}
-              </p>
-            ))}
-            {section.bullets.length > 0 ? (
-              <ul className="flex flex-col gap-1.5 pl-5 list-disc">
-                {section.bullets.map((bullet) => (
-                  <li key={bullet} className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                    {bullet}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ))}
-      </div>
+      <PublicSections sections={CONTENT.sections} testId="methodology-sections" />
 
       <section className="flex flex-col gap-2" data-testid="methodology-scorecard">
         <h2 style={{ font: "var(--type-section-title)" }}>{SCORECARD_COPY.title}</h2>

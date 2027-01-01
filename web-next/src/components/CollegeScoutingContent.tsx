@@ -22,7 +22,6 @@ import { draftFromProspect, type ReportDraft, type ReportFlash } from "@/compone
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { handOffPlayerId } from "@/lib/prospectProfile";
 import { prospectFit, rankByFit, type ScoutingLens } from "@/lib/scoutingLens";
-import { TERMS } from "@/lib/terms";
 import { useSearchAnnouncement } from "@/lib/useSearchAnnouncement";
 
 // The prospect sheet is the shared player quick view: load it on demand, not with the board.
@@ -152,6 +151,8 @@ export function CollegeScoutingContent({
 
   const [view, setView] = useState<"base" | "league">("base");
   const visible = useMemo(() => (lens && view === "league" ? rankByFit(prospects, lens) : prospects), [prospects, lens, view]);
+  // When nobody in the list has a season of stats yet, say so once instead of on every card.
+  const noneHaveStats = visible.length > 0 && visible.every((row) => !row.projected_rating && !row.last_season);
   useSearchAnnouncement({ query: debouncedSearch, count: visible.length, pending: loadingRows });
 
   const toggleWatchlist = (prospect: CollegeProspect) => {
@@ -260,34 +261,20 @@ export function CollegeScoutingContent({
         )
       ) : (
         <div className="flex flex-col gap-4">
-          <ProspectListControls search={search} onSearchChange={setSearch} position={position} onPositionChange={setPosition} sort={sort} onSortChange={setSort} />
-          {/* Secondary controls: Following (Pro) and the league overlay. */}
-          {isPremium || lens ? (
+          <ProspectListControls search={search} onSearchChange={setSearch} position={position} onPositionChange={setPosition} sort={sort} onSortChange={setSort} show={isPremium ? filter : undefined} onShowChange={isPremium ? setFilter : undefined} />
+          {/* The league overlay is a view, not a filter, so it keeps its own select; Following lives in the Filters sheet. */}
+          {lens ? (
             <PageControl>
-              {isPremium ? (
-                <ViewTabs
-                  label="Show"
-                  className="min-w-0 flex-1"
-                  value={filter}
-                  options={[
-                    { value: "all", label: "All" },
-                    { value: "watchlist", label: TERMS.followedProspects },
-                  ]}
-                  onChange={(value) => setFilter(value as FilterKey)}
-                />
-              ) : null}
-              {lens ? (
-                <ViewTabs
-                  label="Scouting view"
-                  className="min-w-0 flex-1"
-                  value={view}
-                  options={[
-                    { value: "base", label: "Best" },
-                    { value: "league", label: "My league" },
-                  ]}
-                  onChange={(value) => setView(value === "league" ? "league" : "base")}
-                />
-              ) : null}
+              <ViewTabs
+                label="Scouting view"
+                className="min-w-0 flex-1"
+                value={view}
+                options={[
+                  { value: "base", label: "Best" },
+                  { value: "league", label: "My league" },
+                ]}
+                onChange={(value) => setView(value === "league" ? "league" : "base")}
+              />
             </PageControl>
           ) : null}
           {lens && view === "league" ? (
@@ -304,6 +291,11 @@ export function CollegeScoutingContent({
               <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="prospect-showing" aria-live="polite">
                 {loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : prospectShowingLine(visible.length, total, sort)}
               </p>
+              {noneHaveStats ? (
+                <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="prospect-no-stats-note">
+                  No stats yet. Stats appear after a prospect&apos;s first season.
+                </p>
+              ) : null}
               {visible.length === 0 && !loadingRows && !ownListsOk && filter === "watchlist" ? null : visible.length === 0 && !loadingRows ? (
                 <EmptyState
                   title={filter === "watchlist" ? "No prospects followed yet" : "No prospects match"}
@@ -318,6 +310,7 @@ export function CollegeScoutingContent({
                         canFollow={isPremium && ownListsOk}
                         onToggleWatchlist={() => toggleWatchlist(prospect)}
                         onOpen={() => openSheet(prospect)}
+                        quietNoStats={noneHaveStats}
                         fit={lens && view === "league" ? prospectFit(prospect, lens) : null}
                       />
                     </ModuleErrorBoundary>
