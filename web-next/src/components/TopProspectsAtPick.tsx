@@ -46,6 +46,30 @@ export function TopProspectsAtPick({
   const top = useMemo(() => (rows ? topProspectsAtPick(rows, pick, needPositions) : null), [rows, pick, needPositions]);
   const chip = pickChipLabel(pick);
 
+  if (top && top.rows.length === 0 && !failed) {
+    // Only the "no scores yet" message: one compact line that still opens the full list.
+    const message = `No projected scores yet${pick?.season ? ` for the ${pick.season} class` : ""}`;
+    return (
+      <button
+        type="button"
+        onClick={onSeeAll}
+        data-testid="top-prospects-at-pick"
+        aria-label={`Top prospects at your pick. ${message}. They appear once a prospect has a season of stats. See all prospects`}
+        className="glass-surface flex w-full items-center justify-between gap-3 px-3 text-left"
+        style={{ minHeight: "var(--touch-target-min)", color: "inherit" }}
+      >
+        <span className="flex min-w-0 flex-col py-2">
+          <span className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>Top prospects at your pick</span>
+          <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{message}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2" style={{ color: "var(--color-accent)" }}>
+          {chip ? <ToneBadge label={chip} color="var(--color-warning)" /> : null}
+          <Icon name="arrow-right" size="md" />
+        </span>
+      </button>
+    );
+  }
+
   return (
     <section className="glass-surface flex flex-col gap-3 p-3" data-testid="top-prospects-at-pick" aria-label="Top prospects at your pick">
       <div className="flex flex-wrap items-center justify-between gap-2">

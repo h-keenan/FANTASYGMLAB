@@ -4,7 +4,7 @@ import TeamNameLink from '../components/TeamNameLink';
 import TeamAvatar from '../components/TeamAvatar';
 import { cardRows, signalPills, signalSpokenLabel, strategyTone } from '../lib/draftSignals';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
 import { picksUnknown, scopePicks, showsScopeToggle } from '../lib/draftPicksView';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
@@ -14,11 +14,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
-import Icon from '../components/Icon';
 
 import AccentCard from '../components/AccentCard';
 import CompactModule from '../components/CompactModule';
-import CircularProgressRing from '../components/CircularProgressRing';
+import DashboardStatRow, { type StatStripItem } from '../components/DashboardStatRow';
 import EmptyState from '../components/EmptyState';
 import IconRow from '../components/IconRow';
 import ToneBadge from '../components/ToneBadge';
@@ -44,7 +43,7 @@ import {
   draftCenterNotReady,
 } from '../lib/draftCenterReason';
 import { useOrbClearance } from '../lib/orbLayout';
-import { formatRank, metricRingColor, percentileFromRank } from '../lib/percentile';
+import { formatRank, percentileFromRank } from '../lib/percentile';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
 import PremiumLock from '../components/PremiumLock';
@@ -326,40 +325,21 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             value={posture.label}
             parts={[{ key: 'firsts', text: `${posture.first_rounders ?? 0} firsts` }, { key: 'picks', text: `${posture.pick_count ?? 0} picks` }]}
           >
-            <View style={styles.postureHead}>
-              <ToneBadge label={posture.label} color={toneColorMap(colors)[posture.tone] ?? colors.accent} />
-              <View style={styles.postureChips}>
-                <ToneBadge label={`${posture.first_rounders ?? 0} firsts`} color={colors.accent} />
-                <ToneBadge label={`${posture.pick_count ?? 0} picks`} color={colors.accent} />
-              </View>
-            </View>
             <AppText style={styles.postureNote}>{posture.note}</AppText>
-            <View style={styles.tileRow}>
-              <CapitalCell
-                label="Draft Capital"
-                onPress={openInsight(navigation.navigate as never, 'draft_capital', leagueId, leagueName)}
-                icon="trophy-outline"
-                rank={posture.draft_capital_rank}
-                tied={posture.draft_capital_rank_tied}
-                leagueSize={leagueSize}
-                note={posture.draft_capital != null ? `${Math.round(posture.draft_capital)} total capital` : ''}
-              />
-              <CapitalCell
-                label="Future Capital"
-                onPress={openInsight(navigation.navigate as never, 'future_capital', leagueId, leagueName)}
-                icon="calendar-outline"
-                rank={posture.future_draft_capital_rank}
-                tied={posture.future_draft_capital_rank_tied}
-                leagueSize={leagueSize}
-                note={posture.future_draft_capital != null ? `${Math.round(posture.future_draft_capital)} beyond this draft` : ''}
-              />
-              <PostureTile
-                label="Strategy"
-                onPress={openInsight(navigation.navigate as never, 'strategy', leagueId, leagueName)}
-                value={posture.strategy_display || '—'}
-                note={`Roster Power ${formatRank(posture.power_rank, posture.power_rank_tied)} · Franchise ${formatRank(posture.franchise_rank, posture.franchise_rank_tied)}`}
-              />
-            </View>
+            <DashboardStatRow
+              topic="draft"
+              items={[
+                capitalItem({ label: 'Draft Capital', icon: 'trophy-outline', rank: posture.draft_capital_rank, tied: posture.draft_capital_rank_tied, leagueSize, note: posture.draft_capital != null ? `${Math.round(posture.draft_capital)} total` : '', onPress: openInsight(navigation.navigate as never, 'draft_capital', leagueId, leagueName) }),
+                capitalItem({ label: 'Future Capital', icon: 'calendar-outline', rank: posture.future_draft_capital_rank, tied: posture.future_draft_capital_rank_tied, leagueSize, note: posture.future_draft_capital != null ? `${Math.round(posture.future_draft_capital)} beyond this draft` : '', onPress: openInsight(navigation.navigate as never, 'future_capital', leagueId, leagueName) }),
+                {
+                  label: 'Strategy',
+                  icon: 'flash-outline',
+                  value: posture.strategy_display || '—',
+                  note: `Power ${formatRank(posture.power_rank, posture.power_rank_tied)} · Franchise ${formatRank(posture.franchise_rank, posture.franchise_rank_tied)}`,
+                  onPress: openInsight(navigation.navigate as never, 'strategy', leagueId, leagueName),
+                },
+              ]}
+            />
           </CompactModule>
         ) : (
           <EmptyState
@@ -457,93 +437,18 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   );
 }
 
-function PostureTile({ label, value, note, onPress }: { label: string; value: string; note: string; onPress?: () => void }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <TileShell style={styles.tile} onPress={onPress} accessibilityLabel={`${label}, ${value}`}>
-      <View style={styles.tileLabelRow}>
-        <Ionicons name="flash-outline" size={11} color={colors.accent} />
-        <AppText style={styles.tileLabel}>{label}</AppText>
-        {onPress ? <View style={styles.tileChevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View> : null}
-      </View>
-      <AppText style={styles.tileValue}>
-        {value}
-      </AppText>
-      {note ? (
-        <AppText style={styles.tileNote}>
-          {note}
-        </AppText>
-      ) : null}
-    </TileShell>
-  );
-}
-
-/** A posture tile: a plain view, or a pressable one when it has a destination (chevron drawn by the caller). */
-function TileShell({
-  style,
-  onPress,
-  accessibilityLabel,
-  children,
-}: {
-  style: object | object[];
-  onPress?: () => void;
-  accessibilityLabel: string;
-  children: React.ReactNode;
-}) {
-  if (!onPress) return <View style={style}>{children}</View>;
-  return (
-    <Pressable style={style} onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
-      {children}
-    </Pressable>
-  );
-}
-
-/** One capital metric: rank as the headline, a percentile ring when the league size is known. */
-function CapitalCell({
-  label,
-  icon,
-  rank,
-  tied,
-  leagueSize,
-  note,
-  onPress,
-}: {
-  onPress?: () => void;
-  label: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  rank: number | null;
-  tied: boolean;
-  leagueSize: number | null;
-  note: string;
-}) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+/** One capital metric as a stat strip item: rank as the headline, the league percentile as the thin meter when the league size is known. */
+function capitalItem({ label, icon, rank, tied, leagueSize, note, onPress }: { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; rank: number | null; tied: boolean; leagueSize: number | null; note: string; onPress?: () => void }): StatStripItem {
   const percentile = leagueSize ? percentileFromRank(rank, leagueSize) : null;
-  const first = rank === 1;
-  const ringColor = metricRingColor(percentile, colors);
-  return (
-    <TileShell style={[styles.tile, first && styles.tileFirst]} onPress={onPress} accessibilityLabel={`${label}, ${formatRank(rank, tied)}${note ? `, ${note}` : ''}`}>
-      <View style={styles.tileLabelRow}>
-        <Ionicons name={icon} size={11} color={first ? colors.accent : colors.accent} />
-        <AppText style={styles.tileLabel}>{label}</AppText>
-        {onPress ? <View style={styles.tileChevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View> : null}
-      </View>
-      <View style={styles.capitalValueRow}>
-        <AppText style={[styles.tileValue, first && styles.tileValueFirst]}>
-          {formatRank(rank, tied)}
-        </AppText>
-        {percentile !== null ? (
-          <CircularProgressRing percent={percentile} size={34} strokeWidth={4} color={ringColor} valueLabel={`${percentile}`} valueFontScale={0.34} />
-        ) : null}
-      </View>
-      {note ? (
-        <AppText style={styles.tileNote}>
-          {note}
-        </AppText>
-      ) : null}
-    </TileShell>
-  );
+  return {
+    label,
+    icon,
+    value: formatRank(rank, tied),
+    tone: rank === 1 ? 'positive' : undefined,
+    note: [note, percentile !== null ? `Beats ${Math.round(percentile)}%` : ''].filter(Boolean).join(' · '),
+    fill: percentile === null ? null : percentile / 100,
+    onPress,
+  };
 }
 
 /**
@@ -633,29 +538,6 @@ function createStyles(colors: ThemeColors) {
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
-  tileRow: { gap: spacing.sm },
-  tileChevron: { marginLeft: 'auto' },
-  tile: {
-    flexBasis: '30%',
-    flexGrow: 1,
-    minWidth: 100,
-    backgroundColor: colors.glass,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    padding: spacing.sm,
-    gap: 2,
-  },
-  tileLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  tileLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
-  tileValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
-  capitalValueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
-  // League #1 in a capital rank keeps the premium/gold treatment.
-  tileFirst: { backgroundColor: `${colors.accent}1F`, borderColor: `${colors.accent}80` },
-  tileValueFirst: { color: colors.accent },
-  tileNote: { fontSize: FS.caption, color: colors.textSecondary },
-  postureHead: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  postureChips: { flexDirection: 'row', gap: spacing.xs, marginLeft: 'auto' },
   postureNote: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 21 },
   scopeRow: { marginBottom: spacing.sm },
   tabPlaceholder: { height: 44 },

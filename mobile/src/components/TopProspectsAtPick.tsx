@@ -53,6 +53,27 @@ export default function TopProspectsAtPick({
   const top = useMemo(() => (rows ? topProspectsAtPick(rows, pick, needPositions) : null), [rows, pick, needPositions]);
   const chip = pickChipLabel(pick);
 
+  if (top && top.rows.length === 0 && !failed) {
+    // Only the "no scores yet" message: one compact line that still opens the full list.
+    const message = `No projected scores yet${pick?.season ? ` for the ${pick.season} class` : ''}`;
+    return (
+      <PressableScale
+        style={styles.compact}
+        onPress={onSeeAll}
+        testID="top-prospects-at-pick"
+        accessibilityRole="button"
+        accessibilityLabel={`Top prospects at your pick. ${message}. They appear once a prospect has a season of stats. See all prospects`}
+      >
+        <View style={styles.compactText}>
+          <AppText style={styles.title}>Top prospects at your pick</AppText>
+          <AppText style={styles.body}>{message}</AppText>
+        </View>
+        {chip ? <ToneBadge label={chip} color={colors.accent} /> : null}
+        <Icon name="arrow-right" size="md" color={colors.accent} />
+      </PressableScale>
+    );
+  }
+
   return (
     <View style={styles.card} testID="top-prospects-at-pick">
       <View style={styles.head}>
@@ -101,6 +122,8 @@ export default function TopProspectsAtPick({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { gap: spacing.sm, backgroundColor: colors.glass, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: spacing.md },
+    compact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48, backgroundColor: colors.glass, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+    compactText: { flex: 1, minWidth: 0 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
     title: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     body: { fontSize: FS.bodySm, color: colors.textSecondary },
