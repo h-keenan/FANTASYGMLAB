@@ -115,7 +115,7 @@ export default function MetricCard({
       <>
         <View style={styles.denseLabelRow}>
           {icon ? <Ionicons name={icon} size={11} color={iconColor ?? (topic ? topicColor(colors, topic) : colors.accent)} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
-          <AppText style={styles.denseLabel} numberOfLines={2}>
+          <AppText style={styles.denseLabel}>
             {label}
           </AppText>
         </View>
