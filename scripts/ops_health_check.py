@@ -53,7 +53,9 @@ TIMEOUT_SECONDS = 20
 WORKFLOW_MAX_AGE_HOURS: dict[str, float] = {
     "News Ingest": 9,
     "Push Trigger Sweep": 9,
-    "Injury Status Sync": 4,
+    # A backup copy: the server syncs injuries every minute and data_players_db_and_injury_status (limit 4h) checks the real data.
+    # GitHub left gaps of up to 10.8 hours between its runs (measured 2027-01-01 over the last 60 runs).
+    "Injury Status Sync": 12,
     "Players DB Refresh": 14,
     "Player Rating Snapshot": 36,
     "Trade Outcome Result Sweep": 36,

@@ -99,6 +99,8 @@ import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import NotReadyState from '../components/NotReadyState';
+import { LEAGUE_DELETED_MESSAGE, LEAGUE_DELETED_REASON } from '../lib/notReadyMessages';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
 
@@ -311,6 +313,13 @@ export default function MatchupScreen({ route, navigation }: Props) {
       else if (next.action === 'connect') navigation.navigate('Home', { openAddLeague: true });
       else navigation.navigate('Dashboard', { leagueId, leagueName });
     };
+    if (reason === LEAGUE_DELETED_REASON) {
+      return (
+        <View style={[styles.center, { paddingTop: headerHeight }]}>
+          <NotReadyState reason={reason} message={LEAGUE_DELETED_MESSAGE} onRetry={() => void matchupQuery.refetch()} />
+        </View>
+      );
+    }
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <EmptyState

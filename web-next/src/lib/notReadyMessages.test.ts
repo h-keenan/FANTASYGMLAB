@@ -27,6 +27,16 @@ describe("notReadyReasonMessage by platform", () => {
   });
 });
 
+describe("a league Sleeper says no longer exists", () => {
+  it("has its own honest sentence on every page, never the link-your-account one", () => {
+    const sentence = "Sleeper says this league no longer exists.";
+    expect(notReadyReasonMessage("league_deleted", { linkAccount: "x" })).toBe(sentence);
+    for (const message of [myTeamReasonMessage("league_deleted"), tradeAnalyzerReasonMessage("league_deleted"), matchupReasonMessage("league_deleted")]) {
+      expect(message).toBe(sentence);
+    }
+  });
+});
+
 describe("todayEmptyRosterCopy", () => {
   it("only a league before or during its draft says the draft may still be running", () => {
     for (const status of [undefined, null, "", "pre_draft", "drafting"]) expect(todayEmptyRosterCopy(status)).toMatch(/draft is still in progress/);

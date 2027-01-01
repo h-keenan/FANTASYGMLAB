@@ -1,4 +1,5 @@
 import { TERMS } from '../lib/terms';
+import { myTeamNotShownLine } from '../lib/myTeamNotShown';
 import NotReadyState from '../components/NotReadyState';
 import { myTeamReasonMessage } from '../lib/notReadyPages';
 import { useValuationLens } from '../context/ValuationLensContext';
@@ -179,6 +180,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   // starters/bench split is one roster list (suggested slot labels stripped).
   const bestBall = myTeamData?.best_ball === true;
   const rawStarters = useMemo<LineupPlayer[]>(() => myTeamData?.starters ?? [], [myTeamData]);
+  const notShownLine = myTeamNotShownLine(myTeamData?.not_shown_count);
   const rawBench = useMemo<LineupPlayer[]>(() => myTeamData?.bench ?? [], [myTeamData]);
   // One roster basis for web and app (lib/rosterBasis.ts): position-ordered bench, and the best-ball single roster list.
   const basis = useMemo(() => buildRosterBasis(rawStarters, rawBench, bestBall), [rawStarters, rawBench, bestBall]);
@@ -396,6 +398,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
               // The first group (starters) is what the page opens on; the rest mount right after it (components/AfterFirstPaint).
               return i === 0 ? section : <AfterFirstPaint key={t.key} stage={i} settleMs={40} minHeight={120}>{section}</AfterFirstPaint>;
             })}
+            {notShownLine ? <AppText style={styles.notShownLine} testID="not-shown-line">{notShownLine}</AppText> : null}
             {keepers && (keepers.candidates ?? []).length > 0 ? (
               <ExpandRowGroup accent={colors.accent} testID="roster-groups">
                 <KeeperCandidatesRow keepers={keepers} leagueId={leagueId} />
@@ -521,6 +524,7 @@ function createStyles(colors: ThemeColors) {
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm, marginBottom: TITLE_BLOCK_GAP },
   titleSwitch: { width: 176 },
   teamValueLine: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.xs },
+  notShownLine: { fontSize: FS.caption, color: colors.textTertiary, paddingHorizontal: spacing.xs },
   skeletonList: { padding: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
   analysisRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   analysisStatus: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 6 },

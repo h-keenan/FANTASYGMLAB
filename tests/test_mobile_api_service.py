@@ -18523,3 +18523,99 @@ def test_trade_outcome_history_page_size_stays_sane(monkeypatch):
     auth2.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     with patch_http("get", side_effect=[auth2]):
         assert client.get("/v1/trade-outcomes/history?offset=-1", headers={"Authorization": "Bearer good-token"}).status_code == 422
+
+
+def test_save_league_writes_the_sleeper_owner_id_onto_the_row(monkeypatch):
+    from services import mobile_api_service as svc
+
+    client = _client(monkeypatch)
+    auth, profile, existing = _swap_responses([])
+    monkeypatch.setattr(svc.sleeper_leagues, "resolve_sleeper_user_id", lambda n: "U1")
+    written = []
+    monkeypatch.setattr(svc.account_store, "patch_saved_league", lambda *a, **k: written.append(k) or (True, ""))
+    write_response = Mock(status_code=201)
+    write_response.json.return_value = []
+    with patch_http("get", side_effect=[auth, profile, existing]):
+        with patch("modules.sleeper.get_league", return_value={"league_id": "123456789012345678", "name": "Nine"}):
+            with patch("modules.sleeper.get_user_roster_id", return_value=4):
+                with patch_http("patch", return_value=Mock(status_code=204)):
+                    with patch_http("post", return_value=write_response):
+                        response = client.post("/v1/leagues/save", json={"league_id": "123456789012345678"}, headers={"Authorization": "Bearer good-token"})
+    assert response.json()["ok"] is True
+    assert written == [{"user_id": "user-123", "league_id": "123456789012345678", "fields": {"owner_id": "U1"}}]
+
+
+def test_my_team_counts_rostered_players_it_cannot_show(monkeypatch):
+    """A retired or stale record still holds a roster slot at Sleeper; My Team says how many are not shown (skill positions only)."""
+
+    from services import mobile_api_service as svc
+
+    assert svc._my_team_not_shown_count({"a", "b", "c", "DEN", "999"}, {"a"}, {
+        "a": {"position": "RB"},
+        "b": {"position": "WR"},  # dropped by the pool: counted
+        "c": {"position": "K"},  # a kicker: not a skill player, not counted
+        "DEN": {"position": "DEF"},
+    }) == 2  # b, and 999 which Sleeper no longer lists at all
+    assert svc._my_team_not_shown_count({"a", "b"}, {"a"}, {}) == 0  # no directory: nothing guessed
+    assert svc._my_team_not_shown_count({"a"}, {"a"}, {"a": {"position": "RB"}}) == 0
+
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    profile_response = Mock(status_code=200)
+    profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
+    my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb", "retired_rb"]
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
+        with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
+            with patch("modules.sleeper.get_rosters", return_value=[{"roster_id": 1, "owner_id": "sleeper-user-1", "players": my_roster_ids}]):
+                with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
+                    with patch("modules.sleeper.get_players", return_value={"retired_rb": {"position": "RB", "fantasy_positions": ["RB"]}}):
+                        with patch("modules.rankings.load_players", return_value=_fake_roster_frame()):
+                            with patch("modules.player_eligibility.filter_current_fantasy_players", side_effect=lambda df, **kwargs: df):
+                                response = client.get("/v1/leagues/abc/my-team", headers={"Authorization": "Bearer good-token"})
+    assert response.json()["not_shown_count"] == 1
+
+
+def _resave(monkeypatch, *, saved_username, new_username, lookup, patch_ok=True):
+    """Re-save league `L1` (already saved with owner id U_OLD under saved_username) as new_username; returns (posted payload, patched fields)."""
+
+    from services import mobile_api_service as svc
+
+    client = _client(monkeypatch)
+    auth = Mock(status_code=200)
+    auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    profile = Mock(status_code=200)
+    profile.json.return_value = [{"entitlement": "free", "sleeper_username": new_username}]
+    existing = Mock(status_code=200)
+    existing.json.return_value = [{"league_id": "L1", "is_default": True, "sleeper_username": saved_username, "owner_id": "U_OLD"}]
+    write = Mock(status_code=201)
+    write.json.return_value = []
+    monkeypatch.setattr(svc.sleeper_leagues, "resolve_sleeper_user_id", lookup)
+    patched = []
+    monkeypatch.setattr(svc.account_store, "patch_saved_league", lambda *a, **k: patched.append(k["fields"]) or (patch_ok, ""))
+    with patch_http("get", side_effect=[auth, profile, existing]):
+        with patch("modules.sleeper.get_league", return_value={"league_id": "L1", "name": "One"}):
+            with patch("modules.sleeper.get_user_roster_id", return_value=4):
+                with patch_http("patch", return_value=Mock(status_code=204)):
+                    with patch_http("post", return_value=write) as post:
+                        response = client.post("/v1/leagues/save", json={"league_id": "L1", "sleeper_username": new_username}, headers={"Authorization": "Bearer good-token"})
+    assert response.json()["ok"] is True
+    return post.call_args.kwargs["json"], patched
+
+
+def test_resave_under_another_username_clears_the_old_id_when_the_lookup_fails(monkeypatch):
+    def down(_name):
+        raise RuntimeError("sleeper down")
+
+    payload, patched = _resave(monkeypatch, saved_username="old", new_username="new", lookup=down)
+    assert payload["owner_id"] == "" and patched == []
+
+
+def test_resave_under_another_username_clears_the_old_id_when_the_follow_up_write_fails(monkeypatch):
+    payload, patched = _resave(monkeypatch, saved_username="old", new_username="new", lookup=lambda n: "U_NEW", patch_ok=False)
+    assert payload["owner_id"] == "" and patched == [{"owner_id": "U_NEW"}]
+
+
+def test_resave_under_the_same_username_keeps_the_stored_id(monkeypatch):
+    payload, _patched = _resave(monkeypatch, saved_username="Old", new_username="old", lookup=lambda n: "U_OLD")
+    assert "owner_id" not in payload

@@ -199,19 +199,26 @@ def build_saved_league_payload(
     roster_id=None,
     team_id=None,
     owner_id: str = "",
+    clear_owner_id: bool = False,
     is_default: bool = True,
 ) -> dict:
     roster_value = roster_id if roster_id not in ("", None) else team_id
-    return {
+    payload = {
         "user_id": _safe_text(user_id),
         "sleeper_username": _safe_text(sleeper_username),
         "league_id": _safe_text(league_id),
         "league_name": _safe_text(league_name),
         "roster_id": _safe_text(roster_value),
         "team_id": _safe_text(team_id if team_id not in ("", None) else roster_value),
-        "owner_id": _safe_text(owner_id),
         "is_default": bool(is_default),
     }
+    # The stable Sleeper user id. Left out when unknown so a re-save never blanks an id the row already holds.
+    if _safe_text(owner_id):
+        payload["owner_id"] = _safe_text(owner_id)
+    elif clear_owner_id:
+        # The username on the row changed: an id stored for the old one must not outlive it (healing fills the new one in).
+        payload["owner_id"] = ""
+    return payload
 
 
 _SETTINGS_LOCK_TTL_MS = 5000

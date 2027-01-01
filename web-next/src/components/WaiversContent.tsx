@@ -16,6 +16,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { WaiverTab } from "@/lib/pageTabs";
 
 import { api, type WaiverPlayer, type WaiverPriorityAdd, type WaiversResponse } from "@/lib/api";
+import { RemoveLeagueAction } from "@/components/RemoveLeagueAction";
+import { LEAGUE_DELETED_REASON } from "@/lib/notReadyMessages";
 import { WaiverBoardSection, WaiverExploreTable } from "@/components/WaiverBoard";
 import { PageTitle } from "@/components/PageTitle";
 import { HeroCard } from "@/components/ui/HeroCard";
@@ -683,9 +685,12 @@ export function WaiversContent({
   if (notice) {
     return (
       <main className="flex-1 flex items-center justify-center px-4">
-        <p className="text-sm text-center" style={{ color: "var(--color-text-muted)" }}>
-          {notice}
-        </p>
+        <div className="flex flex-col items-center gap-3">
+          <p className="text-sm text-center" style={{ color: "var(--color-text-muted)" }}>
+            {notice}
+          </p>
+          {leagueId && data.reason === LEAGUE_DELETED_REASON ? <RemoveLeagueAction leagueId={leagueId} /> : null}
+        </div>
       </main>
     );
   }

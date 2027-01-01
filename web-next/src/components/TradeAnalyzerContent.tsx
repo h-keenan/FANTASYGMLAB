@@ -85,6 +85,8 @@ import { dealSizeFor, valueDirectionLabel } from "@/lib/tradeValueBands.generate
 import { importedPlatformLabel, isEspnLeagueId } from "@/lib/leaguePlatform";
 import { useLatestGate } from "@/lib/useLatestGate";
 import type { MultiTransfer } from "@/lib/multiTeamTrade";
+import { UnresolvedAssets } from "@/components/UnresolvedAssets";
+import { unresolvedHeld, type HeldAsset, type UnresolvedAsset } from "@/lib/tradeUnresolved";
 
 /**
  * Trade Analyzer (Revision 15) — the manual "evaluate an offer you
@@ -649,6 +651,8 @@ export function TradeAnalyzerContent({
   const { barPresent } = usePillState();
   const [verdict, setVerdict] = useState<TradeVerdict | null>(null);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  // The ids the server could not find in the last answer (players and picks as sent); named and removable under the message.
+  const [unresolvedIds, setUnresolvedIds] = useState<string[]>([]);
   const [limitWall, setLimitWall] = useState<LimitWallModel | null>(null);
   const { isGuest } = useAuth();
   // Non-empty once the league's trade deadline has passed — the analyzer
@@ -891,6 +895,7 @@ export function TradeAnalyzerContent({
     if (quickMode) return;
     const isCurrent = analyzeGate.begin();
     setAnalyzeError(null);
+    setUnresolvedIds([]);
     setLimitWall(null);
     setAnalyzing(true);
     try {
@@ -915,13 +920,32 @@ export function TradeAnalyzerContent({
       } else {
         const wall = limitWallForReason(result.reason, { info: result.limit, isGuest });
         if (wall) setLimitWall(wall);
-        else setAnalyzeError(analyzeFailureMessage(result.reason, importedPlatformLabel(leagueId)));
+        else {
+          setAnalyzeError(analyzeFailureMessage(result.reason, importedPlatformLabel(leagueId)));
+          if (result.reason === "assets_unresolved") setUnresolvedIds(result.assets?.unresolved_ids ?? []);
+        }
       }
     } catch (err) {
       if (isCurrent()) setAnalyzeError(toUserErrorMessage(err, "Could not analyze this trade."));
     } finally {
       if (isCurrent()) setAnalyzing(false);
     }
+  }
+
+  const heldAssets: HeldAsset[] = [
+    ...sendPlayers.map((p): HeldAsset => ({ id: p.player_id, name: p.name ?? "", side: "send", kind: "player" })),
+    ...receivePlayers.map((p): HeldAsset => ({ id: p.player_id, name: p.name ?? "", side: "receive", kind: "player" })),
+    ...sendPicks.map((p): HeldAsset => ({ id: p.pick_id, name: p.label ?? "", side: "send", kind: "pick" })),
+    ...receivePicks.map((p): HeldAsset => ({ id: p.pick_id, name: p.label ?? "", side: "receive", kind: "pick" })),
+  ];
+  const unresolvedAssets = unresolvedHeld(unresolvedIds, heldAssets);
+
+  // Removing the last one that could not be found clears the message, so the person can analyze again.
+  function removeUnresolved(asset: UnresolvedAsset) {
+    removeFromSide(asset.side, `${asset.kind}:${asset.id}`);
+    const rest = unresolvedIds.filter((id) => id !== asset.id);
+    setUnresolvedIds(rest);
+    if (rest.length === 0) setAnalyzeError(null);
   }
 
   function applyCounterAction() {
@@ -1177,6 +1201,7 @@ export function TradeAnalyzerContent({
         <div className="flex flex-col gap-2">
           {limitWall ? <LimitWall wall={limitWall} feature="trade_analyzer_weekly_limit" /> : null}
           {analyzeError ? <ErrorState bare message={analyzeError} onRetry={() => void analyze()} /> : null}
+          <UnresolvedAssets assets={unresolvedAssets} onRemove={removeUnresolved} />
         </div>
       ) : null}
 

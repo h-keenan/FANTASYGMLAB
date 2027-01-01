@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/useAppRouter", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { collapsedModuleProblems } from "@/components/ui/assertCompactInformative";
 import { MyTeamContent } from "./MyTeamContent";
@@ -433,6 +435,24 @@ describe("MyTeamContent", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={notReady} needs={null} teamRanking={null} leagueSize={0} />);
 
     expect(screen.getByText("Your roster in this league looks empty.")).toBeInTheDocument();
+  });
+
+  it("says once how many rostered players are not shown, and nothing when none", () => {
+    const { rerender } = render(
+      <MyTeamContent leagueName="Dynasty Overlords" myTeam={{ ...MY_TEAM, not_shown_count: 2 }} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />,
+    );
+    expect(screen.getByTestId("not-shown-line")).toHaveTextContent("2 players on your Sleeper roster aren't shown: retired or no current NFL record.");
+    rerender(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    expect(screen.queryByTestId("not-shown-line")).toBeNull();
+  });
+
+  it("says a league Sleeper deleted is gone and offers to remove it, not 'link your account'", () => {
+    const gone: MyTeamResponse = { ok: true, reason: "league_deleted", starters: [], bench: [] };
+    render(<MyTeamContent leagueId="L1" leagueName="Dynasty Overlords" myTeam={gone} needs={null} teamRanking={null} leagueSize={0} />);
+
+    expect(screen.getByText("Sleeper says this league no longer exists.")).toBeInTheDocument();
+    expect(screen.queryByText(/Link your Sleeper account/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove this league" })).toBeInTheDocument();
   });
 
   // Recommendation-compliance audit, Check 3 follow-up — My Team's own

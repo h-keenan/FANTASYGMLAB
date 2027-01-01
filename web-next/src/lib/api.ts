@@ -985,6 +985,8 @@ export interface MyTeamResponse {
   starters: LineupPlayer[];
   bench: LineupPlayer[];
   /** Rostered defenders (DL/LB/DB) in IDP leagues only; `score` is the IDP model value, null below replacement. Absent/empty otherwise. */
+  /** Rostered QB/RB/WR/TE that the page cannot show (retired or no current NFL record); absent or 0 when none. */
+  not_shown_count?: number;
   idp_players?: LineupPlayer[];
   reason: string;
   roster_id?: string;
@@ -4172,6 +4174,8 @@ export interface TradeAnalyzerResponse {
   role_notes?: string[];
   /** Free only: the package has a role note, but its text is Pro (the client shows one small locked row). */
   role_notes_locked?: boolean;
+  /** With reason assets_unresolved: which requested players or picks could not be found (player ids and pick ids as sent). */
+  assets?: { requested: number; resolved: number; unresolved_ids: string[] };
 }
 
 /** Trade History (Revision 18) — modules/trade_outcome_results.py's quiet

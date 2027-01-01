@@ -901,6 +901,8 @@ def _seat_prefs(state, snap, week, p):
     if p.get("clear"):
         prefs = {}
         seat.pop("untouchable", None)
+        if p.get("backups"):  # the person's chosen autosub backups go with them (older events never carry this key, so they replay as they always did)
+            state.backups.pop(str(p["tid"]), None)
     if p.get("untouchable"):
         marked = [x for x in seat.get("untouchable") or () if x not in set(p["untouchable"].get("remove") or ())]
         for pid in p["untouchable"].get("add") or ():
@@ -1120,9 +1122,11 @@ def clear_seat_prefs(em: "Emitter", state: GameState, tid: str) -> bool:
     """The seat changes hands (its person left, was removed or was deleted, or a new manager takes it): the choices were the person's, so they go. True when there was any."""
 
     seat = state.seats.get(tid) or {}
-    if not (seat.get("prefs") or seat.get("untouchable")):
+    backups = bool(state.backups.get(tid)) and tid in state.seats
+    if not (seat.get("prefs") or seat.get("untouchable") or backups):
         return False
-    em.emit(state.week, "engine", "seat_prefs", tid=tid, clear=True)
+    # ``backups`` is only said when there are some, so a league without autosub backups writes the very same event it always did.
+    em.emit(state.week, "engine", "seat_prefs", tid=tid, clear=True, **({"backups": True} if backups else {}))
     return True
 
 

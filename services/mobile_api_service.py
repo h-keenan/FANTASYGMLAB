@@ -2472,7 +2472,83 @@ def link_sleeper_username(
     )
     if not ok:
         return {"ok": False, "reason": "not_available", "error": error}
+    _refresh_saved_usernames(config, access_token, user_id, username)
     return {"ok": True, "sleeper_username": username}
+
+
+_ADOPT_ROWS_MAX = 8
+
+
+def _adopt_rows_by_roster(config: dict, access_token: str, user_id: str, username: str, new_id: str, rows: list[dict[str, Any]]) -> None:
+    """Rows saved before ids were stored (so they cannot be matched by id): a row is this person's only when the roster it was saved
+    for, in that league, is owned or co-owned by the new username's Sleeper id. Then the id and the new name are written. A missing
+    roster id, a roster owned by someone else or an unreadable league leaves the row alone: nothing is ever written on a guess."""
+
+    changed = False
+    for row in rows[:_ADOPT_ROWS_MAX]:
+        try:
+            league_id = str(row.get("league_id") or "")
+            saved_roster = str(row.get("roster_id") or row.get("team_id") or "").strip()
+            if not league_id or not saved_roster:
+                continue
+            roster = next((r for r in sleeper.get_rosters(league_id) or [] if str(r.get("roster_id")) == saved_roster), None)
+            if roster is None or not roster_ownership.user_has_roster(roster, new_id):
+                continue
+            ok, _err = account_store.patch_saved_league(
+                config, access_token, user_id=user_id, league_id=league_id, fields={"owner_id": new_id, "sleeper_username": username}
+            )
+            changed = changed or bool(ok)
+        except Exception:
+            logger.debug("saved league adoption failed", exc_info=True)
+    if changed:
+        _forget_saved_leagues_cache(user_id)
+
+
+def _refresh_saved_usernames(config: dict, access_token: str, user_id: str, username: str) -> None:
+    """After "Change Sleeper username": point the saved leagues that belong to the same Sleeper user id at the new name.
+
+    Only rows that hold this very id are touched (a row of another Sleeper account on the same login stays as it was), and only
+    when the name resolves to an id now. Best effort: the profile is already saved, so nothing here fails the request."""
+
+    try:
+        new_id = _sleeper_owner_id_for(username)
+        if not new_id:
+            return
+        rows, error = _fetch_saved_leagues_cached(config, access_token, user_id, include_archived=True)
+        if error:
+            return
+        unproven = [
+            row
+            for row in rows or []
+            if not str(row.get("owner_id") or "").strip()
+            and str(row.get("roster_id") or row.get("team_id") or "").strip()
+            and str(row.get("sleeper_username") or "").strip().lower() != username.strip().lower()
+            and not external_leagues.is_external_league_key(str(row.get("league_id") or ""))
+            and str(row.get("sleeper_username") or "").strip()
+        ]
+        if unproven:
+            threading.Thread(
+                target=_adopt_rows_by_roster,
+                args=(config, access_token, user_id, username, new_id, unproven[:_ADOPT_ROWS_MAX]),
+                name="dgm-adopt-rows",
+                daemon=True,
+            ).start()
+        changed = False
+        for row in rows or []:
+            if str(row.get("owner_id") or "").strip() != new_id or str(row.get("sleeper_username") or "") == username:
+                continue
+            ok, _err = account_store.patch_saved_league(
+                config,
+                access_token,
+                user_id=user_id,
+                league_id=str(row.get("league_id") or ""),
+                fields={"sleeper_username": username},
+            )
+            changed = changed or bool(ok)
+        if changed:
+            _forget_saved_leagues_cache(user_id)
+    except Exception:
+        logger.debug("saved league username refresh failed", exc_info=True)
 
 
 # Referral program (modules.referrals): per-user invite code/link, distinct-friend tracking, a capped free-month GM Pro reward.
@@ -3553,7 +3629,7 @@ def save_league(
         access_token,
         saved_leagues.LEAGUES_TABLE,
         user_id=user_id,
-        extra_query="select=league_id,is_default",
+        extra_query="select=league_id,is_default,sleeper_username,owner_id",
     )
     if error:
         # Fail closed, same as add_gm_target: the write below targets the
@@ -3599,6 +3675,7 @@ def save_league(
             league_name=league_name,
             roster_id=roster_id,
             team_id=roster_id,
+            clear_owner_id=_saved_id_is_stale(existing, league_id, username),
             is_default=is_default,
         ),
     )
@@ -3622,6 +3699,12 @@ def save_league(
                 )
             _forget_saved_leagues_cache(user_id)
             return {"ok": False, "reason": "replace_failed", "cap": cap}
+    if not is_espn and username:
+        # The stable Sleeper user id goes on the row in the same request (a separate small write, so a slow or failed name
+        # lookup never holds back the save itself; the next read fills it in if this misses).
+        owner_id = _sleeper_owner_id_for(username)
+        if owner_id:
+            _heal_saved_owner_id(config, access_token, user_id, league_id, owner_id)
     # The saved set just changed: drop the cached list (ESPN roster resolution
     # reads roster_id from this row, and the Free league cap counts saved
     # rows) and release any unsaved-league claim so the saved league REPLACES
@@ -6181,6 +6264,85 @@ def _free_league_allowed(
     return free_tier_ledger.claim_league(user_id, normalized, capacity)
 
 
+_owner_heal_tried: dict[tuple[str, str], float] = {}
+_OWNER_HEAL_RETRY_SECONDS = 600.0
+
+
+def _heal_saved_owner_id(config: dict, access_token: str, user_id: str, league_id: str, owner_id: str) -> None:
+    """Write the Sleeper user id onto a saved row that was saved without one. Best effort: a failed write (or a table that has
+    no such column) changes nothing for the caller, and the row simply stays on the name fallback."""
+
+    try:
+        ok, _error = account_store.patch_saved_league(
+            config, access_token, user_id=user_id, league_id=league_id, fields={"owner_id": owner_id}
+        )
+        if ok:
+            _forget_saved_leagues_cache(user_id)
+    except Exception:
+        logger.debug("saved league owner id heal failed", exc_info=True)
+
+
+def _kick_owner_id_heal(config: dict, access_token: str, user_id: str, league_id: str, owner_id: str) -> None:
+    """Heal one saved row in the background, at most once per row every few minutes per process, never on the request."""
+
+    key = (user_id, league_id)
+    now = time.monotonic()
+    if now - _owner_heal_tried.get(key, -_OWNER_HEAL_RETRY_SECONDS) < _OWNER_HEAL_RETRY_SECONDS:
+        return
+    if len(_owner_heal_tried) > 5000:
+        _owner_heal_tried.clear()
+    _owner_heal_tried[key] = now
+    threading.Thread(
+        target=_heal_saved_owner_id,
+        args=(config, access_token, user_id, league_id, owner_id),
+        name="dgm-owner-id-heal",
+        daemon=True,
+    ).start()
+
+
+def _saved_id_is_stale(rows: list[dict[str, Any]], league_id: str, username: str) -> bool:
+    """True when this league is already saved with a Sleeper id for a DIFFERENT username than the one being saved now, so the
+    stored id must be cleared in the same write (a same-username re-save keeps it; a brand-new row has none)."""
+
+    normalized = saved_leagues.normalize_league_id(league_id)
+    for row in rows or []:
+        if saved_leagues.normalize_league_id(row.get("league_id")) != normalized:
+            continue
+        if not str(row.get("owner_id") or "").strip():
+            return False
+        return str(row.get("sleeper_username") or "").strip().lower() != str(username or "").strip().lower()
+    return False
+
+
+def _sleeper_owner_id_for(username: str) -> str:
+    """The stable Sleeper user id for a username ('' when it cannot be told). Uses the cached lookup, never raises."""
+
+    name = str(username or "").strip()
+    if not name:
+        return ""
+    try:
+        return str(sleeper_leagues.resolve_sleeper_user_id(name) or "").strip()
+    except Exception:
+        return ""
+
+
+LEAGUE_DELETED_REASON = "league_deleted"
+
+
+def _sleeper_says_league_is_gone(league_id: str) -> bool:
+    """True only when Sleeper ANSWERED that this league does not exist (an empty or 404 league read). A timeout, a 5xx, a rate
+    limit or an unreadable body raises its typed error (the page then says "try again") and a build without typed errors says
+    nothing, so a league is never called deleted on a bad moment. Asked only after the rosters came back empty."""
+
+    if not provider_errors.typed_errors_enabled():
+        return False
+    try:
+        sleeper.get_league_checked(league_id)
+    except provider_errors.LeagueNotFoundError:
+        return True
+    return False
+
+
 def _resolve_my_roster(
     user: dict[str, Any],
     league_id: str,
@@ -6220,6 +6382,9 @@ def _resolve_my_roster(
         profile = _fetch_profile_fields(config, user_id, access_token) if user_id else {}
 
     sleeper_username = ""
+    saved_owner_id = ""
+    saved_roster_id = ""
+    saved_row_found = False
     saved_rows_for_cap: list[Any] | None = None
     if user_id:
         saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id, include_archived=True)
@@ -6229,10 +6394,13 @@ def _resolve_my_roster(
             for row in saved_rows:
                 if saved_leagues.normalize_league_id(row.get("league_id")) == normalized_league_id:
                     sleeper_username = str(row.get("sleeper_username") or "")
+                    saved_owner_id = str(row.get("owner_id") or "").strip()
+                    saved_roster_id = str(row.get("roster_id") or row.get("team_id") or "").strip()
+                    saved_row_found = True
                     break
-    if not sleeper_username:
+    if not sleeper_username and not saved_owner_id:
         sleeper_username = str(profile.get("sleeper_username") or "")
-    if not sleeper_username:
+    if not sleeper_username and not saved_owner_id:
         return None, "no_sleeper_username_linked"
 
     if (
@@ -6246,17 +6414,24 @@ def _resolve_my_roster(
     # two Sleeper round trips back to back. Either one that fails is simply repeated the usual way below.
     # Checked readers: a Sleeper outage / rate limit raises a typed ProviderError (503/429 via _provider_error_handler) instead of
     # reading as "user not found" or "not a member", which told users with a perfectly good league to connect one.
-    sleeper_user_id, rosters = prefetch.run_parallel(
-        lambda: sleeper_leagues.resolve_sleeper_user_id(sleeper_username),
-        lambda: sleeper.get_rosters(league_id),
-    )
-    if sleeper_user_id is prefetch.FAILED:
-        sleeper_user_id = sleeper_leagues.resolve_sleeper_user_id(sleeper_username)
-    if not sleeper_user_id:
-        failure = sleeper.diagnose_user_failure(sleeper_username)
-        if failure is not None:
-            raise failure
-        return None, "sleeper_user_not_found"
+    # A saved row that holds the stable Sleeper user id is resolved by that id: a renamed account keeps its leagues, and a
+    # name that now belongs to somebody else never points at their roster. The name is only the fallback for a row saved before
+    # ids were stored (it is then healed below), and that path costs what it always did.
+    if saved_owner_id:
+        sleeper_user_id = saved_owner_id
+        rosters = sleeper.get_rosters(league_id)
+    else:
+        sleeper_user_id, rosters = prefetch.run_parallel(
+            lambda: sleeper_leagues.resolve_sleeper_user_id(sleeper_username),
+            lambda: sleeper.get_rosters(league_id),
+        )
+        if sleeper_user_id is prefetch.FAILED:
+            sleeper_user_id = sleeper_leagues.resolve_sleeper_user_id(sleeper_username)
+        if not sleeper_user_id:
+            failure = sleeper.diagnose_user_failure(sleeper_username)
+            if failure is not None:
+                raise failure
+            return None, "sleeper_user_not_found"
 
     if rosters is prefetch.FAILED:
         rosters = sleeper.get_rosters(league_id)
@@ -6264,8 +6439,20 @@ def _resolve_my_roster(
         failure = sleeper.diagnose_league_failure(league_id, "/rosters")
         if failure is not None:
             raise failure
+        if _sleeper_says_league_is_gone(league_id):
+            return None, LEAGUE_DELETED_REASON
     mine = roster_ownership.roster_for_user(rosters, sleeper_user_id)
     if mine is not None:
+        # Only when the roster the name resolves to is the very roster the row was saved for: a name that was handed on to
+        # somebody else must never have their id written onto this person's row.
+        if (
+            saved_row_found
+            and not saved_owner_id
+            and user_id
+            and saved_roster_id
+            and str(mine.get("roster_id") or "") == saved_roster_id
+        ):
+            _kick_owner_id_heal(config, access_token, user_id, league_id, str(sleeper_user_id))
         return dict(mine), ""
 
     return None, "not_a_member_of_league"
@@ -16927,6 +17114,7 @@ def _build_league_glance_row(
     # the account-wide `sleeper_username` param, which only reflects
     # whichever Sleeper account was linked most recently.
     row_sleeper_username = str(row.get("sleeper_username") or "") or sleeper_username
+    row_owner_id = str(row.get("owner_id") or "").strip()
 
     # Per-league timing for the box logs (league id and milliseconds only, no tokens or user data). A cache hit never
     # runs _compute, so an empty `sub_ms` means the row came from the SWR cache.
@@ -16953,6 +17141,7 @@ def _build_league_glance_row(
                 league_id=league_id,
                 lens=lens,
                 sleeper_username=row_sleeper_username,
+                **({"sleeper_user_id": row_owner_id} if row_owner_id else {}),
                 players_db_path=PLAYERS_DB_PATH,
                 news_pool=news_pool_loader(),
                 team_stance_value=team_stance_value,
@@ -18653,6 +18842,28 @@ def _waivers_idp_rows(league_id: str, league: dict[str, Any], rosters: list[dict
     return idp_roster_rows.free_agent_idp_rows(_league_idp_result(league_id, league), rostered)
 
 
+_NOT_SHOWN_POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
+
+
+def _my_team_not_shown_count(roster_ids: set[str], shown_ids: set[str], players_lookup: dict[str, Any] | None) -> int:
+    """How many rostered QB/RB/WR/TE My Team cannot show: a player the pool dropped (retired, or a stale record with no current
+    NFL team) still uses a roster slot at Sleeper but has no row here. Kickers, team defenses and (outside IDP leagues) defenders are
+    not counted, and nothing is guessed when Sleeper's player directory could not be read."""
+
+    if not players_lookup:
+        return 0
+    count = 0
+    for pid in roster_ids - shown_ids:
+        record = players_lookup.get(pid)
+        if record is None:
+            count += 1 if str(pid).isdigit() else 0  # a numeric id Sleeper no longer lists; team-defense ids are letters
+            continue
+        positions = {str(record.get("position") or "").upper(), *(str(x).upper() for x in (record.get("fantasy_positions") or []))}
+        if positions & _NOT_SHOWN_POSITIONS:
+            count += 1
+    return count
+
+
 @app.get("/v1/leagues/{league_id}/my-team")
 @_with_sleeper_as_of
 def get_league_my_team(
@@ -18734,18 +18945,25 @@ def get_league_my_team(
     lineup_basis = lineup_meta.get("lineup_basis", SEASON_VALUE_BASIS)
 
     best_ball = league_calendar.is_best_ball(league)
+    idp_rows = _my_team_idp_rows(
+        league_id,
+        league,
+        roster_player_ids
+        - {str(p.get("player_id")) for p in starters}
+        - {str(p.get("player_id")) for p in bench},
+        my_team_players_lookup,
+    )
     return {
         "ok": True,
         "starters": starters,
         "bench": bench,
         # Additive: rostered defenders, IDP leagues only ([] otherwise).
         # Defenders already placed in the lineup (starters/bench) are not repeated.
-        "idp_players": _my_team_idp_rows(
-            league_id,
-            league,
-            roster_player_ids
-            - {str(p.get("player_id")) for p in starters}
-            - {str(p.get("player_id")) for p in bench},
+        "idp_players": idp_rows,
+        # Additive: rostered QB/RB/WR/TE that the page cannot show (retired, or no current NFL record), so it can say so once.
+        "not_shown_count": _my_team_not_shown_count(
+            roster_player_ids,
+            {str(p.get("player_id")) for p in [*starters, *bench, *idp_rows]},
             my_team_players_lookup,
         ),
         "reason": "",

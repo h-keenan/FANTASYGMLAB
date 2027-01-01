@@ -69,6 +69,14 @@ test('an imported league that lost your team says so in its own platform words a
   assert.deepEqual(notReadyAction('not_a_member_of_league'), { kind: 'account', label: 'Open Account' });
 });
 
+test('a league Sleeper says is gone has its own sentence and is never told to link an account', () => {
+  const sentence = 'Sleeper says this league no longer exists.';
+  assert.equal(notReadyReasonMessage('league_deleted', { linkAccount: 'x' }), sentence);
+  for (const message of [myTeamReasonMessage('league_deleted'), waiversReasonMessage('league_deleted'), tradeHubReasonMessage('league_deleted'), todayReasonMessage('league_deleted'), tradeAnalyzerReasonMessage('league_deleted'), matchupReasonMessage('league_deleted')]) {
+    assert.equal(message, sentence);
+  }
+});
+
 test('an empty roster in a live or finished league never says the draft is in progress', () => {
   for (const status of [undefined, null, '', 'pre_draft', 'drafting']) assert.match(String(todayReasonMessage('empty_roster', '', status)), /draft is still in progress/);
   for (const status of ['in_season', 'complete']) {

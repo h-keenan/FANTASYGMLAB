@@ -8,6 +8,8 @@ import { ButtonLink } from "@/components/Button";
 import { useMemo, useState, type ReactNode } from "react";
 
 import type { TradeHubResponse } from "@/lib/api";
+import { RemoveLeagueAction } from "@/components/RemoveLeagueAction";
+import { LEAGUE_DELETED_REASON } from "@/lib/notReadyMessages";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { tradeHubInfoLines } from "@/lib/beginnerScreenHelp";
 import { AccentCard } from "@/components/AccentCard";
@@ -122,6 +124,11 @@ export function TradeHubContent({
               <p className="text-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>
                 {notice}
               </p>
+              {data.reason === LEAGUE_DELETED_REASON ? (
+                <div className="mt-3">
+                  <RemoveLeagueAction leagueId={leagueId} />
+                </div>
+              ) : null}
             </AccentCard>
           </div>
         )}

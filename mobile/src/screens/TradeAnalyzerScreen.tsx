@@ -25,6 +25,8 @@ import PressableScale from '../components/PressableScale';
 import PostureChip from '../components/PostureChip';
 import AppText from '../components/AppText';
 import ErrorState from '../components/ErrorState';
+import UnresolvedAssets from '../components/UnresolvedAssets';
+import { unresolvedHeld, type HeldAsset, type UnresolvedAsset } from '../lib/tradeUnresolved';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import StanceUnreadStrip from '../components/StanceUnreadStrip';
 import { LENS_LABELS } from '../components/EvaluationLensHeaderButton';
@@ -219,6 +221,8 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const [analyzing, setAnalyzing] = useState(false);
   const [verdict, setVerdict] = useState<TradeVerdict | null>(null);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  // The ids the server could not find in the last answer (players and picks as sent); named and removable under the message.
+  const [unresolvedIds, setUnresolvedIds] = useState<string[]>([]);
   const [limitWall, setLimitWall] = useState<LimitWallModel | null>(null);
   const { isGuest } = useAuth();
   const [planningNote, setPlanningNote] = useState('');
@@ -533,6 +537,24 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     setHeldNote('');
   };
 
+  const heldAssets = useMemo<HeldAsset[]>(
+    () => [
+      ...sendIds.map((p): HeldAsset => ({ id: p.player_id, name: p.name ?? '', side: 'send', kind: 'player' })),
+      ...receiveIds.map((p): HeldAsset => ({ id: p.player_id, name: p.name ?? '', side: 'receive', kind: 'player' })),
+      ...sendPicks.map((p): HeldAsset => ({ id: p.pick_id, name: p.label ?? '', side: 'send', kind: 'pick' })),
+      ...receivePicks.map((p): HeldAsset => ({ id: p.pick_id, name: p.label ?? '', side: 'receive', kind: 'pick' })),
+    ],
+    [sendIds, receiveIds, sendPicks, receivePicks],
+  );
+  const unresolvedAssets = unresolvedHeld(unresolvedIds, heldAssets);
+  // Removing the last one that could not be found clears the message, so the person can analyze again.
+  const removeUnresolved = (asset: UnresolvedAsset) => {
+    removeFromSide(asset.side, asset.id);
+    const rest = unresolvedIds.filter((id) => id !== asset.id);
+    setUnresolvedIds(rest);
+    if (rest.length === 0) setAnalyzeError(null);
+  };
+
   const applyCounterAction = () => {
     const action = verdict?.counter_action;
     if (!action || !action.player_id) return;
@@ -621,6 +643,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     if (quickMode) return;
     const isCurrent = analyzeGate.begin();
     setAnalyzeError(null);
+    setUnresolvedIds([]);
     setLimitWall(null);
     setAnalyzing(true);
     try {
@@ -648,7 +671,10 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       } else {
         const wall = limitWallForReason(result.reason, { info: result.limit, isGuest });
         if (wall) setLimitWall(wall);
-        else setAnalyzeError(tradeAnalyzerReasonMessage(result.reason, importedPlatformLabel(leagueId)) ?? NOT_READY_MESSAGES[result.reason] ?? 'Could not analyze this trade.');
+        else {
+          setAnalyzeError(tradeAnalyzerReasonMessage(result.reason, importedPlatformLabel(leagueId)) ?? NOT_READY_MESSAGES[result.reason] ?? 'Could not analyze this trade.');
+          if (result.reason === 'assets_unresolved') setUnresolvedIds(result.assets?.unresolved_ids ?? []);
+        }
       }
     } catch (err) {
       if (isCurrent()) setAnalyzeError(toUserErrorMessage(err, 'Could not analyze this trade.'));
@@ -808,6 +834,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
         <>
           {limitWall ? <LimitWall wall={limitWall} feature="trade_analyzer_weekly_limit" /> : null}
           {analyzeError ? <ErrorState title="Couldn't analyze this trade" message={analyzeError} onRetry={() => void analyze()} /> : null}
+          <UnresolvedAssets assets={unresolvedAssets} onRemove={removeUnresolved} />
           {/* Past the trade deadline the analyzer stays open for offseason
               planning — this note just says the trade can't be sent yet. */}
           {planningNote ? <AppText style={styles.planningNote}>{planningNote}</AppText> : null}
