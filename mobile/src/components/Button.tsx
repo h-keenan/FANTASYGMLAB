@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleProp, View, StyleSheet, ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import PressableScale from './PressableScale';
 import type { HapticIntent } from '../lib/hapticCore';
 import { buttonHaptic } from '../lib/pressHaptics';
@@ -9,18 +10,19 @@ import AppText from './AppText';
 import { Icon } from './Icon';
 import type { IconName } from '../lib/iconNames';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
+import { layout, radii, spacing, type ThemeColors, FS, fontWeights } from '../theme';
 
 /**
- * The one button. Four looks, one height (48) and one radius (10), no gradient, glow or pill:
- * `primary` is dark ink on solid cyan (at most one per card or screen), `secondary` is a plain outline,
- * `ghost` is the text-only button, `danger` is solid red (Delete and other destructive actions only).
- * `loading` swaps the label for a spinner; a disabled button uses the muted fill. Pressed feedback is PressableScale's.
- * `size="sm"` only trims the side padding and label size, never the height. Mirrors web-next's components/Button.tsx.
+ * The one button (approved 2026-12-31). One capsule shape and one height (52; `size="sm"` is the compact 44 for rows and cards).
+ * `primary` is the main button: a soft top-to-bottom gradient, a light top edge and a quiet glow (`colors.btnMain*`, both themes);
+ * `secondary` is a quiet outline, `ghost` is text only, `danger` is solid red (Delete and other destructive actions only).
+ * `loading` keeps the label in the layout (so the width never jumps and a screen reader still reads it) and draws a spinner over it;
+ * the button is disabled while it works, so it cannot submit twice. Pressed feedback (a slight scale and dim, off under Reduce Motion)
+ * is PressableScale's. A disabled button uses the muted fill. Mirrors web-next's components/Button.tsx.
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
-export const BUTTON_HEIGHT = 48;
+export const BUTTON_HEIGHT = layout.buttonHeight;
 
 export default function Button({
   label,
@@ -63,29 +65,31 @@ export default function Button({
   const withReason = Boolean(disabled && disabledReason);
   const liveInk = variant === 'primary' ? colors.btnPrimaryInk : variant === 'danger' ? colors.onDanger : variant === 'secondary' ? colors.textPrimary : colors.accent;
   const inkColor = showDisabled ? colors.textTertiary : liveInk;
-  // The name stays while the label is swapped for a spinner, and the button reports busy and disabled (lib/buttonA11y.ts).
+  // The name stays while the spinner covers the label, and the button reports busy and disabled (lib/buttonA11y.ts).
   const a11y = buttonA11y({ label, accessibilityLabel, loading, disabled, expanded });
+  const main = variant === 'primary' && !showDisabled;
   const button = (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={a11y.accessibilityLabel}
       accessibilityState={a11y.accessibilityState}
       testID={testID}
-      style={[styles.base, size === 'sm' && styles.baseSm, styles[variant], showDisabled && styles[`${variant}Disabled` as const], loading && styles.disabled, withReason ? null : style]}
+      style={[styles.base, size === 'sm' && styles.baseSm, main ? styles.mainShadow : null, styles[variant], showDisabled && styles[`${variant}Disabled` as const], withReason ? null : style]}
       onPress={onPress}
       haptic={buttonHaptic(variant, haptic)}
       disabled={disabled || loading}
     >
-      {loading ? (
-        <ActivityIndicator color={inkColor} />
-      ) : (
-        <View style={styles.labelRow}>
-          <AppText style={[styles.text, size === 'sm' && styles.textSm, { color: inkColor }]}>
-            {label}
-          </AppText>
-          {trailingIcon ? <Icon name={trailingIcon} size="sm" color={inkColor} /> : null}
+      {main ? (
+        <View style={styles.clip} pointerEvents="none">
+          <LinearGradient colors={[colors.btnMainFrom, colors.btnMainTo]} style={StyleSheet.absoluteFill} />
+          <View style={styles.edge} />
         </View>
-      )}
+      ) : null}
+      <View style={[styles.labelRow, loading && styles.labelHidden]}>
+        <AppText style={[styles.text, size === 'sm' && styles.textSm, { color: inkColor }]}>{label}</AppText>
+        {trailingIcon ? <Icon name={trailingIcon} size="sm" color={inkColor} /> : null}
+      </View>
+      {loading ? <ActivityIndicator color={inkColor} style={styles.spinner} /> : null}
     </PressableScale>
   );
   if (withReason) {
@@ -104,16 +108,22 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
   const mutedFill = isDark ? colors.background : colors.backgroundElevated;
   return StyleSheet.create({
     labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+    labelHidden: { opacity: 0 },
+    spinner: { ...StyleSheet.absoluteFillObject },
     base: {
-      minHeight: BUTTON_HEIGHT,
-      borderRadius: radii.sm,
+      minHeight: layout.buttonHeight,
+      borderRadius: radii.pill,
       paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.lg,
+      paddingHorizontal: spacing.xl,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    baseSm: { paddingHorizontal: spacing.md },
-    primary: { backgroundColor: colors.accentStrong },
+    baseSm: { minHeight: layout.buttonHeightCompact, paddingHorizontal: spacing.lg },
+    // The quiet glow sits outside the capsule, so the shadow goes on a view that does not clip (iOS shadow; Android elevation is off on purpose).
+    mainShadow: { shadowColor: colors.btnMainGlow, shadowOpacity: 1, shadowRadius: spacing.lg, shadowOffset: { width: 0, height: spacing.sm } },
+    clip: { ...StyleSheet.absoluteFillObject, borderRadius: radii.pill, overflow: 'hidden' },
+    edge: { position: 'absolute', top: 0, left: 0, right: 0, height: spacing.xl, borderTopWidth: 1, borderColor: colors.btnMainEdge, borderTopLeftRadius: radii.pill, borderTopRightRadius: radii.pill },
+    primary: { backgroundColor: colors.btnMainTo },
     secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.borderStrong },
     ghost: { backgroundColor: 'transparent' },
     danger: { backgroundColor: colors.dangerStrong },
@@ -122,10 +132,9 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     dangerDisabled: { backgroundColor: mutedFill, borderWidth: 1, borderColor: colors.borderStrong },
     secondaryDisabled: {},
     ghostDisabled: {},
-    disabled: { opacity: disabledOpacity },
     reasonWrap: { gap: spacing.xs },
     reason: { fontSize: FS.label, color: colors.textTertiary, textAlign: 'center' },
-    text: { fontSize: FS.bodyLg, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
-    textSm: { fontSize: FS.bodySm },
+    text: { fontSize: FS.titleSm, fontWeight: fontWeights.semibold, textAlign: 'center', flexShrink: 1 },
+    textSm: { fontSize: FS.body },
   });
 }

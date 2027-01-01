@@ -194,6 +194,10 @@ test('liquid glass phase 1 tokens match web in dark and light', async () => {
     assert.equal(norm(g.glassDivider), cssVar(block, 'glass-divider'), `${mode} divider`);
     assert.equal(norm(g.glassSheen), cssVar(block, 'glass-sheen'), `${mode} sheen`);
     assert.equal(norm(g.btnPrimaryInk), cssVar(block, 'btn-primary-ink'), `${mode} primary ink`);
+    assert.equal(norm(g.btnMainFrom), cssVar(block, 'btn-main-from'), `${mode} main button top`);
+    assert.equal(norm(g.btnMainTo), cssVar(block, 'btn-main-to'), `${mode} main button bottom`);
+    assert.equal(norm(g.btnMainEdge), cssVar(block, 'btn-main-edge'), `${mode} main button edge`);
+    assert.equal(norm(g.btnMainGlow), cssVar(block, 'btn-main-glow'), `${mode} main button glow`);
   }
   assert.equal(cssVar(darkCss, 'radius-sheet'), '28px');
 });

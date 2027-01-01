@@ -10,16 +10,16 @@ import { ValueStat } from "@/components/ValueStat";
 import { PickPlate, PickRow } from "@/components/PickRow";
 
 describe("shared UI modules", () => {
-  it("Button primary uses dark ink on the accent, never white", () => {
+  it("Button primary is the main button class (ink and gradient come from the tokens in globals.css)", () => {
     render(<Button>Analyze</Button>);
-    const style = screen.getByRole("button", { name: "Analyze" }).style;
-    expect(style.color).toBe("var(--btn-primary-ink)");
-    expect(style.background).toBe("var(--color-accent-strong)");
+    const el = screen.getByRole("button", { name: "Analyze" });
+    expect(el.className).toContain("btn-primary");
+    expect(el.className).toContain("btn-plain");
   });
 
-  it("Button is 48px tall (never under the 44px touch target)", () => {
+  it("Button is 52px tall, and the compact size is 44 (never under the 44px touch target)", () => {
     render(<Button size="sm">Tap</Button>);
-    expect(screen.getByRole("button", { name: "Tap" }).className).toContain("min-h-[var(--button-height)]");
+    expect(screen.getByRole("button", { name: "Tap" }).className).toContain("btn-sm");
   });
 
   it("EmptyState renders a next-step button that fires", () => {

@@ -639,8 +639,12 @@ export const layout = {
   rowPhoto: 40,
   /** A stat tile: same minimum height in a row so label, value and note share baselines. */
   tileMinHeight: 84,
-  /** Primary and secondary button height and the smallest touch target. */
-  buttonHeight: 48,
+  /** The main button's height (web `--button-height`) and the compact size inside rows and cards (web `--button-height-compact`). */
+  buttonHeight: 52,
+  buttonHeightCompact: 44,
+  /** The round icon button: close X, Back, story arrows, Settings (web `--round-button`). Also an action pill's height. */
+  roundButton: 44,
+  /** The smallest touch target. */
   touchMin: 44,
 } as const;
 

@@ -51,7 +51,7 @@ export function LandingConnectLink({
 
   return (
     <>
-      <a href="#get-started" {...(variant ? buttonLook({ variant, fullWidth }, false, className ?? "") : { className })} data-testid={testId} onClick={onClick}>
+      <a href="#get-started" {...(variant ? buttonLook({ variant, fullWidth }, className ?? "") : { className })} data-testid={testId} onClick={onClick}>
         {children}
       </a>
       {quiz ? (

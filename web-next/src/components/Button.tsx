@@ -3,65 +3,23 @@ import { useId } from "react";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, Ref } from "react";
 
 /**
- * The one button. Four looks, one height (48px) and one radius (10px), no gradient, glow or pill:
- * `primary` is dark ink on solid cyan (at most one per card or screen), `secondary` is a plain outline,
- * `ghost` is the text-only button, `danger` is solid red (Delete and other destructive actions only).
- * `loading` marks an in-flight action (disabled, aria-busy, spinner before the label). A disabled filled button
- * falls back to the muted surface so it never reads as live. Pressed = a slightly darker fill (globals.css
- * ".btn-plain:active"). `size="sm"` only trims the side padding and label size, never the height.
+ * The one button (approved 2026-12-31). One capsule shape and one height (52, token `--button-height`; `size="sm"` is the compact 44 for
+ * rows and cards). `primary` is the main button: a soft top-to-bottom gradient, a light top edge and a quiet glow (`--btn-main-*`, both
+ * themes); `secondary` is a quiet outline, `ghost` is text only, `danger` is solid red (Delete and other destructive actions only).
+ * The whole look is CSS (globals.css ".btn-plain"): pressed = a slight scale and dim, working = `loading` (disabled, aria-busy, a
+ * centred spinner over the label, which stays in the layout so the width never jumps and a screen reader still reads it), disabled =
+ * muted with a hairline. Reduced motion drops the scale.
  */
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 type ButtonLook = { variant?: ButtonVariant; size?: "sm" | "md"; fullWidth?: boolean };
 
-function palette(variant: ButtonVariant, disabled: boolean): CSSProperties {
-  const muted = "var(--color-text-muted)";
-  switch (variant) {
-    case "primary":
-      return {
-        background: disabled ? "var(--glass-input-bg)" : "var(--color-accent-strong)",
-        color: disabled ? muted : "var(--btn-primary-ink)",
-      };
-    case "danger":
-      return {
-        background: disabled ? "var(--color-surface-muted)" : "var(--color-danger)",
-        color: disabled ? muted : "var(--color-on-accent)",
-      };
-    case "secondary":
-      return {
-        background: "transparent",
-        color: disabled ? muted : "var(--color-text-primary)",
-        border: "var(--border-width-default) solid var(--color-border-strong)",
-      };
-    default:
-      return { background: "transparent", color: disabled ? muted : "var(--color-accent)" };
-  }
-}
-
 /** Class and inline style of the shared button, for the rare link that needs its own click handler (LandingConnectLink). */
-export function buttonLook({ variant = "primary", size = "md", fullWidth = false }: ButtonLook, disabled: boolean, className: string, style?: CSSProperties) {
+export function buttonLook({ variant = "primary", size = "md", fullWidth = false }: ButtonLook, className: string, style?: CSSProperties) {
   return {
-    className: `btn-plain btn-${variant} ${size === "sm" ? "px-3 text-xs" : "px-4 text-sm"} min-h-[var(--button-height)] inline-flex items-center justify-center text-center font-bold ${fullWidth ? "w-full" : "self-start"} ${className}`.trim(),
-    style: {
-      ...palette(variant, disabled),
-      fontWeight: "var(--font-weight-button)",
-      borderRadius: "var(--radius-button)",
-      cursor: disabled ? "not-allowed" : "pointer",
-      // A disabled filled button is a muted fill on a near-black page: without an edge it reads as a loose label.
-      ...(disabled && (variant === "primary" || variant === "danger") ? { boxShadow: "inset 0 0 0 var(--border-width-default) var(--color-border-strong)" } : null),
-      ...style,
-    } as CSSProperties,
+    className: `btn-plain btn-${variant} ${size === "sm" ? "btn-sm px-3" : "px-5"} inline-flex items-center justify-center text-center ${fullWidth ? "w-full" : "self-start"} ${className}`.trim(),
+    style,
   };
-}
-
-/** Small ring spinner shown inside a `loading` button (the label stays). */
-function ButtonSpinner() {
-  return (
-    <span
-      aria-hidden="true"
-      className="mr-2 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
-    />
-  );
 }
 
 export function Button({
@@ -74,6 +32,7 @@ export function Button({
   style,
   type = "button",
   children,
+  onClick,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> &
   ButtonLook & {
@@ -82,7 +41,7 @@ export function Button({
     disabledReason?: string;
     ref?: Ref<HTMLButtonElement>;
   }) {
-  const look = buttonLook({ variant, size, fullWidth }, Boolean(rest.disabled), className, style);
+  const look = buttonLook({ variant, size, fullWidth }, className, style);
   const reasonId = useId();
   const showReason = Boolean(rest.disabled && disabledReason);
   const button = (
@@ -90,13 +49,14 @@ export function Button({
       type={type}
       {...look}
       {...rest}
+      // A working button ignores further presses (no double submit) even before the disabled attribute paints.
+      onClick={loading ? undefined : onClick}
       disabled={Boolean(rest.disabled) || loading}
       aria-busy={loading || undefined}
       aria-describedby={showReason ? reasonId : rest["aria-describedby"]}
-      style={loading ? { ...look.style, opacity: "var(--opacity-disabled)", cursor: "progress" } : look.style}
     >
-      {loading ? <ButtonSpinner /> : null}
-      {children}
+      <span className="btn-label inline-flex items-center justify-center gap-1">{children}</span>
+      {loading ? <span aria-hidden="true" className="btn-spinner animate-spin" /> : null}
     </button>
   );
   if (!showReason) return button;
@@ -121,6 +81,6 @@ export function ButtonLink({
   href,
   ...rest
 }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & ButtonLook & { href: string }) {
-  const look = buttonLook({ variant, size, fullWidth }, false, className, style);
+  const look = buttonLook({ variant, size, fullWidth }, className, style);
   return <Link href={href} {...look} {...rest} />;
 }

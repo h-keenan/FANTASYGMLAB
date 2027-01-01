@@ -50,7 +50,7 @@ describe("StatusHeader", () => {
 
   it("uses cyan for the one action and never gold", () => {
     render(<StatusHeader model={MODEL} />);
-    expect(screen.getByTestId("status-primary").getAttribute("style")).toContain("--color-accent-strong");
+    expect(screen.getByTestId("status-primary").className).toContain("btn-primary");
     expect(document.body.innerHTML).not.toMatch(/--color-action|--color-premium/);
   });
 
