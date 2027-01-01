@@ -1,4 +1,4 @@
-import React, { forwardRef, useState } from 'react';
+import React, { forwardRef, useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -7,6 +7,7 @@ import type { HapticIntent } from '../lib/hapticCore';
 import { PRESS, REDUCED_FADE_MS, SPRING, pressFeedback } from '../lib/motion';
 import { pressHaptic } from '../lib/pressHaptics';
 import { MIN_TARGET, minHitSlop } from '../lib/minHitSlop';
+import { noteOpener } from '../lib/sheetFocus';
 
 /**
  * THE tappable (twin of web-next's global press rule, lib/motion.ts PRESS): a drop-in for TouchableOpacity that shows the one
@@ -41,11 +42,24 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
 
 const PressableScale = forwardRef<View, PressableScaleProps>(function PressableScale({ style, pressFeedback: feedback = true, haptic: hapticProp, disabled, onPress, onPressIn, onPressOut, onLayout, hitSlop, ...rest }, ref) {
   ensureReducedMotionWatch();
+  const inner = useRef<View | null>(null);
+  const setRef = useCallback(
+    (node: View | null) => {
+      inner.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
   // Every control reaches a 44pt target: a small one grows its hit area (not its look) once its size is known.
   // Only the size of a control that is too small is kept, so rows and full-size buttons never render a second time.
   const [small, setSmall] = useState<{ w: number; h: number } | null>(null);
   const slop = small ? minHitSlop(small.w, small.h, hitSlop as never) : (hitSlop as never);
-  const intent = pressHaptic({ explicit: hapticProp, role: rest.accessibilityRole ?? rest.role });
+  // A control that does something is announced as a button unless the caller says what it is (a tab, a switch, a link) or hides it
+  // from assistive tech (accessible={false}). A pressable with no onPress (a layout wrapper) gets no role.
+  const givenRole = rest.accessibilityRole ?? rest.role;
+  const defaultRole = onPress && !givenRole && rest.accessible !== false ? ('button' as const) : undefined;
+  const intent = pressHaptic({ explicit: hapticProp, role: givenRole ?? defaultRole });
   // The press animates (it used to snap): a `snappy` spring to scale .97 / opacity .88 on touch down, back on release.
   // Reduce Motion: no scale and a 120ms opacity fade only (pressFeedback decides the target values).
   const progress = useSharedValue(0);
@@ -65,12 +79,13 @@ const PressableScale = forwardRef<View, PressableScaleProps>(function PressableS
   };
   return (
     <AnimatedPressable
-      ref={ref}
+      ref={setRef}
       disabled={disabled}
       onPress={
         onPress || intent
           ? (event) => {
               if (intent) haptic(intent);
+              noteOpener(inner.current);
               onPress?.(event);
             }
           : undefined
@@ -93,6 +108,7 @@ const PressableScale = forwardRef<View, PressableScaleProps>(function PressableS
         });
         onLayout?.(event);
       }}
+      accessibilityRole={defaultRole}
       {...rest}
     />
   );

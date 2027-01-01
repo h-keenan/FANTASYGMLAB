@@ -134,23 +134,27 @@ def _on_golden():
     return json.loads((FIXTURES / "scale_aware_on_golden.json").read_text(encoding="utf-8"))
 
 
-def test_flag_on_hub_matches_the_new_flag_on_golden():
+# One test per league, so the slow engine runs spread over the CI machines. 10/12/14 teams x 1QB / Superflex / TE premium.
+each_league = pytest.mark.parametrize("spec", support.SPECS, ids=lambda spec: spec[0])
+
+
+@each_league
+def test_flag_on_hub_matches_the_new_flag_on_golden(spec):
     golden = _on_golden()
-    for spec in support.SPECS:
-        for posture in ("contender", "rebuild"):
-            got = support.hub_ideas(spec, posture, flag=True)
-            assert json.loads(json.dumps(got)) == golden[f"{spec[0]}|{posture}"], f"{spec[0]}|{posture}"
+    for posture in ("contender", "rebuild"):
+        got = support.hub_ideas(spec, posture, flag=True)
+        assert json.loads(json.dumps(got)) == golden[f"{spec[0]}|{posture}"], f"{spec[0]}|{posture}"
 
 
 @pytest.mark.parametrize("k", [0.5, 2.0])
-def test_flag_on_hub_selection_is_invariant_to_a_uniform_value_rescale(k):
+@each_league
+def test_flag_on_hub_selection_is_invariant_to_a_uniform_value_rescale(spec, k):
     golden = _on_golden()
-    for spec in support.SPECS:  # 10/12/14 teams x 1QB / Superflex / TE premium
-        for posture in ("contender", "rebuild"):
-            base = support.selection(golden[f"{spec[0]}|{posture}"])
-            rescaled = support.selection(support.hub_ideas(spec, posture, k, flag=True))
-            assert rescaled == base, f"{spec[0]}|{posture} x{k}"
-            assert base, f"{spec[0]}|{posture}: no ideas to compare"
+    for posture in ("contender", "rebuild"):
+        base = support.selection(golden[f"{spec[0]}|{posture}"])
+        rescaled = support.selection(support.hub_ideas(spec, posture, k, flag=True))
+        assert rescaled == base, f"{spec[0]}|{posture} x{k}"
+        assert base, f"{spec[0]}|{posture}: no ideas to compare"
 
 
 def test_flag_off_hub_is_not_scale_invariant_which_is_the_defect_this_fixes():
@@ -172,8 +176,9 @@ def _at_suggestion_bar(idea, slack):
     return abs((idea["analyzer"] or 0) + edge) <= slack
 
 
-@pytest.mark.parametrize("k", [0.5, 2.0])
-def test_flag_on_deep_idea_set_is_invariant_except_at_the_suggestion_bar_rounding(k):
+@pytest.mark.parametrize("posture", support.POSTURES)
+@pytest.mark.parametrize("spec", (support.SPECS[0], support.SPECS[1], support.SPECS[5]), ids=lambda spec: spec[0])
+def test_flag_on_deep_idea_set_is_invariant_except_at_the_suggestion_bar_rounding(spec, posture):
     """The 40-deep set is identical except where integer rounding decides.
 
     Cause (proved, see docs/audits/2026-11-scale-aware-thresholds.md): the Analyzer's trade score is an int, so an idea
@@ -183,19 +188,18 @@ def test_flag_on_deep_idea_set_is_invariant_except_at_the_suggestion_bar_roundin
     are not at the bar must match exactly.
     """
 
-    slack = max(1.5, 1.5 * k)
-    for spec in (support.SPECS[0], support.SPECS[1], support.SPECS[5]):
-        for posture in support.POSTURES:
-            base = support.hub_ideas(spec, posture, flag=True, max_ideas=40)
-            rescaled = support.hub_ideas(spec, posture, k, flag=True, max_ideas=40)
-            assert base and len(base) == len(rescaled), f"{spec[0]}|{posture} x{k}"
-            by_base = {support.selection([i])[0]: i for i in base}
-            by_rescaled = {support.selection([i])[0]: i for i in rescaled}
-            only_base = [by_base[key] for key in by_base.keys() - by_rescaled.keys()]
-            only_rescaled = [by_rescaled[key] for key in by_rescaled.keys() - by_base.keys()]
-            assert len(only_base) == len(only_rescaled), f"{spec[0]}|{posture} x{k}"
-            at_bar = sum(_at_suggestion_bar(i, slack) for i in only_base) + sum(
-                _at_suggestion_bar(i, slack * (k if k < 1 else 1)) for i in only_rescaled
-            )
-            # each swap is one bar-rounding idea plus the idea it displaced at the cut
-            assert len(only_base) + len(only_rescaled) <= 2 * at_bar, f"{spec[0]}|{posture} x{k}: {only_base} {only_rescaled}"
+    base = support.hub_ideas(spec, posture, flag=True, max_ideas=40)
+    for k in (0.5, 2.0):
+        slack = max(1.5, 1.5 * k)
+        rescaled = support.hub_ideas(spec, posture, k, flag=True, max_ideas=40)
+        assert base and len(base) == len(rescaled), f"{spec[0]}|{posture} x{k}"
+        by_base = {support.selection([i])[0]: i for i in base}
+        by_rescaled = {support.selection([i])[0]: i for i in rescaled}
+        only_base = [by_base[key] for key in by_base.keys() - by_rescaled.keys()]
+        only_rescaled = [by_rescaled[key] for key in by_rescaled.keys() - by_base.keys()]
+        assert len(only_base) == len(only_rescaled), f"{spec[0]}|{posture} x{k}"
+        at_bar = sum(_at_suggestion_bar(i, slack) for i in only_base) + sum(
+            _at_suggestion_bar(i, slack * (k if k < 1 else 1)) for i in only_rescaled
+        )
+        # each swap is one bar-rounding idea plus the idea it displaced at the cut
+        assert len(only_base) + len(only_rescaled) <= 2 * at_bar, f"{spec[0]}|{posture} x{k}: {only_base} {only_rescaled}"

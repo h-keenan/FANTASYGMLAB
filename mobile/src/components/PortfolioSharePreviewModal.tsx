@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import Button from './Button';
@@ -12,6 +12,7 @@ import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import PortfolioShareCard, { CARD_HEIGHT, CARD_WIDTH, portfolioHeadlineStat, recordLabel } from './PortfolioShareCard';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { shareLink } from '../lib/shareLinks';
+import { TapOutside } from './PopupBackdrop';
 
 const PREVIEW_SCALE = 0.82;
 
@@ -91,7 +92,7 @@ export default function PortfolioSharePreviewModal({ visible, onClose, leagues }
 
   return (
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
           <AppText style={styles.title}>Share your portfolio</AppText>
           <View style={styles.previewWrap}>
@@ -118,7 +119,7 @@ export default function PortfolioSharePreviewModal({ visible, onClose, leagues }
             <AppText style={styles.closeButtonText}>Cancel</AppText>
           </PressableScale>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }

@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleProp, View, StyleSheet, ViewStyle } from 'react
 import PressableScale from './PressableScale';
 import type { HapticIntent } from '../lib/hapticCore';
 import { buttonHaptic } from '../lib/pressHaptics';
+import { buttonA11y } from '../lib/buttonA11y';
 
 import AppText from './AppText';
 import { Icon } from './Icon';
@@ -62,11 +63,13 @@ export default function Button({
   const withReason = Boolean(disabled && disabledReason);
   const liveInk = variant === 'primary' ? colors.btnPrimaryInk : variant === 'danger' ? colors.onDanger : variant === 'secondary' ? colors.textPrimary : colors.accent;
   const inkColor = showDisabled ? colors.textTertiary : liveInk;
+  // The name stays while the label is swapped for a spinner, and the button reports busy and disabled (lib/buttonA11y.ts).
+  const a11y = buttonA11y({ label, accessibilityLabel, loading, disabled, expanded });
   const button = (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      accessibilityLabel={a11y.accessibilityLabel}
+      accessibilityState={a11y.accessibilityState}
       testID={testID}
       style={[styles.base, size === 'sm' && styles.baseSm, styles[variant], showDisabled && styles[`${variant}Disabled` as const], loading && styles.disabled, withReason ? null : style]}
       onPress={onPress}

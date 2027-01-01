@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import Button from './Button';
@@ -12,6 +12,7 @@ import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import CompareShareCard, { CARD_HEIGHT, CARD_WIDTH, type CompareShareCardSide } from './CompareShareCard';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { shareLink } from '../lib/shareLinks';
+import { TapOutside } from './PopupBackdrop';
 
 const PREVIEW_SCALE = 0.82;
 
@@ -89,7 +90,7 @@ export default function CompareSharePreviewModal({ visible, onClose, sideA, side
 
   return (
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
           <AppText style={styles.title}>Share this comparison</AppText>
           <View style={styles.previewWrap}>
@@ -113,7 +114,7 @@ export default function CompareSharePreviewModal({ visible, onClose, sideA, side
             <AppText style={styles.closeButtonText}>Cancel</AppText>
           </PressableScale>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }

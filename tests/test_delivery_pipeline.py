@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci_test_shard import in_shard, parse_shard
+from scripts.ci_test_shard import SLOW, in_shard, parse_shard
 from scripts.classify_pr_changes import is_backend_path, is_mobile_app_path, is_web_next_path
 
 
@@ -89,6 +89,15 @@ def test_suite_is_split_so_every_test_runs_on_exactly_one_machine():
     for bad in ("0/4", "5/4", "x", "2", "2/"):
         with pytest.raises(ValueError):
             parse_shard(bad)
+
+
+def test_slow_tests_are_dealt_out_evenly_and_still_exist():
+    held = [[nodeid for nodeid in SLOW if in_shard(nodeid, i, 8)] for i in range(1, 9)]
+    assert sorted(nodeid for shard in held for nodeid in shard) == sorted(SLOW) and len(set(SLOW)) == len(SLOW)
+    assert max(map(len, held)) - min(map(len, held)) <= 1
+    for nodeid in SLOW:  # a renamed test would quietly fall back to the hash
+        path, _, name = nodeid.partition("::")
+        assert f"def {name}(" in (ROOT / path).read_text(encoding="utf-8"), nodeid
 
 
 def test_the_test_check_is_green_only_when_every_shard_passed():

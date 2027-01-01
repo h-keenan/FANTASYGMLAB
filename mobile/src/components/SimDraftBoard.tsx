@@ -338,7 +338,7 @@ export function SimDraftBoard({
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
           {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
-          <AppText style={common.muted} accessibilityLiveRegion="polite">
+          <AppText style={common.muted} accessibilityLiveRegion="polite" announce={false}>
             {total} player{total === 1 ? '' : 's'} left
           </AppText>
           <AppText style={styles.scaleNote}>Grade is the scouts' read of a player against the position: a letter, not an exact number.</AppText>

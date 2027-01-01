@@ -8,6 +8,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, typography, type ThemeColors, FS } from '../theme';
 import Button from './Button';
 import Input from './Input';
+import { useAnnounce } from '../lib/useAnnounce';
 import KeyboardAvoid from './KeyboardAvoid';
 
 /**
@@ -34,6 +35,9 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
     void isAgeBlocked().then(setBlocked);
   }, []);
   const [error, setError] = useState<string | null>(null);
+  // Set only by an answer given on this screen: a block read back from an earlier launch is old content and is not announced.
+  const [blockedNow, setBlockedNow] = useState(false);
+  useAnnounce(blockedNow ? AGE_BLOCKED_MESSAGE : null);
 
   const submit = () => {
     setError(null);
@@ -53,6 +57,7 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
     if (age < MINIMUM_AGE) {
       void setAgeBlocked();
       setBlocked(true);
+      setBlockedNow(true);
       return;
     }
     void setPassedAgeGate();
@@ -81,6 +86,8 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
             <Input
               style={[styles.input, styles.inputSmall]}
               placeholder="MM"
+              accessibilityLabel="Month of birth, two digits"
+              autoComplete="birthdate-month"
               placeholderTextColor={colors.textTertiary}
               keyboardType="number-pad"
               maxLength={2}
@@ -90,6 +97,8 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
             <Input
               style={[styles.input, styles.inputSmall]}
               placeholder="DD"
+              accessibilityLabel="Day of birth, two digits"
+              autoComplete="birthdate-day"
               placeholderTextColor={colors.textTertiary}
               keyboardType="number-pad"
               maxLength={2}
@@ -99,6 +108,8 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
             <Input
               style={[styles.input, styles.inputLarge]}
               placeholder="YYYY"
+              accessibilityLabel="Year of birth, four digits"
+              autoComplete="birthdate-year"
               placeholderTextColor={colors.textTertiary}
               keyboardType="number-pad"
               maxLength={4}
@@ -106,7 +117,7 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
               onChangeText={setYear}
             />
           </View>
-          {error ? <AppText style={styles.error}>{error}</AppText> : null}
+          {error ? <AppText style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">{error}</AppText> : null}
           <Button label="Continue" onPress={submit} disabled={!month || !day || !year} />
         </View>
       </KeyboardAvoid>

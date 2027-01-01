@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,6 +31,7 @@ import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { valueEdgeBandColor } from '../lib/valueBandColor';
+import { TapOutside } from './PopupBackdrop';
 
 type TradeHubNavigation = NativeStackNavigationProp<RootStackParamList>;
 
@@ -227,7 +228,7 @@ function RationaleDetailModal({
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.rationaleBackdrop} onPress={onClose}>
+      <TapOutside style={styles.rationaleBackdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.rationaleSheet} onDismiss={onClose}>
           <View style={styles.rationaleSheetHeader}>
             <AppText style={styles.rationaleSheetTitle} numberOfLines={1}>
@@ -245,7 +246,7 @@ function RationaleDetailModal({
             {visible ? <TradeOddsEffect leagueId={leagueId} send={send} receive={receive} /> : null}
           </SheetScrollView>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }

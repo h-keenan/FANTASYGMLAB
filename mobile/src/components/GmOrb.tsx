@@ -737,7 +737,8 @@ export default function GmOrb() {
   return (
     <>
       <SheetModal visible={visible} transparent animationType="none" onRequestClose={closeSheet}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closeSheet}>
+        {/* Tap-outside only: the sheet has its own "Close menu" button, and an accessible wrapper would be a nameless element. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={closeSheet} accessible={false}>
           <Animated.View style={[styles.backdrop, backdropAnimatedStyle]} />
         </Pressable>
         <SheetScrollProvider value={sheetScrollContext}>

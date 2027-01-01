@@ -50,6 +50,7 @@ import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../the
 import { ProgressFill } from './Motion';
 import { SheetCloseButton } from './SheetChrome';
 import Icon from './Icon';
+import { TapOutside } from './PopupBackdrop';
 
 /** Semantic theme color for a presentation tone (never a raw hex). */
 export function simToneColor(tone: SimGameTone, colors: ThemeColors): string {
@@ -438,7 +439,7 @@ export function SimSheet({ title, onClose, children }: { title: string; onClose:
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <SheetModal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={`Close ${title}`}>
+      <TapOutside style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose} testID="sim-sheet">
           <SheetScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.sheetTop}>
@@ -450,7 +451,7 @@ export function SimSheet({ title, onClose, children }: { title: string; onClose:
             {children}
           </SheetScrollView>
         </SwipeDismissCard>
-      </Pressable>
+      </TapOutside>
     </SheetModal>
   );
 }
