@@ -49,6 +49,14 @@ export const PRO_PAGE_COPY = {
   monthlyNote: "Cancel anytime",
 } as const;
 
+/** A short "More with Pro" list is shown open (nothing worth a tap is hidden); a longer one folds behind "Show more". */
+export const MORE_ROWS_OPEN_MAX = 3;
+
+/** Whether the "More with Pro" rows start open: true while the list is short. */
+export function moreRowsStartOpen(group: ProGroupView | undefined): boolean {
+  return !!group && group.rows.length <= MORE_ROWS_OPEN_MAX;
+}
+
 /** The three weekly decisions every Pro pitch leads with, in this order. */
 const WEEKLY_KEYS = ["next_moves", "trade_hub", "waivers"];
 

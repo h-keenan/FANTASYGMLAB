@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { PAYWALL_HERO_SUB, PAYWALL_HERO_TITLE } from "./paywallCopy";
 import { FALLBACK_PREMIUM_COMPARISON } from "./premiumComparison";
-import { PRO_PAGE_COPY, haveRows, lowerFirst, planNote, proGroups, proRowView, savingBadge } from "./proPageView";
+import { moreRowsStartOpen, PRO_PAGE_COPY, haveRows, lowerFirst, planNote, proGroups, proRowView, savingBadge } from "./proPageView";
 import { RETIRED_TERMS } from "./terms";
 
 describe("proPageView", () => {
@@ -25,6 +25,22 @@ describe("proPageView", () => {
   it("never invents a row: an empty or partial server list yields only what it has", () => {
     expect(proGroups([])).toEqual([]);
     expect(proGroups([{ key: "leagues", label: "Saved leagues", free: "1 league", pro: "Unlimited" }]).map((g) => g.key)).toEqual(["more"]);
+  });
+
+  it("starts the more-with-Pro rows open while the list is short and folded when it is long", () => {
+    const row = (key: string) => ({ key, label: key, free: "A", pro: "B" });
+    const more = (n: number) => proGroups(Array.from({ length: n }, (_, i) => row(`x${i}`))).find((g) => g.key === "more");
+    expect(moreRowsStartOpen(more(3))).toBe(true);
+    expect(moreRowsStartOpen(more(4))).toBe(false);
+    expect(moreRowsStartOpen(undefined)).toBe(false);
+  });
+
+  it("starts the more-with-Pro rows open while the list is short and folded when it is long", () => {
+    const row = (key: string) => ({ key, label: key, free: "A", pro: "B" });
+    const more = (n: number) => proGroups(Array.from({ length: n }, (_, i) => row(`x${i}`))).find((g) => g.key === "more");
+    expect(moreRowsStartOpen(more(3))).toBe(true);
+    expect(moreRowsStartOpen(more(4))).toBe(false);
+    expect(moreRowsStartOpen(undefined)).toBe(false);
   });
 
   it("claims a saving only when there is one", () => {

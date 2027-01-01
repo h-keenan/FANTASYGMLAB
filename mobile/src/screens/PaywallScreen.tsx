@@ -1,7 +1,7 @@
 import HelpLink from '../components/HelpLink';
 import { keepSelectedPackage } from '../lib/paywallSelection';
 import { PAYWALL_TRIAL_REASSURANCE, annualSavingsPercent } from '../lib/paywallCopy';
-import { PRO_PAGE_COPY, haveRows, planNote, proGroups, savingBadge } from '../lib/proPageView';
+import { PRO_PAGE_COPY, haveRows, moreRowsStartOpen, planNote, proGroups, savingBadge } from '../lib/proPageView';
 import { planOf } from '../lib/plan';
 import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
@@ -94,8 +94,8 @@ const INITIAL_LOAD_BACKOFF_MS = 900;
 // to a real server-enforced gate; don't add one that Free is not actually held to.
 
 export default function PaywallScreen({ navigation, route }: Props) {
-  // The rows beyond the weekly three fold behind one "Show more" row; they are still rendered when opened.
-  const [moreOpen, setMoreOpen] = useState(false);
+  // The rows beyond the weekly three are open while the list is short, else they fold behind one "Show more" row.
+  const [moreTapped, setMoreTapped] = useState<boolean | null>(null);
   // The server's plan read (GET /v1/me): a confirmed Pro account sees the subscriber state, never a second purchase.
   const [isPro, setIsPro] = useState(false);
   // Whether the plan read has answered: while it has not (or has failed) there is no buy button (lib/paywallPlan.ts).
@@ -497,8 +497,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
           {trial ? `Try Pro free for ${trial.lengthLabel.replace('-day', ' days')}` : PRO_PAGE_COPY.heroTitle}
         </AppText>
         <AppText style={styles.subtitle}>{PRO_PAGE_COPY.heroSub}</AppText>
-        {proGroups(comparison).map((group) =>
-          group.key === 'weekly' ? (
+        {proGroups(comparison).map((group) => {
+          // A short list starts open; a tap folds or opens it and the choice then sticks.
+          const moreOpen = moreTapped ?? moreRowsStartOpen(group);
+          return group.key === 'weekly' ? (
             <View key={group.key}>
               <View style={styles.previewHeader}>
                 <AppText style={styles.previewTitle} accessibilityRole="header">{group.title}</AppText>
@@ -520,7 +522,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
               <PressableScale
                 accessibilityRole="button"
                 accessibilityState={{ expanded: moreOpen }}
-                onPress={() => setMoreOpen((open) => !open)}
+                onPress={() => setMoreTapped(!moreOpen)}
                 style={styles.compareToggle}
               >
                 <AppText style={styles.compareToggleText}>
@@ -541,8 +543,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
                 ))}
               </Collapse>
             </View>
-          ),
-        )}
+          );
+        })}
       </View>
 
       {plansLoading ? (
