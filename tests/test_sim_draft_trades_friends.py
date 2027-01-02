@@ -4,10 +4,21 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from modules.sim import draft_slots, friend_ai_trades, friend_trades as ft, game_draft_trade, league_core as core, live_draft
 from tests.test_sim_friend_leagues import state_of, tid_of
 from tests.test_sim_friend_trades import RacingBackend, centre, cid, tapp, tpost
 from tests.test_sim_live_draft import GO, at, draft_league, human_pick, post
+
+
+@pytest.fixture(autouse=True)
+def _fixed_seed(monkeypatch):
+    """The league seed is drawn at start: pin it so the draft order and every AI choice are the same on every run."""
+
+    from modules.sim import friend_league
+
+    monkeypatch.setattr(friend_league.secrets, "randbits", lambda n: 123456789)
 
 
 def room(people=3, review=None):
@@ -126,14 +137,20 @@ def test_a_draft_trade_is_not_held_for_the_commissioner():
 
 
 def test_an_ai_team_offers_to_a_person_through_the_alert_path_with_a_cap_and_one_waiting(monkeypatch):
+    from modules.sim import friend_league
+
+    monkeypatch.setattr(friend_league.secrets, "randbits", lambda n: 7)  # a league whose AI teams have a deal to offer
     env, lid, users = room()
     sent = []
     monkeypatch.setattr(ft, "_alert_offer", lambda ctx, row: sent.append(row["id"]))
     monkeypatch.setattr(game_draft_trade, "OFFER_ODDS", 24.0)  # (the chance is certain here: the search decides)
     league = env.store.get(lid)
-    for _ in range(8):
-        env.clock[0] += timedelta(seconds=10)
+    for n in range(1, 110):  # picks go on (each one also asks for offers); stop at the first offer written
+        human_pick(env, lid, users, n)
         friend_ai_trades.offers_during_draft(env.store, league, env.clock[0])
+        env.clock[0] += timedelta(seconds=7)
+        if any(str(r["created_command"]).startswith("ai:draft:") for r in ft.rows_of(env.store, lid)):
+            break
     rows = [r for r in ft.rows_of(env.store, lid) if str(r["created_command"]).startswith("ai:draft:")]
     assert rows and len(sent) == len(rows)
     for user in users:
@@ -144,11 +161,15 @@ def test_an_ai_team_offers_to_a_person_through_the_alert_path_with_a_cap_and_one
 
 def test_a_pick_cannot_be_taken_back_once_the_player_was_traded():
     env, lid, users = room()
-    human_pick(env, lid, users, 1)
-    state = state_of(env, lid)
-    last = state.picks[-1]
-    taker = next(u for u in users if tid_of(env, lid, u) == last["team"])
-    other = "u1" if taker != "u1" else "host"
+    for n in range(1, 80):  # until the person who picked last and another person each hold a player
+        human_pick(env, lid, users, n)
+        state = state_of(env, lid)
+        last = state.picks[-1]
+        taker = next(u for u in users if tid_of(env, lid, u) == last["team"])
+        other = "u1" if taker != "u1" else "host"
+        if state.rosters[tid_of(env, lid, other)]:
+            break
+    assert state.rosters[tid_of(env, lid, other)]
     out = tpost(env, taker, lid, "offer", partner=tid_of(env, lid, other), give=[last["pid"]], get=[state.rosters[tid_of(env, lid, other)][0]])
     assert out["ok"], out
     assert tpost(env, other, lid, f"{out['trade_id']}/accept")["status"] == "accepted"
