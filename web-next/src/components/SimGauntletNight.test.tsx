@@ -88,7 +88,7 @@ describe("the knockout night board", () => {
     apiMock.getGauntletNight.mockResolvedValueOnce(nightBoardPageOne).mockRejectedValueOnce({ status: 500, message: "Request failed" });
     render(<SimGauntletNight night={2} />);
     fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
-    expect(await screen.findByText("The night board didn't load.")).toBeInTheDocument();
+    expect(await screen.findByText("The night board didn't load")).toBeInTheDocument();
     expect(screen.getAllByTestId("gauntlet-night-row").length).toBeGreaterThan(25);
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });

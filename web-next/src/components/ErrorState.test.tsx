@@ -62,7 +62,7 @@ describe("ErrorState compact", () => {
   it("shows the reason it is given, with its own Try again", () => {
     const onRetry = vi.fn();
     render(<ErrorState compact message="That league name is not allowed." onRetry={onRetry} />);
-    expect(screen.getByTestId("error-state-compact")).toHaveTextContent("That league name is not allowed.");
+    expect(screen.getByTestId("error-state-compact")).toHaveTextContent("That league name is not allowed");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
@@ -134,7 +134,7 @@ describe("ErrorState look", () => {
 
   it("drops a trailing Try again sentence from the headline, since the button says it", () => {
     render(<ErrorState message="Players didn't load. Try again." onRetry={vi.fn()} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Players didn't load.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Players didn't load");
     expect(screen.getByRole("alert")).not.toHaveTextContent("Try again");
   });
 

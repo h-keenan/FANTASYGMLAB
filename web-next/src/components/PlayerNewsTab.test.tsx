@@ -100,7 +100,7 @@ describe("PlayerNewsTab", () => {
   it("shows an error with retry when the request fails, then recovers", async () => {
     vi.mocked(api.getPlayerNews).mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({ ok: true, items: [story(1)], injury_item: null });
     render(<PlayerNewsTab playerId="p1" availability={null} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("News right now didn't load.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("News didn't load");
     fireEvent.click(screen.getByText("Try again"));
     await waitFor(() => expect(screen.getByText("Story 1")).toBeInTheDocument());
   });

@@ -93,7 +93,7 @@ describe("bad-day states", () => {
   it("a 5xx reads as a sentence with the shared retry", () => {
     const onRetry = vi.fn();
     render(<ErrorState message={friendlyStatusMessage(500, "")} onRetry={onRetry} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(SERVER_ERROR_MESSAGE.replace(" Try again in a moment.", ""));
+    expect(screen.getByRole("alert")).toHaveTextContent("Our servers hit a snag");
     expect(screen.getByRole("alert")).not.toHaveTextContent("500");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);

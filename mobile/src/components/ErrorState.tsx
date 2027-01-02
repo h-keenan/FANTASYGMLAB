@@ -25,6 +25,11 @@ import {
 import { useThemeMode } from '../context/ThemeModeContext';
 import { layout, spacing, type ThemeColors, FS } from '../theme';
 
+/** A one-sentence title drops its full stop, like every other card title. */
+function oneSentence(text: string): string {
+  return text.endsWith('.') && !text.slice(0, -1).includes('. ') ? text.slice(0, -1) : text;
+}
+
 /** The catch-all cause lines ("Check your connection and try again.", "Try again in a moment."): true for a line that adds nothing to a one-row error. */
 function isGenericCause(text: string): boolean {
   return classify(text) === 'offline' || /^(check your connection and )?try again( in a moment)?\.?$/i.test(text.trim()) || /check your connection/i.test(text);
@@ -61,7 +66,7 @@ export default function ErrorState({
   const card = (testID: string | undefined, heading: string, line: string | null | undefined, action?: { label: string; onPress: () => void; main: boolean }) => (
     <GlassCard style={styles.card}>
       <View accessibilityRole="alert" testID={testID} style={styles.body}>
-        <AppText style={styles.title}>{heading}</AppText>
+        <AppText style={styles.title}>{oneSentence(heading)}</AppText>
         {line ? <AppText style={styles.message}>{line}</AppText> : null}
         {action ? <Button label={action.label} onPress={action.onPress} variant={action.main ? 'primary' : 'secondary'} size="sm" style={styles.button} /> : null}
         <HelpLink context={{ topic: 'error_state', detail: message }} style={styles.help} />
@@ -99,7 +104,7 @@ export default function ErrorState({
     return (
       <GlassCard style={styles.row} padding="none">
         <View accessibilityRole="alert" style={styles.rowText}>
-          <AppText style={styles.rowTitle}>{title}</AppText>
+          <AppText style={styles.rowTitle}>{oneSentence(title)}</AppText>
           {cause ? <AppText style={styles.rowCause}>{cause}</AppText> : null}
         </View>
         {onRetry ? (

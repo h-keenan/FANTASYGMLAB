@@ -35,12 +35,14 @@ export function ErrorCard({
   help?: SupportContext;
   testId?: string;
 }) {
+  // A one-sentence title drops its full stop, like every other card title.
+  const shown = title.endsWith(".") && !title.slice(0, -1).includes(". ") ? title.slice(0, -1) : title;
   if (compact) {
     return (
       <div className="glass-surface flex min-h-11 items-center justify-between gap-3 py-1 pl-4 pr-1" data-testid={testId}>
         <div role="alert" className="flex min-w-0 flex-1 flex-col py-2">
           <p className="text-body-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-            {title}
+            {shown}
           </p>
           {body ? (
             <p className="text-caption" style={{ color: "var(--color-text-secondary)" }}>
@@ -60,7 +62,7 @@ export function ErrorCard({
     <div className="glass-surface flex flex-col items-start gap-1 px-4 py-5" data-testid={testId}>
       <div role="alert" className="flex min-w-0 flex-col gap-1">
         <p className="text-title-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-          {title}
+          {shown}
         </p>
         {body ? (
           <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
