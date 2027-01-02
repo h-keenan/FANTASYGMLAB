@@ -2,6 +2,7 @@
 
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { FactList } from "@/components/ui/Facts";
 import { AccentCard } from "@/components/AccentCard";
 import { Sheet } from "@/components/ui/Sheet";
 import { compactAriaLabel, compactParts, moduleIconFor, type CompactPart, type CompactTone } from "@/lib/compactModule";
@@ -155,7 +156,7 @@ export function CompactModule({
           aria-label={compactAriaLabel(name, valueText ? [...shown, { key: "value", text: valueText }] : shown, open)}
           onClick={hasBody ? toggle : undefined}
           disabled={!hasBody}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
           style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}
         >
           <ExpandHeaderFace
@@ -172,12 +173,7 @@ export function CompactModule({
             wrapTitle={wrapTitle}
             summary={
               shown.length > 0
-                ? shown.map((part, i) => (
-                    <span key={part.key}>
-                      {i > 0 ? <span>{" · "}</span> : null}
-                      <span style={part.tone ? { color: TONE_COLOR[part.tone] } : undefined}><Money>{part.text}</Money></span>
-                    </span>
-                  ))
+                ? <FactList items={shown.map((part) => ({ key: part.key, node: <span style={part.tone ? { color: TONE_COLOR[part.tone] } : undefined}><Money>{part.text}</Money></span> }))} />
                 : shown.length === 0 && summary
                   ? summary
                   : null

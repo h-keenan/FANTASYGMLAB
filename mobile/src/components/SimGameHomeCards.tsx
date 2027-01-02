@@ -94,6 +94,7 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
               title={v.title}
               metaParts={metaPartsFromLine(a.player.pos, v.subtitle)}
               trailing={<ToneBadge label={v.badge ?? ''} color={colors.warning} size="xs" />}
+              stackNarrow
               onPress={() => ctx.openPlayer(a.player)}
               accessibilityLabel={v.spoken}
               divider={Boolean(a.covered_by) || fill.length > 0}
@@ -157,6 +158,7 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
                 metaParts={metaPartsFromLine(s.player.pos, v.subtitle)}
                 value={v.value}
                 valueLabel={v.valueLabel}
+                stackNarrow
                 action={<ClaimAction player={s.player} onClaim={onClaim} />}
                 onPress={() => ctx.openPlayer(s.player)}
                 accessibilityLabel={v.spoken}

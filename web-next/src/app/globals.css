@@ -2732,6 +2732,7 @@ button.injury-chip--compact::after { content: ""; position: absolute; inset: -12
   --btn-shadow: 0 0 0 0 transparent;
   box-shadow: var(--btn-shadow);
 }
+.btn-plain { max-width: 100%; text-align: center; } /* a label wraps inside its button instead of running past the screen (large text, narrow phone) */
 .btn-plain.btn-sm { min-height: var(--button-height-compact); font-size: var(--text-body-sm); padding-inline: var(--space-md); }
 .btn-plain:focus-visible { box-shadow: var(--focus-ring), var(--btn-shadow); }
 .btn-primary {
@@ -5515,6 +5516,13 @@ main > header:has(> h1.sr-only:only-child) {
 @media (max-width: 359.98px) {
   .shell-header-row { gap: 0.125rem; }
   .shell-header [data-testid="shell-title"] { font-size: var(--text-body); }
+  /* A long league name: one step smaller and two lines at most (the button's accessible name and title keep the whole name). */
+  .shell-header-identity { gap: 0.375rem; padding-right: 0.25rem; }
+  .shell-header-league { font-size: var(--text-body); line-height: 1.1; }
+}
+/* Under 400px a name that would run past two lines stops at two (never three to five); the full text stays in the accessible name / title. */
+@media (max-width: 399.98px) {
+  .narrow-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; padding-bottom: 0.15em; }
 }
 
 /* Overlay layers (lib/overlayStack.ts OVERLAY_Z): sheets 70, real dialogs 90, toasts 100. Toasts are not pop-ups. */

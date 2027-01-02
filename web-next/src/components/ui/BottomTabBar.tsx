@@ -105,6 +105,32 @@ export function BottomTabBar({
     };
   }, [menuOpen, closeMenu]);
 
+  // The lit tab shows its label whole or not at all: when the row is too narrow for the whole label (six tabs at 320px) the label goes
+  // and the tab keeps its icon and its accessible name. Decided from the width the lit tab will finally have (its grow is animated).
+  const [labelHidden, setLabelHidden] = useState(false);
+  useLayoutEffect(() => {
+    const ul = globalRef.current;
+    if (!ul) return;
+    const decide = () => {
+      const label = ul.querySelector<HTMLElement>('.bottom-tab[aria-current="page"] .bottom-tab-label');
+      const w = ul.clientWidth;
+      if (!label || !w) return setLabelHidden(false);
+      const n = ul.children.length;
+      const floor = parseFloat(getComputedStyle(ul.firstElementChild as Element).minWidth) || 44;
+      const room = w - 2 * (n - 1);
+      const share = (room * 2.6) / (n - 1 + 2.6);
+      const active = (room - share) / Math.max(1, n - 1) < floor ? room - floor * (n - 1) : share;
+      // Chrome around the label: 6px padding each side, the 1px borders, the 24px icon and its 6px gap; a little slack for font differences.
+      setLabelHidden(active < label.scrollWidth + 12 + 2 + 24 + 6 + 4);
+    };
+    decide();
+    void document.fonts?.ready.then(decide);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(decide);
+    ro.observe(ul);
+    return () => ro.disconnect();
+  }, [current, tabs]);
+
   const orbBadge = pillOrbBadge(tabs);
   const orbLabel = orbBadge > 0 ? `${PILL_ORB_LABEL}, ${orbBadge} new` : PILL_ORB_LABEL;
 
@@ -116,6 +142,7 @@ export function BottomTabBar({
       data-testid={testId}
       data-mode={mode}
       data-has-context={context ? "" : undefined}
+      data-label-hidden={labelHidden ? "" : undefined}
     >
       <div className="pill-layer pill-layer--global" inert={mode === "context"} data-testid="pill-global-layer">
         <ul ref={globalRef}>

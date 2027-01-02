@@ -21,6 +21,8 @@ import {
   type PlayerCardModel,
 } from "@/lib/playerCard";
 import { PillRow } from "@/components/PillRow";
+import { FactList } from "@/components/ui/Facts";
+import { glueFacts } from "@/lib/textGlue";
 import { PositionBadge } from "@/components/PositionBadge";
 import { TickNumber } from "@/components/TickNumber";
 import type { MatchupSide, MatchupWinProbability } from "@/lib/api";
@@ -100,13 +102,12 @@ export function ComparisonHeader({
     <div className="flex flex-col gap-2" data-testid="comparison-header">
       <div className="flex items-center justify-between gap-2 text-body-sm" style={{ color: "var(--color-text-muted)" }}>
         <span className="min-w-0 flex-1" data-testid="header-facts" title="Your margin on the lineups' current totals (the win chance projects the whole week)">
-          {facts.join(" \u00B7 ")}
-          {ageSeconds != null ? (
-            <>
-              {" \u00B7 "}
-              <span data-testid="header-asof">{freshnessLabel(ageSeconds)}</span>
-            </>
-          ) : live ? " \u00B7 Live" : null}
+          <FactList
+            items={[
+              ...facts.map((text) => ({ key: text, node: glueFacts(text) })),
+              ...(ageSeconds != null ? [{ key: "asof", node: <span data-testid="header-asof">{freshnessLabel(ageSeconds)}</span> }] : live ? [{ key: "live", node: "Live" }] : []),
+            ]}
+          />
         </span>
         {trailing}
       </div>
@@ -186,7 +187,7 @@ function versusSideOf(cell: SlotComparison["mine"], { mirror, lead, pulseKey, on
   const proj = head.kind === "pts" ? (card.projectedFinal ?? card.projection) : null;
   const small =
     primary || flag || gameLine || proj != null ? (
-      <span className={`inline-flex flex-wrap items-center gap-x-1${mirror ? " flex-row-reverse justify-end" : ""}`} data-testid="compact-game-line">
+      <span className={`inline-flex flex-wrap items-center gap-x-1${mirror ? " flex-row-reverse" : ""}`} data-testid="compact-game-line">
         {primary ? (
           <span className="inline-flex items-center" data-testid={`compact-status-${primary.kind}`} title={primary.label}>
             <StatusGlyph kind={primary.kind as GlyphKind} tone={primary.tone} />
@@ -194,9 +195,9 @@ function versusSideOf(cell: SlotComparison["mine"], { mirror, lead, pulseKey, on
           </span>
         ) : null}
         {flag ? <span className="font-bold" style={{ color: DOT_COLOR[flag.tone] }}>{flag.kind === "doubtful" ? "D" : "Q"}</span> : null}
-        {gameLine ? <span>{gameLine}</span> : null}
+        {gameLine ? <span className="whitespace-nowrap">{gameLine}</span> : null}
         {proj != null ? (
-          <span className="tabular-nums" /* verdict-color-ok: live-scoring projected-final move, not a usage state; below projection stays muted, never red */ style={trend && trend.dir === "up" ? { color: "var(--color-success)" } : undefined} title="Projected final" data-testid="compact-proj-final">
+          <span className="tabular-nums whitespace-nowrap" /* verdict-color-ok: live-scoring projected-final move, not a usage state; below projection stays muted, never red */ style={trend && trend.dir === "up" ? { color: "var(--color-success)" } : undefined} title="Projected final" data-testid="compact-proj-final">
             {trend ? (trend.dir === "up" ? <Icon name="trend-up" size="sm" /> : trend.dir === "down" ? <Icon name="trend-down" size="sm" /> : null) : null}
             {`proj ${proj.toFixed(1)}`}
           </span>

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Icon from './Icon';
 
 import AppText from './AppText';
@@ -21,6 +21,7 @@ import { radii, spacing, type ThemeColors, FS } from '../theme';
 export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: { game: SimGame; onHub: () => void; onTeam: (teamId: string) => void; onMore: () => void; /** Search finds players of THIS game (the Players tab and its search box), not the real NFL. */ onSearch: () => void; bell?: React.ReactNode }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const narrow = useWindowDimensions().width < 360;
   const you = game.you;
   const season = simCompactSeason(game.dynasty);
   const drafting = game.phase === 'draft';
@@ -39,9 +40,10 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
             style={styles.chip}
             testID="sim-team-chip"
           >
-            <SimTeamLogo name={you.name} seat={you.team_id} size='chip' />
+            {/* Under 360pt the crest steps aside so the name gets the room: two lines at most (web: the same). */}
+            {narrow ? null : <SimTeamLogo name={you.name} seat={you.team_id} size='chip' />}
             <View style={styles.chipText}>
-              <AppText style={styles.chipName}>{you.name}</AppText>
+              <AppText style={styles.chipName} numberOfLines={narrow ? 2 : undefined}>{you.name}</AppText>
               {/* Week, season and record ride in the chip's second line (they used to be a ribbon row of their own). */}
               <AppText style={styles.chipSub} testID="game-heading">
                 <AppText style={[styles.chipSub, { color: colors.accent }]}>{simCompactWeek(game)}</AppText>

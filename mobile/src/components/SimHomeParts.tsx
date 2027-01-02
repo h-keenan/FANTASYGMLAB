@@ -194,6 +194,7 @@ export function SimFeedRow({ item, names, onOpen, last = false, showWeek = false
       trailing={<ToneBadge label={v.badge} color={simToneColor(showWeek ? 'muted' : item.tone, colors)} />}
       onPress={onOpen ? () => onOpen(item) : undefined}
       accessibilityLabel={onOpen ? simFeedOpenLabel(item) : undefined}
+      stackNarrow
       divider={!last}
       testID="sim-feed-row"
     />
