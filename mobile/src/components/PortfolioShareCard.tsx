@@ -97,7 +97,7 @@ function LeagueStripRow({ league }: { league: PortfolioLeague }) {
 /**
  * The literal graphic that gets captured + shared — a third instance of the
  * same branded-share-card pattern as TradeShareCard/RecapShareCard (logo +
- * wordmark header, hairline dividers, "SCAN TO TRY" QR + tagline footer),
+ * wordmark header, hairline dividers, QR footer),
  * built from the same PortfolioLeague[] the Portfolio screen already shows.
  * Rendered at a fixed 360x640 logical size so react-native-view-shot's
  * capture produces a consistent image regardless of device.
@@ -138,14 +138,14 @@ const PortfolioShareCard = forwardRef<View, {
       ref={ref}
       kind="Portfolio"
       height={CARD_HEIGHT}
-      headerRight={<AppText style={styles.kickerRight}>YOUR PORTFOLIO</AppText>}
+      headerRight={<AppText style={styles.kickerRight}>Your portfolio</AppText>}
     >
       <AppText style={styles.headline}>{headline}</AppText>
       <AppText style={styles.headlineSub}>Across every saved league</AppText>
 
       <View style={styles.hairline} />
 
-      <AppText style={styles.sectionLabel}>YOUR LEAGUES</AppText>
+      <AppText style={styles.sectionLabel}>Your leagues</AppText>
       <View style={styles.stripGroup}>
         {shown.map((league) => (
           <LeagueStripRow key={league.league_id} league={league} />
@@ -167,7 +167,7 @@ const PortfolioShareCard = forwardRef<View, {
               onLoadSettle={() => setAvatarSettled(true)}
             />
             <View style={styles.standoutTextGroup}>
-              <AppText style={styles.standoutLabel}>MOST VALUABLE ASSET</AppText>
+              <AppText style={styles.standoutLabel}>Most valuable asset</AppText>
               <PlayerName name={standout.name ?? 'Unknown'} style={styles.standoutName} />
             </View>
           </View>
@@ -183,12 +183,12 @@ export { CARD_WIDTH, CARD_HEIGHT };
 
 const styles = StyleSheet.create({
 
-  kickerRight: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.1 },
+  kickerRight: { fontSize: 10, fontWeight: '700', color: colors.textSecondary },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
   headline: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
   headlineSub: { fontSize: FS.caption, color: colors.textSecondary, marginTop: 2 },
   moreLeagues: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
-  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.1, marginTop: spacing.xs },
+  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.accent, marginTop: spacing.xs },
   stripGroup: { gap: spacing.sm, marginTop: spacing.sm },
   stripRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stripTextGroup: { flex: 1 },
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     maxWidth: 140,
   },
-  archetypeChipText: { fontSize: 9, fontWeight: '700', color: colors.violet, letterSpacing: 0.2 },
+  archetypeChipText: { fontSize: 9, fontWeight: '700', color: colors.violet },
   rankPill: {
     backgroundColor: colors.surface,
     borderRadius: radii.sm,
@@ -216,6 +216,6 @@ const styles = StyleSheet.create({
   rankValue: { fontSize: FS.label, fontWeight: '700' },
   standoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2 },
   standoutTextGroup: { flex: 1 },
-  standoutLabel: { fontSize: 9, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.1 },
+  standoutLabel: { fontSize: 9, fontWeight: '700', color: colors.textTertiary },
   standoutName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, marginTop: 1 },
 });

@@ -2,25 +2,26 @@ import React, { forwardRef, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 
-import ShareCardChrome, { CARD_HEIGHT, CARD_WIDTH, ShareGlass } from './ShareCardChrome';
-import PositionBadge from './PositionBadge';
+import ShareCardChrome, { CARD_WIDTH } from './ShareCardChrome';
 import type { UsageTrend } from '../lib/api';
 import PlayerAvatar from './PlayerAvatar';
 import SubRatingRow from './SubRatingRow';
 import TierBadge from './TierBadge';
 import type { SubRating } from '../lib/subRatings';
-import { colors, radii, spacing, FS } from '../theme';
+import { colors, spacing, FS } from '../theme';
 import { resolvePlayerTier } from '../lib/playerTier';
 import { overallRatingColor } from '../lib/percentile';
-import CircularProgressRing from './CircularProgressRing';
+import TeamHelmet from './TeamHelmet';
+import { teamHelmetColors } from '../lib/teamHelmet';
 import PlayerName from './PlayerName';
-import { toneColor } from '../lib/verdictToneTheme';
 
 // Same safety net as TradeShareCard's AVATAR_READY_TIMEOUT_MS — not the
 // fix, just a floor so a single hung headshot request can't leave the
 // share button stuck forever. See that component's comment for the real
 // fix (waiting for PlayerAvatar's onLoadSettle below).
 const AVATAR_READY_TIMEOUT_MS = 4000;
+/** Taller than the shared default: the hero, the row of big numbers and the attribute chips all fit. */
+const CARD_HEIGHT = 600;
 
 /**
  * The literal graphic that gets captured + shared — a single-player "trading
@@ -48,12 +49,15 @@ const PlayerShareCard = forwardRef<View, {
   team?: string | null;
   overallRating: number | null;
   subRatings: SubRating[];
+  age?: number | null;
+  overallRank?: number | null;
+  positionRank?: number | null;
   /** League value score (same number the profile hero shows); hidden when null. */
   value?: number | null;
   /** Weekly-recency usage read from the quick-view model; hidden when null. */
   usageTrend?: UsageTrend | null;
   onReadyChange?: (ready: boolean) => void;
-}>(({ playerId, tier, name, position, team, overallRating, subRatings, value, usageTrend, onReadyChange }, ref) => {
+}>(({ playerId, tier, name, position, team, overallRating, subRatings, value, usageTrend, age, overallRank, positionRank, onReadyChange }, ref) => {
   const tierIdentity = resolvePlayerTier(tier, true);
   const ringColor = overallRating !== null ? overallRatingColor(overallRating, colors) : colors.accent;
 
@@ -75,10 +79,21 @@ const PlayerShareCard = forwardRef<View, {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  const hasHelmet = teamHelmetColors(team) !== null;
+  const numbers: { value: string; label: string; color?: string }[] = [];
+  if (overallRank) numbers.push({ value: `#${overallRank}`, label: 'Overall' });
+  if (positionRank) numbers.push({ value: `${position ?? ''}${positionRank}`, label: 'Position' });
+  if (overallRating !== null) numbers.push({ value: String(overallRating), label: 'Rating', color: ringColor });
+  if (value != null) numbers.push({ value: Math.round(value).toLocaleString('en-US'), label: 'Value' });
+  const metaLine = [[position, age != null ? `age ${Math.round(age)}` : null].filter(Boolean).join(', '), team && hasHelmet ? team : 'Free agent']
+    .filter(Boolean)
+    .join(' \u00b7 ');
+
   return (
     <ShareCardChrome
       ref={ref}
-      kind="Player"
+      kind="Player card"
+      height={CARD_HEIGHT}
       headerRight={<TierBadge storedTier={tier} size="md" />}
     >
       <View style={styles.portraitRow}>
@@ -89,60 +104,45 @@ const PlayerShareCard = forwardRef<View, {
             name={name}
             position={position}
             team={team}
-            size={128}
+            size={hasHelmet ? 104 : 128}
             tier={tier}
             monogramOnly
             style={styles.avatar}
             onLoadSettle={() => setAvatarSettled(true)}
           />
         </View>
-        {overallRating !== null ? (
-          <CircularProgressRing
-            percent={overallRating}
-            size={76}
-            strokeWidth={7}
-            valueLabel={String(overallRating)}
-            valueFontScale={0.36}
-            color={ringColor}
-            label="OVR"
-          />
-        ) : null}
-      </View>
-
-      <PlayerName name={name} style={styles.name} />
-      <View style={styles.metaRow}>
-        <PositionBadge position={position} size="md" />
-        {team ? (
-          <View style={styles.positionPill}>
-            <AppText style={styles.positionPillText}>{team}</AppText>
+        {hasHelmet ? (
+          // Upper right, partly off the edge, never under the text below.
+          <View style={styles.helmet}>
+            <TeamHelmet team={team} size={190} onDark />
           </View>
         ) : null}
       </View>
 
-      {value != null || usageTrend ? (
-        <ShareGlass style={styles.statsRow}>
-          {value != null ? (
-            <View style={styles.statCell}>
-              <AppText style={styles.statLabel}>VALUE</AppText>
-              <AppText style={styles.statValue}>{Math.round(value).toLocaleString('en-US')}</AppText>
+      <PlayerName name={name} style={styles.name} />
+      <AppText style={styles.metaLine}>{metaLine}</AppText>
+
+      {numbers.length ? (
+        <View style={styles.numbersRow}>
+          {numbers.map((n) => (
+            <View key={n.label} style={styles.numberCell}>
+              <AppText style={[styles.numberValue, n.color ? { color: n.color } : null]}>{n.value}</AppText>
+              <AppText style={styles.numberLabel}>{n.label}</AppText>
             </View>
-          ) : null}
-          {usageTrend ? (
-            <View style={styles.statCell}>
-              <AppText style={styles.statLabel}>USAGE TREND</AppText>
-              <AppText
-                style={[styles.statValue, { color: usageTrend.direction === 'up' ? colors.successText : toneColor(colors, 'negative') }]}
-              >
-                {`${usageTrend.direction === 'up' ? '+' : '-'}${Math.abs(Math.round(usageTrend.trend_pct))}%`}
-              </AppText>
-            </View>
-          ) : null}
-        </ShareGlass>
+          ))}
+        </View>
       ) : null}
 
-      <View style={styles.hairline} />
+      {usageTrend ? (
+        <View style={styles.usageRow}>
+          <AppText style={styles.usageLabel}>Usage trend</AppText>
+          <AppText style={[styles.usageValue, { color: usageTrend.direction === 'up' ? colors.successText : colors.textSecondary }]}>
+            {`${usageTrend.direction === 'up' ? 'Up' : 'Down'} ${Math.abs(Math.round(usageTrend.trend_pct))}%`}
+          </AppText>
+        </View>
+      ) : null}
 
-      <AppText style={styles.attributesLabel}>Headline Attributes</AppText>
+      <AppText style={styles.attributesLabel}>Headline attributes</AppText>
       <SubRatingRow ratings={subRatings} size="md" />
     </ShareCardChrome>
   );
@@ -153,20 +153,19 @@ export default PlayerShareCard;
 export { CARD_WIDTH, CARD_HEIGHT };
 
 const styles = StyleSheet.create({
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
   portraitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.sm,
+    height: 150,
+    justifyContent: 'flex-end',
+    marginTop: spacing.xs,
   },
-  avatarWrap: { alignItems: 'center', justifyContent: 'center' },
+  avatarWrap: { alignItems: 'flex-start', justifyContent: 'flex-end', width: 140 },
   glow: {
     position: 'absolute',
+    left: -18,
     width: 160,
     height: 160,
     borderRadius: 80,
-    opacity: 0.22,
+    opacity: 0.18,
   },
   avatar: {
     shadowColor: '#000',
@@ -174,27 +173,29 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
-  name: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, lineHeight: 27, marginTop: spacing.md },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
-  positionPill: {
-    backgroundColor: colors.backgroundElevated,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+  helmet: { position: 'absolute', top: -4, right: -50 },
+  name: { fontSize: FS.display, fontWeight: '900', color: colors.textPrimary, lineHeight: 40, marginTop: spacing.md },
+  metaLine: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary, marginTop: spacing.xs },
+  numbersRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm, marginTop: spacing.md },
+  numberCell: { alignItems: 'flex-start' },
+  numberValue: { fontSize: FS.headline, fontWeight: '900', color: colors.textPrimary },
+  numberLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
+  usageRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
   },
-  positionPillText: { fontSize: 11, fontWeight: '800', color: colors.textPrimary, letterSpacing: 0.1 },
-  statsRow: { flexDirection: 'row', marginTop: spacing.md, padding: spacing.md, gap: spacing.lg },
-  statCell: { flex: 1 },
-  statLabel: { fontSize: 9, fontWeight: '800', color: colors.textTertiary, letterSpacing: 1.2 },
-  statValue: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginTop: 2 },
+  usageLabel: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
+  usageValue: { fontSize: FS.bodyLg, fontWeight: '800' },
   attributesLabel: {
-    fontSize: 11,
+    fontSize: FS.label,
     fontWeight: '700',
-    color: colors.textTertiary,
-    letterSpacing: 0.1,
-    textTransform: 'uppercase',
+    color: colors.textSecondary,
+    marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
 });

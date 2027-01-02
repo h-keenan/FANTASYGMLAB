@@ -2,6 +2,7 @@ import React, { forwardRef } from 'react';
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import AppText from './AppText';
 import QRCode from 'react-native-qrcode-svg';
+import Svg, { Defs, Line, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { colors, radii, spacing, FS } from '../theme';
 import { SHARE_DOMAIN, SHARE_QR_URL } from '../lib/shareLinks';
@@ -39,16 +40,52 @@ export function ShareConfidenceBars({ level, label }: { level: number; label: st
           />
         ))}
       </View>
-      <AppText style={styles.meterLabel}>{label.toUpperCase()}</AppText>
+      <AppText style={styles.meterLabel}>{label}</AppText>
     </View>
+  );
+}
+
+/** Teal glow top left, soft violet glow top right, violet for the second glow. Static, drawn once. */
+const GLOW_TEAL = '#22D3EE';
+const GLOW_VIOLET = '#8B5CF6';
+/** Thin diagonal light streaks as fractions of the card width, with their opacity. */
+const STREAKS: readonly { x: number; a: number }[] = [
+  { x: 0.16, a: 0.05 },
+  { x: 0.4, a: 0.08 },
+  { x: 0.64, a: 0.04 },
+  { x: 0.86, a: 0.07 },
+  { x: 1.1, a: 0.05 },
+];
+
+/** The stadium look behind every share card: dark base, the two glows and the streaks. Same look as web's ShareBackdrop. */
+function ShareBackdrop({ width, height }: { width: number; height: number }) {
+  const run = height * 0.45;
+  return (
+    <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <RadialGradient id="glowTeal" cx={0} cy={0} r={width * 1.05} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={GLOW_TEAL} stopOpacity={0.3} />
+          <Stop offset="1" stopColor={GLOW_TEAL} stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="glowViolet" cx={width} cy={0} r={width * 0.95} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={GLOW_VIOLET} stopOpacity={0.24} />
+          <Stop offset="1" stopColor={GLOW_VIOLET} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x={0} y={0} width={width} height={height} fill="url(#glowTeal)" />
+      <Rect x={0} y={0} width={width} height={height} fill="url(#glowViolet)" />
+      {STREAKS.map((streak) => (
+        <Line key={streak.x} x1={width * streak.x} y1={0} x2={width * streak.x - run} y2={height} stroke="#FFFFFF" strokeOpacity={streak.a} strokeWidth={1} />
+      ))}
+    </Svg>
   );
 }
 
 /**
  * Shared chrome for every branded share-card PNG: the FantasyDesk lockup
- * header (with an optional `kind` kicker under it, e.g. "TRADE", and an
- * optional per-card right-side slot — a TierBadge, a league name, etc.), the
- * compact glass QR footer ("fantasydesk.app / Scan to try FantasyDesk"). Every share surface (player, compare, trade,
+ * header (with a small plain `kind` label beside it, e.g. "Trade idea", and an
+ * optional per-card right-side slot (a TierBadge, a league name, etc.)) over the
+ * stadium backdrop, and the footer ("FantasyDesk" bold, "fantasydesk.app" muted, the QR at the right). Every share surface (player, compare, trade,
  * portfolio, recap) renders this exact header/footer so they read as one
  * family — same "shared primitive, card supplies the content" convention the
  * rest of the app uses for list rows (see UI_HIERARCHY_DIRECTIVE.md §9-10),
@@ -72,8 +109,9 @@ const ShareCardChrome = forwardRef<
 >(({ kind, headerRight, height = CARD_HEIGHT, children }, ref) => {
   return (
     <View ref={ref} collapsable={false} style={[styles.card, { height }]}>
+      <ShareBackdrop width={CARD_WIDTH} height={height} />
       <View style={styles.headerRow}>
-        <View>
+        <View style={styles.brandRow}>
           <Image
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             source={require('../../assets/share-lockup-white.png')}
@@ -81,24 +119,22 @@ const ShareCardChrome = forwardRef<
             resizeMode="contain"
             accessibilityLabel="FantasyDesk"
           />
-          {kind ? <AppText style={styles.kind}>{kind.toUpperCase()}</AppText> : null}
+          {kind ? <AppText style={styles.kind}>{kind}</AppText> : null}
         </View>
         {headerRight}
       </View>
 
-      <View style={styles.hairline} />
-
       {children}
 
-      <ShareGlass style={styles.qrRow}>
+      <View style={styles.qrRow}>
+        <View style={styles.qrTextGroup}>
+          <AppText style={styles.qrBrand}>FantasyDesk</AppText>
+          <AppText style={styles.qrDomain}>{SHARE_DOMAIN}</AppText>
+        </View>
         <View style={styles.qrWrap}>
           <QRCode value={SHARE_QR_URL} size={QR_SIZE} color={colors.background} backgroundColor="#fff" ecl="M" />
         </View>
-        <View style={styles.qrTextGroup}>
-          <AppText style={styles.qrDomain}>{SHARE_DOMAIN}</AppText>
-          <AppText style={styles.qrSubtitle}>Scan to try FantasyDesk</AppText>
-        </View>
-      </ShareGlass>
+      </View>
     </View>
   );
 });
@@ -116,6 +152,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: colors.cardBorder,
+    overflow: 'hidden',
   },
   glass: {
     backgroundColor: 'rgba(38,44,52,0.78)',
@@ -124,20 +161,21 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.12)',
     borderTopColor: 'rgba(255,255,255,0.22)',
   },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   lockup: { width: LOCKUP_WIDTH, height: LOCKUP_HEIGHT },
-  kind: { fontSize: 9, fontWeight: '800', color: colors.accent, letterSpacing: 3, marginTop: spacing.xs },
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
+  kind: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
   qrRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: 'auto',
-    padding: spacing.sm,
+    paddingTop: spacing.sm,
     gap: spacing.md,
   },
   qrTextGroup: { flex: 1 },
-  qrDomain: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
-  qrSubtitle: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
+  qrBrand: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+  qrDomain: { fontSize: FS.caption, fontWeight: '500', color: colors.textSecondary, marginTop: 2 },
   qrWrap: { padding: spacing.xs, backgroundColor: '#fff', borderRadius: radii.sm },
   meter: {
     flexDirection: 'row',
@@ -153,5 +191,5 @@ const styles = StyleSheet.create({
   },
   meterBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   meterBar: { width: 4, borderRadius: 1 },
-  meterLabel: { fontSize: 9, fontWeight: '800', color: colors.textSecondary, letterSpacing: 0.1 },
+  meterLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
 });

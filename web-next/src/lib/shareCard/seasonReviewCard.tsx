@@ -9,12 +9,10 @@
 
 import type { CSSProperties } from "react";
 
-import { BRAND_NAME } from "@/lib/brand";
-import { SHARE_DOMAIN } from "@/lib/shareLinks";
 import { simCrestArt, simCrestSpec } from "@/lib/simCrest";
 import { splitReviewGrade, type ReviewGlyph, type ReviewShareModel, type ReviewTone } from "@/lib/simReview";
 
-import { ShareFrame, ShareQr, eyebrowStyle, glassStyle, initials, type ShareBrandAssets } from "./frame";
+import { ShareFrame, ShareFooterRow, eyebrowStyle, glassStyle, initials, type ShareBrandAssets } from "./frame";
 import { SHARE_TOKEN_HEX as T, mixHex, positionHex, withAlpha } from "./tokens";
 
 export interface SeasonReviewImages {
@@ -192,7 +190,7 @@ export function SeasonReviewShareCard({
           <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 20 }}>
             <ShareCrest name={model.teamName} size={tall ? 96 : 72} />
             <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 }}>
-              <div style={{ ...eyebrowStyle(T["--color-text-muted"], 18), letterSpacing: "0.14em" }}>Your team</div>
+              <div style={eyebrowStyle(T["--color-text-muted"], 18)}>Your team</div>
               <div style={{ display: "block", fontSize: 38, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{model.teamName}</div>
             </div>
           </div>
@@ -232,7 +230,7 @@ export function SeasonReviewShareCard({
               <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 6 }}>
                 <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <ReviewGlyphSvg glyph={h.glyph} size={24} color={tone} strokeWidth={1.7} />
-                  <div style={{ ...eyebrowStyle(tone, 20), letterSpacing: "0.14em" }}>{h.label}</div>
+                  <div style={eyebrowStyle(tone, 20)}>{h.label}</div>
                 </div>
                 <div style={{ display: "block", fontSize: 34, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{h.text}</div>
                 {h.player ? (
@@ -250,18 +248,12 @@ export function SeasonReviewShareCard({
       <div style={{ display: "flex", flexDirection: "row", gap: 14 }}>
         {model.stats.map((s, i) => (
           <div key={i} style={{ ...glassStyle(), flexGrow: 1, flexBasis: 0, flexDirection: "column", justifyContent: "space-between", padding: "12px 18px", gap: 4 }}>
-            <div style={{ ...eyebrowStyle(T["--color-text-muted"], 15), letterSpacing: "0.1em" }}>{s.label}</div>
+            <div style={eyebrowStyle(T["--color-text-muted"], 15)}>{s.label}</div>
             <div style={{ display: "flex", fontSize: 34, fontWeight: 900 }}>{s.value}</div>
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ display: "flex", fontSize: 28, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
-          <div style={{ display: "flex", fontSize: 20, fontWeight: 500, color: T["--color-text-muted"] }}>{`Play Fantasy Sim in ${BRAND_NAME}`}</div>
-        </div>
-        <ShareQr brand={brand} size={84} />
-      </div>
+      <ShareFooterRow brand={brand} qrSize={84} />
     </ShareFrame>
   );
 }
