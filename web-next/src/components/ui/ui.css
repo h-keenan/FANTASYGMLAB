@@ -968,6 +968,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .bottom-tab-bar li { flex: 1 1 0; min-width: var(--bar-button-min-height); transition: flex-grow 240ms cubic-bezier(0.3, 0.7, 0.2, 1); }
 /* The lit tab takes about 2.6 icon-widths and shows its label; the rest are icon-only. */
 .bottom-tab-bar li[data-active] { flex-grow: 2.6; }
+.bottom-tab-bar[data-label-hidden] li[data-active] { flex-grow: 1; }
 .bottom-tab {
   position: relative;
   display: flex;
@@ -1002,7 +1003,8 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .bottom-tab-icon { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; flex-shrink: 0; }
 .bottom-tab-label { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 /* Inactive tabs are icon-only: the label stays in the DOM (visually hidden) and aria-label names the control. */
-.bottom-tab:not([aria-current="page"]) .bottom-tab-label {
+.bottom-tab:not([aria-current="page"]) .bottom-tab-label,
+.bottom-tab-bar[data-label-hidden] .bottom-tab-label {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .bottom-tab[aria-current="page"] .bottom-tab-label { animation: bottom-tab-label-in 220ms ease-out both; }
@@ -2021,3 +2023,34 @@ button.ob-choice, a.ob-choice { cursor: pointer; }
   color: var(--color-text-secondary);
   font-size: var(--text-body-sm);
 }
+
+/* Player-by-player row (VersusRow). Under 400px each side lays its face and score on one line with the name and the small line under them
+   across the whole side, so a name is never squeezed into the few pixels beside the photo ("N. / Counterpart"). Under 360px the centre
+   column also narrows and the photo is a quarter smaller. */
+.versus-grid { grid-template-columns: minmax(0, 1fr) 2.75rem minmax(0, 1fr); }
+@media (max-width: 399.98px) {
+  .versus-body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; row-gap: 2px; }
+  .versus-body[data-end] { grid-template-columns: minmax(0, 1fr) auto; }
+  .versus-avatar { grid-row: 1; grid-column: 1; }
+  .versus-body[data-end] .versus-avatar { grid-column: 2; }
+  .versus-text { display: contents; }
+  .versus-score { grid-row: 1; grid-column: 2; }
+  .versus-body[data-end] .versus-score { grid-column: 1; text-align: right; }
+  .versus-name, .versus-small { grid-column: 1 / -1; }
+  .versus-body[data-end] .versus-name, .versus-body[data-end] .versus-small { text-align: right; justify-self: end; }
+}
+@media (max-width: 359.98px) {
+  .versus-grid { grid-template-columns: minmax(0, 1fr) 2.25rem minmax(0, 1fr); column-gap: 2px; }
+  .versus-avatar { display: block; width: 36px; height: 36px; }
+  .versus-avatar > * { transform: scale(0.75); transform-origin: 0 0; }
+}
+
+/* Swing players: two side by side while each half is wide enough for a whole surname beside its photo; otherwise one under the other
+   (a name never splits inside a word). 8.5rem a half is what fits at 360px and up. */
+.swing-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); }
+
+/* A line of facts (components/ui/Facts.tsx): wraps between facts; each fact's own dot sits in the gap before it, and the first fact on any
+   line has its dot pushed outside the box and clipped, so a middle dot never ends or starts a line. */
+.facts { display: block; overflow: hidden; padding-block: 0.15em; margin-block: -0.15em; }
+.fact { display: inline-block; position: relative; vertical-align: top; margin-inline: -0.9em 0.9em; padding-inline-start: 0.9em; max-width: 100%; }
+.fact[data-dot]::before { content: "\00b7"; position: absolute; left: 0.3em; top: 0; }

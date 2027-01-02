@@ -136,7 +136,7 @@ export function ExpandHeaderFace({
 /** The expanded content's panel: a subtly tinted surface under the row, never another card. */
 export function ExpandPanel({ tone = "accent", children }: { tone?: CompactTone; children: ReactNode }) {
   return (
-    <div data-testid="expand-panel" className="flex flex-col gap-3 px-3 py-3" style={{ borderRadius: 12, background: `color-mix(in srgb, ${EXPAND_TONE_COLOR[tone]} 5%, transparent)` }}>
+    <div data-testid="expand-panel" className="flex flex-col gap-3 px-3 py-3 max-[359.98px]:px-2" style={{ borderRadius: 12, background: `color-mix(in srgb, ${EXPAND_TONE_COLOR[tone]} 5%, transparent)` }}>
       {children}
     </div>
   );

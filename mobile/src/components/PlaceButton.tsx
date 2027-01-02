@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import AppText from './AppText';
 import Icon from './Icon';
@@ -22,6 +22,8 @@ import { FS, spacing, type ThemeColors } from '../theme';
 export default function PlaceButton({ place, onOpen, compact = false, sport }: { place: Place; onOpen: () => void; compact?: boolean; sport?: string | null }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // Under 360pt a long league name takes two lines (web: `narrow-clamp-2`), not one line cut short; the accessible name is the whole name.
+  const narrow = useWindowDimensions().width < 360;
   const leagueId = place.kind === 'league' ? place.leagueId : '';
   const { lens } = useValuationLens(leagueId);
   const { sources } = useSwitcherSources(place.kind === 'simLeague');
@@ -42,7 +44,7 @@ export default function PlaceButton({ place, onOpen, compact = false, sport }: {
     <PressableScale {...button} style={styles.identity}>
       <PlaceCrest crest={model.crest} name={model.title} size={32} />
       <View style={styles.text}>
-        <AppText style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+        <AppText style={styles.name} numberOfLines={narrow ? 2 : 1} maxFontSizeMultiplier={1.2}>
           {model.title}
         </AppText>
         <View style={styles.lineRow}>

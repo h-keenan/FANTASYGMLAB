@@ -5503,6 +5503,13 @@ main > header:has(> h1.sr-only:only-child) {
 @media (max-width: 359.98px) {
   .shell-header-row { gap: 0.125rem; }
   .shell-header [data-testid="shell-title"] { font-size: var(--text-body); }
+  /* A long league name: one step smaller and two lines at most (the button's accessible name and title keep the whole name). */
+  .shell-header-identity { gap: 0.375rem; padding-right: 0.25rem; }
+  .shell-header-league { font-size: var(--text-body); line-height: 1.1; }
+}
+/* Under 360px a name that would run past two lines stops at two (never three to five); the full text stays in the accessible name / title. */
+@media (max-width: 359.98px) {
+  .narrow-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 }
 
 /* Overlay layers (lib/overlayStack.ts OVERLAY_Z): sheets 70, real dialogs 90, toasts 100. Toasts are not pop-ups. */

@@ -89,7 +89,7 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
           const fill = a.covered ? [] : a.replacements.slice(0, all ? undefined : 1);
           const cover = a.covered && a.covered_by ? simCoverRowView(a.covered_by, "Covers") : null;
           return (
-            <li key={`${a.week}-${a.player.id}`} data-testid="bye-alert">
+            <li key={`${a.week}-${a.player.id}`} className="narrow-stack" data-testid="bye-alert">
               <ListRow
                 avatar={<SimFace player={a.player} />}
                 title={v.title}
@@ -142,7 +142,7 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
           {shown.map((s) => {
             const v = simWaiverRowView(s, all);
             return (
-              <li key={s.player.id} data-testid="waiver-suggestion">
+              <li key={s.player.id} className="narrow-stack" data-testid="waiver-suggestion">
                 <ListRow avatar={<SimFace player={s.player} />} title={v.title} metaParts={metaPartsFromLine(s.player.pos, v.subtitle)} value={v.value} valueLabel={v.valueLabel} onPress={() => ctx.openPlayer(s.player)} ariaLabel={v.spoken} divider={false} />
                 {s.drop ? <p className="px-4 pb-1 text-xs" style={{ color: "var(--color-text-muted)" }}>{`Your roster is full: drop ${simRowName(s.drop)} (${s.drop.pos})`}</p> : null}
                 <ClaimAction player={s.player} onClaim={onClaim} />

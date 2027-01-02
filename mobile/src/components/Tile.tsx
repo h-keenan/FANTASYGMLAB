@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { BENTO_QUIET_WIDE_MIN_HEIGHT, bentoMinHeight, type BentoMode } from '../lib/todayBento';
 import type { OverviewState } from '../lib/todayOverview';
+import { glueFacts } from '../lib/textGlue';
 import type { CategoryKey } from '../lib/colorMeaning';
 import { TILE_RADIUS, TILE_SIZE, TILE_TINT, alphaHex } from '../lib/topicColors';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -128,7 +129,7 @@ export default function Tile({
           {info}
         </View>
         <AppText style={styles.rowLine} testID="overview-status">
-          {summary}
+          {summary ? glueFacts(summary) : summary}
         </AppText>
       </View>
       <View style={styles.headEnd}>
@@ -155,7 +156,7 @@ export default function Tile({
         <View style={styles.quietBody}>
           <QuietIcon state={state} />
           <AppText style={styles.quietText} testID="overview-status">
-            {summary}
+            {summary ? glueFacts(summary) : summary}
           </AppText>
         </View>
       ) : (

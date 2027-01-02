@@ -1,11 +1,12 @@
 import React, { useMemo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import AppText from './AppText';
 import Icon from './Icon';
 import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { VERSUS_ROW_MIN_HEIGHT, type VersusLead } from '../lib/versusRow';
+import { VERSUS_AVATAR, VERSUS_NARROW_AVATAR_SCALE, VERSUS_NARROW_BELOW, VERSUS_ROW_MIN_HEIGHT, VERSUS_STACK_BELOW, type VersusLead } from '../lib/versusRow';
+import { photoPx } from '../lib/playerAnatomy';
 import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -33,15 +34,40 @@ export interface VersusSide {
 function Side({ side, end }: { side: VersusSide | null; end: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const screenW = useWindowDimensions().width;
+  const narrow = screenW < VERSUS_NARROW_BELOW;
+  const stacked = screenW < VERSUS_STACK_BELOW;
   if (!side) return <View style={styles.side} />;
   if (side.empty) return <View style={[styles.side, end && styles.sideEnd]}>{side.empty}</View>;
-  const content = (
+  const nameNode = typeof side.name === 'string' ? <AppText style={[styles.name, end && styles.alignEnd]}>{side.name}</AppText> : side.name;
+  const scoreNode = side.score != null ? <AppText style={[styles.score, { color: side.lead === 'lose' ? colors.textTertiary : colors.textPrimary }, end && styles.alignEnd]} testID="versus-score">{side.score}</AppText> : null;
+  const smallNode = side.small ? <View style={[styles.small, end && styles.smallEnd]}>{side.small}</View> : null;
+  // Under 360pt: the photo a quarter smaller beside the score, and the name and small line under both across the whole side, so the name
+  // is never squeezed into the few points left beside the photo (web: the same layout in ui.css `.versus-body`).
+  const content = stacked ? (
+    <View style={styles.narrowBody}>
+      <View style={[styles.narrowTop, end && styles.sideBodyEnd]}>
+        {narrow ? (
+          <View style={styles.narrowAvatar}>
+            <View style={styles.narrowAvatarInner}>{side.avatar}</View>
+          </View>
+        ) : (
+          side.avatar
+        )}
+        <View style={styles.narrowScore}>{scoreNode}</View>
+      </View>
+      <View style={[styles.narrowText, end && styles.textEnd]}>
+        {nameNode}
+        {smallNode}
+      </View>
+    </View>
+  ) : (
     <View style={[styles.sideBody, end && styles.sideBodyEnd]}>
       {side.avatar}
       <View style={[styles.text, end && styles.textEnd]}>
-        {side.score != null ? <AppText style={[styles.score, { color: side.lead === 'lose' ? colors.textTertiary : colors.textPrimary }, end && styles.alignEnd]} testID="versus-score">{side.score}</AppText> : null}
-        {typeof side.name === 'string' ? <AppText style={[styles.name, end && styles.alignEnd]}>{side.name}</AppText> : side.name}
-        {side.small ? <View style={styles.small}>{side.small}</View> : null}
+        {scoreNode}
+        {nameNode}
+        {smallNode}
       </View>
     </View>
   );
@@ -74,6 +100,7 @@ export default function VersusRow({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const narrow = useWindowDimensions().width < VERSUS_NARROW_BELOW;
   const centre = (
     <>
       {position}
@@ -86,11 +113,11 @@ export default function VersusRow({
       <View style={styles.grid}>
         <Side side={mine} end={false} />
         {expanded != null ? (
-          <Pressable style={styles.centre} onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open === true }} accessibilityLabel={centerLabel}>
+          <Pressable style={[styles.centre, narrow && styles.centreNarrow]} onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open === true }} accessibilityLabel={centerLabel}>
             {centre}
           </Pressable>
         ) : (
-          <View style={styles.centre}>{centre}</View>
+          <View style={[styles.centre, narrow && styles.centreNarrow]}>{centre}</View>
         )}
         <Side side={theirs} end />
       </View>
@@ -117,7 +144,15 @@ function createStyles(colors: ThemeColors) {
     score: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, fontVariant: ['tabular-nums'] },
     name: { fontSize: FS.label, color: colors.textSecondary },
     small: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+    smallEnd: { justifyContent: 'flex-end' },
+    narrowBody: { gap: 2 },
+    narrowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    narrowAvatar: { width: photoPx(VERSUS_AVATAR) * VERSUS_NARROW_AVATAR_SCALE, height: photoPx(VERSUS_AVATAR) * VERSUS_NARROW_AVATAR_SCALE, alignItems: 'center', justifyContent: 'center' },
+    narrowAvatarInner: { transform: [{ scale: VERSUS_NARROW_AVATAR_SCALE }] },
+    narrowScore: { flex: 1, minWidth: 0 },
+    narrowText: { gap: 2 },
     alignEnd: { textAlign: 'right' },
+    centreNarrow: { width: 36 },
     centre: { width: 44, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 44 },
     close: { fontSize: FS.label, fontWeight: fontWeights.semibold, color: colors.warning },
     expanded: { gap: spacing.sm, paddingBottom: spacing.sm },

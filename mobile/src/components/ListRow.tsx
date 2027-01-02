@@ -1,5 +1,5 @@
 import React, { useMemo, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import AppText from './AppText';
 import Icon from './Icon';
@@ -13,6 +13,9 @@ import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
 /** A value this short ("4-1", "+3.0", "$12") never breaks over two lines; a longer one may wrap. Same number in the web row. */
 const SHORT_VALUE = 10;
+
+/** Under this width (pt) a row asked to `stackNarrow` drops its trailing chip under the name and drops the chevron. Same 360 as web's `.narrow-stack`. */
+export const NARROW_STACK_BELOW = 360;
 
 /**
  * THE list row (kit foundation; twin of web-next/src/components/ui/ListRow.tsx, same props). Avatar slot, title, subtitle, a
@@ -44,6 +47,8 @@ export interface ListRowProps {
   /** One small button at the row's end (a Claim): sits in the row instead of under it, and replaces the chevron (the row still opens on tap). */
   action?: ReactNode;
   chevron?: boolean;
+  /** A row whose name is long and whose trailing chip would starve it (a league card, a feed row, a waiver target): under 360pt the chip goes under the name and the chevron goes, as web's `narrow-stack`. */
+  stackNarrow?: boolean;
   onPress?: () => void;
   /** Hairline below the row. Default true. */
   divider?: boolean;
@@ -64,6 +69,7 @@ export default function ListRow({
   trailing,
   action,
   chevron,
+  stackNarrow = false,
   onPress,
   divider = true,
   accessibilityLabel,
@@ -71,7 +77,10 @@ export default function ListRow({
 }: ListRowProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const showChevron = chevron ?? (Boolean(onPress) && !action);
+  const { width } = useWindowDimensions();
+  const stacked = stackNarrow && width < NARROW_STACK_BELOW;
+  const showChevron = !stacked && (chevron ?? (Boolean(onPress) && !action));
+  const actionNode = action ? <View style={styles.action}>{action}</View> : null;
   const body = (
     <>
       {avatar ? (
@@ -84,8 +93,9 @@ export default function ListRow({
         {metaParts && metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : subtitle ? <AppText style={styles.subtitle}>{glueFacts(subtitle)}</AppText> : null}
         {statusNote ? <AppText style={[styles.subtitle, { color: statusNote.color }]} testID="row-status-note">{statusNote.text}</AppText> : null}
       </View>
+      {stacked ? actionNode : null}
       {trailing || value ? (
-        <View style={[styles.trailing, !trailing && (value?.length ?? 0) <= SHORT_VALUE && styles.trailingShort]}>
+        <View style={[styles.trailing, !trailing && (value?.length ?? 0) <= SHORT_VALUE && styles.trailingShort, stacked && styles.trailingStacked]}>
           {trailing ?? (
             <>
               <AppText style={[styles.value, valueTone === 'money' && styles.money]}>{value}</AppText>
@@ -94,11 +104,11 @@ export default function ListRow({
           )}
         </View>
       ) : null}
-      {action ? <View style={styles.action}>{action}</View> : null}
+      {stacked ? null : actionNode}
       {showChevron ? <Icon name="chevron-right" size="sm" color={colors.textTertiary} /> : null}
     </>
   );
-  const rowStyle = [styles.row, divider && styles.divider];
+  const rowStyle = [styles.row, divider && styles.divider, stacked && styles.rowStacked];
   if (onPress) {
     return (
       <PressableScale
@@ -122,6 +132,9 @@ export default function ListRow({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { minHeight: KIT_MIN_TARGET, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
+    rowStacked: { flexWrap: 'wrap' },
+    // The chip on its own line under the name, lined up with the name (the 40pt avatar box and the row gap are its left edge).
+    trailingStacked: { width: '100%', maxWidth: '100%', alignItems: 'flex-start', paddingLeft: 40 + spacing.md },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     avatar: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
     main: { flex: 1, minWidth: 0 },
