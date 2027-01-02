@@ -10,6 +10,7 @@ import { PillRow } from "@/components/PillRow";
 import { PresenceSwap } from "@/components/ui/Presence";
 import { BottomTabBar } from "@/components/ui/BottomTabBar";
 import { SampleConnectModule, SampleLeagueBanner } from "@/components/SampleLeagueBanner";
+import { SampleMatchupTab, SampleWaiversTab } from "@/components/SampleMatchupWaivers";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ToneBadge } from "@/components/ToneBadge";
 import { Toast, ToastSlot } from "@/components/ui/Toast";
@@ -235,6 +236,8 @@ export function SampleLeagueContent() {
             <PresenceSwap swapKey={tab} className="flex min-w-0 flex-col gap-[var(--page-gap)]">
               {tab === "dashboard" ? <DashboardTab /> : null}
               {tab === "roster" ? <RosterTab /> : null}
+              {tab === "waivers" ? <SampleWaiversTab /> : null}
+              {tab === "matchup" ? <SampleMatchupTab /> : null}
               {tab === "game_plan" ? <GamePlanTab onNavigate={setTab} /> : null}
               {tab === "trade" ? <TradeTab /> : null}
             </PresenceSwap>

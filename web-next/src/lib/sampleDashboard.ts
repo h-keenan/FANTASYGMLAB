@@ -134,7 +134,7 @@ export function sampleDay(): { games: DayGame[]; lineup: DayLineupRow[] } {
   const games: DayGame[] = SAMPLE_DAY.games.map((g) => ({ key: g.key, away: { ...g.away }, home: { ...g.home }, status: g.status, state: g.state, fictional: true }));
   const lineup: DayLineupRow[] = SAMPLE_DAY.lineup.map((row) => {
     const p = SAMPLE_ROSTER.find((r) => r.id === row.id) as (typeof SAMPLE_ROSTER)[number];
-    return { key: `sample-${row.id}`, playerId: null, name: shortPlayerName(p.name), position: p.position, team: null, slot: row.slot, sub: row.game, value: row.value, valueKind: row.kind, injury: null };
+    return { key: `sample-${row.id}`, playerId: null, name: shortPlayerName(p.name), position: p.position, team: null, slot: row.slot, sub: row.game, value: row.value, valueKind: row.kind, injury: row.injury };
   });
   return { games, lineup };
 }
