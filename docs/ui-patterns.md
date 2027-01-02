@@ -102,10 +102,14 @@ Rules:
 - **App light mode.** Every app screen and component reads `colors` from `useThemeMode()` and builds styles from it, so Day and Auto
   work everywhere. `scripts/check_app_theme.mjs` fails any new import of the static dark `colors`; the only exceptions are the ten share
   cards, which render an image to share and stay dark like web's share-card PNGs.
-- **First run (group 2).** The first screen has nothing at the top, a large `ScoreboardHero` (colour blocks plus our own scoreboard of
-  made-up teams from `lib/scoreboardSample.ts`; no photos, NFL logos or team marks, one swappable component), one headline, one line, a
-  "Get started" button and a plain "I already have an account" link. Every later onboarding step is a plain list (`.ob-list`, no numbered
-  boxes) with a small plain Skip; nothing traps a user.
+- **First run (group 2, redrawn 2027-01).** The first screen is a made-up "Sample lineup" (`OnboardingSamples`: Cole Hart, Miles Dorsey,
+  Tate Brennan, our own helmets, labelled as a sample), one headline, one line, "Get started" and a plain "I already have an account"
+  link. A beginner then sees level, team (`TeamPicker`, the same picker as Settings > Favorite team), "One game becomes your points",
+  plans, then "Where do you want to start?" (Connect my league opens the existing connect card, a sub-step that is not counted in the
+  progress bar; Start a practice season). An advanced person goes level, plans, connect and picks a favorite team later in Settings.
+  Steps live in `lib/onboardingFlow.ts`; a place saved by an older build maps through `resumeStepAlias`. Login: Apple and Google in their
+  own official button styles (`OAuthButton`, app `GoogleButton`), one title per screen, the email shown with "Change", and the age check
+  still before any account is made. Nothing traps a user: Skip is on every step.
 - **Today (group 2b).** Order: score strip (`TodayScoreStrip`), your matchup in large numbers (`TodayMatchupCard`, `todayBigNumbers`: live
   points with the projection under them, or the projection labelled "projected" before kickoff), one lead story (`HeroCard` with `team`: the
   header sits on the lead player's team colour from `lib/teamBlockColors.ts`, text colour computed, and `lib/teamBlockColors.test.ts`

@@ -1813,20 +1813,26 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-toast[data-tone="error"] { border-color: var(--color-danger); }
 .ui-toast[data-tone="success"] { border-color: var(--color-success); }
 
-/* First-screen visual (ui/ScoreboardHero.tsx): colour blocks with a black scoreboard in front. Text sits only on the panel. */
-.scoreboard-hero { position: relative; flex: 1 1 auto; min-height: 15rem; display: flex; flex-direction: column; justify-content: flex-end; background: #000; }
-.scoreboard-blocks { position: absolute; inset: 0; display: flex; }
-.scoreboard-blocks span { flex: 1 1 0; }
-.scoreboard-panel { position: relative; align-self: center; width: calc(100% - 2 * var(--space-lg)); max-width: 36rem; box-sizing: border-box; display: flex; gap: var(--space-xs); margin: var(--space-lg) auto; padding: var(--space-md); background: #000; border-radius: var(--radius-lg); color: #fff; }
-.scoreboard-game { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
-.scoreboard-game + .scoreboard-game { padding-left: var(--space-md); border-left: var(--border-width-default) solid #38383a; }
-.scoreboard-team { display: flex; align-items: baseline; gap: var(--space-xs); min-width: 0; }
-.scoreboard-code { font-weight: var(--font-weight-bold); font-size: var(--text-title); }
-.scoreboard-name { flex: 1 1 auto; min-width: 0; color: #aeaeb2; font-size: var(--text-caption); overflow-wrap: anywhere; }
-.scoreboard-score { font-weight: var(--font-weight-bold); font-size: var(--text-display); line-height: 1; font-variant-numeric: tabular-nums; }
-.scoreboard-status { color: #aeaeb2; font-size: var(--text-caption); }
-.scoreboard-status[data-live="true"] { color: #30d158; font-weight: var(--font-weight-semibold); }
-@media (max-width: 380px) { .scoreboard-panel { flex-direction: column; } .scoreboard-game + .scoreboard-game { padding-left: 0; border-left: 0; } }
+/* Made-up sample pictures in the welcome steps (components/OnboardingSamples.tsx). */
+.ob-sample { display: flex; flex-direction: column; gap: var(--space-sm); margin-top: var(--space-lg); }
+.ob-sample-label { margin: 0; font-size: var(--text-label); font-weight: var(--font-weight-semibold); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-secondary); }
+.ob-sample-card { padding: 0 var(--space-lg); border-radius: var(--radius-panel); }
+.ob-sample-pad { padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md); }
+.ob-sample-head { display: flex; align-items: center; gap: var(--space-md); }
+.ob-sample-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ob-sample-name { font-size: var(--text-title-sm); font-weight: var(--font-weight-bold); color: var(--color-text-primary); }
+.ob-sample-meta { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-body-sm); color: var(--color-text-secondary); }
+.ob-sample-day { margin-top: var(--space-xs); }
+.ob-sample-lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.ob-sample-lines li { display: flex; justify-content: space-between; gap: var(--space-md); min-height: 2.75rem; align-items: center; font-size: var(--text-body-lg); color: var(--color-text-primary); border-bottom: var(--border-width-default) solid var(--color-border); }
+.ob-sample-lines li:last-child { border-bottom: 0; }
+.ob-sample-plus { font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; color: var(--color-success); }
+.ob-sample-total, .ob-sample-vs { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.ob-sample-total { padding: var(--space-md); border-radius: var(--radius-lg); background: var(--color-surface-secondary, rgba(255, 255, 255, 0.06)); color: var(--color-text-primary); font-size: var(--text-body); }
+.ob-sample-total-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ob-sample-big { font-size: var(--text-headline); font-weight: var(--font-weight-bold); line-height: 1; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+.ob-sample-big--quiet { color: var(--color-text-secondary); }
+.ob-sample-spots { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); font-size: var(--text-body-sm); color: var(--color-text-secondary); }
 
 /* Onboarding steps (OnboardingCards): plain lists with separators, no card per item. */
 .ob-list { margin: var(--space-lg) 0 0; padding: 0; list-style: none; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }

@@ -26,17 +26,14 @@ import Button from '../components/Button';
 import FloatingFooter from '../components/FloatingFooter';
 import RoundButton from '../components/RoundButton';
 import StepProgress from '../components/StepProgress';
-import CardFrost from '../components/CardFrost';
 import OnboardingFeatureCard from '../components/OnboardingFeatureCard';
-import PhotoRow from '../components/PhotoRow';
-import ScoreboardHero from '../components/ScoreboardHero';
+import TeamPicker from '../components/TeamPicker';
+import { HowSample, StartSample, WelcomeSample } from '../components/OnboardingSamples';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import { PLAIN_COPY } from '../lib/experienceCopy';
 import type { ConnectMode } from '../lib/connectFlow';
 import { PAGE_MAX_WIDTH } from '../lib/pageColumn';
 import { Ionicons } from '@expo/vector-icons';
-import Icon from '../components/Icon';
-import TeamHelmet from '../components/TeamHelmet';
 import { useAndroidKeyboardHeight } from '../lib/useKeyboardHeight';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
@@ -47,26 +44,21 @@ import {
   BACK_LABEL,
   CONNECT_CTA,
   FINISH_LABEL,
-  HOW_POINTS,
   NO_LEAGUE_PRACTICE_LABEL,
-  PLAY_LABEL,
   LEVEL_CHOICES,
   NEXT_LABEL,
-  NFL_TEAMS,
   ONBOARDING_CARDS,
   PRE_LEVEL_STEPS,
   PRACTICE_APP_URL,
-  PRACTICE_POINTS,
-  ROLES,
   SKIP_LABEL,
+  START_PRACTICE_LABEL,
   WELCOME_CTA,
-  SPORTS_SHOWN,
   bucketForPath,
   continueWithTeamLabel,
   featureAnchor,
-  findTeam,
   levelForPath,
-  rolesBody,
+  progressFor,
+  resumeStepAlias,
   stepAnchor,
   stepIndexFor,
   stepsForPath,
@@ -87,19 +79,12 @@ import { MOTION_MS } from '../lib/motion';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { ModeChoice } from '../components/friends/ModeChoice';
 import { GlyphWell } from '../components/friends/FriendGlyph';
-import PhotoCard from '../components/desk/PhotoCard';
-import { Surface } from '../components/kit';
-import type { FriendGlyphName } from '../lib/friendGlyphs';
-import PlayerAvatarSlot from '../components/PlayerAvatarSlot';
-import { exampleForTeam } from '../lib/beginnerLessons';
 import { useFriendLeaguesOn } from '../components/friends/useFriendLeaguesOn';
 import { FRIEND_CREATE_APP_URL, MODE_BODY, MODE_TITLE } from '../lib/friendLeagues';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
 
 // The replay tour (More > "Replay the tour") is one swipeable slide per feature: a one-line benefit over a live
-const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: 'football', basketball: 'basketball', baseball: 'baseball', hockey: 'hockey' };
-
 // example card (shared HeroCard and PhotoRow filled from FEATURE_SAMPLES in lib/onboardingFlow.ts, labeled as sample
 // data). Keep this list and its copy in lockstep with web-next's onboardingFeatures.ts ONBOARDING_FEATURES.
 //
@@ -246,7 +231,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     userStorage
       .get(ONBOARDING_RESUME_KEY)
       .then((raw) => {
-        const resume = parseResume(raw, stepsForPath);
+        const resume = parseResume(raw, stepsForPath, resumeStepAlias);
         if (cancelled || !resume) return;
         // Only if the person has not moved yet while the place was being read.
         setPath((current) => current ?? resume.path);
@@ -277,12 +262,12 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const isLast = index === stepKeys.length - 1;
   const currentKey = stepKeys[Math.min(index, stepKeys.length - 1)];
   // Friends leagues: only when the Fantasy Sim lobbies answer that they are on (the read the Sim home uses). Anything else (off, slow, failed) leaves
-  // the practice card exactly as it was. The how to play step keeps what it first showed: an answer that arrives later never swaps the card under the person.
+  // the start card exactly as it was. The start step keeps what it first showed: an answer that arrives later never swaps the card under the person.
   const friends = useFriendLeaguesOn(!isReplay && currentKey !== 'welcome');
   const friendsOn = friends.status === 'on';
   const [modeAtEntry, setModeAtEntry] = useState<{ key: StepKey; on: boolean }>({ key: currentKey, on: friendsOn });
   if (modeAtEntry.key !== currentKey) setModeAtEntry({ key: currentKey, on: friendsOn });
-  const modeCard = !isReplay && currentKey === 'practice' && (modeAtEntry.key === currentKey ? modeAtEntry.on : friendsOn);
+  const modeCard = !isReplay && currentKey === 'start' && (modeAtEntry.key === currentKey ? modeAtEntry.on : friendsOn);
 
   // Remember the card and the answer, so closing the app half-way does not start over.
   useEffect(() => {
@@ -374,7 +359,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
 
   const startPractice = () => {
     if (leaving.current) return;
-    trackOnboarding('practice_started', { step: 'practice', step_index: stepIndexFor(path, 'practice') });
+    trackOnboarding('practice_started', { step: 'start', step_index: stepIndexFor(path, 'start') });
     noteSimStartSource('onboarding_practice');
     finishAndOpen(PRACTICE_APP_URL);
   };
@@ -409,20 +394,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     setIndex(Math.max(startIndex, Math.min(stepKeys.length - 1, next)));
   };
 
-  const teamTile = (Math.min(width, PAGE_MAX_WIDTH) - spacing.xl * 2 - spacing.xs * 3) / 4;
-  const chosenTeam = findTeam(team);
-
-  // A plain list row (no card per item): optional lead tag, title, one line of body, hairline separator.
-  const listRow = (key: string, title: string, body: string, opts: { lead?: string; end?: React.ReactNode; last?: boolean } = {}) => (
-    <View key={key} style={[styles.listRow, opts.last ? null : styles.listRowRule]}>
-      {opts.lead ? <AppText style={styles.listLead}>{opts.lead}</AppText> : null}
-      <View style={styles.pointText}>
-        <AppText style={styles.rowTitle}>{title}</AppText>
-        {body ? <AppText style={styles.rowBody}>{body}</AppText> : null}
-      </View>
-      {opts.end}
-    </View>
-  );
+  // Connect my league: the connect card (the existing connect flow, with the sample league and the no-league way in).
+  const haveLeague = () => goTo(stepKeys.indexOf('connect'));
 
   const renderStep = (key: StepKey) => {
     const feature = FEATURES.find((f) => f.key === key);
@@ -443,55 +416,19 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         <AppText style={styles.headline} accessibilityRole="header">
           {card.title}
         </AppText>
-        <AppText style={styles.body}>{k === 'roles' ? rolesBody(team) : card.body}</AppText>
+        {card.body ? <AppText style={styles.body}>{card.body}</AppText> : null}
       </>
     );
     switch (k) {
       case 'welcome':
         return (
           <View style={styles.welcome}>
-            <ScoreboardHero />
-            <View style={styles.welcomeCopy}>
-              <AppText style={styles.headline} accessibilityRole="header">
-                {card.title}
-              </AppText>
-              <AppText style={styles.body}>{card.body}</AppText>
-            </View>
+            <WelcomeSample />
+            <AppText style={[styles.headline, styles.welcomeHeadline]} accessibilityRole="header">
+              {card.title}
+            </AppText>
+            <AppText style={styles.body}>{card.body}</AppText>
           </View>
-        );
-      case 'sports':
-        if (friendsOn) {
-          return (
-            <>
-              {header}
-              <View style={styles.sportCards} testID="onboarding-sports-cards">
-                {SPORTS_SHOWN.map((sport) => (
-                  <Surface key={sport.key} open variant="primary" accessibilityLabel={sport.body ? `${sport.title}. ${sport.body}` : sport.title}>
-                    <View style={styles.sportCardRow}>
-                      <GlyphWell name={SPORT_GLYPH[sport.key] ?? 'football'} tone="accent" />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <AppText style={styles.sportCardTitle}>{sport.title}</AppText>
-                        {sport.body ? <AppText style={styles.sportCardBody}>{sport.body}</AppText> : null}
-                      </View>
-                    </View>
-                  </Surface>
-                ))}
-              </View>
-            </>
-          );
-        }
-        return (
-          <>
-            {header}
-            <View style={styles.list}>
-<CardFrost radius={radii.lg} />
-              {SPORTS_SHOWN.map((sport, i) => (
-                <View key={sport.key} accessible accessibilityLabel={sport.body ? `${sport.title}. ${sport.body}` : sport.title}>
-                  {listRow(sport.key, sport.title, sport.body, { last: i === SPORTS_SHOWN.length - 1 })}
-                </View>
-              ))}
-            </View>
-          </>
         );
       case 'plans':
         return (
@@ -506,9 +443,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <View style={styles.list} accessibilityRole="radiogroup">
-<CardFrost radius={radii.lg} />
-              {LEVEL_CHOICES.map((choice, i) => {
+            <View style={styles.choices} accessibilityRole="radiogroup">
+              {LEVEL_CHOICES.map((choice) => {
                 const selected = path === choice.path;
                 return (
                   <PressableScale
@@ -516,12 +452,15 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                     onPress={() => pickPath(choice.path)}
                     accessibilityRole="radio"
                     accessibilityState={{ selected, checked: selected }}
-                    accessibilityLabel={choice.title}
+                    accessibilityLabel={`${choice.title}. ${choice.body}`}
+                    style={[styles.choice, selected ? styles.choiceSelected : null]}
                   >
-                    {listRow(choice.path, choice.title, choice.body, {
-                      last: i === LEVEL_CHOICES.length - 1,
-                      end: <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? colors.accent : colors.textTertiary} />,
-                    })}
+                    <GlyphWell name={choice.icon} tone={selected ? 'accent' : undefined} />
+                    <View style={styles.pointText}>
+                      <AppText style={styles.rowTitle}>{choice.title}</AppText>
+                      <AppText style={styles.rowBody}>{choice.body}</AppText>
+                    </View>
+                    <Ionicons name={selected ? 'checkmark-circle' : 'radio-button-off'} size={26} color={selected ? colors.accent : colors.textTertiary} />
                   </PressableScale>
                 );
               })}
@@ -532,64 +471,17 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <View style={styles.teamGrid}>
-              {NFL_TEAMS.map((t) => {
-                const selected = team === t.code;
-                return (
-                  <PressableScale
-                    key={t.code}
-                    onPress={() => pickTeam(t.code)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t.name}
-                    accessibilityState={{ selected }}
-                    style={[styles.teamTile, { width: teamTile }, selected ? styles.teamTileSelected : null]}
-                  >
-                    <TeamHelmet team={t.code} size={38} />
-                    <AppText style={styles.teamCode}>{t.code}</AppText>
-                  </PressableScale>
-                );
-              })}
-            </View>
-            {chosenTeam && !(friendsOn && exampleForTeam(team)) ? (
-              <View style={styles.teamConfirm} testID="onboarding-team-confirm">
-                <PhotoRow
-                  last
-                  leading={<TeamHelmet team={chosenTeam.code} size={38} />}
-                  title={chosenTeam.name}
-                  sub="Your starting team"
-                />
-              </View>
-            ) : null}
-            {friendsOn && chosenTeam && exampleForTeam(team) ? (
-              <View style={{ alignSelf: 'stretch', marginTop: spacing.sm }} testID="onboarding-team-example">
-                <PhotoCard
-                  tall
-                  player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, position: exampleForTeam(team)!.pos, team: exampleForTeam(team)!.team }}
-                  title={chosenTeam.name}
-                  sub={`Examples start with ${exampleForTeam(team)!.name}`}
-                  detail={`${exampleForTeam(team)!.pos} for the ${chosenTeam.name}`}
-                  accessibilityLabel={`${chosenTeam.name}. Examples start with ${exampleForTeam(team)!.name}`}
-                />
-              </View>
-            ) : null}
-          </>
-        );
-      case 'roles':
-        return (
-          <>
-            {header}
-            <View style={styles.list}><CardFrost radius={radii.lg} />{ROLES.map((r, i) => listRow(r.tag, r.title, r.body, { lead: r.tag, last: i === ROLES.length - 1 }))}</View>
+            <TeamPicker value={team} onPick={pickTeam} />
           </>
         );
       case 'how':
         return (
           <>
             {header}
-            <View style={styles.list}><CardFrost radius={radii.lg} />{HOW_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === HOW_POINTS.length - 1 }))}</View>
-            <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
+            <HowSample team={team} />
           </>
         );
-      case 'practice':
+      case 'start':
         if (modeCard) {
           return (
             <>
@@ -601,7 +493,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                 onStartLeague={() => finishAndOpen(FRIEND_CREATE_APP_URL)}
                 onJoinCode={(code) => finishAndOpen(`fantasygmlab://join/${code}`)}
                 onPractice={startPractice}
-                onHaveLeague={() => goTo(stepKeys.indexOf('connect'))}
+                onHaveLeague={haveLeague}
               />
             </>
           );
@@ -609,8 +501,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <View style={styles.list}><CardFrost radius={radii.lg} />{PRACTICE_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === PRACTICE_POINTS.length - 1 }))}</View>
-            <Button label={PLAY_LABEL} onPress={startPractice} style={styles.fullWidth} />
+            <StartSample />
           </>
         );
       case 'connect':
@@ -656,9 +547,11 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           ? FINISH_LABEL
           : NEXT_LABEL;
   const onWelcome = !isReplay && currentKey === 'welcome';
+  const progress = progressFor(path, stepKeys as readonly OnboardingStepKey[], index);
+  const onStart = !isReplay && currentKey === 'start' && !modeCard;
   const primaryDisabled = !isReplay && currentKey === 'level' && !path;
   // The connect and plans cards carry their own actions (Connect / Sample / Practice, Subscribe / Continue with Free), so no footer primary there.
-  const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans' && !modeCard);
+  const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans' && currentKey !== 'start');
 
   return (
     <View style={styles.root}>
@@ -667,9 +560,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       <View style={[styles.topRow, { paddingTop: insets.top + spacing.sm }]}>
         {onboardingBackTarget(index, startIndex) !== null ? <RoundButton icon="chevron-left" label={BACK_LABEL} onPress={() => goTo(index - 1)} /> : null}
         <StepProgress
-          label={isReplay ? featureAnchor(FEATURES[Math.min(index, FEATURES.length - 1)].title, index, stepKeys.length) : stepAnchor(index, path ? stepKeys.length : null)}
-          value={index + 1}
-          total={isReplay || path ? stepKeys.length : null}
+          label={isReplay ? featureAnchor(FEATURES[Math.min(index, FEATURES.length - 1)].title, index, stepKeys.length) : stepAnchor(progress.value - 1, progress.total)}
+          value={isReplay ? index + 1 : progress.value}
+          total={isReplay ? stepKeys.length : progress.total}
         />
         <PressableScale
           onPress={onSkip}
@@ -701,7 +594,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             accessibilityElementsHidden={stepKeys[index] !== key}
             importantForAccessibility={stepKeys[index] === key ? 'auto' : 'no-hide-descendants'}
             style={{ width }}
-            contentContainerStyle={[!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide, showPrimary ? { paddingBottom: footerHeight } : null, keyboardInset > 0 ? { paddingBottom: keyboardInset } : null]}
+            contentContainerStyle={[!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide, showPrimary || onStart ? { paddingBottom: footerHeight } : null, keyboardInset > 0 ? { paddingBottom: keyboardInset } : null]}
             showsVerticalScrollIndicator={false}
             // First tap on a button (Join, Find) must act, not just dismiss the keyboard; the focused code box scrolls above the keyboard
             // (iOS: automaticallyAdjustKeyboardInsets; Android, edge-to-edge: the keyboardInset padding above).
@@ -723,6 +616,12 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             disabled={primaryDisabled}
             disabledReason={primaryDisabled ? PLAIN_COPY.onboardingPickOne : undefined}
           />
+        </FloatingFooter>
+      ) : null}
+      {onStart ? (
+        <FloatingFooter onHeight={setFooterHeight}>
+          <Button label={CONNECT_CTA} onPress={haveLeague} />
+          <Button label={START_PRACTICE_LABEL} variant="secondary" onPress={startPractice} />
         </FloatingFooter>
       ) : null}
     </View>
@@ -752,10 +651,6 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    sportCards: { alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.md },
-    sportCardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
-    sportCardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
-    sportCardBody: { fontSize: FS.body, color: colors.textSecondary },
     scroll: { flex: 1 },
     slide: {
       flexGrow: 1,
@@ -769,13 +664,12 @@ function createStyles(colors: ThemeColors) {
       paddingTop: spacing.xl,
       paddingBottom: spacing.lg,
     },
-    slideWelcome: { flexGrow: 1, alignItems: 'stretch' },
-    welcome: { flex: 1, alignSelf: 'stretch' },
-    welcomeCopy: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
-    list: { alignSelf: 'stretch', marginTop: spacing.lg, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, overflow: 'hidden' },
-    listRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
-    listRowRule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    listLead: { minWidth: 36, fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
+    slideWelcome: { flexGrow: 1, alignItems: 'stretch', paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
+    welcome: { alignSelf: 'stretch', justifyContent: 'flex-end', flexGrow: 1 },
+    welcomeHeadline: { marginTop: spacing.lg },
+    choices: { alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.md },
+    choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 72, padding: spacing.md, borderRadius: radii.lg, borderWidth: 1.5, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+    choiceSelected: { borderColor: colors.accent },
     mark: { marginBottom: spacing.xl },
     headline: {
       fontSize: FS.display,
@@ -817,22 +711,5 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.border,
     },
     tagText: { fontWeight: '700', color: colors.accent },
-    sportSoon: { opacity: 0.6 },
-    sportCheck: { width: 28, height: 28, borderRadius: radii.sm, backgroundColor: colors.accentStrong, alignItems: 'center', justifyContent: 'center' },
-    teamGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignSelf: 'stretch', marginTop: spacing.sm },
-    teamTile: {
-      minHeight: 64,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 2,
-      borderRadius: radii.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      paddingVertical: spacing.xs,
-    },
-    teamTileSelected: { borderColor: colors.accent, borderWidth: 2 },
-    teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-    teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
-    teamCode: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
   });
 }

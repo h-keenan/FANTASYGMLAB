@@ -67,6 +67,9 @@ import { useCollegeInterest } from '../context/CollegeInterestContext';
 import { useDensity, type UiDensity } from '../context/DensityContext';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { EXPERIENCE_LEVEL_OPTIONS, type ExperienceLevel } from '../lib/experienceCopy';
+import TeamPicker from '../components/TeamPicker';
+import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
+import { findTeam } from '../lib/onboardingFlow';
 import { requestOrbMenu, requestOrbSearch } from '../lib/orbEvents';
 import { useThemeMode, type ThemeMode } from '../context/ThemeModeContext';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
@@ -248,6 +251,11 @@ export default function MoreScreen({ navigation, route }: Props) {
   }, [isGuest, meAttempt]);
   const [deleting, setDeleting] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  // The favorite team from the welcome steps, changeable any time (local to this install, lib/favoriteTeam.ts).
+  const [favoriteTeam, setFavoriteTeam] = useState<string | null>(null);
+  useEffect(() => {
+    void readFavoriteTeam().then(setFavoriteTeam);
+  }, []);
 
   // Web Account parity: "Community Trade Feed" opt-out, same
   // /v1/community/preferences endpoint and wording. Fails soft (row hidden)
@@ -623,6 +631,7 @@ export default function MoreScreen({ navigation, route }: Props) {
   const pushOnCount = pushCategories ? pushRows.filter((item) => pushCategories[item.value as PushCategory]).length : 0;
   const toggleRow = (key: string) => setOpenRow((prev) => (prev === key ? null : key));
   const experienceTitle = experienceLevel === null ? 'Not set' : EXPERIENCE_LEVEL_OPTIONS[experienceLevel].title;
+  const favoriteTeamTitle = findTeam(favoriteTeam)?.name ?? 'Not set';
   const densityTitle = DENSITY_OPTIONS.find((o) => o.value === density)?.label ?? '';
   const themeTitle = THEME_OPTIONS.find((o) => o.value === themeMode)?.label ?? '';
   const collegeRow =
@@ -847,6 +856,27 @@ export default function MoreScreen({ navigation, route }: Props) {
                   }}
                 />
               ))}
+            </View>
+          ) : null}
+          <SettingsRow
+            icon="flag-outline"
+            iconColor={colors.accent}
+            label="Favorite team"
+            description="Where you start. Change it any time."
+            value={favoriteTeamTitle}
+            chevronOpen={openRow === 'team'}
+            onPress={() => toggleRow('team')}
+            showDivider={openRow !== 'team'}
+          />
+          {openRow === 'team' ? (
+            <View style={styles.expanded}>
+              <TeamPicker
+                value={favoriteTeam}
+                onPick={(code) => {
+                  setFavoriteTeam(code);
+                  void writeFavoriteTeam(code);
+                }}
+              />
             </View>
           ) : null}
           <SettingsRow

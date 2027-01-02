@@ -28,6 +28,7 @@ import { supabase } from "@/lib/supabase";
 import { DEVICE_PROGRESS_ID, hasCompletedOnboardingStep, markOnboardingStepCompleted, trialOfferState } from "@/lib/onboardingProgress";
 import { armTrialOffer, firstRunStage, funnelStepIndex } from "@/lib/firstRunFlow";
 import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
+import type { SignInHeading } from "@/components/SignInForm";
 import { maskSavedLeagueRows } from "@/lib/privacy";
 import { LANDING_FRONT_DOOR } from "@/lib/landingFrontDoor";
 import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
@@ -356,6 +357,8 @@ export function LandingAuthIsland() {
   const [signInAsked, setSignInRequested] = useState(false);
   // Back from Apple, Google or an email link that did not finish: the pop-up opens by itself, because the form says why.
   const [noticeClosed, setNoticeClosed] = useState(false);
+  // The pop-up owns its one title; the form names each of its screens through this ("Enter your password", "One quick check").
+  const [signInHeading, setSignInHeading] = useState<SignInHeading | null>(null);
   const signInOpen = signInAsked || hashEntry === "signin" || (Boolean(callbackNotice) && !noticeClosed);
   const closeSignIn = () => {
     setSignInRequested(false);
@@ -441,13 +444,14 @@ export function LandingAuthIsland() {
       <Sheet
         open
         onClose={closeSignIn}
-        title="Log in"
-        description="New here? The same steps create your free account."
+        title={signInHeading?.title ?? "Log in"}
+        description={signInHeading ? signInHeading.description : "New here? The same steps create your free account."}
         size="sm"
         testId="log-in"
       >
         <SignInForm
           embedded
+          onHeading={setSignInHeading}
           onSignedIn={() => {
             closeSignIn();
             setGuestFlow(false);

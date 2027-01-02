@@ -62,5 +62,10 @@ test('the last card of every path has its own way out, and no earlier card is a 
     assert.notEqual(steps[steps.length - 1], 'plans');
     assert.ok(steps.indexOf('plans') < steps.length - 1);
   }
-  assert.match(screen, /currentKey !== 'connect' && currentKey !== 'plans' && !modeCard/);
+  // The start card (the other beginner card without the shared footer button) has two buttons of its own: Connect my league goes on to the
+  // connect card, and the practice season opens through startPractice.
+  assert.match(screen, /currentKey !== 'connect' && currentKey !== 'plans' && currentKey !== 'start'/);
+  assert.match(screen, /const haveLeague = \(\) => goTo\(stepKeys\.indexOf\('connect'\)\)/);
+  assert.match(screen, /<Button label=\{CONNECT_CTA\} onPress=\{haveLeague\} \/>/);
+  assert.match(screen, /<Button label=\{START_PRACTICE_LABEL\} variant="secondary" onPress=\{startPractice\} \/>/);
 });

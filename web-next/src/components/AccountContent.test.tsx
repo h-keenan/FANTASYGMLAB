@@ -244,6 +244,27 @@ describe("AccountContent grouped layout", () => {
   });
 });
 
+describe("Favorite team setting", () => {
+  it("shows the saved team, lets anyone pick another with the same picker as sign-up, and remembers it", () => {
+    window.localStorage.setItem("fgl:favorite-team:v1", "DET");
+    renderContent({});
+    const row = screen.getByText("Favorite team").closest("details") as HTMLElement;
+    expect(within(row).getByText("Detroit Lions")).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Kansas City Chiefs" }));
+    expect(window.localStorage.getItem("fgl:favorite-team:v1")).toBe("KC");
+    expect(within(row).getByText("Kansas City Chiefs", { selector: ".kit-row-value" })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Kansas City Chiefs" })).toHaveAttribute("aria-pressed", "true");
+    window.localStorage.clear();
+  });
+
+  it("says Not set when no team was picked", () => {
+    window.localStorage.clear();
+    renderContent({});
+    const row = screen.getByText("Favorite team").closest("details") as HTMLElement;
+    expect(within(row).getByText("Not set")).toBeInTheDocument();
+  });
+});
+
 describe("a guest's Account page", () => {
   it("offers an account first and asks properly before the guest's leagues are lost", async () => {
     const onGuestLeave = vi.fn().mockResolvedValue(undefined);

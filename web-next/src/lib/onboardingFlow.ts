@@ -5,12 +5,12 @@
  * two copies differ, so the platforms cannot drift. Pure data and pure helpers, no imports. Rendering stays
  * per platform (web: components/OnboardingCards.tsx, app: screens/OnboardingScreen.tsx).
  *
- * The first screen (welcome) is a large visual, one headline, one line, "Get started" and, when signing in applies, a plain
- * "I already have an account" link: nothing at the top. Order: welcome (what we do), level
- * (Beginner or Advanced). A beginner then sees sports (only sports that work are shown, today just Football), team and the
- * teaching cards (roles, how fantasy works, practice season);
- * an advanced user picks a team and goes straight on. Both then see plans, then connect a league. A plain Skip is reachable on every step after the first
- * and skipping plans never blocks anyone.
+ * The first screen (welcome) is a sample lineup, one headline, one line, "Get started" and, when signing in applies, a plain
+ * "I already have an account" link. Order: welcome, level (Beginner or Advanced). A beginner then picks a team, sees one game
+ * turn into points (how), then plans, then "Where do you want to start" (connect a league, or a practice season); "Connect my
+ * league" opens the existing connect card, which is a sub-step of start and not counted in the progress bar. An advanced user
+ * skips the team and the teaching and goes welcome, level, plans, connect. A plain Skip is reachable on every step after the
+ * first and skipping plans never blocks anyone. The favorite team can be set any time in Settings.
  *
  * The level answer maps to the EXISTING experience_level values (never a new one): Beginner is "new_to_fantasy" (what the
  * old "I am new to this" answer wrote, so the new-to-fantasy path and its beginner help keep working) and Advanced is
@@ -22,29 +22,27 @@ export type OnboardingLevel = "new_to_fantasy" | "beginner" | "advanced";
 
 export type OnboardingStepKey =
   | "welcome"
-  | "sports"
   | "level"
   | "team"
-  | "roles"
   | "how"
-  | "practice"
   | "plans"
+  | "start"
   | "connect";
 
 /** Steps before the level answer is known: nothing past the level question can be swiped to. */
 export const PRE_LEVEL_STEPS: readonly OnboardingStepKey[] = ["welcome", "level"];
-export const BEGINNER_STEPS: readonly OnboardingStepKey[] = [
-  "welcome",
-  "level",
-  "sports",
-  "team",
-  "roles",
-  "how",
-  "practice",
-  "plans",
-  "connect",
-];
-export const ADVANCED_STEPS: readonly OnboardingStepKey[] = ["welcome", "level", "team", "plans", "connect"];
+export const BEGINNER_STEPS: readonly OnboardingStepKey[] = ["welcome", "level", "team", "how", "plans", "start", "connect"];
+export const ADVANCED_STEPS: readonly OnboardingStepKey[] = ["welcome", "level", "plans", "connect"];
+
+/**
+ * Where a place saved by an older build lands now. The sports, positions and practice cards are gone, and an advanced
+ * person no longer picks a team, so a saved step that no longer exists moves to the card that took its place.
+ */
+const LEGACY_STEP_ALIAS: Record<string, OnboardingStepKey> = { sports: "team", roles: "how", practice: "start" };
+export function resumeStepAlias(path: OnboardingPath | null, step: string): string {
+  if (path === "advanced" && step === "team") return "plans";
+  return LEGACY_STEP_ALIAS[step] ?? step;
+}
 
 /** The cards for the chosen path. Before a choice only the cards up to the level question exist. */
 export function stepsForPath(path: OnboardingPath | null): readonly OnboardingStepKey[] {
@@ -73,13 +71,7 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   welcome: {
     eyebrow: "Welcome",
     title: "Know who to start every Sunday.",
-    body: "FantasyDesk reads your league and tells you who to start, who to pick up and which trades to make.",
-  },
-  sports: {
-    eyebrow: "Your sports",
-    // Football is the only live sport, so this card is information, not a choice (see the guard in onboardingFlow.test).
-    title: "Football",
-    body: "We cover NFL fantasy football.",
+    body: "Advice for your exact team, every week.",
   },
   level: {
     eyebrow: "About you",
@@ -89,27 +81,22 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   team: {
     eyebrow: "Your team",
     title: "Pick a team you like",
-    body: "A place to start. You can change it later.",
-  },
-  roles: {
-    eyebrow: "Meet your players",
-    title: "The positions",
-    body: "You pick players at these spots.",
+    body: "A place to start. You can change it later in Settings.",
   },
   how: {
     eyebrow: "How fantasy works",
-    title: "How fantasy works",
-    body: "Pick players, score points, beat your friends.",
-  },
-  practice: {
-    eyebrow: "Practice season",
-    title: "Try a practice season",
-    body: "Draft a team and play a short season in Fantasy Sim, our practice game. No real league needed.",
+    title: "One game becomes your points",
+    body: "Most leagues give 1 point per 10 yards and 6 per touchdown.",
   },
   plans: {
     eyebrow: "Plans",
     title: "Pick your plan",
     body: "You can stay on Free. Pro removes the limits.",
+  },
+  start: {
+    eyebrow: "Start",
+    title: "Where do you want to start?",
+    body: "",
   },
   connect: {
     eyebrow: "Connect",
@@ -118,41 +105,49 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   },
 };
 
-/** Sports. Only the ones flagged `live` are shown (today Football); flip `live` to bring another back. Nothing about the others is stored. */
-export const SPORT_CHOICES: readonly { key: string; title: string; body: string; live: boolean }[] = [
-  { key: "football", title: "Football", body: "NFL fantasy", live: true },
-  { key: "basketball", title: "Basketball", body: "", live: false },
-  { key: "baseball", title: "Baseball", body: "", live: false },
-  { key: "hockey", title: "Hockey", body: "", live: false },
-];
-/** What the sports step shows: working sports only, so a reviewer never sees an unfinished option. */
-export const SPORTS_SHOWN = SPORT_CHOICES.filter((c) => c.live);
-
 /** `icon` is a semantic key; each platform draws its own glyph for it (app: Ionicons, web: inline SVG). */
-export type LevelChoiceIcon = "sprout" | "people";
+export type LevelChoiceIcon = "sprout" | "bars";
 
 export const LEVEL_CHOICES: readonly { path: OnboardingPath; title: string; body: string; icon: LevelChoiceIcon }[] = [
   { path: "beginner", title: "Beginner", body: "Explain things as we go.", icon: "sprout" },
-  { path: "advanced", title: "Advanced", body: "Skip the basics. Show me the numbers.", icon: "people" },
+  { path: "advanced", title: "Advanced", body: "Skip the basics. Show me the numbers.", icon: "bars" },
 ];
 
-/** The one "How fantasy works" card: three numbered ideas in one list (replaces three near-identical cards). */
-export const HOW_POINTS: readonly { title: string; body: string }[] = [
-  { title: "You pick real players", body: "You build your own team from players across the league. Your favorite team is just a place to start." },
-  { title: "Their real games score points", body: "Yards and touchdowns turn into your points." },
-  { title: "You compete with friends", body: "Whoever scores more that week wins." },
+/** The one sentence under a sample, so nobody mistakes a made-up player for their own. */
+export const SAMPLE_LABEL = "Sample";
+
+/** First card: a made-up lineup. No real players, no league logos; the helmets are ours (TeamHelmet). */
+export const WELCOME_SAMPLE_LABEL = "Sample lineup";
+export const WELCOME_SAMPLE: readonly { name: string; position: string; team: string; points: string; status: "Start" | "Bench" }[] = [
+  { name: "Cole Hart", position: "WR", team: "DET", points: "15.6", status: "Start" },
+  { name: "Miles Dorsey", position: "RB", team: "KC", points: "14.1", status: "Start" },
+  { name: "Tate Brennan", position: "WR", team: "SEA", points: "8.2", status: "Bench" },
 ];
 
-export const ROLES: readonly { tag: string; title: string; body: string }[] = [
-  { tag: "QB", title: "Quarterback", body: "Throws the ball. Usually scores the most points." },
-  { tag: "RB", title: "Running back", body: "Runs with the ball and catches short passes." },
-  { tag: "WR", title: "Wide receiver", body: "Runs routes and catches passes downfield." },
-];
+/** "One game becomes your points": one made-up player, his Sunday, and what it is worth. `team` is replaced by the chosen team. */
+export const HOW_SAMPLE = {
+  name: "Cole Hart",
+  position: "WR",
+  defaultTeam: "DET",
+  badge: "Your WR",
+  day: "Sunday",
+  lines: [
+    { label: "96 receiving yards", points: "+9.6" },
+    { label: "1 touchdown", points: "+6.0" },
+  ],
+  total: "15.6",
+  totalLabel: "His game is worth",
+  totalNote: "Your lineup adds up every player.",
+  spotsLabel: "Lineup spots",
+  spots: ["QB", "RB", "WR", "TE"],
+} as const;
 
-export const PRACTICE_POINTS: readonly { title: string; body: string }[] = [
-  { title: "Draft with help", body: "We suggest picks and explain them." },
-  { title: "Play week by week", body: "See what a real season feels like." },
-];
+/** "Where do you want to start?": a made-up week, so the choice below it has a picture. */
+export const START_SAMPLE = {
+  week: "Week 10 \u00b7 Sample",
+  yours: { name: "Your team", note: "Win chance 62%", points: "121.4" },
+  rival: { name: "Rivals", points: "117.9" },
+} as const;
 
 /** One consistent label everywhere. Card 0 keeps its own "Decide later" meaning in the funnel but reads "Skip". */
 export const SKIP_LABEL = "Skip";
@@ -163,15 +158,14 @@ export const SIGN_IN_LABEL = "Sign in";
 export const BACK_LABEL = "Back";
 export const NEXT_LABEL = "Next";
 export const FINISH_LABEL = "Finish";
-export const PRACTICE_CTA = "Start practice season";
-/** The Fantasy Sim game card button (landing section and practice card). */
-export const PLAY_LABEL = "Play";
 export const SIM_LABEL = "Fantasy Sim";
 /** Landing hero button: opens the short quiz first, so it must not promise an account form. */
 export const GET_STARTED_LABEL = "Get started free";
 /** Row for people with no league (connect card, how card). Goes to PRACTICE_WEB_PATH / PRACTICE_APP_URL. */
 export const NO_LEAGUE_PRACTICE_LABEL = "No league yet? Try a practice season";
 export const CONNECT_CTA = "Connect my league";
+/** "Where do you want to start?": the second way in. */
+export const START_PRACTICE_LABEL = "Start a practice season";
 
 /** Plans card copy shared by web and app. Prices, periods and any trial are NEVER typed here: web reads the server's plans, the app reads the store. */
 export const PLANS_FREE_TITLE = "Free";
@@ -243,17 +237,26 @@ export function continueWithTeamLabel(code: string | null | undefined): string {
   return team ? `Continue with ${teamNickname(team)}` : "Continue";
 }
 
-export function rolesBody(code: string | null | undefined): string {
-  const team = findTeam(code);
-  return team ? `You pick players at these spots, shown for the ${team.name}.` : ONBOARDING_CARDS.roles.body;
-}
-
 /**
  * The one sentence-case anchor line beside Skip: "Step 2 of 8". `total` is null until the length of the flow is known
  * (before the level answer picks the path): then it is just "Step 1", never a made-up total.
  */
 export function stepAnchor(index: number, total: number | null): string {
   return total === null ? `Step ${index + 1}` : `Step ${index + 1} of ${total}`;
+}
+
+/**
+ * Position in the progress bar. "Connect" after "Where do you want to start" is a sub-step of it for a beginner (Connect my
+ * league opens it), so it does not add a step; for an advanced person it is the last step.
+ */
+export function progressFor(
+  path: OnboardingPath | null,
+  steps: readonly OnboardingStepKey[],
+  index: number,
+): { value: number; total: number | null } {
+  if (!path) return { value: index + 1, total: null };
+  const counted = path === "beginner" ? steps.filter((k) => k !== "connect") : steps;
+  return { value: Math.min(index + 1, counted.length), total: counted.length };
 }
 
 /** Replay-tour anchor: the feature name, then its place: "Matchup, 3 of 8". */

@@ -343,8 +343,8 @@ describe("SignInForm", () => {
       fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
       fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
 
-      expect(screen.getByRole("heading", { name: "Create your account or sign in" })).toBeInTheDocument();
-      expect(screen.getByText("← forgot@example.com")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Enter your password" })).toBeInTheDocument();
+      expect(screen.getByText("forgot@example.com")).toBeInTheDocument();
     });
   });
 
@@ -352,12 +352,48 @@ describe("SignInForm", () => {
     render(<SignInForm onSignedIn={vi.fn()} />);
 
     continuePastEmailStep("back@example.com");
-    expect(screen.getByText("← back@example.com")).toBeInTheDocument();
+    expect(screen.getByText("back@example.com")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("← back@example.com"));
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(screen.getByLabelText("Email")).toHaveValue("back@example.com");
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
+  it("Apple and Google are drawn in their own button styles, and the email step has one accent button", () => {
+    render(<SignInForm onSignedIn={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Continue with Apple" })).toHaveClass("oauth-button--apple");
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toHaveClass("oauth-button--google");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("placeholder", "you@example.com");
+  });
+
+  it("one title per screen: the password step and the age check each name themselves once", async () => {
+    signIn.mockResolvedValue({ error: "Invalid login credentials" });
+    render(<SignInForm onSignedIn={vi.fn()} />);
+    continuePastEmailStep("old@example.com");
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Enter your password" })).toBeInTheDocument();
+    expect(screen.getByText("New? Choose a password (6+). Have one? Enter it.")).toBeInTheDocument();
+    enterPasswordAndContinue("wrongpass1");
+    expect(await screen.findByRole("heading", { name: "One quick check" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.getByText("Only for new accounts. Asked before anything is created.")).toBeInTheDocument();
+    // The age check is still asked before any account is made.
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it("embedded: the form draws no heading and hands each screen's title to the pop-up", async () => {
+    signIn.mockResolvedValue({ error: "Invalid login credentials" });
+    const onHeading = vi.fn();
+    render(<SignInForm embedded onHeading={onHeading} onSignedIn={vi.fn()} />);
+    expect(screen.queryByRole("heading")).toBeNull();
+    continuePastEmailStep("old@example.com");
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(onHeading).toHaveBeenLastCalledWith({ title: "Enter your password", description: undefined });
+    enterPasswordAndContinue("wrongpass1");
+    await waitFor(() => expect(onHeading).toHaveBeenLastCalledWith({ title: "One quick check", description: "Only for new accounts. Asked before anything is created." }));
+    fireEvent.click(screen.getByRole("button", { name: "Try my password again" }));
+    expect(onHeading).toHaveBeenLastCalledWith({ title: "Enter your password", description: undefined });
+  });
+
   describe("guest (anonymous) session", () => {
     const upgradeGuestWithEmail = vi.fn();
     beforeEach(() => {
