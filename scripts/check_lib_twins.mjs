@@ -52,6 +52,8 @@ export const IDENTICAL = [
   "transportError.ts",
   "errorMessages.ts",
   "useRefreshableLoad.ts",
+  "settle.ts",
+  "useSettle.ts",
   "guessThePlayerNameMatchReveal.ts",
   "ageBlock.ts",
   "notReadyMessages.ts",
