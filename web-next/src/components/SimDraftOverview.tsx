@@ -70,7 +70,7 @@ export function SimRecentStrip({ cards, onOpenPlayer, onFullBoard }: { cards: Si
           </button>
         ) : null}
       </div>
-      <ol className="flex gap-2 overflow-x-auto pb-1" aria-label="Recent picks" data-testid="recent-picks" style={{ scrollbarWidth: "none" }}>
+      <ol className="card-rail gap-2" aria-label="Recent picks" data-testid="recent-picks">
         {cards.length === 0 ? (
           <li className="text-xs" style={{ color: "var(--color-text-muted)", minHeight: 40, display: "flex", alignItems: "center" }}>No picks yet. The first ones land here.</li>
         ) : (
