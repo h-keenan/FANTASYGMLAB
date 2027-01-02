@@ -1,23 +1,21 @@
-import React, { useMemo, useState } from 'react';
-import { Icon } from './Icon';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
 import Delta from './Delta';
-import { Collapse } from './Presence';
-import GlassCard from './GlassCard';
 import { PlayerBadge } from './PlayerBadge';
 import { SimFaceTile } from './SimHomeParts';
 import { SimTeamLink, simToneColor } from './SimGameParts';
 import Tag from './Tag';
 import ToneBadge from './ToneBadge';
-import { TradeAssetCard, type TradeCardAsset } from './TradeCompactCard';
+import TradeCard, { TradeAssetCard, type TradeCardAsset } from './TradeCard';
+import { tradeJoin } from '../lib/tradeCard';
+import { simScaleAsset } from '../lib/tradeScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { TRADES_AI_TAG } from '../lib/simFriendTrades';
 import { simIsPick, simPickShortLabel, simPickViaLine, type SimGamePlayer, type SimInboxItem, type SimLeagueRosterTeam, type SimPickAsset, type SimTradeAsset } from '../lib/simGame';
-import { simFaceMeta, simOfferChips, simOfferExpiry, simOfferSideLine } from '../lib/simHomeView';
+import { simFaceMeta, simOfferChips, simOfferExpiry } from '../lib/simHomeView';
 import { simOfferButtonState } from '../lib/simOfferButtons';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
@@ -50,63 +48,73 @@ export function SimOfferSide({ label, tone, assets, onOpenPlayer }: { label: str
   );
 }
 
-/** One AI offer: who is asking, their note, both sides with faces, the chips for what it does to your roster, Accept / Counter / Decline; compact by default, tap to expand. Mirrors web SimOfferCard. */
-export function SimOfferCard({ item, week, me, partner, busy, busyAction = null, canTrade, roomSpots = 0, onRespond, onCounter, onOpenPlayer, defaultOpen = false }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; /** Which button was tapped, so only that one spins; every button is blocked while `busy`. */ busyAction?: 'accept' | 'decline' | null; canTrade: boolean; /** Why trades are closed, shown above the buttons when Accept is disabled for that reason. */ roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; onOpenPlayer: (p: SimGamePlayer) => void; defaultOpen?: boolean }) {
+/** One sim player or pick as a trade card row (the face, "KC · Proj 14.2", a tap that opens the sim's player sheet). */
+export function simTradeCardAsset(p: SimTradeAsset, onOpenPlayer?: (p: SimGamePlayer) => void): TradeCardAsset {
+  if (simIsPick(p)) return pickAsset(p);
+  const a = simScaleAsset(p);
+  return { key: a.key, player: a.player, detail: a.detail, onPress: onOpenPlayer ? () => onOpenPlayer(p as SimGamePlayer) : undefined };
+}
+
+/**
+ * One offer in Fantasy Sim, solo and friends leagues (the same component serves both): the shared trade card (components/TradeCard.tsx)
+ * with who is asking (crest, name, when it ends), the two sides (you get first), their note and the chips that say what it does to your
+ * roster, then Accept / Counter / Decline. The sim shows no hidden value, so there is no verdict and no number. Mirrors web SimOfferCard.
+ */
+export function SimOfferCard({ item, week, me, partner, busy, busyAction = null, canTrade, roomSpots = 0, onRespond, onCounter, onOpenPlayer }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; /** Which button was tapped, so only that one spins; every button is blocked while `busy`. */ busyAction?: 'accept' | 'decline' | null; canTrade: boolean; /** Open roster spots accepting needs and you lack. */ roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; onOpenPlayer: (p: SimGamePlayer) => void; /** Kept for callers that pass it; the card always shows both sides. */ defaultOpen?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [open, setOpen] = useState(defaultOpen);
   const btn = simOfferButtonState(busy, busyAction, canTrade);
   const chips = simOfferChips(item, me, partner);
   // A person's team has no AI persona: only an AI team (or a solo game's team) shows one.
-  const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' · ') : null;
+  const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' \u00b7 ') : null;
+  const line = tradeJoin([simOfferExpiry(item.expires_week, week), meta], ' \u00b7 ');
+  const hasReason = Boolean(item.message) || chips.length > 0 || roomSpots > 0;
   return (
-    <GlassCard open testID="sim-offer-card">
-      <View style={styles.head}>
-        <SimTeamLink teamId={item.from.team_id} name={item.from.name} size="card" hideName />
-        <View style={styles.grow}>
-          <View style={styles.nameRow}>
-            <AppText style={styles.title}>{item.from.name}</AppText>
-            {item.from.is_ai ? <Tag label={TRADES_AI_TAG} /> : null}
-            {item.kind === 'counter' ? <Tag label="Counter offer" tone="accent" /> : null}
+    <View testID="sim-offer-card">
+      <TradeCard
+        testID="sim-offer-trade"
+        mode="sim"
+        kind="offer"
+        partner={
+          <View style={styles.head}>
+            <SimTeamLink teamId={item.from.team_id} name={item.from.name} size="card" hideName />
+            <View style={styles.nameRow}>
+              <AppText style={styles.title}>{item.from.name}</AppText>
+              {item.from.is_ai ? <Tag label={TRADES_AI_TAG} /> : null}
+              {item.kind === 'counter' ? <Tag label="Counter offer" tone="accent" /> : null}
+              {item.via_block ? <PlayerBadge kind="block" detail="yours" /> : null}
+            </View>
           </View>
-          {meta ? <AppText style={styles.caption}>{meta}</AppText> : null}
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: 4 }}>
-          <ToneBadge label={simOfferExpiry(item.expires_week, week)} color={colors.warning} />
-          {item.via_block ? <PlayerBadge kind="block" detail="yours" /> : null}
-        </View>
-      </View>
-      {item.message ? <AppText style={styles.note}>{`“${item.message}”`}</AppText> : null}
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`Give ${simOfferSideLine(item.you_give)}. Get ${simOfferSideLine(item.you_get)}. ${open ? 'Collapse' : 'Expand'} details`} onPress={() => setOpen((v) => !v)} style={styles.toggle} testID="sim-offer-toggle">
-        <View style={styles.grow}>
-          <AppText style={styles.line} testID="sim-offer-give-line"><AppText style={[styles.lineLabel, { color: colors.textTertiary }]}>Give </AppText>{simOfferSideLine(item.you_give)}</AppText>
-          <AppText style={styles.line} testID="sim-offer-get-line"><AppText style={[styles.lineLabel, { color: colors.success }]}>Get </AppText>{simOfferSideLine(item.you_get)}</AppText>
-        </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} />
-      </Pressable>
-      <Collapse open={open} testID="sim-offer-details">
-        <View style={styles.details}>
-          <SimOfferSide label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} />
-          <View style={styles.swap}><Icon name="swap" size="lg" color={colors.accent} /></View>
-          <SimOfferSide label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} />
-        </View>
-      </Collapse>
-      {chips.length > 0 ? (
-        <View style={styles.chips} testID="sim-offer-chips">
-          {chips.map((c) => (c.delta !== undefined ? <Delta key="delta" pill value={c.delta} decimals={1} label="proj / game" testID="sim-offer-delta" /> : <ToneBadge key={c.label} label={c.label} color={simToneColor(c.tone, colors)} />))}
-        </View>
-      ) : null}
-      {roomSpots > 0 ? (
-        <AppText style={[styles.roomWarn, { color: colors.warning }]} testID="sim-offer-room">
-          {roomSpots === 1 ? 'Your roster is full. Accepting means cutting or moving one player.' : `Accepting needs ${roomSpots} open roster spots. Cut or move ${roomSpots} players first.`}
-        </AppText>
-      ) : null}
-      <View style={styles.buttons}>
-        <View style={styles.grow}><Button size="sm" label="Accept" loading={btn.acceptLoading} disabled={btn.acceptDisabled} onPress={() => onRespond(item, 'accept')} /></View>
-        <View style={styles.grow}><Button size="sm" variant="secondary" label="Counter" disabled={btn.counterDisabled} onPress={() => onCounter(item)} /></View>
-        <View style={styles.grow}><Button size="sm" variant="secondary" label="Decline" loading={btn.declineLoading} disabled={btn.declineDisabled} onPress={() => onRespond(item, 'decline')} /></View>
-      </View>
-    </GlassCard>
+        }
+        partnerLine={line}
+        get={item.you_get.map((a) => simTradeCardAsset(a, onOpenPlayer))}
+        send={item.you_give.map((a) => simTradeCardAsset(a, onOpenPlayer))}
+        reason={
+          hasReason ? (
+            <View style={styles.reasonStack}>
+              {item.message ? <AppText style={styles.note}>{`\u201c${item.message}\u201d`}</AppText> : null}
+              {chips.length > 0 ? (
+                <View style={styles.chips} testID="sim-offer-chips">
+                  {chips.map((c) => (c.delta !== undefined ? <Delta key="delta" pill value={c.delta} decimals={1} label="proj / game" testID="sim-offer-delta" /> : <ToneBadge key={c.label} label={c.label} color={simToneColor(c.tone, colors)} />))}
+                </View>
+              ) : null}
+              {roomSpots > 0 ? (
+                <AppText style={[styles.roomWarn, { color: colors.warning }]} testID="sim-offer-room">
+                  {roomSpots === 1 ? 'Your roster is full. Accepting means cutting or moving one player.' : `Accepting needs ${roomSpots} open roster spots. Cut or move ${roomSpots} players first.`}
+                </AppText>
+              ) : null}
+            </View>
+          ) : null
+        }
+        actions={
+          <View style={styles.buttons}>
+            <View style={styles.grow}><Button size="sm" label="Accept" loading={btn.acceptLoading} disabled={btn.acceptDisabled} onPress={() => onRespond(item, 'accept')} /></View>
+            <View style={styles.grow}><Button size="sm" variant="secondary" label="Counter" disabled={btn.counterDisabled} onPress={() => onCounter(item)} /></View>
+            <View style={styles.grow}><Button size="sm" variant="secondary" label="Decline" loading={btn.declineLoading} disabled={btn.declineDisabled} onPress={() => onRespond(item, 'decline')} /></View>
+          </View>
+        }
+      />
+    </View>
   );
 }
 
@@ -130,6 +138,7 @@ function createStyles(colors: ThemeColors) {
     faceName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     roomWarn: { fontSize: FS.caption, fontWeight: '700' },
-    buttons: { flexDirection: 'row', gap: spacing.sm },
+    buttons: { flexDirection: 'row', gap: spacing.sm, width: '100%' },
+    reasonStack: { gap: spacing.sm },
   });
 }

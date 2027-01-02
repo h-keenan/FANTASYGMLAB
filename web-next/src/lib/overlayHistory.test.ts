@@ -131,7 +131,7 @@ describe("overlay history integration", () => {
       delete (window.history as unknown as { scrollRestoration?: unknown }).scrollRestoration;
     });
 
-    it("is manual while a pop-up is open, so the entry recorded under the pinned body cannot restore scroll 0", async () => {
+    it("is manual while a pop-up is open, and for a moment after: the browser may restore late", async () => {
       const read = fakeRestoration("auto");
       vi.spyOn(window.history, "go").mockImplementation(() => {});
       const { stack } = setup();
@@ -142,7 +142,8 @@ describe("overlay history integration", () => {
       await flush();
       expect(read()).toBe("manual"); // still manual until the traversal we caused has happened
       window.dispatchEvent(new PopStateEvent("popstate"));
-      expect(read()).toBe("auto");
+      expect(read()).toBe("manual"); // not inside the popstate itself
+      await vi.waitFor(() => expect(read()).toBe("auto"), { timeout: 3000 });
     });
 
     it("stays manual until the LAST of several nested pop-ups is gone", async () => {
@@ -155,7 +156,7 @@ describe("overlay history integration", () => {
       window.dispatchEvent(new PopStateEvent("popstate")); // phone Back closes B only
       expect(read()).toBe("manual");
       window.dispatchEvent(new PopStateEvent("popstate")); // then A
-      expect(read()).toBe("auto");
+      await vi.waitFor(() => expect(read()).toBe("auto"), { timeout: 3000 });
     });
 
     it("gives back the page's own setting (not always auto)", async () => {

@@ -204,12 +204,13 @@ describe("Today bento alignment", () => {
       else expect((tile.firstElementChild as HTMLElement).className).toContain("h-9");
     }
     const { readFileSync } = await import("node:fs");
-    const hero = readFileSync(`${__dirname}/TodayMatchupCard.tsx`, "utf8");
-    expect(hero).toContain('gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)"');
-    // Names wrap at word boundaries only ("Exampl / e / Eagles" was overflow-wrap:anywhere); break-word splits a word only
-    // when one word alone is wider than the column.
-    expect(hero).toContain("[overflow-wrap:break-word]");
-    expect(hero).not.toContain("[overflow-wrap:anywhere]");
+    // Module 6: the hero is the shared score card (two equal halves, crest at the outer edge, score toward the middle). Names wrap
+    // at word boundaries only ("Exampl / e / Eagles" was overflow-wrap:anywhere); break-word splits a word only when one word
+    // alone is wider than the column.
+    const card = readFileSync(`${__dirname}/ui/ScoreCard.tsx`, "utf8");
+    expect(card).toContain("grid grid-cols-2");
+    expect(card).toContain("[overflow-wrap:break-word]");
+    expect(card).not.toContain("[overflow-wrap:anywhere]");
   });
 });
 

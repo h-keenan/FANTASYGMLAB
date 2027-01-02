@@ -61,7 +61,7 @@ import { SimMakeRoomSheet, type SimReserveState } from './SimGameReserves';
 import { selectedItems } from '../lib/tradeSheetPicker';
 import TradePickerSheet from './TradePickerSheet';
 import TradeScale from './TradeScale';
-import TradeCompactCard, { type TradeCardAsset } from './TradeCompactCard';
+import TradeCard, { type TradeCardAsset } from './TradeCard';
 import { simAcceptanceMeter, simScaleAsset } from '../lib/tradeScale';
 import {
   SIM_TRADE_EMPTY,
@@ -452,17 +452,16 @@ function VerdictCard({ verdict, onUseCounter }: { verdict: SimTradeVerdict; onUs
         </AppText>
         {lineup ? <AppText style={[common.body, { fontWeight: '800', color: simToneColor(lineup.tone, colors) }]} testID="trade-lineup-line">{lineup.text}</AppText> : null}
         {verdict.decision === 'counter' && verdict.counter ? (
-          <TradeCompactCard
+          <TradeCard
             title="Their counter"
             mode="sim"
-            meter={null}
-            give={verdict.counter.give.map(tradeAsset)}
+            send={verdict.counter.give.map(tradeAsset)}
             get={verdict.counter.get.map(tradeAsset)}
-            meta={delta ? [delta] : []}
+            note={delta}
             testID="counter-card"
           >
             {verdict.counter_note ? <AppText style={common.body} testID="counter-note">{verdict.counter_note}</AppText> : null}
-          </TradeCompactCard>
+          </TradeCard>
         ) : null}
         {onUseCounter && verdict.decision === 'counter' && verdict.counter ? <Button label="Use their counter" size="sm" variant="secondary" onPress={onUseCounter} /> : null}
       </View>

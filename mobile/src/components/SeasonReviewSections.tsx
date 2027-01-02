@@ -28,6 +28,7 @@ import type {
   ReviewPlayer,
   ReviewSection,
   ReviewStat,
+  ReviewSwap,
   ReviewTallyGroup,
   ReviewTone,
 } from '../lib/simReview';
@@ -95,10 +96,32 @@ export function ReviewDeltaText({ text, tone, small = false }: { text: string; t
   return <AppText style={{ fontSize: small ? FS.bodySm : FS.titleSm, fontWeight: '800', color: simToneColor(tone, colors) }}>{text}</AppText>;
 }
 
+/** One missed swap: who sat on top, who started under him, and what it cost (web SwapRow). */
+function SwapRow({ swap }: { swap: ReviewSwap }) {
+  const { colors } = useThemeMode();
+  const common = useMemo(() => createSimStyles(colors), [colors]);
+  const line = (player: ReviewPlayer | null, label: string, pts: string, muted: boolean) => (
+    <View style={styles.swapLine}>
+      <AppText style={[common.muted, styles.swapLabel]}>{label}</AppText>
+      <View style={common.grow}>{player ? <SimPlayerChip player={player} size={28} /> : <AppText style={common.small}>Empty spot</AppText>}</View>
+      <AppText style={[common.bodyStrong, muted ? { color: colors.textSecondary } : null]}>{pts}</AppText>
+    </View>
+  );
+  return (
+    <View style={[styles.swap, { borderTopColor: colors.border }]} testID="review-swap">
+      {line(swap.in, 'Sat', swap.inPts, false)}
+      {line(swap.out, 'Started', swap.outPts, true)}
+      <AppText style={[common.small, styles.swapGain, { color: simToneColor('warning', colors) }]}>{`${swap.gain} pts missed`}</AppText>
+    </View>
+  );
+}
+
 export function ReviewCardView({ card }: { card: ReviewCard }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const color = simToneColor(card.tone, colors);
+  const swaps = card.swaps ?? [];
+  const hidden = swaps.length ? 0 : card.players.length - 4;
   return (
     <AccentCard accent={color} compact>
       <View style={styles.cardHead}>
@@ -108,11 +131,13 @@ export function ReviewCardView({ card }: { card: ReviewCard }) {
           <AppText style={common.bodyStrong}>{card.headline}</AppText>
         </View>
         <View style={styles.end}>
-          {card.delta ? <ReviewDeltaText text={card.delta.text} tone={card.delta.tone} /> : null}
+          {card.delta && !swaps.length ? <ReviewDeltaText text={card.delta.text} tone={card.delta.tone} /> : null}
           {card.chip ? <ToneBadge label={card.chip.label} color={simToneColor(card.chip.tone, colors)} size="xs" /> : null}
         </View>
       </View>
-      {card.players.slice(0, 4).map((p, i) => {
+      {swaps.map((s) => <SwapRow key={s.in.id} swap={s} />)}
+      {card.swapsMore ? <AppText style={common.small}>{card.swapsMore}</AppText> : null}
+      {(swaps.length ? [] : card.players.slice(0, 4)).map((p, i) => {
         const role = card.players.length > 1 && p.role ? ROLE_BADGE[p.role] : undefined;
         return (
           <View key={`${p.id}-${i}`} style={common.rowBetween}>
@@ -123,6 +148,7 @@ export function ReviewCardView({ card }: { card: ReviewCard }) {
           </View>
         );
       })}
+      {hidden > 0 ? <AppText style={common.muted}>{`and ${hidden} more`}</AppText> : null}
       {card.detail ? <AppText style={common.small}>{card.detail}</AppText> : null}
     </AccentCard>
   );
@@ -345,12 +371,8 @@ export function SeasonReviewSections({
           defaultOpen={!closed.includes(section.id)}
           label={section.title}
           parts={reviewSectionParts(section)}
-          title={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-              <ReviewGlyphChip glyph={section.glyph} tone="accent" size={22} />
-              <AppText style={{ flex: 1, fontSize: FS.label, fontWeight: '800', color: colors.textPrimary }} numberOfLines={1}>{section.title}</AppText>
-            </View>
-          }
+          title={section.title}
+          iconNode={<Ionicons name={REVIEW_ICON[section.glyph]} size={18} color={colors.accent} />}
         >
           {section.note ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{section.note}</AppText> : null}
           <SectionBody section={section} />
@@ -364,6 +386,10 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   kind: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1 },
   end: { alignItems: 'flex-end', gap: 4 },
+  swap: { borderTopWidth: 1, paddingVertical: spacing.sm, gap: spacing.xs },
+  swapLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  swapLabel: { minWidth: 52 },
+  swapGain: { textAlign: 'right', fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { width: '48%', flexGrow: 1 },
   tile: { borderWidth: 1, borderRadius: radii.lg, padding: spacing.md, gap: 2 },

@@ -5,8 +5,8 @@ import AppText from './AppText';
 import { TradeAssetList } from './TradeAssetRow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { PresentationAsset } from '../lib/api';
-import { SIDE_TINT_ALPHA, TRADE_SIDE_LABEL, withAlpha } from '../lib/tradeSideLabels';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { TRADE_SIDE_LABEL } from '../lib/tradeSideLabels';
+import { type ThemeColors, FS } from '../theme';
 
 /**
  * One side of a trade package: send (neutral grey dot, never red: nothing the user gives up is a verdict) or get (green dot), an
@@ -35,18 +35,17 @@ export default function ExchangeSide({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const dot = side === 'send' ? colors.textTertiary : colors.success;
+  const color = side === 'get' ? colors.successText : colors.textSecondary;
   return (
     <View style={[styles.side, style]}>
       <View style={styles.labelRow}>
-        <View style={[styles.dot, { backgroundColor: dot }]} />
-        <AppText style={styles.label}>{label ?? TRADE_SIDE_LABEL[side]}</AppText>
-        {total != null ? <AppText style={styles.total}>{Math.round(total).toLocaleString()}</AppText> : null}
+        <AppText style={[styles.label, { color }]}>{label ?? TRADE_SIDE_LABEL[side]}</AppText>
+        {total != null ? <AppText style={[styles.total, { color }]}>{Math.round(total).toLocaleString('en-US')}</AppText> : null}
       </View>
       {assets.length === 0 ? (
         <AppText style={styles.none}>None selected</AppText>
       ) : (
-        <View style={[styles.list, { backgroundColor: withAlpha(dot, SIDE_TINT_ALPHA) }]}>
+        <View style={styles.list}>
           <TradeAssetList assets={assets} onPressPlayer={onPressPlayer} onPressPick={onPressPick} />
         </View>
       )}
@@ -57,16 +56,10 @@ export default function ExchangeSide({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     side: { gap: 4, minWidth: 0 },
-    labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    dot: { width: 6, height: 6, borderRadius: 3 },
-    label: {
-      fontSize: FS.caption,
-      fontWeight: '700',
-      color: colors.textTertiary,
-      letterSpacing: 0.1,
-    },
-    total: { marginLeft: 'auto', fontSize: FS.body, fontWeight: '900', color: colors.textSecondary },
+    labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, minHeight: 28 },
+    label: { fontSize: FS.body, fontWeight: '600' },
+    total: { fontSize: FS.body, fontWeight: '600', fontVariant: ['tabular-nums'] },
     none: { fontSize: FS.label, color: colors.textTertiary },
-    list: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+    list: {},
   });
 }

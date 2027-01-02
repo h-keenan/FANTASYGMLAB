@@ -145,11 +145,11 @@ describe("SimGameContent", () => {
     expect(within(hero).getByText("#2 of 2")).toBeInTheDocument();
     expect(within(hero).getByText("In +1")).toBeInTheDocument();
     const week = screen.getByTestId("sim-this-week");
-    expect(within(week).getByTestId("sim-this-week-win")).toHaveTextContent("62% win");
+    expect(within(week).getByTestId("sim-this-week-win")).toHaveTextContent("62% to win");
     expect(within(week).getByTestId("sim-this-week-faces")).toBeInTheDocument();
     // The Matchup button opens the head to head (lineups, projections) in a sheet.
     fireEvent.click(within(week).getByRole("button", { name: "Matchup" }));
-    expect(await screen.findByTestId("sim-matchup-hero")).toHaveTextContent("Projected points");
+    expect(await screen.findByTestId("sim-matchup-hero")).toHaveTextContent("Projected");
     expect(screen.getByRole("list", { name: "Lineups head to head" }).querySelectorAll("li")).toHaveLength(2);
     expect(screen.getByText("Otis Opp")).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
@@ -356,7 +356,7 @@ describe("SimGameContent", () => {
     mocked.getSimGameOptions.mockResolvedValue(options());
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [] });
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
-    expect(await screen.findByText("Be the GM. Win the season.")).toBeInTheDocument();
+    expect(await screen.findByText("Draft a team and play a full season.")).toBeInTheDocument();
   });
 
   it("blocks a second game for a Free account and offers Pro", async () => {
@@ -364,7 +364,7 @@ describe("SimGameContent", () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
     render(<SimGameContent />);
     expect(await screen.findByTestId("new-game-block")).toHaveTextContent("Free includes 1 season in 1 saved game");
-    expect(screen.getByRole("button", { name: /Solo game/ })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: /Solo game/ })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Go Pro" })).toHaveAttribute("href", "/premium");
     expect(screen.getByTestId("sim-preview-line")).toHaveTextContent("1 free season");
   });
@@ -376,7 +376,7 @@ describe("SimGameContent", () => {
     mocked.deleteSimGame.mockResolvedValue({ ok: true, reason: "" });
     render(<SimGameContent />);
     expect(await screen.findByTestId("new-game-block")).toHaveTextContent("You have 2 of 2 saved games");
-    expect(screen.getByRole("button", { name: "Manage games / delete one" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Manage games / delete one" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Solo game/ })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Game options: Finished/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete game" }));

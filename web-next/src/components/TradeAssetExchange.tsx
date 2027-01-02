@@ -81,9 +81,8 @@ export function TradeAssetRow({
 }
 
 /**
- * Sent / Received (or You send / You get) side by side whenever each side has room for a photo and a name on one line
- * (about 15rem), stacked when it does not. It is the container that decides, never the window, so a half-width card on a
- * desktop and a phone card both lay out cleanly and a side can never spill out of its tinted box (`.exchange-pair`, globals.css).
+ * The two sides of a deal one under the other, what you get first (module 7: the same order and look as the trade card's sides,
+ * `.exchange-pair` in globals.css), so a side never has to share a narrow column with a photo and a name.
  */
 export function ExchangePair({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`exchange-pair ${className}`.trim()}>{children}</div>;
@@ -97,6 +96,7 @@ export function ExchangeSide({
   injuryLines,
 }: {
   label: string;
+  /** Only the green "get" tone is used: the label of what you get is green, every other side is neutral (no red). */
   dotColor: string;
   assets: TradeAsset[];
   /** The verdict's injury lines: an asset with one gets its timing chip and value cost under its face. */
@@ -104,44 +104,25 @@ export function ExchangeSide({
   /** Optional side total shown at the right of the label row. */
   total?: { text: string; color: string };
 }) {
+  const labelColor = dotColor === "var(--color-success)" ? "var(--color-success)" : "var(--color-text-secondary)";
   return (
-    <div className="flex flex-col gap-1 min-w-0">
-      <div className="flex items-center gap-1.5">
-        <span className="inline-block" style={{ width: 6, height: 6, borderRadius: "50%", background: dotColor }} />
-        <span
-          className=" text-xs font-bold"
-          style={{ letterSpacing: "var(--letter-spacing-badge)", color: "var(--color-text-muted)" }}
-        >
+    <div className="flex flex-col min-w-0" data-side={labelColor === "var(--color-success)" ? "get" : "send"}>
+      <div className="flex items-baseline justify-between gap-3" style={{ minHeight: 28 }}>
+        <span className="text-body font-semibold" style={{ color: labelColor }}>
           {label}
         </span>
         {total ? (
-          <span className="ml-auto text-sm font-black" style={{ color: total.color, fontVariantNumeric: "tabular-nums" }}>
+          <span className="text-body font-semibold" style={{ color: total.color, fontVariantNumeric: "tabular-nums" }} data-testid="exchange-side-total">
             {total.text}
           </span>
         ) : null}
       </div>
       {assets.length === 0 ? (
-        <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+        <span className="py-2 text-label" style={{ color: "var(--color-text-muted)" }}>
           None selected
         </span>
       ) : (
-        // coridian_, 2026-10-18: "either a background for the header of
-        // this module or the footer or a background color behind the
-        // players you're sending or giving" — a faint tint of the side's
-        // own send/get dot color gives each side a real visual boundary
-        // instead of bare rows on the card's own background. First pass
-        // reused the shared -soft tokens (~15% alpha) — right for a small
-        // pill/badge, but coridian_, same day, on this exact change: "the
-        // red and green background I think is a little too strong" once
-        // it covered a whole block instead of a chip. A plain color-mix at
-        // a much lower percentage reads as a boundary, not a solid fill.
-        <div
-          className="flex flex-col divide-y px-2 py-1"
-          style={{
-            borderColor: "var(--color-border)",
-            background: `color-mix(in srgb, ${dotColor} 6%, transparent)`,
-          }}
-        >
+        <div className="flex flex-col divide-y" style={{ borderColor: "var(--color-border)" }}>
           {assets.map((asset, index) => {
             const injury = asset.asset_type === "pick" ? null : injuryLineFor(injuryLines, asset.player_id);
             return (

@@ -29,6 +29,10 @@ PAGE_MAX = 60
 SORTS = ("projection", "value", "overall", "adp", "age", "name", "last_week", "season")
 
 
+def _weeks_text(n: int) -> str:
+    return f"{n} week" if int(n) == 1 else f"{n} weeks"
+
+
 def paywalled(is_pro: bool, state: GameState) -> bool:
     """Would a mutating call be refused for this caller right now?
 
@@ -290,10 +294,10 @@ def player_detail(snap: GameSnapshot, state: GameState, pid: str, seed: int | No
     history = []
     for i, pts in enumerate(state.points.get(pid, [])):
         history.append({"week": i + 1, "points": pts, "stats": _stats_for(state, pid, i + 1)})
-    news = [{"week": n["week"], "text": f"{n['kind']} in Week {n['week']}; expected to miss {n['weeks']} week(s)." if n.get("kind") else f"Injured in Week {n['week']}; expected to miss {n['weeks']} week(s)."}
+    news = [{"week": n["week"], "text": f"{n['kind']} in Week {n['week']}; expected to miss {_weeks_text(n['weeks'])}." if n.get("kind") else f"Injured in Week {n['week']}; expected to miss {_weeks_text(n['weeks'])}."}
             for n in state.news if n["pid"] == pid]
     if state.out.get(pid) and not news:
-        news.append({"week": 0, "text": f"Listed out for {state.out[pid]} week(s) to start the season."})
+        news.append({"week": 0, "text": f"Listed out for {_weeks_text(state.out[pid])} to start the season."})
     row = player_row(snap, state, ev, pid, owners)
     if seed is not None:
         blockmod.attach([row], blockmod.block_index(snap, state, ev, seed))

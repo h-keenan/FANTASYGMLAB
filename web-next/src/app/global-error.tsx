@@ -35,7 +35,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       >
         <h1 style={{ fontSize: 20, margin: 0 }}>Something went wrong</h1>
         <p style={{ margin: 0, color: "#a8adb7", maxWidth: 360 }}>
-          FantasyDesk hit an unexpected problem. It has been logged. Try again, or reload the page.
+          This page didn&apos;t load. Try again, or reload the page.
         </p>
         {error?.digest ? <p style={{ margin: 0, fontSize: 12, color: "#777879" }}>Reference: {error.digest}</p> : null}
         <button

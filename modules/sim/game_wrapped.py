@@ -241,7 +241,7 @@ def build_wrapped(
              "miss": None if not big else {"player": big["player"], "week": big["week"], "pts": big["pts"], "proj": big.get("proj")}})
 
     # 9b. lineup calls: the best lineup in hindsight against the one started
-    add("bench", "LINEUP CALLS", "Points left on the bench", "Your best lineup in hindsight vs the one you started", bench_card(state, games))
+    add("bench", "LINEUP CALLS", "Points left on the bench", "Your best lineup in hindsight vs the one you started", bench_card(snap, state, games))
 
     # 9c. the road through the playoffs
     po_card = playoff_card(snap, state)

@@ -21,6 +21,7 @@ export function TeamNameLink({
   name,
   avatarUrl,
   showAvatar = false,
+  avatarOnly = false,
   avatarSize = 24,
   ringColor,
   ownerName,
@@ -35,6 +36,8 @@ export function TeamNameLink({
   avatarUrl?: string | null;
   /** Draw the team avatar inside the same tap target, before the name. */
   showAvatar?: boolean;
+  /** Only the avatar is drawn (a crest with its name printed elsewhere); the tap target keeps its label. */
+  avatarOnly?: boolean;
   avatarSize?: number;
   /** Avatar ring colour (e.g. accent for your own team). */
   ringColor?: string;
@@ -48,10 +51,11 @@ export function TeamNameLink({
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const shown = teamDisplayName(name);
+  const tappable = teamLinkInteractive({ leagueId, rosterId, name }, current) && Boolean(leagueId) && rosterId != null;
   const content = (
     <>
-      {showAvatar ? <TeamAvatar avatarUrl={avatarUrl} name={name} size={avatarSize} ringColor={ringColor} /> : null}
-      <span className="min-w-0 break-words">{children ?? shown}</span>
+      {showAvatar || avatarOnly ? <TeamAvatar avatarUrl={avatarUrl} name={name} size={avatarSize} ringColor={ringColor} /> : null}
+      {avatarOnly ? null : <span className={`min-w-0 break-words ${tappable ? "underline decoration-dotted underline-offset-2" : ""}`}>{children ?? shown}</span>}
     </>
   );
   if (!teamLinkInteractive({ leagueId, rosterId, name }, current) || !leagueId || rosterId == null) {
@@ -65,7 +69,7 @@ export function TeamNameLink({
         aria-label={teamOpenLabel(name)}
         aria-haspopup="dialog"
         onClick={() => setSheetOpen(true)}
-        className={`inline-flex items-center gap-2 min-w-0 text-left underline decoration-dotted underline-offset-2 ${className}`}
+        className={`inline-flex items-center gap-2 min-w-0 text-left ${className}`}
         style={{ minHeight: TEAM_TAP_MIN, color: "inherit", font: "inherit" }}
       >
         {content}

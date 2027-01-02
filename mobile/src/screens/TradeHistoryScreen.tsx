@@ -302,10 +302,10 @@ function TradeHistoryRow({ outcome }: { outcome: PastTradeOutcome }) {
       ) : null}
       {netPct !== null ? <NetEdgeBar netPct={netPct} leftLabel="Partner ahead" rightLabel="You ahead" /> : null}
       <View style={styles.exchangeGroup}>
-        <AppText style={styles.exchangeLabel}>You sent</AppText>
-        <AssetList assets={summary.send} />
         <AppText style={styles.exchangeLabel}>You received</AppText>
         <AssetList assets={summary.receive} />
+        <AppText style={styles.exchangeLabel}>You sent</AppText>
+        <AssetList assets={summary.send} />
       </View>
     </TradeSummaryRow>
   );

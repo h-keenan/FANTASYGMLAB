@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TradeHubResponse, TradeIdea } from "@/lib/api";
@@ -86,14 +86,17 @@ describe("TradeHubFilters position chips", () => {
 describe("TradeHubContent filtering and states", () => {
   it("tags cards from engine category and impact tag, and filters by chip and position", () => {
     render(<TradeHubContent leagueId="1" leagueName="L" data={DATA} />);
-    // Idea cards are CompactModules: partner + summary collapsed, tags / package / share inside once opened.
-    // The top idea is the hero; Details opens its full card in place.
+    // The top idea is the hero card (Details opens the tags); the other ideas are list rows that open the same card in place.
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
-    for (const card of screen.getAllByTestId("trade-idea-card")) fireEvent.click(card.querySelector("button[aria-expanded=false]")!);
+    for (const row of screen.getAllByTestId("trade-list-row")) fireEvent.click(row.querySelector("button[aria-expanded=false]")!);
+    for (const card of screen.getAllByTestId("trade-idea-card")) {
+      const details = within(card).queryByRole("button", { name: "Details" });
+      if (details) fireEvent.click(details);
+    }
     expect(screen.getByText("Headline Recommendation")).toBeInTheDocument();
     expect(screen.getByText("Age Optimization")).toBeInTheDocument();
-    // The hero's share button plus the three opened cards.
-    expect(screen.getAllByRole("button", { name: "Share Trade" })).toHaveLength(4);
+    // The hero's share button plus the two opened cards.
+    expect(screen.getAllByRole("button", { name: "Share trade" })).toHaveLength(3);
 
     fireEvent.click(screen.getByRole("button", { name: "Buy Low (1)" }));
     // Alpha is the hero and, with Details open, also a card.

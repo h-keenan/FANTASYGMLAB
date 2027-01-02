@@ -12,9 +12,11 @@ export const LANDING_PLATFORM_NOTE = "Sleeper gets every page. The others get yo
 
 /** One made-up team, shown as an example of the advice. */
 export const LANDING_EXAMPLE = {
+  team: "Granite Lake Otters",
   start: { player: "M. Carter", instead: "WR, over D. Hale at flex", gain: "+4.2 pts", why: "Hale faces the best pass defense this week. Carter gets the 28th." },
   winChance: 61,
-  trade: { give: "T. Brooks", get: "J. Reyes + 2nd" },
+  score: { you: "112.4", them: "104.9" },
+  trade: { give: "T. Brooks", get: "J. Reyes + 2nd", target: "J. Reyes" },
   pickup: { player: "A. Dunn", why: "Starter is out 3 weeks" },
   playoffChance: 74,
 } as const;

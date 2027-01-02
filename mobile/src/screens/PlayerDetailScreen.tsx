@@ -1726,6 +1726,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       subRatings={model ? playerSubRatings(model) : []}
       value={player.score}
       usageTrend={model?.usage_trend ?? null}
+      age={player.age}
+      overallRank={player.overall_rank}
+      positionRank={player.position_rank}
     />
     </>
   );

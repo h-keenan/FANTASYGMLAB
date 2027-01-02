@@ -182,8 +182,8 @@ export function seasonalLanding(moment: SeasonMoment): SeasonalLanding {
       return {
         stage,
         eyebrow: "Dynasty offseason",
-        headline: "Rebuild or contend: price your roster honestly.",
-        body: "Values keep moving all winter. Run a trade through the free analyzer before you offer it.",
+        headline: "Rebuild or contend: see what your roster is worth.",
+        body: "Values move all winter. Check a trade in the free analyzer before you send it.",
         primary: { label: "Free trade analyzer", href: "/trade-analyzer" },
         secondary: SIM,
       };

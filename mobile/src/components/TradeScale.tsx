@@ -6,7 +6,7 @@ import Button from './Button';
 import FairnessMeterRow from './FairnessMeterRow';
 import { MotionIn } from './Motion';
 import { animateRowExpand } from './PlayerAccordionRow';
-import { TradeAssetCard, type TradeCardAsset } from './TradeCompactCard';
+import { TradeAssetCard, type TradeCardAsset } from './TradeCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { fairnessMeter, type FairnessMeter, type PlayerMode } from '../lib/playerAnatomy';
 import { tradeScaleCount, tradeScaleMissing, tradeScalePhase } from '../lib/tradeScale';

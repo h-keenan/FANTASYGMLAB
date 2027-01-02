@@ -31,7 +31,7 @@ export default class AppErrorBoundary extends React.Component<{ children: React.
       return (
         <StandaloneNoticeScreen
           title="Something went wrong"
-          body="FantasyDesk hit an unexpected problem. Your data is safe. Try again, and if it keeps happening, restart the app."
+          body="This page didn't load. Your data is safe. If it keeps happening, restart the app."
           actionLabel="Try again"
           onAction={this.retry}
         />

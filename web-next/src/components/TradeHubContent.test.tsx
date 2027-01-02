@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { TradeHubContent } from "./TradeHubContent";
@@ -79,13 +79,6 @@ const RESPONSE: TradeHubResponse = {
 };
 
 /** Idea cards are CompactModules: collapsed they show the partner + a summary; open them to reach the package. */
-function openIdeaCards() {
-  for (const card of screen.getAllByTestId("trade-idea-card")) {
-    const header = card.querySelector("button[aria-expanded=false]");
-    if (header) fireEvent.click(header);
-  }
-}
-
 /** The top idea is the hero; "Details" opens its full card in place. */
 function openHeroDetails() {
   fireEvent.click(screen.getByRole("button", { name: "Details" }));
@@ -149,50 +142,40 @@ describe("TradeHubContent", () => {
     expect(screen.queryByTestId("multi-team-ideas-stub")).toBeNull();
   });
 
-  it("renders a trade idea card with partner, fairness pill, value edge, and give/get assets", () => {
+  it("renders the top idea as one trade card: partner, verdict in words, value line, you get first", () => {
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} />);
 
     expect(screen.getByRole("heading", { name: "Trade hub" })).toBeInTheDocument();
-    expect(screen.getByTestId("trade-hero-give")).toBeInTheDocument();
-    expect(screen.getByTestId("trade-hero-get")).toBeInTheDocument();
-    expect(screen.getByTestId("trade-hero-edge")).toHaveTextContent("+800");
-    // Uneven counts stay two even tiles: the assets are centered in their tile and the label sits under them.
-    for (const side of ["trade-hero-give", "trade-hero-get"]) {
-      expect(screen.getByTestId(`${side}-assets`).className).toContain("justify-center");
-      expect(screen.getByTestId(side).className).toContain("flex-1");
-    }
-    expect(screen.getByText("Rival GM")).toBeInTheDocument();
-    openHeroDetails();
-    // Always-visible card: balance in the title, compact player cards for both sides, fairness meter, confidence.
-    expect(screen.getByTestId("trade-idea-card")).toHaveTextContent("+800");
-    expect(screen.getAllByTestId("compact-player-card").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByTestId("fairness-meter")).toHaveTextContent("You win by ~");
-    openIdeaCards();
-    // The hero tag and the opened card's fairness badge.
-    expect(screen.getAllByText("Favorable").length).toBe(2);
-    // Each name appears on the hero and on the opened card.
-    expect(screen.getAllByText("My Running Back")).toHaveLength(2);
-    expect(screen.getAllByText("Opp Wide Receiver")).toHaveLength(2);
-    // Circular OVR gauge renders the real rating.
-    expect(screen.getAllByText("88").length).toBeGreaterThan(0);
+    const card = screen.getByTestId("trade-idea-card");
+    expect(within(card).getByText("Rival GM")).toBeInTheDocument();
+    expect(within(card).getByTestId("trade-card-meta")).toHaveTextContent("Rebuilding");
+    expect(within(card).getByTestId("trade-card-title")).toHaveTextContent("Good trade for you");
+    expect(within(card).getByTestId("trade-card-value")).toHaveTextContent("+800 value for you");
+    const sides = within(card).getAllByTestId(/^trade-side-you-/);
+    expect(sides.map((n) => n.getAttribute("data-side"))).toEqual(["get", "send"]);
+    expect(within(card).getAllByTestId("compact-player-card").length).toBeGreaterThanOrEqual(2);
+    // One way to write value: no separate value edge block and no win-by scale on the card itself.
+    expect(within(card).queryByText("Value edge")).not.toBeInTheDocument();
+    expect(within(card).queryByTestId("fairness-meter")).not.toBeInTheDocument();
+    expect(screen.getByText("My Running Back")).toBeInTheDocument();
+    expect(screen.getByText("Opp Wide Receiver")).toBeInTheDocument();
+    // The card's rows carry the value, not the OVR ring.
+    expect(within(card).queryByRole("img", { name: /overall/i })).not.toBeInTheDocument();
   });
 
-  it("shows low confidence in the collapsed summary and the full note once opened", () => {
+  it("shows low confidence as one quiet line on the card and keeps the caution with it", () => {
     const lowConfidence: TradeHubResponse = { ...RESPONSE, ideas: [idea({ confidence_label: "Low" })] };
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={lowConfidence} />);
-    openHeroDetails();
-    expect(screen.getByText("Low confidence")).toBeInTheDocument();
-    openIdeaCards();
-    expect(screen.getByText("More dependent on partner preference and market fit.")).toBeInTheDocument();
+    expect(screen.getByTestId("trade-card-note")).toHaveTextContent("Low confidence");
+    expect(screen.getByTestId("trade-card-note")).toHaveTextContent("More dependent on partner preference and market fit.");
     expect(screen.queryByText("Why this works")).not.toBeInTheDocument();
   });
 
-  it("reveals the full rationale and confidence/realism meters only after the idea is opened", () => {
+  it("reveals the confidence/realism meters only after Details is opened", () => {
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} />);
 
-    openHeroDetails();
     expect(screen.queryByRole("img", { name: "Confidence: High" })).not.toBeInTheDocument();
-    openIdeaCards();
+    openHeroDetails();
     expect(screen.getByRole("img", { name: "Confidence: High" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Realism: Realistic" })).toBeInTheDocument();
   });
@@ -357,26 +340,36 @@ describe("TradeHubContent hero", () => {
   it("shows the whole rationale, never clipped or ellipsized", () => {
     const data: TradeHubResponse = { ...RESPONSE, ideas: [idea({ rationale: LONG })] };
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={data} />);
-    const why = screen.getByTestId("trade-hero-why");
+    const why = screen.getByTestId("trade-card-reason");
     expect(why).toHaveTextContent(LONG);
     expect(why.className).not.toMatch(/clamp|truncate/);
     expect(why.textContent).not.toMatch(/\.\.\.|…/);
   });
 
-  it("draws a favourable edge green and an unfavourable one amber, never red", () => {
+  it("draws a favourable value line green and an unfavourable one muted gray, never red", () => {
     const { unmount } = render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} />);
-    expect(screen.getByTestId("trade-hero-edge")).toHaveStyle({ color: "var(--color-success)" });
+    expect(screen.getByTestId("trade-card-value")).toHaveStyle({ color: "var(--color-success)" });
     unmount();
     const bad: TradeHubResponse = { ...RESPONSE, ideas: [idea({ trade_gain: -400, value_edge_band: "Major Overpay" })] };
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={bad} />);
-    expect(screen.getByTestId("trade-hero-edge")).toHaveStyle({ color: "var(--color-warning)" });
-    expect(screen.getByTestId("trade-hero-edge")).toHaveTextContent("-400");
+    expect(screen.getByTestId("trade-card-value")).toHaveStyle({ color: "var(--color-text-muted)" });
+    expect(screen.getByTestId("trade-card-value")).toHaveTextContent("-400 value for you");
+    expect(screen.getByTestId("trade-card-title")).toHaveTextContent("You pay too much");
   });
 
   it("puts the rest of the ideas under a More ideas heading", () => {
     const two: TradeHubResponse = { ...RESPONSE, ideas: [idea({}), idea({ partner_team_name: "Other GM" })] };
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={two} />);
     expect(screen.getByRole("heading", { name: "More ideas" })).toBeInTheDocument();
+    // The hero is the only full card until a row is tapped; the other idea is one row of the list.
     expect(screen.getAllByTestId("trade-idea-card")).toHaveLength(1);
+    const rows = screen.getAllByTestId("trade-list-row");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Get Opp Wide Receiver");
+    expect(rows[0]).toHaveTextContent("Send My Running Back");
+    expect(rows[0]).toHaveTextContent("Other GM");
+    expect(screen.getByTestId("trade-list-value")).toHaveTextContent("+800");
+    fireEvent.click(within(rows[0]).getByRole("button", { expanded: false }));
+    expect(screen.getAllByTestId("trade-idea-card")).toHaveLength(2);
   });
 });

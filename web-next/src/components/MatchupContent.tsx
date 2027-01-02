@@ -4,8 +4,8 @@ import { InfoMark } from "@/components/ui/InfoMark";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Tag } from "@/components/ui/Tag";
 import { LargeTitle } from "@/components/ui/TitleKit";
-import { BestSwapCard, MatchupSummaryHero } from "@/components/MatchupSummary";
-import { LINEUP_VIEW_OPTIONS, MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from "@/lib/matchupView";
+import { BestSwapCard, MatchupSummaryHero, matchupScoreSides } from "@/components/MatchupSummary";
+import { LINEUP_VIEW_OPTIONS, MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupStateTag, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from "@/lib/matchupView";
 import { CaveatChip, WeatherNoteLine } from "@/components/ui/CaveatChip";
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from "@/lib/computedSurface";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
@@ -106,7 +106,7 @@ function signedTone(value: number | null | undefined): "positive" | "risk" | "ne
 }
 
 
-function MatchupHeader({ week, live, leagueName }: { week: number | null; live: boolean; leagueName: string }) {
+function MatchupHeader({ week, live, leagueName, tags = true }: { week: number | null; live: boolean; leagueName: string; /** False when the score card below carries the week and the state. */ tags?: boolean }) {
   const pageHelp = usePageHelp([BEGINNER_HELP.matchupIntro, BEGINNER_HELP.matchupWinProbability]);
   // ONE header row: the large title left, the Live and Week tags right. The hero card is the first module under it and the
   // Compare / Moves / Teams switch sits under the hero (route-overflow: first module within 110px of the nav at 390px).
@@ -115,14 +115,14 @@ function MatchupHeader({ week, live, leagueName }: { week: number | null; live: 
       <PageTitle page="Matchup" leagueName={leagueName} info={pageHelp} hideHeading />
       <div className="flex items-center justify-between gap-3" data-testid="matchup-title-row">
         <LargeTitle>{MATCHUP_COPY.title}</LargeTitle>
-        <div className="flex items-center gap-1">
+        {tags ? <div className="flex items-center gap-1">
           {live ? (
             <span aria-label="Games in progress">
               <Tag label={MATCHUP_COPY.live} tone="positive" />
             </span>
           ) : null}
           {matchupWeekTag(week) ? <Tag label={matchupWeekTag(week)!} tone="accent" /> : null}
-        </div>
+        </div> : null}
       </div>
     </>
   );
@@ -229,6 +229,7 @@ function useMatchupHeroModel(matchup: MatchupResponse, leagueId?: string | null,
     playersLeft: kicked ? playersLeft : null,
     swing: matchupSwingPlayers(swingInputs, opponent.team_name),
     omitWeek: true,
+    status: matchupStateTag(matchup.game_state),
   });
   const feedEvents = useSyncExternalStore(
     liveFeedStore.subscribe,
@@ -265,13 +266,15 @@ function WinProbabilityNote({ matchup, myPct }: { matchup: MatchupResponse; myPc
   ) : null;
 }
 
-function MatchupHero({ matchup, leagueId, ageSeconds, desk = false, onOpenLineup }: { matchup: MatchupResponse; leagueId?: string | null; ageSeconds?: number | null; desk?: boolean; onOpenLineup: () => void }) {
+function MatchupHero({ matchup, leagueId, leagueName, ageSeconds, desk = false, onOpenLineup }: { matchup: MatchupResponse; leagueId?: string | null; leagueName?: string; ageSeconds?: number | null; desk?: boolean; onOpenLineup: () => void }) {
   const { openPlayer } = usePlayerQuickView();
   const { model, liveSections, myPct } = useMatchupHeroModel(matchup, leagueId, ageSeconds);
   return (
     <>
       <MatchupHeroCard
         model={model}
+        sides={matchupScoreSides(matchup.my_team!, matchup.opponent!, leagueId ?? undefined, leagueName)}
+        headline
         liveSections={desk ? undefined : liveSections}
         desk={desk}
         onOpenPlayer={(p) => p.playerId && openPlayer({ player_id: p.playerId, name: p.name, position: p.position, team: p.team, tier: p.tier })}
@@ -535,7 +538,6 @@ function LineupComparison({
     : lineupComparisonRows(mine.starters, opponent.starters)), [plan, actual, mine, opponent, matchup]);
   const slots = useMemo(() => compareLineupSlots(rows), [rows]);
   const [sort, setSort] = useState<SlotSortMode>("lineup");
-  const desktop = useIsDesktop();
   const platform = leaguePlatformName(leagueId);
   const caption = plan
     ? `Tap one of your players to see who could take the slot. A planner only: make the final change in ${platform}.`
@@ -544,6 +546,27 @@ function LineupComparison({
     : `Our best lineup for each team, run the same way for both sides. A planner only: set your lineup in ${platform}.`;
 
   const totals = lineupTotals(rows);
+  // The help marks sit at the end of the quiet facts line under the controls (no row of their own above them).
+  const helpIcons = (
+    <span className="flex shrink-0 items-center">
+      <InfoMark label="the lineup" glossary={["starter", "flex", "rosterSpots", "injuryDesignations", "byeWeek"]} beginnerOnly />
+      <button
+        type="button"
+        aria-label={helpOpen ? "Hide explanation" : "How this works"}
+        aria-expanded={helpOpen}
+        onClick={() => setHelpOpen((v) => !v)}
+        className="inline-flex items-center justify-center shrink-0"
+        style={{ width: "var(--touch-target-min)", height: "var(--touch-target-min)" }}
+      >
+        <span
+          className="inline-flex items-center justify-center font-bold text-xs"
+          style={{ width: 22, height: 22, borderRadius: 9999, border: "var(--border-width-default) solid var(--color-border)", color: "var(--color-accent)", lineHeight: 1 }}
+        >
+          ?
+        </span>
+      </button>
+    </span>
+  );
   return (
     <CompactModule
       id="matchup.lineup"
@@ -563,73 +586,61 @@ function LineupComparison({
       })}
     >
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-end gap-2">
-        <InfoMark label="the lineup" glossary={["starter", "flex", "rosterSpots", "injuryDesignations", "byeWeek"]} beginnerOnly />
-        <button
-          type="button"
-          aria-label={helpOpen ? "Hide explanation" : "How this works"}
-          aria-expanded={helpOpen}
-          onClick={() => setHelpOpen((v) => !v)}
-          className="inline-flex items-center justify-center shrink-0"
-          style={{ width: "var(--touch-target-min)", height: "var(--touch-target-min)" }}
-        >
-          <span
-            className="inline-flex items-center justify-center font-bold text-xs"
-            style={{ width: 22, height: 22, borderRadius: 9999, border: "var(--border-width-default) solid var(--color-border)", color: "var(--color-accent)", lineHeight: 1 }}
-          >
-            ?
-          </span>
-        </button>
-      </div>
-      {helpOpen ? (
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-          {caption}
-          {hasKickedOff(matchup) ? " Started games show real points; the rest show projections." : " Numbers are this week's projections."}
-        </p>
-      ) : null}
-      {plan ? (
-        <PlannerBar
-          editing
-          busy={plan.busy}
-          error={plan.error ?? null}
-          baselinePct={plan.baselinePct ?? null}
-          currentPct={winPercent(plan.result?.win_probability)}
-          leagueId={leagueId!}
-          onEdit={() => planner!.start(view)}
-          onReset={() => planner!.resetToSuggested()}
-          onDone={() => planner!.exit()}
-          onRetry={() => planner!.retry()}
-        />
-      ) : bestBall ? null : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <FilterDropdownButton<LineupView> label="Lineup shown" options={LINEUP_VIEW_OPTIONS} value={view} onChange={onViewChange} testId="matchup-lineup-view" />
-          {canPlan ? (
-            <Button variant="secondary" size="sm" onClick={() => planner!.start(view)}>
-              Plan lineup
-            </Button>
-          ) : null}
-        </div>
-      )}
+      {(() => {
+        const controls = plan || bestBall ? null : (
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterDropdownButton<LineupView> label="Lineup shown" options={LINEUP_VIEW_OPTIONS} value={view} onChange={onViewChange} testId="matchup-lineup-view" />
+            {canPlan ? (
+              <Button variant="secondary" size="sm" onClick={() => planner!.start(view)}>
+                Plan lineup
+              </Button>
+            ) : null}
+          </div>
+        );
+        return (
+          <>
+            {controls}
+            {helpOpen ? (
+              <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                {caption}
+                {hasKickedOff(matchup) ? " Started games show real points; the rest show projections." : " Numbers are this week's projections."}
+              </p>
+            ) : null}
+            {plan ? (
+              <PlannerBar
+                editing
+                busy={plan.busy}
+                error={plan.error ?? null}
+                baselinePct={plan.baselinePct ?? null}
+                currentPct={winPercent(plan.result?.win_probability)}
+                leagueId={leagueId!}
+                onEdit={() => planner!.start(view)}
+                onReset={() => planner!.resetToSuggested()}
+                onDone={() => planner!.exit()}
+                onRetry={() => planner!.retry()}
+              />
+            ) : null}
+          </>
+        );
+      })()}
 
       {rows.length === 0 ? (
         <p className="text-sm py-4 text-center" style={{ color: "var(--color-text-muted)" }}>
           {actual
             ? `${platform} hasn't posted lineups for this week yet.`
             : "No startable players on either roster right now."}
+          <span className="mt-2 flex justify-end">{helpIcons}</span>
         </p>
       ) : (
         <>
           <ComparisonHeader
-            mine={mine}
-            opponent={opponent}
             slots={slots}
             odds={matchup.win_probability}
             ageSeconds={ageSeconds}
             live={matchup.game_state === "live"}
             sort={sort}
             onSort={setSort}
-            leagueId={leagueId}
-            desk={desktop}
+            trailing={helpIcons}
           />
           <SlotList
             slots={slots}
@@ -974,10 +985,10 @@ export function MatchupContent({
     requestAnimationFrame(() => document.querySelector('[data-testid="matchup-lineup"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
   };
   const hero = hasKickedOff(matchup) ? (
-    <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} desk={desktop} onOpenLineup={openLineup} />
+    <MatchupHero matchup={shown} leagueId={leagueId} leagueName={leagueName} ageSeconds={ageSeconds} desk={desktop} onOpenLineup={openLineup} />
   ) : (
     <>
-      <MatchupSummaryHero hero={heroView} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
+      <MatchupSummaryHero hero={heroView} week={matchupWeekTag(matchup.week)} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
       <WinProbabilityNote matchup={shown} myPct={facts.myPct} />
     </>
   );
@@ -1043,7 +1054,7 @@ export function MatchupContent({
   return (
     <main className="page-shell page-shell-app">
       {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
-      <MatchupHeader week={matchup.week} live={matchup.game_state === "live"} leagueName={leagueName} />
+      <MatchupHeader week={matchup.week} live={matchup.game_state === "live"} leagueName={leagueName} tags={false} />
       {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} className="block text-xs" /> : null}
       {refreshFailed && onRefresh ? <RefreshFailedStrip onRetry={onRefresh} /> : null}
       {desktop ? (

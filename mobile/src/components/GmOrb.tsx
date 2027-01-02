@@ -121,11 +121,11 @@ function simDestinations(colors: ThemeColors, rows: { key: string; label: string
 // subtitles, Pro flags and group come from lib/navCatalog.ts, the list shared
 // byte-for-byte with web; the route per page is in lib/orbTabs.ts).
 export const ICON_BY_PAGE: Record<string, IconName> = {
-  dashboard: 'flash-outline',
+  dashboard: 'home-outline',
   'my-team': 'shirt-outline',
   matchup: 'american-football-outline',
   waivers: 'swap-horizontal-outline',
-  'league-rankings': 'people-circle-outline',
+  'league-rankings': 'podium-outline',
   players: 'people-outline',
   'trade-hub': 'shuffle-outline',
   'gm-plan': 'map-outline',
@@ -170,11 +170,11 @@ const MANAGE_SUBSCRIPTION_ROUTE = '__manage_subscription__';
 function generalDestinations(colors: ThemeColors): Destination[] {
   return [
     // Moves, NFL games and your players across every league.
-    { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
-    { label: 'NFL games', route: 'NflGames', icon: 'american-football-outline', color: colors.accent, subtitle: "This week's scores and key players" },
+    { label: 'Moves', route: 'Moves', icon: 'list-outline', tab: 'moves', color: colors.accent, subtitle: 'The best moves across every league' },
+    { label: 'NFL games', route: 'NflGames', icon: 'american-football-outline', tab: 'nflGames', color: colors.accent, subtitle: "This week's scores and key players" },
     { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: colors.accent, subtitle: 'Your players across leagues' },
     // The league switcher; Account (below) owns settings.
-    { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: colors.accent, subtitle: HOME_SUBTITLE },
+    { label: TERMS.yourLeagues, route: 'Home', icon: 'layers-outline', color: colors.accent, subtitle: HOME_SUBTITLE },
     destinationFor(colors, navPage('gm-game')),
     destinationFor(colors, navPage('news')),
     destinationFor(colors, navPage('community')),

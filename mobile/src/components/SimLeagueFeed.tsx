@@ -95,7 +95,7 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
       </ScrollView>
       {showHero && featured ? <UpsetHero item={featured} names={names} onOpen={openStory} /> : null}
       {items.length === 0 ? (
-        <EmptyState icon="newspaper-outline" title="Quiet so far" subtitle="Trades, waiver moves, upsets and streaks show up here once the season gets going." />
+        <EmptyState icon="newspaper-outline" title="No league news yet" subtitle="It starts after the first week is played." />
       ) : shown.length === 0 && !showHero ? (
         <EmptyState icon="newspaper-outline" title="Nothing here yet" subtitle="No stories of this kind so far this season." />
       ) : (

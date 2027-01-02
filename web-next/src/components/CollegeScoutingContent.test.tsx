@@ -202,7 +202,7 @@ describe("CollegeScoutingContent", () => {
     render(<CollegeScoutingContent data={response([])} />);
 
     expect(screen.getByText("No prospects yet")).toBeInTheDocument();
-    expect(screen.getByText("Check back soon: the prospect pool is still growing.")).toBeInTheDocument();
+    expect(screen.getByText("We're still adding prospects.")).toBeInTheDocument();
   });
 
   it("shows the unreachable-catalog state when catalog_available is false", () => {

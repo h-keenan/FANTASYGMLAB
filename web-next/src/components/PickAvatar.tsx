@@ -1,3 +1,4 @@
+import { photoPx } from "@/lib/playerAnatomy";
 import { pickBadge, type PickBadgeInput } from "@/lib/pickBadge";
 
 /**
@@ -5,7 +6,9 @@ import { pickBadge, type PickBadgeInput } from "@/lib/pickBadge";
  * takes, so a pick reads like a player in every list. Never an illustration. Every pick render uses it (trade cards,
  * trade pickers, pick lists, draft board, inbox, sim and real). Mobile twin: components/PickAvatar.tsx.
  */
-export function PickAvatar({ size = 36, ...input }: PickBadgeInput & { size?: number }) {
+export function PickAvatar({ size: designSize = 36, ...input }: PickBadgeInput & { size?: number }) {
+  // The same photo scale PlayerAvatar applies, so a pick is exactly as big as the player photo beside it.
+  const size = photoPx(designSize);
   const badge = pickBadge(input);
   const small = badge.bottom != null;
   return (

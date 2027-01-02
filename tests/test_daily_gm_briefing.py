@@ -180,7 +180,7 @@ def test_quiet_no_action_state():
     plan = dgb.compose_daily_gm_briefing(briefing)
     assert plan.quiet
     assert plan.items == ()
-    assert "we'll surface a move" in plan.quiet_reason.casefold()
+    assert "nothing to do right now" in plan.quiet_reason.casefold()
 
 
 def test_duplicate_recommendation_suppression():

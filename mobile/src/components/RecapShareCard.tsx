@@ -69,7 +69,7 @@ function StoryLine({ story, rosterMap }: { story: RecapStory; rosterMap: RecapRo
 
 /**
  * Shareable branded PNG for a weekly League Recap — same wireframe treatment
- * as TradeShareCard (logo/wordmark header, hairline dividers, "SCAN TO TRY"
+ * as TradeShareCard (plain header,
  * QR footer), built from the same WeeklyRecap data the on-screen Recap
  * screen shows. Fixed 360x500 logical size for consistent capture.
  */
@@ -83,11 +83,11 @@ const RecapShareCard = forwardRef<View, { leagueName: string; recap: WeeklyRecap
         height={CARD_HEIGHT}
         headerRight={
           <AppText style={styles.leagueName} numberOfLines={1}>
-            {leagueName.toUpperCase()}
+            {leagueName}
           </AppText>
         }
       >
-        <AppText style={styles.kicker}>LEAGUE MEMORY · WEEK {recap.week}</AppText>
+        <AppText style={styles.kicker}>RECAP · WEEK {recap.week}</AppText>
         <AppText style={styles.headline}>{recap.headline}</AppText>
 
         <View style={styles.hairline} />
@@ -108,9 +108,9 @@ export default RecapShareCard;
 export { CARD_WIDTH, CARD_HEIGHT };
 
 const styles = StyleSheet.create({
-  leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.1, maxWidth: 120 },
+  leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, maxWidth: 120 },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
-  kicker: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.1, marginTop: spacing.xs },
+  kicker: { fontSize: 11, fontWeight: '700', color: colors.accent, marginTop: spacing.xs },
   headline: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
   storiesGroup: { gap: spacing.md, marginTop: spacing.xs },
   storyLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

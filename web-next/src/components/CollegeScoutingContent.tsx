@@ -252,11 +252,11 @@ export function CollegeScoutingContent({
 
       {data.prospects.length === 0 && prospects.length === 0 && !loadingRows && debouncedSearch === "" && position === "All" && filter === "all" ? (
         data.catalog_available ? (
-          <EmptyState title="No prospects yet" subtitle="Check back soon: the prospect pool is still growing." />
+          <EmptyState title="No prospects yet" subtitle="We're still adding prospects." />
         ) : (
           <EmptyState
             title="College Scouting isn't available right now"
-            subtitle="The prospect catalog isn't reachable right now. Check back soon."
+            subtitle="The prospect list didn't load. Try again in a few minutes."
           />
         )
       ) : (

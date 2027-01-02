@@ -4,7 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
 import Button from './Button';
-import HeroCard from './HeroCard';
+import GlassCard from './GlassCard';
+import { HeroEnter } from './Enter';
+import ScoreCard, { ScoreHeadline, type ScoreCardSide } from './ScoreCard';
 import PhotoRow, { type PhotoRowPlayer } from './PhotoRow';
 import PressableScale from './PressableScale';
 import Tag from './Tag';
@@ -12,69 +14,78 @@ import TeamNameLink from './TeamNameLink';
 import { SectionTitle } from './TitleKit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { MATCHUP_COPY, type MatchupHeroView, type MatchupPlayerLike, type MatchupSwapView } from '../lib/matchupView';
-import { recordLabel } from '../lib/matchupPresentation';
+import { scoreCardView } from '../lib/scoreCard';
 import type { MatchupSide } from '../lib/api';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { layout, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The Matchup hero and the best-swap card (twins of web-next components/MatchupSummary.tsx; logic in lib/matchupView.ts).
  * Hero: win chance, both teams with the projected points, a win-chance bar whose opponent side is neutral grey, and the one
  * line that says who leads. Best swap: Start and Sit photo rows, the gain in green, the full reason, Plan this swap and Range.
  */
+/** "3-6" or "3-6-1"; null when the league has not reported a record (never a dash placeholder). */
+function sideRecord(team: MatchupSide): string | null {
+  return team.wins == null || team.losses == null ? null : `${team.wins}-${team.losses}${team.ties ? `-${team.ties}` : ''}`;
+}
+
+/** Both sides of the score card for a real matchup: the crest and the name (with the record) each open the team sheet. */
+export function matchupScoreSides(mine: MatchupSide, opponent: MatchupSide, leagueId: string, leagueName: string): { mine: ScoreCardSide; theirs: ScoreCardSide } {
+  const side = (team: MatchupSide, shown: string, end: boolean): ScoreCardSide => ({
+    name: shown,
+    record: sideRecord(team),
+    crest: (size) => <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={team.roster_id} name={team.team_name} ownerName={team.owner_name} avatarId={team.avatar_url} avatarOnly avatarSize={size} />,
+    wrapName: (content) => (
+      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={team.roster_id} name={team.team_name} ownerName={team.owner_name} alignEnd={end}>
+        {content}
+      </TeamNameLink>
+    ),
+  });
+  return { mine: side(mine, 'You', false), theirs: side(opponent, opponent.team_name || 'Opponent', true) };
+}
+
 export function MatchupSummaryHero({
   hero,
+  week,
   mine,
   opponent,
   leagueId,
   leagueName,
 }: {
   hero: MatchupHeroView;
+  /** "Week 10"; null when the league has no current week. */
+  week: string | null;
   mine: MatchupSide;
   opponent: MatchupSide;
   leagueId: string;
   leagueName: string;
 }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const side = (team: MatchupSide, projected: string | null, accent: string) => (
-    <View style={styles.team}>
-      <TeamNameLink
-        leagueId={leagueId}
-        leagueName={leagueName}
-        rosterId={team.roster_id}
-        name={team.team_name}
-        ownerName={team.owner_name}
-        avatarId={team.avatar_url}
-        showAvatar
-        avatarSize={56}
-        avatarStyle={StyleSheet.flatten([styles.avatar, { borderColor: accent }])}
-        vertical
-        textStyle={styles.teamName}
-      />
-      <AppText style={styles.record}>{recordLabel(team)}</AppText>
-      {projected ? (
-        <>
-          <AppText style={styles.points}>{projected}</AppText>
-          <AppText style={styles.pointsLabel}>{MATCHUP_COPY.projected}</AppText>
-        </>
-      ) : (
-        <AppText style={styles.pointsLabel}>{MATCHUP_COPY.notProjected}</AppText>
-      )}
-    </View>
-  );
+  const view = scoreCardView({
+    week,
+    status: hero.stateTag,
+    mineScore: hero.myProjected != null ? Number(hero.myProjected) : null,
+    theirsScore: hero.opponentProjected != null ? Number(hero.opponentProjected) : null,
+    winPercent: hero.barPercent,
+    decided: hero.stateTag === 'Final',
+    basis: 'projected',
+    mineName: 'You',
+    theirsName: opponent.team_name || 'Opponent',
+  });
+  const sides = matchupScoreSides(mine, opponent, leagueId, leagueName);
   return (
-    <HeroCard testID="matchup-hero" kicker={hero.winChance ?? undefined} title={hero.summary} tag={{ label: hero.stateTag, tone: 'neutral' }}>
-      <View style={styles.teams}>
-        {side(mine, hero.myProjected, colors.accent)}
-        <AppText style={styles.vs}>vs</AppText>
-        {side(opponent, hero.opponentProjected, colors.textTertiary)}
-      </View>
-      {hero.barPercent != null ? (
-        <View style={styles.track} testID="matchup-win-bar" accessibilityLabel={hero.winChance ?? undefined}>
-          <View style={[styles.fill, { width: `${hero.barPercent}%` }]} />
+    <HeroEnter scope="matchup-hero">
+      <GlassCard variant="primary" testID="matchup-hero">
+        <View style={{ gap: layout.innerGap }}>
+          <ScoreHeadline title={hero.headline} detail={hero.detail} testID="matchup-headline" />
+          <ScoreCard
+            view={view}
+            mine={sides.mine}
+            theirs={sides.theirs}
+            emptyText={MATCHUP_COPY.notProjected}
+            testIDs={{ root: 'matchup-score-card', bar: 'matchup-win-bar', win: 'matchup-win-chance', score: 'matchup-my-score', oppScore: 'matchup-opp-score', week: 'matchup-kicker', status: 'matchup-state' }}
+          />
         </View>
-      ) : null}
-    </HeroCard>
+      </GlassCard>
+    </HeroEnter>
   );
 }
 
@@ -162,16 +173,6 @@ export function BestSwapCard({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    teams: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
-    team: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2 },
-    avatar: { borderWidth: 2 },
-    teamName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },
-    record: { fontSize: FS.bodySm, color: colors.textSecondary },
-    points: { fontSize: FS.display, lineHeight: 40, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    pointsLabel: { fontSize: FS.bodySm, color: colors.textSecondary },
-    vs: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary, marginTop: spacing.xl },
-    track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.glassDivider, overflow: 'hidden' },
-    fill: { height: 8, borderRadius: radii.pill, backgroundColor: colors.accent },
     section: { gap: spacing.sm },
     link: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },
     card: { padding: spacing.md, gap: spacing.sm },

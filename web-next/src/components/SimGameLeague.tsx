@@ -167,7 +167,7 @@ function Scoreboard({ game, schedule, names }: { game: SimCtx["game"]; schedule:
         <Button size="sm" variant="secondary" disabled={week >= schedule.length} onClick={() => setWeek((w) => w + 1)}>Next</Button>
       </div>
       {!entry || entry.games.length === 0 ? (
-        <EmptyState title="No games" subtitle="Nothing is scheduled this week." />
+        <EmptyState title="No games this week" />
       ) : (
         // Changing the week sweeps a light band across the new scoreboard; the cards rise in a capped stagger.
         <div key={week} className="motion-sweep flex flex-col gap-2 rounded-xl">

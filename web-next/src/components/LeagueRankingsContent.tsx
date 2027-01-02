@@ -401,6 +401,7 @@ export function LeagueRankingsContent({
   data,
   myRosterId = "",
   onRetryMyRoster,
+  myRosterPending = false,
   lens,
 }: {
   leagueId: string;
@@ -410,6 +411,8 @@ export function LeagueRankingsContent({
   lens: string;
   /** Set when looking up the user's own roster failed: the page says so (the "You" highlight is missing) and offers Retry. */
   onRetryMyRoster?: () => void;
+  /** Your team is still being looked up (the page stopped waiting for it): the "Your standing" place is held so Top 3 does not move when it lands. */
+  myRosterPending?: boolean;
   /** The signed-in user's own roster_id in this league, if resolvable —
    * powers the "You" highlight each board already shows elsewhere
    * (My Team's Team Snapshot, Matchup). Empty when it couldn't be resolved
@@ -459,7 +462,7 @@ export function LeagueRankingsContent({
             sideSize="wide"
             main={
               <>
-                <RankingsHero teams={data.teams} myRosterId={myRosterId} playoffTeams={data.playoff_teams} weekLabel={data.week_label} standingsAvailable={data.standings_available} />
+                <RankingsHero teams={data.teams} myRosterId={myRosterId} playoffTeams={data.playoff_teams} weekLabel={data.week_label} standingsAvailable={data.standings_available} pending={myRosterPending} />
                 {view === "standings" && !data.standings_available ? (
                   <EmptyState title={data.standings_message || STANDINGS_EMPTY} />
                 ) : (

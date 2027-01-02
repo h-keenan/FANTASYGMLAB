@@ -1,20 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Surface } from './kit';
 
 import AppText from './AppText';
 import { SwingPlayers } from './MatchupModule';
 import { Collapse } from './Presence';
 import Button from './Button';
-import CircularProgressRing from './CircularProgressRing';
 import PressableScale from './PressableScale';
 import TeamNameLink from './TeamNameLink';
-import ToneBadge from './ToneBadge';
+import ScoreCard, { type ScoreCardSide } from './ScoreCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { MatchupResponse } from '../lib/api';
 import { matchupSwingPlayers, swingInputsFromMatchup } from '../lib/matchupModules';
 import type { TeamStatusMatchup } from '../lib/teamStatus';
-import { todayMatchupRing } from '../lib/todayView';
+import { scoreCardView } from '../lib/scoreCard';
+import { todayMatchupRing, todayScoreCardInput } from '../lib/todayView';
 import { fontWeights, radii, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
 
@@ -46,55 +46,30 @@ export default function TodayMatchupCard({
   const ring = todayMatchupRing(line);
   const swing = matchup?.my_team && matchup.opponent ? matchupSwingPlayers(swingInputsFromMatchup(matchup.my_team, matchup.opponent).inputs, matchup.opponent.team_name) : [];
   // Green while leading, amber while behind (never red); before kickoff the win chance's band decides (mid band reads green); no model: muted.
-  const toneKey: 'success' | 'warning' | 'muted' = ring.chip ? ring.chip.tone : ring.tone === 'muted' ? 'muted' : ring.tone === 'warning' ? 'warning' : 'success';
-  const tone = { success: colors.success, warning: colors.warning, muted: colors.textTertiary }[toneKey];
-  const chipColor = ring.chip ? (ring.chip.tone === 'warning' ? colors.warning : colors.success) : colors.textTertiary;
-  const projected = (n: number | null) => (n != null ? `${n.toFixed(1)} projected` : null);
-  const kicker = [ring.week, line.stateLabel ? line.stateLabel : null].filter(Boolean).join(' · ');
-  // One column per side on the same axes: name, record, score, projected. Yours hugs the left edge, theirs the right edge.
-  const team = (name: string, shown: string, record: string | null, side: MatchupResponse['my_team'] | MatchupResponse['opponent'] | undefined, you: boolean, score: string | null, proj: number | null) => (
-    <View style={[styles.team, !you && styles.teamEnd]} testID={you ? 'today-matchup-me' : 'today-matchup-opponent'}>
-      {/* A team name wraps (never an ellipsis); "You" stands in for your own name. */}
-      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={side?.roster_id ?? null} name={name} ownerName={side?.owner_name} alignEnd={!you} textStyle={[styles.teamName, !you && styles.textEnd]}>
-        {you ? <AppText style={styles.teamName}>{shown}</AppText> : undefined}
+  const view = scoreCardView(todayScoreCardInput(line));
+  // One side's tap targets: the crest and the name (with the record) both open the team sheet (the shared TeamNameLink).
+  const sideOf = (name: string, shown: string, record: string | null, side: MatchupResponse['my_team'] | MatchupResponse['opponent'] | undefined, avatar: string | null, end = false): ScoreCardSide => ({
+    name: shown,
+    record,
+    crest: (size) => <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={side?.roster_id ?? null} name={name} avatarId={avatar} ownerName={side?.owner_name} avatarOnly avatarSize={size} />,
+    wrapName: (content) => (
+      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={side?.roster_id ?? null} name={name} ownerName={side?.owner_name} alignEnd={end}>
+        {content}
       </TeamNameLink>
-      <AppText style={[styles.record, !you && styles.textEnd]}>{record ?? ' '}</AppText>
-      {score != null ? (
-        <AppText style={[styles.score, !you && styles.textEnd]} testID={you ? 'today-matchup-score' : undefined} maxFontSizeMultiplier={1.15} numberOfLines={1}>
-          {score}
-        </AppText>
-      ) : null}
-      <AppText style={[styles.proj, !you && styles.textEnd]}>{projected(proj)}</AppText>
-    </View>
-  );
+    ),
+  });
   return (
     <Surface padding="lg" style={styles.card} testID="today-matchup">
-      <View style={styles.kickerRow}>
-        <AppText style={styles.kicker}>{kicker}</AppText>
-        {ring.chip ? <ToneBadge label={ring.chip.label} color={chipColor} size="xs" /> : null}
-      </View>
-      <View style={styles.teams}>
-        {team(line.myName, 'You', line.myRecord, matchup?.my_team, true, ring.mine, line.myProjected)}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityLabel={[ring.kicker, ring.scoreLine, ring.winLabel, ring.chip?.label].filter(Boolean).join('. ')}
-          onPress={() => setOpen((v) => !v)}
-          style={styles.center}
-          testID="today-matchup-toggle"
-        >
-          {ring.pct != null ? (
-            <CircularProgressRing percent={ring.pct} size={92} strokeWidth={7} color={tone} valueLabel={`${Math.round(ring.pct)}%`} valueFontScale={0.24} innerLabel="to win" />
-          ) : (
-            <AppText style={styles.ringCaption}>{ring.mine == null ? (ring.beforeKickoff ? 'Games have not started' : 'Score not available yet') : 'Win chance not modeled'}</AppText>
-          )}
-          <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} />
-        </Pressable>
-        {team(line.opponentName, line.opponentName, line.opponentRecord, matchup?.opponent, false, ring.theirs, line.opponentProjected)}
-      </View>
-      <View style={styles.bar} accessibilityRole="image" accessibilityLabel={ring.pct != null ? `Win chance ${ring.pct}%` : 'Win chance not modeled'} testID="today-matchup-bar">
-        {ring.pct != null ? <View style={[styles.barFill, { width: `${Math.max(2, Math.min(100, ring.pct))}%`, backgroundColor: tone }]} /> : null}
-      </View>
+      <ScoreCard
+        view={view}
+        mine={sideOf(line.myName, 'You', line.myRecord, matchup?.my_team, line.myAvatar)}
+        theirs={sideOf(line.opponentName, line.opponentName, line.opponentRecord, matchup?.opponent, line.opponentAvatar, true)}
+        emptyText={ring.beforeKickoff ? 'Games have not started' : 'Score not available yet'}
+        noWinText="Win chance not modeled"
+        expanded={open}
+        onToggle={() => setOpen((v) => !v)}
+        testIDs={{ root: 'today-matchup-card', mine: 'today-matchup-me', theirs: 'today-matchup-opponent', score: 'today-matchup-score', oppScore: 'today-matchup-opp-score', bar: 'today-matchup-bar', win: 'today-matchup-win', toggle: 'today-matchup-toggle', week: 'today-matchup-kicker', status: 'today-matchup-status' }}
+      />
       {move ? (
         <PressableScale accessibilityRole="link" accessibilityLabel={`Best move: ${move.text}. Open the lineup`} onPress={move.onPress} style={styles.move} testID="today-matchup-move">
           <AppText style={styles.moveText}>
@@ -120,21 +95,7 @@ export default function TodayMatchupCard({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { gap: spacing.sm },
-    kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-    kicker: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: colors.textSecondary, flexShrink: 1 },
-    teams: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    team: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignItems: 'flex-start' },
-    teamEnd: { alignItems: 'flex-end' },
-    textEnd: { textAlign: 'right' },
-    teamName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
-    record: { fontSize: FS.caption, color: colors.textTertiary, minHeight: 16 },
-    center: { alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 44, flexShrink: 0 },
-    score: { fontSize: FS.display, lineHeight: 40, marginTop: spacing.xs, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
-    ringCaption: { fontSize: FS.caption, color: colors.textTertiary, textAlign: 'center', maxWidth: 92 },
-    proj: { fontSize: FS.caption, color: colors.textSecondary },
-    bar: { height: 6, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.surfaceSolid },
-    barFill: { height: '100%', borderRadius: 3 },
     body: { gap: spacing.sm, paddingTop: spacing.xs },
     open: { alignSelf: 'flex-start' },
     move: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },

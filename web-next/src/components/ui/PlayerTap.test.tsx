@@ -6,7 +6,7 @@ import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { PlayerAccordionRow } from "@/components/ui/PlayerAccordionRow";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { PickOpenContext, PlayerOpenContext } from "@/components/ui/PlayerOpenContext";
-import { TradeCompactCard } from "@/components/ui/TradeCompactCard";
+import { TradeCard } from "@/components/ui/TradeCard";
 
 const chase = { id: "7564", name: "Ja'Marr Chase", position: "WR", team: "CIN", age: 25 };
 const rookie = { id: null, name: "Zed Rookie", position: "RB" };
@@ -58,10 +58,10 @@ describe("every player template is tappable by default", () => {
 
   it("trade cards open every player and every pick (sim offer card)", () => {
     const { openPlayer, openPick } = withOpeners(
-      <TradeCompactCard
+      <TradeCard
         mode="sim"
         title="KING TITUS"
-        give={[{ key: "a", player: chase }]}
+        send={[{ key: "a", player: chase }]}
         get={[{ key: "p", pickLabel: "S10 2035 Round 1", pickId: "pick:2035:1:t2", pickDetail: "via KING TITUS" }]}
       />,
     );

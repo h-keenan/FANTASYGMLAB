@@ -6,6 +6,7 @@ import { Button } from "@/components/Button";
 import { Surface } from "@/components/ui/kit";
 import { UsernamePopup } from "@/components/UsernamePopup";
 import { api } from "@/lib/api";
+import { useSettleSource } from "@/lib/useSettle";
 import { USERNAME_BUTTONS, USERNAME_COPY, nextChangeText, usernameLabel, type UsernameMe } from "@/lib/simUsername";
 
 /**
@@ -15,9 +16,14 @@ import { USERNAME_BUTTONS, USERNAME_COPY, nextChangeText, usernameLabel, type Us
 export function UsernameProfileRow({ guest = false }: { guest?: boolean }) {
   const [me, setMe] = useState<UsernameMe | null>(null);
   const [open, setOpen] = useState(false);
+  const [answered, setAnswered] = useState(false);
+  useSettleSource(answered);
   useEffect(() => {
     let live = true;
-    api.getMyUsername().then((m) => live && setMe(m), () => undefined);
+    api.getMyUsername().then(
+      (m) => live && (setMe(m), setAnswered(true)),
+      () => live && setAnswered(true),
+    );
     return () => {
       live = false;
     };

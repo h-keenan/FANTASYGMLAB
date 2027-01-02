@@ -11,7 +11,7 @@ afterEach(() => overlayStack.closeAll());
 
 describe("OverlayRuntime", () => {
   it("owns the one scroll lock: locked while any pop-up is open, restored exactly when the last closes", () => {
-    document.body.style.overflow = "scroll";
+    document.documentElement.style.overflow = "scroll";
     const { rerender } = render(
       <>
         <OverlayRuntime />
@@ -19,7 +19,7 @@ describe("OverlayRuntime", () => {
         <Sheet open onClose={() => {}} title="B">b</Sheet>
       </>,
     );
-    expect(document.body.style.overflow).toBe("hidden");
+    expect(document.documentElement.style.overflow).toBe("hidden");
     expect(document.body.hasAttribute("data-overlay-open")).toBe(true);
     rerender(
       <>
@@ -28,7 +28,7 @@ describe("OverlayRuntime", () => {
         <Sheet open onClose={() => {}} title="B">b</Sheet>
       </>,
     );
-    expect(document.body.style.overflow).toBe("hidden"); // still one open: not unlocked early
+    expect(document.documentElement.style.overflow).toBe("hidden"); // still one open: not unlocked early
     rerender(
       <>
         <OverlayRuntime />
@@ -36,7 +36,7 @@ describe("OverlayRuntime", () => {
         <Sheet open={false} onClose={() => {}} title="B">b</Sheet>
       </>,
     );
-    expect(document.body.style.overflow).toBe("scroll");
+    expect(document.documentElement.style.overflow).toBe("scroll");
     expect(document.body.hasAttribute("data-overlay-open")).toBe(false);
   });
 });

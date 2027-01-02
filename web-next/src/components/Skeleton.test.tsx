@@ -9,7 +9,7 @@ import { SkeletonAvatar, SkeletonList, SkeletonPage, SkeletonPlayerRow } from "@
 import { CompactModule } from "@/components/ui/CompactModule";
 import { PlayerAccordionRowSkeleton } from "@/components/ui/PlayerAccordionRow";
 import { StatusHeaderSkeleton } from "@/components/ui/StatusHeader";
-import { TradeCompactCardSkeleton } from "@/components/ui/TradeCompactCard";
+import { TradeCompactCardSkeleton } from "@/components/ui/TradeCard";
 import { AVATAR_SIZE } from "@/lib/playerAnatomy";
 
 describe("shared skeleton set", () => {

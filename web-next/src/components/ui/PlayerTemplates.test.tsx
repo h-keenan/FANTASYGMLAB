@@ -5,7 +5,7 @@ import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { PlayerAccordionRow, usePlayerAccordion } from "@/components/ui/PlayerAccordionRow";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { RankRow } from "@/components/ui/RankRow";
-import { TradeCompactCard } from "@/components/ui/TradeCompactCard";
+import { TradeCard } from "@/components/ui/TradeCard";
 import { AVATAR_SIZE } from "@/lib/playerAnatomy";
 
 const chase = { id: "7564", name: "Ja'Marr Chase", position: "WR", team: "CIN", age: 25 };
@@ -39,18 +39,22 @@ describe("player templates always draw the avatar", () => {
     );
     expect(screen.getAllByTestId("player-avatar-slot")).toHaveLength(3);
   });
-  it("TradeCompactCard shows compact player cards for both sides and a fairness meter", () => {
-    render(<TradeCompactCard title="Rival" give={[{ key: "a", player: chase, value: 100 }]} get={[{ key: "b", player: gen, value: 300 }, { key: "pick", pickLabel: "2027 R1" }]} />);
+  it("TradeCard shows the module 3 rows for both sides, you get first, with totals and no meter", () => {
+    render(<TradeCard title="Rival" send={[{ key: "a", player: chase, value: 100 }]} get={[{ key: "b", player: gen, value: 300 }, { key: "pick", pickLabel: "2027 R1" }]} />);
     expect(screen.getAllByTestId("compact-player-card")).toHaveLength(2);
     expect(screen.getAllByTestId("player-avatar-slot")).toHaveLength(2);
-    expect(screen.getByTestId("fairness-meter")).toHaveTextContent("You win by ~67%");
+    expect(screen.queryByTestId("fairness-meter")).toBeNull();
+    const sides = screen.getAllByTestId(/^trade-side-you-/);
+    expect(sides.map((n) => n.getAttribute("data-side"))).toEqual(["get", "send"]);
+    // A side total shows only when every asset has a value (the pick here has none), so it never reads too low.
+    expect(screen.getAllByTestId("trade-side-total").map((n) => n.textContent)).toEqual(["100"]);
     // The pick renders a round badge in the avatar slot, never a bare line of text.
     expect(screen.getByTestId("pick-avatar")).toHaveAttribute("aria-label", "Round 1 pick");
     expect(screen.getByTestId("pick-avatar")).toHaveTextContent("R1");
   });
-  it("sim trade card uses plain words and no numbers", () => {
-    render(<TradeCompactCard mode="sim" title="Sim" give={[{ key: "a", player: chase, value: 100 }]} get={[{ key: "b", player: gen, value: 300 }]} />);
-    expect(screen.getByTestId("fairness-meter")).toHaveTextContent("In your favor");
+  it("sim trade card shows no value line and no numbers", () => {
+    render(<TradeCard mode="sim" title="Sim" send={[{ key: "a", player: chase, value: 100 }]} get={[{ key: "b", player: gen, value: 300 }]} />);
+    expect(screen.queryByTestId("trade-card-value")).toBeNull();
     expect(screen.queryByText("100")).toBeNull();
     expect(screen.queryByText("300")).toBeNull();
   });

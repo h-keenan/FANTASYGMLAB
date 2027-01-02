@@ -107,3 +107,17 @@ describe("ErrorState login needed", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });
+
+describe("a failed read tries again by itself", () => {
+  it("when the person comes back to the page or the signal returns, and stops once it is gone", () => {
+    const retry = vi.fn();
+    const { unmount } = render(<ErrorState message="Your moves did not load." onRetry={retry} />);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(retry).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("online"));
+    expect(retry).toHaveBeenCalledTimes(2);
+    unmount();
+    window.dispatchEvent(new Event("online"));
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+});

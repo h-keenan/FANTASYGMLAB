@@ -174,7 +174,7 @@ export default CompareShareCard;
 export { CARD_WIDTH, CARD_HEIGHT };
 
 const styles = StyleSheet.create({
-  headToHead: { fontSize: 11, fontWeight: '800', color: colors.textTertiary, letterSpacing: 0.1 },
+  headToHead: { fontSize: 11, fontWeight: '800', color: colors.textTertiary },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
   identityRow: {
     flexDirection: 'row',
@@ -191,8 +191,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: colors.textTertiary,
-    letterSpacing: 0.1,
-    textTransform: 'uppercase',
     marginBottom: spacing.xs,
   },
   rowsGroup: { gap: 2 },
@@ -210,8 +208,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.textSecondary,
     textAlign: 'center',
-    textTransform: 'uppercase',
-    letterSpacing: 0.1,
   },
   rowValue: { flex: 1, fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   rowValueWin: { color: colors.successText, fontWeight: '800' },

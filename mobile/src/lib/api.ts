@@ -43,7 +43,7 @@ import { invitePreviewAnswer, type SimInvitePreview } from './simInvite';
 import type { AgeCheckEnvelope, FriendEnvelope, FriendOptions, FriendPreview, LearnProgressEnvelope } from './friendLeagues';
 import { env } from './env';
 import { maskShowcaseFields, setShowcaseModeEnabled, unmaskShowcaseFields } from './showcaseMode';
-import { withBackgroundRetry } from './backgroundRetry';
+import { isTransientNetworkError, withBackgroundRetry } from './backgroundRetry';
 import type { DirectionCheckinAction, DirectionCheckinResponse } from './directionCheckin';
 import type { MultiTeamTradeResponse, MultiTransfer } from './multiTeamTrade';
 import type { MultiTeamIdeasResponse } from './multiTeamIdeas';
@@ -223,6 +223,7 @@ async function authorizedRequest<T>(
       withServerBusyRetry(() => performRequest<T>(path, init, accessToken), {
         canRetry: (init?.method ?? 'GET') === 'GET' || init?.idempotent === true,
         signal: init?.signal,
+        isDropped: isTransientNetworkError,
       }),
     () => backgroundTransitions > backgroundSnapshot,
   );
@@ -1960,7 +1961,7 @@ export const TEAM_STRATEGY_OPTIONS: Array<{ value: TeamStrategy; label: string }
 export type TeamStance = 'rebuilding' | 'competing' | 'balanced';
 
 export const TEAM_STANCE_OPTIONS: Array<{ value: TeamStance; label: string; description: string }> = [
-  { value: 'rebuilding', label: 'Rebuilding', description: 'Prioritize youth and future draft capital' },
+  { value: 'rebuilding', label: 'Rebuilding', description: 'Younger players and draft picks first' },
   { value: 'competing', label: 'Competing', description: 'Prioritize immediate roster impact' },
   { value: 'balanced', label: 'Balanced', description: 'Keep both current value and future flexibility' },
 ];

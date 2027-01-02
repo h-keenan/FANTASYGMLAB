@@ -1,4 +1,4 @@
-import type { TradeCardAsset } from "@/components/ui/TradeCompactCard";
+import type { TradeCardAsset } from "@/components/ui/TradeCard";
 
 /**
  * The illustrative trade on the landing hero. Placeholder players and values, never live data; the card is labelled

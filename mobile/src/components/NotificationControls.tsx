@@ -145,7 +145,7 @@ export default function NotificationControls({ savedLeagues }: Props) {
         <View style={[styles.row, prefs.quiet_hours_enabled && styles.divider]}>
           <View style={styles.rowText}>
             <AppText style={styles.rowLabel}>Pause notifications</AppText>
-            <AppText style={styles.rowDescription}>Held, not lost: anything still relevant arrives after quiet hours end</AppText>
+            <AppText style={styles.rowDescription}>Alerts wait, and still-current ones arrive after quiet hours</AppText>
           </View>
           <Toggle
             value={prefs.quiet_hours_enabled}

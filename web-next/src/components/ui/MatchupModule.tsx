@@ -18,7 +18,9 @@ import { StatusRingMark } from "@/components/ui/StatusHeader";
 import { statusRing } from "@/lib/statusHeader";
 import { Collapse } from "@/components/ui/Presence";
 import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel } from "@/components/ui/ExpandHeader";
-import { HeroNumber } from "@/components/Motion";
+import { TeamAvatar } from "@/components/TeamAvatar";
+import { ScoreCard, ScoreHeadline, type ScoreCardSide } from "@/components/ui/ScoreCard";
+import { leadHeadline } from "@/lib/scoreCard";
 import type { CompactTone } from "@/lib/compactModule";
 import type { TabIconName } from "@/lib/tabIcons";
 import { Icon } from "@/components/ui/Icon";
@@ -254,7 +256,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
   return (
     <div className="flex flex-col" data-testid="matchup-live-sections">
       {model.win && !onlyPlays ? (
-        <SectionRow id="odds" title="Win odds" icon="odds" tone="accent" summary={model.win.word} value={`${model.win.pct}%`} valueTone={model.win.tone === "danger" ? "warning" : model.win.tone}>
+        <SectionRow id="odds" title="Win odds" icon="odds" tone="accent" summary={model.win.word}>
           <p className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }}>
             {sections.live ? "Updates as the games play: points so far plus what each player has left, on the real game clock." : "Based on this week's projections."}
           </p>
@@ -308,15 +310,19 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
 
 export function MatchupHeroCard({
   model,
+  sides: sidesProp,
   onOpenPlayer,
   action,
   liveSections,
   testId = "matchup-hero",
   bare = false,
   desk = false,
+  headline = false,
   children,
 }: {
   model: MatchupCardModel;
+  /** Both crests and names as tap targets (the team sheet); built by the page (matchupScoreSides, SimTeamParts). */
+  sides?: { mine: ScoreCardSide; theirs: ScoreCardSide };
   /** Avatar tap: opens the player peek (web Quick View, sim player sheet). */
   onOpenPlayer?: (player: MatchupSwingPlayer) => void;
   /** The one primary action ("Open lineup"). */
@@ -328,9 +334,12 @@ export function MatchupHeroCard({
   bare?: boolean;
   /** Desktop (from 1024): the hero is just the scoreboard; players left, odds, swing and plays are their own cards beside it. */
   desk?: boolean;
+  /** The Matchup page: "You lead by 8.6" as the title above the score card. */
+  headline?: boolean;
   children?: ReactNode;
 }) {
-  const winTone = model.win ? TONE[model.win.tone] : "var(--color-accent)";
+  const plain = (name: string): ScoreCardSide => ({ name, crest: (size) => <TeamAvatar name={name} size={size} /> });
+  const sides = sidesProp ?? { mine: plain(model.mine.name), theirs: plain(model.opponent.name) };
   const wrap = (inner: ReactNode) =>
     bare ? (
       <div className="flex flex-col gap-3" data-testid={testId}>
@@ -341,50 +350,25 @@ export function MatchupHeroCard({
         {inner}
       </AccentCard>
     );
+  const lead = headline && model.card.mine != null && model.card.theirs != null ? leadHeadline(Number(model.card.mine), Number(model.card.theirs)) : null;
+  const detail = [model.basis === "projected" ? "Projected points" : null, model.detail].filter(Boolean).join(" \u00B7 ");
+  const showDetail = !(liveSections && !desk) && detail;
+  const detailLine = showDetail ? (
+    <p className="m-0 text-body-sm" style={{ color: "var(--color-text-muted)" }} data-testid="matchup-detail">
+      {detail}
+    </p>
+  ) : null;
   return wrap(
     <>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-caption font-extrabold " style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="matchup-kicker">
-          {model.kicker}
-        </span>
-        {model.win && (!liveSections || desk) ? <ToneBadge label={model.win.label} color={winTone} testId="matchup-win-chip" /> : null}
-      </div>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2" role="group" aria-label={`${model.mine.name} ${model.mine.score}, ${model.opponent.name} ${model.opponent.score}`}>
-        <span className="flex min-w-0 flex-col">
-          <span className="hero-numeral text-3xl font-extrabold tabular-nums leading-none" data-testid="matchup-my-score">
-            <HeroNumber text={String(model.mine.score)} countKey={`${testId}-mine`} />
-          </span>
-          <span className="break-words text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {model.mine.name}
-          </span>
-        </span>
-        <span className="pb-1 text-xs font-extrabold" style={{ color: "var(--color-text-muted)" }} aria-hidden="true">
-          vs
-        </span>
-        <span className="flex min-w-0 flex-col items-end text-right">
-          <span className="hero-numeral text-3xl font-extrabold tabular-nums leading-none" style={{ color: "var(--color-text-secondary)" }} data-testid="matchup-opp-score">
-            <HeroNumber text={String(model.opponent.score)} countKey={`${testId}-opp`} />
-          </span>
-          <span className="max-w-full break-words text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {model.opponent.name}
-          </span>
-        </span>
-      </div>
-      {model.bar != null ? (
-        <div
-          className="h-2 w-full overflow-hidden"
-          style={{ borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text-muted) 30%, var(--color-surface-muted))" }}
-          role="img"
-          aria-label={`Win chance ${model.bar}%`}
-        >
-          <div className="h-full" style={{ width: `${model.bar}%`, background: "var(--color-success)" }} />
-        </div>
-      ) : null}
-      {liveSections && !desk ? null : (
-      <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="matchup-detail">
-        {[model.basis === "projected" ? "Projected points" : null, model.detail].filter(Boolean).join(" · ")}
-      </p>
-      )}
+      {lead ? <ScoreHeadline title={lead} detail={null} testId="matchup-headline" /> : null}
+      <ScoreCard
+        view={model.card}
+        mine={sides.mine}
+        theirs={sides.theirs}
+        emptyText="Not projected yet"
+        ids={{ root: "matchup-score-card", mine: "matchup-side-mine", theirs: "matchup-side-opponent", score: "matchup-my-score", oppScore: "matchup-opp-score", bar: "matchup-win-bar", win: "matchup-win-chip", week: "matchup-kicker", status: "matchup-state" }}
+      />
+      {detailLine}
       {desk ? null : <SwingPlayers swing={model.swing} onOpenPlayer={onOpenPlayer} />}
       {liveSections && !desk ? <MatchupLiveSectionsView model={model} sections={liveSections} mineName={model.mine.name} opponentName={model.opponent.name} /> : null}
       {desk ? null : action}

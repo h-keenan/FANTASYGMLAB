@@ -10,7 +10,7 @@ import GridBackground from '../components/GridBackground';
 import CompactModule from '../components/CompactModule';
 import PlayerAccordionRow, { usePlayerAccordion } from '../components/PlayerAccordionRow';
 import StatusHeader from '../components/StatusHeader';
-import TradeCompactCard, { type TradeCardAsset } from '../components/TradeCompactCard';
+import TradeCard, { type TradeCardAsset } from '../components/TradeCard';
 import type { StatusHeaderModel } from '../lib/statusHeader';
 import SampleDashboard from '../components/SampleDashboard';
 import SampleLeagueBanner, { SampleConnectModule } from '../components/SampleLeagueBanner';
@@ -169,11 +169,11 @@ export default function SampleLeagueScreen({ navigation, route }: Props) {
                 You send {verdict.giveTotal}, you get {verdict.getTotal}
               </AppText>
             </View>
-            <TradeCompactCard title={`Offer with ${SAMPLE_TRADE.partner}`} give={SAMPLE_TRADE.give.map(tradeAsset)} get={SAMPLE_TRADE.get.map(tradeAsset)} netValue={verdict.gap} defaultOpen testID="sample-trade-card">
+            <TradeCard title={`Offer with ${SAMPLE_TRADE.partner}`} send={SAMPLE_TRADE.give.map(tradeAsset)} get={SAMPLE_TRADE.get.map(tradeAsset)} net={verdict.gap} defaultOpen testID="sample-trade-card">
               <AppText style={styles.muted}>
                 Sample verdict: a real one weighs your roster needs, league scoring and what this manager tends to accept.
               </AppText>
-            </TradeCompactCard>
+            </TradeCard>
             <SampleConnectModule onConnect={connect} />
           </>
         ) : null}

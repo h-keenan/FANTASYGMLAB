@@ -95,15 +95,15 @@ export default function SharedTradesFeed({
             <ToneBadge label={trade.band || trade.grade} color={toneColor(colors, gradeTone(trade.grade))} />
           </View>
           {trade.why ? <AppText style={styles.why}>{trade.why}</AppText> : null}
-          <AppText style={styles.sideLabel}>Sent</AppText>
-          {trade.send.map((asset, index) => (
-            <AppText key={`s-${index}`} style={styles.asset}>
-              {assetLabel(asset)}
-            </AppText>
-          ))}
           <AppText style={styles.sideLabel}>Received</AppText>
           {trade.receive.map((asset, index) => (
             <AppText key={`r-${index}`} style={styles.asset}>
+              {assetLabel(asset)}
+            </AppText>
+          ))}
+          <AppText style={styles.sideLabel}>Sent</AppText>
+          {trade.send.map((asset, index) => (
+            <AppText key={`s-${index}`} style={styles.asset}>
               {assetLabel(asset)}
             </AppText>
           ))}

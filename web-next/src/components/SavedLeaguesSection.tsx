@@ -8,6 +8,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { LeagueCrest } from "@/components/LeagueCrest";
 import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { useSettleSource } from "@/lib/useSettle";
 
 type SavedLeague = { league_id: string; league_name: string | null; archived_at?: string | null };
 
@@ -28,6 +29,9 @@ export function SavedLeaguesSection() {
   // A failed read must not look like "no saved leagues" (the section would vanish and the user could not remove a wrong one).
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // The read has answered (leagues, none, or failed): the page waits for it, so this list never pushes Preferences down when it lands.
+  const [answered, setAnswered] = useState(false);
+  useSettleSource(answered);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,6 +41,7 @@ export function SavedLeaguesSection() {
     )
       .then(({ data, error: readError }) => {
         if (cancelled) return;
+        setAnswered(true);
         if (readError || !data) {
           setLoadFailed(true);
           return;
@@ -45,7 +50,9 @@ export function SavedLeaguesSection() {
         setLeagues(data as SavedLeague[]);
       })
       .catch(() => {
-        if (!cancelled) setLoadFailed(true);
+        if (cancelled) return;
+        setAnswered(true);
+        setLoadFailed(true);
       });
     return () => {
       cancelled = true;

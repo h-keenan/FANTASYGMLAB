@@ -35,7 +35,7 @@ export function WrappedShareCard({ model, brand, width, height, images }: { mode
   return (
     <ShareFrame brand={brand} kind="Season Wrapped" width={width} height={height} footer={false}>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ ...eyebrowStyle(T["--color-accent"], 24), letterSpacing: "0.16em" }}>{model.eyebrow}</div>
+        <div style={eyebrowStyle(T["--color-accent"], 24)}>{model.eyebrow}</div>
         <div style={{ display: "block", fontSize: 68, fontWeight: 900, lineHeight: 1.05, lineClamp: 2 }}>{model.title}</div>
         {model.sub ? <div style={{ display: "block", fontSize: 30, fontWeight: 600, color: T["--color-text-secondary"] }}>{model.sub}</div> : null}
       </div>
@@ -88,7 +88,7 @@ export function WrappedPosterCard({ poster, brand, width, height }: { poster: Wr
   return (
     <ShareFrame brand={brand} kind="Season Wrapped" width={width} height={height}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ ...eyebrowStyle(T["--color-accent"], 26), letterSpacing: "0.16em" }}>{poster.eyebrow}</div>
+        <div style={eyebrowStyle(T["--color-accent"], 26)}>{poster.eyebrow}</div>
         <div style={{ display: "block", fontSize: 58, fontWeight: 900, lineHeight: 1.05 }}>{poster.teamName}</div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

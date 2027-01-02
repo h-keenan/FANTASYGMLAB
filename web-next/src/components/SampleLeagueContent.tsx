@@ -29,7 +29,7 @@ import {
 import { CompactModule } from "@/components/ui/CompactModule";
 import { PlayerAccordionRow, usePlayerAccordion } from "@/components/ui/PlayerAccordionRow";
 import { StatusHeader } from "@/components/ui/StatusHeader";
-import { TradeCompactCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
+import { TradeCard, type TradeCardAsset } from "@/components/ui/TradeCard";
 import type { StatusHeaderModel } from "@/lib/statusHeader";
 import { SAMPLE_ACTIVE_EVENT, SAMPLE_SELECT_EVENT } from "@/lib/sampleSidebar";
 import { Icon } from "@/components/ui/Icon";
@@ -167,11 +167,11 @@ function TradeTab() {
           You send {verdict.giveTotal}, you get {verdict.getTotal}
         </span>
       </div>
-      <TradeCompactCard title={`Offer with ${SAMPLE_TRADE.partner}`} give={SAMPLE_TRADE.give.map(tradeAsset)} get={SAMPLE_TRADE.get.map(tradeAsset)} netValue={verdict.gap} defaultOpen testId="sample-trade-card">
+      <TradeCard title={`Offer with ${SAMPLE_TRADE.partner}`} send={SAMPLE_TRADE.give.map(tradeAsset)} get={SAMPLE_TRADE.get.map(tradeAsset)} net={verdict.gap} defaultOpen testId="sample-trade-card">
         <p className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }}>
           Sample verdict: a real one weighs your roster needs, league scoring and what this manager tends to accept.
         </p>
-      </TradeCompactCard>
+      </TradeCard>
       {/* On desktop the same module lives in the right rail (SampleLeagueContent). */}
       <div className="lg:hidden">
         <SampleConnectModule />

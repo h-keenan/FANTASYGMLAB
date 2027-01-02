@@ -27,8 +27,8 @@ describe("OverlayPortal", () => {
         <div />
       </OverlayPortal>,
     );
-    expect(document.body.style.position).toBe("fixed");
+    expect(document.documentElement.style.overflow).toBe("hidden");
     unmount();
-    expect(document.body.style.position).toBe("");
+    expect(document.documentElement.style.overflow).toBe("");
   });
 });
