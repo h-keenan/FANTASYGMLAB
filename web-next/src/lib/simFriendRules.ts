@@ -166,7 +166,7 @@ const RULE_ROW_GLYPH: Record<string, SimGlyphName> = {
   trade_deadline: "gavel",
   trade_review: "shield",
   waiver: "waiver",
-  ai_takeover: "robot",
+  ai_takeover: "helmet",
   best_lineup: "bench",
   free_pickups: "trade",
 };
@@ -224,7 +224,7 @@ export function draftOrderShort(order: { current: DraftOrderMode; text: string; 
 
 const SETTING_MAIN: string[] = ["teams", "week_hours", "scoring"];
 const SETTING_LABEL: Record<string, string> = { week_hours: "Week" };
-const SETTING_GLYPH: Record<string, SimGlyphName> = { teams: "people", week_hours: "calendar", scoring: "scoring", te_premium: "scoring", bench: "bench", tiebreaker: "trophy", difficulty: "robot" };
+const SETTING_GLYPH: Record<string, SimGlyphName> = { teams: "people", week_hours: "calendar", scoring: "scoring", te_premium: "scoring", bench: "bench", tiebreaker: "trophy", difficulty: "helmet" };
 const SCORING_SHORT: Record<string, string> = { ppr: "PPR", half: "Half PPR", std: "Standard" };
 
 /** The short value of one league setting from its current id; anything this build does not know shows the server's own text. */

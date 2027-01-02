@@ -133,7 +133,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
       {data.is_premium && data.roundup.lineup.length > 0 ? <LineupSection roundup={data.roundup} /> : null}
       {data.is_premium && data.season ? <SeasonSection season={data.season} /> : null}
       {!data.is_premium && data.upsell ? (
-        <AccentCard accent="var(--color-premium)" as="div" className="premium-glow-card">
+        <AccentCard accent="var(--color-premium)" as="div">
           <p className="text-sm font-bold">{data.upsell.title}</p>
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
             {data.upsell.body}

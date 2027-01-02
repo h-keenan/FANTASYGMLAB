@@ -733,7 +733,7 @@ export function GmPlanContent({
         fallbackBody="GM Plan is a Pro feature: where you stand, your best trade paths, and your roster construction. Framed by your declared Team Situation. Upgrade to Pro to unlock it."
         bare
       />
-      <section className="glass-surface flex flex-col gap-1 p-4 premium-glow-card" data-testid="gm-plan-pro-preview">
+      <section className="glass-surface flex flex-col gap-1 p-4" data-testid="gm-plan-pro-preview">
         <p className="text-sm font-bold" style={{ color: "var(--color-premium)" }}>
           {PLAIN_COPY.gmPlanProTitle}
         </p>

@@ -45,7 +45,7 @@ export function TeamArchetypeRead({ team, onOpenAge }: { team: TeamRanking; onOp
         <DetailList label="Risks" items={team.archetype_risks} color={colors.warning} icon="alert-circle-outline" />
       ) : null}
       {team.archetype_recommendations.length > 0 ? (
-        <DetailList label="Recommendations" items={team.archetype_recommendations} color={colors.accent} icon="bulb-outline" />
+        <DetailList label="Recommendations" items={team.archetype_recommendations} color={colors.accent} icon="flag-outline" />
       ) : null}
       {hasTradeContext ? (
         <AppText style={styles.tradeLine}>

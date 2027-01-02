@@ -121,7 +121,7 @@ function TeamBody({ ctx, data, onTrade }: { ctx: SimCtx; data: SimTeamRosterResp
                 streak={record?.streak}
                 nextGame={data.next_game ? teamSheetNextGameLine({ week: data.next_game.week, opponent: data.next_game.opponent.name }) : ""}
                 positions={data.positions ?? []}
-                strengthsTitle={<SimSectionTitle glyph="spark" tone="accent" note={line || undefined}>Strengths and needs</SimSectionTitle>}
+                strengthsTitle={<SimSectionTitle glyph="standings" tone="accent" note={line || undefined}>Strengths and needs</SimSectionTitle>}
                 injuries={
                   (data.injuries ?? []).length > 0 ? (
                     <section className="flex flex-col gap-1" aria-label="Injuries">
@@ -188,7 +188,7 @@ function TeamBody({ ctx, data, onTrade }: { ctx: SimCtx; data: SimTeamRosterResp
 
       {(data.taxi ?? []).length > 0 ? (
         <section className="flex flex-col gap-1" aria-label="Taxi squad">
-          <SimSectionTitle glyph="spark" tone="accent" note="Young players stashed off the active roster.">Taxi squad</SimSectionTitle>
+          <SimSectionTitle glyph="bench" tone="accent" note="Young players stashed off the active roster.">Taxi squad</SimSectionTitle>
           {data.taxi!.map((p) => (
             <SimPlayerLine key={p.id} player={p} onOpen={ctx.openPlayer} stats={simListStats(p, { adp: false })} />
           ))}

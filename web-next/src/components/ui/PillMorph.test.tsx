@@ -9,7 +9,7 @@ const orb = <PillOrb label="Team. Game menu" badge={2} popup onClick={() => {}} 
 const draft: PillContext = {
   id: "sim-draft", label: "Draft panels", activeKey: "board", onSelect: vi.fn(),
   tabs: [{ key: "board", label: "Players" }, { key: "queue", label: "Queue" }],
-  primary: { key: "auto-pick", label: "Auto-pick", glyph: "recommended", onPress: () => {} },
+  primary: { key: "auto-pick", label: "Auto-pick", glyph: "autoDraft", onPress: () => {} },
 };
 
 describe("PillMorph (one orb)", () => {

@@ -322,7 +322,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
           onSelect: (key) => openPanel(key as Panel),
           primary: onClock && suggestion
             ? { key: "draft", label: `Draft ${short}`, busy: Boolean(pickBusy), onPress: () => void pick(suggestion.player) }
-            : { key: "autopick", label: autoOn ? "Autopick on" : "Autopick", glyph: "recommended", disabled: autoBusy, onPress: () => void setAuto(!autoOn) },
+            : { key: "autopick", label: autoOn ? "Autopick on" : "Autopick", glyph: "autoDraft", disabled: autoBusy, onPress: () => void setAuto(!autoOn) },
         }
       : null,
   );

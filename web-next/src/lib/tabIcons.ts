@@ -31,7 +31,8 @@ export const TAB_ICONS = {
   watching: "eye-outline",
   watchlist: "bookmark-outline",
   // Waivers
-  recommended: "sparkles-outline",
+  // Autopick / Auto draft: skip ahead and let the computer make the pick.
+  autoDraft: "custom-play-forward",
   explore: "compass-outline",
   addDrop: "add-circle-outline",
   // Player profile
@@ -66,7 +67,6 @@ export const TAB_ICONS = {
   pickem: "checkmark-done-outline",
   leagues: "layers-outline",
   exposure: "pie-chart-outline",
-  suggested: "bulb-outline",
   actual: "checkbox-outline",
   prospects: "school-outline",
   mine: "person-circle-outline",
@@ -118,6 +118,11 @@ export const CUSTOM_TAB_GLYPHS: Record<string, CustomGlyphElement[]> = {
   "custom-checklist": [
     { tag: "path", attrs: { d: "M216 128h232M216 256h232M216 384h232" } },
     { tag: "path", attrs: { d: "M64 128l32 32 56-64M64 256l32 32 56-64M64 384l32 32 56-64" } },
+  ],
+  // Fast-forward: two triangles. Auto draft and Autopick.
+  "custom-play-forward": [
+    { tag: "path", attrs: { d: "M72 136l176 120L72 376z" } },
+    { tag: "path", attrs: { d: "M264 136l176 120-176 120z" } },
   ],
   // Scoreboard: a framed board with two score blocks and a divider, on two posts. Replaces the football glyph that read as a soccer ball.
   "custom-scoreboard": [

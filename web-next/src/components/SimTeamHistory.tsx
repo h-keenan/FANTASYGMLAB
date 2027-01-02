@@ -108,14 +108,14 @@ function TeamHistory({ gameId, teamId }: { gameId: string; teamId: string }) {
 
       {(data.draft ?? []).length > 0 ? (
         <section className="flex flex-col gap-1" aria-label="League draft class">
-          <SimSectionTitle glyph="spark" tone="accent" note="The league draft, round by round.">Draft class</SimSectionTitle>
+          <SimSectionTitle glyph="draft" tone="accent" note="The league draft, round by round.">Draft class</SimSectionTitle>
           <ul>{data.draft!.map((p) => <PickRow key={p.id} pick={p} />)}</ul>
         </section>
       ) : null}
 
       {classes.map((c) => (
         <section key={c.year ?? "rookies"} className="flex flex-col gap-1" aria-label={`${c.season_label || c.year || ""} rookie draft`}>
-          <SimSectionTitle glyph="spark" tone="accent">{c.year ? `${c.season_label || c.year} rookie draft` : "Rookie draft"}</SimSectionTitle>
+          <SimSectionTitle glyph="draft" tone="accent">{c.year ? `${c.season_label || c.year} rookie draft` : "Rookie draft"}</SimSectionTitle>
           <ul>{c.picks.map((p) => <PickRow key={p.id} pick={p} />)}</ul>
         </section>
       ))}

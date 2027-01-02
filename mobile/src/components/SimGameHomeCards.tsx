@@ -371,7 +371,7 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
       {spot && spotRow ? (
         <View testID="trade-spotlight">
           <ListRow
-            avatar={<SimGlyph name="spark" color={colors.accent} size={20} />}
+            avatar={<SimGlyph name="trade" color={colors.accent} size={20} />}
             title={spotRow.title}
             subtitle={spotRow.subtitle}
             value={spotRow.value}

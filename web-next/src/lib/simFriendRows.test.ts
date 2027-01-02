@@ -40,7 +40,7 @@ T("friendRuleRows gives glyph, short name, short value and the server sentence o
   EQ(rows[0].detail, "");  // the value already says all of it: nothing to open
   EQ(rows[2].detail, "The commissioner can approve or veto every trade");
   EQ(rows[3].detail, "An AI GM plays for people who are away");
-  EQ(rows.map((r) => r.glyph), ["trophy", "gavel", "shield", "robot", "bench"]);
+  EQ(rows.map((r) => r.glyph), ["trophy", "gavel", "shield", "helmet", "bench"]);
 });
 
 T("friendRuleRows keeps the draft order for a league page and names the people for a set order", () => {
