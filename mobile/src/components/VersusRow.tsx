@@ -113,7 +113,7 @@ export default function VersusRow({
       <View style={styles.grid}>
         <Side side={mine} end={false} />
         {expanded != null ? (
-          <Pressable style={[styles.centre, narrow && styles.centreNarrow]} onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open === true }} accessibilityLabel={centerLabel}>
+          <Pressable style={[styles.centre, narrow && styles.centreNarrow]} hitSlop={{ left: 4, right: 4 }} onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open === true }} accessibilityLabel={centerLabel}>
             {centre}
           </Pressable>
         ) : (
