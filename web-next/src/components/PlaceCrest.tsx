@@ -16,7 +16,7 @@ export function PlaceCrest({ crest, name, size = 36 }: { crest: SwitcherCrest; n
       className="inline-flex shrink-0 items-center justify-center"
       style={{ width: size, height: size, borderRadius: "50%", background: "var(--color-accent-soft)", color: "var(--color-accent)", border: "var(--border-width-default) solid var(--color-border-strong)" }}
     >
-      <TabGlyph name={crest.kind === "all" ? "home" : "fantasySim"} size={Math.round(size * 0.55)} />
+      <TabGlyph name={crest.kind === "all" ? "leagues" : "fantasySim"} size={Math.round(size * 0.55)} />
     </span>
   );
 }

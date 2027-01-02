@@ -60,7 +60,7 @@ export const FEATURE_ITEMS: readonly FeatureItem[] = [
 
   { id: 'players', group: 'scout', name: 'Players', line: 'Search any player for value, stats, trends and news.', route: 'Players', leagueScoped: true, icon: 'people-outline', color: accentFor('players') },
   { id: 'college-scouting', group: 'scout', name: 'College Scouting', line: 'Grade incoming prospects and follow the ones you like.', route: 'CollegeProspects', leagueScoped: false, icon: 'school-outline', color: accentFor('college-scouting') },
-  { id: 'league-rankings', group: 'scout', name: 'League Rankings', line: 'Power rankings for every team in your league.', route: 'Teams', tab: 'rankings', leagueScoped: true, icon: 'people-circle-outline', color: accentFor('league-rankings') },
+  { id: 'league-rankings', group: 'scout', name: 'League Rankings', line: 'Power rankings for every team in your league.', route: 'Teams', tab: 'rankings', leagueScoped: true, icon: 'podium-outline', color: accentFor('league-rankings') },
 
   { id: 'commissioner', group: 'league', name: 'Commissioner', line: 'League integrity, plus a trade veto calculator.', pro: true, route: 'Commissioner', leagueScoped: true, icon: 'shield-checkmark-outline', color: accentFor('commissioner') },
   { id: 'playoff-odds', group: 'league', name: 'Playoff Odds', line: "Every team's chance at the playoffs.", pro: true, route: 'Teams', tab: 'playoff', leagueScoped: true, icon: 'podium-outline', color: accentFor('playoff-odds') },
@@ -68,7 +68,7 @@ export const FEATURE_ITEMS: readonly FeatureItem[] = [
   { id: 'games', group: 'league', name: 'Games', line: "What-if simulator and weekly pick'em.", route: 'Games', leagueScoped: true, icon: 'game-controller-outline', color: accentFor('games') },
   { id: 'league-recaps', group: 'league', name: 'League Recaps', line: "Your league's weekly recap, stories, and your lineup roundup.", route: 'Recap', leagueScoped: true, icon: 'newspaper-outline', color: accentFor('league-recaps') },
 
-  { id: 'dashboard', group: 'keepup', name: 'Today', line: 'Your game plan and top moves for this week.', route: 'Dashboard', leagueScoped: true, icon: 'flash-outline', color: accentFor('dashboard') },
+  { id: 'dashboard', group: 'keepup', name: 'Today', line: 'Your game plan and top moves for this week.', route: 'Dashboard', leagueScoped: true, icon: 'home-outline', color: accentFor('dashboard') },
   { id: 'alerts', group: 'keepup', name: 'Alerts', line: 'Injuries, news and updates on your players.', route: 'Alerts', leagueScoped: true, icon: 'notifications-outline', color: accentFor('alerts') },
   { id: 'news', group: 'keepup', name: 'News', line: 'The latest NFL news.', route: 'News', leagueScoped: false, icon: 'globe-outline', color: accentFor('news') },
   { id: 'portfolio', group: 'keepup', name: 'Portfolio', line: 'Your standing across every saved league.', pro: true, route: 'Portfolio', leagueScoped: false, icon: 'layers-outline', color: accentFor('portfolio') },

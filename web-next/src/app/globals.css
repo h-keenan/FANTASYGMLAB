@@ -5696,6 +5696,27 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 }
 @media (prefers-reduced-motion: reduce) { :root { --press-scale-card: 1; } }
 
+/* Hover: what you can click answers the mouse (a real mouse or trackpad only, so a tap never leaves a stuck highlight). One tint for
+   rows and tabs, a small lift for the main buttons, a brighter edge for a card that opens. The app has no pointer, so it has none. */
+.side-link { border-radius: var(--radius-sm); transition: background-color var(--motion-instant) var(--ease-out); }
+.side-link[aria-current="page"] { border-start-start-radius: 0; border-end-start-radius: 0; }
+@media (hover: hover) and (pointer: fine) {
+  :root { --hover-tint: color-mix(in srgb, var(--color-text-primary) 8%, transparent); }
+  .side-link:not([aria-current="page"]):hover,
+  a.kit-row:hover, button.kit-row:hover,
+  .btn-ghost:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--hover-tint); }
+  [data-press="card"]:not([data-no-press]):hover:not(:active) { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--color-text-primary) 4%, transparent); }
+  .btn-primary:hover:not(:disabled):not([aria-disabled="true"]):not(:active),
+  .btn-danger:hover:not(:disabled):not([aria-disabled="true"]):not(:active) { transform: translateY(-1px); filter: brightness(1.07); }
+  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--hover-tint); border-color: var(--color-accent); }
+  .round-btn:hover:not(:disabled):not(:active), .quick-pill:hover:not(:disabled):not(:active) { filter: brightness(1.2); }
+  :where([role="tab"]:not([aria-selected="true"])):hover { background: var(--hover-tint); }
+  a.glass-surface:hover, button.glass-surface:hover, a:hover > .glass-surface { border-color: color-mix(in srgb, var(--color-accent) 60%, transparent); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .btn-primary:hover, .btn-danger:hover { transform: none !important; }
+}
+
 /* Content arriving: tab / route bodies and swapped-in content rise 6px and fade (--motion-standard). One class so every shell inherits it. */
 @keyframes content-in { from { opacity: 0; transform: translate3d(0, var(--motion-rise), 0); } to { opacity: 1; transform: none; } }
 .content-in { animation: content-in var(--motion-standard) var(--ease-out) both; }
@@ -6174,7 +6195,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv3-caption {
   margin-top: 8px;
   font-size: var(--text-label);
-  text-align: right;
+  text-align: center;
   color: var(--color-text-muted);
 }
 .lv3-card {
@@ -6190,9 +6211,50 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   line-height: 1.45;
   color: var(--color-text-secondary);
 }
-.lv3-card--lead {
-  border-color: var(--color-accent-strong);
+/* The phone on the front page: a picture of Today. Always the dark look, in both themes, like a screenshot. */
+.lv3-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(100%, 322px);
+  margin: 0 auto;
+  padding: 18px 13px;
+  border: 7px solid #2b3038;
+  border-radius: 46px;
+  background: linear-gradient(160deg, #04363c, #05070b 40%, #15122c);
+  box-shadow: 0 30px 60px rgb(0 0 0 / 0.45);
+  color: #f7f8fa;
+  --color-text-muted: #c3c9d2;
+  --color-accent: #67e8f9;
+  --color-success: #4ade80;
+  --color-success-soft: rgb(74 222 128 / 0.16);
+  --color-position-wr: #38bdf8;
+  --color-position-rb: #4ade80;
+  --helmet-rim: rgb(255 255 255 / 0.5);
 }
+.lv3-phone-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px; }
+.lv3-phone-top b { font-size: var(--text-title); letter-spacing: -0.02em; }
+.lv3-phone-top span { font-size: var(--text-label); color: var(--color-text-muted); }
+.lv3-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.06);
+}
+.lv3-tile--lead { border-color: rgb(103 232 249 / 0.4); }
+.lv3-tile > p { margin: 0; font-size: var(--text-body-sm); line-height: 1.4; color: #dfe3e9; }
+.lv3-tile .lv3-lead-title { font-size: var(--text-title-sm); }
+.lv3-tile--rows > .lv3-row + .lv3-row { padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 0.12); }
+.lv3-score { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-variant-numeric: tabular-nums; }
+.lv3-score b { font-size: var(--text-title); letter-spacing: -0.02em; }
+.lv3-score b[data-side="them"] { color: #98a0ac; }
+.lv3-win { display: flex; gap: 3px; }
+.lv3-win > i { height: 6px; border-radius: 999px; background: var(--color-accent); }
+.lv3-win > i + i { flex: 1; background: rgb(255 255 255 / 0.18); }
+.lv3-win-label { font-size: var(--text-body-sm); font-weight: 650; color: var(--color-accent); }
 .lv3-eyebrow {
   margin: 0;
   font-size: var(--text-body-sm);
@@ -6255,12 +6317,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
-}
-.lv3-meter[data-strong] > div {
-  font-weight: 650;
-}
-.lv3-meter[data-strong] b {
-  color: var(--color-success);
 }
 .lv3-meter > i {
   display: block;
