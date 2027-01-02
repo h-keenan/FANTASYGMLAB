@@ -42,4 +42,18 @@ describe("SimOfferCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Counter" }));
     expect(onCounter).toHaveBeenCalledWith(item);
   });
+
+  it("an offer made in a draft says when it ends, and once a pick in it is used Accept and Counter stop but Decline clears it", () => {
+    const open = { ...item, draft: { kind: "up", open: true, ended: null, ended_text: null, ends_text: "This offer ends when one of its picks is used, or when the draft ends." } } as unknown as SimInboxItem;
+    const { unmount } = render(<SimOfferCard item={open} week={4} busy={false} canTrade onRespond={vi.fn()} onCounter={vi.fn()} onOpenPlayer={vi.fn()} />);
+    expect(screen.getByTestId("sim-offer-draft-note")).toHaveTextContent("ends when one of its picks is used");
+    expect((screen.getByRole("button", { name: "Accept" }) as HTMLButtonElement).disabled).toBe(false);
+    unmount();
+    const ended = { ...item, draft: { kind: "up", open: false, ended: "pick_used", ended_text: "This offer ended: one of its picks was used.", ends_text: "x" } } as unknown as SimInboxItem;
+    render(<SimOfferCard item={ended} week={4} busy={false} canTrade onRespond={vi.fn()} onCounter={vi.fn()} onOpenPlayer={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("This offer ended: one of its picks was used.");
+    expect((screen.getByRole("button", { name: "Accept" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Counter" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Decline" }) as HTMLButtonElement).disabled).toBe(false);
+  });
 });

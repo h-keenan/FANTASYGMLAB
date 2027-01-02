@@ -5266,6 +5266,7 @@ export const api = {
   getLeagueWrapped: (leagueId: string) => authorizedRequest<{ wrapped?: unknown; reason?: string }>(`/v1/leagues/${encodeURIComponent(leagueId)}/wrapped`),
   // Dynasty mode and IR / taxi squads (game engine 1.2.0).
   getSimPicks: (gameId: string) => authorizedRequest<SimGameTypes.SimPicksResponse>(simDynastyPaths(gameId).picks),
+  getSimDraftTradeAssets: (gameId: string) => authorizedRequest<SimGameTypes.SimDraftTradeAssetsResponse>(simDynastyPaths(gameId).draftTradeAssets),
   moveSimPlayer: (gameId: string, body: { player_id: string; to: SimGameTypes.SimReserveMoveTo; make_room?: string; make_room_to?: SimGameTypes.SimMakeRoomTo }) =>
     authorizedRequest<SimGameTypes.SimLineupResponse>(simDynastyPaths(gameId).rosterMove, { method: "POST", jsonBody: body }),
   getSimOffseason: (gameId: string, pos?: string) =>
