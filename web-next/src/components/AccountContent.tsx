@@ -65,7 +65,7 @@ import { useRadioGroup } from "@/lib/useRadioGroup";
  * TOGGLEABLE_PUSH_CATEGORIES. */
 const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; description: string }> = [
   { value: "top_priority", label: "Top Priority moves", description: "The single most urgent recommendation for your roster" },
-  { value: "watch", label: "Watch items", description: "Worth knowing, not urgent" },
+  { value: "watch", label: "Watch items", description: "Less important updates" },
   { value: "recap", label: "Weekly recaps", description: "When a new League Recap is ready" },
   { value: "injury", label: "Injury updates", description: "A status change on your own roster (Questionable, Out, etc.)" },
   { value: "team_situation", label: "Team Situation reminder", description: "A one-time nudge to set rebuilding, competing, or balanced" },
@@ -74,7 +74,7 @@ const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; descript
   { value: "trade_deadline", label: "Trade deadline", description: "Two weeks out, one week out, and the deadline week itself" },
   { value: "waiver_reminder", label: "Waiver reminders", description: "The day before waivers process, and when a free agent you can add right now would help your lineup. Only when you have a clear need" },
   { value: "weekly_roundup", label: "Weekly roundup", description: "Tuesday after games: what you left on the bench and whether you could have known" },
-  { value: "sim_week_ready", label: "Fantasy Sim and basketball alerts", description: "Off by default: when your Fantasy Sim week has been waiting for you, plus basketball pick alerts" },
+  { value: "sim_week_ready", label: "Fantasy Sim and basketball alerts", description: "A Fantasy Sim week waiting for you, and basketball picks. Off by default." },
 ];
 
 /** Same wording the onboarding picker uses (lib/experienceCopy.ts

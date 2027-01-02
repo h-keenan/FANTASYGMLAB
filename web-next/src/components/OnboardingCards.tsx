@@ -34,13 +34,11 @@ import {
   BACK_LABEL,
   FINISH_LABEL,
   HOW_POINTS,
-  LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
   NO_LEAGUE_PRACTICE_LABEL,
   NFL_TEAMS,
   ONBOARDING_CARDS,
-  ONBOARDING_VISUALS,
   PRE_LEVEL_STEPS,
   PLAY_LABEL,
   PRACTICE_POINTS,
@@ -264,12 +262,6 @@ export function OnboardingCards({
           <div key={key} className={`onboarding-section onboarding-slide onboarding-slide--${direction}`} data-step={key}>
             <h1 className="onboarding-headline onboarding-headline--sm">{card.title}</h1>
             <p className="onboarding-body">{key === "roles" ? rolesBody(team) : card.body}</p>
-            {ONBOARDING_VISUALS[key] ? (
-              <div className="onboarding-visual">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/landing/${ONBOARDING_VISUALS[key]}.webp`} alt={LANDING_VISUAL_ALT[ONBOARDING_VISUALS[key]!]} width={150} height={308} loading="lazy" />
-              </div>
-            ) : null}
 
             {key === "sports" && friendsOn ? (
               <ul className="ob-choices" aria-label="Sports" data-testid="onboarding-sports-cards">

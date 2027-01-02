@@ -9,7 +9,7 @@ import { apiBases } from "@/lib/seo/publicValues";
 import { bid, priorityAdd, waiverPlayer } from "@/lib/sampleTryData";
 import type { MatchupResponse, MatchupSuggestedMove, WaiversResponse } from "@/lib/api";
 
-export const REAL_EXAMPLE_LABEL = "Example decision using this week's real players, not your league";
+export const REAL_EXAMPLE_LABEL = "Example with this week's real players";
 
 export interface RealStartSit {
   move: MatchupSuggestedMove;

@@ -219,7 +219,7 @@ export function SimHub({
       id="sim.hub.about"
       title="What is this"
       label="What is Fantasy Sim"
-      parts={[{ key: "line", text: "Be the GM. Win the season.", strong: true }, { key: "tags", text: "Draft, trade, recaps", tone: "muted" }]}
+      parts={[{ key: "line", text: "Draft a team and play a full season.", strong: true }, { key: "tags", text: "Draft, trade, recaps", tone: "muted" }]}
       defaultOpen={first}
       testId="sim-hub-about"
     >

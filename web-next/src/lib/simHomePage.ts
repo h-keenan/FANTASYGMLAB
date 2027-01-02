@@ -105,9 +105,9 @@ function tilesFor(s: HomeSources): HomeTile[] {
   const tiles: HomeTile[] = [];
   if (s.daily.status === "on") {
     const kind = dailyCardKind(s.daily.data.you);
-    tiles.push({ key: "daily", title: "Daily Season", line: kind === "continue" ? "Keep playing" : kind === "finished" ? "See the board" : kind === "used" ? "Back tomorrow" : "New one today", icon: "calendar" });
+    tiles.push({ key: "daily", title: "Daily Season", line: kind === "continue" ? "Keep playing" : kind === "finished" ? "See the board" : kind === "used" ? "Back tomorrow" : "Play today's", icon: "calendar" });
   }
-  if (s.ranked.status === "on") tiles.push({ key: "ranked", title: "Ranked", line: "Climb the ranks", icon: "trophy" });
+  if (s.ranked.status === "on") tiles.push({ key: "ranked", title: "Ranked", line: "Win to move up a tier", icon: "trophy" });
   if (s.lobbies.status === "on") tiles.push({ key: "friends", title: "Friends leagues", line: "Start or join a league", icon: "people" });
   tiles.push({ key: "solo", title: "Solo game", line: "Play at your pace", icon: "flash" });
   if (s.gauntlet.status === "on" && ["signup", "waiting", "pool_stage", "knockout"].includes(s.gauntlet.data.stage)) {

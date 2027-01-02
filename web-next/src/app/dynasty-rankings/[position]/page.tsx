@@ -145,7 +145,7 @@ export default async function DynastyRankingsPage({ params }: { params: Promise<
         .
       </p>
       <AppCta
-        title="Rankings for your league, not a generic one"
+        title="See these ranked for your league"
         body={`These are default-settings values. FantasyDesk re-values every ${names.singular} for your league's scoring and roster, then tells you which trades and waiver moves to make.`}
         campaign="rankings_page"
         content={key}

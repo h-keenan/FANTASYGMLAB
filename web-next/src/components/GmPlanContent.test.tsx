@@ -155,7 +155,7 @@ const BASE_RESPONSE: GmPlanResponse = {
     {
       key: "trade_opportunities",
       title: "Trade Opportunities",
-      framing: "Prioritize offers that add youth and future draft capital.",
+      framing: "Look for offers that add younger players and draft picks.",
       status: "signal_found",
       watch_for: "",
       items: [tradeItem({})],
@@ -367,9 +367,9 @@ describe("GmPlanContent", () => {
       expect(screen.getByRole("tab", { name: /^Rebuilding/, selected: true })).toBeInTheDocument();
       // One line up front; the full reason opens on tap.
       expect(screen.getByText("Rebuilding: Youth + picks")).toBeInTheDocument();
-      expect(screen.queryByText("Prioritize youth and future draft capital")).not.toBeInTheDocument();
+      expect(screen.queryByText("Younger players and draft picks first")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /Rebuilding stance\. Show why/ }));
-      expect(screen.getByText("Prioritize youth and future draft capital")).toBeInTheDocument();
+      expect(screen.getByText("Younger players and draft picks first")).toBeInTheDocument();
     });
 
     it("draws the stance choices on the shared input surface with its radius, not a square black box", () => {

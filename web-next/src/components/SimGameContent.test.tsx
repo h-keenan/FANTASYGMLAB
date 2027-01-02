@@ -356,7 +356,7 @@ describe("SimGameContent", () => {
     mocked.getSimGameOptions.mockResolvedValue(options());
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [] });
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
-    expect(await screen.findByText("Be the GM. Win the season.")).toBeInTheDocument();
+    expect(await screen.findByText("Draft a team and play a full season.")).toBeInTheDocument();
   });
 
   it("blocks a second game for a Free account and offers Pro", async () => {

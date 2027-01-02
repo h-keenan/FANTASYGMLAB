@@ -87,7 +87,7 @@ const RecapShareCard = forwardRef<View, { leagueName: string; recap: WeeklyRecap
           </AppText>
         }
       >
-        <AppText style={styles.kicker}>LEAGUE MEMORY · WEEK {recap.week}</AppText>
+        <AppText style={styles.kicker}>RECAP · WEEK {recap.week}</AppText>
         <AppText style={styles.headline}>{recap.headline}</AppText>
 
         <View style={styles.hairline} />
