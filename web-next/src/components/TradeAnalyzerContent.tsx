@@ -28,7 +28,9 @@ import {
 } from "@/lib/api";
 import { trackUse } from "@/lib/analytics";
 import { isCompletedShare } from "@/lib/shareImage";
-import { cautionDetail, cautionShareLine, verdictCautions } from "@/lib/tradeCautions";
+import { toPitchAsset } from "@/lib/shareCard/analyzerShare";
+import { cautionDetail, verdictCautions } from "@/lib/tradeCautions";
+import { tradeOfferText } from "@/lib/tradePitch";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { teamPickerLabel } from "@/lib/teamLabel";
 import { pickCompactLabel, pickProjectionLine } from "@/lib/tradeIdeaPick";
@@ -215,12 +217,8 @@ function ShareVerdictButton({
       .catch(() => {});
   };
 
-  const title = partnerTeamName ? `Trade vs. ${partnerTeamName}` : "Trade analysis";
-  const text =
-    `${title}: ${verdict.ui_verdict} (${verdict.band})\n` +
-    `You send: ${label(sendAssets)}\nYou get: ${label(receiveAssets)}\n` +
-    `Trade score: ${formatTradeGain(tradeScoreOf(verdict))}` +
-    (cautionShareLine(verdict) ? `\n${cautionShareLine(verdict)}` : "");
+  const title = partnerTeamName ? `Trade offer for ${partnerTeamName}` : "Trade offer";
+  const text = tradeOfferText({ partnerName: partnerTeamName, send: sendAssets.map(toPitchAsset), receive: receiveAssets.map(toPitchAsset) });
 
   // Branded PNG (QR + "For <partner>") drawn in the browser from the
   // analysis already on screen (no server call, no quota use). It is built

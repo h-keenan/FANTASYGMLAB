@@ -20,7 +20,8 @@ import { valuationLensLabel } from "@/lib/valuationLens";
 
 import { OG_SIZE, SHARE_FONT_FAMILY, STORY_SIZE, ShareBackdrop, type ShareBrandAssets } from "./frame";
 import { PlayerShareCard } from "./playerCard";
-import { TradeShareCard, type TradePitch } from "./tradeCard";
+import { ideaPitch } from "./analyzerShare";
+import { TradeShareCard, type TradeCardPitch } from "./tradeCard";
 
 export type ShareFormat = "story" | "og";
 
@@ -196,8 +197,8 @@ export interface TradeCardOptions {
   /** The signed-in manager's own team (name + Sleeper avatar URL), when known. */
   myTeamName?: string | null;
   myAvatarUrl?: string | null;
-  /** Trade Analyzer card: pitch to the partner instead of a verdict. */
-  pitch?: TradePitch;
+  /** What the card says; defaults to the offer this idea makes to the other manager. */
+  pitch?: TradeCardPitch;
 }
 
 export async function renderTradeCardPng(idea: TradeIdea, lens: string, options: TradeCardOptions = {}): Promise<ArrayBuffer> {
@@ -216,7 +217,7 @@ export async function renderTradeCardPng(idea: TradeIdea, lens: string, options:
       images={{ headshots, partnerAvatar, myAvatar }}
       lens={valuationLensLabel(lens)}
       myTeamName={options.myTeamName}
-      pitch={options.pitch}
+      pitch={options.pitch ?? ideaPitch(idea)}
       {...shareSize(format)}
     />,
     format,

@@ -46,13 +46,3 @@ export function cautionDetail(caution: TradeCaution, verdictBand?: string): stri
   const now = verdictBand ? titleCase(verdictBand) : "Accept";
   return `${base} Label eased, from ${titleCase(caution.softened_from)} to ${now}.`.trim();
 }
-
-/** One sentence for plain-text and image share output: the tag, so a shared
- * label never hides why it was softened. Empty when there is no caution.
- * The untouchable note is the person's own list, so it never goes on a shared card. */
-export function cautionShareLine(verdict: VerdictWithCautions | null | undefined): string {
-  const tags = verdictCautions(verdict)
-    .filter((c) => c.code !== "untouchable_sent")
-    .map((c) => c.tag.trim().replace(/[.\s]+$/, ""));
-  return tags.length ? `${tags.join("; ")}.` : "";
-}

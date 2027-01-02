@@ -1434,8 +1434,6 @@ export interface TradePackage {
 export interface TradeIdea {
   /** Short neutral line on why the idea fits (or not) the partner: need, posture, age. */
   partner_fit_reason?: string;
-  /** Share card only: a caution tag that travels with a softened verdict label. */
-  caution_tag?: string;
   /** Set when the idea would overfill the roster; its numbers already include the cuts. */
   roster_overflow?: RosterOverflow | null;
   partner_team_name: string;
