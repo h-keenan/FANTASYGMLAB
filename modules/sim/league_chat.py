@@ -402,9 +402,11 @@ def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None,
     if (why := can_chat(league, prefs, state)) not in ("", "chat_off"):
         return say(why, **({"terms": {"version": TERMS_VERSION, "points": list(TERMS)}} if why.startswith("terms") else {}))
     mute = _need(mute_got)
+    mine = next((m for m in members if str(m["user_id"]) == viewer and m.get("tid")), None)  # your own team: the header's crest is this team's, the colour it has on every page
     base = {"can_send": can_chat(league, prefs, state, muted=mute is not None, sending=True) == "", "muted": mute is not None, "off": why == "chat_off",
             "max_chars": chat_text.MAX_CHARS,
-            "league": {"name": str(league.get("name") or ""), "status": league.get("status"), "commissioner": _is_commissioner(league, viewer)}}  # what the screen's header needs
+            "league": {"name": str(league.get("name") or ""), "status": league.get("status"), "commissioner": _is_commissioner(league, viewer),
+                       **({"team_id": str(mine["tid"]), "team_name": str(mine.get("team_name") or "")} if mine else {})}}  # what the screen's header needs
     if why == "chat_off":
         return say(messages=[], gone=[], recent=[], unread=0, unread_more=False, has_more=False, next_before=None, latest=0, **base)
     page = _count(limit, PAGE, 1, MAX_PAGE)

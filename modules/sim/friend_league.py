@@ -26,7 +26,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
-from modules.sim import draft_config, friend_rules
+from modules.sim import crest_slots, draft_config, friend_rules
 from modules.sim import friend_clock as clock
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
@@ -238,7 +238,8 @@ def _edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, 
         values: dict[str, Any] = {"settings": host, "teams": teams, "week_hours": hours}
         if rule_changes or ("rules" in row and rules != friend_rules.stored(row)):
             kept = (row.get("rules") or {}).get("lobby")  # what the commissioner tools keep in the same JSON (who was removed) is never dropped by an edit
-            values["rules"] = {**rules, **({"lobby": kept} if kept else {})}
+            slots = (row.get("rules") or {}).get(crest_slots.KEY)  # nor is anybody's crest slot
+            values["rules"] = {**rules, **({"lobby": kept} if kept else {}), **({crest_slots.KEY: slots} if slots else {})}
         if lobbies.update_settings(lid, int(row.get("settings_rev") or 0), values):
             append_change(leagues, lid, "settings_changed", user_id, {"changes": changes}, now)
             return reply(row=lobbies.by_id(lid), changed=changes)
@@ -369,13 +370,17 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         began = draft_config.parse_time(draft_config.iso_z(datetime.fromisoformat(str(row["started_at"]).replace("Z", "+00:00")))) if row.get("started_at") else now
         at = draft_config.concrete_start(began, teams=t["teams"], rounds=draft_config.rounds_of(t, t["teams"]), seconds=live["seconds"], kickoff=kickoff)
         rules = {**rules, "draft": {"type": "live", "start_at": draft_config.iso_z(at), "seconds": live["seconds"], "manual": True}}
+    league_rules: dict[str, Any] | None = None  # the host's rules as before, with the final crest slots (= team ids) beside them; a lobby that set no rule carries only the slots
+    if row.get("rules"):
+        crest = crest_slots.for_start(row, seated(lobbies.members([lid])[lid], int(t["teams"])))
+        league_rules = {crest_slots.KEY: crest} if set(row["rules"]) <= {crest_slots.KEY} else {**rules, crest_slots.KEY: crest}
     leagues.create_league({
         "id": lid, "name": str(row["name"])[:40], "variant": "private", "ranked": False, "status": "open", "cadence_hours": t["week_hours"],
         "teams": t["teams"], "season_days": friend_rules.season_weeks(t["teams"], rules["playoff_teams"]), "opens_at": iso(now), "starts_at": iso(now),
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
         "host_user_id": str(row["host_user_id"]) if row.get("host_user_id") else None, "settings": {**{k: t[k] for k in fs.HOST_KEYS}, **new_game_flags(shared=True, real=row.get("real_season") is not None, live_draft=draft_config.stored_of(row) is not None, seats=True),  # one shared list of rules for every new game (game_types.new_game_flags)
                                                                                          **({"game_clock": zone} if row.get("real_season") is None and (zone := clock.chosen_clock(row) or clock.pending_clock(time_zone)) else {})},  # autosub: a NEW league only, never a real NFL league  # a NEW league's AI drafts ignore age; older rows replay as they did
-        **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
+        **({"rules": league_rules} if league_rules else {}),  # only a lobby whose host set a rule, or that stored crest slots, has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })
     for m in seated(lobbies.members([lid])[lid], int(t["teams"])):  # never more people than teams
@@ -537,6 +542,9 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
     again and the change log is left empty: a list does not show it, the lobby page does."""
 
     out = dict(view)
+    slots = crest_slots.resolve(row, lobby_members)  # one crest slot per person from the lobby on (a running league's slot is the team id, set below)
+    out["members"] = [{**m, "crest_slot": slots.get(str(src["user_id"]))} for m, src in zip(view["members"], lobby_members)]
+    out["crest_slot"] = slots.get(user_id)
     t = fs.terms(row)
     out["settings"] = {**fs.summary(t), "current": t, "editable": bool(view["is_host"] and not view["started"])}
     rules = friend_rules.stored(row)
@@ -591,7 +599,7 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
     open_ids = [t for t in ((league or {}).get("open_seats") or []) if not any(str(m.get("tid") or "") == str(t) for m in members)]
     out.update({
         "members": [{"team_name": _name(m, user_id) or "A manager", "is_host": str(m["user_id"]) == host, "is_you": str(m["user_id"]) == user_id,
-                     "team_id": str(m["tid"]) if m.get("tid") else None} for m in members],
+                     "team_id": str(m["tid"]) if m.get("tid") else None, "crest_slot": _slot_of(m.get("tid"))} for m in members],
         "seats_filled": len(members), "seats_open": len(open_ids), "ai_seats": max(0, int(row["teams"]) - len(members)), "can_start": False,
         "open_seats": _open_seats(leagues, lid, open_ids, league) if open_ids else [],
         "removed": any(str(m["user_id"]) == user_id and m.get("status") == "removed" for m in everyone),
@@ -609,6 +617,12 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
     return out
 
 
+def _slot_of(tid: Any) -> int | None:
+    """A running league's crest slot is its team id (modules/sim/crest_slots.py)."""
+
+    return int(tid) if tid is not None and str(tid).isdigit() and int(tid) >= 1 else None
+
+
 def _open_seats(leagues: LeagueStore, league_id: str, open_ids: list[Any], league: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """The seats a new person could take with the code: team id and team name only."""
 
@@ -618,7 +632,7 @@ def _open_seats(leagues: LeagueStore, league_id: str, open_ids: list[Any], leagu
         snap = core.get_snapshot(leagues, league_id)
     except SimStoreError:
         return []
-    return [{"team_id": str(t), "team_name": snap.team(str(t)).name} for t in sorted(open_ids, key=lambda t: (len(str(t)), str(t))) if str(t) in snap.tids]
+    return [{"team_id": str(t), "crest_slot": _slot_of(t), "team_name": snap.team(str(t)).name} for t in sorted(open_ids, key=lambda t: (len(str(t)), str(t))) if str(t) in snap.tids]
 
 
 def _waiver_view(row: Mapping[str, Any], *, editable: bool | None = None) -> dict[str, Any]:

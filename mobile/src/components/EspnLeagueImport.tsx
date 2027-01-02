@@ -330,7 +330,7 @@ export default function EspnLeagueImport({
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
                   >
-                    <TeamAvatar avatarId={null} name={team.team_name} size={36} style={styles.teamAvatar} />
+                    <TeamAvatar avatarId={null} name={team.team_name} seat={team.roster_id} size={36} style={styles.teamAvatar} />
                     <View style={styles.teamText}>
                       <AppText style={styles.teamName}>
                         {team.team_name}

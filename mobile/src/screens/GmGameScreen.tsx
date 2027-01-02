@@ -1042,6 +1042,7 @@ function SetupForm({
                 <SetupChoiceRow
                   key={row.league_id}
                   avatarName={row.league_name || row.league_id}
+                  leagueId={row.league_id}
                   selected={state.leagueId === row.league_id}
                   label={row.league_name || row.league_id}
                   onPress={() => setState((prev) => ({ ...prev, leagueId: row.league_id, rosterId: '' }))}
@@ -1061,6 +1062,7 @@ function SetupForm({
                     <SetupChoiceRow
                       key={team.roster_id}
                       avatarName={team.team_name}
+                      seat={team.roster_id}
                       selected={state.rosterId === team.roster_id}
                       label={`${simLeagueTeamLabel(team)}${team.is_you ? ' (you)' : ''}`}
                       onPress={() => set('rosterId', team.roster_id)}

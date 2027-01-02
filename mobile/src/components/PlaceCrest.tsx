@@ -11,7 +11,7 @@ import type { SwitcherCrest } from '../lib/placeSwitcher.ts';
 export default function PlaceCrest({ crest, name, size = 36 }: { crest: SwitcherCrest; name: string; size?: number }) {
   const { colors } = useThemeMode();
   if (crest.kind === 'league') return <LeagueCrest leagueId={crest.seed} name={name} size={size} />;
-  if (crest.kind === 'sim') return <SimCrest name={crest.seed} size={size} />;
+  if (crest.kind === 'sim') return <SimCrest name={crest.seed} seat={crest.seat} size={size} />;
   return (
     <View testID={`place-crest-${crest.kind}`} style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accentMuted, borderColor: colors.glassBorder }]}>
       <TabIcon name={crest.kind === 'all' ? 'leagues' : 'fantasySim'} color={colors.accentOnTint} size={Math.round(size * 0.55)} />

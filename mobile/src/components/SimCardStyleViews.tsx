@@ -10,7 +10,7 @@ import PressableScale from './PressableScale';
 import SectionHeading from './SectionHeading';
 import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
-import { SimTeamLogo } from './SimTeamIdentity';
+import { SimPersonLogo } from './SimTeamIdentity';
 import { useLeagueLoad } from './SimLeagueHooks';
 import Tag from './Tag';
 import { withAlpha } from './ToneBadge';
@@ -123,7 +123,7 @@ export function CardRing({ card, children }: { card: CardStyleRef | null | undef
 
 const FACE_HEIGHT = 120;
 
-function Tile({ option, teamName, onPick, busy }: { option: CardStyleOption; teamName: string; onPick: (id: string) => void; busy: boolean }) {
+function Tile({ option, teamName, username, onPick, busy }: { option: CardStyleOption; teamName: string; username?: string | null; onPick: (id: string) => void; busy: boolean }) {
   const { colors } = useThemeMode();
   const look = cardLook(option.id);
   const chosen = option.state === 'chosen';
@@ -144,7 +144,7 @@ function Tile({ option, teamName, onPick, busy }: { option: CardStyleOption; tea
       <View style={[tileStyles.ring, { borderColor: chosen ? colors.accentStrong : 'transparent' }]}>
         <View style={[tileStyles.face, { backgroundColor: colors.surfaceSolid, opacity: locked ? 0.5 : 1 }]}>
           <CardSkin look={look} radius={radii.md} />
-          <SimTeamLogo name={teamName} size="row" />
+          <SimPersonLogo name={teamName} username={username} size="row" />
           <View style={[tileStyles.bar, { width: '56%', backgroundColor: colors.textSecondary, opacity: 0.55 }]} />
           <View style={[tileStyles.bar, { width: '32%', backgroundColor: colors.textSecondary, opacity: 0.35 }]} />
         </View>
@@ -184,7 +184,7 @@ const tileStyles = StyleSheet.create({
  * Hidden when the server says card styles are not there (table missing or the feature off); a failed read says so with Try again and
  * never reads as "nothing earned". Web twin: CardStylePicker in SimCardStyles.tsx.
  */
-export function CardStylePicker({ teamName, onWorn }: { teamName: string; onWorn?: (card: CardStyleRef) => void }) {
+export function CardStylePicker({ teamName, username, onWorn }: { teamName: string; username?: string | null; onWorn?: (card: CardStyleRef) => void }) {
   const { colors } = useThemeMode();
   const res = useLeagueLoad<CardStylesResponse>(useCallback(() => api.getCardStyles(), []), () => null, CARD_STYLE_LOAD_ERROR, 'card-styles');
   const [saved, setSaved] = useState<CardStylesResponse | null>(null);
@@ -220,7 +220,7 @@ export function CardStylePicker({ teamName, onWorn }: { teamName: string; onWorn
       <SectionHeading title={CARD_STYLE_TITLE} caption={CARD_STYLE_NOTE} />
       <Surface>
         <View accessibilityRole="radiogroup" style={grid}>
-          {shown.map((o) => <Tile key={o.id} option={o} teamName={teamName} onPick={(id) => void pick(id)} busy={busy} />)}
+          {shown.map((o) => <Tile key={o.id} option={o} teamName={teamName} username={username} onPick={(id) => void pick(id)} busy={busy} />)}
         </View>
         {error ? <AppText accessibilityLiveRegion="polite" style={{ marginTop: spacing.md, fontSize: FS.bodySm, color: colors.textSecondary }}>{error}</AppText> : null}
       </Surface>

@@ -58,7 +58,7 @@ function Seats({ code, invite }: { code: string; invite: SimInviteData }) {
               <Icon name="plus" size="sm" />
             </span>
           ) : (
-            <SimTeamLogo name={s.name ?? "?"} size="card" />
+            <SimTeamLogo name={s.name ?? "?"} seat={s.slot} size="card" />
           )}
         </li>
       ))}

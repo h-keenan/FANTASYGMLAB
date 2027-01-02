@@ -62,7 +62,7 @@ import { queryClient } from '../lib/queryClient';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { queryKeys } from '../lib/queryKeys';
 import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
-import TeamAvatar from '../components/TeamAvatar';
+import { teamAvatarUri } from '../components/TeamAvatar';
 import {
   CONNECT_BACK_LABEL,
   CONNECT_CONTINUE_LABEL,
@@ -1263,7 +1263,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                       disabled={addBusy}
                       onPress={() => setAddSelected((current) => togglePick(current, item.league_id, pickLimit(slots)))}
                     >
-                      <TeamAvatar avatarId={item.avatar_url} name={item.name} size={36} />
+                      <LeagueCrest leagueId={item.league_id} name={item.name} avatarUrl={item.avatar_url ? teamAvatarUri(item.avatar_url) : null} size={36} />
                       <View style={styles.addOptionText}>
                         <AppText style={styles.addOptionName} numberOfLines={1}>
                           {item.name || item.league_id}

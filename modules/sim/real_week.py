@@ -80,8 +80,8 @@ def real_league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]
     """The frozen players, schedule and teams of a real league. The pool is real players keyed by their gsis id; every simulated model
     (defense strength, injuries, depth charts, usage caps) is off, so nothing hidden can reach an AI GM."""
 
-    settings = GameSettings.parse({**(league.get("settings") or {}), "teams": int(league["teams"]), "user_slot": 1, "auto_lineup": False,
-                                   "include_def": True})
+    settings = GameSettings.parse({**(league.get("settings") or {}), "teams": int(league["teams"]), "user_slot": int(core.member_tids(league, members)[0]),
+                                   "auto_lineup": False, "include_def": True})
     settings = dataclasses.replace(settings, defense_v=0, world_v=0, incumbent_v=0, injury_v=0, watch_v=0)
     waiver = friend_rules.waiver_of(league) if league.get("variant") == "private" else {"mode": "worst", "budget": None}
     if waiver["mode"] != "worst":  # the commissioner's waiver rule (rolling order or a budget with bids), frozen with the snapshot as in every friend league
@@ -89,10 +89,7 @@ def real_league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]
     pool = pool_loader(settings)
     snap = build_snapshot(pool.rows, pool.bye_weeks, settings, int(league["seed"]), user_team_name=str(members[0]["team_name"]),
                           scoring_model="", notes=pool.notes)
-    teams = list(snap.teams)
-    for i, m in enumerate(members):
-        teams[i] = dataclasses.replace(teams[i], name=str(m["team_name"])[:core.TEAM_NAME_MAX], owner="Manager")
-    return dataclasses.replace(snap, teams=tuple(teams))
+    return core.seat_teams(snap, members, core.member_tids(league, members))
 
 
 # ---------------------------------------------------------------- settle

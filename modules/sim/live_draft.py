@@ -332,13 +332,14 @@ def _lot(seed: Any, tid: str) -> str:
     return hashlib.sha256(f"{seed}:draftorder:{tid}".encode()).hexdigest()
 
 
-def initial_order(league: Mapping[str, Any], people: int, teams: int) -> list[str]:
+def initial_order(league: Mapping[str, Any], people: int, teams: int, seated: list[str] | None = None) -> list[str]:
     """Round one's order: drawn by lot over every team, or the people in the order the commissioner set (the seats were dealt in that order)
     followed by the AI GMs by lot. A fixed function of the league's seed, so a rerun after a crash draws the same order."""
 
     tids = [str(i + 1) for i in range(teams)]
     if friend_rules.stored(league)["draft_order"]["mode"] == "set":
-        return tids[:people] + sorted(tids[people:], key=lambda t: _lot(league["seed"], t))
+        first = list(seated) if seated is not None else tids[:people]  # the people in the order the commissioner set (their team ids are their crest slots)
+        return first + sorted((t for t in tids if t not in first), key=lambda t: _lot(league["seed"], t))
     return sorted(tids, key=lambda t: _lot(league["seed"], t))
 
 
@@ -362,17 +363,18 @@ def open_room(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool
     cfg = draft_config.stored_of(league)
     state = GameState(snap)
     em = Emitter(state, snap)
-    for i, m in enumerate(members):
-        em.emit(0, "engine", "seat_join", tid=str(i + 1))
+    tids = core.member_tids(league, members)
+    for tid in tids:
+        em.emit(0, "engine", "seat_join", tid=tid)
     friend_rules.emit_switches(em, league)
     kickoff = first_kickoff(store, league)  # a real league: the draft is over when the season's first game starts, whatever was paused or added
     stop = {} if kickoff is None else {"finish_by": epoch(kickoff)}
     if cfg.get("manual"):  # the commissioner starts it; the league's start_at is only when it starts by itself
         stop["manual"] = True
     em.emit(0, "engine", "draft_open", **stop, seconds=cfg["seconds"], start_at=draft_config.epoch(cfg["start_at"]), ai_pause=room_rules.AI_PAUSE,
-            order=initial_order(league, len(members), len(snap.tids)))
-    for i, m in enumerate(members):
-        store.set_member(lid, str(m["user_id"]), {"tid": str(i + 1)})
+            order=initial_order(league, len(members), len(snap.tids), tids))
+    for tid, m in zip(tids, members):
+        store.set_member(lid, str(m["user_id"]), {"tid": tid})
     try:
         store.append_events(lid, em.events)
     except GameConflict:  # another runner wrote the same opening between our check and our write

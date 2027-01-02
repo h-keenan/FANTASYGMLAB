@@ -57,6 +57,12 @@ def moves_of(state, tid):
 # ------------------------------------------------------------------ the lobby and the rules text
 
 
+def _rules(env, lid):
+    """The league's stored rules without its crest slots (modules/sim/crest_slots.py): a friends league now carries its slots beside its rules."""
+
+    return {k: v for k, v in (env.store.get(lid)["rules"] or {}).items() if k != "crest"}
+
+
 def test_switches_default_on_are_shown_before_joining_and_stored_only_when_changed():
     env = make_app()
     code = code_of(env, teams=8)
@@ -242,7 +248,7 @@ def test_switching_both_ways_mid_season_counts_from_the_next_game_and_replays_th
     play(env, lid, 1)
     # the rows follow the log
     assert home(env, lid)["friend"]["rules"]["best_lineup"]["current"] is False
-    assert env.store.get(lid)["rules"] == {"best_lineup": False}
+    assert _rules(env, lid) == {"best_lineup": False}
     snap = core.get_snapshot(env.store, lid)
     final = state_of(env, lid)
     rebuilt = fold(snap, env.store.load_events(lid, 0))
@@ -290,10 +296,10 @@ def test_a_friends_league_has_the_ai_trade_switch_on_only_the_commissioner_chang
     play(env, lid, 4)
     assert len(_ai_ai(env, lid)) == made  # none after the switch
     state = state_of(env, lid)
-    assert state.switches == {"ai_team_trades": False} and env.store.get(lid)["rules"] == {"ai_team_trades": False}
+    assert state.switches == {"ai_team_trades": False} and _rules(env, lid) == {"ai_team_trades": False}
     snap = core.get_snapshot(env.store, lid)
     assert fold(snap, env.store.load_events(lid, 0)).digest() == state.digest()
-    assert post(env, "host", lid, "rules", ai_team_trades=True)["changed"] and state_of(env, lid).switches == {} and env.store.get(lid)["rules"] == {}
+    assert post(env, "host", lid, "rules", ai_team_trades=True)["changed"] and state_of(env, lid).switches == {} and _rules(env, lid) == {}
 
 
 def test_the_lobby_of_a_friends_league_can_start_with_the_ai_trade_switch_off_and_the_log_says_so_first():

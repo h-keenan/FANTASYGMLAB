@@ -380,7 +380,7 @@ export function EspnImportForm({
                       borderLeft: selected ? "var(--border-width-semantic) solid var(--color-accent)" : undefined,
                     }}
                   >
-                    <TeamAvatar name={team.team_name} size={36} />
+                    <TeamAvatar name={team.team_name} seat={team.roster_id} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold">{team.team_name}</span>
                       <span className="block text-xs" style={{ color: "var(--color-text-muted)" }}>

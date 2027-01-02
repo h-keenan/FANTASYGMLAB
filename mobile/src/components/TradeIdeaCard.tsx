@@ -398,6 +398,8 @@ export default function TradeIdeaCard({
       leagueName={leagueName}
       partnerTeamName={idea.partner_team_name}
       partnerTeamAvatarUrl={idea.partner_team_avatar_url}
+      partnerRosterId={idea.partner_roster_id}
+      myRosterId={idea.source_roster_id}
       partnerReason={idea.partner_fit_reason}
       sendPicks={shareAssetsToPicks(idea.package.send)}
       receivePicks={shareAssetsToPicks(idea.package.receive)}
