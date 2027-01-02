@@ -53,6 +53,10 @@ class DraftContext:
         if self.order is None:
             self.order = draft_order(snapshot)
             object.__setattr__(snapshot, "_draft_order", self.order)
+        if snapshot.settings.dtrade_v:  # the owner of each slot, not the slot's first holder (modules/sim/draft_slots.py)
+            from modules.sim import draft_slots
+
+            self.order = draft_slots.effective_order(snapshot, state, self.order)
         self.by_adp = getattr(snapshot, "_by_adp", None)
         if self.by_adp is None:
             self.by_adp = sorted(snapshot.players, key=lambda p: (snapshot.players[p].adp, p))
@@ -151,6 +155,10 @@ def _candidates(ctx: DraftContext, tid: str, n: int, limit: int = WINDOW) -> lis
     counts = ctx.counts(tid)
     roster_n = len(state.rosters[tid])
     picks_left = s.rounds - roster_n
+    if s.dtrade_v:  # a team may hold more or fewer picks than rounds: what is left is the slots it owns (this one included)
+        from modules.sim import draft_slots
+
+        picks_left = len(draft_slots._picks_held(snap, state, tid))
     forced = _forced_positions(s.slots, counts, picks_left)
     taken = ctx.taken()
     out = []
@@ -230,6 +238,10 @@ def run_ai_picks(ctx: DraftContext, em: Emitter, seed: int) -> list[dict[str, An
             break
         pid = choose_pick(ctx, tid, ctx.state.pick_index, seed)
         made.append(_emit_pick(ctx, em, tid, pid, False))
+    if ctx.snap.settings.dtrade_v and ctx.state.pick_index < ctx.total:  # the user is on the clock: an AI team may make an offer (game_draft_trade)
+        from modules.sim import game_draft_trade
+
+        game_draft_trade.maybe_offer(em, ctx.snap, ctx.state, seed)
     return made
 
 

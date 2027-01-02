@@ -67,6 +67,7 @@ class GameState:
         self.claims: list[dict[str, Any]] = []
         self.offers: list[dict[str, Any]] = []
         self.offer_keys: list[str] = []
+        self.draft_offers = 0  # dtrade_v 1: offers the AI teams made during drafts (a cap, see game_draft_trade); out of the digest while 0
         self.trades_made: dict[str, int] = {t.tid: 0 for t in snapshot.teams}
         self.transactions: list[dict[str, Any]] = []
         self.news: list[dict[str, Any]] = []
@@ -78,6 +79,10 @@ class GameState:
         # Dynasty (inert in every other mode; absent keys in an old checkpoint keep these defaults).
         self.season_no = 1  # the season in progress (or just finished, while in the offseason)
         self.pick_owner: dict[str, str] = {p.pid: p.owner for p in snapshot.start_picks}
+        if snapshot.settings.dtrade_v:  # dtrade_v 1: every slot of the startup draft is a pick its team owns until it is used (modules/sim/draft_slots.py)
+            from modules.sim import draft_slots
+
+            self.pick_owner.update({pid: pid.rsplit(":", 1)[1] for pid in draft_slots.all_slot_ids(snapshot)})
         self.created_picks: list[str] = sorted(self.pick_owner)  # every pick ever made: the conservation ledger
         self.spent_picks: list[dict[str, Any]] = []  # picks used in a rookie draft
         self.seasons: list[dict[str, Any]] = []  # one archive per finished season
@@ -248,6 +253,8 @@ class GameState:
                 del raw[key]
         for key in ("awards", "h2h_user", "h2h_since"):  # display history: left out always, so a save keeps its fingerprint whether or not it has any
             del raw[key]
+        if not raw.get("draft_offers"):
+            raw.pop("draft_offers", None)
         if not raw["seats"]:
             del raw["seats"]
         if not raw["wire"]:
@@ -355,6 +362,10 @@ def _draft_pick(state, snap, week, p):
     state.rosters[p["team"]].append(p["pid"])
     state.picks.append({"n": p["n"], "round": p["round"], "team": p["team"], "pid": p["pid"], "auto": bool(p.get("auto"))})
     state.pick_index = int(p["n"]) + 1
+    if snap.settings.dtrade_v:
+        from modules.sim import draft_slots
+
+        draft_slots.spend(state, snap, int(p["n"]), str(p["team"]))
     if p["pid"] in state.queue:
         state.queue.remove(p["pid"])
     if state.room is not None:  # a live draft: whose clock is next (modules/sim/draft_room.py)
@@ -628,6 +639,8 @@ def _realism_upgrade(state, snap, week, p):
 
 def _inbox_offer(state, snap, week, p):
     state.offers.append(dict(p))
+    if p.get("draft"):
+        state.draft_offers += 1
 
 
 def _inbox_response(state, snap, week, p):

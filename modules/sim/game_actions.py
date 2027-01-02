@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
+from modules.sim import draft_slots
 from modules.sim.game_ai import (
     AI_SEASON_TRADE_CAP,
     TradeDesk,
@@ -427,8 +428,8 @@ def enforce_roster_cap(em: Emitter, ev: Evaluator, tid: str) -> list[str]:
     never cut for: they must do it themselves before advancing."""
 
     snap, state = em.snap, em.state
-    if _is_the_user(snap, state, tid):
-        return []
+    if _is_the_user(snap, state, tid) or (snap.settings.dtrade_v and state.status == "drafting"):
+        return []  # (a draft under way is kept legal by draft_slots.roster_problem, so nobody is cut in the middle of it)
     params = team_params(snap, tid)
     cut: list[str] = []
     ev = Evaluator(snap, state)
@@ -471,6 +472,15 @@ def execute_trade(
     return {"team_a": a, "team_b": b, "give": list(give), "get": list(get), "source": source}
 
 
+def _draft_fit(snap: GameSnapshot, state: GameState, a: str, b: str, give: Sequence[str], get: Sequence[str]) -> None:
+    """dtrade_v 1, a draft under way: neither team may end with a roster it cannot fill or hold. Raises ``GameError`` with the reason in plain words."""
+
+    bad = draft_slots.offer_problem(snap, state, a, b, give, get)
+    if bad:
+        who = "You" if snap.team(bad[0]).is_user else snap.team(bad[0]).name
+        raise GameError(bad[1], bad[2].replace("a team", "you" if who == "You" else who), team=bad[0])
+
+
 def _gate_trade(snap: GameSnapshot, state: GameState, partner: str) -> None:
     closed = trade_window(snap, state)
     if closed == "wrong_phase":
@@ -488,6 +498,7 @@ def preview_trade(desk: TradeDesk, partner: str, give: Sequence[str], get: Seque
     validate_offer(snap, state, partner, give, get)
     _gate_trade(snap, state, partner)
     check_roster_room(snap, state, snap.user_team.tid, give, get)
+    _draft_fit(snap, state, snap.user_team.tid, partner, give, get)
     return desk.verdict(partner, give, get)
 
 
@@ -498,6 +509,7 @@ def send_trade(
     validate_offer(snap, state, partner, give, get)
     _gate_trade(snap, state, partner)
     check_roster_room(snap, state, snap.user_team.tid, give, get)
+    _draft_fit(snap, state, snap.user_team.tid, partner, give, get)
     key = offer_key(partner, give, get)
     if key in state.offer_keys:
         raise GameError("duplicate_offer", "You already made that offer this week.")
@@ -543,6 +555,11 @@ def respond_offer(
 
     if not all(owns(ai, p) for p in ai_gives) or not all(owns(user, p) for p in ai_gets):
         raise GameError("offer_invalid", "Those players have moved, so the offer is off.")
+    for pid in [*ai_gives, *ai_gets]:  # a draft: the pick on the clock is in no deal, even one that was made before it got there
+        refused = draft_slots.refusal(snap, state, pid)
+        if refused:
+            raise GameError("offer_invalid", "That pick is on the clock now, so the offer is off.")
+    _draft_fit(snap, state, user, ai, ai_gets, ai_gives)
     try:
         check_roster_room(snap, state, user, ai_gets, ai_gives)
         room = None

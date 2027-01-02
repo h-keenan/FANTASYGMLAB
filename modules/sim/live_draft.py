@@ -166,6 +166,10 @@ def queues_of(store: LeagueStore, lid: str) -> Callable[[], dict[str, list[str]]
 def make_ctx(snap: GameSnapshot, state: GameState) -> draft.DraftContext:
     ctx = draft.DraftContext(snap, state)
     ctx.order = room_rules.snake(state.room["order"], int(snap.settings.rounds))
+    if snap.settings.dtrade_v:
+        from modules.sim import draft_slots
+
+        ctx.order = draft_slots.effective_order(snap, state, ctx.order)
     return ctx
 
 
@@ -183,7 +187,12 @@ def why_not(ctx: draft.DraftContext, tid: str, n: int, pid: str) -> tuple[str, s
         return None
     pos = snap.players[pid].pos
     s = snap.settings
-    forced = draft._forced_positions(s.slots, ctx.counts(tid), s.rounds - len(state.rosters[tid]))
+    left = s.rounds - len(state.rosters[tid])
+    if s.dtrade_v:
+        from modules.sim import draft_slots
+
+        left = len(draft_slots._picks_held(snap, state, tid))
+    forced = draft._forced_positions(s.slots, ctx.counts(tid), left)
     if forced is not None and pos not in forced:
         return "lineup_needs", "Your team still needs " + " or ".join(sorted(forced)) + " to fill its starting lineup, so this pick has to be one."
     if pos in SINGLETON_POSITIONS:

@@ -516,9 +516,47 @@ class Evaluator:
             self._slot_cache = {t: i / max(1, n - 1) for i, t in enumerate(order)}
         return self._slot_cache.get(orig, FUTURE_SLOT_FRAC)
 
+    def draft_slot_value(self, pid: str) -> float | None:
+        """dtrade_v 1, a slot of the startup draft: what the player it is expected to become is worth, on the same scale as a player (the neutral lens). The
+        ``k``-th best player left (by the neutral worth, so a later pick is never worth more than an earlier one) is the one a pick ``k`` slots from now gets,
+        averaged with the next one so a single odd player does not set a price.
+        None when ``pid`` is not such a slot."""
+
+        from modules.sim import draft_slots
+
+        if self.state.status != "drafting" or not draft_slots.is_slot_id(self.snap, pid):
+            return None
+        n = draft_slots.overall_of(self.snap, self.state, pid)
+        if n is None:
+            return None
+        table = getattr(self, "_slot_table", None)
+        if table is None:
+            snap, state = self.snap, self.state
+            taken = {p["pid"] for p in state.picks}
+            late = int(snap.settings.rounds) - 2  # kickers and defenses are only taken in the last rounds
+            left = [p for p in sorted(snap.players, key=lambda x: (snap.players[x].adp, x)) if p not in taken]
+            table = {"early": [], "late": []}
+            for p in left:
+                table["late"].append(p)
+                if snap.players[p].pos not in ("K", "DEF"):
+                    table["early"].append(p)
+            table = {k: sorted((max(0.0, self.worth(USER_PARAMS, q)) for q in v), reverse=True)[: int(snap.settings.rounds) * int(snap.settings.teams) + 2] for k, v in table.items()}
+            table["late_round"] = late
+            self._slot_table = table
+        k = max(0, n - self.state.pick_index)
+        rnd = n // int(self.snap.settings.teams) + 1
+        row = table["late"] if rnd >= table["late_round"] else table["early"]
+        if not row:
+            return 0.0
+        a, b = row[min(k, len(row) - 1)], row[min(k + 1, len(row) - 1)]
+        return 0.5 * (a + b)
+
     def pick_value(self, pid: str) -> float:
         """The pick's market value on the 0-100 scale (what the rookie it becomes is worth)."""
 
+        slot = self.draft_slot_value(pid)
+        if slot is not None:
+            return slot
         season, rnd, orig = self.pick_parts(pid)
         years_out = max(0, season - self.draft_year_now())
         if self.econ:  # econ_v 1: the value of the rookie the pick becomes (average over the round when the slot is unknown)
