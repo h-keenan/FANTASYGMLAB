@@ -1,6 +1,5 @@
 import React, { forwardRef, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 import AppText from './AppText';
 
 import type { DraftPickAsset, RankedPlayer, TradeVerdict } from '../lib/api';
@@ -8,115 +7,29 @@ import { colors, radii, spacing, FS } from '../theme';
 import { confidenceLevelFor } from './ConfidenceMeter';
 import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
-import PositionBadge from './PositionBadge';
-import ShareCardChrome, { CARD_WIDTH, ShareConfidenceBars, ShareGlass } from './ShareCardChrome';
+import ShareCardChrome, { CARD_WIDTH, ShareConfidenceBars } from './ShareCardChrome';
 import TeamAvatar from './TeamAvatar';
 import { buildPartnerPitch, type PitchAsset } from '../lib/tradePitch';
 import { cautionShareLine } from '../lib/tradeCautions';
-import { formatTradeGain } from '../lib/liveDraft';
-import { LOW_CONFIDENCE_NOTE, TRADE_SHARE_COPY, plainTradeWhy } from '../lib/tradeShareCopy';
-import { overallRatingColor } from '../lib/percentile';
+import { LOW_CONFIDENCE_NOTE, TRADE_SHARE_COPY, plainTradeWhy, tradeValueLine, tradeVerdictTitle } from '../lib/tradeShareCopy';
 import Icon from './Icon';
 
-const CARD_HEIGHT = 620;
+const CARD_HEIGHT = 660;
 // Safety net only — NOT the fix. If some avatar never fires onLoad/onError
 // (e.g. a hung request), don't leave the share button stuck forever. The
 // real fix is waiting for PlayerAvatar's onLoadSettle below.
 const AVATAR_READY_TIMEOUT_MS = 4000;
-const MAX_ROWS = 3;
+const MAX_ROWS = 4;
 const WARNING = '#F59E0B';
 
-/** Verdict word color by band, same fairness-band tones as web's share card
- * (favorable green, fair neutral, overpay warm, major overpay red). */
-function bandColor(band: string, fallback: string): string {
-  const key = band.trim().toLowerCase();
-  if (key === 'favorable') return colors.successText;
-  if (key === 'fair') return colors.textPrimary;
-  if (key === 'slight overpay') return '#F59E0B';
-  if (key === 'major overpay') return colors.danger;
-  return fallback;
-}
-
-const HEADLINE_COLOR: Record<TradeVerdict['tone'], string> = {
-  accept: colors.accent,
-  counter: colors.premium,
-  decline: colors.warning,
-  fair: colors.textPrimary,
-  // Trade Hub's own suggestions — nobody has accepted or declined anything.
-  idea: colors.accent,
-};
-
 type Side = 'send' | 'get';
-const SIDE_COLOR: Record<Side, string> = { send: colors.danger, get: colors.success };
-const SIDE_TINT: Record<Side, string> = { send: colors.dangerMuted, get: colors.successMuted };
 
-/** Fixed-dark OVR ring (OvrGauge's look: tinted arc over a surface disc).
- * Not CircularProgressRing/OvrGauge: those read the live theme, and an
- * exported share image must look the same on every device and in light mode. */
-function ShareOvrRing({ rating, size = 28 }: { rating: number | null | undefined; size?: number }) {
-  if (rating == null || !Number.isFinite(rating)) return null;
-  const clamped = Math.max(0, Math.min(99, Math.round(rating)));
-  const tint = overallRatingColor(clamped, colors);
-  const stroke = Math.max(2.5, size * 0.11);
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.border} strokeWidth={stroke} fill={colors.surface} />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke={tint}
-          strokeWidth={stroke}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={`${(clamped / 100) * c} ${c}`}
-          rotation={-90}
-          origin={`${size / 2}, ${size / 2}`}
-        />
-      </Svg>
-      <AppText style={{ fontSize: size * 0.36, fontWeight: '900', color: tint }}>{clamped}</AppText>
-    </View>
-  );
-}
+const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
-function AssetRow({
-  player,
-  side,
-  trackKey,
-  onAvatarSettle,
-  tall,
-}: {
-  player: RankedPlayer;
-  side: Side;
-  trackKey: string;
-  onAvatarSettle: (key: string) => void;
-  tall: boolean;
-}) {
-  const meta = [player.team, player.age ? `Age ${player.age}` : null].filter(Boolean).join(' \u00b7 ');
-  if (tall) {
-    // One player on a side: a centered portrait card that fills the column.
-    return (
-      <View style={[styles.assetRow, styles.assetTall, { backgroundColor: SIDE_TINT[side], borderColor: `${SIDE_COLOR[side]}59` }]}>
-        <PlayerAvatar playerId={player.player_id} name={player.name} position={player.position} team={player.team} size={58} tier={player.tier} monogramOnly onLoadSettle={() => onAvatarSettle(trackKey)} />
-        <PlayerName name={player.name ?? 'Unknown'} style={styles.assetNameTall} />
-        <View style={styles.assetMetaRow}>
-          <PositionBadge position={player.position} />
-          <AppText style={styles.assetMeta} numberOfLines={1}>
-            {meta}
-          </AppText>
-        </View>
-        <View style={styles.tallBottom}>
-          <ShareOvrRing rating={player.overall_rating} size={34} />
-          {player.score != null ? <AppText style={styles.assetValueTall}>{Math.round(player.score).toLocaleString('en-US')}</AppText> : null}
-        </View>
-      </View>
-    );
-  }
+function AssetRow({ player, trackKey, onAvatarSettle }: { player: RankedPlayer; trackKey: string; onAvatarSettle: (key: string) => void }) {
+  const meta = [player.position, player.team || 'FA', player.age ? `age ${player.age}` : null].filter(Boolean).join(', ');
   return (
-    <View style={[styles.assetRow, { backgroundColor: SIDE_TINT[side], borderColor: `${SIDE_COLOR[side]}59` }]}>
+    <View style={styles.assetRow}>
       <PlayerAvatar
         playerId={player.player_id}
         name={player.name}
@@ -129,17 +42,11 @@ function AssetRow({
       />
       <View style={styles.assetTextGroup}>
         <PlayerName name={player.name ?? 'Unknown'} style={styles.assetName} />
-        <View style={styles.assetMetaRow}>
-          <PositionBadge position={player.position} />
-          <AppText style={styles.assetMeta} numberOfLines={1}>
-            {meta}
-          </AppText>
-        </View>
+        <AppText style={styles.assetMeta} numberOfLines={1}>
+          {meta}
+        </AppText>
       </View>
-      <View style={styles.assetRight}>
-        <ShareOvrRing rating={player.overall_rating} />
-        {player.score != null ? <AppText style={styles.assetValue}>{Math.round(player.score).toLocaleString('en-US')}</AppText> : null}
-      </View>
+      {player.score != null ? <AppText style={styles.assetValue}>{fmt(player.score)}</AppText> : null}
     </View>
   );
 }
@@ -149,6 +56,7 @@ const pickPitchAsset = (p: DraftPickAsset): PitchAsset => ({ kind: 'pick', score
 const sumScores = (players: RankedPlayer[], picks: DraftPickAsset[]) =>
   [...players.map((p) => p.score), ...picks.map((p) => p.score)].reduce<number>((s, v) => s + (Number(v) || 0), 0);
 
+/** One side of the exchange: label and total, then its rows. "I get" is green, "I send" is plain and muted. */
 function ExchangePanel({
   label,
   side,
@@ -157,7 +65,6 @@ function ExchangePanel({
   picks = [],
   keyPrefix,
   onAvatarSettle,
-  tall = false,
 }: {
   label: string;
   side: Side;
@@ -166,45 +73,34 @@ function ExchangePanel({
   picks?: DraftPickAsset[];
   keyPrefix: string;
   onAvatarSettle: (key: string) => void;
-  tall?: boolean;
 }) {
   const shown = players.slice(0, MAX_ROWS);
   const shownPicks = picks.slice(0, Math.max(0, MAX_ROWS - shown.length));
   const hidden = players.length + picks.length - shown.length - shownPicks.length;
+  const get = side === 'get';
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, get ? styles.panelGet : styles.panelSend]}>
       <View style={styles.panelHead}>
-        <View style={[styles.dot, { backgroundColor: SIDE_COLOR[side] }]} />
-        <AppText style={styles.panelLabel}>{label.toUpperCase()}</AppText>
-        {total != null ? <AppText style={styles.panelTotal}>{Math.round(total).toLocaleString('en-US')}</AppText> : null}
+        <AppText style={[styles.panelLabel, { color: get ? colors.successText : colors.textSecondary }]}>{label}</AppText>
+        {total != null ? <AppText style={[styles.panelTotal, { color: get ? colors.successText : colors.textSecondary }]}>{fmt(total)}</AppText> : null}
       </View>
-      {/* Rows share the column height, so a short side fills the same space as a long one. */}
-      <View style={styles.panelRows}>
-        {shown.map((player, i) => (
-          <AssetRow
-            key={`${player.player_id}-${i}`}
-            player={player}
-            side={side}
-            trackKey={`${keyPrefix}-${player.player_id ?? i}`}
-            onAvatarSettle={onAvatarSettle}
-            tall={tall}
-          />
-        ))}
-        {shownPicks.map((pick) => (
-          <View key={pick.pick_id} style={[styles.assetRow, tall && styles.assetTall, { backgroundColor: SIDE_TINT[side], borderColor: `${SIDE_COLOR[side]}59` }]}>
-            <View style={styles.pickBadge}>
-              <AppText style={styles.pickBadgeText}>{pick.round ? `R${pick.round}` : 'PK'}</AppText>
-            </View>
-            <View style={styles.assetTextGroup}>
-              <AppText style={styles.assetName} numberOfLines={2}>
-                {[pick.season, pick.round ? `Round ${pick.round}` : ''].filter(Boolean).join(' ') || pick.label || 'Draft pick'}
-              </AppText>
-              <AppText style={styles.assetMeta}>Draft pick</AppText>
-            </View>
-            {pick.score != null ? <AppText style={styles.assetValue}>{Math.round(pick.score).toLocaleString('en-US')}</AppText> : null}
+      {shown.map((player, i) => (
+        <AssetRow key={`${player.player_id}-${i}`} player={player} trackKey={`${keyPrefix}-${player.player_id ?? i}`} onAvatarSettle={onAvatarSettle} />
+      ))}
+      {shownPicks.map((pick) => (
+        <View key={pick.pick_id} style={styles.assetRow}>
+          <View style={styles.pickBadge}>
+            <AppText style={styles.pickBadgeText}>{pick.round ? `R${pick.round}` : 'Pick'}</AppText>
           </View>
-        ))}
-      </View>
+          <View style={styles.assetTextGroup}>
+            <AppText style={styles.assetName} numberOfLines={2}>
+              {[pick.season, pick.round ? `Round ${pick.round}` : ''].filter(Boolean).join(' ') || pick.label || 'Draft pick'}
+            </AppText>
+            <AppText style={styles.assetMeta}>Draft pick</AppText>
+          </View>
+          {pick.score != null ? <AppText style={styles.assetValue}>{fmt(pick.score)}</AppText> : null}
+        </View>
+      ))}
       {hidden > 0 ? <AppText style={styles.more}>{`+${hidden} more`}</AppText> : null}
     </View>
   );
@@ -212,11 +108,11 @@ function ExchangePanel({
 
 /**
  * The literal graphic that gets captured + shared, laid out like web-next's
- * trade share card (lib/shareCard/tradeCard) and the in-app Trade Hub card:
- * header, YOU SEND (red) / YOU GET (green) columns, the verdict chip + Balance
- * line + confidence meter, WHY, and the
+ * trade share card (lib/shareCard/tradeCard): the verdict in words and the
+ * value line, then "I get" (green) and "I send" (neutral, never red) with up to
+ * four rows a side, then confidence, caution and the plain why, and the
  * shared ShareCardChrome footer. Built from the same TradeVerdict data the
- * on-screen card shows. Rendered at a fixed 360x620 logical size so
+ * on-screen card shows. Rendered at a fixed 360x660 logical size so
  * react-native-view-shot's capture is consistent across devices.
  *
  * `onReadyChange` reports whether every rendered player headshot has
@@ -262,8 +158,7 @@ const TradeShareCard = forwardRef<View, {
   // Analyzer totals come from the assets themselves (players + picks).
   const sendSum = sendTotal ?? (pitchMode ? sumScores(sendPlayers, sendPicks) : undefined);
   const receiveSum = receiveTotal ?? (pitchMode ? sumScores(receivePlayers, receivePicks) : undefined);
-  const verdictColor = bandColor(band, HEADLINE_COLOR[verdict.tone]);
-  const balanceColor = gain > 0 ? colors.success : colors.textSecondary;
+  const valueColor = gain > 0 ? colors.successText : colors.textSecondary;
   const lowConfidence = (verdict.confidence || '').trim().toLowerCase().startsWith('low');
   const sendShown = sendPlayers.slice(0, MAX_ROWS);
   const receiveShown = receivePlayers.slice(0, MAX_ROWS);
@@ -302,46 +197,37 @@ const TradeShareCard = forwardRef<View, {
   const why = plainTradeWhy(verdict.rationale, partner);
   // A softened label never travels without its reason; numbers are untouched.
   const cautionLine = cautionShareLine(verdict);
-  const tall = sendPlayers.length + sendPicks.length <= 1 && receivePlayers.length + receivePicks.length <= 1;
-
   return (
     <ShareCardChrome
       ref={ref}
-      kind="Trade"
+      kind="Trade idea"
       height={CARD_HEIGHT}
       headerRight={
-        <AppText style={styles.leagueName} numberOfLines={1}>
-          {leagueName.toUpperCase()}
-        </AppText>
+        leagueName ? (
+          <AppText style={styles.leagueName} numberOfLines={1}>
+            {leagueName}
+          </AppText>
+        ) : null
       }
     >
-      <ShareGlass style={styles.matchup}>
-        <View style={styles.matchupSide}>
-          <TeamAvatar avatarId={null} name={me} size={30} />
-          <AppText style={styles.matchupName} numberOfLines={2}>
-            {me}
-          </AppText>
+      {pitch ? (
+        <AppText style={styles.title}>{pitch.headline}</AppText>
+      ) : (
+        <View>
+          <AppText style={styles.title}>{tradeVerdictTitle(band, gain)}</AppText>
+          <AppText style={[styles.valueLine, { color: valueColor }]}>{tradeValueLine(gain)}</AppText>
         </View>
-        <Icon name="swap" size="md" color={colors.accent} />
-        <View style={styles.matchupSide}>
-          <TeamAvatar avatarId={partnerTeamAvatarUrl} name={partner} size={30} />
-          <AppText style={styles.matchupName} numberOfLines={2}>
-            {partner}
-          </AppText>
-        </View>
-      </ShareGlass>
+      )}
 
-      <View style={styles.panelsRow}>
-        <ExchangePanel
-          label={pitchMode ? TRADE_SHARE_COPY.pitchSend : TRADE_SHARE_COPY.send}
-          side="send"
-          total={sendSum}
-          players={sendPlayers}
-          picks={sendPicks}
-          keyPrefix="send"
-          onAvatarSettle={handleAvatarSettle}
-          tall={tall}
-        />
+      <View style={styles.matchup}>
+        <TeamAvatar avatarId={null} name={me} size={22} />
+        <AppText style={styles.matchupName}>{me}</AppText>
+        <Icon name="swap" size="sm" color={colors.textSecondary} />
+        <TeamAvatar avatarId={partnerTeamAvatarUrl} name={partner} size={22} />
+        <AppText style={styles.matchupName}>{partner}</AppText>
+      </View>
+
+      <View style={styles.panels}>
         <ExchangePanel
           label={pitchMode ? TRADE_SHARE_COPY.pitchGet : TRADE_SHARE_COPY.get}
           side="get"
@@ -350,53 +236,39 @@ const TradeShareCard = forwardRef<View, {
           picks={receivePicks}
           keyPrefix="receive"
           onAvatarSettle={handleAvatarSettle}
-          tall={tall}
+        />
+        <ExchangePanel
+          label={pitchMode ? TRADE_SHARE_COPY.pitchSend : TRADE_SHARE_COPY.send}
+          side="send"
+          total={sendSum}
+          players={sendPlayers}
+          picks={sendPicks}
+          keyPrefix="send"
+          onAvatarSettle={handleAvatarSettle}
         />
       </View>
 
       {pitch ? (
-        <ShareGlass style={styles.verdictBlock}>
-          <AppText style={styles.pitchHeadline} numberOfLines={2}>
-            {pitch.headline}
-          </AppText>
-          {pitch.lines.length ? <AppText style={styles.whyLabel}>WHY IT WORKS FOR YOU</AppText> : null}
-          {pitch.lines.map((line) => (
-            <AppText key={line} style={styles.pitchLine} numberOfLines={1}>{`\u2022 ${line}`}</AppText>
-          ))}
-        </ShareGlass>
+        pitch.lines.length ? (
+          <View style={styles.detail}>
+            <AppText style={styles.detailLabel}>Why it works for you</AppText>
+            {pitch.lines.map((line) => (
+              <AppText key={line} style={styles.pitchLine}>{`\u2022 ${line}`}</AppText>
+            ))}
+          </View>
+        ) : null
       ) : (
-      <ShareGlass style={styles.verdictBlock}>
-        <View style={styles.verdictTop}>
-          <View style={styles.verdictLeft}>
-            {band ? (
-              <View style={[styles.bandChip, { borderColor: verdictColor, backgroundColor: `${verdictColor}1F` }]}>
-                <AppText style={[styles.bandChipText, { color: verdictColor }]} numberOfLines={1}>
-                  {band.toUpperCase()}
-                </AppText>
-              </View>
-            ) : null}
-            {confidenceLabel ? (
-              <ShareConfidenceBars
-                level={confidenceLevelFor(confidenceLabel)}
-                label={`${confidenceLabel.replace(/ confidence$/i, '')} confidence`}
-              />
-            ) : null}
-          </View>
-          <View style={styles.balanceCol}>
-            <AppText style={styles.balanceLabel}>{TRADE_SHARE_COPY.balance.toUpperCase()}</AppText>
-            <AppText style={[styles.balanceValue, { color: balanceColor }]}>{formatTradeGain(gain)}</AppText>
-          </View>
+        <View style={styles.detail}>
+          {confidenceLabel ? (
+            <ShareConfidenceBars
+              level={confidenceLevelFor(confidenceLabel)}
+              label={`${confidenceLabel.replace(/ confidence$/i, '')} confidence`}
+            />
+          ) : null}
+          {cautionLine ? <AppText style={styles.lowNote}>{cautionLine}</AppText> : null}
+          {why ? <AppText style={styles.whyText}>{why}</AppText> : null}
+          {lowConfidence ? <AppText style={styles.lowNote}>{LOW_CONFIDENCE_NOTE}</AppText> : null}
         </View>
-        {why || lowConfidence || cautionLine ? <View style={styles.verdictDivider} /> : null}
-        {why ? (
-          <View style={styles.whyWrap}>
-            <AppText style={styles.whyLabel}>WHY</AppText>
-            <AppText style={styles.whyText}>{why}</AppText>
-          </View>
-        ) : null}
-        {cautionLine ? <AppText style={styles.lowNote}>{cautionLine}</AppText> : null}
-        {lowConfidence ? <AppText style={styles.lowNote}>{LOW_CONFIDENCE_NOTE}</AppText> : null}
-      </ShareGlass>
       )}
     </ShareCardChrome>
   );
@@ -407,54 +279,29 @@ export default TradeShareCard;
 export { CARD_WIDTH, CARD_HEIGHT };
 
 const styles = StyleSheet.create({
-  leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.1, maxWidth: 120 },
-  pitchHeadline: { fontSize: 22, fontWeight: '900', letterSpacing: -0.3, color: colors.textPrimary },
-  pitchLine: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
-  pickBadge: { width: 34, height: 34, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}22`, borderWidth: 1, borderColor: `${colors.accent}80` },
-  pickBadgeText: { fontSize: 11, fontWeight: '800', color: colors.accent },
-  matchup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  matchupSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  matchupName: { flex: 1, fontSize: FS.label, fontWeight: '800', color: colors.textPrimary, lineHeight: 15 },
-  panelsRow: { flex: 1, flexDirection: 'row', gap: spacing.md, marginTop: spacing.md, alignItems: 'stretch' },
-  panel: { flex: 1, gap: 6 },
-  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  panelLabel: { fontSize: 9, fontWeight: '800', color: colors.textSecondary, letterSpacing: 1.4 },
-  panelTotal: { flex: 1, textAlign: 'right', fontSize: FS.bodyLg, fontWeight: '800', color: colors.textSecondary },
-  panelRows: { flex: 1, gap: 6 },
-  assetRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 6,
-    paddingVertical: spacing.xs,
-    minHeight: 46,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-  },
-  assetTall: { flexDirection: 'column', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6 },
-  assetNameTall: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
-  tallBottom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  assetValueTall: { fontSize: FS.bodyLg, fontWeight: '900', color: colors.textPrimary },
+  leagueName: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary, maxWidth: 120 },
+  title: { fontSize: FS.display, fontWeight: '900', lineHeight: 40, color: colors.textPrimary },
+  valueLine: { fontSize: FS.bodyLg, fontWeight: '800', marginTop: 2 },
+  matchup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  matchupName: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
+  panels: { gap: spacing.sm, marginTop: spacing.md },
+  panel: { gap: 6, borderRadius: radii.md, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  panelGet: { backgroundColor: 'rgba(37,204,97,0.10)', borderColor: 'rgba(37,204,97,0.28)' },
+  panelSend: { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.10)' },
+  panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  panelLabel: { fontSize: FS.bodyLg, fontWeight: '800' },
+  panelTotal: { fontSize: FS.bodyLg, fontWeight: '800' },
+  assetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 36 },
   assetTextGroup: { flex: 1 },
-  assetName: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary },
-  assetMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  assetMeta: { fontSize: 9, color: colors.textTertiary, flexShrink: 1 },
-  assetRight: { alignItems: 'center', gap: 1 },
-  assetValue: { fontSize: 10, fontWeight: '800', color: colors.textPrimary },
-  more: { fontSize: 10, fontWeight: '700', color: colors.textTertiary },
-  verdictBlock: { marginTop: spacing.md, marginBottom: spacing.md, padding: spacing.md, gap: 8, borderColor: `${colors.accent}66` },
-  verdictTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  verdictLeft: { gap: 6, alignItems: 'flex-start', flexShrink: 1 },
-  balanceCol: { alignItems: 'flex-end' },
-  verdictDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  whyWrap: { gap: 3 },
-  bandChip: { alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: radii.pill, paddingHorizontal: spacing.md, paddingVertical: 3 },
-  bandChipText: { fontSize: FS.body, fontWeight: '900', letterSpacing: 1.2 },
-  balanceLabel: { fontSize: 10, fontWeight: '800', color: colors.textTertiary, letterSpacing: 1.4 },
-  balanceValue: { fontSize: FS.display, fontWeight: '900', letterSpacing: -0.5 },
-  lowNote: { fontSize: 10, fontWeight: '600', color: WARNING },
-  whyLabel: { fontSize: 10, fontWeight: '800', color: colors.accent, letterSpacing: 2 },
-  whyText: { fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary, lineHeight: 16 },
+  assetName: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
+  assetMeta: { fontSize: FS.caption, fontWeight: '500', color: colors.textSecondary },
+  assetValue: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+  pickBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}22`, borderWidth: 1, borderColor: `${colors.accent}80` },
+  pickBadgeText: { fontSize: FS.caption, fontWeight: '800', color: colors.accent },
+  more: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
+  detail: { gap: 6, marginTop: spacing.md, alignItems: 'flex-start' },
+  detailLabel: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
+  pitchLine: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+  lowNote: { fontSize: FS.caption, fontWeight: '600', color: WARNING },
+  whyText: { fontSize: FS.bodySm, fontWeight: '500', color: colors.textPrimary, lineHeight: 18 },
 });

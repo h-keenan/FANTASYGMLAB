@@ -6,9 +6,8 @@
 
 import { BB_RECAP_COPY, type BbRecap } from "@/lib/basketballRecap";
 import { shortPlayerName } from "@/lib/playerNameDisplay";
-import { SHARE_DOMAIN } from "@/lib/shareLinks";
 
-import { ShareAvatar, ShareFrame, ShareQr, eyebrowStyle, glassStyle, initials, type ShareBrandAssets } from "./frame";
+import { ShareAvatar, ShareFrame, ShareFooterRow, eyebrowStyle, glassStyle, initials, type ShareBrandAssets } from "./frame";
 import { SHARE_TOKEN_HEX as T, positionHex, withAlpha } from "./tokens";
 
 /** Rows drawn on the card; the rest are summed into "and N more". */
@@ -21,7 +20,7 @@ export function BasketballRecapShareCard({ recap, brand, width, height }: { reca
   return (
     <ShareFrame brand={brand} kind={BB_RECAP_COPY.shareKind} width={width} height={height} footer={false}>
       <div style={{ ...glassStyle(), flexDirection: "column", gap: 8, padding: "28px 40px", border: `2px solid ${withAlpha(T["--color-accent"], 0.5)}` }}>
-        <div style={{ ...eyebrowStyle(T["--color-text-muted"], 20), letterSpacing: "0.14em" }}>{recap.weekLabel || BB_RECAP_COPY.yourWeek}</div>
+        <div style={eyebrowStyle(T["--color-text-muted"], 20)}>{recap.weekLabel || BB_RECAP_COPY.yourWeek}</div>
         <div style={{ display: "flex", flexDirection: "row", alignItems: "flex-end", gap: 18 }}>
           <div style={{ display: "flex", fontSize: 120, fontWeight: 900, lineHeight: 1 }}>{recap.total}</div>
           <div style={{ display: "flex", fontSize: 30, fontWeight: 700, color: T["--color-text-secondary"], paddingBottom: 14 }}>{recap.countLabel}</div>
@@ -54,17 +53,11 @@ export function BasketballRecapShareCard({ recap, brand, width, height }: { reca
       </div>
       {recap.lesson ? (
         <div style={{ ...glassStyle(), flexDirection: "column", gap: 8, padding: "22px 32px" }}>
-          <div style={{ ...eyebrowStyle(T["--color-accent"], 20), letterSpacing: "0.14em" }}>{BB_RECAP_COPY.lessonTitle}</div>
+          <div style={eyebrowStyle(T["--color-accent"], 20)}>{BB_RECAP_COPY.lessonTitle}</div>
           <div style={{ display: "block", fontSize: 28, fontWeight: 600, lineHeight: 1.3 }}>{recap.lesson}</div>
         </div>
       ) : null}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ display: "flex", fontSize: 28, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
-          <div style={{ display: "flex", fontSize: 20, fontWeight: 500, color: T["--color-text-muted"] }}>{BB_RECAP_COPY.shareFooter}</div>
-        </div>
-        <ShareQr brand={brand} size={84} />
-      </div>
+      <ShareFooterRow brand={brand} qrSize={84} />
     </ShareFrame>
   );
 }

@@ -29,6 +29,9 @@ interface Props {
   subRatings: SubRating[];
   value?: number | null;
   usageTrend?: UsageTrend | null;
+  age?: number | null;
+  overallRank?: number | null;
+  positionRank?: number | null;
 }
 
 /** Preview + share sheet for the real branded single-player PNG card, plus a
@@ -48,6 +51,9 @@ export default function PlayerSharePreviewModal({
   subRatings,
   value,
   usageTrend,
+  age,
+  overallRank,
+  positionRank,
 }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -126,6 +132,9 @@ export default function PlayerSharePreviewModal({
                 subRatings={subRatings}
                 value={value}
                 usageTrend={usageTrend}
+                age={age}
+                overallRank={overallRank}
+                positionRank={positionRank}
                 onReadyChange={(ready) => {
                   imagesReadyRef.current = ready;
                 }}

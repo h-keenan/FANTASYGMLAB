@@ -16,6 +16,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { BRAND_NAME } from "@/lib/brand";
 import { SHARE_DOMAIN } from "@/lib/shareLinks";
 import { positionBadgeLabel } from "@/lib/playerPresentation";
+import { HELMET_EAR, HELMET_MASK, HELMET_RIM, HELMET_SHELL, HELMET_SHINE, HELMET_STRIPE, HELMET_VIEW, teamHelmetColors } from "@/lib/teamHelmet";
 
 import { SHARE_TOKEN_HEX as T, mixHex, overallRatingTintHex, positionHex, shareRadius, tierHex, withAlpha } from "./tokens";
 
@@ -49,29 +50,49 @@ export function glassStyle(radius = shareRadius("--radius-panel")): CSSPropertie
   };
 }
 
-/** The app's ambient cyan field (.app-background-field), as two soft glows.
- * Rendered once per card size into a PNG (server.tsx's backdrop cache) and
- * reused as an image, since radial gradients are slow to rasterize. */
+/** The stadium look: dark base, a teal glow top left, a soft violet glow top right and a few thin diagonal
+ * light streaks, all static. Rendered once per card size into a PNG (server.tsx's backdrop cache) and reused as
+ * an image, since radial gradients are slow to rasterize. */
+const STREAK_VIOLET = "#8b5cf6";
+const STREAKS: readonly { x: number; alpha: number }[] = [
+  { x: 0.16, alpha: 0.05 },
+  { x: 0.34, alpha: 0.08 },
+  { x: 0.52, alpha: 0.04 },
+  { x: 0.7, alpha: 0.07 },
+  { x: 0.9, alpha: 0.05 },
+  { x: 1.08, alpha: 0.06 },
+];
+
 export function ShareBackdrop({ width, height }: { width: number; height: number }) {
+  // Each streak runs from the top edge down and to the left, about 24 degrees off vertical.
+  const run = Math.round(height * 0.45);
   return (
     <div
       style={{
         width,
         height,
         display: "flex",
-        backgroundColor: T["--color-bg"],
+        position: "relative",
+        backgroundColor: "#05070b",
         backgroundImage: [
-          `radial-gradient(circle at 12% 0%, ${withAlpha(T["--color-accent-strong"], 0.22)}, rgba(0, 0, 0, 0) 52%)`,
-          `radial-gradient(circle at 100% 100%, ${withAlpha(T["--color-accent"], 0.12)}, rgba(0, 0, 0, 0) 48%)`,
+          `radial-gradient(circle at 0% 0%, ${withAlpha(T["--color-accent-strong"], 0.3)}, rgba(0, 0, 0, 0) 55%)`,
+          `radial-gradient(circle at 100% 0%, ${withAlpha(STREAK_VIOLET, 0.24)}, rgba(0, 0, 0, 0) 50%)`,
         ].join(", "),
       }}
-    />
+    >
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", top: 0, left: 0 }}>
+        {STREAKS.map((streak) => {
+          const x = Math.round(width * streak.x);
+          return <line key={streak.x} x1={x} y1={0} x2={x - run} y2={height} stroke={`rgba(255, 255, 255, ${streak.alpha})`} strokeWidth={2} />;
+        })}
+      </svg>
+    </div>
   );
 }
 
-/** Same uppercase, wide-tracked eyebrow as the app's section labels. */
+/** Sentence-case label: normal spacing, no capitals forced. */
 export function eyebrowStyle(color: string = T["--color-text-muted"], size = 22): CSSProperties {
-  return { fontSize: size, fontWeight: 800, letterSpacing: "0.01em", textTransform: "uppercase", color };
+  return { fontSize: size, fontWeight: 700, color };
 }
 
 export function ShareFrame({
@@ -114,11 +135,11 @@ export function ShareFrame({
         // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
         <img src={brand.backdrop} width={width} height={height} style={{ position: "absolute", top: 0, left: 0 }} />
       ) : null}
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: compact ? 6 : 10 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: compact ? 14 : 20 }}>
           {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-          <img src={brand.lockup} height={compact ? 40 : 56} width={(compact ? 40 : 56) * (1102 / 160)} />
-          <div style={{ ...eyebrowStyle(T["--color-accent"], compact ? 18 : 24), letterSpacing: "0.3em" }}>{kind}</div>
+          <img src={brand.lockup} height={compact ? 32 : 44} width={(compact ? 32 : 44) * (1102 / 160)} />
+          <div style={{ display: "flex", fontSize: compact ? 20 : 26, fontWeight: 600, color: T["--color-text-muted"] }}>{kind}</div>
         </div>
         {headerRight ? (
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: compact ? 26 : 34, fontWeight: 700 }}>{headerRight}</div>
@@ -144,18 +165,40 @@ export function ShareQr({ brand, size }: { brand: ShareBrandAssets; size: number
   );
 }
 
-function ShareFooter({ brand }: { brand: ShareBrandAssets }) {
-  // One compact row: QR + domain + one line of copy. (The PLAN./PROJECT./
-  // WIN. tagline was dropped: it crowded the row and said nothing the
-  // lockup does not.)
+/** The one footer every card shares: the brand name in bold, the domain muted under it, the QR at the right on
+ * white. The QR keeps its size (and what it encodes) on every card. */
+export function ShareFooterRow({ brand, qrSize = 84 }: { brand: ShareBrandAssets; qrSize?: number }) {
   return (
-    <div style={{ ...glassStyle(), alignItems: "center", gap: 24, padding: "14px 24px" }}>
-      <ShareQr brand={brand} size={84} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 2, flexGrow: 1 }}>
-        <div style={{ display: "flex", fontSize: 36, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
-        <div style={{ display: "flex", fontSize: 24, fontWeight: 500, color: T["--color-text-muted"] }}>{`Scan to try ${BRAND_NAME}`}</div>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, flexShrink: 0 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div style={{ display: "flex", fontSize: 36, fontWeight: 800 }}>{BRAND_NAME}</div>
+        <div style={{ display: "flex", fontSize: 26, fontWeight: 500, color: T["--color-text-muted"] }}>{SHARE_DOMAIN}</div>
       </div>
+      <ShareQr brand={brand} size={qrSize} />
     </div>
+  );
+}
+
+function ShareFooter({ brand }: { brand: ShareBrandAssets }) {
+  return <ShareFooterRow brand={brand} />;
+}
+
+/** The team's own helmet (lib/teamHelmet.ts, never an NFL logo) at `width` px wide, in literal colours because
+ * Satori has no CSS variables. Renders nothing for a team we do not know, so the caller lays out without it. */
+export function ShareHelmet({ team, width }: { team: string | null | undefined; width: number }) {
+  const c = teamHelmetColors(team);
+  if (!c) return null;
+  const { x, y, w, h } = HELMET_VIEW;
+  return (
+    <svg width={width} height={Math.round((width * h) / w)} viewBox={`${x} ${y} ${w} ${h}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+      {HELMET_MASK.map((d) => <path key={`rim${d}`} d={d} stroke={HELMET_RIM.dark} strokeWidth={4.6} />)}
+      {HELMET_MASK.map((d) => <path key={d} d={d} stroke={c.trim} strokeWidth={3} />)}
+      <path d={HELMET_SHELL} fill={c.shell} stroke={HELMET_RIM.dark} strokeWidth={1.6} />
+      <path d={HELMET_STRIPE} fill={c.trim} />
+      <path d={HELMET_SHINE} stroke="#ffffff" strokeOpacity={0.28} strokeWidth={2.6} />
+      <circle cx={HELMET_EAR.cx} cy={HELMET_EAR.cy} r={HELMET_EAR.outer} fill={c.trim} />
+      <circle cx={HELMET_EAR.cx} cy={HELMET_EAR.cy} r={HELMET_EAR.inner} fill={c.shell} />
+    </svg>
   );
 }
 
@@ -178,7 +221,6 @@ export function SharePositionBadge({ position, size = 22 }: { position: string |
         fontSize: size,
         fontWeight: 800,
         lineHeight: 1,
-        letterSpacing: "0.01em",
         whiteSpace: "nowrap",
         borderRadius: 9999,
         border: `${Math.max(1, Math.round(size / 11))}px solid ${withAlpha(color, 0.45)}`,
@@ -277,7 +319,7 @@ export function initials(name: string | null | undefined): string {
     .join("");
 }
 
-/** Bordered uppercase pill — the value-edge band / tier chip treatment. */
+/** Bordered pill, the value-edge band / tier chip treatment. */
 export function ShareChip({ label, color, size = 22 }: { label: string; color: string; size?: number }) {
   return (
     <div

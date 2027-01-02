@@ -7,14 +7,41 @@
  */
 // BEGIN TRADE_SHARE_COPY
 export const TRADE_SHARE_COPY = {
-  send: "You send",
-  get: "You get",
+  send: "I send",
+  get: "I get",
   pitchSend: "I send",
   pitchGet: "I get",
   balance: "Balance",
   value: "Value",
   even: "Even",
+  ideaTitle: "Trade idea",
+  evenValue: "Even value",
 } as const;
+
+/** The card's title in words, from the server's own value_edge_band and trade_gain (positive favors me). Every
+ * band the server sends maps to plain words; a band that is not "Fair" is never called fair, and an unknown
+ * band, or a favorable band that disagrees with the gain, falls back to the neutral title. */
+export function tradeVerdictTitle(band: string | null | undefined, gain: number): string {
+  switch ((band || "").trim().toLowerCase()) {
+    case "favorable":
+      return gain > 0 ? "Good trade for me" : TRADE_SHARE_COPY.ideaTitle;
+    case "fair":
+      return "Fair trade";
+    case "slight overpay":
+      return "Slight overpay";
+    case "major overpay":
+      return "Big overpay";
+    default:
+      return TRADE_SHARE_COPY.ideaTitle;
+  }
+}
+
+/** "+400 value for me", "-400 value for me" or "Even value". */
+export function tradeValueLine(gain: number): string {
+  const whole = Math.round(gain);
+  if (!Number.isFinite(whole) || whole === 0) return TRADE_SHARE_COPY.evenValue;
+  return `${whole > 0 ? "+" : "-"}${Math.abs(whole).toLocaleString("en-US")} value for me`;
+}
 /** Max characters of the card's "why" line (two short lines at card size). */
 export const TRADE_WHY_MAX = 110;
 

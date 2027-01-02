@@ -83,6 +83,6 @@ const styles = StyleSheet.create({
   tagText: { fontSize: FS.caption, fontWeight: '800' },
   points: { fontSize: FS.titleSm, fontWeight: '900', color: colors.textPrimary },
   lesson: { padding: spacing.md, gap: spacing.xs, marginTop: spacing.sm },
-  lessonTitle: { fontSize: FS.caption, fontWeight: '800', color: colors.accent, letterSpacing: 1.5 },
+  lessonTitle: { fontSize: FS.caption, fontWeight: '800', color: colors.accent },
   lessonBody: { fontSize: FS.bodySm, color: colors.textPrimary },
 });

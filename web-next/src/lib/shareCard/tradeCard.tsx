@@ -1,35 +1,21 @@
 /**
- * Trade idea share card, laid out like the in-app Trade Hub card: a
- * "YOU SEND" (red-tinted) and "YOU GET" (green-tinted) column of player rows
- * (position badge, ringed avatar, rating ring, value), the Balance line with
- * the verdict chip and confidence meter, the server's own rationale, and the QR footer. Every field comes
- * straight off the server's TradeIdea (GET .../trade-hub), the same object
- * the in-app TradeIdeaCardView renders; nothing here is derived beyond
- * formatting. No NFL marks: team identity is the manager's own Sleeper
- * avatar (which the app already shows) or initials.
+ * Trade idea share card. The title is the verdict in words ("Fair trade", from the server's own value_edge_band and
+ * trade_gain) with the value line under it ("+400 value for me"), then "I get" first (green) and "I send" (neutral,
+ * never red), each a short list of rows: photo, name, position and team, value at the right. Below: both team names,
+ * the confidence, the caution note and the plain why, or the pitch variant's headline and lines. Every field comes
+ * straight off the server's TradeIdea (GET .../trade-hub); nothing here is derived beyond formatting. No NFL marks:
+ * team identity is the manager's own Sleeper avatar or initials.
  *
  * Two sizes: 1080x1350 (stories/posts) and 1200x630 (link unfurls).
  */
 
 import { fitPlayerName } from "@/lib/playerNameDisplay";
 import type { TradeAsset, TradeIdea } from "@/lib/api";
-import { LOW_CONFIDENCE_USER_NOTE, fairnessBandColor, formatTradeGain } from "@/lib/tradeHubPresentation";
+import { LOW_CONFIDENCE_USER_NOTE } from "@/lib/tradeHubPresentation";
 
-import {
-  ShareAvatar,
-  ShareFrame,
-  ShareChip,
-  ShareOvrRing,
-  SharePositionBadge,
-  ShareQr,
-  type ShareBrandAssets,
-  eyebrowStyle,
-  formatValue,
-  glassStyle,
-  initials,
-} from "./frame";
-import { TRADE_SHARE_COPY, plainTradeWhy } from "./tradeCopy";
-import { SHARE_TOKEN_HEX as T, resolveTokenColor, shareRadius, withAlpha } from "./tokens";
+import { ShareAvatar, ShareFooterRow, ShareFrame, ShareQr, type ShareBrandAssets, eyebrowStyle, formatValue, initials } from "./frame";
+import { TRADE_SHARE_COPY, plainTradeWhy, tradeValueLine, tradeVerdictTitle } from "./tradeCopy";
+import { SHARE_TOKEN_HEX as T, shareRadius, withAlpha } from "./tokens";
 import { BRAND_NAME } from "@/lib/brand";
 import { SHARE_DOMAIN } from "@/lib/shareLinks";
 
@@ -72,169 +58,122 @@ function PickPlate({ asset, size }: { asset: TradeAsset; size: number }) {
         flexDirection: "column",
         width: size,
         height: size,
+        flexShrink: 0,
         alignItems: "center",
         justifyContent: "center",
         borderRadius: size / 2,
         border: `2px solid ${withAlpha(T["--color-accent"], 0.5)}`,
         backgroundColor: T["--color-accent-soft"],
-        gap: 2,
       }}
     >
-      <div style={eyebrowStyle(T["--color-accent"], Math.round(size * 0.3))}>{asset.round ? `R${asset.round}` : "PICK"}</div>
-      {asset.season ? <div style={{ display: "flex", fontSize: Math.round(size * 0.18), fontWeight: 700, color: T["--color-text-muted"] }}>{asset.season}</div> : null}
+      <div style={eyebrowStyle(T["--color-accent"], Math.round(size * 0.34))}>{asset.round ? `R${asset.round}` : "Pick"}</div>
     </div>
   );
 }
 
-/** Row tint by side, the app's ExchangeSide colors: red for what you send,
- * green for what you get (danger/success soft tokens, same as the in-app card). */
 type Side = "send" | "get";
-const SIDE_COLOR: Record<Side, string> = { send: T["--color-danger"], get: T["--color-success"] };
-const SIDE_TINT: Record<Side, string> = { send: T["--color-danger-soft"], get: T["--color-success-soft"] };
+const SIDE_GREEN = T["--color-success"];
 
-function AssetRow({ asset, side, size, headshot, compact, tall }: { asset: TradeAsset; side: Side; size: number; headshot: string | null; compact: boolean; tall: boolean }) {
+/** Row sizes by how many rows the longer side shows: fewer rows, bigger photos. */
+function rowMetrics(rows: number, compact: boolean) {
+  if (compact) return { height: 62, avatar: 50, name: 26, meta: 19, value: 28 };
+  if (rows <= 1) return { height: 132, avatar: 104, name: 40, meta: 27, value: 42 };
+  if (rows === 2) return { height: 104, avatar: 84, name: 36, meta: 25, value: 38 };
+  if (rows === 3) return { height: 84, avatar: 66, name: 31, meta: 23, value: 33 };
+  return { height: 58, avatar: 48, name: 28, meta: 21, value: 30 };
+}
+
+function AssetRow({ asset, rows, compact, headshot }: { asset: TradeAsset; rows: number; compact: boolean; headshot: string | null }) {
+  const m = rowMetrics(rows, compact);
   const isPick = asset.asset_type === "pick";
-  const nameSize = tall ? 40 : compact ? Math.round(size * 0.3) : size >= 180 ? 36 : size >= 130 ? 31 : 25;
-  const metaSize = tall ? 26 : compact ? Math.round(size * 0.24) : size >= 130 ? 22 : 18;
   const value = formatValue(asset.score);
   const meta: string[] = [];
   if (isPick) {
     meta.push("Draft pick");
     if (asset.owner_team_name && asset.owner_team_name.length <= 10) meta.push(`via ${asset.owner_team_name}`);
   } else {
+    if (asset.position) meta.push(asset.position);
     meta.push(asset.team || "FA");
-    if (asset.age) meta.push(`Age ${asset.age}`);
+    if (asset.age) meta.push(`age ${asset.age}`);
   }
-  const avatar = tall ? 150 : compact ? Math.round(size * 0.7) : Math.min(size >= 180 ? 112 : 92, Math.round(size * 0.55));
-  // The compact (link-unfurl) row is single-line with an ellipsis backstop and
-  // satori cannot measure text, so estimate how many characters fit (~0.58em
-  // per bold glyph in ~380px) and show "F. Lastname" past that instead.
   const fullName = isPick ? pickTitle(asset) : asset.name || "Unknown player";
-  const nameText = !isPick && compact ? fitPlayerName(fullName, Math.floor(380 / (nameSize * 0.58))) : fullName;
-  const ringSize = tall ? 84 : compact ? Math.round(size * 0.5) : size >= 130 ? 68 : size >= 112 ? 56 : 46;
-  const frame = {
-    display: "flex",
-    flexGrow: 1,
-    minHeight: size,
-    borderRadius: shareRadius("--radius-md"),
-    backgroundColor: SIDE_TINT[side],
-    border: `1.5px solid ${withAlpha(SIDE_COLOR[side], 0.35)}`,
-  } as const;
-  const lead = isPick ? <PickPlate asset={asset} size={avatar} /> : <ShareAvatar src={headshot} tier={asset.tier} size={avatar} fallbackText={initials(asset.name)} />;
-  const badge = isPick ? null : <SharePositionBadge position={asset.position} size={Math.round(metaSize * 0.85)} />;
-  if (tall) {
-    // One player on a side: a centered portrait card that fills the column.
-    return (
-      <div style={{ ...frame, flexDirection: "column", alignItems: "center", justifyContent: "space-between", padding: "26px 18px" }}>
-        {lead}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, minWidth: 0, maxWidth: "100%" }}>
-          <div style={{ display: "block", fontSize: nameSize, fontWeight: 800, lineHeight: 1.1, textAlign: "center", lineClamp: 2 }}>{nameText}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: metaSize, fontWeight: 600, color: T["--color-text-muted"] }}>
-            {badge}
-            <span style={{ display: "block", whiteSpace: "nowrap" }}>{meta.join(" \u00b7 ")}</span>
-          </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          {isPick ? null : <ShareOvrRing rating={asset.overall_rating} size={ringSize} />}
-          {value ? (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-              <div style={{ ...eyebrowStyle(T["--color-text-muted"], 15), letterSpacing: "0.14em" }}>{TRADE_SHARE_COPY.value}</div>
-              <div style={{ display: "flex", fontSize: 40, fontWeight: 900, lineHeight: 1.05 }}>{value}</div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    );
-  }
+  // The compact (link-unfurl) row is narrow and satori cannot measure text, so estimate how many characters fit and
+  // show "F. Lastname" past that instead of cutting a name.
+  const nameText = !isPick && compact ? fitPlayerName(fullName, Math.floor(300 / (m.name * 0.58))) : fullName;
   return (
-    <div style={{ ...frame, alignItems: "center", gap: 14, padding: `0 ${compact ? 12 : 16}px` }}>
-      {lead}
-      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 6 }}>
-        <div
-          style={
-            compact
-              ? { display: "block", fontSize: nameSize, fontWeight: 800, lineHeight: 1.1 } /* a player name wraps, it is never ellipsized */
-              : { display: "block", fontSize: nameSize, fontWeight: 800, lineHeight: 1.1, lineClamp: 2 }
-          }
-        >
-          {nameText}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: metaSize, fontWeight: 600, color: T["--color-text-muted"] }}>
-          {badge}
-          <span style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.join(" \u00b7 ")}</span>
-        </div>
+    <div style={{ display: "flex", alignItems: "center", gap: compact ? 14 : 18, minHeight: m.height }}>
+      {isPick ? <PickPlate asset={asset} size={m.avatar} /> : <ShareAvatar src={headshot} tier={asset.tier} size={m.avatar} fallbackText={initials(asset.name)} />}
+      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 2 }}>
+        <div style={{ display: "block", fontSize: m.name, fontWeight: 800, lineHeight: 1.1, lineClamp: 2 }}>{nameText}</div>
+        <div style={{ display: "block", fontSize: m.meta, fontWeight: 600, color: T["--color-text-muted"] }}>{meta.join(", ")}</div>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, flexShrink: 0 }}>
-        {isPick ? null : <ShareOvrRing rating={asset.overall_rating} size={ringSize} />}
-        {compact || !value ? null : (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0 }}>
-            <div style={{ ...eyebrowStyle(T["--color-text-muted"], 13), letterSpacing: "0.14em" }}>{TRADE_SHARE_COPY.value}</div>
-            <div style={{ display: "flex", fontSize: 26, fontWeight: 800, lineHeight: 1.05 }}>{value}</div>
-          </div>
-        )}
-      </div>
+      {value ? <div style={{ display: "flex", flexShrink: 0, fontSize: m.value, fontWeight: 800, lineHeight: 1 }}>{value}</div> : null}
     </div>
   );
 }
 
-/** One side of the exchange: "YOU SEND" / "YOU GET" label with its colored
- * dot and total (ExchangeSide in the app), then tinted rows. Rows share the
- * panel height equally, so a 1-player side fills the same space a 3-player
- * side does instead of leaving an empty block. */
+/** One side of the exchange: its label and total, then the rows. "I get" is green, "I send" is plain and muted
+ * (no red anywhere: sending is not a loss). */
 function ExchangePanel({
   label,
   side,
   total,
   assets,
-  rowSize,
   maxRows,
+  rows,
   headshots,
   compact,
-  tall,
 }: {
   label: string;
   side: Side;
   total: number;
   assets: TradeAsset[];
-  rowSize: number;
   maxRows: number;
+  rows: number;
   headshots: Record<string, string | null>;
   compact: boolean;
-  tall: boolean;
 }) {
   const shown = assets.slice(0, maxRows);
   const hidden = assets.length - shown.length;
+  const get = side === "get";
   return (
-    <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexBasis: 0, minWidth: 0, gap: compact ? 8 : 12 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        flexShrink: 0,
+        minWidth: 0,
+        gap: compact ? 6 : 8,
+        padding: compact ? "12px 20px" : "14px 26px",
+        borderRadius: shareRadius("--radius-panel"),
+        border: `1.5px solid ${get ? withAlpha(SIDE_GREEN, 0.28) : "rgba(255, 255, 255, 0.1)"}`,
+        backgroundImage: get
+          ? `linear-gradient(180deg, ${withAlpha(SIDE_GREEN, 0.14)}, rgba(255, 255, 255, 0.04))`
+          : "linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03))",
+      }}
+    >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ display: "flex", width: compact ? 12 : 16, height: compact ? 12 : 16, borderRadius: 16, backgroundColor: SIDE_COLOR[side] }} />
-          <div style={{ ...eyebrowStyle(T["--color-text-secondary"], compact ? 18 : 24), letterSpacing: "0.16em" }}>{label}</div>
-        </div>
-        <div style={{ display: "flex", fontSize: compact ? 28 : 44, fontWeight: 900, lineHeight: 1, color: T["--color-text-primary"] }}>{formatValue(total) || "0"}</div>
+        <div style={{ display: "flex", fontSize: compact ? 22 : 32, fontWeight: 800, color: get ? SIDE_GREEN : T["--color-text-muted"] }}>{label}</div>
+        <div style={{ display: "flex", fontSize: compact ? 24 : 34, fontWeight: 800, lineHeight: 1, color: get ? SIDE_GREEN : T["--color-text-secondary"] }}>{formatValue(total) || "0"}</div>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, gap: compact ? 8 : 12 }}>
-        {shown.map((asset, index) => (
-          <AssetRow
-            key={`${asset.player_id || asset.label || "asset"}-${index}`}
-            asset={asset}
-            side={side}
-            size={rowSize}
-            compact={compact}
-            tall={tall}
-            headshot={asset.player_id ? headshots[asset.player_id] ?? null : null}
-          />
-        ))}
-      </div>
+      {shown.map((asset, index) => (
+        <AssetRow
+          key={`${asset.player_id || asset.label || "asset"}-${index}`}
+          asset={asset}
+          rows={rows}
+          compact={compact}
+          headshot={asset.player_id ? headshots[asset.player_id] ?? null : null}
+        />
+      ))}
       {hidden > 0 ? <div style={{ display: "flex", fontSize: compact ? 18 : 24, fontWeight: 700, color: T["--color-text-muted"] }}>{`+${hidden} more`}</div> : null}
     </div>
   );
 }
 
-/** The two swap arrows between the panels. */
+/** The two swap arrows between the team names. */
 function SwapArrows({ size }: { size: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" stroke={T["--color-accent"]} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" stroke={T["--color-text-muted"]} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
       <path d="M8 17h30M30 9l8 8-8 8" />
       <path d="M40 33H10M18 25l-8 8 8 8" />
     </svg>
@@ -246,95 +185,13 @@ function ConfidenceMeter({ label, size }: { label: string; size: number }) {
   if (!bars) return null;
   const color = bars === 3 ? T["--color-success"] : bars === 2 ? T["--color-action"] : T["--color-warning"];
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 14,
-        padding: `${Math.round(size * 0.3)}px ${Math.round(size * 0.6)}px`,
-        borderRadius: shareRadius("--radius-sm"),
-        backgroundColor: T["--color-surface-primary"],
-        border: `1.5px solid ${T["--color-border"]}`,
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 5, height: size }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: size }}>
         {[1, 2, 3].map((n) => (
           <div key={n} style={{ display: "flex", width: Math.round(size * 0.3), height: Math.round(size * (0.4 + n * 0.2)), borderRadius: 3, backgroundColor: n <= bars ? color : T["--color-border-strong"] }} />
         ))}
       </div>
-      <div style={{ ...eyebrowStyle(T["--color-text-secondary"], size), letterSpacing: "0.12em" }}>{`${(label || "").trim()} confidence`}</div>
-    </div>
-  );
-}
-
-function VerdictBlock({ idea, compact, includeWhy, why }: { idea: TradeIdea; compact: boolean; includeWhy: boolean; why: string }) {
-  const band = (idea.value_edge_band || "").trim();
-  const bandColor = band ? resolveTokenColor(fairnessBandColor(band)) : T["--color-text-secondary"];
-  const gain = idea.trade_gain;
-  // Same Balance line + coloring as TradeIdeaCardView: signed delta, green
-  // when it favors you, red when it favors them.
-  const balanceColor = gain > 0 ? T["--color-success"] : gain < 0 ? T["--color-danger"] : T["--color-text-secondary"];
-  const lowConfidence = (idea.confidence_label || "").trim().toLowerCase() === "low";
-  // A softened label never travels without its reason; the numbers are untouched.
-  const cautionTag = (idea.caution_tag || "").trim();
-  const hasWhy = includeWhy && Boolean(why);
-  if (!compact) {
-    // One verdict block: chip + confidence on the left, the Balance number
-    // on the right, then the plain-English why across the full width.
-    return (
-      <div style={{ ...glassStyle(), flexDirection: "column", flexShrink: 0, minWidth: 0, padding: "24px 34px", gap: 18, border: `2px solid ${withAlpha(T["--color-accent"], 0.4)}` }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24 }}>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 16 }}>
-            {band ? <ShareChip label={band} color={bandColor} size={38} /> : null}
-            <ConfidenceMeter label={idea.confidence_label} size={20} />
-            {cautionTag ? <div style={{ display: "block", fontSize: 22, fontWeight: 600, lineHeight: 1.2, color: T["--color-warning"] }}>{cautionTag}</div> : null}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-            <div style={{ ...eyebrowStyle(T["--color-text-muted"], 22), letterSpacing: "0.16em" }}>{TRADE_SHARE_COPY.balance}</div>
-            <div style={{ display: "flex", fontSize: 84, fontWeight: 900, lineHeight: 1, color: balanceColor }}>{formatTradeGain(gain)}</div>
-          </div>
-        </div>
-        {hasWhy ? (
-          <>
-            <div style={{ display: "flex", height: 2, backgroundColor: T["--color-border"] }} />
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ ...eyebrowStyle(T["--color-accent"], 22), letterSpacing: "0.18em" }}>Why</div>
-              <div style={{ display: "block", fontSize: 30, fontWeight: 600, lineHeight: 1.22, color: T["--color-text-primary"] }}>{why}</div>
-              {lowConfidence ? <div style={{ display: "block", fontSize: 22, fontWeight: 600, lineHeight: 1.2, color: T["--color-warning"] }}>{LOW_CONFIDENCE_USER_NOTE}</div> : null}
-            </div>
-          </>
-        ) : lowConfidence ? (
-          <div style={{ display: "block", fontSize: 22, fontWeight: 600, lineHeight: 1.2, color: T["--color-warning"] }}>{LOW_CONFIDENCE_USER_NOTE}</div>
-        ) : null}
-      </div>
-    );
-  }
-  return (
-    <div style={{ ...glassStyle(), flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignItems: "stretch", padding: "14px 22px", gap: 22, border: `2px solid ${withAlpha(T["--color-accent"], 0.4)}` }}>
-      <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 8, flexShrink: 0, width: hasWhy ? 330 : "100%" }}>
-        {band ? (
-          <div style={{ display: "flex" }}>
-            <ShareChip label={band} color={bandColor} size={22} />
-          </div>
-        ) : null}
-        <div style={{ display: "flex", alignItems: "baseline", gap: 14 }}>
-          <div style={{ ...eyebrowStyle(T["--color-text-muted"], 16), letterSpacing: "0.14em" }}>{TRADE_SHARE_COPY.balance}</div>
-          <div style={{ display: "flex", fontSize: 40, fontWeight: 900, lineHeight: 1, color: balanceColor }}>{formatTradeGain(gain)}</div>
-        </div>
-        <div style={{ display: "flex" }}>
-          <ConfidenceMeter label={idea.confidence_label} size={16} />
-        </div>
-        {cautionTag ? <div style={{ display: "block", fontSize: 14, fontWeight: 600, lineHeight: 1.2, color: T["--color-warning"] }}>{cautionTag}</div> : null}
-      </div>
-      {hasWhy ? (
-        <>
-          <div style={{ display: "flex", width: 2, backgroundColor: T["--color-border"] }} />
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 8, flexShrink: 0, width: 300, overflow: "hidden" }}>
-            <div style={{ ...eyebrowStyle(T["--color-accent"], 18), letterSpacing: "0.18em" }}>Why</div>
-            <div style={{ display: "block", fontSize: 19, fontWeight: 500, lineHeight: 1.25, color: T["--color-text-secondary"] }}>{why}</div>
-          </div>
-        </>
-      ) : null}
+      <div style={{ display: "flex", fontSize: size, fontWeight: 700, color: T["--color-text-secondary"] }}>{`${(label || "").trim()} confidence`}</div>
     </div>
   );
 }
@@ -347,18 +204,61 @@ export interface TradePitch {
   eyebrow?: string;
 }
 
-function PitchBlock({ pitch, compact }: { pitch: TradePitch; compact: boolean }) {
+/** Title block: the verdict in words and the value line under it, or the pitch's own headline. */
+function TitleBlock({ idea, pitch, compact }: { idea: TradeIdea; pitch?: TradePitch; compact: boolean }) {
+  if (pitch) {
+    return <div style={{ display: "block", fontSize: compact ? 44 : 64, fontWeight: 900, lineHeight: 1.05, lineClamp: 2 }}>{pitch.headline}</div>;
+  }
+  const gain = idea.trade_gain;
   return (
-    <div style={{ ...glassStyle(), flexGrow: compact ? 1 : 0, flexShrink: 1, flexBasis: compact ? 0 : "auto", minWidth: 0, flexDirection: "column", padding: compact ? "14px 22px" : "28px 32px", gap: compact ? 8 : 16, border: `2px solid ${withAlpha(T["--color-accent"], 0.4)}` }}>
-      <div style={{ display: "block", fontSize: compact ? 34 : 52, fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.02em", lineClamp: 2 }}>{pitch.headline}</div>
-      {pitch.lines.length ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: compact ? 4 : 10 }}>
-          <div style={{ ...eyebrowStyle(T["--color-accent"], compact ? 16 : 22), letterSpacing: "0.18em" }}>{pitch.eyebrow ?? "Why it works for you"}</div>
-          {pitch.lines.slice(0, 3).map((line) => (
-            <div key={line} style={{ display: "block", fontSize: compact ? 18 : 28, fontWeight: 600, lineHeight: 1.2, color: T["--color-text-secondary"], whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{`• ${line}`}</div>
-          ))}
-        </div>
-      ) : null}
+    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 6 : 8 }}>
+      <div style={{ display: "block", fontSize: compact ? 52 : 72, fontWeight: 900, lineHeight: 1.02 }}>{tradeVerdictTitle(idea.value_edge_band, gain)}</div>
+      <div style={{ display: "flex", fontSize: compact ? 28 : 38, fontWeight: 800, color: gain > 0 ? SIDE_GREEN : T["--color-text-muted"] }}>{tradeValueLine(gain)}</div>
+    </div>
+  );
+}
+
+function TeamsLine({ images, myTeam, partnerTeam, compact }: { images: TradeCardImages; myTeam: string; partnerTeam: string; compact: boolean }) {
+  const avatar = compact ? 30 : 38;
+  const text = { display: "block", fontSize: compact ? 20 : 26, fontWeight: 700, color: T["--color-text-secondary"], lineHeight: 1.1 } as const;
+  return (
+    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: compact ? 10 : 14 }}>
+      <ShareAvatar src={images.myAvatar ?? null} size={avatar} fallbackText={initials(myTeam)} />
+      <div style={text}>{myTeam}</div>
+      <SwapArrows size={compact ? 24 : 30} />
+      <ShareAvatar src={images.partnerAvatar} size={avatar} fallbackText={initials(partnerTeam)} />
+      <div style={text}>{partnerTeam}</div>
+    </div>
+  );
+}
+
+/** Confidence, the caution note, the plain why (or the pitch lines) and the low-confidence note. */
+function DetailBlock({ idea, pitch, why, compact }: { idea: TradeIdea; pitch?: TradePitch; why: string; compact: boolean }) {
+  const lowConfidence = (idea.confidence_label || "").trim().toLowerCase() === "low";
+  // A softened label never travels without its reason; the numbers are untouched.
+  const cautionTag = (idea.caution_tag || "").trim();
+  const body = compact ? 22 : 27;
+  const small = compact ? 19 : 23;
+  const warn = { display: "block", fontSize: small, fontWeight: 600, lineHeight: 1.2, color: T["--color-warning"] } as const;
+  if (pitch) {
+    if (!pitch.lines.length) return null;
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: compact ? 4 : 8 }}>
+        <div style={eyebrowStyle(T["--color-accent"], compact ? 18 : 24)}>{pitch.eyebrow ?? "Why it works for you"}</div>
+        {pitch.lines.slice(0, 3).map((line) => (
+          <div key={line} style={{ display: "block", fontSize: body, fontWeight: 600, lineHeight: 1.2, color: T["--color-text-secondary"] }}>{`\u2022 ${line}`}</div>
+        ))}
+      </div>
+    );
+  }
+  const confidenceShown = confidenceBars(idea.confidence_label) !== null;
+  if (!confidenceShown && !cautionTag && !why && !lowConfidence) return null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 6 : 12 }}>
+      <ConfidenceMeter label={idea.confidence_label} size={compact ? 17 : 23} />
+      {cautionTag ? <div style={warn}>{cautionTag}</div> : null}
+      {why ? <div style={{ display: "block", fontSize: body, fontWeight: 500, lineHeight: 1.25, color: T["--color-text-primary"] }}>{why}</div> : null}
+      {lowConfidence ? <div style={warn}>{LOW_CONFIDENCE_USER_NOTE}</div> : null}
     </div>
   );
 }
@@ -373,9 +273,8 @@ export function TradeShareCard({
   height,
 }: {
   idea: TradeIdea;
-  /** Trade Analyzer card: a pitch to the trade partner. Replaces the
-   * verdict/edge/confidence block (the sender is advertising the trade, not
-   * grading it). `lines` are the supported "why it works for you" facts. */
+  /** Trade Analyzer card: a pitch to the trade partner. Replaces the verdict title and the confidence block (the
+   * sender is advertising the trade, not grading it). `lines` are the supported "why it works for you" facts. */
   pitch?: TradePitch;
   brand: ShareBrandAssets;
   images: TradeCardImages;
@@ -391,66 +290,55 @@ export function TradeShareCard({
   const receive = idea.package.receive ?? [];
   const send = idea.package.send ?? [];
   const maxRows = maxRowsFor(compact);
-  const shownRows = Math.min(maxRows, Math.max(send.length, receive.length));
-  const tall = !compact && shownRows <= 1;
-  const rowSize = compact ? 84 : shownRows <= 2 ? 196 : shownRows === 3 ? 106 : 96;
+  const rows = Math.min(maxRows, Math.max(send.length, receive.length, 1));
   // Engine reasons rewritten to plain English, whole sentences only.
   const why = plainTradeWhy(idea.rationale, partnerTeam, compact ? 90 : undefined);
-  const avatarSize = compact ? 34 : 72;
-  const nameStyle = { display: "block", maxWidth: compact ? 230 : 330, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
-  const matchup = compact ? (
-    <>
-      <ShareAvatar src={images.myAvatar ?? null} size={avatarSize} fallbackText={initials(myTeam)} />
-      <span style={nameStyle}>{myTeam}</span>
-      <SwapArrows size={30} />
-      <ShareAvatar src={images.partnerAvatar} size={avatarSize} fallbackText={initials(partnerTeam)} />
-      <span style={nameStyle}>{partnerTeam}</span>
-    </>
-  ) : null;
-  const teamHalf = (src: string | null, name: string) => (
-    <div style={{ display: "flex", alignItems: "center", gap: 18, flexGrow: 1, flexBasis: 0, minWidth: 0 }}>
-      <ShareAvatar src={src} size={avatarSize} fallbackText={initials(name)} />
-      <div style={{ display: "block", flexShrink: 1, minWidth: 0, fontSize: name.length > 24 ? 27 : 34, fontWeight: 800, lineHeight: 1.1, lineClamp: 2 }}>{name}</div>
-    </div>
+  const panel = (side: Side, label: string, total: number, assets: TradeAsset[]) => (
+    <ExchangePanel label={label} side={side} total={total} assets={assets} maxRows={maxRows} rows={rows} headshots={images.headshots} compact={compact} />
   );
-  const sendLabel = pitch ? TRADE_SHARE_COPY.pitchSend : TRADE_SHARE_COPY.send;
+  // The pitch card leads with its own headline, so it says "I get" and "I send" too.
   const getLabel = pitch ? TRADE_SHARE_COPY.pitchGet : TRADE_SHARE_COPY.get;
+  const sendLabel = pitch ? TRADE_SHARE_COPY.pitchSend : TRADE_SHARE_COPY.send;
 
-  return (
-    <ShareFrame
-      brand={brand}
-      kind="Trade"
-      width={width}
-      height={height}
-      footer={!compact}
-      headerRight={compact ? matchup : undefined}
-    >
-      {compact ? null : (
-        <div style={{ ...glassStyle(), alignItems: "center", gap: 20, padding: "18px 26px", flexShrink: 0 }}>
-          {teamHalf(images.myAvatar ?? null, myTeam)}
-          <SwapArrows size={48} />
-          {teamHalf(images.partnerAvatar, partnerTeam)}
-        </div>
-      )}
-      <div style={{ display: "flex", gap: compact ? 24 : 28, flexGrow: 1 }}>
-        <ExchangePanel label={sendLabel} side="send" total={idea.send_score} assets={send} rowSize={rowSize} maxRows={maxRows} headshots={images.headshots} compact={compact} tall={tall} />
-        <ExchangePanel label={getLabel} side="get" total={idea.receive_score} assets={receive} rowSize={rowSize} maxRows={maxRows} headshots={images.headshots} compact={compact} tall={tall} />
-      </div>
-
-      {compact ? (
-        <div style={{ display: "flex", gap: 20, alignItems: "stretch" }}>
-          {pitch ? <PitchBlock pitch={pitch} compact /> : <VerdictBlock idea={idea} compact includeWhy why={why} />}
-          <div style={{ ...glassStyle(), flexShrink: 0, alignItems: "center", gap: 16, padding: "14px 20px" }}>
-            <ShareQr brand={brand} size={92} />
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <div style={{ display: "flex", fontSize: 22, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
-              <div style={{ display: "flex", fontSize: 16, fontWeight: 500, color: T["--color-text-muted"] }}>{`Scan to try ${BRAND_NAME}`}</div>
+  if (compact) {
+    return (
+      <ShareFrame brand={brand} kind="Trade idea" width={width} height={height} footer={false}>
+        <div style={{ display: "flex", flexGrow: 1, gap: 32, minHeight: 0 }}>
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 470, flexShrink: 0 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <TitleBlock idea={idea} pitch={pitch} compact />
+              <TeamsLine images={images} myTeam={myTeam} partnerTeam={partnerTeam} compact />
+              <DetailBlock idea={idea} pitch={pitch} why={why} compact />
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+              <ShareQr brand={brand} size={92} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <div style={{ display: "flex", fontSize: 26, fontWeight: 800 }}>{BRAND_NAME}</div>
+                <div style={{ display: "flex", fontSize: 20, fontWeight: 500, color: T["--color-text-muted"] }}>{SHARE_DOMAIN}</div>
+              </div>
             </div>
           </div>
+          <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexBasis: 0, minWidth: 0, justifyContent: "center", gap: 14 }}>
+            {panel("get", getLabel, idea.receive_score, receive)}
+            {panel("send", sendLabel, idea.send_score, send)}
+          </div>
         </div>
-      ) : (
-        pitch ? <PitchBlock pitch={pitch} compact={false} /> : <VerdictBlock idea={idea} compact={false} includeWhy why={why} />
-      )}
+      </ShareFrame>
+    );
+  }
+
+  return (
+    <ShareFrame brand={brand} kind="Trade idea" width={width} height={height} footer={false}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <TitleBlock idea={idea} pitch={pitch} compact={false} />
+        <TeamsLine images={images} myTeam={myTeam} partnerTeam={partnerTeam} compact={false} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        {panel("get", getLabel, idea.receive_score, receive)}
+        {panel("send", sendLabel, idea.send_score, send)}
+      </div>
+      <DetailBlock idea={idea} pitch={pitch} why={why} compact={false} />
+      <ShareFooterRow brand={brand} />
     </ShareFrame>
   );
 }

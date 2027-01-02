@@ -12,11 +12,9 @@
  * mobile card draws). Satori only, like tradeCard.tsx; no network, no quota.
  */
 
-import { BRAND_NAME } from "@/lib/brand";
-import { SHARE_DOMAIN } from "@/lib/shareLinks";
 import type { ShareEdge, ShareModel, ShareTeam, ShareValueTone } from "@/lib/multiTeamTrade";
 
-import { ShareAvatar, ShareFrame, ShareQr, eyebrowStyle, glassStyle, initials, type ShareBrandAssets } from "./frame";
+import { ShareAvatar, ShareFrame, ShareFooterRow, eyebrowStyle, glassStyle, initials, type ShareBrandAssets } from "./frame";
 import { SHARE_TOKEN_HEX as T, shareRadius, withAlpha } from "./tokens";
 
 const MAX_EDGE_ROWS = 4;
@@ -81,7 +79,7 @@ function FlowSection({ edges }: { edges: ShareEdge[] }) {
   const shown = edges.slice(0, MAX_EDGE_ROWS);
   return (
     <div style={{ ...glassStyle(), flexDirection: "column", padding: "18px 28px", gap: 4, flexShrink: 0 }}>
-      <div style={{ ...eyebrowStyle(T["--color-accent"], 22), letterSpacing: "0.18em" }}>Who sends what</div>
+      <div style={eyebrowStyle(T["--color-accent"], 22)}>Who sends what</div>
       {shown.map((edge) => (
         <EdgeRow key={`${edge.fromRosterId}>${edge.toRosterId}`} edge={edge} />
       ))}
@@ -108,7 +106,7 @@ function TeamCard({ team, density, showFrom }: { team: ShareTeam; density: Densi
         </div>
         <div style={{ ...oneLine, flexGrow: 1, flexShrink: 1, minWidth: 0, fontSize: density.name, fontWeight: 900, lineHeight: 1.15 }}>{team.name}</div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0 }}>
-          <div style={{ ...eyebrowStyle(T["--color-text-muted"], 14), letterSpacing: "0.14em" }}>Value change</div>
+          <div style={eyebrowStyle(T["--color-text-muted"], 14)}>Value change</div>
           <div style={{ display: "flex", fontSize: density.value, fontWeight: 900, lineHeight: 1.05, color: TONE_COLOR[team.valueTone] }}>{team.valueChangeText}</div>
         </div>
       </div>
@@ -142,7 +140,7 @@ export function MultiTradeShareCard({
   return (
     <ShareFrame brand={brand} kind="Trade proposal" width={width} height={height} footer={false}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
-        <div style={{ display: "block", fontSize: 48, fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.02em" }}>{`${model.teams.length}-team trade`}</div>
+        <div style={{ display: "block", fontSize: 48, fontWeight: 900, lineHeight: 1.05 }}>{`${model.teams.length}-team trade`}</div>
         <div style={{ ...oneLine, fontSize: 26, fontWeight: 600, color: T["--color-text-secondary"] }}>
           {`Here is what every team gets and sends${leagueName ? ` in ${leagueName}` : ""}`}
         </div>
@@ -154,13 +152,7 @@ export function MultiTradeShareCard({
           <TeamCard key={team.rosterId} team={team} density={density} showFrom={!flow} />
         ))}
       </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ display: "flex", fontSize: 26, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
-          <div style={{ display: "flex", fontSize: 18, fontWeight: 500, color: T["--color-text-muted"] }}>{`Analyze your own deal in ${BRAND_NAME}`}</div>
-        </div>
-        <ShareQr brand={brand} size={80} />
-      </div>
+      <ShareFooterRow brand={brand} qrSize={80} />
     </ShareFrame>
   );
 }
