@@ -71,3 +71,12 @@ export function PlayerQuickViewProvider({ children }: { children: React.ReactNod
 export function usePlayerQuickView(): PlayerQuickViewContextValue {
   return useContext(PlayerQuickViewContext);
 }
+
+/**
+ * Holds the quick view shut under `children`: a player tap calls `onOpen` instead of opening the sheet. The signed-out sample
+ * league uses it, because its made-up players have no player page and the sheet would ask the server for one.
+ */
+export function PlayerQuickViewHold({ onOpen, children }: { onOpen: () => void; children: React.ReactNode }) {
+  const value = useMemo<PlayerQuickViewContextValue>(() => ({ openPlayer: () => onOpen(), closePlayer: () => {} }), [onOpen]);
+  return <PlayerQuickViewContext.Provider value={value}>{children}</PlayerQuickViewContext.Provider>;
+}

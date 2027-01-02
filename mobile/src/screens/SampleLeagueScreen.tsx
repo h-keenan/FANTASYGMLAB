@@ -13,6 +13,7 @@ import StatusHeader from '../components/StatusHeader';
 import TradeCard, { type TradeCardAsset } from '../components/TradeCard';
 import type { StatusHeaderModel } from '../lib/statusHeader';
 import SampleDashboard from '../components/SampleDashboard';
+import { SampleMatchup, SampleWaivers } from '../components/SampleMatchupWaivers';
 import SampleLeagueBanner, { SampleConnectModule } from '../components/SampleLeagueBanner';
 import SectionHeading from '../components/SectionHeading';
 import { PresenceSwap } from '../components/Presence';
@@ -26,6 +27,7 @@ import {
   SAMPLE_TABS,
   SAMPLE_TEAM_NAME,
   SAMPLE_TRADE,
+  sampleTabFrom,
   sampleTradeVerdict,
   type SamplePlayer,
   type SampleTab,
@@ -48,7 +50,7 @@ export default function SampleLeagueScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const headerHeight = useHeaderHeight();
   const orbClearance = useOrbClearance();
-  const [tab, setTabState] = useState<SampleTab>(route.params?.tab ?? 'dashboard');
+  const [tab, setTabState] = useState<SampleTab>(sampleTabFrom(route.params?.tab));
   // A different tab is a different page: start it at the top so a short one never opens scrolled past its content.
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const setTab = (next: SampleTab) => {
@@ -141,6 +143,9 @@ export default function SampleLeagueScreen({ navigation, route }: Props) {
             </CompactModule>
           </>
         ) : null}
+
+        {tab === 'waivers' ? <SampleWaivers onConnect={connect} /> : null}
+        {tab === 'matchup' ? <SampleMatchup onConnect={connect} /> : null}
 
         {tab === 'game_plan' ? (
           <>

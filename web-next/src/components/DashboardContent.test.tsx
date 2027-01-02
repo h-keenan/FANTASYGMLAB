@@ -376,7 +376,7 @@ describe("DashboardContent", () => {
     expect(screen.getByTestId("overview-playoffs")).toHaveTextContent("3rd");
     const waivers = screen.getByTestId("overview-waivers");
     expect(waivers).toHaveTextContent("Pat Handcuffer");
-    expect(within(waivers).getByTestId("overview-drop")).toHaveTextContent("Testwell");
+    expect(within(waivers).getByTestId("overview-drop")).toHaveTextContent("Dummings");
     const trades = screen.getByTestId("overview-trades");
     expect(trades).toHaveTextContent("Team Placeholder");
     expect(within(trades).getAllByTestId("overview-faces")).toHaveLength(2);

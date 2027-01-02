@@ -9,7 +9,7 @@ import hashlib
 from dataclasses import replace
 from pathlib import Path
 
-from modules.sim import game_scoring, player_model, player_model_v1, player_model_v2, player_model_v3, player_model_v4, player_model_v5, player_model_v6, player_model_v7, player_model_v8, player_model_v9
+from modules.sim import game_scoring, player_model, player_model_v1, player_model_v2, player_model_v3, player_model_v4, player_model_v5, player_model_v6, player_model_v7, player_model_v8, player_model_v9, player_model_v10
 from tests.test_sim_game_engine import BYES, ROWS, InMemoryBackend
 from tests import test_sim_game_engine as eng
 
@@ -23,6 +23,7 @@ V7_ID = "player_model-player-model-7"
 V8_ID = "player_model-player-model-8"
 V9_ID = "player_model-player-model-9"
 V10_ID = "player_model-player-model-10"
+V11_ID = "player_model-player-model-11"
 # sha256 of modules/sim/player_model_v9.py: the frozen copy of player-model-9 before game-day status, rookies by slot, receivers on one team and the running-back breakout (player-model-10)
 V9_SHA256 = "5aa9321ed26da6b83bc7c5711d3478a6ae44e5dfc4e444e9e68c1a77e71f7e94"
 # state digests after weeks 2..6 for seed 11 / user slot 4 (the old-flags game of ``_play``), produced by the player-model-9 code (the default of origin/main) before player-model-10 existed
@@ -51,6 +52,56 @@ GOLDEN_V9_MODERN = {
         7: "2a11bcb05905e810e2e9a9f224da3f37925cc5be83ee442f1abf1a2157495b1f",
         8: "65bf49a1ec7f0df77c2bb48c3b58666b8810861e5c3c50ebf4dda5d537f12f91",
         9: "f8d0764d344c94aa94ffc050ea385d294258255df05627a01afd13812cc3b660",
+    },
+}
+# sha256 of modules/sim/player_model_v10.py: the frozen copy of player-model-10 before the quarterback's third receiver, running-back breakouts and the catch / script / efficiency channels (player-model-11)
+V10_SHA256 = "5d7c65af78db7c2737431278e6548803aa93e976016c8e64d7a4f71fecf9dd5a"
+# state digests after weeks 2..6 for seed 11 / user slot 4 (the old-flags game of ``_play``), produced by the player-model-10 code (the default of origin/main) before player-model-11 existed
+GOLDEN_V10_DIGESTS = {
+    2: "6c4afc8705224a2d768d980bbae8b3171e550a7ee90a634bab1834a709578b6f",
+    3: "d4421837440489f119b7d4c2c3f2640ae0fd5c3f75f4e21a40261b799110379d",
+    4: "5c8425a80cb0b92a591cbe1a2a5b98b21ba31e5afe1ec11039ac17461215c074",
+    5: "782b01a34c7484902169e9addf36732ba02635c861c8b1bda5cd9a271535ea25",
+    6: "d71ec80a3ad3474186425cf93124b9519ecbce596bfc5df3fc53b762c4929c99",
+}
+# the same for a game with every rule flag of the time on (the ``_play_modern`` flags): seed 11 weeks 2..6 and seed 7 weeks 2..9
+GOLDEN_V10_MODERN = {
+    11: {
+        2: "d40ae8c3ed262d7ef56cab0d4478aca5fb5420458ad66947bdbb3788993bc29c",
+        3: "4506b8e5d2d0a9033871e9a22532b7c792660bc962b728f5fa01d8e7a8a99fb1",
+        4: "8d98665b88b457e1d6cde54ad0953ba3e48beeb01c8de474225374fd5c716dd9",
+        5: "ecbdc4c5e93cd1122af2e7af115a21544b9149c432d507bc5e36be8fc065697f",
+        6: "c8df238f360e60651129f0be879cf4325486849ca408770d110f5a5dd50592db",
+    },
+    7: {
+        2: "e085892e7c30b7cf4befa3ae1b3d943f77c783901b2b16328f6863aece3d8807",
+        3: "3e349f96da0b8ce50ce883f696927684588d9a5b59520b45904c7816e01769e1",
+        4: "574aea136c62bcdc2c119abc50e2591bee7a2c124f79559c28f9745fdeec1b02",
+        5: "15b5001461b3b479f6a0d1b18fd157e59681d4e7467011e55eb80b1cb8a64640",
+        6: "58144446c4555757a198b4e5d125abef99e099a53b3695bdd926c2f482b234d7",
+        7: "ba659f1112d72e4fa1cc3b82f226ecaf709cc7ac0dcfcdf71fea5f1e1ad7868e",
+        8: "a65a160bf69fe25eaf0638d05d179555ae25b6baf8e69e76633e884a7c2abc18",
+        9: "7e8a2569bd03af206d42ec675f14d6ba226b5e60c5773b383abe1b5896701ea2",
+    },
+}
+# and for a game made with the new-game flag list of player-model-10 (``new_game_flags``, game-day status included): seed 11 weeks 2..6 and seed 7 weeks 2..9
+GOLDEN_V10_FRESH = {
+    11: {
+        2: "693fb1a7465c9e1f9ff31b676c8ddc45349382c59fde37332aad0ca7af256bd5",
+        3: "09fa5bd602dc3dde793d172faf6b6b55f8cae1cec3fab8094a2bd1a4b4213cd5",
+        4: "934a2c2005800500dfc1c755684c948eb197165634bef24ca595bee3a7428200",
+        5: "4446c6409110e56d0e118beaf2c39d4276b845abb507596a865bb4e1feeb8ecf",
+        6: "429224a3c6c6aa2873a201b3fa2a8c3dd59022dfcd0912a54fedf9a2d4beaa36",
+    },
+    7: {
+        2: "87229bf696fb943161a1a669c5d83ff15e3d9574f91dea11d3e994b749d426ba",
+        3: "e1390ccd1cefcf21fa22af2046ee8d7ceab99f6a54526486b25336a60e64afa5",
+        4: "c2bfbe2ad7c56809379a2d221a6d7cf1e09ded43bf4e6b8553f91964396c8ffb",
+        5: "6101eb86592739be21e3c310aaee35f10baba4eef1a6722e0ea097d43536bcb0",
+        6: "b0bc289aa18b457773e6224e414ab8626ceea7f891c6c260a1f535a1cf7d40a2",
+        7: "f18b3c726f117d2d3b20a9a63f3f4412d1fca7c3f0704457191bf71143b2a5d2",
+        8: "37ff49788b40444ecfb815464822f7bb9c1f9d48ebda55ce503083925f068ecb",
+        9: "76955fde8c9644802ff806097b23e2542b34e34415ee89257025cc27a9dd6f3e",
     },
 }
 # sha256 of modules/sim/player_model_v8.py: the frozen copy of player-model-8 before teammates, backups, kickers and injuries (player-model-9)
@@ -175,7 +226,7 @@ def test_v1_module_is_a_frozen_copy():
     path = Path(player_model_v1.__file__)
     assert hashlib.sha256(path.read_bytes()).hexdigest() == V1_SHA256, "player_model_v1.py must never change"
     assert player_model_v1.MODEL_VERSION == "player-model-1"
-    assert player_model.MODEL_VERSION == "player-model-10"
+    assert player_model.MODEL_VERSION == "player-model-11"
 
 
 def test_v2_module_is_a_frozen_copy():
@@ -186,17 +237,17 @@ def test_v2_module_is_a_frozen_copy():
 def test_get_model_routes_each_id_to_its_own_module_and_new_games_use_the_latest():
     assert game_scoring.get_model(V1_ID)._m is player_model_v1
     assert game_scoring.get_model(V2_ID)._m is player_model_v2 and game_scoring.get_model(V3_ID)._m is player_model_v3
-    assert game_scoring.get_model(V4_ID)._m is player_model_v4 and game_scoring.get_model(V5_ID)._m is player_model_v5 and game_scoring.get_model(V6_ID)._m is player_model_v6 and game_scoring.get_model(V7_ID)._m is player_model_v7 and game_scoring.get_model(V8_ID)._m is player_model_v8 and game_scoring.get_model(V9_ID)._m is player_model_v9 and game_scoring.get_model(V10_ID)._m is player_model
+    assert game_scoring.get_model(V4_ID)._m is player_model_v4 and game_scoring.get_model(V5_ID)._m is player_model_v5 and game_scoring.get_model(V6_ID)._m is player_model_v6 and game_scoring.get_model(V7_ID)._m is player_model_v7 and game_scoring.get_model(V8_ID)._m is player_model_v8 and game_scoring.get_model(V9_ID)._m is player_model_v9 and game_scoring.get_model(V10_ID)._m is player_model_v10 and game_scoring.get_model(V11_ID)._m is player_model
     assert game_scoring.get_model(V1_ID).model_id == V1_ID and game_scoring.get_model(V2_ID).model_id == V2_ID
-    assert game_scoring.default_model().model_id == V10_ID
+    assert game_scoring.default_model().model_id == V11_ID
     assert game_scoring.get_model(game_scoring.FALLBACK_ID).model_id == game_scoring.FALLBACK_ID
     assert game_scoring.get_model("").model_id == game_scoring.FALLBACK_ID
 
 
 def test_unknown_model_ids_fall_back_to_the_default_with_a_note():
     model, note = game_scoring.resolve_model("player_model-player-model-99")
-    assert model.model_id == V10_ID and note and "player_model-player-model-99" in note
-    for known in (V1_ID, V2_ID, V3_ID, V4_ID, V5_ID, V6_ID, V7_ID, V8_ID, V9_ID, V10_ID, game_scoring.FALLBACK_ID, None):
+    assert model.model_id == V11_ID and note and "player_model-player-model-99" in note
+    for known in (V1_ID, V2_ID, V3_ID, V4_ID, V5_ID, V6_ID, V7_ID, V8_ID, V9_ID, V10_ID, V11_ID, game_scoring.FALLBACK_ID, None):
         assert game_scoring.resolve_model(known)[1] is None
 
 
@@ -333,7 +384,7 @@ def test_v8_module_is_a_frozen_copy_and_a_v8_game_replays_identically():
     assert hashlib.sha256(Path(player_model_v8.__file__).read_bytes()).hexdigest() == V8_SHA256, "player_model_v8.py must never change"
     assert player_model_v8.MODEL_VERSION == "player-model-8"
     assert not hasattr(player_model_v8, "TEAM_SHOCK") and not hasattr(player_model_v8, "ROLE_SCHEME") and not hasattr(player_model_v8, "SHOCK_LOAD")
-    assert player_model.TEAM_SHOCK and player_model.ROLE_SCHEME == "lead"
+    assert player_model.TEAM_SHOCK and player_model.ROLE_SCHEME == "lead2"
     store, gid, snap, state, digests = _play(V8_ID)
     assert snap.scoring_model == V8_ID and digests == GOLDEN_V8_DIGESTS, "v8 game results changed"
     assert store.load_state("u", gid, snap, use_checkpoint=False).digest() == GOLDEN_V8_DIGESTS[STOP_WEEK]
@@ -360,7 +411,7 @@ def test_v9_module_is_a_frozen_copy_and_a_v9_game_replays_identically():
     assert hashlib.sha256(Path(player_model_v9.__file__).read_bytes()).hexdigest() == V9_SHA256, "player_model_v9.py must never change"
     assert player_model_v9.MODEL_VERSION == "player-model-9"
     assert not hasattr(player_model_v9, "player_shock") and not hasattr(player_model_v9, "game_day_labels") and not hasattr(player_model_v9, "ROOKIE_SLOT_FIT")
-    assert game_scoring.get_model(V9_ID)._m is player_model_v9 and game_scoring.get_model(V10_ID)._m is player_model
+    assert game_scoring.get_model(V9_ID)._m is player_model_v9 and game_scoring.get_model(V10_ID)._m is player_model_v10
     assert not game_scoring.get_model(V9_ID).game_day and game_scoring.get_model(V10_ID).game_day
     store, gid, snap, state, digests = _play(V9_ID)
     assert snap.scoring_model == V9_ID and digests == GOLDEN_V9_DIGESTS, "v9 game results changed"
@@ -380,3 +431,70 @@ def test_a_v10_game_plays_resumes_and_replays_identically_and_differs_from_v9():
     assert snap.scoring_model == V10_ID and digests != GOLDEN_V9_DIGESTS
     assert store.load_state("u", gid, snap, use_checkpoint=True).digest() == store.load_state("u", gid, snap, use_checkpoint=False).digest() == state.digest()
     assert _play(V10_ID)[4] == digests
+
+
+def _play_fresh(model_id: str, seed: int, stop_week: int):
+    """A game made with the new-game flag list of player-model-10 (``new_game_flags()``: game-day status and the shared rules), digests after each week up to ``stop_week``."""
+
+    from modules.sim.game_types import new_game_flags
+
+    snap = eng.build_snapshot(ROWS, BYES, eng.GameSettings.parse({"user_slot": 4, **new_game_flags()}), seed, scoring_model=model_id)
+    state = eng.GameState(snap)
+    em = eng.Emitter(state, snap)
+    ctx = eng.DraftContext(snap, state)
+    eng.run_ai_picks(ctx, em, seed)
+    eng.auto_for_user(ctx, em, seed)
+    eng.finish_draft(em, snap, state, seed)
+    digests = {}
+    while state.status != "complete" and state.week < stop_week:
+        em = eng.Emitter(state, snap)
+        eng.advance(em, snap, state, seed)
+        digests[state.week] = state.digest()
+    return snap, digests
+
+
+def test_v10_module_is_a_frozen_copy_and_a_v10_game_replays_identically():
+    """Saved games and running leagues made under player-model-10 keep its weekly points, Questionable labels and late scratches byte for byte."""
+
+    assert hashlib.sha256(Path(player_model_v10.__file__).read_bytes()).hexdigest() == V10_SHA256, "player_model_v10.py must never change"
+    assert player_model_v10.MODEL_VERSION == "player-model-10"
+    assert hasattr(player_model_v10, "player_shock") and hasattr(player_model_v10, "game_day_labels") and not hasattr(player_model_v10, "N_CHANNELS")
+    assert game_scoring.get_model(V10_ID)._m is player_model_v10 and game_scoring.get_model(V10_ID).role_scheme == "lead"
+    store, gid, snap, state, digests = _play(V10_ID)
+    assert snap.scoring_model == V10_ID and digests == GOLDEN_V10_DIGESTS, "v10 game results changed"
+    assert store.load_state("u", gid, snap, use_checkpoint=False).digest() == GOLDEN_V10_DIGESTS[STOP_WEEK]
+    assert store.load_state("u", gid, snap, use_checkpoint=True).digest() == state.digest()
+
+
+def test_a_v10_game_with_every_current_rule_flag_replays_identically():
+    for seed, golden in GOLDEN_V10_MODERN.items():
+        snap, digests = _play_modern(V10_ID, seed, max(golden))
+        assert snap.scoring_model == V10_ID and digests == golden, f"v10 modern game results changed (seed {seed})"
+
+
+def test_a_v10_game_made_with_the_game_day_flags_replays_identically():
+    """status_v on (Questionable, late scratches): the v10 save is the same bytes as before player-model-11, so the listed players and who plays are unchanged."""
+
+    for seed, golden in GOLDEN_V10_FRESH.items():
+        snap, digests = _play_fresh(V10_ID, seed, max(golden))
+        assert snap.scoring_model == V10_ID and digests == golden, f"v10 game-day game results changed (seed {seed})"
+
+
+def test_a_v11_game_plays_resumes_and_replays_identically_and_differs_from_v10():
+    store, gid, snap, state, digests = _play(V11_ID)
+    assert snap.scoring_model == V11_ID and digests != GOLDEN_V10_DIGESTS
+    assert store.load_state("u", gid, snap, use_checkpoint=True).digest() == store.load_state("u", gid, snap, use_checkpoint=False).digest() == state.digest()
+    assert _play(V11_ID)[4] == digests
+    snap11, fresh = _play_fresh(V11_ID, 11, 6)
+    assert snap11.scoring_model == V11_ID and fresh != GOLDEN_V10_FRESH[11]
+    assert _play_fresh(V11_ID, 11, 6)[1] == fresh
+
+
+def test_a_fresh_game_gets_player_model_11_and_the_model_stays_in_its_settings():
+    """One list of new-game rules: the newest model is the default of every fresh game; a game already saved keeps the id it stored."""
+
+    assert game_scoring.default_model().model_id == V11_ID
+    snap, _ = _play_fresh(V11_ID, 3, 2)
+    assert snap.scoring_model == V11_ID and snap.to_dict()["scoring_model"] == V11_ID
+    old, _ = _play_fresh(V10_ID, 3, 2)
+    assert old.scoring_model == V10_ID and game_scoring.get_model(old.scoring_model)._m is player_model_v10
