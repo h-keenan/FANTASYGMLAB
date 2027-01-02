@@ -9,6 +9,8 @@
  * myTeamPresentation.ts already is for My Team.
  */
 
+import { toPitchAsset } from "@/lib/shareCard/analyzerShare";
+import { tradeOfferText } from "@/lib/tradePitch";
 import { shareLink } from "./shareLinks";
 import { notReadyReasonMessage } from "./notReadyMessages";
 import { TRADE_HUB_EMPTY_ROSTER, TRADE_HUB_LINK_ACCOUNT } from "./notReadyCopy";
@@ -163,27 +165,16 @@ function assetLabel(asset: TradeAsset): string {
   return asset.name || asset.label || "Unknown asset";
 }
 
-/**
- * Plain-text summary of a trade idea for the Share button (coridian_,
- * 2026-10-16: "there's no share button on the trade"). Deliberately plain
- * text rather than the shareable rendered-image card mobile's
- * TradeSharePreviewModal produces — this app has no canvas/image-rendering
- * pipeline yet, and a real text summary via the Web Share API (or a
- * clipboard-copy fallback) is a genuinely useful share today rather than a
- * half-built image generator. Never claims the trade was accepted/declined,
- * same restraint mobile's ideaToShareVerdict comment calls out.
- */
+/** The offer a shared idea makes, in words: written to the manager who receives it (lib/tradePitch.ts), never the sender's grade. */
 export function tradeIdeaShareText(idea: TradeIdea): string {
-  const send = idea.package.send.map(assetLabel).join(", ") || "nothing";
-  const receive = idea.package.receive.map(assetLabel).join(", ") || "nothing";
-  return (
-    `Trade idea vs. ${idea.partner_team_name} (${idea.value_edge_band || "Fair"})\n` +
-    `You send: ${send}\n` +
-    `You get: ${receive}\n` +
-    `Balance: ${formatTradeGain(idea.trade_gain)}\n` +
-    // Attribution-tagged so shares show up as utm_source=share on the landing.
-    shareLink("trade")
-  );
+  const offer = tradeOfferText({
+    partnerName: idea.partner_team_name,
+    send: idea.package.send.map(toPitchAsset),
+    receive: idea.package.receive.map(toPitchAsset),
+    partnerReason: idea.partner_fit_reason,
+  });
+  // Attribution-tagged so shares show up as utm_source=share on the landing.
+  return `${offer}\n${shareLink("trade")}`;
 }
 
 function shareRecordAsset(asset: TradeAsset): RecordTradeShareAsset {

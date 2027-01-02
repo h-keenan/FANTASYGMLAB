@@ -13,7 +13,8 @@ import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import TradeShareCard, { CARD_HEIGHT, CARD_WIDTH } from './TradeShareCard';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { shareLink } from '../lib/shareLinks';
-import { cautionShareLine } from '../lib/tradeCautions';
+import { tradeOfferText } from '../lib/tradePitch';
+import { pickPitchAsset, playerPitchAsset } from '../lib/tradeShareAssets';
 import { TapOutside } from './PopupBackdrop';
 
 const PREVIEW_SCALE = 0.82;
@@ -25,12 +26,9 @@ interface Props {
   leagueName: string;
   partnerTeamName?: string;
   partnerTeamAvatarUrl?: string | null;
-  /** Engine per-side value totals (Trade Hub send_score/receive_score); optional. */
-  sendTotal?: number;
-  receiveTotal?: number;
   verdict: TradeVerdict;
-  /** Trade Analyzer share: partner-addressed pitch card, with the picks. */
-  analyzer?: boolean;
+  /** The server's reason the deal fits the other team (partner_fit_reason). */
+  partnerReason?: string | null;
   sendPicks?: DraftPickAsset[];
   receivePicks?: DraftPickAsset[];
   sendPlayers: RankedPlayer[];
@@ -52,12 +50,10 @@ export default function TradeSharePreviewModal({
   leagueName,
   partnerTeamName,
   partnerTeamAvatarUrl,
-  sendTotal,
-  receiveTotal,
   verdict,
-  analyzer,
-  sendPicks,
-  receivePicks,
+  partnerReason,
+  sendPicks = [],
+  receivePicks = [],
   sendPlayers,
   receivePlayers,
   valuationLens,
@@ -148,26 +144,13 @@ export default function TradeSharePreviewModal({
   };
 
   const onShareText = () => {
-    const sendNames = sendPlayers.map((p) => p.name ?? 'Unknown').join(', ') || 'Nothing';
-    const receiveNames = receivePlayers.map((p) => p.name ?? 'Unknown').join(', ') || 'Nothing';
-    const lines = [
-      `${leagueName} trade: ${verdict.band} (${verdict.confidence})`,
-      '',
-      `You send: ${sendNames}`,
-      `You receive: ${receiveNames}`,
-      '',
-      verdict.rationale,
-      cautionShareLine(verdict),
-      '',
-      `Value: ${verdict.value_summary}`,
-      `Roster fit: ${verdict.roster_summary}`,
-      `Strategy fit: ${verdict.strategy_summary}`,
-      `Risk: ${verdict.risk_summary}`,
-      verdict.counter_guidance ? `Counter guidance: ${verdict.counter_guidance}` : '',
-      '',
-      'Analyzed with FantasyDesk',
-    ].filter(Boolean);
-    Share.share({ message: [...lines, '', shareLink('trade')].join('\n') })
+    const offer = tradeOfferText({
+      partnerName: partnerTeamName,
+      send: [...sendPlayers.map(playerPitchAsset), ...sendPicks.map(pickPitchAsset)],
+      receive: [...receivePlayers.map(playerPitchAsset), ...receivePicks.map(pickPitchAsset)],
+      partnerReason,
+    });
+    Share.share({ message: `${offer}\n\n${shareLink('trade')}` })
       .then(recordShare)
       .catch(() => {});
   };
@@ -182,16 +165,13 @@ export default function TradeSharePreviewModal({
               <TradeShareCard
                 ref={cardRef}
                 leagueName={leagueName}
-                verdict={verdict}
-                pitchMode={analyzer}
+                partnerReason={partnerReason}
                 sendPicks={sendPicks}
                 receivePicks={receivePicks}
                 sendPlayers={sendPlayers}
                 receivePlayers={receivePlayers}
                 partnerTeamName={partnerTeamName}
                 partnerTeamAvatarUrl={partnerTeamAvatarUrl}
-                sendTotal={sendTotal}
-                receiveTotal={receiveTotal}
                 onReadyChange={(ready) => {
                   imagesReadyRef.current = ready;
                 }}

@@ -1187,7 +1187,6 @@ function VerdictCard({
         leagueName={leagueName}
         partnerTeamName={partnerTeamName}
         verdict={verdict}
-        analyzer
         sendPicks={sendPicks}
         receivePicks={receivePicks}
         sendPlayers={sendIds}

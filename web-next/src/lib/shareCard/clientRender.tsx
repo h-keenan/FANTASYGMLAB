@@ -12,7 +12,7 @@ import type { TradeAsset, TradeVerdict } from "@/lib/api";
 import { isPrivacyMode } from "@/lib/privacy";
 import { valuationLensLabel } from "@/lib/valuationLens";
 
-import { buildAnalyzerIdea, buildPartnerPitch } from "./analyzerShare";
+import { buildAnalyzerIdea, ideaPitch } from "./analyzerShare";
 import { STORY_SIZE, SHARE_FONT_FAMILY, ShareBackdrop, type ShareBrandAssets } from "./frame";
 import { TradeShareCard } from "./tradeCard";
 import { MultiTradeShareCard } from "./multiTradeCard";
@@ -185,7 +185,7 @@ export async function renderAnalyzerCardSvg(
       images={{ headshots, partnerAvatar, myAvatar }}
       lens={valuationLensLabel(params.lens)}
       myTeamName={params.myTeamName}
-      pitch={buildPartnerPitch(idea.package.send, idea.package.receive, params.partnerName)}
+      pitch={ideaPitch(idea)}
       width={width}
       height={height}
     />,

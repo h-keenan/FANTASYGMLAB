@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TradeAsset, TradeVerdict } from "@/lib/api";
 
-import { buildAnalyzerIdea, buildPartnerPitch } from "./analyzerShare";
+import { buildAnalyzerIdea, ideaPitch } from "./analyzerShare";
 
 const verdict = {
   band: "Fair",
@@ -23,13 +23,6 @@ const player = (over: Partial<TradeAsset>): TradeAsset => ({ asset_type: "player
 const pick = (over: Partial<TradeAsset> = {}): TradeAsset => ({ asset_type: "pick", label: "2028 Round 1", season: "2028", round: "1", score: 900, ...over });
 
 describe("buildAnalyzerIdea", () => {
-  it("carries the caution tag onto the card without touching the numbers", () => {
-    const cautioned = { ...verdict, value_delta: 1873, cautions: [{ code: "pick_glut", tag: "Trading proven value for picks you may not need", explanation: "x" }] } as TradeVerdict;
-    const idea = buildAnalyzerIdea({ sendAssets: [player({ score: 6037 })], receiveAssets: [player({ score: 3921 }), pick({ score: 4100 })], verdict: cautioned, partnerName: "Rival" });
-    expect(idea.caution_tag).toBe("Trading proven value for picks you may not need.");
-    expect(idea.trade_gain).toBe(1873);
-    expect(buildAnalyzerIdea({ sendAssets: [], receiveAssets: [], verdict, partnerName: "Rival" }).caution_tag).toBe("");
-  });
   it("fills the trade card from the on-screen analysis only", () => {
     const send = [player({ player_id: "1", score: 4400 }), pick()];
     const receive = [player({ player_id: "2", position: "WR", score: 3000 })];
@@ -52,35 +45,12 @@ describe("buildAnalyzerIdea", () => {
   });
 });
 
-describe("buildPartnerPitch", () => {
-  it("pitches a trade that favors the partner with real numbers only", () => {
-    const send = [player({ name: "Star QB", position: "QB", score: 5000 })];
-    const receive = [player({ player_id: "2", name: "Backup QB", position: "QB", score: 3000 })];
-    const pitch = buildPartnerPitch(send, receive, "Rival GM");
-    expect(pitch.headline).toBe("A trade that works for Rival GM");
-    expect(pitch.lines).toEqual(["You gain 2,000 in value", "Upgrade at QB: Star QB"]);
-  });
-
-  it("calls an even trade fair and never claims a value gain", () => {
-    const pitch = buildPartnerPitch([player({ score: 1000 })], [player({ player_id: "2", position: "WR", score: 980 })], "Rival GM");
-    expect(pitch.lines).toEqual(["Fair value both ways"]);
-  });
-
-  it("does not claim the trade works for the partner when values favor the sender", () => {
-    const pitch = buildPartnerPitch([pick({ score: 500 })], [player({ score: 4000 })], "Rival GM");
-    expect(pitch.headline).toBe("Trade proposal for Rival GM");
-    expect(pitch.lines.join(" ")).not.toMatch(/gain|value/i);
-    expect(pitch.lines).toEqual(["Adds a 2028 Round 1 pick"]);
-  });
-
-  it("falls back to a plain headline with no partner and counts multiple picks", () => {
-    const pitch = buildPartnerPitch([pick(), pick({ season: "2029" })], [], "");
-    expect(pitch.headline).toBe("Trade proposal");
-    expect(pitch.lines).toContain("Adds 2 draft picks");
-  });
-
-  it("shows at most three lines", () => {
-    const send = [player({ name: "A", score: 5000 }), pick(), pick({ season: "2029" })];
-    expect(buildPartnerPitch(send, [player({ player_id: "2", score: 100 })], "X").lines.length).toBeLessThanOrEqual(3);
+describe("ideaPitch", () => {
+  it("offers the partner what the sender gives, with the server's need", () => {
+    const idea = buildAnalyzerIdea({ sendAssets: [player({ name: "Sam Rivers", position: "RB", score: 5000 }), pick()], receiveAssets: [player({ name: "Cole Hart", position: "WR", score: 3000 })], verdict, partnerName: "Harbor Foxes" });
+    expect(ideaPitch({ ...idea, partner_fit_reason: "Fills their RB hole" })).toEqual({
+      headline: "Get Sam Rivers and a 2028 Round 1 pick",
+      lines: ["Fills your need at RB: Sam Rivers", "You gain 2,900 in value", "Adds a 2028 Round 1 pick"],
+    });
   });
 });

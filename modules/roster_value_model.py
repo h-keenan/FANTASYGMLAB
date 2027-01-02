@@ -691,8 +691,7 @@ def _median(values: Sequence[float]) -> float:
 
 
 def _need_type(tier: str, *, depth_short: int, future_gap: bool) -> str:
-    """The short room label the trade copy and the share card's plain-English
-    rewrite key on (the words ``tradeShareCopy.plainTradeWhy`` understands).
+    """The short room label the trade copy keys on.
     A primary/secondary tier is always about the starting lineup (a missing,
     injured, weak or upgradeable starter); depth and aging alone only reach
     ``watch``."""

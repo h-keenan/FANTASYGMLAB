@@ -8,8 +8,7 @@ import type { RankedPlayer, TradeIdea } from "@/lib/api";
 import { brandFor, clearShareCachesForTests, isAllowedImageUrl, renderPlayerCardPng, renderPng, renderTradeCardPng, sniffImageType, type ShareFormat } from "./server";
 import { WrappedPosterCard, WrappedShareCard } from "./wrappedCard";
 import { fixtureIdea as idea, fixturePlayer as player, pngSize } from "./testFixtures";
-import { confidenceBars, maxRowsFor } from "./tradeCard";
-import { plainTradeWhy } from "./tradeCopy";
+import { maxRowsFor } from "./tradeCard";
 import { shareSize } from "./server";
 
 describe("share card rendering", () => {
@@ -61,32 +60,6 @@ describe("share card helpers", () => {
     expect(maxRowsFor(false)).toBe(4);
     expect(maxRowsFor(true)).toBe(2);
   });
-
-  it("maps confidence to meter bars only when the label is real", () => {
-    expect(confidenceBars("Low")).toBe(1);
-    expect(confidenceBars("Medium")).toBe(2);
-    expect(confidenceBars("High")).toBe(3);
-    expect(confidenceBars("")).toBeNull();
-    expect(confidenceBars("Unrated")).toBeNull();
-  });
-
-  it("rewrites engine reasons to plain English, whole sentences only", () => {
-    const raw =
-      "RB: active room covered; future asset injured; Epstein\u2019s List - WR: active room covered; future asset injured. Epstein\u2019s List can move from RB surplus. You can move from WR / TE surplus.";
-    expect(plainTradeWhy(raw, "Epstein\u2019s List")).toBe("Epstein\u2019s List has RB depth to spare. You have WR / TE depth to spare.");
-    expect(plainTradeWhy("RB: short-term starter coverage; Rival - WR: long-term upside.", "Rival")).toBe("You need an RB starter. Rival wants long-term WR upside.");
-    expect(plainTradeWhy("", "Rival")).toBe("");
-    // One engine sentence about two teams: each clause keeps its own team.
-    expect(plainTradeWhy("You can move from TE surplus; Rival can move from RB surplus.", "Rival")).toBe(
-      "You have TE depth to spare. Rival has RB depth to spare.",
-    );
-    // A clause that is not a plain surplus statement is dropped, never merged.
-    expect(plainTradeWhy("You can move from TE surplus; the room is covered.", "Rival")).toBe("");
-    const long = "This one sentence is far too long to fit on the card in two short lines because it keeps going and going without any end in sight.";
-    expect(plainTradeWhy(`${long} Short and sweet.`, "Rival")).toBe("Short and sweet.");
-    expect(plainTradeWhy("A fine reason. Another fine reason. A third reason.", "Rival")).toBe("A fine reason. Another fine reason.");
-    expect(plainTradeWhy("RB: active room covered; future asset injured.", "Rival")).toBe("");
-  });
 });
 
 const mkAsset = (id: string, name: string, position: string, team: string | null, score: number, tier = "Starter", age = 25): TradeIdea["package"]["send"][number] => ({
@@ -102,8 +75,8 @@ const mkAsset = (id: string, name: string, position: string, team: string | null
 });
 
 /** Made-up scenarios for the opt-in picture preview (no real people or leagues). */
-function tradeScenarios(): Record<string, { idea: TradeIdea; pitch?: { headline: string; lines: string[] } }> {
-  const base = { ...idea, partner_team_name: "Harbor Foxes", partner_team_avatar_url: null, caution_tag: "" };
+function tradeScenarios(): Record<string, { idea: TradeIdea }> {
+  const base = { ...idea, partner_team_name: "Harbor Foxes", partner_fit_reason: "Fills their RB hole · they're contending", partner_team_avatar_url: null };
   const mk = (over: Partial<TradeIdea>, send: TradeIdea["package"]["send"], receive: TradeIdea["package"]["receive"]): TradeIdea => ({
     ...base,
     ...over,
@@ -111,7 +84,7 @@ function tradeScenarios(): Record<string, { idea: TradeIdea; pitch?: { headline:
     receive_score: receive.reduce((n, a) => n + (a.score ?? 0), 0),
     package: { ...base.package, send, receive },
   });
-  const why = "You need an RB starter. Harbor Foxes has WR depth to spare.";
+  const why = "";
   const many = (prefix: string, n: number, pos: string) => Array.from({ length: n }, (_, i) => mkAsset(`${prefix}${i}`, ["Cole Hart", "Sam Rivers", "Max Ellison", "Ty Boone"][i % 4], pos, ["DET", "SEA", "KC", "BUF"][i % 4], 2000 - i * 250));
   return {
     "1v1": { idea: mk({ trade_gain: 400, value_edge_band: "Fair", confidence_label: "High", rationale: why }, [mkAsset("a", "Sam Rivers", "RB", "SEA", 1000)], [mkAsset("b", "Cole Hart", "WR", "DET", 1400)]) },
@@ -119,11 +92,8 @@ function tradeScenarios(): Record<string, { idea: TradeIdea; pitch?: { headline:
     "4v4": { idea: mk({ trade_gain: 150, value_edge_band: "Fair", confidence_label: "Medium", rationale: why }, many("s", 4, "RB"), many("r", 4, "WR")) },
     "5v4": { idea: mk({ trade_gain: 150, value_edge_band: "Fair", confidence_label: "Medium", rationale: why }, many("s", 5, "RB"), many("r", 4, "WR")) },
     negative: { idea: mk({ trade_gain: -900, value_edge_band: "Major Overpay", confidence_label: "High", rationale: why }, [mkAsset("a", "Sam Rivers", "RB", "SEA", 2400), mkAsset("c", "Ty Boone", "WR", "BUF", 500)], [mkAsset("b", "Cole Hart", "WR", "DET", 2000)]) },
-    "low-caution": { idea: mk({ trade_gain: 120, value_edge_band: "Fair", confidence_label: "Low", caution_tag: "Injury news could move this", rationale: why }, [mkAsset("a", "Sam Rivers", "RB", "SEA", 1000)], [mkAsset("b", "Max Ellison", "WR", "DET", 1120)]) },
-    pitch: {
-      idea: mk({ trade_gain: 300, value_edge_band: "Fair", confidence_label: "", rationale: "" }, [mkAsset("a", "Sam Rivers", "RB", "SEA", 1000)], [mkAsset("b", "Cole Hart", "WR", "DET", 1300)]),
-      pitch: { headline: "A trade that helps both of us", lines: ["You gain 300 in value", "You fill your RB need"] },
-    },
+    "low-caution": { idea: mk({ trade_gain: 120, value_edge_band: "Fair", confidence_label: "Low", rationale: why }, [mkAsset("a", "Sam Rivers", "RB", "SEA", 1000)], [mkAsset("b", "Max Ellison", "WR", "DET", 1120)]) },
+    need: { idea: mk({ trade_gain: 300, value_edge_band: "Fair", confidence_label: "", rationale: "" }, [mkAsset("a", "Sam Rivers", "RB", "SEA", 1000)], [mkAsset("b", "Cole Hart", "WR", "DET", 1300)]) },
   };
 }
 
@@ -161,7 +131,7 @@ describe.skipIf(!previewDir)("share card preview output", () => {
     // Made-up scenarios, written as before/after picture sets.
     for (const [name, sc] of Object.entries(tradeScenarios())) {
       for (const format of ["story", "og"] as ShareFormat[]) {
-        const png = await renderTradeCardPng(sc.idea, "Dynasty", { format, myTeamName: "Granite Lake Otters", pitch: sc.pitch });
+        const png = await renderTradeCardPng(sc.idea, "Dynasty", { format, myTeamName: "Granite Lake Otters" });
         writeFileSync(join(previewDir as string, `trade-${name}-${format}.png`), Buffer.from(png));
       }
     }
