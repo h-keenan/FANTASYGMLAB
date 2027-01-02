@@ -453,7 +453,7 @@ function DraftBoard({
       ) : null}
 
       <View>
-        <SectionHeading title="Who should I draft next?" icon="sparkles-outline" iconColor={topicColor(colors, 'players')} />
+        <SectionHeading title="Who should I draft next?" icon="person-outline" iconColor={topicColor(colors, 'players')} />
         {state.recommendations.length === 0 ? (
           <EmptyState title="No recommendations yet" subtitle="They appear once the board has enough data." />
         ) : (

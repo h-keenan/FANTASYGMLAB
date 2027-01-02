@@ -12,7 +12,7 @@ test('three switches, all on and enabled by default', () => {
   const rows = mySettingsRows(ALL);
   assert.deepEqual(rows.map((r) => r.key), ['ai_cover', 'ai_trades', 'best_lineup']);
   assert.ok(rows.every((r) => r.checked && !r.disabled));
-  assert.deepEqual(rows.map((r) => r.glyph), ['robot', 'shuffle', 'bench']);
+  assert.deepEqual(rows.map((r) => r.glyph), ['helmet', 'shuffle', 'bench']);
 });
 
 test('trades is disabled while cover is off, and cover shows off by the Commissioner when the league turned it off', () => {

@@ -301,7 +301,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         defaultOpen
         action={
           <Button size="sm" variant="secondary" loading={saving} disabled={lineup.locked} onClick={auto} className="rounded-full">
-            <SimGlyph name="spark" size={14} />
+            <SimGlyph name="checklist" size={14} />
             <span className="ml-1.5">Auto-set</span>
           </Button>
         }

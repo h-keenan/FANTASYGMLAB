@@ -645,7 +645,7 @@ function createStyles(colors: ThemeColors) {
     quietReason: { fontSize: FS.bodySm, color: colors.textTertiary },
     lead: { color: colors.textSecondary, fontSize: FS.bodySm },
     link: { color: colors.accent, fontWeight: '700', fontSize: FS.body },
-    upsell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, ...cardSurface(colors), borderColor: colors.premium },
+    upsell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, ...cardSurface(colors) },
     upsellText: { color: colors.textPrimary, fontWeight: '700', flexShrink: 1 },
     upsellCta: { color: colors.premium, fontWeight: '700' },
   });

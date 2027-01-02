@@ -114,7 +114,7 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
 
       {(data.draft ?? []).length > 0 ? (
         <View style={common.tight} accessibilityLabel="League draft class">
-          <SimSectionTitle glyph="spark" title="Draft class" caption="The league draft, round by round." />
+          <SimSectionTitle glyph="draft" title="Draft class" caption="The league draft, round by round." />
           {data.draft!.map((p) => (
             <PickRow key={p.id} pick={p} />
           ))}
@@ -123,7 +123,7 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
 
       {classes.map((c) => (
         <View key={c.year ?? 'rookies'} style={common.tight} accessibilityLabel={`${c.season_label || c.year || ''} rookie draft`}>
-          <SimSectionTitle glyph="spark" title={c.year ? `${c.season_label || c.year} rookie draft` : 'Rookie draft'} />
+          <SimSectionTitle glyph="draft" title={c.year ? `${c.season_label || c.year} rookie draft` : 'Rookie draft'} />
           {c.picks.map((p) => (
             <PickRow key={p.id} pick={p} />
           ))}

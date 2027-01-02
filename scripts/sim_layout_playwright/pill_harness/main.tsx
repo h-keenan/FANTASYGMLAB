@@ -25,11 +25,11 @@ const draftCtx = (): PillContext => ({
     { key: "roster", label: "Roster", glyph: "roster" }, { key: "picks", label: "Picks", glyph: "picks" },
     ...(q.get("draft") === "5" ? [{ key: "grades", label: "Grades", glyph: "scores" as const }] : []),
   ],
-  primary: { key: "auto-pick", label: "Auto-pick", glyph: "recommended", onPress: () => {} },
+  primary: { key: "auto-pick", label: "Auto-pick", glyph: "autoDraft", onPress: () => {} },
 });
 
 function App() {
-  const ctx = family === "draft" ? draftCtx() : q.get("ctx") === "0" ? null : familyPillContext(family, activeKey, "1", "L", q.get("primary") === "1" ? { primary: { key: "p", label: "Go", glyph: "recommended", onPress: () => {} } } : {});
+  const ctx = family === "draft" ? draftCtx() : q.get("ctx") === "0" ? null : familyPillContext(family, activeKey, "1", "L", q.get("primary") === "1" ? { primary: { key: "p", label: "Go", glyph: "autoDraft", onPress: () => {} } } : {});
   return (
     <div className="min-h-dvh" style={{ display: "flex", flexDirection: "column", flex: "auto" }}>
       <div style={{ padding: 16, flex: "auto" }}>
@@ -43,7 +43,7 @@ function App() {
             {(() => {
               // The same plan the real Sim bar uses: ?sim=plain (orb | Sim to | Advance), ?sim=team (orb | Auto-set | Advance), ?sim=draft (orb | tabs | Auto-pick).
               const sim = q.get("sim");
-              const pageCtx: PillContext | null = sim === "draft" ? draftCtx() : sim === "team" ? { id: "sim-team", label: "Team actions", tabs: [], activeKey: "", onSelect: () => {}, primary: { key: "auto-set", label: "Auto-set", glyph: "recommended", onPress: () => {} } } : null;
+              const pageCtx: PillContext | null = sim === "draft" ? draftCtx() : sim === "team" ? { id: "sim-team", label: "Team actions", tabs: [], activeKey: "", onSelect: () => {}, primary: { key: "auto-set", label: "Auto-set", glyph: "autoDraft", onPress: () => {} } } : null;
               const plan = simPillPlan({ context: pageCtx, simToAvailable: true });
               return (
                 <PillMorph segment={plan.segment} orb={<div className="game-orb-slot"><PillOrb label="Team. Game menu" badge={3} popup onClick={() => {}} testId="sim-game-orb" /></div>}>

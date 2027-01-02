@@ -551,8 +551,8 @@ export function DesignSystemContent() {
         </Spec>
         <Spec
           name="PremiumUpsellCard (locked card)"
-          path="components/PremiumUpsellCard.tsx (AccentCard, premium edge)"
-          note="Gold edge and glow; mobile PremiumLock is the same card."
+          path="components/PremiumUpsellCard.tsx (AccentCard, Pro badge)"
+          note="Plain glass card, gold Pro badge; mobile PremiumLock is the same card."
         >
           <PremiumUpsellCard
             bare

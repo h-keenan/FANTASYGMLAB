@@ -48,7 +48,7 @@ export const MY_SETTINGS_AWAY_NO_AI = "You were away. Your team stays as you lef
 const COPY: { key: SimMyChoice; glyph: SimGlyphName; label: string; note: string }[] = [
   {
     key: "ai_cover",
-    glyph: "robot",
+    glyph: "helmet",
     label: "AI runs my team when I'm away",
     note: "If you miss weeks, an AI GM sets your lineup and makes pickups. Off: your team stays as you left it.",
   },

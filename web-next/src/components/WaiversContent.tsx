@@ -100,7 +100,7 @@ const disclosureText = (platform: string) =>
 
 
 const TAB_OPTIONS: { label: string; value: WaiverTab; glyph: TabIconName }[] = [
-  { label: WAIVER_TAB_LABELS.recommended, value: "recommended", glyph: "recommended" },
+  { label: WAIVER_TAB_LABELS.recommended, value: "recommended", glyph: "players" },
   { label: "Explore", value: "explore", glyph: "explore" },
   { label: "Watchlist", value: "watchlist", glyph: "watchlist" },
 ];
@@ -328,11 +328,11 @@ function AddNowLink({ href, steal }: { href: string; steal: boolean }) {
   );
 }
 
-type ReasonIconKind = "up" | "down" | "spark";
+type ReasonIconKind = "up" | "down" | "reason";
 
 function ReasonPill({ label, kind, tone }: { label: string; kind: ReasonIconKind; tone: "accent" | "success" | "warning" | "danger" }) {
   const color = tone === "accent" ? "var(--color-accent)" : verdictColorVar(tone);
-  const path = kind === "up" ? "M7 17 17 7M9 7h8v8" : kind === "down" ? "M7 7l10 10M17 9v8H9" : "M13 3 5 13h6l-1 8 8-10h-6z";
+  const path = kind === "up" ? "M7 17 17 7M9 7h8v8" : kind === "down" ? "M7 7l10 10M17 9v8H9" : "M5 12.5l4.5 4.5L19 7.5";
   return (
     <span
       className="inline-flex items-center gap-1 text-caption font-bold px-1.5 min-w-0 max-w-full"
@@ -430,7 +430,7 @@ function RecommendedRow({
           ) : null}
           <span className="flex flex-wrap items-center gap-1 empty:hidden">
             {chips.map((chip) => (
-              <ReasonPill key={chip} label={chip} kind="spark" tone="accent" />
+              <ReasonPill key={chip} label={chip} kind="reason" tone="accent" />
             ))}
             {flag ? <ReasonPill label={flag.label} kind={flag.tone === "positive" ? "up" : "down"} tone={flag.tone === "positive" ? "success" : "warning"} /> : null}
           </span>

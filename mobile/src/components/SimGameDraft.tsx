@@ -372,7 +372,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           ],
           activeKey: panel,
           onSelect: (key) => openPanel(key as Panel),
-          primary: draftChip ?? { key: 'auto-pick', label: autoOn ? 'Auto draft on' : 'Auto draft', glyph: 'recommended', disabled: draft.status === 'complete' || busy === 'pick', onPress: () => void saveAuto({ on: !autoOn, mode: autoMode }) },
+          primary: draftChip ?? { key: 'auto-pick', label: autoOn ? 'Auto draft on' : 'Auto draft', glyph: 'autoDraft', disabled: draft.status === 'complete' || busy === 'pick', onPress: () => void saveAuto({ on: !autoOn, mode: autoMode }) },
         }
       : null,
   );

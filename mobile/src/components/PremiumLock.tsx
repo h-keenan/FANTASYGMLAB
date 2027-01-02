@@ -3,13 +3,13 @@ import { closeOverlaysThen } from '../lib/afterOverlays';
 import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
 
 import { trackUse } from '../lib/analytics';
 import { paidPreview } from '../lib/paidPreviews';
 import AccentCard from './AccentCard';
 import AppText from './AppText';
 import Button from './Button';
+import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -31,8 +31,8 @@ interface Props {
 
 /**
  * The locked card shown wherever a Free account has content withheld
- * server-side: the shared AccentCard (premium edge) with the upsell copy and
- * a primary Upgrade button that goes straight to Paywall. Mirrors web-next's
+ * server-side: one plain glass card (title left, small gold Pro badge right, the pitch, plain bullet rows with hairline dividers, a full-width
+ * Upgrade button, the "Free keeps..." line under it) that goes straight to Paywall. Mirrors web-next's
  * PremiumUpsellCard.
  */
 export default function PremiumLock({ title, description, cta, feature, previewKey, leagueName, example }: Props) {
@@ -51,26 +51,26 @@ export default function PremiumLock({ title, description, cta, feature, previewK
   return (
     <AccentCard accent={colors.premium} style={styles.card}>
       <View style={styles.titleRow}>
-        <Ionicons name="lock-closed" size={16} color={colors.premium} />
-        <AppText style={styles.title}>{title}</AppText>
+        <AppText style={styles.title} accessibilityRole="header">{title}</AppText>
+        <ToneBadge label="Pro" color={colors.premium} />
       </View>
       <AppText style={styles.description}>{description}</AppText>
       {preview ? (
-        <View style={styles.preview} testID="paid-preview">
-          <AppText style={styles.previewLabel}>WHAT YOU GET WITH PRO</AppText>
-          {preview.bullets.map((bullet) => (
-            <View key={bullet} style={styles.bulletRow}>
-              <AppText style={styles.bulletDot}>{'\u2022'}</AppText>
+        <View testID="paid-preview" accessibilityLabel="What you get with Pro">
+          {preview.bullets.map((bullet, i) => (
+            <View key={bullet} style={[styles.bulletRow, i > 0 ? styles.divider : null]}>
               <AppText style={styles.bulletText}>{bullet}</AppText>
             </View>
           ))}
-          {example ? <AppText style={styles.example}>{example}</AppText> : null}
-          {preview.freeIncludes ? <AppText style={styles.freeIncludes}>{preview.freeIncludes}</AppText> : null}
+          {example ? (
+            <View style={[styles.bulletRow, styles.divider]}>
+              <AppText style={styles.example}>{example}</AppText>
+            </View>
+          ) : null}
         </View>
       ) : null}
       <Button
         label={cta || 'Upgrade'}
-        trailingIcon="arrow-right"
         variant="primary"
         onPress={() => {
           trackUse(gateFeature, 'upsell_tapped', { tier: 'free' });
@@ -78,23 +78,22 @@ export default function PremiumLock({ title, description, cta, feature, previewK
         }}
         style={styles.button}
       />
+      {preview?.freeIncludes ? <AppText style={styles.freeIncludes}>{preview.freeIncludes}</AppText> : null}
     </AccentCard>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: { borderWidth: 1, borderColor: colors.premium },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    title: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
-    description: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
-    button: { alignSelf: 'flex-start' },
-    preview: { gap: 4 },
-    previewLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
-    bulletRow: { flexDirection: 'row', gap: spacing.sm },
-    bulletDot: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
-    bulletText: { flex: 1, fontSize: FS.label, lineHeight: 18, color: colors.textPrimary },
-    example: { fontSize: FS.label, lineHeight: 18, fontWeight: '700', color: colors.textPrimary },
-    freeIncludes: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },
+    card: {},
+    titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+    title: { flex: 1, fontSize: FS.title, lineHeight: 25, fontWeight: '700', color: colors.textPrimary },
+    description: { fontSize: FS.body, lineHeight: 21, color: colors.textTertiary },
+    button: { alignSelf: 'stretch' },
+    bulletRow: { paddingVertical: spacing.sm },
+    divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    bulletText: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textPrimary },
+    example: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: '700', color: colors.textPrimary },
+    freeIncludes: { fontSize: FS.caption, lineHeight: 17, textAlign: 'center', color: colors.textTertiary },
   });
 }

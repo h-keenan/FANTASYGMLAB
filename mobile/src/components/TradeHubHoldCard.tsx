@@ -27,7 +27,7 @@ export default function TradeHubHoldCard({ hold, ideaCount }: { hold: TradeHubHo
   const [open, setOpen] = useState(false);
   const factorStyle = (factor: string): { color: string; icon: keyof typeof Ionicons.glyphMap } => {
     if (factor === 'context') return { color: colors.accent, icon: 'pulse-outline' };
-    if (factor === 'ideas') return { color: colors.success, icon: 'bulb-outline' };
+    if (factor === 'ideas') return { color: colors.success, icon: 'swap-horizontal-outline' };
     if (factor === 'competition') return { color: colors.warning, icon: 'people-outline' };
     if (factor === 'posture') return { color: colors.accent, icon: 'shield-outline' };
     return { color: colors.textTertiary, icon: 'ellipse-outline' };
