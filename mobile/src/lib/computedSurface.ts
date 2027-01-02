@@ -237,14 +237,6 @@ export function offerGainLines(offer: { you_gain?: string | null; they_gain?: st
 }
 
 /**
- * The number under an offer's title: the server's own `value_delta` (the Analyzer's read, the same number its price note is worded from),
- * so the title and "You'd pay about 100 more" can never disagree. Only an older response without it falls back to the two side totals.
- */
-export function offerNet(offer: { value_delta?: number | null; receive_value: number; send_value: number }): number {
-  return typeof offer.value_delta === "number" && Number.isFinite(offer.value_delta) ? offer.value_delta : offer.receive_value - offer.send_value;
-}
-
-/**
  * The offer's reasons without what the card already shows: the lineup-points line (the gain split says "+8.0 pts") and the "You send
  * 3,800 in value and get 3,900 back" line (both side totals are on the card), so each fact is stated once.
  */

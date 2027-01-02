@@ -1,6 +1,6 @@
 import { bandColor } from '../lib/verdictToneTheme';
 import GainSplit from '../components/GainSplit';
-import { offerGainLines, offerNet, offerWhyLines } from '../lib/computedSurface';
+import { offerGainLines, offerWhyLines } from '../lib/computedSurface';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLatestGate } from '../lib/useLatestGate';
@@ -179,7 +179,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
                 title={`Offer ${offer.rank}: ${offer.title}`}
                 send={offer.package.send.map(toCardAsset)}
                 get={offer.package.receive.map(toCardAsset)}
-                net={offerNet(offer)}
+                net={offer.receive_value - offer.send_value}
                 actions={<Button label="Open in Trade Analyzer" size="sm" onPress={() => openInAnalyzer(offer)} style={{ flexGrow: 1, flexBasis: 160 }} />}
               >
                 {offer.price_note ? <AppText style={styles.priceNote}>{offer.price_note}</AppText> : null}

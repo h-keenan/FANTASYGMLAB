@@ -31,12 +31,12 @@ export function formatPoints(points: number | null | undefined): string | null {
 }
 
 export function keyPlayerRow(p: GameKeyPlayer, yoursIds: ReadonlySet<string>, yourLeagues?: ReadonlyMap<string, readonly string[]>): KeyPlayerRow {
-  // One of yours carries its league names here, so the game page lists him once (the "Your players" part leaves him out).
-  const sub = [p.position, p.team, ...(yoursIds.has(p.player_id) ? (yourLeagues?.get(p.player_id) ?? []) : [])].filter(Boolean).join(', ');
+  // One of yours carries its league names after the stats, so the game page lists him once (the "Your players" part leaves him out).
+  const sub = [p.position, p.team].filter(Boolean).join(', ');
   const points = formatPoints(p.points);
   const name = p.position === 'DEF' ? p.name : shortPlayerName(p.name);
   const yours = yoursIds.has(p.player_id);
-  const statLine = p.stat_line ?? '';
+  const statLine = [p.stat_line, ...(yours ? (yourLeagues?.get(p.player_id) ?? []) : [])].filter(Boolean).join(', ');
   return {
     id: p.player_id,
     name,

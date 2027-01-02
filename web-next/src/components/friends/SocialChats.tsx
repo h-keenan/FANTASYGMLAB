@@ -86,7 +86,7 @@ export function SocialChats() {
             trailing={
               unread || time ? (
                 <span className="flex flex-col items-end gap-1" data-testid="chat-trailing">
-                  {time ? <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{time}</span> : null}
+                  {time ? <span className="whitespace-nowrap text-xs" style={{ color: "var(--color-text-secondary)" }}>{time}</span> : null}
                   {unread ? <Tag label={unread} tone="accent" count /> : null}
                 </span>
               ) : undefined

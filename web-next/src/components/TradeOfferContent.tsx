@@ -1,7 +1,7 @@
 "use client";
 
 import { GainSplit } from "@/components/ui/GainSplit";
-import { offerGainLines, offerNet, offerWhyLines } from "@/lib/computedSurface";
+import { offerGainLines, offerWhyLines } from "@/lib/computedSurface";
 import { bandColorVar } from "@/lib/verdictToneCss";
 import { useCallback, useEffect, useState } from "react";
 
@@ -147,7 +147,7 @@ export function OfferCard({ offer, leagueId, leagueName }: { offer: TradeTargetO
       title={`Offer ${offer.rank}: ${offer.title}`}
       send={give}
       get={get}
-      net={offerNet(offer)}
+      net={offer.receive_value - offer.send_value}
       actions={
         <ButtonLink
           href={offerAnalyzerHref(leagueId, leagueName, offer)}

@@ -243,12 +243,25 @@ def price_note(idea: Mapping[str, Any], target_name: str) -> str:
         return ""
     delta = int(delta)
     edge = _idea_cuts(idea).edge
+    # The card adds up each side; `delta` is the Analyzer's read, which counts several pieces for less than their sum. When the
+    # two point different ways the note says why, so it never contradicts the totals above it.
+    raw_gap = int(idea.get("my_score") or 0) - int(idea.get("their_score") or 0)
+    sends, gets = len(idea.get("send_assets") or []), len(idea.get("receive_assets") or [])
+    if delta < -edge and raw_gap <= 0 and gets > sends:
+        return (
+            f"The totals look even or better, but several pieces are worth less than their sum: count it as paying about "
+            f"{_fmt_value(-delta)} extra."
+        )
+    if delta > edge and raw_gap >= 0 and sends > gets:
+        return (
+            f"You send as much or more in total, but several pieces for one star are worth less than their sum. Expect them "
+            f"to ask for about {_fmt_value(delta)} more."
+        )
     if delta < -edge:
         return f"You'd pay about {_fmt_value(-delta)} more than {target_name}'s value."
     if delta > edge:
         return f"This is about {_fmt_value(delta)} under {target_name}'s value, so expect them to ask for more."
-    raw_gap = int(idea.get("my_score") or 0) - int(idea.get("their_score") or 0)
-    if raw_gap > edge and len(idea.get("send_assets") or []) > len(idea.get("receive_assets") or []):
+    if raw_gap > edge and sends > gets:
         return (
             f"Priced about right for {target_name}: several pieces for one star are worth less than "
             "their sum, so you send more in total."
