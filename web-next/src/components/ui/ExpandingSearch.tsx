@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { Button } from "@/components/Button";
 import { Icon } from "@/components/ui/Icon";
 
 /**
@@ -113,9 +114,9 @@ export function ExpandingSearch({
         ) : null}
       </div>
       {field ? null : (
-        <button type="button" onClick={close} className="shrink-0 px-2 text-sm font-bold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)" }}>
+        <Button variant="ghost" size="sm" className="shrink-0" onClick={close}>
           Close
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -728,9 +728,9 @@ function SleeperUsernameImport({
     return (
       <div className="flex flex-col gap-3 motion-in" data-motion="in" data-testid="league-picker">
         {hero ? (
-          <button type="button" onClick={backToUsername} className="tap-link flex items-center self-start text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}>
-            <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;{CONNECT_STEP_BACK_LABEL}
-          </button>
+          <Button variant="ghost" size="sm" flush onClick={backToUsername}>
+            <Icon name="chevron-left" size="sm" /> {CONNECT_STEP_BACK_LABEL}
+          </Button>
         ) : null}
         <h2 style={{ font: "var(--font-card-title)" }}>
           Found {leagues.length} leagues for {username.trim()}

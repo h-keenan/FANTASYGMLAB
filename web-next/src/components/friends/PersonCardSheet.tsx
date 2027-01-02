@@ -282,9 +282,9 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
     <Sheet open={open} onClose={onClose} title={title} hideTitle={view === "card"} size="sm" testId="person-card">
       <div className="flex flex-col gap-3">
         {view !== "card" ? (
-          <button type="button" className="min-h-11 self-start text-sm font-semibold" style={{ color: "var(--color-accent)" }} onClick={() => setView("card")}>
+          <Button variant="ghost" size="sm" flush onClick={() => setView("card")}>
             <Icon name="chevron-left" size="sm" /> {handle}
-          </button>
+          </Button>
         ) : null}
         {body()}
         {note && state === "ready" ? <p role="status" className="m-0 text-sm" style={muted} data-testid="person-note">{note}</p> : null}

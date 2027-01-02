@@ -30,7 +30,7 @@ describe("ui controls guard (audit 4)", () => {
   });
 
   it("a disabled filled Button keeps a hairline edge on web and app (never a loose-looking label)", () => {
-    expect(readFileSync(path.join(WEB_ROOT, "app/globals.css"), "utf8")).toMatch(/\.btn-plain:disabled, \.btn-plain\[aria-disabled="true"\] \{[^}]*--btn-shadow: inset 0 0 0 var\(--border-width-default\) var\(--color-border-strong\)/);
+    expect(readFileSync(path.join(WEB_ROOT, "app/globals.css"), "utf8")).toMatch(/\.btn-plain:disabled:not\(\[aria-busy="true"\]\), \.btn-plain\[aria-disabled="true"\] \{[^}]*--btn-shadow: inset 0 0 0 var\(--border-width-default\) var\(--color-border-strong\)/);
     expect(readFileSync(path.join(APP_ROOT, "components/Button.tsx"), "utf8")).toMatch(/primaryDisabled: \{ backgroundColor: mutedFill, borderWidth: 1, borderColor: colors\.borderStrong \}/);
   });
 });
