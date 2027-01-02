@@ -31,11 +31,11 @@ const CONTAINERS = ["button", "a", "Link", "Pressable", "PressableScale", "Touch
 const TEMPLATE_FILES = [
   "web-next/src/components/ui/CompactPlayerCard.tsx",
   "web-next/src/components/ui/PlayerAvatarSlot.tsx",
-  "web-next/src/components/ui/TradeCompactCard.tsx",
+  "web-next/src/components/ui/TradeCard.tsx",
   "web-next/src/components/ui/PlayerAccordionRow.tsx",
   "mobile/src/components/CompactPlayerCard.tsx",
   "mobile/src/components/PlayerAvatarSlot.tsx",
-  "mobile/src/components/TradeCompactCard.tsx",
+  "mobile/src/components/TradeCard.tsx",
   "mobile/src/components/PlayerAccordionRow.tsx",
 ];
 // Files allowed to render a raw <PlayerAvatar>/<PlayerName>: path (relative to repo root) -> reason.
@@ -46,8 +46,6 @@ export const RAW_ALLOWLIST = {
   "mobile/src/components/SimLeagueViews.tsx": "shared league players are a sealed view (name, position, letter grade only): there is no player page or quick view to open for them, so the row is plain or picks the player for a lineup slot",
   "web-next/src/components/ui/PlayerLine.tsx": "TODO web: only the avatar opens the quick view today; wrap the whole line in PlayerTap like mobile (the name must open the player too)",
   "mobile/src/components/PlayerLine.tsx": "the whole line is one PlayerTap (photo, short name and sub-line open the quick view); the name is plain text inside that tap target",
-  "web-next/src/components/TradeHeroCard.tsx": "TODO web: only the avatar opens the quick view today; wrap photo, name and sub-line in PlayerTap like mobile",
-  "mobile/src/components/TradeHeroCard.tsx": "each hero side wraps photo, short name and sub-line in one PlayerTap (opens the quick view); the name is plain text inside that tap target",
   "web-next/src/components/ui/PhotoRow.tsx": "the whole row is the tap target (href / onPress to the surface the row summarises, e.g. waivers); the photo is a non-interactive part of that row, so a nested player tap would fight the row link",
   "mobile/src/components/PhotoRow.tsx": "the whole row is the tap target (href / onPress to the surface the row summarises, e.g. waivers); the photo is a non-interactive part of that row, so a nested player tap would fight the row link",
   "web-next/src/components/player/PlayerHeroPanel.tsx": "the hero of the player's own page (public SEO page and in-app profile): the photo and name ARE the page, there is no other player sheet to open",
@@ -115,6 +113,8 @@ export const RAW_ALLOWLIST = {
   "web-next/src/components/SimDraftHero.tsx": "draws its own identity markup and wires its own tap (PlayerTap, PlayerIdentityTrigger or the PQV opener), audited in the 2026-11-14 tap sweep",
   "web-next/src/components/SimGameParts.tsx": "draws its own identity markup and wires its own tap (PlayerTap, PlayerIdentityTrigger or the PQV opener), audited in the 2026-11-14 tap sweep",
   "web-next/src/components/SuggestedDrop.tsx": "draws its own identity markup and wires its own tap (PlayerTap, PlayerIdentityTrigger or the PQV opener), audited in the 2026-11-14 tap sweep",
+  "web-next/src/components/ui/TradeCard.tsx": "the list row's lead photo (48) sits inside the row's own expand button: the row is the tap target, the photo is decoration",
+  "mobile/src/components/TradeCard.tsx": "the list row's lead photo (48) sits inside the row's own expand button: the row is the tap target, the photo is decoration",
   "web-next/src/components/TradeIdeaCard.tsx": "draws its own identity markup and wires its own tap (PlayerTap, PlayerIdentityTrigger or the PQV opener), audited in the 2026-11-14 tap sweep",
   "web-next/src/components/TradePickerSheet.tsx": "draws its own identity markup and wires its own tap (PlayerTap, PlayerIdentityTrigger or the PQV opener), audited in the 2026-11-14 tap sweep",
   "web-next/src/components/WaiversContent.tsx": "draws its own identity markup and wires its own tap (PlayerTap, PlayerIdentityTrigger or the PQV opener), audited in the 2026-11-14 tap sweep",

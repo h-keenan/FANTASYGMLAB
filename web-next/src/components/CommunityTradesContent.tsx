@@ -105,12 +105,12 @@ function CommunityTradeCard({
       ) : null}
 
       <ExchangePair className="mt-1">
-        <ExchangeSide label={COMMUNITY_SIDE_SENT} dotColor="var(--color-text-muted)" assets={toCommunityTradeAssets(item.send)} />
         <ExchangeSide
           label={COMMUNITY_SIDE_RECEIVED}
           dotColor="var(--color-success)"
           assets={toCommunityTradeAssets(item.receive)}
         />
+        <ExchangeSide label={COMMUNITY_SIDE_SENT} dotColor="var(--color-text-muted)" assets={toCommunityTradeAssets(item.send)} />
       </ExchangePair>
 
       <div className="pt-1">

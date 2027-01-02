@@ -101,8 +101,8 @@ function TradeHistoryRow({ outcome }: { outcome: PastTradeOutcome }) {
         />
       ) : null}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
+        <ExchangeSide label="You received" dotColor="var(--color-success)" assets={receivedAssets} />
         <ExchangeSide label="You sent" dotColor="var(--color-text-muted)" assets={sentAssets} />
-        <ExchangeSide label="You received" dotColor="var(--color-text-muted)" assets={receivedAssets} />
       </div>
     </TradeSummaryRow>
   );

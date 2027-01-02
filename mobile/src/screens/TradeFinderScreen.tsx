@@ -13,7 +13,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from '../components/Icon';
 
 import Button from '../components/Button';
-import AnimatedCard from '../components/AnimatedCard';
 import { SkeletonPage } from '../components/Skeleton';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
 import PickGroupList from '../components/PickGroupList';
@@ -22,7 +21,11 @@ import PremiumLock from '../components/PremiumLock';
 import { useShowProTags } from '../lib/useShowProTags';
 import { useLatestGate } from '../lib/useLatestGate';
 import GridBackground from '../components/GridBackground';
-import ExchangeSide from '../components/ExchangeSide';
+import TradeCard, { TradeListCard, type TradeCardAsset } from '../components/TradeCard';
+import { tradeIdeaListItem } from '../components/TradeIdeaCard';
+import { TRADE_CARD } from '../lib/tradeCard';
+import { tradeFullRationale } from '../lib/tradeHeroView';
+import { pickCompactLabel, pickProjectionLine } from '../lib/tradeIdeaPick';
 import PlayerAccordionRow from '../components/PlayerAccordionRow';
 import InfoMark from '../components/InfoMark';
 import TradeFinderNoResults, {
@@ -32,7 +35,6 @@ import TradeFinderNoResults, {
 } from '../components/TradeFinderNoResults';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import TeamNameLink from '../components/TeamNameLink';
-import TradeValueHero from '../components/TradeValueHero';
 import ValuesCredit from '../components/ValuesCredit';
 import {
   api,
@@ -56,7 +58,6 @@ import { TRADE_FINDER_MAX_PICKS, keepAvailable, ownedPicksForRoster, toggleCappe
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
-import { valueEdgeBandColor } from '../lib/valueBandColor';
 import ErrorState from '../components/ErrorState';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import StanceUnreadStrip from '../components/StanceUnreadStrip';
@@ -306,94 +307,52 @@ function ResultCard({
   leagueName,
   onPressPlayer,
   onPressPick,
+  bare = false,
 }: {
   idea: TradeIdea;
   leagueId: string;
   leagueName: string;
   onPressPlayer: (asset: PresentationAsset) => void;
   onPressPick: (asset: PresentationAsset) => void;
+  bare?: boolean;
 }) {
   const { colors } = useThemeMode();
   const { showExplanations } = useDensity();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const confidenceLevel = CONFIDENCE_LEVELS[idea.confidence_label?.toLowerCase()] ?? 1;
   const realismLevel = REALISM_LEVELS[idea.market_realism_label?.toLowerCase()] ?? 1;
-  const bandColor = valueEdgeBandColor(colors, idea.value_edge_band);
-
+  const toAsset = (asset: PresentationAsset, index: number): TradeCardAsset =>
+    asset.asset_type === 'pick'
+      ? { key: `pick-${index}`, pickLabel: pickCompactLabel(asset.label, asset.season, asset.round), pickDetail: pickProjectionLine(asset), value: asset.score ?? null, onPress: () => onPressPick(asset), onOpenPick: () => onPressPick(asset) }
+      : {
+          key: asset.player_id ?? `p-${index}`,
+          player: { id: asset.player_id ?? null, name: asset.name || 'Player', position: asset.position, team: asset.team, age: asset.age, tier: asset.tier },
+          detail: [asset.team, asset.age ? `Age ${asset.age}` : null].filter(Boolean).join(' \u00b7 ') || null,
+          value: asset.score ?? null,
+          ovr: asset.overall_rating ?? null,
+          onPress: () => onPressPlayer(asset),
+        };
   return (
-    <AnimatedCard style={styles.resultCard}>
-      <View style={styles.partnerRow}>
-        <View style={styles.partnerTextGroup}>
-          <View style={styles.partnerNameRow}>
-            <TeamNameLink
-              leagueId={leagueId}
-              leagueName={leagueName}
-              rosterId={idea.partner_roster_id}
-              name={idea.partner_team_name}
-              avatarId={idea.partner_team_avatar_url}
-              showAvatar
-              avatarSize={36}
-            >
-              <View>
-                <AppText style={[styles.partnerName, idea.partner_roster_id ? { textDecorationLine: 'underline' } : null]} numberOfLines={2}>
-                  {idea.partner_team_name}
-                </AppText>
-                {idea.partner_team_archetype_label ? (
-                  <AppText style={styles.partnerArchetype} numberOfLines={1}>
-                    {idea.partner_team_archetype_label}
-                  </AppText>
-                ) : null}
-              </View>
-            </TeamNameLink>
-            {idea.value_edge_band ? (
-              <View style={[styles.fairnessPill, { borderColor: bandColor }]}>
-                <AppText style={[styles.fairnessPillText, { color: bandColor }]} numberOfLines={1}>
-                  {idea.value_edge_band}
-                </AppText>
-              </View>
-            ) : null}
-          </View>
-        </View>
-      </View>
-
-      <TradeValueHero delta={idea.trade_gain} size="sm" style={styles.valueHero} />
-
-      <View style={styles.exchangeRow}>
-        <ExchangeSide
-          side="send"
-          assets={idea.package.send}
-          onPressPlayer={onPressPlayer}
-          onPressPick={onPressPick}
-          style={styles.exchangeSide}
-        />
-        <View style={styles.exchangeGutter}>
-          <View style={styles.swapDisc}>
-            <Icon name="swap" size="sm" color={colors.accent} />
-          </View>
-        </View>
-        <ExchangeSide
-          side="get"
-          assets={idea.package.receive}
-          onPressPlayer={onPressPlayer}
-          onPressPick={onPressPick}
-          style={styles.exchangeSide}
-        />
-      </View>
-
-      {showExplanations && idea.rationale ? (
-        <>
-          <AppText style={styles.rationaleLabel}>Why this works</AppText>
-          <AppText style={styles.rationale}>
-            {idea.rationale}
-          </AppText>
-        </>
-      ) : null}
-
+    <TradeCard
+      testID="trade-finder-result"
+      bare={bare}
+      partner={
+        <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={idea.partner_roster_id} name={idea.partner_team_name} avatarId={idea.partner_team_avatar_url} showAvatar avatarSize={TRADE_CARD.crest}>
+          <AppText style={[styles.partnerName, idea.partner_roster_id ? { textDecorationLine: 'underline' } : null]}>{idea.partner_team_name}</AppText>
+        </TeamNameLink>
+      }
+      partnerLine={idea.partner_team_archetype_label || null}
+      verdict={idea.value_edge_band || null}
+      net={idea.trade_gain}
+      send={idea.package.send.map(toAsset)}
+      get={idea.package.receive.map(toAsset)}
+      reason={showExplanations && idea.rationale ? tradeFullRationale(idea) : null}
+    >
       <View style={styles.footerRow}>
         <MeterRow label="CONFIDENCE" value={idea.confidence_label} level={confidenceLevel} color={colors.accent} />
         <MeterRow label="REALISM" value={idea.market_realism_label} level={realismLevel} color={colors.accent} />
       </View>
-    </AnimatedCard>
+    </TradeCard>
   );
 }
 
@@ -802,12 +761,18 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
           <View style={styles.resultsSection}>
             <SectionHeading title={searching ? 'Searching…' : `${ideas.length} plausible trade${ideas.length === 1 ? '' : 's'} found`} topGap={12} />
             {!searching ? <TradeFinderSummary search={noResults.search} /> : null}
-            {ideas.map((idea, index) => (
-              <View key={`${idea.partner_team_name}-${index}`}>
-                <TradeFinderNoteRow note={idea.finder_note} />
-                <ResultCard idea={idea} leagueId={leagueId} leagueName={leagueName} onPressPlayer={openPlayer} onPressPick={openPick} />
-              </View>
-            ))}
+            <TradeListCard
+              testID="finder-results-list"
+              items={ideas.map((idea, index) =>
+                tradeIdeaListItem(idea, `${idea.partner_team_name}-${index}`, {
+                  leagueId,
+                  leagueName,
+                  navigation,
+                  below: <TradeFinderNoteRow note={idea.finder_note} />,
+                  card: <ResultCard bare idea={idea} leagueId={leagueId} leagueName={leagueName} onPressPlayer={openPlayer} onPressPick={openPick} />,
+                }),
+              )}
+            />
             {!searching ? (
               <TradeFinderClosestSection
                 options={noResults.closest}

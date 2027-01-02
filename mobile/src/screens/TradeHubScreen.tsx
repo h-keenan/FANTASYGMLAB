@@ -41,7 +41,8 @@ import { useHeaderContext } from '../lib/headerChips';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { tradeIdeaInvolvesPlayer } from '../lib/tradeIdeaTarget';
 import { TRADE_HUB_UPGRADE_LABEL, tradeHubGateBody, tradeHubGateTitle } from '../lib/tradeHubGate';
-import TradeIdeaCard, { impactTagConfig, type ImpactTagKey } from '../components/TradeIdeaCard';
+import { impactTagConfig, tradeIdeaListItem, type ImpactTagKey } from '../components/TradeIdeaCard';
+import { TradeListRow } from '../components/TradeCard';
 import TradeSharePreviewModal from '../components/TradeSharePreviewModal';
 import TradeValueBar from '../components/TradeValueBar';
 import TradeValueHero from '../components/TradeValueHero';
@@ -523,7 +524,10 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
       renderItem={({ item, index }) => (
         <RowEnter index={index} scope="trade-hub">
           <View style={tradeIdeaInvolvesPlayer(item, highlightPlayerId) ? styles.highlighted : undefined} testID={tradeIdeaInvolvesPlayer(item, highlightPlayerId) ? 'trade-idea-highlighted' : undefined}>
-            <TradeIdeaCard idea={item} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+            <TradeListRow
+              place={activeData.length === 1 ? 'only' : index === 0 ? 'first' : index === activeData.length - 1 ? 'last' : 'middle'}
+              item={tradeIdeaListItem(item, activeKeys[index] ?? String(index), { leagueId, leagueName, navigation, defaultOpen: tradeIdeaInvolvesPlayer(item, highlightPlayerId) })}
+            />
           </View>
         </RowEnter>
       )}

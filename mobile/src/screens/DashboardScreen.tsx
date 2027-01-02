@@ -1032,8 +1032,8 @@ function TopPriorityTradeCard({
       <AppText style={styles.cardHeadline}>{presentation.partner_team_name}</AppText>
 
       <View style={styles.sidesStack}>
-        <ExchangeSide side="send" assets={presentation.trade_package.send} />
         <ExchangeSide side="get" assets={presentation.trade_package.receive} />
+        <ExchangeSide side="send" assets={presentation.trade_package.send} />
       </View>
 
       <View style={styles.valueRow}>

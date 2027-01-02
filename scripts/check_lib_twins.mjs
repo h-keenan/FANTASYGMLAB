@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 export const IDENTICAL = [
   "displayFormat.ts",
   "scoreCard.ts",
+  "tradeCard.ts",
   "versusRow.ts",
   "textGlue.ts",
   "founderAnalyticsBlocks.ts",

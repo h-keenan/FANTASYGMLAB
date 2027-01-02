@@ -1,9 +1,7 @@
 import { Button } from "@/components/Button";
-import { deltaBand } from "@/lib/verdictTone";
-import { bandColorVar } from "@/lib/verdictToneCss";
 import { BEGINNER_HELP } from "@/lib/experienceCopy";
-import { TradeCompactCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
-import { tradeIdeaGainText } from "@/lib/tradeIdeaSummary";
+import { TradeCard, type TradeCardAsset, type TradeListItem } from "@/components/ui/TradeCard";
+import { tradeQuietLine } from "@/lib/tradeCard";
 import { partnerFitLine, pickCompactLabel, pickProjectionLine } from "@/lib/tradeIdeaPick";
 import { ManagerTendenciesCard } from "@/components/ManagerTendenciesCard";
 import dynamic from "next/dynamic";
@@ -19,6 +17,7 @@ import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { TradeCategoryGlyph } from "@/components/TradeCategoryGlyph";
+import { TRADE_CARD } from "@/lib/tradeCard";
 import { ConfidenceMeter } from "@/components/ConfidenceMeter";
 import { LEVEL_SEGMENTS, levelColor } from "@/lib/tradeHubPresentation";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
@@ -26,12 +25,11 @@ import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { isCompletedShare } from "@/lib/shareImage";
 import { useShareImage } from "@/lib/useShareImage";
 import { trackUse } from "@/lib/analytics";
-import { ideaTags, shortReason } from "@/lib/tradeHubFilters";
+import { ideaTags } from "@/lib/tradeHubFilters";
+import { tradeFullRationale } from "@/lib/tradeHeroView";
 import {
   LOW_CONFIDENCE_USER_NOTE,
   confidenceLevel,
-  fairnessBandColor,
-  formatTradeGain,
   realismLevel,
   tradeIdeaShareRecord,
   tradeIdeaShareText,
@@ -104,7 +102,8 @@ export function ShareTradeButton({
     <>
     <Button
       ref={observe}
-      variant="secondary"
+      variant="primary"
+      size="sm"
       onClick={onShare}
       disabled={preparingImage}
       // coridian_, 2026-10-18: "The share trade button is still just text": it is a real bordered button now,
@@ -116,7 +115,7 @@ export function ShareTradeButton({
         <path d="M16 6l-4-4-4 4" />
         <path d="M12 2v13" />
       </svg>
-      {copied ? "Copied!" : label("Share Trade")}
+      {copied ? "Copied!" : label("Share trade")}
     </Button>
     {status ? (
       <p role="status" className="basis-full w-full text-xs" style={{ color: "var(--color-text-muted)" }}>
@@ -180,6 +179,7 @@ export function TradeIdeaCardView({
   lens,
   highlighted = false,
   cardImage = true,
+  bare = false,
 }: {
   idea: TradeIdea;
   /** See ShareTradeButton: false when the idea is not on the Trade Hub board. */
@@ -193,6 +193,8 @@ export function TradeIdeaCardView({
    * package, scrolls it into view, and marks it, instead of leaving the
    * user to find it among every other idea on the board. */
   highlighted?: boolean;
+  /** No glass surface of its own: the card sits inside a list row that was opened. */
+  bare?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -205,9 +207,6 @@ export function TradeIdeaCardView({
       ref.current.scrollIntoView({ behavior: motionSafeScrollBehavior(), block: "center" });
     }
   }, [highlighted]);
-  const gain = idea.trade_gain;
-  const deltaText = formatTradeGain(gain);
-  const deltaColor = gain > 0 ? bandColorVar(deltaBand(gain)) : "var(--color-text-secondary)";
   const isLowConfidence = idea.confidence_label.trim().toLowerCase() === "low";
   const landedNames = (idea.landed_gm_target_player_ids || [])
     .map((playerId) => idea.package.receive.find((asset) => asset.player_id === playerId)?.name)
@@ -219,8 +218,9 @@ export function TradeIdeaCardView({
   const { showExplanations } = useDisplayPreferences();
 
   const tags = ideaTags(idea);
-  const reason = shortReason(idea.rationale);
-  const moreReason = (idea.rationale || "").trim().slice(reason.length).trim();
+  // The whole rationale, wrapped and never cut: it is the card's plain reason.
+  const reason = tradeFullRationale(idea);
+  const fit = partnerFitLine(idea.partner_fit_reason);
 
   return (
     <div
@@ -228,28 +228,26 @@ export function TradeIdeaCardView({
       data-highlighted={highlighted ? "true" : undefined}
       style={highlighted ? { outline: "2px solid var(--color-accent)", outlineOffset: "2px" } : undefined}
     >
-    <TradeCompactCard
+    <TradeCard
       testId="trade-idea-card"
-      mode="desk"
-      giveLabel="You send"
-      getLabel="You get"
-      title={
-        <span className="flex items-center gap-2 min-w-0">
-          <span className="min-w-0 flex-1">
-            <TeamNameLink leagueId={leagueId} rosterId={idea.partner_roster_id} name={idea.partner_team_name} avatarUrl={idea.partner_team_avatar_url} showAvatar avatarSize={24} />
-          </span>
-          <span className="shrink-0 font-black" style={{ color: deltaColor }}>{tradeIdeaGainText(gain)}</span>
-        </span>
-      }
-      give={idea.package.send.map((a, i) => tradeCardAsset(a, i, openAsset))}
+      partner={<TeamNameLink leagueId={leagueId} rosterId={idea.partner_roster_id} name={idea.partner_team_name} avatarUrl={idea.partner_team_avatar_url} showAvatar avatarSize={TRADE_CARD.crest} />}
+      partnerLine={idea.partner_team_archetype_label || null}
+      verdict={idea.value_edge_band || null}
+      net={idea.trade_gain}
+      send={idea.package.send.map((a, i) => tradeCardAsset(a, i, openAsset))}
       get={idea.package.receive.map((a, i) => tradeCardAsset(a, i, openAsset))}
-      verdictLabel={idea.value_edge_band || null}
-      netValue={idea.trade_gain}
-      meta={[`${idea.confidence_label} confidence`]}
-      note={partnerFitLine(idea.partner_fit_reason)}
+      reason={showExplanations && reason ? reason : null}
+      note={tradeQuietLine([`${idea.confidence_label} confidence`, isLowConfidence ? LOW_CONFIDENCE_USER_NOTE : null])}
+      actions={<ShareTradeButton idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} cardImage={cardImage} />}
       defaultOpen={highlighted}
+      bare={bare}
     >
     <div className="flex flex-col gap-3">
+      {fit ? (
+        <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="trade-idea-partner-fit">
+          Their side: {fit}
+        </p>
+      ) : null}
       {tags.length > 0 || copy.impactTagHelp(idea.impact_tag) ? (
         <div className="flex items-center gap-2 flex-wrap">
           {tags.map((tag) => (
@@ -298,24 +296,6 @@ export function TradeIdeaCardView({
         </div>
       ) : null}
 
-      {idea.partner_team_archetype_label || idea.value_edge_band ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {idea.partner_team_archetype_label ? (
-            <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-              {idea.partner_team_archetype_label}
-            </span>
-          ) : null}
-          {idea.value_edge_band ? <ToneBadge label={idea.value_edge_band} color={fairnessBandColor(idea.value_edge_band)} /> : null}
-        </div>
-      ) : null}
-      {showExplanations && reason ? (
-        <p
-          className="text-sm pl-3"
-          style={{ color: "var(--color-text-secondary)", borderLeft: "2px solid var(--color-border-strong)" }}
-        >
-          {reason}
-        </p>
-      ) : null}
       <div className="flex flex-wrap items-center gap-1.5" data-testid="idea-signal-chips">
         <ToneBadge label={`${idea.market_realism_label}`} color={levelColor(realismLvl)} />
       </div>
@@ -337,36 +317,7 @@ export function TradeIdeaCardView({
         </>
       ) : null}
 
-      <div className="flex items-baseline gap-2">
-        <span className="text-xs  font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
-          Balance
-        </span>
-        <span className="text-xl font-black" style={{ color: deltaColor, fontVariantNumeric: "tabular-nums" }}>
-          {deltaText}
-        </span>
-      </div>
-
-      {isLowConfidence ? (
-        <p className="text-xs" style={{ color: "var(--color-warning)" }}>
-          {LOW_CONFIDENCE_USER_NOTE}
-        </p>
-      ) : null}
-
-      <div className="flex gap-2">
-        <ShareTradeButton idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} cardImage={cardImage} />
-      </div>
-
       <div className="flex flex-col gap-3 pt-2" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
-          {showExplanations && moreReason ? (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs  font-bold" style={{ color: "var(--color-information)" }}>
-                Why this works
-              </span>
-              <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                {moreReason}
-              </p>
-            </div>
-          ) : null}
           <LeanBarMeter sendScore={idea.send_score} receiveScore={idea.receive_score} />
           {leagueId ? (
             <TradeOddsEffect leagueId={leagueId} send={idea.package.send} receive={idea.package.receive} lens={lens} />
@@ -388,7 +339,33 @@ export function TradeIdeaCardView({
           <ReasoningTags tags={idea.reasoning_tags} />
         </div>
     </div>
-    </TradeCompactCard>
+    </TradeCard>
     </div>
   );
+}
+
+/** The one line of names for a side of a list row: a player's name, or a pick's short label. */
+function assetListName(asset: TradeAsset): string {
+  return asset.asset_type === "pick" ? pickCompactLabel(asset.label, asset.season, asset.round) : asset.name || "Player";
+}
+
+/** A trade idea as a row of a `TradeListCard` (More ideas, All trades, finder results): the main player you get leads, a tap opens the full card in place. */
+export function tradeIdeaListItem(
+  idea: TradeIdea,
+  key: string,
+  opts: { leagueId?: string; strategy?: string; lens?: string; highlighted?: boolean; cardImage?: boolean },
+): TradeListItem {
+  const main = idea.package.receive[0];
+  const lead = main && main.asset_type !== "pick" ? { id: main.player_id ?? null, name: main.name || "Player", position: main.position, team: main.team, age: main.age, tier: main.tier } : null;
+  return {
+    key,
+    lead,
+    pickLabel: main && main.asset_type === "pick" ? pickCompactLabel(main.label, main.season, main.round) : null,
+    get: idea.package.receive.map(assetListName),
+    send: idea.package.send.map(assetListName),
+    team: idea.partner_team_name,
+    net: idea.trade_gain,
+    defaultOpen: opts.highlighted,
+    card: <TradeIdeaCardView idea={idea} leagueId={opts.leagueId} strategy={opts.strategy} lens={opts.lens} highlighted={opts.highlighted} cardImage={opts.cardImage} bare />,
+  };
 }

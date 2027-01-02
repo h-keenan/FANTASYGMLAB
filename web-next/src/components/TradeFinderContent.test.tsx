@@ -130,8 +130,8 @@ function myTeam(overrides: Partial<MyTeamResponse>): MyTeamResponse {
 
 /** Idea cards are CompactModules: collapsed they show the partner + a summary; open them to reach the package. */
 function openIdeaCards() {
-  for (const card of screen.getAllByTestId("trade-idea-card")) {
-    const header = card.querySelector("button[aria-expanded=false]");
+  for (const row of screen.getAllByTestId("trade-list-row")) {
+    const header = row.querySelector("button[aria-expanded=false]");
     if (header) fireEvent.click(header);
   }
 }
@@ -177,9 +177,13 @@ describe("TradeFinderContent", () => {
 
     expect(api.getTradeFinderIdeas).toHaveBeenCalledWith("123", ["p1"], "retool", "Dynasty", { pickIds: [], returnPicks: false, returnPlayers: false });
     expect(screen.getByText("Rival GM")).toBeInTheDocument();
+    // Results are one list of rows; a tap opens the shared trade card in place.
+    const row = screen.getByTestId("trade-list-row");
+    expect(row).toHaveTextContent("Get Opp Wide Receiver");
+    expect(screen.queryByTestId("trade-idea-card")).not.toBeInTheDocument();
     openIdeaCards();
-    expect(screen.getAllByText("Favorable").length).toBe(1);
-    expect(screen.getByText("Opp Wide Receiver")).toBeInTheDocument();
+    expect(screen.getByTestId("trade-card-title")).toHaveTextContent("Good trade for you");
+    expect(screen.getAllByText("Opp Wide Receiver").length).toBeGreaterThan(0);
   });
 
   it("searches under the caller's declared Team Situation strategy, not a hardcoded default", async () => {

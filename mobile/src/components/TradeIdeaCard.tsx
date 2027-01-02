@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -6,7 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import Icon from './Icon';
 
 import AppText from './AppText';
-import TradeCompactCard, { type TradeCardAsset } from './TradeCompactCard';
+import TradeCard, { type TradeCardAsset, type TradeListItem } from './TradeCard';
+import { TRADE_CARD, tradeQuietLine } from '../lib/tradeCard';
+import { tradeFullRationale } from '../lib/tradeHeroView';
 import InfoMark from './InfoMark';
 import MeterRow from './ConfidenceMeter';
 import ManagerTendenciesChips from './ManagerTendenciesChips';
@@ -17,20 +19,16 @@ import IdeaPosture from './IdeaPosture';
 import { RosterOverflowNote } from './SuggestedDrop';
 import TradeSharePreviewModal from './TradeSharePreviewModal';
 import TradeOddsEffect, { type OddsAsset } from './TradeOddsEffect';
-import TradeValueBar from './TradeValueBar';
-import TradeValueHero from './TradeValueHero';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
-import { tradeIdeaGainText } from '../lib/tradeIdeaSummary';
 import { partnerFitLine, pickCompactLabel, pickProjectionLine } from '../lib/tradeIdeaPick';
 import type { DraftPickAsset, PresentationAsset, RankedPlayer, TradeIdea, TradeVerdict } from '../lib/api';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
-import { valueEdgeBandColor } from '../lib/valueBandColor';
 import { TapOutside } from './PopupBackdrop';
 
 type TradeHubNavigation = NativeStackNavigationProp<RootStackParamList>;
@@ -256,11 +254,17 @@ export default function TradeIdeaCard({
   leagueId,
   leagueName,
   navigation,
+  bare = false,
+  defaultOpen = false,
 }: {
   idea: TradeIdea;
   leagueId: string;
   leagueName: string;
   navigation: TradeHubNavigation;
+  /** No glass surface of its own: the card sits inside a list row that was opened. */
+  bare?: boolean;
+  /** Opened from a GM Plan idea about this one: the details start open. */
+  defaultOpen?: boolean;
 }) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const { colors } = useThemeMode();
@@ -278,7 +282,6 @@ export default function TradeIdeaCard({
   const openPick = (asset: PresentationAsset) =>
     navigation.navigate('PickDetail', { pick: assetToDraftPick(asset), leagueId, leagueName });
 
-  const bandColor = valueEdgeBandColor(colors, idea.value_edge_band);
   // One "?" per card (beginner-only): the tag, balance, confidence and acceptance explanations merged.
   const ideaHelpLines = [
     copy.impactTagHelp(idea.impact_tag),
@@ -298,7 +301,7 @@ export default function TradeIdeaCard({
   // included), a fairness meter; the former card body is the expand-in-place details. Web twin: ui/TradeCompactCard.
   const toCardAsset = (asset: PresentationAsset, index: number): TradeCardAsset =>
     asset.asset_type === 'pick'
-      ? { key: `pick-${index}`, pickLabel: pickCompactLabel(asset.label, asset.season, asset.round), pickDetail: pickProjectionLine(asset), value: asset.score ?? null, onPress: () => openPick(asset) }
+      ? { key: `pick-${index}`, pickLabel: pickCompactLabel(asset.label, asset.season, asset.round), pickDetail: pickProjectionLine(asset), value: asset.score ?? null, onPress: () => openPick(asset), onOpenPick: () => openPick(asset) }
       : {
           key: asset.player_id ?? `p-${index}`,
           player: { id: asset.player_id ?? null, name: asset.name || 'Player', position: asset.position, team: asset.team, age: asset.age, tier: asset.tier },
@@ -308,18 +311,39 @@ export default function TradeIdeaCard({
           onPress: () => openPlayer(asset),
         };
 
+  const whyText = tradeFullRationale(idea);
+  const quiet = tradeQuietLine([`${idea.confidence_label} confidence`]);
+  const fit = partnerFitLine(idea.partner_fit_reason);
   return (
-    <TradeCompactCard
+    <>
+    <TradeCard
       testID="trade-idea-card"
       mode="desk"
-      title={`${idea.partner_team_name}  ${tradeIdeaGainText(idea.trade_gain)}`}
-      give={idea.package.send.map(toCardAsset)}
+      partner={
+        <TeamNameLink
+          leagueId={leagueId}
+          leagueName={leagueName}
+          rosterId={idea.partner_roster_id}
+          name={idea.partner_team_name}
+          avatarId={idea.partner_team_avatar_url}
+          showAvatar
+          avatarSize={TRADE_CARD.crest}
+        >
+          <AppText style={[styles.partnerName, idea.partner_roster_id ? { textDecorationLine: 'underline' } : null]}>{idea.partner_team_name}</AppText>
+        </TeamNameLink>
+      }
+      partnerLine={idea.partner_team_archetype_label || null}
+      verdict={idea.value_edge_band || null}
+      net={idea.trade_gain}
+      send={idea.package.send.map(toCardAsset)}
       get={idea.package.receive.map(toCardAsset)}
-      verdictLabel={idea.value_edge_band || null}
-      netValue={idea.trade_gain}
-      meta={[`${idea.confidence_label} confidence`]}
-      note={partnerFitLine(idea.partner_fit_reason)}
+      reason={showExplanations && whyText ? whyText : null}
+      note={quiet}
+      actions={<Button label="Share trade" size="sm" onPress={() => setShareOpen(true)} accessibilityLabel="Share this trade" style={styles.shareAction} />}
+      bare={bare}
+      defaultOpen={defaultOpen}
     >
+      {fit ? <AppText style={styles.fitLine} testID="trade-idea-partner-fit">Their side: {fit}</AppText> : null}
       {idea.category || idea.impact_tag || ideaHelpLines.length > 0 ? (
         <View style={[styles.categoryRow, styles.categoryRowSpread]}>
           {idea.category ? <ToneBadge label={idea.category} color={categoryAccent} /> : null}
@@ -329,190 +353,102 @@ export default function TradeIdeaCard({
           </View>
         </View>
       ) : null}
-      {/* Density fix (card-height audit, this pass): "Lands your target" and
-          "FOR <team>" (All Trades mode only) previously each carried their
-          own top padding as fully independent rows, stacking up to two
-          extra half-rows of whitespace above the partner row before any
-          trade content appeared. Both are lightweight context lines about
-          who/why this idea exists, so they now share one tightly-spaced
-          wrapper — still two distinct lines when both are present, nothing
-          removed or merged in meaning, just less dead vertical space
-          between them and above the partner identity that follows. */}
       {landedTargetNames.length > 0 || idea.source_team_name ? (
         <View style={styles.contextBlock}>
           {landedTargetNames.length > 0 ? (
             <View style={styles.landedTargetRow}>
               <Ionicons name="locate" size={13} color={colors.accent} />
-              <AppText style={styles.landedTargetText} numberOfLines={1}>
-                Lands your target: {landedTargetNames.join(', ')}
-              </AppText>
+              <AppText style={styles.landedTargetText}>Lands your target: {landedTargetNames.join(', ')}</AppText>
             </View>
           ) : null}
-          {idea.source_team_name ? (
-            <AppText style={styles.sourceTeamLabel} numberOfLines={1}>
-              For {idea.source_team_name}
-            </AppText>
-          ) : null}
+          {idea.source_team_name ? <AppText style={styles.sourceTeamLabel}>For {idea.source_team_name}</AppText> : null}
         </View>
       ) : null}
-      {/* Team posture this idea was graded and ranked under: the same chip, label and
-          one-line trade-off the Trade Analyzer shows for this package. */}
+      {/* Team posture this idea was graded and ranked under: the same chip, label and one-line trade-off the Trade Analyzer shows. */}
       {idea.posture ? (
         <View style={styles.postureBlock}>
           <IdeaPosture idea={idea} />
         </View>
       ) : null}
       {idea.roster_overflow ? <RosterOverflowNote overflow={idea.roster_overflow} compact /> : null}
-      {/* Header hierarchy: recommendation type (the category/impact badges
-          above) -> team name + share action on one line -> value-change
-          number prominently, paired with the fairness pill on its own row
-          below. The original text-only redesign brief's suggested layout
-          (section 5) put the fairness pill next to the team name, reasoning
-          it as "secondary" (section 12) so it shouldn't compete with the
-          headline value. The concept mockups (unavailable to that pass)
-          consistently show it differently: a plain team-name+share row with
-          no pill, and "Fair"/etc. riding right alongside the value number
-          instead. Both mockups agree on this, so fidelity to the actual
-          visual reference wins here — the pill stays small/quiet per
-          section 12's intent, just relocated to match the images. */}
-      <View style={styles.partnerRow}>
-        <View style={styles.partnerTextGroup}>
-          <TeamNameLink
-            leagueId={leagueId}
-            leagueName={leagueName}
-            rosterId={idea.partner_roster_id}
-            name={idea.partner_team_name}
-            avatarId={idea.partner_team_avatar_url}
-            showAvatar
-            avatarSize={36}
-          >
-            <View>
-              <AppText style={[styles.partnerName, idea.partner_roster_id ? { textDecorationLine: 'underline' } : null]} numberOfLines={2}>
-                {idea.partner_team_name}
-              </AppText>
-          {idea.partner_team_archetype_label ? (
-            <AppText style={styles.partnerArchetype} numberOfLines={1}>
-              {idea.partner_team_archetype_label}
-            </AppText>
-          ) : null}
-          {idea.partner_trade_tendency && idea.partner_trade_tendency !== 'Neutral' ? (
-            <View style={styles.tendencyChip}>
-              <Ionicons
-                name={idea.partner_trade_tendency === 'Seller' ? 'trending-down' : 'trending-up'}
-                size={10}
-                color={idea.partner_trade_tendency === 'Seller' ? colors.accentSoft : colors.accent}
-              />
-              <AppText
-                style={[
-                  styles.tendencyChipText,
-                  { color: idea.partner_trade_tendency === 'Seller' ? colors.accentSoft : colors.accent },
-                ]}
-                numberOfLines={1}
-              >
-                Real history of {idea.partner_trade_tendency === 'Seller' ? 'selling' : 'buying'}
-              </AppText>
-            </View>
-          ) : null}
-            </View>
-          </TeamNameLink>
-          <ManagerTendenciesChips leagueId={leagueId} teamName={idea.partner_team_name} />
-        </View>
-        <PressableScale
-          style={styles.shareButton}
-          onPress={() => setShareOpen(true)}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Share this trade"
-        >
-          <Ionicons name="share-outline" size={16} color={colors.accent} />
-          <AppText style={styles.shareButtonText}>Share Trade</AppText>
-        </PressableScale>
-      </View>
-
-      <View style={styles.valueRow}>
-        <TradeValueHero delta={idea.trade_gain} size="md" style={styles.valueHero} />
-        {idea.value_edge_band ? (
-          <View style={[styles.fairnessPill, { borderColor: bandColor }]}>
-            <AppText style={[styles.fairnessPillText, { color: bandColor }]} numberOfLines={1}>
-              {idea.value_edge_band}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
-      {/* Visual "who's winning" reinforcement for the number+pill above —
-          same delta, same tradeValueColor mapping, just shape instead of
-          just digits (UI_HIERARCHY_DIRECTIVE.md's "pair color with shape"). */}
-      <TradeValueBar delta={idea.trade_gain} style={styles.valueBar} />
-
-      <TradeSharePreviewModal
-        visible={shareOpen}
-        onClose={() => setShareOpen(false)}
-        leagueId={leagueId}
-        leagueName={leagueName}
-        partnerTeamName={idea.partner_team_name}
-        partnerTeamAvatarUrl={idea.partner_team_avatar_url}
-        sendTotal={idea.send_score}
-        receiveTotal={idea.receive_score}
-        verdict={ideaToShareVerdict(idea)}
-        sendPlayers={shareAssetsToPlayers(idea.package.send)}
-        receivePlayers={shareAssetsToPlayers(idea.package.receive)}
-        valuationLens={lens}
-      />
-
-      {showExplanations && idea.rationale ? (
-        <PressableScale onPress={() => setRationaleOpen(true)}>
-          <AppText style={styles.rationaleLabel}>Why this works</AppText>
-          <AppText style={styles.rationale}>
-            {idea.rationale}
+      {idea.partner_trade_tendency && idea.partner_trade_tendency !== 'Neutral' ? (
+        <View style={styles.tendencyChip}>
+          <Ionicons name={idea.partner_trade_tendency === 'Seller' ? 'trending-down' : 'trending-up'} size={10} color={idea.partner_trade_tendency === 'Seller' ? colors.accentSoft : colors.accent} />
+          <AppText style={[styles.tendencyChipText, { color: idea.partner_trade_tendency === 'Seller' ? colors.accentSoft : colors.accent }]}>
+            Real history of {idea.partner_trade_tendency === 'Seller' ? 'selling' : 'buying'}
           </AppText>
+        </View>
+      ) : null}
+      <ManagerTendenciesChips leagueId={leagueId} teamName={idea.partner_team_name} />
+      {showExplanations && idea.rationale ? (
+        <PressableScale onPress={() => setRationaleOpen(true)} accessibilityRole="button" accessibilityLabel="Why this works">
+          <AppText style={styles.rationaleLabel}>Why this works</AppText>
           <AppText style={styles.rationaleExpandHint}>View details</AppText>
         </PressableScale>
       ) : null}
-
-      <RationaleDetailModal
-        visible={rationaleOpen}
-        onClose={() => setRationaleOpen(false)}
-        partnerTeamName={idea.partner_team_name}
-        rationale={idea.rationale ?? ''}
-        leagueId={leagueId}
-        send={idea.package.send}
-        receive={idea.package.receive}
-      />
-
       <View style={styles.footerRow}>
-        {idea.market_realism_label ? (
-          <MeterRow
-            label={copy.label('ideaRealism', 'Realism')}
-            value={idea.market_realism_label}
-            level={realismLevel}
-            color={colors.accent}
-          />
-        ) : null}
+        {idea.market_realism_label ? <MeterRow label={copy.label('ideaRealism', 'Realism')} value={idea.market_realism_label} level={realismLevel} color={colors.accent} /> : null}
       </View>
-
-      {/* Recommendation-clarity fix (this pass): every other required field
-          on this card — partner, assets, value, rationale, confidence,
-          realism — was already legible without an extra tap, but the card
-          had no explicit, labeled action telling the user what to actually
-          *do* about it. The only affordance for acting on an idea was the
-          unlabeled share icon in the header above, which reads as "export a
-          screenshot," not "this is how you propose this trade" — and
-          nothing else on the card hints that sharing is the intended next
-          step (Trade Hub can't submit a trade through Sleeper's API on the
-          user's behalf, so a shareable trade card sent to the partner is
-          the real, working path to actually act on a recommendation here).
-          This button calls the exact same `setShareOpen` handler as the
-          header icon — no new logic — just makes that path an explicit,
-          full-width, clearly-labeled primary affordance at the natural end
-          of the card, after the reasoning that justifies it. */}
-      <Button label="Share to Propose" onPress={() => setShareOpen(true)} style={styles.proposeButton} />
-    </TradeCompactCard>
+    </TradeCard>
+    <TradeSharePreviewModal
+      visible={shareOpen}
+      onClose={() => setShareOpen(false)}
+      leagueId={leagueId}
+      leagueName={leagueName}
+      partnerTeamName={idea.partner_team_name}
+      partnerTeamAvatarUrl={idea.partner_team_avatar_url}
+      sendTotal={idea.send_score}
+      receiveTotal={idea.receive_score}
+      verdict={ideaToShareVerdict(idea)}
+      sendPlayers={shareAssetsToPlayers(idea.package.send)}
+      receivePlayers={shareAssetsToPlayers(idea.package.receive)}
+      valuationLens={lens}
+    />
+    <RationaleDetailModal
+      visible={rationaleOpen}
+      onClose={() => setRationaleOpen(false)}
+      partnerTeamName={idea.partner_team_name}
+      rationale={idea.rationale ?? ''}
+      leagueId={leagueId}
+      send={idea.package.send}
+      receive={idea.package.receive}
+    />
+    </>
   );
+}
+
+/** The one line of names for a side of a list row: a player's name, or a pick's short label. */
+function assetListName(asset: PresentationAsset): string {
+  return asset.asset_type === 'pick' ? pickCompactLabel(asset.label, asset.season, asset.round) : asset.name || 'Player';
+}
+
+/** A trade idea as a row of the list (More ideas, All trades, finder results): the main player you get leads, a tap opens the full card in place. */
+export function tradeIdeaListItem(
+  idea: TradeIdea,
+  key: string,
+  opts: { leagueId: string; leagueName: string; navigation: TradeHubNavigation; defaultOpen?: boolean; /** The card to open under the row when it is not the Trade Hub idea card (Trade Finder's result card). */ card?: ReactNode; below?: ReactNode },
+): TradeListItem {
+  const main = idea.package.receive[0];
+  const lead = main && main.asset_type !== 'pick' ? { id: main.player_id ?? null, name: main.name || 'Player', position: main.position, team: main.team, age: main.age, tier: main.tier } : null;
+  return {
+    key,
+    lead,
+    pickLabel: main && main.asset_type === 'pick' ? pickCompactLabel(main.label, main.season, main.round) : null,
+    get: idea.package.receive.map(assetListName),
+    send: idea.package.send.map(assetListName),
+    team: idea.partner_team_name,
+    net: idea.trade_gain,
+    defaultOpen: opts.defaultOpen,
+    below: opts.below,
+    card: opts.card ?? <TradeIdeaCard idea={idea} leagueId={opts.leagueId} leagueName={opts.leagueName} navigation={opts.navigation} bare />,
+  };
 }
 
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+  shareAction: { flexGrow: 1, flexBasis: 140 },
+  fitLine: { fontSize: FS.bodySm, color: colors.textSecondary },
   card: { padding: 0, gap: 0, marginBottom: spacing.md },
   categoryRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   impactGroup: { flexDirection: 'row', alignItems: 'center' },

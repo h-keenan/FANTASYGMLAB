@@ -348,9 +348,8 @@ describe("picks in trades", () => {
 
   it("an inbox offer renders a pick as a pick row, not a player", async () => {
     await openTrades();
-    // Compact by default: the pick is a short line, and the pick row appears on tap.
-    expect(await screen.findByTestId("sim-offer-get-line")).toHaveTextContent("Get 2028 Round 2");
-    fireEvent.click(screen.getByTestId("sim-offer-toggle"));
+    // The trade card shows both sides at once: the pick is a pick row with the round badge.
+    expect(await screen.findByTestId("trade-side-you-get")).toHaveTextContent("2028 Round 2");
     const row = await screen.findByTestId("trade-pick-row");
     expect(row).toHaveTextContent("2028 Round 2");
     expect(row).not.toHaveTextContent(/trade value/i);
