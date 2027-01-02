@@ -63,7 +63,7 @@ export function PlaceButton({
             {model.productLabel ? (
               <>
                 <span style={{ color: productColorVar(model.product) }} data-testid="place-product">{model.productLabel}</span>
-                {model.detail ? ` · ${model.detail}` : null}{" "}
+                {model.detail ? ` ·\u00a0${model.detail}` : null}{" "}
               </>
             ) : (
               `${model.detail ?? ""} `

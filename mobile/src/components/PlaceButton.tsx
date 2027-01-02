@@ -52,7 +52,7 @@ export default function PlaceButton({ place, onOpen, compact = false, sport }: {
           {model.line ? (
             <AppText style={styles.line} maxFontSizeMultiplier={1.2}>
               {model.productLabel ? <AppText style={[styles.line, { color: productColor }]}>{model.productLabel}</AppText> : null}
-              {model.productLabel && model.detail ? ` · ${model.detail}` : model.productLabel ? '' : model.detail}
+              {model.productLabel && model.detail ? ` ·\u00a0${model.detail}` : model.productLabel ? '' : model.detail}
             </AppText>
           ) : null}
           <Icon name="chevron-down" size="sm" color={colors.textSecondary} />
