@@ -23,6 +23,16 @@ export type BadgeSymbol = { kind: "art"; paths: BadgePath[] } | { kind: "number"
 export const BADGE_GRID = 24;
 export const BADGE_STROKE = 1.9;
 
+/** The symbol box inside a badge of `size` px: 64% of it (it was 58%, which blurred the fine symbols at the 28px list size). */
+export function badgeSymbolPx(size: number): number {
+  return Math.round(size * 0.64);
+}
+
+/** The stroke in grid units for a symbol drawn at `px`: never thinner than 1.7 device pixels, so lines stay crisp at 28px and 36px. */
+export function badgeStrokeWidth(px: number): number {
+  return Math.max(BADGE_STROKE, Math.round(((1.7 * BADGE_GRID) / Math.max(1, px)) * 100) / 100);
+}
+
 const art = (...paths: (string | BadgePath)[]): BadgeSymbol => ({ kind: "art", paths: paths.map((p) => (typeof p === "string" ? { d: p } : p)) });
 const num = (text: string): BadgeSymbol => ({ kind: "number", text });
 const ellipse = (cx: number, cy: number, rx: number, ry: number): BadgePath => ({ d: `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0z`, mode: "fill" });
@@ -34,7 +44,7 @@ export const BADGE_SYMBOLS: Record<string, BadgeSymbol> = {
   perfect_season: art("M4.5 17.5L3.5 8l4.5 4 4-7 4 7 4.5-4-1 9.5zM5.5 20.5h13"),
   undefeated_regular: art("M12 3l7 2.5V11c0 4.5-3 8-7 10-4-2-7-5.5-7-10V5.5z", "M8.8 12l2.4 2.4 4-4.4"),
   unbeaten_regular: art("M12 3l7 2.5V11c0 4.5-3 8-7 10-4-2-7-5.5-7-10V5.5z", "M9 10.5h6M9 13.5h6"),
-  winless: art("M12 3v18M4.2 7.5l15.6 9M19.8 7.5L4.2 16.5M9.5 4.5L12 6.5l2.5-2M9.5 19.5L12 17.5l2.5 2"),
+  winless: art("M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM6 18L18 6"),
   tank_commander: art("M4 15.5h15a2.3 2.3 0 0 1 0 4.5H5.5A2.3 2.3 0 0 1 4 15.5zM6.5 15.5V12h9v3.5M8.5 12V9h4.5v3M13 10.3h7.5"),
   champion: TROPHY,
   three_peat: num("3×"),
@@ -59,8 +69,8 @@ export const BADGE_SYMBOLS: Record<string, BadgeSymbol> = {
   record_week: art("M13.5 3L5.5 13.5H11L10 21l8.5-11H13z"),
   record_season: art("M12 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM9 14.5L7.5 21l4.5-2 4.5 2-1.5-6.5"),
   perfect_lineup: art("M8.5 5H6v15h12V5h-2.5M8.5 3.5h7V7h-7zM8.8 13.3l2.3 2.3 4.2-4.6"),
-  mvp_season: art("M4 13a8 8 0 0 1 16-1.2V14h-6.5l-1 3.5H7.5A4.5 4.5 0 0 1 4 13z", "M13.5 14l1.2 5H19.5v-2.5h-5.4"),
-  roy: art("M8.5 4L3.5 7l1.7 4 2.3-.9V20h9V10.1l2.3.9 1.7-4-5-3c-.8 1.5-2 2.2-3.5 2.2S9.3 5.5 8.5 4z", { d: "M10.4 16.3V11h1.7a1.5 1.5 0 0 1 0 3h-1.7M12.3 14l1.5 2.3", w: 1.2 }),
+  mvp_season: art("M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"),
+  roy: art("M8.5 4L3.5 7l1.7 4 2.3-.9V20h9V10.1l2.3.9 1.7-4-5-3c-.8 1.5-2 2.2-3.5 2.2S9.3 5.5 8.5 4z", "M10.8 13.2l1.7-1.2v6.5"),
   trade_shark: art({ d: "M6 15.5C7.5 9.5 11 5.5 17 4.5c-1.5 3.5-1.2 7.5.8 11z", mode: "both" }, "M2.5 19.5c1.6-1.3 3.1-1.3 4.7 0s3.1 1.3 4.8 0 3.2-1.3 4.8 0 3.1 1.3 4.7 0"),
   waiver_wizard: art("M4 20.5L14 10.5M12 8.5l3.5 3.5M17.5 3v3.5M15.8 4.8h3.4M20 9.5V12M18.8 10.7h2.4"),
   career_wins: art("M12 3c1 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2 1-3.2 2.3-4.3.2 1.4.9 2.3 2 2.6C10.4 8.6 10.9 5.8 12 3z"),

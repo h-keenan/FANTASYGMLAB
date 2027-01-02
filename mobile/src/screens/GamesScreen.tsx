@@ -516,7 +516,7 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
                     style={[styles.pickTeam, picked && styles.pickTeamOn]}
                   >
                     {/* team-tap-exempt: a pick'em choice, tapping selects the winner (picker rule), not a profile link */}
-                    <TeamAvatar avatarId={team.avatar_url} name={team.team_name} size={28} />
+                    <TeamAvatar avatarId={team.avatar_url} name={team.team_name} seat={team.roster_id} size={28} />
                     <View style={styles.pickText}>
                       <AppText style={styles.pickName}>
                         {team.team_name}

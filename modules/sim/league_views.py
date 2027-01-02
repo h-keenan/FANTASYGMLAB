@@ -30,11 +30,26 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "season_days": int(row.get("season_days") or SEASON_DAYS), "cadence_hours": int(row["cadence_hours"]),
         "people": len(members), "ai_seats": max(0, teams - len(members)), "seats_open": max(0, teams - len(members)),
         "opens_at": row.get("opens_at"), "starts_at": row.get("starts_at"), "game_time_utc": _game_time(row),
-        "is_member": mine is not None, "team_name": mine["team_name"] if mine else None,
+        "is_member": mine is not None, "team_name": mine["team_name"] if mine else None, "team_id": _seat_of(mine, members, teams),
         "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
         **_friend_summary(row), **_twist_part(row), **league_final.finish(row, members, user_id),
     }
+
+
+def _seat_of(mine: Mapping[str, Any] | None, members: list[Mapping[str, Any]], teams: int) -> str | None:
+    """The viewer's team id in this league, so a list row draws the same crest as the league's own pages (the crest colour follows the seat).
+    Before the start the seats are dealt in sign-up order (league_core.start_league), so the place in that order is the seat."""
+
+    if mine is None:
+        return None
+    if mine.get("tid"):
+        return str(mine["tid"])
+    order = signup_order([dict(m) for m in members])[:teams]
+    for i, m in enumerate(order, start=1):
+        if str(m["user_id"]) == str(mine["user_id"]):
+            return str(i)
+    return None
 
 
 def _gaps_part(row: Mapping[str, Any], snap: GameSnapshot, state: GameState, tid: str | None, seat: Mapping[str, Any] | None) -> dict[str, Any]:

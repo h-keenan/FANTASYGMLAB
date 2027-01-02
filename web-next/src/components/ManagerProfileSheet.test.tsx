@@ -18,8 +18,8 @@ describe("ManagerProfileSheet header", () => {
     expect(document.body.querySelector("img")?.getAttribute("src")).toContain("abc");
   });
 
-  it("falls back to initials without an avatar", () => {
+  it("falls back to the team's own shield, lettered by the team name like every list, without an avatar", () => {
     render(<ManagerProfileSheet leagueId="1" rosterId={3} teamName="Big Dogs" ownerName="Zach K" onClose={() => {}} />);
-    expect(screen.getByText("ZK")).toBeTruthy();
+    expect(screen.getByText("BD")).toBeTruthy();
   });
 });

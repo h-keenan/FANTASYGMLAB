@@ -46,7 +46,7 @@ export function SimTeamCard({
     <AccentCard accent={accent} compact as="div" data-testid="sim-team-card">
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
-          <SimTeamLogo name={team.name} size="row" />
+          <SimTeamLogo name={team.name} seat={team.team_id} size="row" />
           <span className="flex min-w-0 flex-col text-left">
             <span className="break-words text-sm font-extrabold leading-tight">
               {team.name}

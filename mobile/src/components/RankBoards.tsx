@@ -77,7 +77,7 @@ export default function RankBoardSection({
             >
               <AppText style={styles.rowRank}>{rankText(rank, team[config.tiedField])}</AppText>
               {/* team-tap-exempt: the whole row is one tap target that opens the manager profile (team sheet) */}
-              <TeamAvatar avatarId={avatarIdByRoster[team.roster_id] ?? team.avatar_url} name={name} size={40} />
+              <TeamAvatar avatarId={avatarIdByRoster[team.roster_id] ?? team.avatar_url} name={name} seat={team.roster_id} size={40} />
               <View style={styles.rowMain}>
                 <View style={styles.nameRow}>
                   {/* team-tap-exempt: the whole row is one tap target that opens the manager profile (team sheet) */}

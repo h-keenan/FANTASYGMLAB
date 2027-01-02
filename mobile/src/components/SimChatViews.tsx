@@ -566,7 +566,7 @@ function ChatBubble({ row, onMenu, onPerson }: { row: ChatRowMessage; onMenu: ()
     <View style={[styles.row, row.mine && styles.rowMine, row.head && styles.rowHead]} testID="chat-message">
       {row.mine ? null : <View style={[styles.side, row.stamp && styles.sideStamp]}>{row.tail ? (
         <PressableScale onPress={onPerson} hitSlop={10} accessibilityRole="button" accessibilityLabel={`About ${who.name}`} testID="chat-face">
-          <SimTeamLogo name={who.name} size="row" />
+          <SimTeamLogo name={who.name} seat={who.team_id} size="row" />
         </PressableScale>
       ) : null}</View>}
       <View style={[styles.col, row.mine && styles.colMine]}>
@@ -700,7 +700,7 @@ function MessageSheet({
     }
   }, [message]);
   const m = message ?? held;
-  const who = m ? authorLine(m) : { name: '', handle: null };
+  const who = m ? authorLine(m) : { name: '', handle: null, team_id: null };
   const keys = m ? (person ? personActions : messageActions)(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
   const run = async (key: string, task: () => Promise<string>) => {
     if (busy) return;
@@ -733,7 +733,7 @@ function MessageSheet({
           {view === 'menu' ? (
             <>
               <View style={styles.sheetWho}>
-                <SimTeamLogo name={who.name} size="card" />
+                <SimTeamLogo name={who.name} seat={who.team_id} size="card" />
                 <View style={styles.flex}>
                   <AppText style={styles.whoName}>{who.name}</AppText>
                   {who.handle ? <AppText style={styles.whoHandle}>{who.handle}</AppText> : null}

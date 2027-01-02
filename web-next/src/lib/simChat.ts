@@ -736,10 +736,10 @@ export function blockedLine(row: ChatBlockRow): { name: string; handle: string |
   return { name: row.name, handle: row.username ? `@${row.username}` : null };
 }
 
-export function authorLine(m: ChatMessage): { name: string; handle: string | null } {
+export function authorLine(m: ChatMessage): { name: string; handle: string | null; team_id: string | null } {
   const name = m.you ? CHAT_YOU : m.from?.team_name || "";
   const user = m.from?.username ? String(m.from.username).replace(/^@+/, "") : "";
-  return { name, handle: user ? `@${user}` : null };
+  return { name, handle: user ? `@${user}` : null, team_id: m.from?.team_id ?? null };
 }
 
 /** Route of a chat page (web path; the app opens its own screen with the same id). */

@@ -194,7 +194,7 @@ export function SimHomeTab({
   ) : null;
 
   const youName = ctx.game.you?.name ?? "Your team";
-  const hero = simHeroModel({ name: youName, home, week: home.week ?? home.matchup?.week ?? ctx.game.week, regularWeeks: ctx.game.settings.regular_weeks, fallbackRecord: ctx.game.you });
+  const hero = simHeroModel({ name: youName, teamId: ctx.game.you?.team_id, home, week: home.week ?? home.matchup?.week ?? ctx.game.week, regularWeeks: ctx.game.settings.regular_weeks, fallbackRecord: ctx.game.you });
   const thisWeek = simThisWeekModel(home, 4, simShowsProjections(ctx.caps));
   const feed = simFeedPreview(simFeedItems({ league, names, youId: teamId, injuries: home.injuries, week: home.week ?? null }));
   const arc = simArcModel(home, ctx.game.settings.playoff_teams);
@@ -203,7 +203,7 @@ export function SimHomeTab({
   const heroNode = <SimHomeHero model={hero} onOpen={() => onTab("team")} />;
   const weekNode = thisWeek ? (
     <>
-      <SimThisWeekCard model={thisWeek} youName={youName} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab("team")} onMatchup={() => setMatchupOpen(true)} playsAt={leagueHome?.playsAt} note={leagueHome?.note} />
+      <SimThisWeekCard model={thisWeek} youName={youName} youId={ctx.game.you?.team_id} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab("team")} onMatchup={() => setMatchupOpen(true)} playsAt={leagueHome?.playsAt} note={leagueHome?.note} />
       {home.matchup && !home.matchup.bye ? (
         <Sheet open={matchupOpen} onClose={() => setMatchupOpen(false)} title={`Week ${home.matchup.week} matchup`} size="lg">
           <SimMatchupCard ctx={ctx} matchup={home.matchup} onTab={onTab} />
@@ -346,7 +346,7 @@ function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flag
     <MatchupHeroCard
       model={cardModel}
       sides={{
-        mine: { name: "You", record: matchup.you_record ? simFmtRecord(matchup.you_record) : null, crest: (size) => <SimScoreCrest name={ctx.game.you?.name ?? "Your team"} size={size} /> },
+        mine: { name: "You", record: matchup.you_record ? simFmtRecord(matchup.you_record) : null, crest: (size) => <SimScoreCrest name={ctx.game.you?.name ?? "Your team"} seat={ctx.game.you?.team_id} size={size} /> },
         theirs: {
           name: opp.name,
           record: opp.record ? simFmtRecord(opp.record) : null,

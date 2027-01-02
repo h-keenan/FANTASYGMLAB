@@ -155,7 +155,7 @@ export function IntegrityTeamRow({ team, leagueId }: { team: IntegrityTeam; leag
       testId={`integrity-team-${team.roster_id}`}
       label={`${team.team_name}, ${BAND_LABEL[team.band]}`}
       // team-tap-exempt: the whole row is one expand toggle; the team sheet opens from the "Open team" link inside it
-      leading={<TeamAvatar avatarUrl={team.avatar_url} name={team.team_name} size={32} />}
+      leading={<TeamAvatar avatarUrl={team.avatar_url} name={team.team_name} seat={team.roster_id} size={32} />}
       title={team.team_name}
       caption={
         caption || (expandable && interpretation) ? (
@@ -193,7 +193,7 @@ function PairAvatars({ pair, teams }: { pair: IntegrityCollusionPair; teams: Int
         return (
           <span key={rid} style={{ marginLeft: i ? -10 : 0 }}>
             {/* team-tap-exempt: decorative mark inside the row's expand toggle */}
-            <TeamAvatar avatarUrl={t?.avatar_url} name={t?.team_name ?? names[i]} size={28} />
+            <TeamAvatar avatarUrl={t?.avatar_url} name={t?.team_name ?? names[i]} seat={t?.roster_id} size={28} />
           </span>
         );
       })}
@@ -226,7 +226,7 @@ function InactiveRow({ manager, teams, leagueId }: { manager: IntegrityInactiveM
       testId={`integrity-inactive-${manager.roster_id}`}
       label={`${manager.team_name}, possibly inactive`}
       // team-tap-exempt: the whole row is one expand toggle; the team sheet opens from the "Open team" link inside it
-      leading={<TeamAvatar avatarUrl={avatarUrl} name={manager.team_name} size={32} />}
+      leading={<TeamAvatar avatarUrl={avatarUrl} name={manager.team_name} seat={manager.roster_id} size={32} />}
       title={manager.team_name}
       caption={manager.owner_name || undefined}
       badge={<ToneBadge label="Possibly inactive" color="var(--color-warning)" />}

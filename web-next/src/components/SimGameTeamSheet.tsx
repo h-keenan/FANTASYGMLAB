@@ -103,7 +103,7 @@ function TeamBody({ ctx, data, onTrade }: { ctx: SimCtx; data: SimTeamRosterResp
   return (
     <TeamSheetFrame
       id="sim-team"
-      logo={<SimTeamLogo name={team.name} size="hero" label />}
+      logo={<SimTeamLogo name={team.name} seat={team.team_id} size="hero" label />}
       name={`${team.name}${team.is_you ? " (you)" : ""}`}
       nameTestId="team-sheet-name"
       tag={<ToneBadge label={team.persona.label} color="var(--color-accent)" size="xs" />}

@@ -11,13 +11,13 @@ import { SIM_TEAM_SIZES, simTeamNameFit, type SimTeamSize } from '../lib/simTeam
  * The generated team logo at a slot from the size table (lib/simTeamIdentity.ts: inline 16 / chip 20 / row 28 / card 44 / hero 56 /
  * sheet 72). The ONLY place a sim component may mount SimCrest (guarded by lib/simTeamIdentityRule.test.ts). Mirrors web-next.
  */
-export function SimTeamLogo({ name, size = 'row', label = false }: { name: string; size?: SimTeamSize; label?: boolean }) {
-  return <SimCrest name={name} size={SIM_TEAM_SIZES[size]} label={label} />;
+export function SimTeamLogo({ name, seat, size = 'row', label = false }: { name: string; seat?: string | number | null; size?: SimTeamSize; label?: boolean }) {
+  return <SimCrest name={name} seat={seat} size={SIM_TEAM_SIZES[size]} label={label} />;
 }
 
 /** The crest at the score card's own pixel size (48, or 44 on a narrow phone): the score card fixes that size, not the slot table. */
-export function SimScoreCrest({ name, size }: { name: string; size: number }) {
-  return <SimCrest name={name} size={size} />;
+export function SimScoreCrest({ name, seat, size }: { name: string; seat?: string | number | null; size: number }) {
+  return <SimCrest name={name} seat={seat} size={size} />;
 }
 
 /**
@@ -26,6 +26,7 @@ export function SimScoreCrest({ name, size }: { name: string; size: number }) {
  */
 export function SimTeamIdentity({
   name,
+  seat,
   size = 'row',
   stacked = false,
   isYou = false,
@@ -35,6 +36,8 @@ export function SimTeamIdentity({
   fontSize = FS.body,
 }: {
   name: string;
+  /** The team's fixed seat in its league (its Sim team id): picks the shield colour so no two teams match. */
+  seat?: string | number | null;
   size?: SimTeamSize;
   stacked?: boolean;
   isYou?: boolean;
@@ -48,7 +51,7 @@ export function SimTeamIdentity({
   const fit = simTeamNameFit(isYou ? `${name} (you)` : name, stacked);
   return (
     <View style={stacked ? styles.stacked : styles.row}>
-      <SimTeamLogo name={name} size={size} />
+      <SimTeamLogo name={name} seat={seat} size={size} />
       {hideName ? null : (
         <AppText
           style={[styles.name, { fontSize: fontSize * fit.scale }, !bold && styles.light, stacked && styles.center]}

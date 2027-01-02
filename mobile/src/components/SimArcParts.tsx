@@ -127,7 +127,7 @@ export function SimPictureList({ arc, window }: { arc: SimArc; window?: number }
         <Fragment key={r.team.team_id}>
           <View style={[styles.pictureRow, r.team.is_you && { backgroundColor: colors.accentMuted }]} testID="sim-picture-row">
             <AppText style={[styles.rank, { color: r.team.rank <= arc.playoff_spots ? colors.success : colors.textTertiary }]}>{String(r.team.rank)}</AppText>
-            <SimTeamLogo name={r.team.name} size="row" />
+            <SimTeamLogo name={r.team.name} seat={r.team.team_id} size="row" />
             <View style={common.grow}>
               <AppText style={common.bodyStrong}>{r.team.is_you ? 'You' : r.team.name}</AppText>
             </View>
@@ -160,7 +160,7 @@ export function SimPathBlock({ arc }: { arc: SimArc }) {
         {path.games.slice(0, 4).map((g) => (
           <View key={g.week} style={styles.pathCell}>
             <AppText style={styles.caption}>{`Wk ${g.week}`}</AppText>
-            {g.bye ? null : <SimTeamLogo name={g.name} size="row" />}
+            {g.bye ? null : <SimTeamLogo name={g.name} seat={g.team_id} size="row" />}
             <AppText style={[styles.caption, { color: colors.textPrimary, fontWeight: '700', textAlign: 'center' }]}>{g.bye ? 'Bye' : g.name}</AppText>
             {g.difficulty ? <ToneBadge label={g.difficulty} color={simToneColor(g.tone, colors)} size="xs" /> : null}
           </View>
@@ -204,7 +204,7 @@ export function SimAwardsList({ awards, youId, onOpenPlayer }: { awards: readonl
       {rows.map((r) => (
         <View key={r.key} style={[styles.award, { borderColor: r.isYou ? withAlpha(colors.premium, 0.55) : colors.border }]} testID="sim-award">
           <SimGlyph name={r.glyph} color={colors.premium} size={18} />
-          {r.award.player ? <SimFace player={r.award.player} size={40} onOpen={onOpenPlayer} /> : <SimTeamLogo name={r.award.team_name} size="row" />}
+          {r.award.player ? <SimFace player={r.award.player} size={40} onOpen={onOpenPlayer} /> : <SimTeamLogo name={r.award.team_name} seat={r.award.team_id} size="row" />}
           <View style={common.grow}>
             <AppText style={[styles.eyebrow, { color: colors.premium }]}>{r.title}</AppText>
             <AppText style={[common.bodyStrong, { fontSize: FS.bodyLg }]}>{r.who}</AppText>
@@ -217,7 +217,7 @@ export function SimAwardsList({ awards, youId, onOpenPlayer }: { awards: readonl
 }
 
 /** The rivalry badge: only after two meetings; says since when the head-to-head has been recorded. */
-export function SimRivalryCard({ arc, youName }: { arc: SimArc; youName: string }) {
+export function SimRivalryCard({ arc, youName, youId }: { arc: SimArc; youName: string; youId?: string | null }) {
   const { colors, common, styles } = useStyles();
   const rival = simRivalryModel(arc);
   if (!rival) {
@@ -235,9 +235,9 @@ export function SimRivalryCard({ arc, youName }: { arc: SimArc; youName: string 
         <ToneBadge label={rival.series} color={color} size="xs" />
       </View>
       <View style={common.rowBetween}>
-        <SimTeamIdentity name={youName} size="row" stacked bold={false} fontSize={13} />
+        <SimTeamIdentity name={youName} seat={youId} size="row" stacked bold={false} fontSize={13} />
         <AppText style={{ color, fontSize: FS.title, fontWeight: '800' }}>vs</AppText>
-        <SimTeamIdentity name={rival.opponent.name} size="row" stacked bold={false} fontSize={13} />
+        <SimTeamIdentity name={rival.opponent.name} seat={rival.opponent.team_id} size="row" stacked bold={false} fontSize={13} />
       </View>
       <View style={common.wrapRow}>
         {rival.chips.map((c) => (
@@ -289,7 +289,7 @@ export function SimSeasonArcBody({ arc, youName, youId, onOpenPlayer }: { arc: S
         )}
       </GlassCard>
       <GlassCard open>
-        <SimRivalryCard arc={arc} youName={youName} />
+        <SimRivalryCard arc={arc} youName={youName} youId={youId} />
         {arc.rivals.map((r) => (
           <View key={r.team_id} style={common.rowBetween}>
             <AppText style={[common.bodyStrong, common.grow]}>{r.name}</AppText>

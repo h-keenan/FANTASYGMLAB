@@ -16696,6 +16696,8 @@ def _project_portfolio_league(result: dict[str, Any]) -> dict[str, Any]:
         "league_name": result["league_name"],
         "team_name": summary.get("team_name") or "",
         "team_avatar_url": summary.get("team_avatar_url") or "",
+        # The team's fixed seat in the league: the generated crest takes its colour from it, so it matches every other page.
+        "roster_id": str(summary.get("roster_id") or ""),
         "wins": _clean_json_value(summary.get("wins")),
         "losses": _clean_json_value(summary.get("losses")),
         "ties": _clean_json_value(summary.get("ties")),

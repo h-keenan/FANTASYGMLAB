@@ -92,7 +92,7 @@ function TeamRow({ team, view, total, myRosterId, avatarId, onOpen, divider, sty
       style={[styles.row, divider && styles.rowDivider, row.mine && styles.rowMine]}
     >
       <AppText style={styles.rowRank}>{row.rankText}</AppText>
-      <TeamAvatar avatarId={avatarId} name={row.name} size={40} />
+      <TeamAvatar avatarId={avatarId} name={row.name} seat={team.roster_id} size={40} />
       <View style={styles.rowMain}>
         <View style={styles.nameRow}>
           <AppText style={styles.rowName}>{row.name}</AppText>

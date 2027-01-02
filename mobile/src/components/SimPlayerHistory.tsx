@@ -78,7 +78,7 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
         {origin ? (
           <View style={common.stack}>
             <View style={common.row}>
-              {origin.team_name ? <SimTeamLogo name={origin.team_name} size='row' /> : null}
+              {origin.team_name ? <SimTeamLogo name={origin.team_name} seat={origin.team_id} size='row' /> : null}
               <View style={common.grow}>
                 <AppText style={common.bodyStrong}>{origin.kind === 'drafted' ? simDraftSlotText(origin.round, origin.pick, origin.auto) : `Started on ${origin.team_name ?? 'a team'}`}</AppText>
                 <AppText style={common.small}>{simHistoryText(origin)}</AppText>
@@ -123,7 +123,7 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
                 </View>
                 {s.teams.map((t) => (
                   <View key={t.team_id} style={common.rowBetween}>
-                    <View style={[common.row, common.grow]}>{t.team_name ? <SimTeamIdentity name={t.team_name} size='inline' bold={false} fontSize={12} /> : null}</View>
+                    <View style={[common.row, common.grow]}>{t.team_name ? <SimTeamIdentity name={t.team_name} seat={t.team_id} size='inline' bold={false} fontSize={12} /> : null}</View>
                     <AppText style={common.muted}>
                       {t.games} g · {t.ppg.toFixed(1)} ppg
                     </AppText>

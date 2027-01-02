@@ -103,7 +103,7 @@ function TeamRow({ team, view, total, myRosterId, onOpen, divider }: { team: Tea
       }}
     >
       <span className="shrink-0 text-body font-bold tabular-nums" style={{ minWidth: "2.1rem", color: "var(--color-text-secondary)" }}>{row.rankText}</span>
-      <TeamAvatar avatarUrl={team.avatar_url} name={row.name} size={40} ringColor={row.mine ? "var(--color-accent)" : "var(--color-border)"} />
+      <TeamAvatar avatarUrl={team.avatar_url} name={row.name} seat={team.roster_id} size={40} ringColor={row.mine ? "var(--color-accent)" : "var(--color-border)"} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="text-body font-bold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-primary)" }}>{row.name}</span>

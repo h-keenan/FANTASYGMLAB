@@ -21,7 +21,7 @@ import {
   type SimTrophyRow,
 } from '../lib/simAchievements';
 import { Collapse } from './Presence';
-import { BADGE_GRID, BADGE_STROKE, badgeLook, badgeSymbol, badgeTagToken } from '../lib/simBadge';
+import { BADGE_GRID, badgeLook, badgeStrokeWidth, badgeSymbol, badgeSymbolPx, badgeTagToken } from '../lib/simBadge';
 import { ProgressFill } from './Motion';
 
 import { FS, spacing } from '../theme';
@@ -49,7 +49,8 @@ export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 
   const sym = badgeSymbol(a);
   const locked = look.tone === 'locked';
   const ink = look.ink ?? (locked ? colors.textTertiary : colors.textSecondary);
-  const inner = Math.round(size * 0.58);
+  const inner = badgeSymbolPx(size);
+  const stroke = badgeStrokeWidth(inner);
   return (
     <View
       accessible={false}
@@ -62,7 +63,7 @@ export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 
       ) : (
         <Svg width={inner} height={inner} viewBox={`0 0 ${BADGE_GRID} ${BADGE_GRID}`} testID="badge-symbol">
           {sym.paths.map((p, i) => (
-            <Path key={i} d={p.d} fill={p.mode === 'fill' || p.mode === 'both' ? ink : 'none'} stroke={p.mode === 'fill' ? 'none' : ink} strokeWidth={p.w ?? BADGE_STROKE} strokeLinecap="round" strokeLinejoin="round" />
+            <Path key={i} d={p.d} fill={p.mode === 'fill' || p.mode === 'both' ? ink : 'none'} stroke={p.mode === 'fill' ? 'none' : ink} strokeWidth={p.w ? p.w * (stroke / 1.9) : stroke} strokeLinecap="round" strokeLinejoin="round" />
           ))}
         </Svg>
       )}

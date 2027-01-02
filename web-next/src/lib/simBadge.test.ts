@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { BADGE_EPIC_FILL, BADGE_EPIC_INK, BADGE_FALLBACK, BADGE_RARE_FILL, BADGE_RARE_INK, BADGE_SYMBOLS, badgeLook, badgeStreakNumber, badgeSymbol, badgeTagToken } from "./simBadge";
+import { BADGE_EPIC_FILL, BADGE_EPIC_INK, BADGE_FALLBACK, BADGE_RARE_FILL, BADGE_RARE_INK, BADGE_SYMBOLS, badgeLook, badgeStreakNumber, badgeStrokeWidth, badgeSymbolPx, badgeSymbol, badgeTagToken } from "./simBadge";
 
 const lum = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
@@ -98,5 +98,24 @@ describe("the rarity word", () => {
     const tag = (rarity: string, tone = "good", unlocked = true) => badgeTagToken({ rarity, tone, unlocked });
     expect([tag("epic"), tag("rare"), tag("common")]).toEqual(["premium", "accent", "text-secondary"]);
     expect([tag("rare", "bad"), tag("common", "bad"), tag("epic", "good", false)]).toEqual(["text-secondary", "text-secondary", "text-muted"]);
+  });
+});
+
+describe("badges read at list size", () => {
+  it("the symbol is 64% of the badge and the line is at least 1.7 device pixels at 28 and 36px", () => {
+    for (const size of [28, 36, 44, 64]) {
+      const px = badgeSymbolPx(size);
+      expect(px).toBe(Math.round(size * 0.64));
+      expect((badgeStrokeWidth(px) * px) / 24).toBeGreaterThanOrEqual(1.69);
+    }
+    expect(badgeSymbolPx(28)).toBe(18);
+    expect(badgeStrokeWidth(18)).toBeGreaterThan(badgeStrokeWidth(22));
+  });
+  it("the fine symbols that blurred are simple shapes now (no hairline sub-paths)", () => {
+    for (const key of ["roy", "winless", "mvp_season"]) {
+      const sym = BADGE_SYMBOLS[key];
+      expect(sym.kind).toBe("art");
+      if (sym.kind === "art") for (const p of sym.paths) expect(p.w ?? 1.9).toBeGreaterThanOrEqual(1.9);
+    }
   });
 });

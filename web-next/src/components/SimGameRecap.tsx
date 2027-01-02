@@ -308,6 +308,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
     letter: view.letter,
     gradeTone: tone,
     teamName: mine?.name ?? "",
+    teamId: mine?.team_id ?? null,
     playoffResult: mine?.playoff_result,
     isChampion: youWon,
     record,

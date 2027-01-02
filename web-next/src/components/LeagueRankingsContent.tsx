@@ -103,6 +103,7 @@ export function RankingRow({
   onOpen: onOpenProp,
   leagueId,
   rosterId,
+  seat,
 }: {
   rankLabel: string;
   teamName: string;
@@ -120,6 +121,8 @@ export function RankingRow({
   /** With a roster id, the whole row opens the shared team sheet itself (no per-screen sheet wiring). */
   leagueId?: string | null;
   rosterId?: string | number | null;
+  /** The team's roster id when the row does not open the sheet itself: the crest colour follows it. */
+  seat?: string | number | null;
 }) {
   const [showSheet, setShowSheet] = useState(false);
   const canSheet = Boolean(!onOpenProp && leagueId && rosterId != null && String(rosterId).length > 0);
@@ -143,7 +146,7 @@ export function RankingRow({
       >
         {rankLabel}
       </span>
-      <TeamAvatar avatarUrl={avatarUrl} name={teamName} size={32} ringColor={firstPlace ? "var(--color-accent)" : "var(--color-border)"} />
+      <TeamAvatar avatarUrl={avatarUrl} name={teamName} seat={seat ?? rosterId} size={32} ringColor={firstPlace ? "var(--color-accent)" : "var(--color-border)"} />
       <div className="flex-1 flex flex-col gap-0.5 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-bold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-primary)" }}>
@@ -207,6 +210,7 @@ function PlayoffOddsRow({ team, rankLabel, myRosterId }: { team: PlayoffOddsTeam
       metricLabel="Playoff Odds"
       toneColor={percentColorVar(team.playoff_probability)}
       isCurrent={team.roster_id === myRosterId}
+      seat={team.roster_id}
       firstPlace={rankLabel === "#1"}
       secondary={[`Proj ${team.median_final_wins}-${team.median_final_losses}`, `Seed #${team.median_seed}`, team.record_label].filter(Boolean) as string[]}
       badges={statusBadge ? [statusBadge] : undefined}
@@ -370,6 +374,7 @@ function RankBoardSection({ board, teams, myRosterId, onOpenManager }: { board: 
               metricLabel={config.scoreLabel}
               toneColor={metricToneColor(percentile)}
               isCurrent={team.roster_id === myRosterId}
+              seat={team.roster_id}
               firstPlace={rank === 1}
               secondary={boardSecondaryParts(board, team)}
               badges={badges}

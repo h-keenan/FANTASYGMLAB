@@ -654,7 +654,7 @@ function MatchupPick({
               }}
             >
               {/* team-tap-exempt: a pick'em choice, tapping selects the winner (picker rule), not a profile link */}
-              <TeamAvatar avatarUrl={team.avatar_url} name={team.team_name} size={28} />
+              <TeamAvatar avatarUrl={team.avatar_url} name={team.team_name} seat={team.roster_id} size={28} />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-bold">{team.team_name}</span>
                 {showPoints ? (
