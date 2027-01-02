@@ -30,11 +30,11 @@ def _pool():
     return tail_report.pool_from_panel(prows)
 
 
-def _new_game(seed: int, flags: dict[str, int], extra: dict[str, Any] | None = None, events: list | None = None):
+def _new_game(seed: int, flags: dict[str, int], extra: dict[str, Any] | None = None, events: list | None = None, model_id: str | None = None):
     pool, byes = _pool()
     raw = {"user_slot": 1 + (seed * 5) % 12, "scoring": "ppr", "teams": 12, **(extra or {})}
     settings = replace(GameSettings.parse(raw), **flags)
-    model_id = game_scoring.default_model().model_id
+    model_id = model_id or game_scoring.default_model().model_id
     snap = build_snapshot(pool, byes, settings, seed, scoring_model=model_id)
     state = GameState(snap)
     em = Emitter(state, snap)

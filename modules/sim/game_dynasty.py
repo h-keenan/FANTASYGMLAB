@@ -891,9 +891,10 @@ def start_next_season(em: Emitter, seed: int) -> None:
     from modules.sim import game_gameday as gameday
     from modules.sim.game_engine import session_for
 
-    session = session_for(snap, seed)
-    if gameday.enabled(snap, session) and (labels := gameday.open_week(snap, state, session, 1)):  # status_v 1: who is listed for week 1 of the new season
-        em.emit(1, "engine", "game_day", labels=labels)
+    if snap.settings.status_v:  # status_v 1: who is listed for week 1 of the new season
+        session = session_for(snap, seed)
+        if gameday.enabled(snap, session) and (labels := gameday.open_week(snap, state, session, 1)):
+            em.emit(1, "engine", "game_day", labels=labels)
     generate_offers(em, snap, state, seed, 1)
 
 

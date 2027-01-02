@@ -84,7 +84,7 @@ odds code changed, and the kicker assertions of `tests/test_sim_teammates_backup
 
 ## Tests
 
-`tests/test_sim_package2.py` (no answer carries the hidden outcome: listed players who play and who are scratched have the same public row, same status, same
+`tests/test_sim_package_two.py` (no answer carries the hidden outcome: listed players who play and who are scratched have the same public row, same status, same
 keys; the `game_day` event has labels only; autosub covers a late scratch and never uses a scratched player as the sub; slot shocks; the flag list),
 `tests/test_sim_game_model_versions.py` (v9 hash and digests, v10 resumes and replays).
 
@@ -92,6 +92,10 @@ Changed assertions (each for a changed requirement, none relaxed): the newest mo
 `test_sim_isolation.py` lists `player_model_v9.py` among the pure engine files (a purity check, not an allow-list); the shock mechanics tests in
 `test_sim_teammates_backups_kickers.py` now run against the frozen v9 module, which still has that shock; `test_sim_rookie_v.py` builds its "a save from before
 rookie_v" pool with the v9 model a real such save has (later seasons play under the save's model); the stored settings of a new Friends league and a new Ranked
-league in `test_sim_commissioner.py`, `test_sim_friend_waivers.py`, `test_sim_oneseason_v.py` list the shared flags (`autosub_v`, `status_v`, `credit_v`).
+league in `test_sim_commissioner.py`, `test_sim_friend_waivers.py`, `test_sim_friend_leagues.py`, `test_sim_oneseason_v.py` list the shared flags (`autosub_v`,
+`status_v`, `credit_v`); the digest pins of `test_sim_stability_v.py` and `test_sim_longrun_regression.py` (saves from before player-model-10) and the seed-2
+empty-slot count of `test_sim_cover_v.py` (30 to 5 on v10, under the bound of 3 only on v9; seeds 3 to 5 on v10 give 22 to 1, 21 to 0, 19 to 0) now name the v9 model
+they were fitted under (`realism_p1_report._new_game` gained an optional `model_id`). The new test file is `test_sim_package_two.py` because
+`test_sim_isolation.py` only recognises letters and underscores in a sim test name.
 `tests/fixtures/posture_golden.json` was not touched; the page-fixture files were regenerated with `scripts/sim_page_fixtures.py` (the claim ids in the
 answers shift by one).

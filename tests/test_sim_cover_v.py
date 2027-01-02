@@ -19,8 +19,11 @@ def test_gate_and_serialization():
     assert rules.UPGRADABLE_FLAGS["cover_v"] == (1, rules.WEEK) and rules.FLAGS["cover_v"]["dynasty_only"] is False
 
 
+MODEL = "player_model-player-model-9"
+
+
 def _empty_ai_slots(cover_v: int, seed: int = 2) -> tuple[int, int]:
-    snap, state = rep._new_game(seed, {"cover_v": cover_v}, {"include_def": True})
+    snap, state = rep._new_game(seed, {"cover_v": cover_v}, {"include_def": True}, model_id=MODEL)  # the model this seed was fitted under (player-model-9, frozen)
     user = snap.user_team.tid
     empty = total = 0
     while state.status == "in_season" and state.week <= snap.settings.regular_weeks:

@@ -726,9 +726,10 @@ def finish_draft(
     (``closing`` is the event that starts week 1: a league import closes with
     ``league_start`` instead of ``draft_complete``; the fold treats both alike.)"""
 
-    session = session_for(snap, seed)
-    if gameday.enabled(snap, session) and (labels := gameday.open_week(snap, state, session, 1)):  # status_v 1: who is listed for week 1
-        em.emit(1, "engine", "game_day", labels=labels)
+    if snap.settings.status_v:  # status_v 1: who is listed for week 1 (a real league never has it and never touches the simulated model)
+        session = session_for(snap, seed)
+        if gameday.enabled(snap, session) and (labels := gameday.open_week(snap, state, session, 1)):
+            em.emit(1, "engine", "game_day", labels=labels)
     ev = Evaluator(snap, state)
     for tid in snap.tids:
         slots, _ = ev.best_lineup(state.rosters[tid], 1)
