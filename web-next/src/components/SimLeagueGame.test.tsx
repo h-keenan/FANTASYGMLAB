@@ -121,7 +121,7 @@ describe("a shared league on the solo screens", () => {
   it("says so, with Try again, when the league cannot be read", async () => {
     apiMock.getSimGame.mockRejectedValue(new Error("offline"));
     render(<SimLeagueScreens id="L1" screen="players" fallback={<p>classic</p>} />);
-    expect(await screen.findByText("Could not load your league. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("Your league didn't load")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe("a shared league on the solo screens", () => {
     apiMock.getSimGameRecap.mockResolvedValue({ ok: true, reason: "no_recap", recap: null });
     render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
     fireEvent.click(await screen.findByRole("button", { name: /Week 2 recap/ }));
-    expect(await screen.findByText("Could not load the recap. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("The recap didn't load")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     cleanup();
     apiMock.getSimGame.mockResolvedValue({ ok: true, game: { ...GAME, week: 1, settings: { start_year: 2027, regular_weeks: 14, playoff_weeks: 3 } }, capabilities: { ...LEAGUE_CAPS, can_recap: true } });

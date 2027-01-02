@@ -4,6 +4,7 @@ import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
+import { ErrorCard } from "@/components/ErrorCard";
 import { Select } from "@/components/Input";
 import { OptionRadioGroup } from "@/components/OptionRadioGroup";
 import { Toggle } from "@/components/Toggle";
@@ -120,21 +121,15 @@ export function NotificationControls() {
 
   if (!data && loadFailed) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-2" data-testid="notification-controls-failed">
-        <p className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>
-          Could not load your quiet hours and notification limits.
-        </p>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            setLoadFailed(false);
-            setAttempt((n) => n + 1);
-          }}
-        >
-          Try again
-        </Button>
-      </div>
+      <ErrorCard
+        testId="notification-controls-failed"
+        title="Your quiet hours and notification limits didn't load"
+        actionLabel="Try again"
+        onAction={() => {
+          setLoadFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
     );
   }
   if (!data) return null;

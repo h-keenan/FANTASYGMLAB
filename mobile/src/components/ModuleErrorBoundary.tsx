@@ -5,7 +5,7 @@ import { reportError } from '../lib/errorReporter';
 
 /**
  * Per-module error boundary: a render error in one module shows a compact
- * inline "Couldn't load this" + Retry card in its place instead of taking the
+ * inline "This didn't load" + Retry card in its place instead of taking the
  * whole screen down to the root recovery screen. Reported through the shared
  * reporter; Retry remounts the subtree. Mirrors web-next's ModuleErrorBoundary.
  * `CompactModule` wraps its body in one; wrap any other risky section directly.

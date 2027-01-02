@@ -227,7 +227,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
   if (error && players.length === 0) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <ErrorState title="Couldn't load this roster" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
+        <ErrorState title="This roster didn't load" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
       </View>
     );
   }
@@ -257,7 +257,6 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
 
         {sections.length === 0 ? (
           <EmptyState
-            icon="people-outline"
             title="No roster data available"
             subtitle="Sleeper doesn't have records for these player ids, or this roster is empty."
           />

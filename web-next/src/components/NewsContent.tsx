@@ -305,8 +305,8 @@ export function NewsContent({
   const sections = groupNewsByDate(data.items);
   const emptyCopy = (
     <EmptyState
-      title={playerName ? "No recent news for this player." : data.status?.state === "warming_up" ? "News is warming up." : "No news right now."}
-      subtitle={data.status?.message || "Check back later for injury, role, transaction, and off-field updates."}
+      title={playerName ? "No recent news for this player" : data.status?.state === "warming_up" ? "News is warming up" : "No news right now"}
+      subtitle={data.status?.message || "Injury, role and transaction news shows up here."}
     />
   );
 

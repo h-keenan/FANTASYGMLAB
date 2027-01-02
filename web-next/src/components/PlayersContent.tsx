@@ -464,7 +464,7 @@ export function PlayersContent({
           parts={picksSummaryParts(picks.map((pick) => ({ label: pick.label, season: pick.season ?? null, score: pick.score ?? null })))}
         >
           {pickSeasons.length === 0 ? (
-            <EmptyState title="No draft-pick assets are available for this league yet." />
+            <EmptyState title="No draft picks yet" />
           ) : (
             <div className="flex flex-col gap-4">
               {pickSeasons.map(([season, seasonPicks]) => (

@@ -31,7 +31,7 @@ export function TradeFinderNoResults({
   if (search?.status === "error") {
     return (
       <EmptyState
-        title="The search hit a problem."
+        title="The trade search didn't finish"
         subtitle={search.headline}
         actionLabel={onRetry ? "Try again" : undefined}
         onAction={onRetry}

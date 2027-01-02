@@ -38,7 +38,7 @@ export default function ReferralCard() {
         setError(null);
       })
       .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, 'Could not load your invite link.'));
+        if (!cancelled) setError(toUserErrorMessage(err, "Your invite link didn't load."));
       });
     return () => {
       cancelled = true;
@@ -64,7 +64,7 @@ export default function ReferralCard() {
         {error ? (
           <ErrorState
             compact
-            title="Couldn't load your invite link"
+            title="Your invite link didn't load"
             message={error}
             onRetry={() => {
               setError(null);

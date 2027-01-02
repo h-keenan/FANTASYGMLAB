@@ -480,7 +480,7 @@ export function SimGauntletView(handlers: PageHandlers) {
   const now = useNow(60_000);
   const res = useGauntlet('gauntlet-page');
   if (res.state === 'off') {
-    return <LeagueScroll><EmptyState icon="trophy-outline" title={GAUNTLET_NOT_OPEN.title} subtitle={GAUNTLET_NOT_OPEN.subtitle} /></LeagueScroll>;
+    return <LeagueScroll><EmptyState title={GAUNTLET_NOT_OPEN.title} subtitle={GAUNTLET_NOT_OPEN.subtitle} /></LeagueScroll>;
   }
   if (res.state === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
   if (res.state === 'error' || !res.data) return <LeagueScroll><ErrorState compact message={res.error || GAUNTLET_LOAD_ERROR} onRetry={res.reload} /></LeagueScroll>;
@@ -493,7 +493,7 @@ export function SimGauntletView(handlers: PageHandlers) {
       {res.refreshFailed ? <RefreshFailedStrip text={GAUNTLET_LOAD_ERROR} onRetry={res.reload} /> : null}
       {g.stage === 'none' ? (
         <>
-          <EmptyState icon="trophy-outline" title={GAUNTLET_NONE.title} subtitle={GAUNTLET_NONE.subtitle} />
+          <EmptyState title={GAUNTLET_NONE.title} subtitle={GAUNTLET_NONE.subtitle} />
           <PastGauntlets />
         </>
       ) : (
@@ -598,17 +598,17 @@ export function SimGauntletNightView({ night, onOpenGauntlet }: { night: number 
   if (night === null) {
     return (
       <LeagueScroll>
-        <EmptyState icon="trophy-outline" title="That night does not exist" subtitle="There are three knockout nights: 1, 2 and 3." actionLabel={GAUNTLET_BACK} onPressAction={onOpenGauntlet} />
+        <EmptyState title="That night does not exist" subtitle="There are three knockout nights: 1, 2 and 3." actionLabel={GAUNTLET_BACK} onPressAction={onOpenGauntlet} />
       </LeagueScroll>
     );
   }
-  if (phase === 'off') return <LeagueScroll><EmptyState icon="trophy-outline" title={GAUNTLET_NOT_OPEN.title} subtitle={GAUNTLET_NOT_OPEN.subtitle} /></LeagueScroll>;
+  if (phase === 'off') return <LeagueScroll><EmptyState title={GAUNTLET_NOT_OPEN.title} subtitle={GAUNTLET_NOT_OPEN.subtitle} /></LeagueScroll>;
   if (phase === 'loading') return <LeagueScroll><AppText style={styles.pageTitle} accessibilityRole="header">{`Knockout night ${night}`}</AppText><SkeletonCard /></LeagueScroll>;
   if (phase === 'waiting') {
     return (
       <LeagueScroll>
         <AppText style={styles.pageTitle} accessibilityRole="header">{`Knockout night ${night}`}</AppText>
-        <EmptyState icon="trophy-outline" title="Not set yet" subtitle={error} actionLabel={GAUNTLET_BACK} onPressAction={onOpenGauntlet} />
+        <EmptyState title="Not set yet" subtitle={error} actionLabel={GAUNTLET_BACK} onPressAction={onOpenGauntlet} />
       </LeagueScroll>
     );
   }
@@ -644,7 +644,7 @@ export function SimGauntletNightView({ night, onOpenGauntlet }: { night: number 
         </>
       ) : null}
       {items.length === 0 ? (
-        <EmptyState icon="trophy-outline" title={GAUNTLET_NIGHT_EMPTY.title} subtitle={GAUNTLET_NIGHT_EMPTY.subtitle} />
+        <EmptyState title={GAUNTLET_NIGHT_EMPTY.title} subtitle={GAUNTLET_NIGHT_EMPTY.subtitle} />
       ) : (
         <Surface padding="none">
           {items.map((r) => (

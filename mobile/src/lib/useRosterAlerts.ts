@@ -81,7 +81,7 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
   );
 
   const ready = hasFeed && !loading && !error && !notReadyReason;
-  const unavailable = !hasFeed ? notAvailableMessage(leagueId) : error ?? (notReadyReason ? NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't load news right now." : null);
+  const unavailable = !hasFeed ? notAvailableMessage(leagueId) : error ?? (notReadyReason ? NOT_READY_MESSAGES[notReadyReason] ?? "News didn't load." : null);
   return { rostered, unread, roundupNotice, recapReadyWeek, markRead, reload: load, loading, error, notReadyReason, items: ready ? rostered : null, unavailable };
 }
 

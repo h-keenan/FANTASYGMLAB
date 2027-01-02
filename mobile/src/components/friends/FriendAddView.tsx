@@ -88,7 +88,6 @@ export function FriendAddView({ token, onSignIn, onOpenFriends }: { token: strin
     return (
       <FriendsFrame>
         <EmptyState
-          icon="people-outline"
           title={FRIEND_ADD_TITLE}
           subtitle={FRIEND_ADD_SIGNED_OUT}
           actionLabel={FRIEND_ADD_SIGN_IN}
@@ -104,9 +103,9 @@ export function FriendAddView({ token, onSignIn, onOpenFriends }: { token: strin
   if (!loaded) return <FriendsFrame><SkeletonCard rows={4} /></FriendsFrame>;
 
   const { view, person } = loaded;
-  if (view === 'off') return <FriendsFrame><EmptyState icon="people-outline" title="Friends are not available yet" subtitle="Check back soon." /></FriendsFrame>;
-  if (view === 'gone') return <FriendsFrame><EmptyState icon="people-outline" title={FRIEND_ADD_TITLE} subtitle={FRIEND_ADD_BAD_LINK} /></FriendsFrame>;
-  if (view === 'under_13') return <FriendsFrame><EmptyState icon="people-outline" title={FRIEND_ADD_TITLE} subtitle={FRIENDS_UNDER_13} /></FriendsFrame>;
+  if (view === 'off') return <FriendsFrame><EmptyState title="Friends are not available yet" subtitle="Check back soon." /></FriendsFrame>;
+  if (view === 'gone') return <FriendsFrame><EmptyState title={FRIEND_ADD_TITLE} subtitle={FRIEND_ADD_BAD_LINK} /></FriendsFrame>;
+  if (view === 'under_13') return <FriendsFrame><EmptyState title={FRIEND_ADD_TITLE} subtitle={FRIENDS_UNDER_13} /></FriendsFrame>;
   if (view === 'failed' || (!person && view !== 'age')) return <FriendsFrame><ErrorState message={loaded.message || FRIENDS_LOAD_ERROR} onRetry={() => { setLoaded(null); setAttempt((n) => n + 1); }} /></FriendsFrame>;
 
   const needAge = view === 'age' || ageAsked;

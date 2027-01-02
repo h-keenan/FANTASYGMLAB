@@ -222,7 +222,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, tradesCar
   );
 
   if (phase === 'unsupported') return <>{fallback}</>;
-  if (phase === 'error') return frame(<ErrorState compact message="Could not load your league. Try again." onRetry={() => { setPhase('loading'); setAttempt((n) => n + 1); }} />);
+  if (phase === 'error') return frame(<ErrorState compact message="Your league didn't load. Try again." onRetry={() => { setPhase('loading'); setAttempt((n) => n + 1); }} />);
   if (phase === 'loading' || !game || !ctx) return frame(<SkeletonCard />);
   // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
   const over = game.status === 'complete' && caps.can_review;

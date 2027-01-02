@@ -147,7 +147,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
   if (lobbyJoinFailed) {
     return (
       <FriendScroll>
-        <EmptyState icon="people-outline" title={INVITE_COPY.joinFailed} subtitle="Open the league to see why and take your seat from there." actionLabel="Open the league" onPressAction={onNotFriend} />
+        <EmptyState title={INVITE_COPY.joinFailed} subtitle="Open the league to see why and take your seat from there." actionLabel="Open the league" onPressAction={onNotFriend} />
       </FriendScroll>
     );
   }
@@ -171,7 +171,6 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
     return (
       <FriendScroll>
         <EmptyState
-          icon="people-outline"
           title={friendReasonTitle(preview.reason)}
           subtitle={friendReasonMessage(preview.reason)}
           actionLabel={retryable ? 'Try again' : undefined}

@@ -421,7 +421,7 @@ export function LandingAuthIsland() {
     return (
       <ErrorState
         bare
-        message="We could not load your leagues. Check your connection and try again."
+        message="Your leagues didn't load. Check your connection and try again."
         onRetry={() => {
           skippedExistingSession.current = false;
           // Back to "checking" in the same render that drops the strip: waiting for the effect to do it would paint one frame

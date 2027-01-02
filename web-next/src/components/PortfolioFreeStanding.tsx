@@ -127,7 +127,7 @@ function Standing({ rows, status, reload, archived, onRestored }: ReturnType<typ
       clearTimeout(giveUp);
     };
   }, [first, lens, lensReady, readKey, attempt]);
-  if (status === "error" && !first) return <ErrorState compact onRetry={reload} message="Could not load your saved leagues" />;
+  if (status === "error" && !first) return <ErrorState compact onRetry={reload} message="Your saved leagues didn't load" />;
   if (status === "ready" && !first && archived.length > 0) return <ArchivedOnly league={archived[0]} onRestored={onRestored} />;
   if (status === "ready" && !first) {
     return (
@@ -145,7 +145,7 @@ function Standing({ rows, status, reload, archived, onRestored }: ReturnType<typ
     setFailed(false);
     setAttempt((n) => n + 1);
   };
-  if (first && failed && !snapshot) return <ErrorState compact onRetry={retry} message="Could not load your standing" />;
+  if (first && failed && !snapshot) return <ErrorState compact onRetry={retry} message="Your standing didn't load" />;
   // The card's place is held while it loads: on a computer it is the left column, which otherwise stays an empty half page.
   if (!first || !read || read.key !== readKey) return <SkeletonText lines={5} label="your standing" className="glass-surface p-4" />;
   if (!snapshot) {

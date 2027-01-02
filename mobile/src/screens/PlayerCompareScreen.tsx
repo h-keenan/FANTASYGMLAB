@@ -528,7 +528,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
               </View>
             ) : null}
             {loadingCompare && !sides ? <SkeletonText label="the comparison" lines={3} /> : null}
-            {compareFailed && !sides ? <ErrorState compact title="Couldn't load this comparison" message="Check your connection and try again." onRetry={() => setCompareAttempt((n) => n + 1)} /> : null}
+            {compareFailed && !sides ? <ErrorState compact title="This comparison didn't load" message="Check your connection and try again." onRetry={() => setCompareAttempt((n) => n + 1)} /> : null}
             <GlassCard style={styles.gridCard}>
               <View style={styles.row}>
                 <PlayerName name={playerA.name} style={styles.gridName} />

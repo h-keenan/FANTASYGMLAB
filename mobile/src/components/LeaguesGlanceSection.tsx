@@ -102,10 +102,10 @@ export default function LeaguesGlanceSection({
         .then((result) => {
           if (cancelled) return;
           setData((current) => glanceAfterRefresh(current, result).data);
-          if (glanceAfterRefresh(null, result).failed) setError("Couldn't load your league overview.");
+          if (glanceAfterRefresh(null, result).failed) setError("Your league overview didn't load.");
         })
         .catch((err) => {
-          if (!cancelled) setError(toUserErrorMessage(err, "Couldn't load your league overview."));
+          if (!cancelled) setError(toUserErrorMessage(err, "Your league overview didn't load."));
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -180,7 +180,7 @@ export default function LeaguesGlanceSection({
           ))}
         </View>
       ) : error && !data ? (
-        <ErrorState compact title="Couldn't load your league overview" message={error} onRetry={() => setRetryToken((n) => n + 1)} />
+        <ErrorState compact title="Your league overview didn't load" message={error} onRetry={() => setRetryToken((n) => n + 1)} />
       ) : (
         <>
           {error ? <RefreshFailedStrip onRetry={() => setRetryToken((n) => n + 1)} testID="leagues-glance-failed" /> : null}

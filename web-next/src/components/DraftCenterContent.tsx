@@ -311,13 +311,13 @@ export function DraftCenterContent({
           ) : picks === null && !picksFailed ? (
             <SkeletonList label="your picks" count={3} />
           ) : picksFailed && pickList.length === 0 ? (
-            <RefreshFailedStrip text="Couldn't load the pick values." onRetry={onRetryPicks ?? (() => undefined)} testId="picks-load-failed" />
+            <RefreshFailedStrip text="The pick values didn't load." onRetry={onRetryPicks ?? (() => undefined)} testId="picks-load-failed" />
           ) : (
             <EmptyState
               title={
                 pickScope === "mine"
-                  ? "You don't hold any tracked picks in this league right now."
-                  : "No draft pick assets available for this league yet."
+                  ? "You hold no tracked picks"
+                  : "No draft picks yet"
               }
             />
           )}

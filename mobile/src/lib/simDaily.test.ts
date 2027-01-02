@@ -88,7 +88,7 @@ describe('the daily answer', () => {
   it('writes plain reasons', () => {
     assert.equal(dailyReasonMessage('sim_busy'), 'Busy right now. Try again.');
     assert.equal(dailyReasonMessage('other', 'Pick a shorter name.'), 'Pick a shorter name.');
-    assert.equal(dailyReasonMessage('other', 'Request failed (500)'), 'Could not load the Daily Season. Try again.');
+    assert.equal(dailyReasonMessage('other', 'Request failed (500)'), "The Daily Season didn't load. Try again.");
   });
 });
 

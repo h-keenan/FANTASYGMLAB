@@ -305,7 +305,7 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
       setBusyId(null);
       setBusyAction(null);
       if (!lineup?.slots) {
-        ctx.notify('Could not load your roster. Try again.', 'danger');
+        ctx.notify("Your roster didn't load. Try again.", 'danger');
         return;
       }
       const leaving = new Set(item.you_give.map((a) => a.id));
@@ -373,7 +373,7 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
     return (
       <View style={common.stack}>
         {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
-        <EmptyState icon="mail-outline" title="No offers right now" subtitle={ctx.game.phase === 'draft' ? 'Other teams may make you an offer during the draft, or you can send one.' : simAnswersLater(ctx.caps) ? 'Offers from AI teams and from other managers show up here. They run out after the week they were made.' : 'AI managers send at most a few offers a week. They show up here and expire when you advance.'} />
+        <EmptyState title="No offers right now" subtitle={ctx.game.phase === 'draft' ? 'Other teams may make you an offer during the draft, or you can send one.' : simAnswersLater(ctx.caps) ? 'Offers from AI teams and from other managers show up here. They run out after the week they were made.' : 'AI managers send at most a few offers a week. They show up here and expire when you advance.'} />
         {ctx.game.phase === 'draft' ? null : <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />}
       </View>
     );
@@ -617,7 +617,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
   const teamOptions = useMemo(() => simTeamsByPower(teams ?? []), [teams]);
 
   if (closed) {
-    return <EmptyState icon="lock-closed-outline" title="Trades are closed" subtitle={closed} />;
+    return <EmptyState title="Trades are closed" subtitle={closed} />;
   }
   if (teamsFailed) {
     return <ErrorState title={SIM_LOAD_ERROR.teams} message={teamsFailed} onRetry={() => {
@@ -628,7 +628,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
     return <ErrorState title={SIM_LOAD_ERROR.roster} message="Check your connection and try again." onRetry={() => setRosterAttempt((n) => n + 1)} />;
   }
   if (!teams) return <SkeletonCard rows={4} />;
-  if (teams.length === 0) return <EmptyState icon="people-outline" title="No teams to trade with" subtitle="This league has no other teams to trade with right now." />;
+  if (teams.length === 0) return <EmptyState title="No teams to trade with" subtitle="This league has no other teams to trade with right now." />;
 
   // Picks ride in the same id-based draft as players; they take no roster spot.
   const myPicks = simPicksOf(picks, teamId);
@@ -863,12 +863,12 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
     setMode('build');
   }
   // A league with no AI trades and no trades between people has nothing here to open.
-  if (!ctx.caps.ai_trades && !ctx.caps.people_trades) return <EmptyState icon="swap-horizontal-outline" title="Trades are not open yet" subtitle="Trades between managers will show up here." />;
+  if (!ctx.caps.ai_trades && !ctx.caps.people_trades) return <EmptyState title="Trades are not open yet" subtitle="Trades between managers will show up here." />;
   const centre = kit?.centre ?? null;
   return (
     <TapForWhyOff>
     <View style={common.stack}>
-      {kit?.failed && !centre ? <RefreshFailedStrip text="Could not load the league's trade rules. Try again." onRetry={kit.reload} /> : null}
+      {kit?.failed && !centre ? <RefreshFailedStrip text="The league's trade rules didn't load. Try again." onRetry={kit.reload} /> : null}
       {centre ? (
         <View style={common.tight} testID="trades-league-notes">
           {tradeRulesShown(centre) && ctx.game.phase !== 'draft' ? <AppText style={common.muted} testID="trades-rules">{tradeRulesLine(centre)}</AppText> : null}

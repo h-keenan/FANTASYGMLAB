@@ -693,7 +693,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   if (error && loadedAt.current === 0) {
     return (
       <View style={styles.center}>
-        <ErrorState title="Couldn't load the trade analyzer" message={error} onRetry={reload} />
+        <ErrorState title="The trade analyzer didn't load" message={error} onRetry={reload} />
       </View>
     );
   }

@@ -343,13 +343,11 @@ def test_a_rookie_draft_starts_a_new_offer_count_and_a_traded_rookie_pick_is_mad
     snap, off = run.snap, st.offseason
     clock = off["order"][off["pick_index"]]
     assert st.pick_owner[clock] == user and trade_window(snap, st) is None
-    assert draft_slots.refusal(snap, st, clock) == ("pick_on_clock", draft_slots.ON_CLOCK)
+    assert draft_slots.refusal(snap, st, clock) is None  # no timer in a rookie draft: trading down from the clock stays possible
     ai = ai_of(snap)
     mine = next(p for p in off["order"][off["pick_index"] + 1:] if st.pick_owner[p] == user)
     theirs = next(p for p in off["order"][off["pick_index"] + 1:] if st.pick_owner[p] == ai)
-    with pytest.raises(GameError) as err:
-        act.preview_trade(TradeDesk(Evaluator(snap, st), run.sd), ai, [clock], [theirs])
-    assert err.value.code == "pick_on_clock"
+    act.preview_trade(TradeDesk(Evaluator(snap, st), run.sd), ai, [clock], [theirs])  # an offer with it is read, not refused
     run.em.snap = snap
     run.em.emit(st.week, "engine", "trade", team_a=user, team_b=ai, give=[mine], get=[theirs], drops=[])
     assert st.pick_owner[mine] == ai and st.pick_owner[theirs] == user

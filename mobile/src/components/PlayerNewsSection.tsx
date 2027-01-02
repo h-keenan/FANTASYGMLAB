@@ -77,7 +77,7 @@ export default function PlayerNewsSection({
       ) : null}
 
       {items.length === 0 ? (
-        <EmptyState icon="newspaper-outline" title="No recent news" subtitle="Nothing recent mentions this player." />
+        <EmptyState title="No recent news" subtitle="Nothing recent mentions this player." />
       ) : (
         sections.map((section) => (
           <View key={section.label} style={styles.section}>

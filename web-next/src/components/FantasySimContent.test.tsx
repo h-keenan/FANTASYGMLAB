@@ -140,7 +140,7 @@ describe("FantasySimContent (team not resolved)", () => {
   it("says Sleeper could not be reached for a lookup failure, with retry and no promo", async () => {
     vi.mocked(api.getSimForecast).mockResolvedValue({ ok: true, reason: "team_lookup_failed" });
     render(<FantasySimContent leagueId="9" leagueName="Test League" />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("We could not reach Sleeper to find your team. Try again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not reach Sleeper to find your team");
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument(); // the page keeps its title above the failure
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
     expect(screen.queryByText(/Play Fantasy Sim/)).toBeNull();

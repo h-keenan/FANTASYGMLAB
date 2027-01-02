@@ -428,7 +428,7 @@ export function PlayerQuickView({
   ) : !remote || (loadError && isSim) ? null : loadError ? ( // a sim player's own tabs stand alone: the real record is a bonus there
     <RefreshFailedStrip
       testId="pqv-detail-failed"
-      text="Couldn't load this player's detail right now."
+      text="This player's detail didn't load."
       onRetry={() => {
         setLoadError(false);
         setLoading(true);

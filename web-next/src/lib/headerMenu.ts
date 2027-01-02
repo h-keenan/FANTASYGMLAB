@@ -37,8 +37,8 @@ export const MENU_COPY = {
   seePro: "See Pro",
   pro: "Pro",
   founder: "Founder Analytics",
-  desksFailed: "Couldn't load your leagues.",
-  simFailed: "Couldn't load your Fantasy Sim leagues.",
+  desksFailed: "Your leagues didn't load.",
+  simFailed: "Your Fantasy Sim leagues didn't load.",
   tryAgain: "Try again",
 } as const;
 

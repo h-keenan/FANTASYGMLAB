@@ -180,7 +180,7 @@ describe("PercentileExplorerSheet", () => {
     unmount();
     mocked.mockRejectedValueOnce(new Error("x"));
     render(<PercentileExplorerSheet playerId="me" statKey="ppr_ppg" statLabel="PPR PPG" onClose={vi.fn()} />);
-    await waitFor(() => expect(screen.getByText("Couldn't load this stat")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("This stat didn't load")).toBeTruthy());
   });
 });
 

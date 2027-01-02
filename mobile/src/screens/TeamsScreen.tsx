@@ -226,7 +226,7 @@ function RankingsPanel({
   if (error) {
     return (
       <View style={styles.center}>
-        <ErrorState title="Couldn't load teams" message={error} onRetry={() => void teamRankingsQuery.refetch()} />
+        <ErrorState title="Teams didn't load" message={error} onRetry={() => void teamRankingsQuery.refetch()} />
       </View>
     );
   }
@@ -272,7 +272,7 @@ function RankingsPanel({
                 standingsAvailable={rankings.standings_available !== false}
               />
               {rankingsView === 'standings' && !rankings.standings_available ? (
-                <EmptyState icon="information-circle-outline" title={rankings.standings_message || STANDINGS_EMPTY} />
+                <EmptyState title={rankings.standings_message || STANDINGS_EMPTY} />
               ) : (
                 <TopAndYouList key={rankingsView} teams={rankings.teams} view={rankingsView} myRosterId={myRosterId} avatarIdByRoster={avatarIdByRoster} onOpenTeam={canOpenTeam ? openTeam : undefined} />
               )}

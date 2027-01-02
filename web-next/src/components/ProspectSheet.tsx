@@ -323,7 +323,7 @@ function ProspectStats({ prospect, state }: { prospect: CollegeProspect; state: 
   const { profile } = state;
   const seasons = profile?.seasons ?? [];
   if (!state.done) return <SkeletonBlock height="10rem" />;
-  if (state.failed) return <EmptyState title="Could not load stats" subtitle="Close the sheet and open him again." />;
+  if (state.failed) return <EmptyState title="Stats didn't load" subtitle="Close the sheet and open him again." />;
   const series = prospectWeeklySeries(profile?.weekly ?? null);
   if (seasons.length === 0 && !series) {
     return (

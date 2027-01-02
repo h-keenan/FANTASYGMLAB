@@ -53,7 +53,7 @@ describe("RankingsBoard", () => {
     vi.stubGlobal("fetch", fetchSpy);
     render(<RankingsBoard tiers={groupTiers([mk("77", 1, 9000, "Elite")])} otherLabel="Superflex" positionUpper="WR" />);
     fireEvent.click(screen.getByText("Player 77"));
-    expect(await screen.findByText(/Couldn't load his history/)).toBeTruthy();
+    expect(await screen.findByText(/His history didn't load/)).toBeTruthy();
     expect(screen.queryByText("History is not available for him yet.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByTestId("rank-sparkline")).toBeTruthy();

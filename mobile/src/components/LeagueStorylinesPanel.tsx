@@ -46,7 +46,7 @@ export default function LeagueStorylinesPanel({
     return (
       <View style={styles.root}>
         {controls}
-        <ErrorState title="Couldn't load storylines" message={toUserErrorMessage(query.error, 'Failed to load storylines.')} onRetry={() => void query.refetch()} />
+        <ErrorState title="Storylines didn't load" message={toUserErrorMessage(query.error, 'Failed to load storylines.')} onRetry={() => void query.refetch()} />
       </View>
     );
   }
@@ -65,7 +65,7 @@ export default function LeagueStorylinesPanel({
       {controls}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: spacing.sm, paddingBottom: bottomInset, paddingTop: spacing.sm }}>
         {!report ? (
-          <EmptyState icon="ribbon-outline" title="No storylines yet" subtitle="Storylines need a loaded league." />
+          <EmptyState title="No storylines yet" subtitle="Storylines need a loaded league." />
         ) : cards.length === 0 ? (
           <AppText style={styles.muted}>Not enough completed activity this season to form storylines.</AppText>
         ) : (

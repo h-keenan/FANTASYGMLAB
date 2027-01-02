@@ -116,14 +116,14 @@ test('glanceFailedNote: names every league that failed', () => {
   assert.equal(glanceFailedNote([]), '');
   assert.equal(
     glanceFailedNote([{ league_id: 'a', league_name: 'Alpha', reason: 'unavailable' }]),
-    "Couldn't load 1 league right now: Alpha.",
+    "1 league didn't load: Alpha.",
   );
   assert.equal(
     glanceFailedNote([
       { league_id: 'a', league_name: 'Alpha', reason: 'unavailable' },
       { league_id: 'b', league_name: 'Bravo', reason: 'not_a_member_of_league' },
     ]),
-    "Couldn't load 2 leagues right now: Alpha, Bravo.",
+    "2 leagues didn't load: Alpha, Bravo.",
   );
 });
 
@@ -140,7 +140,7 @@ test('glanceFailedNote: excludes leagues that are just still drafting', () => {
       { league_id: 'a', league_name: 'Alpha', reason: 'empty_roster' },
       { league_id: 'b', league_name: 'Bravo', reason: 'unavailable' },
     ]),
-    "Couldn't load 1 league right now: Bravo.",
+    "1 league didn't load: Bravo.",
   );
 });
 

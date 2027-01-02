@@ -106,10 +106,10 @@ export function NewsDigest({
         </div>
       ) : null}
       {alertsFailed && alerts.length === 0 ? (
-        <RefreshFailedStrip text="Couldn't load news on your players." onRetry={onRetryAlerts ?? (() => undefined)} testId="news-alerts-failed" />
+        <RefreshFailedStrip text="News on your players didn't load." onRetry={onRetryAlerts ?? (() => undefined)} testId="news-alerts-failed" />
       ) : digest.rows.length === 0 && !(hideQuietNote && !reasonNote) ? (
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="news-roster-empty">
-          {reasonNote ?? (hasRoster ? "No news on your players for this filter." : "No news on your players right now.")}
+          {reasonNote ?? (hasRoster ? "No news on your players for this filter." : "No news on your players")}
         </p>
       ) : null}
       <NewsFeed view={view} />

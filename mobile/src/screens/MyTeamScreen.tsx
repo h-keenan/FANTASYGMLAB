@@ -264,7 +264,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   if (error) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <ErrorState title="Couldn't load My Team" message={error} onRetry={() => void myTeamQuery.refetch()} />
+        <ErrorState title="My Team didn't load" message={error} onRetry={() => void myTeamQuery.refetch()} />
       </View>
     );
   }
@@ -345,7 +345,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
         {myTeamQuery.isRefetchError && myTeamData ? <RefreshFailedStrip onRetry={() => void refreshTeam()} /> : null}
         {myTeamData && (needsQuery.isError || teamRankingsQuery.isError) ? (
-          <RefreshFailedStrip text="Couldn't load your team's needs and league rank." onRetry={() => void refreshSupplements()} testID="myteam-supplements-failed" />
+          <RefreshFailedStrip text="Your team's needs and league rank didn't load." onRetry={() => void refreshSupplements()} testID="myteam-supplements-failed" />
         ) : null}
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 

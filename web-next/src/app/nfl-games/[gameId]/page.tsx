@@ -42,18 +42,18 @@ export default function NflGamePage() {
   if (!ref) {
     return (
       <main className="page-shell page-shell-app">
-        <EmptyState title="We can't find that game" subtitle="The link may be out of date." actionLabel="See this week's games" onAction={backToGames} topic="games" />
+        <EmptyState title="We can't find that game" subtitle="The link may be out of date." actionLabel="See this week's games" onAction={backToGames} />
       </main>
     );
   }
   if (authLoading || !session || feed.state.status === "loading") return <LoadingScreen label="NFL game" layout="detail" app />;
   if (feed.state.status === "error" || !live) {
-    return <ErrorState message={feed.state.status === "error" ? feed.state.message : "Could not load this game."} onRetry={feed.retry} />;
+    return <ErrorState message={feed.state.status === "error" ? feed.state.message : "This game didn't load."} onRetry={feed.retry} />;
   }
   if (!found && !keyId) {
     return (
       <main className="page-shell page-shell-app">
-        <EmptyState title="This game is not on this week's schedule" subtitle="It may be from another week." actionLabel="See this week's games" onAction={backToGames} topic="games" />
+        <EmptyState title="This game is not on this week's schedule" subtitle="It may be from another week." actionLabel="See this week's games" onAction={backToGames} />
       </main>
     );
   }

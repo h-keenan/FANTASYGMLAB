@@ -26,7 +26,7 @@ export const BB_RECAP_COPY = {
   emptyBody: "It shows up once every pick this week has settled.",
   unavailableTitle: "Basketball is not available yet",
   unavailableBody: "This feature is not turned on for your account.",
-  loadFailed: "We could not load your recap.",
+  loadFailed: "Your recap didn't load.",
   signIn: "Sign in to see your recap",
   shareFilename: "fantasydesk-week-recap.png",
 } as const;

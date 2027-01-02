@@ -511,7 +511,7 @@ function CommissionerBody({
     async () => ({ rule: draftOrder, data: await api.getCommissionerIntegrity(leagueId, draftOrder) }),
     leagueId,
     draftOrder,
-    (err) => toUserErrorMessage(err, "Could not load League integrity."),
+    (err) => toUserErrorMessage(err, "League integrity didn't load."),
   );
   if (load.state.status === "loading") return <LoadingScreen label="league lineups" layout="list" wide />;
   if (load.state.status === "error") return <ErrorState bare message={load.state.message} onRetry={load.retry} />;
@@ -540,7 +540,7 @@ function CommissionerBody({
         />
       ) : data.reason ? (
         <>
-          <EmptyState topic="commissioner" title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
+          <EmptyState title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
           <CalendarCard calendar={data.calendar} />
         </>
       ) : (

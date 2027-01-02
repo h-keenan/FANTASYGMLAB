@@ -278,7 +278,7 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
   }
 
   if (error) {
-    return <ErrorState compact title="Couldn't load your standing" message={error} onRetry={() => void indexQuery.refetch()} />;
+    return <ErrorState compact title="Your standing didn't load" message={error} onRetry={() => void indexQuery.refetch()} />;
   }
 
   if (!index || !composed) return null;
@@ -318,7 +318,6 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
   if (rows.length === 0 && shownFailedLeagues.length === 0) {
     return (
       <EmptyState
-        icon="layers-outline"
         title="No saved leagues yet"
         subtitle="Connect a league to see your standing, record, and top need or opportunity across every league here."
         actionLabel="Connect a league"
@@ -497,7 +496,7 @@ function FailedLeaguesNote({
       <Ionicons name="alert-circle-outline" size={14} color={colors.textSecondary} style={styles.failedNoteIcon} />
       <View style={styles.noteBody}>
         <AppText style={styles.failedNoteText}>
-          {`Couldn't load ${leagues.length} ${plural} right now. Everything else below is up to date.`}
+          {`${leagues.length} ${plural} didn't load. Everything else below is up to date.`}
         </AppText>
         {leagues.map((league) => (
           <View key={league.league_id} style={styles.noteLeagueRow}>

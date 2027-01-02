@@ -69,7 +69,7 @@ function LoadedRecap({ league, recapsTab, week }: { league: { leagueId: string; 
         if (!cancelled) setRecap(result);
       })
       .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, "Could not load League Recaps."));
+        if (!cancelled) setError(toUserErrorMessage(err, "League Recaps didn't load."));
       });
     return () => {
       cancelled = true;

@@ -34,7 +34,7 @@ export function useDeskLive(enabled: boolean): { state: LoadState<DeskLive>; ret
     },
     enabled ? "live" : "waiting",
     tick,
-    (err) => toUserErrorMessage(err, "Couldn't load the games. Try again."),
+    (err) => toUserErrorMessage(err, "The games didn't load. Try again."),
   );
   const live = loadData(state);
   const every = anyLiveGame(live) ? (pollIntervalMs(live?.poll_hint_seconds) ?? 30_000) : null;

@@ -80,7 +80,7 @@ export default function TopProspectsAtPick({
         {chip ? <ToneBadge label={chip} color={colors.accent} /> : null}
       </View>
       {failed ? (
-        <ErrorState compact title="Couldn't load prospects" message="Check your connection and try again." onRetry={() => { setFailed(false); setRetry((n) => n + 1); }} />
+        <ErrorState compact title="Prospects didn't load" message="Check your connection and try again." onRetry={() => { setFailed(false); setRetry((n) => n + 1); }} />
       ) : !top ? (
         <AppText style={styles.muted}>Loading prospects and last season&apos;s stats</AppText>
       ) : top.rows.length === 0 ? (

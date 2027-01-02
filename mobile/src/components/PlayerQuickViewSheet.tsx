@@ -330,7 +330,7 @@ export default function PlayerQuickViewSheet({
       <SkeletonBlock height={90} />
     </View>
   ) : !remote || (isSim && (detailQuery.isError || !detail)) ? null : detailQuery.isError || !detail ? ( // a sim player's own tabs stand alone: the real record is a bonus there
-    <ErrorState compact title="Couldn't load this player's detail" message={toUserErrorMessage(detailQuery.error, "This player's detail did not load.")} onRetry={() => void detailQuery.refetch()} />
+    <ErrorState compact title="This player's detail didn't load" message={toUserErrorMessage(detailQuery.error, "This player's detail did not load.")} onRetry={() => void detailQuery.refetch()} />
   ) : null;
 
   // Leaving for another page: close EVERY pop-up (this one and any it was opened from), wait until they are gone, then navigate.

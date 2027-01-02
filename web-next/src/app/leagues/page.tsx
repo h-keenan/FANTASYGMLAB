@@ -151,7 +151,7 @@ export default function LeaguesHomePage() {
         // A failed refresh never takes the stale Portfolio off screen.
         if (cancelled) return;
         if (snapshot) setRefreshFailed(true);
-        else setError(toUserErrorMessage(err, "Could not load your leagues."));
+        else setError(toUserErrorMessage(err, "Your leagues didn't load."));
       });
 
     return () => {
@@ -174,7 +174,7 @@ export default function LeaguesHomePage() {
   if (error || !index) {
     return (
       <ErrorState
-        message={error || "Could not load your leagues."}
+        message={error || "Your leagues didn't load."}
         onRetry={() => {
           setError(null);
           setIndex(null);

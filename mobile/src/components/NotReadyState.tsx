@@ -26,7 +26,7 @@ export default function NotReadyState({ reason, message, onRetry }: { reason: st
     const leagueId = params.leagueId;
     return (
       <View style={{ gap: spacing.md }}>
-        <EmptyState icon="time-outline" title="Not ready yet" subtitle={message} />
+        <EmptyState title="Not ready yet" subtitle={message} />
         <ConfirmInPlace
           variant="button"
           mode="sheet"
@@ -51,7 +51,6 @@ export default function NotReadyState({ reason, message, onRetry }: { reason: st
   }
   return (
     <EmptyState
-      icon="time-outline"
       title="Not ready yet"
       subtitle={message}
       actionLabel={action.label}

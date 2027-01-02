@@ -166,7 +166,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       .then((body) => {
         if (cancelled) return;
         if (body.reason) {
-          ctx.notify(body.message ?? "Could not load the draft.", SIM_NEGATIVE_TONE);
+          ctx.notify(body.message ?? "The draft didn't load.", SIM_NEGATIVE_TONE);
           setLoadState("error");
           return;
         }

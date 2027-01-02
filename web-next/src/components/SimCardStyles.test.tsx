@@ -137,7 +137,7 @@ describe("the picker", () => {
   it("says a failed read failed, with Try again, and does not show it as nothing earned", async () => {
     apiMock.getCardStyles.mockResolvedValueOnce(STYLES_FAILED).mockResolvedValueOnce(STYLES_SOME_EARNED);
     render(<CardStylePicker teamName="Harbor City Anchors" />);
-    expect(await screen.findByText("Could not load card styles. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("Card styles didn't load")).toBeInTheDocument();
     expect(screen.queryAllByTestId("card-style-tile")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     await screen.findByTestId("card-style-section");

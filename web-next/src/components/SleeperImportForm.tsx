@@ -717,7 +717,7 @@ function SleeperUsernameImport({
       <ErrorState bare message={connectError.message} onRetry={() => void handleSubmit()} />
     ) : connectError ? (
       <div {...usernameError.error} className="flex flex-col gap-2 text-xs">
-        <EmptyState title={connectError.message} subtitle={connectError.hint || undefined} icon={undefined} accent="var(--color-warning)" />
+        <EmptyState title={connectError.message} subtitle={connectError.hint || undefined} />
         {connectError.offerSleeperSignup ? (
           <p className="m-0" style={{ color: "var(--color-text-secondary)" }}>
             Don&apos;t have a Sleeper account?{" "}

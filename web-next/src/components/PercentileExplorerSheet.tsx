@@ -263,7 +263,7 @@ export function PercentileExplorerSheet({
           {state.status === "loading" ? (
             <div className="pe-skeleton" data-testid="pe-loading" aria-busy="true" />
           ) : state.status === "error" ? (
-            <EmptyState title="Couldn't load this stat" subtitle="Try again in a moment." />
+            <EmptyState title="This stat didn't load" subtitle="Try again in a moment." />
           ) : data && data.reason === "" && me ? (
             <>
               <div className="pe-chart" data-testid="pe-chart" style={{ height: AXIS_H + BAR_H + 8 + laneCount * LANE_STEP }}>

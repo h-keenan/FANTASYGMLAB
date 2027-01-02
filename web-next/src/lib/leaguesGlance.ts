@@ -189,13 +189,13 @@ export function glanceDestination(module: GlanceModule): GlanceDestination {
  * "Couldn't load" note as a genuine failure (no linked account, league
  * gone, Sleeper down) — split out via glanceDraftingNote below instead.
  *
- * "Couldn't load 2 leagues right now: A, B."
+ * "2 leagues didn't load: A, B."
  */
 export function glanceFailedNote(failed: LeagueGlanceFailedLeague[]): string {
   const real = failed.filter((league) => league.reason !== 'empty_roster' && league.reason !== ESPN_NOT_SUPPORTED);
   if (real.length === 0) return '';
   const names = real.map((league) => league.league_name).join(', ');
-  return `Couldn't load ${real.length} ${real.length === 1 ? 'league' : 'leagues'} right now: ${names}.`;
+  return `${real.length} ${real.length === 1 ? 'league' : 'leagues'} didn't load: ${names}.`;
 }
 
 /** ESPN leagues (modules/espn_leagues.py) have no glance card or Portfolio

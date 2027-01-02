@@ -64,7 +64,7 @@ function WaiversLoader({ leagueId, leagueName, lens, highlightPlayerId, initialT
     (signal) => api.getLeagueWaivers(leagueId, lens, undefined, signal),
     `${leagueId}|${lens}`,
     0,
-    "Couldn't load Waivers.",
+    "Waivers didn't load.",
   );
   useSiblingTabPrefetch(leagueId, lens, "waivers", state.status === "ready");
   if (state.status === "loading") return <LoadingScreen label="Waivers" layout="list" family="team" wide />;

@@ -64,11 +64,11 @@ function syncTabToUrl(tab: DraftCenterTab) {
 
 function DraftCenterLoader({ leagueId, leagueName, lens, initialTab, onOpenProspects }: { leagueId: string; leagueName: string; lens: string; initialTab: DraftCenterTab; onOpenProspects: () => void }) {
   const subject = `${leagueId}|${lens}`;
-  const draftCenter = useRefreshableLoad<DraftCenterResponse>((signal) => api.getLeagueDraftCenter(leagueId, lens, signal), subject, 0, "Couldn't load Draft.");
+  const draftCenter = useRefreshableLoad<DraftCenterResponse>((signal) => api.getLeagueDraftCenter(leagueId, lens, signal), subject, 0, "Draft didn't load.");
   // Picks and the caller's own roster are additive to the page: neither can blank the posture/insight cards that already
   // loaded. A pick read that is still running or failed is said so on the Picks tab (never "no picks").
-  const picks = useRefreshableLoad<DraftPickAsset[]>(async (signal) => (await api.getLeagueDraftPicks(leagueId, lens, signal)).picks, subject, 0, "Couldn't load the pick values.");
-  const needs = useRefreshableLoad<PositionNeedGroup[] | null>(async (signal) => (await api.getMyTeamNeeds(leagueId, lens, signal)).position_groups ?? null, subject, 0, "Couldn't load your needs.");
+  const picks = useRefreshableLoad<DraftPickAsset[]>(async (signal) => (await api.getLeagueDraftPicks(leagueId, lens, signal)).picks, subject, 0, "The pick values didn't load.");
+  const needs = useRefreshableLoad<PositionNeedGroup[] | null>(async (signal) => (await api.getMyTeamNeeds(leagueId, lens, signal)).position_groups ?? null, subject, 0, "Your needs didn't load.");
   const roster = useRefreshableLoad<string>(
     async (signal) => {
       const result = await api.getMyRoster(leagueId, signal);

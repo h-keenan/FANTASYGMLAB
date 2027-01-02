@@ -69,8 +69,8 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
     return (
       <main className="page-shell">
         <EmptyState
-          title="We could not reach the server"
-          subtitle="Check your connection and try again. Your invite link is still good."
+          title="Your invite didn't load"
+          subtitle="We couldn't reach the server. Your invite link is still good."
           centered
           actionLabel="Try again"
           onAction={() => {

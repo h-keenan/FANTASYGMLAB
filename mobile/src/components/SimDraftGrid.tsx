@@ -38,7 +38,7 @@ export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; t
     hScroll.current?.scrollTo({ x: Math.max(0, focus.col * COL - COL), animated: false });
     rowsList.current?.scrollToOffset({ offset: Math.max(0, focus.row * ROW_H - ROW_H), animated: false });
   }, [focus?.row, focus?.col]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (grid.teams.length === 0) return <EmptyState icon="grid-outline" title="No board yet" subtitle="The draft grid shows up once teams are set." />;
+  if (grid.teams.length === 0) return <EmptyState title="No board yet" subtitle="The draft grid shows up once teams are set." />;
   const listHeight = Math.min(grid.rows.length * ROW_H, MAX_LIST_H);
   const renderRow = ({ item: row, index: i }: { item: (typeof grid.rows)[number]; index: number }) => (
     <View style={styles.row}>

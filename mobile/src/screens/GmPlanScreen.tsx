@@ -384,7 +384,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
       <View style={[styles.container, { paddingTop: headerHeight }]}>
         <GridBackground />
         <ErrorState
-          title="Couldn't load GM Plan"
+          title="GM Plan didn't load"
           message={error}
           onRetry={() => {
             setLoading(true);
@@ -424,7 +424,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
       <AppText style={styles.quietText}>
         {plan?.reason === 'no_sleeper_username_linked'
           ? 'Link your Sleeper account to see a GM Plan for this league.'
-          : 'Not enough to build a GM Plan yet.'}
+          : "No GM Plan yet"}
       </AppText>
     </AnimatedCard>
   ) : null;
@@ -502,7 +502,6 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     gateNotice ??
     (tradeItems.length === 0 ? (
       <EmptyState
-        icon="swap-horizontal-outline"
         title="No trade ideas right now"
         subtitle={tradeArea?.watch_for || 'Check back as rosters change.'}
         actionLabel="Open Trade Hub"
@@ -747,7 +746,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                     {protectedRows.slice(0, 3).map((p, i, arr) => protectRow(p, i === arr.length - 1))}
                   </AnimatedCard>
                 ) : targetsFailed ? (
-                  <RefreshFailedStrip text="Couldn't load your protected players." onRetry={() => void load(false)} />
+                  <RefreshFailedStrip text="Your protected players didn't load." onRetry={() => void load(false)} />
                 ) : (
                   <AnimatedCard style={styles.listCard}>
                     <AppText style={styles.caption}>No protected players yet</AppText>
@@ -789,7 +788,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
             />
             {targetsNote}
             {roster.length === 0 ? (
-              <EmptyState icon="people-outline" title="No roster players found for this league" />
+              <EmptyState title="No roster players found" />
             ) : (
               <>
                 {protectedRows.length > 0 ? (
@@ -797,10 +796,9 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                     <ProgressiveRows items={protectedRows} rowHeight={72} renderItem={(p, i) => protectRow(p, i === protectedRows.length - 1)} />
                   </AnimatedCard>
                 ) : targetsFailed ? (
-                  <ErrorState title="Couldn't load your protected players" message="Check your connection and try again." onRetry={() => void load(false)} />
+                  <ErrorState title="Your protected players didn't load" message="Check your connection and try again." onRetry={() => void load(false)} />
                 ) : (
                   <EmptyState
-                    icon="lock-open-outline"
                     title="No protected players yet"
                     subtitle="Protect the players you won't trade."
                     actionLabel={showRoster ? undefined : 'Show roster'}
@@ -829,10 +827,9 @@ export default function GmPlanScreen({ route, navigation }: Props) {
             <SectionHeading title={TERMS.watchlist} icon="eye-outline" caption="Considering or monitoring; not trade-protected." />
             {targetsNote}
             {targetsFailed && watching.length === 0 ? (
-              <ErrorState title="Couldn't load your watch list" message="Check your connection and try again." onRetry={() => void load(false)} />
+              <ErrorState title="Your watch list didn't load" message="Check your connection and try again." onRetry={() => void load(false)} />
             ) : watching.length === 0 ? (
               <EmptyState
-                icon="eye-outline"
                 title="Nothing here yet"
                 subtitle="Add players you're considering from a player's profile."
                 actionLabel="Browse players"

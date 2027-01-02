@@ -45,9 +45,9 @@ describe("ReferralCard", () => {
 
   it("shows the error message and a Try again button that calls onRetry", () => {
     const onRetry = vi.fn();
-    render(<ReferralCard referral={null} error="Could not load your invite link." onRetry={onRetry} />);
+    render(<ReferralCard referral={null} error="Your invite link didn't load." onRetry={onRetry} />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Could not load your invite link.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Your invite link didn't load.");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });

@@ -5,7 +5,7 @@ from the first moment, so a trade moves it with the same event as any other pick
 the draft order puts there (``effective_order``); a slot that was used leaves ``pick_owner`` (the pick event does it, and the undo puts it back), so
 "is this pick still there" is one lookup for every trade check. Nothing here runs for a game without ``dtrade_v``.
 
-What may move: a slot after the one on the clock, a future-season pick, and a player already drafted. The slot on the clock (and one already used) may
+What may move: a slot after the one on the clock, a future-season pick, and a player already drafted. The startup slot on the clock (and one already used) may
 not: a timer, an autopick or a second person can act on it at the same moment, so it is simply not in any offer, with the reason said in plain words.
 
 Legal rosters: a team's roster plus the picks it still holds must stay between what it needs to field a starting lineup and the roster limit, and the
@@ -140,17 +140,12 @@ def phase(state: Any) -> str | None:
 
 
 def on_clock_pick(snap: GameSnapshot, state: Any) -> str | None:
-    """The pick id on the clock right now, or None."""
+    """The startup pick on the clock right now (it cannot be traded), or None. A rookie draft locks nothing: it has no timer and waits for the
+    person, who has always been able to trade down from the clock there, and the new owner's pick follows at once."""
 
-    ph = phase(state)
-    if ph == "startup":
-        if state.pick_index >= int(snap.settings.teams) * int(snap.settings.rounds):
-            return None
-        return slot_at(snap, state, state.pick_index)
-    if ph == "rookie":
-        off = state.offseason
-        return str(off["order"][off["pick_index"]])
-    return None
+    if phase(state) != "startup" or state.pick_index >= int(snap.settings.teams) * int(snap.settings.rounds):
+        return None
+    return slot_at(snap, state, state.pick_index)
 
 
 def refusal(snap: GameSnapshot, state: Any, pid: str) -> tuple[str, str] | None:

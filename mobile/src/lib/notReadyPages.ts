@@ -71,5 +71,5 @@ export const NOT_READY_MESSAGES: Record<string, string> = {
   sleeper_user_not_found: ALERTS_USER_NOT_FOUND,
   not_a_member_of_league: MATCHUP_NOT_ON_TEAM,
   empty_roster: 'Your roster in this league is empty.',
-  no_player_data: "Couldn't load player data right now.",
+  no_player_data: "Player data didn't load.",
 };

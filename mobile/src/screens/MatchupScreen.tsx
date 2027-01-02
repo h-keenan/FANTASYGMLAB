@@ -120,7 +120,7 @@ const matchupOnlyMessages = (platform: string): Record<string, string> => ({
   no_matchup_data: matchupNoDataMessage(platform),
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
   bye_week: "You're not paired against anyone this week.",
-  opponent_roster_missing: "Couldn't load your opponent's roster right now. Try again in a bit.",
+  opponent_roster_missing: "Your opponent's roster didn't load. Try again in a bit.",
 });
 
 const MOVES_PREVIEW_COUNT = 3;
@@ -278,7 +278,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
   if (error) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <ErrorState title="Couldn't load your matchup" message={error} onRetry={() => void matchupQuery.refetch()} />
+        <ErrorState title="Your matchup didn't load" message={error} onRetry={() => void matchupQuery.refetch()} />
       </View>
     );
   }
@@ -322,7 +322,6 @@ export default function MatchupScreen({ route, navigation }: Props) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <EmptyState
-          icon="calendar-outline"
           title={
             reason === 'bye_week'
               ? matchupByeMessage(matchup?.playoff_bracket)

@@ -144,7 +144,7 @@ export function coalesceRead<T>(
     (value) => {
       if (inflight.get(key) === request) inflight.delete(key);
       // A gate answer (`reason`: wrong_phase, premium_required...) describes the game at that instant, not the data. Reusing it
-      // is how a lineup read that raced the Start season write painted "Could not load your lineup" on the Team tab.
+      // is how a lineup read that raced the Start season write painted "Your lineup didn't load" on the Team tab.
       if (reusable && startedIn === generation && !isGateAnswer(value)) recent.set(key, { at: now(), value });
       if (swr.enabled && startedIn === generation) tabStore.set(key, { at: now(), value: cloneBody(value) });
       return value;

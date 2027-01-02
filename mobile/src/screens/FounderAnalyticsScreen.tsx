@@ -89,7 +89,7 @@ export default function FounderAnalyticsScreen() {
 
   let body: React.ReactNode;
   if (query.isError && !report) {
-    body = <ErrorState message={toUserErrorMessage(query.error, 'Could not load Founder Analytics.')} onRetry={() => void query.refetch()} />;
+    body = <ErrorState message={toUserErrorMessage(query.error, "Founder Analytics didn't load.")} onRetry={() => void query.refetch()} />;
   } else if (!report) {
     body = <SkeletonText label="analytics" lines={3} />;
   } else {

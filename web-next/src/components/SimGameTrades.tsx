@@ -305,7 +305,7 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
       setBusyId(null);
       setBusyAction(null);
       if (!lineup?.slots) {
-        ctx.notify("Could not load your roster. Try again.", SIM_NEGATIVE_TONE);
+        ctx.notify("Your roster didn't load. Try again.", SIM_NEGATIVE_TONE);
         return;
       }
       const leaving = new Set(item.you_give.map((a) => a.id));
@@ -840,7 +840,7 @@ export function SimTradesTab({
   return (
     <TapForWhyOff>
     <div className="flex flex-col gap-3">
-      {kit?.failed && !centre ? <RefreshFailedStrip text="Could not load the league's trade rules. Try again." onRetry={kit.reload} /> : null}
+      {kit?.failed && !centre ? <RefreshFailedStrip text="The league's trade rules didn't load. Try again." onRetry={kit.reload} /> : null}
       {centre ? (
         <div className="flex flex-col gap-1" data-testid="trades-league-notes">
           {tradeRulesShown(centre) && ctx.game.phase !== "draft" ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="trades-rules">{tradeRulesLine(centre)}</p> : null}

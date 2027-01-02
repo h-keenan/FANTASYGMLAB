@@ -219,11 +219,11 @@ export interface GauntletResultsResponse extends LeagueEnvelope {
 export const GAUNTLET_TITLE = "The Gauntlet";
 export const GAUNTLET_PATH = "/sim-gauntlet";
 export const gauntletNightPath = (night: number) => `${GAUNTLET_PATH}/night/${night}`;
-export const GAUNTLET_LOAD_ERROR = "Could not load The Gauntlet. Try again.";
-export const GAUNTLET_POOL_ERROR = "Could not load your pool. Try again.";
-export const GAUNTLET_NIGHT_ERROR = "Could not load the night board. Try again.";
-export const GAUNTLET_NIGHT_MORE_ERROR = "Could not load more. Try again.";
-export const GAUNTLET_PAST_ERROR = "Could not load past Gauntlets. Try again.";
+export const GAUNTLET_LOAD_ERROR = "The Gauntlet didn't load. Try again.";
+export const GAUNTLET_POOL_ERROR = "Your pool didn't load. Try again.";
+export const GAUNTLET_NIGHT_ERROR = "The night board didn't load. Try again.";
+export const GAUNTLET_NIGHT_MORE_ERROR = "The rest didn't load. Try again.";
+export const GAUNTLET_PAST_ERROR = "Past Gauntlets didn't load. Try again.";
 export const GAUNTLET_FREE = "Free";
 export const GAUNTLET_ENTER = "Enter The Gauntlet";
 export const GAUNTLET_NAME_LABEL = "Team name (optional)";

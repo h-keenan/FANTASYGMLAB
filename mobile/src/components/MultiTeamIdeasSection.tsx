@@ -77,7 +77,7 @@ export default function MultiTeamIdeasSection({
 
   const section = response ? ideasSection(response) : null;
   const parts = error
-    ? [{ key: 'e', text: "Couldn't load 3-team ideas", tone: 'danger' as const }]
+    ? [{ key: 'e', text: "3-team ideas didn't load", tone: 'danger' as const }]
     : !section
       ? [{ key: 'l', text: 'Looking for 3-team deals' }]
       : section.kind === 'ideas'
@@ -92,7 +92,7 @@ export default function MultiTeamIdeasSection({
         Three-way deals where your surplus players and picks fill one team&apos;s need, theirs fills another&apos;s, and every team still comes out fair.
       </AppText>
       {error ? (
-        <ErrorState title="Couldn't load 3-team ideas" message={error} onRetry={() => setAttempt((n) => n + 1)} compact />
+        <ErrorState title="3-team ideas didn't load" message={error} onRetry={() => setAttempt((n) => n + 1)} compact />
       ) : !section ? (
         <View style={styles.skeletons} testID="multi-team-ideas-skeleton" accessibilityLabel="Looking for 3-team deals">
           <SkeletonBlock height={140} />
@@ -109,7 +109,6 @@ export default function MultiTeamIdeasSection({
         />
       ) : section.kind === 'empty' || section.kind === 'closed' ? (
         <EmptyState
-          icon="git-network-outline"
           title={section.kind === 'closed' ? 'Trading is closed' : 'No 3-team deals right now'}
           subtitle={section.message}
         />

@@ -434,7 +434,7 @@ export function SimDailyLeaderboardView({ onOpenProfile }: { onOpenProfile: (pub
   if (phase === 'off') {
     return (
       <LeagueScroll>
-        <EmptyState icon="trophy-outline" title={DAILY_NOT_OPEN.title} subtitle={DAILY_NOT_OPEN.subtitle} />
+        <EmptyState title={DAILY_NOT_OPEN.title} subtitle={DAILY_NOT_OPEN.subtitle} />
       </LeagueScroll>
     );
   }
@@ -454,7 +454,7 @@ export function SimDailyLeaderboardView({ onOpenProfile }: { onOpenProfile: (pub
       ) : meta && dailyBoardIsEmpty({ rows: items, you: meta.you }) ? (
         <>
           <BoardNote note={meta.note} closes={closes} />
-          <EmptyState icon="trophy-outline" title={DAILY_BOARD_EMPTY.title} subtitle={DAILY_BOARD_EMPTY.subtitle} />
+          <EmptyState title={DAILY_BOARD_EMPTY.title} subtitle={DAILY_BOARD_EMPTY.subtitle} />
         </>
       ) : (
         <>

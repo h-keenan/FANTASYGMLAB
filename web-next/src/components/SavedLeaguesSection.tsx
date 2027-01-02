@@ -92,7 +92,7 @@ export function SavedLeaguesSection() {
       .finally(() => setBusyId(null));
   };
 
-  if (loadFailed && leagues.length === 0) return <ErrorState compact onRetry={() => setAttempt((n) => n + 1)} message="Could not load your saved leagues" />;
+  if (loadFailed && leagues.length === 0) return <ErrorState compact onRetry={() => setAttempt((n) => n + 1)} message="Your saved leagues didn't load" />;
   if (leagues.length === 0) return null;
 
   return (

@@ -589,7 +589,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
               <SkeletonRows count={6} style={styles.loading} />
             ) : error && !freeAgents ? (
               <ErrorState
-                title="Couldn't load waivers"
+                title="Waivers didn't load"
                 message={error}
                 onRetry={() => {
                   setLoading(true);
@@ -721,7 +721,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 <SectionTitle icon="watchlist" topic="waivers">{WAIVER_COPY.watchlist}</SectionTitle>
                 {targetsFailed ? (
                   <RefreshFailedStrip
-                    text="Couldn't load your Watchlist."
+                    text="Your Watchlist didn't load."
                     onRetry={() => {
                       setTargetsFailed(false);
                       setTargetsAttempt((n) => n + 1);
@@ -744,15 +744,14 @@ export default function WaiversScreen({ route, navigation }: Props) {
               <SkeletonList label="matching free agents" count={3} />
             ) : tab === 'explore' && searchState.failed ? null : tab === 'explore' ? (
               position === 'ALL' && !search.trim() ? (
-                <EmptyState icon="search-outline" title="No free agents right now" />
+                <EmptyState title="No free agents right now" />
               ) : (
                 <ListEmpty query={search} position={position} filtersOn={position === 'ALL' ? 0 : 1} onClearSearch={() => setSearch('')} onClearFilters={() => setPosition('ALL')} />
               )
             ) : tab === 'watchlist' && targetIds !== null && !targetsFailed && !watched.pending && !watched.failed ? (
               <EmptyState
-                icon="bookmark-outline"
-                title="No Watchlist players on the wire"
-                subtitle="None of your Watchlist players are free agents right now."
+                title="No Watchlist players are free agents right now"
+                subtitle="No Watchlist players are free agents right now"
                 actionLabel="Manage Watchlist"
                 onPressAction={() => navigation.navigate('GmPlan', { leagueId, leagueName, initialTab: 'watching' })}
               />

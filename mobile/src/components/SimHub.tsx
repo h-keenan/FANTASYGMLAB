@@ -169,7 +169,7 @@ export default function SimHub({
       {model.rows.length === 0 && listHeld ? (
         <Surface padding="none"><SkeletonPlayerRow tier="card" /></Surface>
       ) : model.rows.length === 0 ? (
-        <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(presetNames)} />
+        <EmptyState title="No games yet" subtitle={simHubEmptyHint(presetNames)} />
       ) : (
         <>
           {managing ? <AppText style={styles.muted}>Open the menu on a game to delete it.</AppText> : null}

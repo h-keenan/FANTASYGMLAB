@@ -3,6 +3,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { ErrorCard } from "@/components/ErrorCard";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { SkeletonModule, SkeletonRegion } from "@/components/Skeleton";
 import { CompactModule } from "@/components/ui/CompactModule";
@@ -28,7 +30,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 export function SeasonStatsCards({ view }: { view: SeasonStatsView }) {
   const [allWeeks, setAllWeeks] = useState(false);
   const { bench, luck } = view;
-  if (!bench && !luck) return <p className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="season-stats-empty">Nothing to show yet. Play a few more weeks.</p>;
+  if (!bench && !luck) return <div data-testid="season-stats-empty"><EmptyState compact title="No season stats yet" subtitle="Play a few more weeks." /></div>;
   return (
     <div className="flex flex-col gap-3" data-testid="season-stats-cards">
       {bench ? (
@@ -114,9 +116,9 @@ export function SeasonStatsLauncher({ load, label = "Season stats" }: { load: ()
   }, [load]);
   const body = useMemo(() => {
     if (status === "loading") return <SkeletonRegion label="Season stats" className="flex flex-col gap-3"><SkeletonModule lines={1} /><SkeletonModule lines={1} /></SkeletonRegion>;
-    if (status === "error") return <p role="status" className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="season-stats-error">Could not load your season stats. Try again.</p>;
+    if (status === "error") return <ErrorCard compact testId="season-stats-error" title="Your season stats didn't load" />;
     if (status === "ready" && view) return <SeasonStatsCards view={view} />;
-    if (status === "empty") return <p className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="season-stats-empty">Nothing to show yet. Play a few more weeks.</p>;
+    if (status === "empty") return <div data-testid="season-stats-empty"><EmptyState compact title="No season stats yet" subtitle="Play a few more weeks." /></div>;
     return null;
   }, [status, view]);
   return (

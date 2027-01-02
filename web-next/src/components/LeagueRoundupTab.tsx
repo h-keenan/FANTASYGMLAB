@@ -73,7 +73,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
         setLast({ leagueId, data: response });
       })
       .catch((err) => {
-        if (!cancelled) setSettled({ key, error: toUserErrorMessage(err, "Could not load your roundup.") });
+        if (!cancelled) setSettled({ key, error: toUserErrorMessage(err, "Your roundup didn't load.") });
       });
     return () => {
       cancelled = true;
@@ -109,7 +109,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
   const selected = data.week;
   return (
     <div className="desk-grid flex flex-col gap-4" style={{ opacity: loading ? 0.6 : 1 }}>
-      {failedWeek != null ? <div className="desk-span"><RefreshFailedStrip text={`Couldn't load week ${failedWeek}. Showing week ${data.week}.`} onRetry={() => setAttempt((n) => n + 1)} testId="roundup-week-failed" /></div> : null}
+      {failedWeek != null ? <div className="desk-span"><RefreshFailedStrip text={`Week ${failedWeek} didn't load. Showing week ${data.week}.`} onRetry={() => setAttempt((n) => n + 1)} testId="roundup-week-failed" /></div> : null}
       {weeks.length > 1 ? (
         // The week select sits in the page's one control row, next to the view tabs.
         <PageControl>

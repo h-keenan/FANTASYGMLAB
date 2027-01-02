@@ -76,7 +76,7 @@ function serverEdit(l: LeagueLineupResponse): LineupEdit {
 }
 
 function NotOpen() {
-  return <LeagueScroll><EmptyState icon="trophy-outline" title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} /></LeagueScroll>;
+  return <LeagueScroll><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} /></LeagueScroll>;
 }
 
 /** Set your lineup by hand, see your waiver claims and cancel one, and cut a player. Web twin: SimLeagueLineup.tsx. */
@@ -112,7 +112,7 @@ function SimLeagueLineupClassic({ id, onPlayers }: { id: string; onPlayers: () =
   if (res.state === 'off') return <NotOpen />;
   if (res.state === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
   if (res.state === 'error' || !res.data) return <LeagueScroll><ErrorState compact message={res.error || LEAGUE_LOAD_ERROR} onRetry={res.reload} /></LeagueScroll>;
-  if (!res.data.ok && leagueGoneTitle(res.data.reason) !== 'League not found') return <LeagueScroll><EmptyState icon="trophy-outline" title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason)} /></LeagueScroll>;
+  if (!res.data.ok && leagueGoneTitle(res.data.reason) !== 'League not found') return <LeagueScroll><EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason)} /></LeagueScroll>;
   if (!res.data.ok || !server || !edit) return <LeagueScroll><ErrorState compact message={leagueReasonMessage(res.data.reason)} onRetry={res.reload} /></LeagueScroll>;
 
   const day = res.data.home.ok && !res.data.home.lobby ? (res.data.home as LeagueDayResponse) : null;
@@ -311,7 +311,7 @@ function SimLeaguePlayersClassic({ id, onLineup }: { id: string; onLineup: () =>
       } catch (e) {
         if (!current()) return;
         if (isLeaguesOff(e)) return setPhase('off');
-        setError(simErrorText(e, 'Could not load players. Try again.'));
+        setError(simErrorText(e, "Players didn't load. Try again."));
         if (reset) setPhase('error');
         else setMoreFailed(true);
       } finally {
@@ -376,12 +376,12 @@ function SimLeaguePlayersClassic({ id, onLineup }: { id: string; onLineup: () =>
       {phase === 'loading' ? (
         <SkeletonCard />
       ) : phase === 'error' ? (
-        <ErrorState compact message={error || 'Could not load players. Try again.'} onRetry={() => { setPhase('loading'); void fetchPage(1, true); }} />
+        <ErrorState compact message={error || "Players didn't load. Try again."} onRetry={() => { setPhase('loading'); void fetchPage(1, true); }} />
       ) : items.length === 0 ? (
         text.trim() || pos ? (
           <ListEmpty query={text} position={pos} filtersOn={pos ? 1 : 0} onClearSearch={() => setText('')} onClearFilters={() => setPos('')} />
         ) : (
-          <EmptyState icon="search-outline" title="No free agents right now" subtitle="Check back after the next game." />
+          <EmptyState title="No free agents right now" subtitle="Check back after the next game." />
         )
       ) : (
         <>
@@ -396,7 +396,7 @@ function SimLeaguePlayersClassic({ id, onLineup }: { id: string; onLineup: () =>
             ))}
           </Surface>
           {nextPage === null ? null : moreFailed && !loadingMore ? (
-            <ErrorState compact message={error || 'Could not load more.'} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+            <ErrorState compact message={error || "The rest didn't load."} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
           ) : (
             <Button label={showMoreLabel(LEAGUE_FA_PAGE_SIZE, (meta?.total ?? items.length) - items.length) ?? 'Show more'} variant="secondary" loading={loadingMore} onPress={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
           )}

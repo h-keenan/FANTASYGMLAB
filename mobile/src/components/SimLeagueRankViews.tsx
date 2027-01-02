@@ -347,7 +347,7 @@ export function SimLeagueLeaderboardView({ onOpenProfile }: { onOpenProfile: (pu
       ) : phase === 'error' ? (
         <ErrorState compact message={error || BOARD_LOAD_ERROR} onRetry={() => { setPhase('loading'); void fetchPage(1, true); }} />
       ) : meta && boardIsEmpty({ entries: items, you: meta.you }) ? (
-        <EmptyState icon="trophy-outline" title={BOARD_EMPTY.title} subtitle={BOARD_EMPTY.subtitle} />
+        <EmptyState title={BOARD_EMPTY.title} subtitle={BOARD_EMPTY.subtitle} />
       ) : (
         <>
           {refreshFailed ? <RefreshFailedStrip text={BOARD_LOAD_ERROR} onRetry={() => void fetchPage(1, true)} /> : null}
@@ -517,7 +517,7 @@ export function SimLeagueProfileView({ publicId, onBoard }: { publicId: string; 
   if (res.data.reason === 'profile_not_found') {
     return (
       <LeagueScroll>
-        <EmptyState icon="trophy-outline" title={PROFILE_GONE.title} subtitle={PROFILE_GONE.subtitle} actionLabel={BOARD_TITLE} onPressAction={onBoard} />
+        <EmptyState title={PROFILE_GONE.title} subtitle={PROFILE_GONE.subtitle} actionLabel={BOARD_TITLE} onPressAction={onBoard} />
       </LeagueScroll>
     );
   }

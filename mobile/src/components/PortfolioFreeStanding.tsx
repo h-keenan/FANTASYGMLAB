@@ -90,7 +90,6 @@ export default function PortfolioFreeStanding() {
     };
     return (
       <EmptyState
-        icon="archive-outline"
         title={`${(archivedOnly.league_name ?? '').trim() || 'Your league'} is archived`}
         subtitle={restoreFailed ? 'Could not restore it just now. Try again.' : 'It is hidden from your lists but still uses your league spot. Restore it to see your standing.'}
         actionLabel={restoring ? undefined : `${ARCHIVE_COPY.restore}`}
@@ -101,7 +100,6 @@ export default function PortfolioFreeStanding() {
   if (noLeague) {
     return (
       <EmptyState
-        icon="layers-outline"
         title="Connect a league to see your standing"
         subtitle="Your record and rank show up here once a league is connected. Or look around a sample league first."
         actionLabel="Connect a league"
@@ -115,7 +113,7 @@ export default function PortfolioFreeStanding() {
     setFailed(false);
     setAttempt((n) => n + 1);
   };
-  if (failed && !snapshot) return <ErrorState compact title="Could not load your standing" onRetry={retry} />;
+  if (failed && !snapshot) return <ErrorState compact title="Your standing didn't load" onRetry={retry} />;
   if (!league) return <SkeletonModule lines={2} />;
   if (!snapshot) return <SkeletonModule lines={2} />;
   return (

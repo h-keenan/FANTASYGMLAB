@@ -80,7 +80,7 @@ export function GuessThePlayerLeaderboardContent({ leagueId }: { leagueId: strin
     () => api.getGuessThePlayerLeaderboard(leagueId),
     leagueId,
     0,
-    (caught) => (toUserErrorMessage(caught, "Could not load the leaderboard.")),
+    (caught) => (toUserErrorMessage(caught, "The leaderboard didn't load.")),
   );
 
   if (load.status === "loading") {
@@ -130,7 +130,7 @@ export function GuessThePlayerLeaderboardContent({ leagueId }: { leagueId: strin
           The leaderboard isn&apos;t available right now. Check back later.
         </p>
       ) : entries.length === 0 ? (
-        <EmptyState title="Nobody else in this league has a FantasyDesk account yet. Invite your leaguemates to start a leaderboard." />
+        <EmptyState title="Nobody else in this league has a FantasyDesk account yet." />
       ) : (
         <div className="flex flex-col" data-testid="guess-the-player-leaderboard-entries">
           {entries.map((entry) => (

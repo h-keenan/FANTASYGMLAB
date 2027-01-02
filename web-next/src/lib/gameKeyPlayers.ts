@@ -68,7 +68,7 @@ export function keyPlayersPlan(input: {
   if (data === undefined) {
     if (pending) return { kind: 'loading' };
     if (errorStatus(error) === 404) return { kind: 'hidden' };
-    if (error) return { kind: 'failed', title: KEY_PLAYERS_TITLE, text: "We couldn't load the key players for this game." };
+    if (error) return { kind: 'failed', title: KEY_PLAYERS_TITLE, text: "The key players for this game didn't load." };
     return { kind: 'hidden' };
   }
   const refreshFailed = Boolean(error) && errorStatus(error) !== 404;

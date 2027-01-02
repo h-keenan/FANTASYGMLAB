@@ -522,7 +522,7 @@ export function SimLeagueTradesPeopleView({ id }: { id: string }) {
   if (res.state === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
   if (res.state === 'error' || !res.data) return <LeagueScroll><ErrorState compact message={res.error || TRADES_LOAD_ERROR} onRetry={res.reload} /></LeagueScroll>;
   const blocked = tradesBlocked(res.data);
-  if (blocked) return <LeagueScroll><EmptyState icon="trophy-outline" title={blocked.title} subtitle={blocked.subtitle} /></LeagueScroll>;
+  if (blocked) return <LeagueScroll><EmptyState title={blocked.title} subtitle={blocked.subtitle} /></LeagueScroll>;
   return (
     <LeagueScroll onRefresh={res.reload}>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}

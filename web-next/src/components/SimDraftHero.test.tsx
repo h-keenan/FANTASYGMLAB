@@ -27,7 +27,7 @@ describe("SimDraftHero best available", () => {
   it("a failed read says so with Retry, and a real empty read still says none left", async () => {
     mocked.getSimGamePlayers.mockImplementation((...args: string[]) => (String(args[1]).startsWith("pos=QB") ? Promise.reject(new Error("down")) : Promise.resolve({ items: [] })));
     mount();
-    const failed = await screen.findByRole("button", { name: "Could not load the best QB. Tap to try again" });
+    const failed = await screen.findByRole("button", { name: "The best QB didn't load. Tap to try again" });
     expect(failed).toHaveTextContent("Try again");
     expect(screen.getByLabelText("No RB left")).toHaveTextContent("None left");
   });
@@ -35,7 +35,7 @@ describe("SimDraftHero best available", () => {
   it("Retry reads again and the chip fills in", async () => {
     mocked.getSimGamePlayers.mockRejectedValueOnce(new Error("down")).mockResolvedValue({ items: [player("q1", "QB")] });
     mount(draft(), 0);
-    fireEvent.click(await screen.findByRole("button", { name: "Could not load the best QB. Tap to try again" }));
+    fireEvent.click(await screen.findByRole("button", { name: "The best QB didn't load. Tap to try again" }));
     expect(await screen.findByRole("button", { name: "Best available QB: Player q1" })).toBeTruthy();
   });
 

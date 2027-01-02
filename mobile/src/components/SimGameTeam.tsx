@@ -361,7 +361,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         defaultOpen
       >
         {bench.length === 0 ? (
-          <EmptyState icon="albums-outline" title="Empty bench" subtitle="Add free agents from the Players tab." />
+          <EmptyState title="Empty bench" subtitle="Add free agents from the Players tab." />
         ) : (
           bench.map((player) => (
             <SimRosterLine

@@ -47,7 +47,7 @@ describe("NewsPage", () => {
     try {
       vi.mocked(api.getLeagueAlerts).mockResolvedValue({ ok: true, items: [] } as never);
       render(<NewsPage />);
-      await screen.findByText("Couldn't find your league just now.");
+      await screen.findByText("Couldn't find your league just now");
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       expect(retry).toHaveBeenCalledTimes(1);
     } finally {

@@ -47,7 +47,7 @@ test('an empty starter slot is a real button with a label', () => {
 test('My Team shows the quiet strip when needs or league rank failed', () => {
   const screen = src('screens/MyTeamScreen.tsx');
   assert.match(screen, /needsQuery\.isError \|\| teamRankingsQuery\.isError/);
-  assert.match(screen, /Couldn't load your team's needs and league rank\./);
+  assert.match(screen, /Your team's needs and league rank didn't load\./);
 });
 
 // 4

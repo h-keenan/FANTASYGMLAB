@@ -975,7 +975,7 @@ export function DesignSystemContent() {
         </Spec>
         <Spec name="ErrorState" path="web-next/src/components/ErrorState.tsx" note="Message + Try again button.">
           <div className="flex" style={{ minHeight: 160 }}>
-            <ErrorState message="We could not load your league." onRetry={noop} />
+            <ErrorState message="Your league didn't load." onRetry={noop} />
           </div>
         </Spec>
         <Spec name="EmptyState" path="web-next/src/components/EmptyState.tsx">

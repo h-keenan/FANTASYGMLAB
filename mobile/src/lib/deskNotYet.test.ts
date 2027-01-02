@@ -78,7 +78,7 @@ test('a 500 with nothing saved is an error, not "coming soon"', async () => {
   await s.refresh();
   const a = avail(s);
   assert.equal(a.games, 'error');
-  assert.match(a.gamesNote ?? '', /could not load/);
+  assert.match(a.gamesNote ?? '', /didn't load/);
 });
 
 test('offline (network failure, no status) is a failure, never a 404', async () => {

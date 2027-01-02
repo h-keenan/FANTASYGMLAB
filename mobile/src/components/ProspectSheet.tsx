@@ -221,8 +221,7 @@ export default function ProspectSheet({
   const stats = (() => {
     if (!state.done) return <SkeletonBlock height={160} />;
     if (state.failed) return <EmptyState
-          icon="alert-circle-outline"
-          title="Could not load stats"
+          title="Stats didn't load"
           subtitle="Check your connection and try again."
           actionLabel="Try again"
           onPressAction={() => {
@@ -235,7 +234,7 @@ export default function ProspectSheet({
     if (seasons.length === 0 && !series) {
       return (
         <View style={styles.stack}>
-          <EmptyState icon="stats-chart-outline" title="No college stats yet" subtitle={NO_STATS_REASON} />
+          <EmptyState title="No college stats yet" subtitle={NO_STATS_REASON} />
           {source}
         </View>
       );
@@ -311,7 +310,7 @@ export default function ProspectSheet({
     if (recruiting.length === 0 && bits.length <= 1) {
       return (
         <View style={styles.stack}>
-          <EmptyState icon="person-outline" title="No profile yet" subtitle="Recruiting and hometown fill in weekly." />
+          <EmptyState title="No profile yet" subtitle="Recruiting and hometown fill in weekly." />
           {source}
         </View>
       );

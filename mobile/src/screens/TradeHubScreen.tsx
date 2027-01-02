@@ -502,7 +502,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
           ) : null}
           {activeError ? (
             <ErrorState
-              title="Couldn't load trade ideas"
+              title="Trade ideas didn't load"
               message={activeError}
               onRetry={() => (isForYou ? void load('auto', adUnlocks, lens) : void loadAllTrades({ reset: true }))}
               compact
@@ -510,7 +510,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
           ) : null}
           {showNotReady && !(hold && notReadyReason === 'trade_deadline_passed') ? (
             notReadyReason === 'trade_deadline_passed' ? (
-              <EmptyState icon="time-outline" title="Not ready yet" subtitle={DEADLINE_PASSED_MESSAGE} />
+              <EmptyState title="Not ready yet" subtitle={DEADLINE_PASSED_MESSAGE} />
             ) : (
               <NotReadyState
                 reason={notReadyReason ?? ''}
@@ -535,7 +535,6 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
         !activeLoading && !activeError && !showNotReady && !heroIdea && !(isForYou && hold && (ideas?.length ?? 0) === 0) ? (
           impactFilterActiveWithNoResults ? (
             <EmptyState
-              icon="filter-outline"
               title={`No ${impactFilter ? impactTagConfig(colors)[impactFilter]?.label ?? 'matching' : positionFilter} ideas`}
               subtitle="Clear the filter above to see every trade idea for this strategy."
               actionLabel="Show all"
@@ -546,7 +545,6 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
             />
           ) : (
             <EmptyState
-              icon="shuffle-outline"
               actionLabel={isForYou ? 'Build your own in Trade Finder' : undefined}
               onPressAction={isForYou ? () => navigation.navigate('Trades', { leagueId, leagueName, initialTab: 'search' }) : undefined}
               title={isForYou ? EMPTY_COPY.tradeIdeasNone : 'No trades yet'}
@@ -628,7 +626,7 @@ function AllTradesFooter({
   }
   return (
     <View>
-      {error ? <ErrorState title="Couldn't load more teams" message={error} onRetry={onLoadMore} compact /> : null}
+      {error ? <ErrorState title="More teams didn't load" message={error} onRetry={onLoadMore} compact /> : null}
       {error ? null : <Button label="Load More Teams" variant="secondary" onPress={onLoadMore} style={styles.loadMoreButton} />}
     </View>
   );

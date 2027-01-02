@@ -65,7 +65,7 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(toUserErrorMessage(err, "Could not load All Trades."));
+        setError(toUserErrorMessage(err, "All Trades didn't load."));
         setLoading(false);
       });
     return () => {
@@ -80,7 +80,7 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
     try {
       accept(await request(cursor, shown.current), false);
     } catch (err) {
-      setError(toUserErrorMessage(err, "Could not load more teams."));
+      setError(toUserErrorMessage(err, "More teams didn't load."));
     } finally {
       setLoadingMore(false);
     }

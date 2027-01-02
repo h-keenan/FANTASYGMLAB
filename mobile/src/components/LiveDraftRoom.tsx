@@ -252,7 +252,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
     return (
       <View style={styles.center}>
         <ErrorState
-          title="Couldn't load the live draft room"
+          title="The live draft room didn't load"
           message={discoveryError}
           onRetry={() => {
             setDiscovery(null);
@@ -297,7 +297,6 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
 
         {liveOrPaused.length === 0 ? (
           <EmptyState
-            icon="timer-outline"
             title="No live draft right now"
             subtitle={
               discovery.drafts.length === 0
@@ -333,7 +332,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
             {stateError ? (
               <ErrorState
                 compact
-                title="Couldn't load the board"
+                title="The board didn't load"
                 message={stateError}
                 onRetry={() => {
                   setStateError(null);
@@ -456,7 +455,7 @@ function DraftBoard({
       <View>
         <SectionHeading title="Who should I draft next?" icon="sparkles-outline" iconColor={topicColor(colors, 'players')} />
         {state.recommendations.length === 0 ? (
-          <EmptyState icon="bulb-outline" title="No recommendations yet" subtitle="They appear once the board has enough data." />
+          <EmptyState title="No recommendations yet" subtitle="They appear once the board has enough data." />
         ) : (
           <View style={styles.recList}>
             <RecommendationCard rec={state.recommendations[0]} primary styles={styles} colors={colors} onOpen={onOpenPlayer} />
@@ -511,7 +510,7 @@ function DraftBoard({
       <View>
         <SectionHeading title="Draft Board" icon="list-outline" iconColor={topicColor(colors, 'draft')} caption="Latest pick and your picks are highlighted." />
         {state.pick_rows.length === 0 ? (
-          <EmptyState icon="list-outline" title="No picks logged yet" subtitle="This board fills as Sleeper reports selections." />
+          <EmptyState title="No picks logged yet" subtitle="This board fills as Sleeper reports selections." />
         ) : (
           <AnimatedCard style={styles.listCard}>
             {[...state.pick_rows].reverse().map((row, index, all) => (
@@ -697,7 +696,7 @@ function RankingsBoard({
         }
       />
       {visible.length === 0 ? (
-        <EmptyState icon="people-outline" title="No available players loaded yet" subtitle="Try another filter or refresh in a moment." />
+        <EmptyState title="No players loaded yet" subtitle="Try another filter or refresh in a moment." />
       ) : (
         <AnimatedCard style={styles.listCard}>
           {visible.map((row, index) => {

@@ -48,7 +48,7 @@ describe("Account page loads its parts independently", () => {
   });
 
   it("a failed account read still offers Sign out and Delete account, and Try again brings the details back", async () => {
-    api.getMe.mockRejectedValueOnce(new Error("Could not load your account.")).mockResolvedValue(ME);
+    api.getMe.mockRejectedValueOnce(new Error("Your account didn't load.")).mockResolvedValue(ME);
     render(<AccountPage />);
     expect(await screen.findByTestId("account-details-failed")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();

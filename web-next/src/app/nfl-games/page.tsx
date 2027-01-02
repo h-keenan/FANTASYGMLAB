@@ -28,7 +28,7 @@ export default function NflGamesPage() {
 
   if (authLoading || !session || feed.state.status === "loading") return <LoadingScreen label="NFL games" layout="list" app />;
   if (feed.state.status === "error" || !live) {
-    return <ErrorState message={feed.state.status === "error" ? feed.state.message : "Could not load the games."} onRetry={feed.retry} />;
+    return <ErrorState message={feed.state.status === "error" ? feed.state.message : "The games didn't load."} onRetry={feed.retry} />;
   }
   return <NflGamesContent games={games} week={live.week} message={live.message} refreshFailed={feed.state.refreshFailed} onRefresh={feed.retry} />;
 }

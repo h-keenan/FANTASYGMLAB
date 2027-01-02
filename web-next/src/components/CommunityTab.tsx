@@ -41,7 +41,7 @@ export function CommunityTab() {
         : new Promise<CommunityRead>(() => {}),
     ready ? "feed" : "waiting",
     0,
-    (err) => toUserErrorMessage(err, "Could not load the feed."),
+    (err) => toUserErrorMessage(err, "The feed didn't load."),
   );
   const read = loadData(feed.state);
   // Edits belong to the read they were made on: a fresh read starts clean.
@@ -156,7 +156,7 @@ export function CommunityTab() {
 
   if (feed.state.status === "error" || !data) {
     return (
-      <ErrorState message={feed.state.status === "error" ? feed.state.message : "Could not load the feed."} onRetry={feed.retry} />
+      <ErrorState message={feed.state.status === "error" ? feed.state.message : "The feed didn't load."} onRetry={feed.retry} />
     );
   }
 

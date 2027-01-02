@@ -451,7 +451,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         <View style={common.stack}>
           <SectionHeading title="Queue" caption={`Auto-pick drafts from the top of your queue first. ${queue.ids.length}/${SIM_QUEUE_MAX}`} />
           {queued.length === 0 ? (
-            <EmptyState icon="list-outline" title="Nothing queued" subtitle="Tap Queue on any player to line up your picks." />
+            <EmptyState title="Nothing queued" subtitle="Tap Queue on any player to line up your picks." />
           ) : (
             queued.map((player, index) => (
               <SimPlayerLine
@@ -486,7 +486,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           ))}
         </View>
         {draft.your_roster.length === 0 ? (
-          <EmptyState icon="people-outline" title="No picks yet" subtitle="Tap a player to draft them." />
+          <EmptyState title="No picks yet" subtitle="Tap a player to draft them." />
         ) : (
           draft.your_roster.map((player) => {
             const justLanded = landed.ids.includes(player.id);
@@ -501,7 +501,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         {rosterSection}
         <SectionHeading title="Pick log" caption="Newest first. Steal and reach compare a pick to its ADP." />
         {recent.length === 0 ? (
-          <EmptyState icon="time-outline" title="No picks yet" subtitle="Picks show up here as the draft moves." />
+          <EmptyState title="No picks yet" subtitle="Picks show up here as the draft moves." />
         ) : (
           recent.map((pk) => {
             const line = (

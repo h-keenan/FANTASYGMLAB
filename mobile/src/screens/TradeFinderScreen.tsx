@@ -440,7 +440,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
           const result = await api.getLeagueMyTeam(leagueId, { lens });
           if (cancelled) return;
           if (result.reason) {
-            failRead(tradeHubReasonMessage(result.reason) ?? "Couldn't load your roster for this league.");
+            failRead(tradeHubReasonMessage(result.reason) ?? "Your roster for this league didn't load.");
           } else if (result.trade_window?.trade_deadline_passed) {
             // Past the league's trade deadline Trade Finder stops searching
             // for in-season trades (GET .../my-team's additive trade_window).
@@ -608,7 +608,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   if (rosterNotice) {
     return (
       <View style={[styles.center]}>
-        <EmptyState icon="time-outline" title="Trade Finder is closed" subtitle={rosterNotice} />
+        <EmptyState title="Trade Finder is closed" subtitle={rosterNotice} />
       </View>
     );
   }
@@ -629,7 +629,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   if (rosterError && roster.length === 0) {
     return (
       <View style={[styles.center]}>
-        <ErrorState title="Couldn't load your roster" message={rosterError} onRetry={() => setRosterReloadToken((n) => n + 1)} />
+        <ErrorState title="Your roster didn't load" message={rosterError} onRetry={() => setRosterReloadToken((n) => n + 1)} />
       </View>
     );
   }
@@ -652,11 +652,11 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
         ListHeaderComponent={
           <View>
         {rosterError ? <RefreshFailedStrip onRetry={() => setRosterReloadToken((n) => n + 1)} /> : null}
-        {picksFailed && !rosterError ? <RefreshFailedStrip text="Couldn't load your picks." testID="trade-finder-picks-failed" onRetry={() => setRosterReloadToken((n) => n + 1)} /> : null}
+        {picksFailed && !rosterError ? <RefreshFailedStrip text="Your picks didn't load." testID="trade-finder-picks-failed" onRetry={() => setRosterReloadToken((n) => n + 1)} /> : null}
         <StanceUnreadStrip leagueId={leagueId} />
         {roster.length > 0 && selectionCount === 0 ? <AppText style={styles.hint}>Select players or picks to start.</AppText> : null}
         {roster.length === 0 ? (
-          <EmptyState icon="people-outline" title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />
+          <EmptyState title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />
         ) : (
           <>
             <View style={styles.moduleGap}>

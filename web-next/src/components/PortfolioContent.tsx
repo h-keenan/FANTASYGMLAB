@@ -247,7 +247,7 @@ function FailedLeaguesNote({
       className="flex flex-col gap-1.5 px-3 py-2 text-sm"
       style={{ background: "var(--color-warning-soft)", border: "var(--border-width-default) solid var(--color-warning)", borderRadius: "var(--radius-panel)" }}
     >
-      <span>{`Couldn't load ${leagues.length} ${plural} right now. Everything else below is up to date.`}</span>
+      <span>{`${leagues.length} ${plural} didn't load. Everything else below is up to date.`}</span>
       {leagues.map((league) => (
         <div key={league.league_id} className="flex items-center justify-between gap-2">
           <span style={{ color: "var(--color-text-secondary)" }}>{league.league_name}</span>

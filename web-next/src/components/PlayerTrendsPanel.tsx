@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorCard } from "@/components/ErrorCard";
 import { Select } from "@/components/Input";
 import { useEffect, useState } from "react";
 
@@ -73,11 +74,7 @@ export function PlayerTrendsPanel({
     : [];
 
   if (!weeklyStats && loadError) {
-    return (
-      <p className="pqv-status-text" role="alert">
-        Couldn&apos;t load this player&apos;s weekly trends right now.
-      </p>
-    );
+    return <ErrorCard compact title="Weekly trends didn't load" />;
   }
   if (!weeklyStats) {
     // Skeleton sized to the real section below (name label, CHART_HEIGHT
