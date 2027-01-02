@@ -67,7 +67,7 @@ export function TradeOfferContent({
         if (isCurrent()) setResult(value);
       })
       .catch((err) => {
-        if (isCurrent()) setError(toUserErrorMessage(err, "The offer didn't build"));
+        if (isCurrent()) setError(toUserErrorMessage(err, "We couldn't build an offer"));
       });
   }, [gate, leagueId, playerId, lens]);
 
@@ -79,7 +79,7 @@ export function TradeOfferContent({
   if (error) {
     return (
       <main className="page-shell page-shell-desk">
-        <EmptyState title="The offer didn't build" subtitle={error} actionLabel="Try again" onAction={load} />
+        <EmptyState title="We couldn't build an offer" subtitle={error} actionLabel="Try again" onAction={load} />
       </main>
     );
   }

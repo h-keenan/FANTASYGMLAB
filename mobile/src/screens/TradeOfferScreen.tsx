@@ -88,7 +88,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
         .catch((err) => {
           if (!isCurrent()) return;
           if (quiet) setRefreshFailed(true);
-          else setError(toUserErrorMessage(err, "The offer didn't build"));
+          else setError(toUserErrorMessage(err, "We couldn't build an offer"));
         });
     },
     [gate, leagueId, playerId, lens],
@@ -134,7 +134,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
     return (
       <View style={[styles.root, { paddingTop: headerHeight + spacing.md }, styles.pad]}>
         <GridBackground />
-        <EmptyState title="The offer didn't build" subtitle={error} actionLabel="Try again" onPressAction={load} />
+        <EmptyState title="We couldn't build an offer" subtitle={error} actionLabel="Try again" onPressAction={load} />
       </View>
     );
   }
