@@ -19,8 +19,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** Files allowed to carry loading words or a spinner, each with the reason. Keep this list short; it should only shrink. */
 export const ALLOW = [
   { file: "web-next/src/components/SimGameContent.tsx", why: "native <option> text cannot hold a skeleton (league / team pickers)" },
-  { file: "web-next/src/components/PlayerNewsTab.tsx", why: "'Load more' button busy label" },
-  { file: "mobile/src/components/PlayerNewsSection.tsx", why: "'Load more' button busy label" },
   { file: "web-next/src/components/EspnImportForm.tsx", why: "import button busy label" },
   { file: "web-next/src/components/SleeperUsernameRelink.tsx", why: "save button busy label" },
   { file: "web-next/src/lib/dashboardLayout.ts", why: "pill/status string for the trade-ideas chip" },
