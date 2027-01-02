@@ -187,10 +187,23 @@ def test_the_existing_lobby_answers_are_byte_for_byte_what_they_were_before_real
     # re-recorded: the switches are taken out and checked on their own, and every other byte must still be what it was.
     added: list = []
     got = {name: [json.dumps(_without_autosub(json.loads(text), added), sort_keys=True) for text in texts] for name, texts in got.items()}
+    # The crest's colour slot (crest_slot, 2027-01) was added to each lobby and member: same rule, taken out and checked on its own.
+    slots: list = []
+    got = {name: [json.dumps(_without_crest_slot(json.loads(text), slots), sort_keys=True) for text in texts] for name, texts in got.items()}
     assert got == want
+    assert slots and all(type(slot) is int and slot >= 1 for slot in slots)
     assert added and all(one["label"] in ("Autosub", "Trades between AI GMs") for one in added)
     assert {one["label"] for one in added} == {"Autosub", "Trades between AI GMs"}
     assert {one["current"] for one in added if "current" in one} <= {True}  # a friends league (the only kind in these answers) starts with both ON
+
+
+def _without_crest_slot(obj, slots: list):
+    """``obj`` without any ``crest_slot``; each one taken out is put in ``slots``."""
+
+    if isinstance(obj, dict):
+        slots.extend(v for k, v in obj.items() if k == "crest_slot")
+        return {k: _without_crest_slot(v, slots) for k, v in obj.items() if k != "crest_slot"}
+    return [_without_crest_slot(v, slots) for v in obj] if isinstance(obj, list) else obj
 
 
 def _without_autosub(obj, added: list):

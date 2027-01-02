@@ -597,9 +597,10 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
     host = str(league["host_user_id"]) if league and league.get("host_user_id") else ""
     mine = next((m for m in members if str(m["user_id"]) == user_id), None)
     open_ids = [t for t in ((league or {}).get("open_seats") or []) if not any(str(m.get("tid") or "") == str(t) for m in members)]
+    kept = (crest_slots.league_slots(league, members) if league else None) or {}  # the moment between the start and the team ids: the slot the team is about to get
     out.update({
         "members": [{"team_name": _name(m, user_id) or "A manager", "is_host": str(m["user_id"]) == host, "is_you": str(m["user_id"]) == user_id,
-                     "team_id": str(m["tid"]) if m.get("tid") else None, "crest_slot": _slot_of(m.get("tid"))} for m in members],
+                     "team_id": str(m["tid"]) if m.get("tid") else None, "crest_slot": _slot_of(m.get("tid")) or kept.get(str(m["user_id"]))} for m in members],
         "seats_filled": len(members), "seats_open": len(open_ids), "ai_seats": max(0, int(row["teams"]) - len(members)), "can_start": False,
         "open_seats": _open_seats(leagues, lid, open_ids, league) if open_ids else [],
         "removed": any(str(m["user_id"]) == user_id and m.get("status") == "removed" for m in everyone),
