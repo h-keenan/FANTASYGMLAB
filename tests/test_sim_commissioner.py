@@ -195,6 +195,9 @@ def test_a_ranked_league_draws_digests_and_answers_are_exactly_what_they_were_be
                 out["cmd"] = core.run_command(store, lid, "u0", {"kind": "check_in", "command_id": "abcdefgh12", "expected_week": state.week}, now - timedelta(hours=3))
     out["digests"] = [t["digest"] for t in store.ticks(lid)]
     out["summary"] = league_views.summary(store.get(lid), store.members([lid])[lid], "u0")
+    # The summary's team_id (the crest's seat, 2027-01) was added after the golden was made: checked here and taken out before hashing.
+    mine = next(m for m in store.members([lid])[lid] if m["user_id"] == "u0")
+    assert out["summary"].pop("team_id") == str(mine["tid"])
     assert hashlib.sha256(json.dumps(out, sort_keys=True, default=str).encode()).hexdigest() == RANKED_GOLDEN
     row = store.get(lid)
     assert row["paused_at"] is None and row["game_time"] is None and row["open_seats"] == [] and row["rules"] is None and row["host_rev"] == 0

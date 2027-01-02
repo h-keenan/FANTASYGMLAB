@@ -230,7 +230,7 @@ function TradeLedger({ kit }: { kit: SimLeagueTradeKit }) {
 }
 
 /** AI-proposed offers: accept or decline. They expire when the week advances. */
-function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; kit: SimLeagueTradeKit | null; onOffer: (partner: string, get?: string, give?: string) => void; onCounterOffer: (partner: string, give: string[], get: string[], counterOf: string) => void }) {
+function Inbox({ drafting, ctx, teams, kit, onOffer, onCounterOffer }: { drafting?: boolean; ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; kit: SimLeagueTradeKit | null; onOffer: (partner: string, get?: string, give?: string) => void; onCounterOffer: (partner: string, give: string[], get: string[], counterOf: string) => void }) {
   const { gameId, call } = ctx;
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
@@ -373,7 +373,7 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
     return (
       <View style={common.stack}>
         {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
-        <EmptyState title="No offers right now" subtitle={ctx.game.phase === 'draft' ? 'Other teams may make you an offer during the draft, or you can send one.' : simAnswersLater(ctx.caps) ? 'Offers from AI teams and from other managers show up here. They run out after the week they were made.' : 'AI managers send at most a few offers a week. They show up here and expire when you advance.'} />
+        <EmptyState title="No offers right now" subtitle={drafting || ctx.game.phase === 'draft' ? 'Other teams may make you an offer during the draft, or you can send one.' : simAnswersLater(ctx.caps) ? 'Offers from AI teams and from other managers show up here. They run out after the week they were made.' : 'AI managers send at most a few offers a week. They show up here and expire when you advance.'} />
         {ctx.game.phase === 'draft' ? null : <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />}
       </View>
     );
@@ -841,7 +841,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
 }
 
 /** Trades tab: your inbox of AI offers and the offer builder. */
-export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: SimTradeSeed | null; onSeedUsed: () => void }) {
+export function SimTradesTab({ ctx, seed, onSeedUsed, drafting = false }: { /** Shown inside a draft room (the first draft or a yearly rookie draft). */ drafting?: boolean; ctx: SimCtx; seed: SimTradeSeed | null; onSeedUsed: () => void }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [mode, setMode] = useState<'inbox' | 'build' | 'block'>(seed ? 'build' : 'inbox');
@@ -886,7 +886,7 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
       />
       {!ctx.game.can_trade && mode === 'inbox' ? <AppText style={common.muted}>{simTradeClosedReason(ctx.game)}</AppText> : null}
       {mode === 'inbox' ? (
-        <Inbox ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode('build'); }} onCounterOffer={(partner, give, get, counterOf) => { setBlockSeed({ partner, fill: { give, get }, counterOf: kit ? counterOf : undefined }); setMode('build'); }} kit={kit} />
+        <Inbox drafting={drafting} ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode('build'); }} onCounterOffer={(partner, give, get, counterOf) => { setBlockSeed({ partner, fill: { give, get }, counterOf: kit ? counterOf : undefined }); setMode('build'); }} kit={kit} />
       ) : mode === 'block' ? (
         <SimBlockView
           ctx={ctx}

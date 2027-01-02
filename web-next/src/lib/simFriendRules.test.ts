@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  draftOrderStart, moveRef, refName, ruleLines, rulesBody, seatJoinBody, seatReasonMessage, seatStart, switchList, switchesBody, visitorSeatStage,
+  draftOrderStart, friendRuleRows, moveRef, refName, ruleLines, ruleShortValue, rulesBody, seatJoinBody, seatReasonMessage, seatStart, switchList, switchesBody, visitorSeatStage,
 } from "./simFriendRules";
 import {
   LOBBY_RULES, LOBBY_RULES_AS_HOST, LOBBY_RULES_AS_MEMBER, LOBBY_STARTED_NO_OPEN_SEATS, LOBBY_STARTED_ONE_OPEN_SEAT, LOBBY_STARTED_OPEN_SEATS, LOBBY_STARTED_REMOVED,
@@ -112,5 +112,28 @@ describe("the autosub switch", () => {
     const rules: LobbyRules = { ...host, autosub: sw(true) };
     EQ(switchesBody(rules, { autosub: false }), { autosub: false });
     EQ(switchesBody(rules, { autosub: true }), {});
+  });
+});
+
+describe("the AI team trades switch", () => {
+  const sw = (current: boolean) => ({ label: "Trades between AI GMs", current, text: current ? "AI GMs can make deals with each other" : "AI GMs do not trade with each other", editable: true });
+  const host = LOBBY_RULES_AS_HOST.rules as LobbyRules;
+  T("sits after best lineup in the switch list and the rules lines", () => {
+    const rules: LobbyRules = { ...host, best_lineup: { ...sw(true), label: "Best lineup every week" }, ai_team_trades: sw(false), autosub: { ...sw(true), label: "Autosub" } };
+    EQ(switchList(rules).map((s) => s.key), ["best_lineup", "ai_team_trades", "autosub"]);
+    EQ(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => l.key === "ai_team_trades"), [{ key: "ai_team_trades", label: "Trades between AI GMs", text: "AI GMs do not trade with each other" }]);
+  });
+  T("is a short row with its own name, On or Off, and the server sentence to open", () => {
+    const rows = friendRuleRows({ ...host, ai_team_trades: sw(false) }, LOBBY_RULES_AS_HOST.members).filter((r) => r.key === "ai_team_trades");
+    EQ(rows.map((r) => [r.label, r.value, r.glyph, r.detail]), [["AI GM trades", "Off", "trade", "AI GMs do not trade with each other"]]);
+    EQ(ruleShortValue("ai_team_trades", true, "x"), "On");
+  });
+  T("is absent with no gap from a server that does not send it", () => {
+    EQ(switchList(host).some((s) => s.key === "ai_team_trades"), false);
+  });
+  T("only a changed switch is sent", () => {
+    const rules: LobbyRules = { ...host, ai_team_trades: sw(false) };
+    EQ(switchesBody(rules, { ai_team_trades: true }), { ai_team_trades: true });
+    EQ(switchesBody(rules, { ai_team_trades: false }), {});
   });
 });

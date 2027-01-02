@@ -252,3 +252,18 @@ def test_an_offer_for_the_pick_on_the_clock_is_refused_at_once_in_words_and_neve
     other = "u1" if user != "u1" else "host"
     out = tpost(env, user, lid, "offer", partner=tid_of(env, lid, other), give=[locked], get=[picks(env, lid, other)[4]])
     assert out["ok"] is False and out["reason"] == "pick_on_clock" and "on the clock" in out["message"], out
+
+
+def test_a_friends_inbox_neither_lists_nor_counts_an_offer_that_ended_and_solo_counts_it_the_same_way():
+    """One rule for both: an ended offer is not counted. Solo still lists it marked as ended (tests/test_sim_draft_trades.py); a league drops it from the list."""
+
+    env, lid, users = room()
+    tid, mine, theirs = swap(env, lid, k=0)
+    base = f"/v1/sim/leagues/{lid}"
+    assert len(env.client.get(base + "/game/inbox", headers={"Authorization": "u1"}).json()["items"]) == 1
+    snap = core.get_snapshot(env.store, lid)
+    while mine in state_of(env, lid).pick_owner and theirs in state_of(env, lid).pick_owner:
+        env.clock[0] += timedelta(seconds=30)
+        live_draft.evaluate(env.store, env.store.get(lid), snap, env.clock[0])
+    body = env.client.get(base + "/game/inbox", headers={"Authorization": "u1"}).json()
+    assert body["items"] == [] and body["outgoing"] == []
