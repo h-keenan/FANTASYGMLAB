@@ -1,23 +1,14 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 
-import AppText from './AppText';
-import { leagueCrestColors, leagueInitials } from '../lib/leagueCrest';
+import Crest from './Crest';
 
 /**
- * The league's picture: its avatar when a caller has one, else the generated crest (a stable colour per league id with the league's
- * initials, lib/leagueCrest.ts). Twin of web-next's components/LeagueCrest.tsx.
+ * A league's picture: its avatar when a caller has one, else the league crest (a rounded square in a stable colour per league id with the
+ * league's initials, lib/simCrest.ts). Twin of web-next's components/LeagueCrest.tsx. Only for a league: a team is a TeamAvatar or
+ * SimTeamLogo, a person a FriendCrest or Crest kind="person".
  */
 export default function LeagueCrest({ leagueId, name, avatarUrl, size = 32 }: { leagueId?: string | null; name?: string | null; avatarUrl?: string | null; size?: number }) {
-  const dim = { width: size, height: size, borderRadius: size / 2 };
-  if (avatarUrl) return <Image source={{ uri: avatarUrl }} style={dim} cachePolicy="memory-disk" transition={0} recyclingKey={avatarUrl} accessibilityIgnoresInvertColors />;
-  const c = leagueCrestColors(leagueId || name);
-  return (
-    <View style={[styles.base, dim, { backgroundColor: c.fill }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="league-crest">
-      <AppText style={{ color: c.ink, fontWeight: '800', fontSize: Math.max(10, Math.round(size * 0.36)) }}>{leagueInitials(name)}</AppText>
-    </View>
-  );
+  if (avatarUrl) return <Image source={{ uri: avatarUrl }} style={{ width: size, height: size, borderRadius: size / 2 }} cachePolicy="memory-disk" transition={0} recyclingKey={avatarUrl} accessibilityIgnoresInvertColors />;
+  return <Crest kind="league" name={name} seed={leagueId || name} size={size} />;
 }
-
-const styles = StyleSheet.create({ base: { alignItems: 'center', justifyContent: 'center' } });

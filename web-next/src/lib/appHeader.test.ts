@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { filterLeagues, headerShowsTitle, headerTemplateFor, normalizeHeaderChips, repeatsLabel, ribbonCollapsed } from "./appHeader";
-import { leagueCrestColors, leagueCrestHue, leagueInitials } from "./leagueCrest";
 import { headerSlotsFor, headerTitleFor, TAB_PAGE_SEGMENTS, TAB_PAGE_TITLES } from "./appHeader";
 import { PAGE_TITLE_BY_SEGMENT } from "./navDestinations";
 
@@ -71,21 +70,5 @@ describe("appHeader rules", () => {
     const rows = [{ league_id: "1", league_name: "Donk" }, { league_id: "2", league_name: "The Revivalry" }, { league_id: "3", league_name: "Donkey Kong" }];
     expect(filterLeagues(rows, "donk", "3").map((r) => r.league_id)).toEqual(["3", "1"]);
     expect(filterLeagues(rows, "", "2")[0].league_id).toBe("2");
-  });
-});
-
-describe("leagueCrest", () => {
-  it("initials skip filler words", () => {
-    expect(leagueInitials("The Revivalry Dynasty Superflex League of Champions 2026")).toBe("RC");
-    expect(leagueInitials("Donk")).toBe("DO");
-    expect(leagueInitials("")).toBe("FD");
-  });
-  it("consecutive league ids spread across hues", () => {
-    const hues = new Set(["901", "902", "903", "904", "905", "906"].map((id) => Math.floor(leagueCrestHue(id) / 40)));
-    expect(hues.size).toBeGreaterThanOrEqual(4);
-  });
-  it("the colour is a stable hash of the id", () => {
-    expect(leagueCrestHue("1221647449446162432")).toBe(leagueCrestHue("1221647449446162432"));
-    expect(leagueCrestColors("a").fill).toMatch(/^hsl\(\d+ 62% 62%\)$/);
   });
 });

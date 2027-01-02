@@ -13,7 +13,7 @@ import { SimPlayerChip, SimSheet, SimTeamLink, SimTeamOpenContext, simToneColor 
 import { ScoreCard } from "@/components/ui/ScoreCard";
 import { scoreCardView } from "@/lib/scoreCard";
 import { Delta } from "@/components/ui/Delta";
-import { simCrestSpec } from "@/lib/simCrest";
+import { crestColor } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
 import {simStreakText,
   simFeedOpenLabel,
@@ -72,7 +72,7 @@ export function SimFaceTile({ player, size = 52, meta, caption, captionColor, on
 
 /** The team-identity hero: crest, name, season and week, record, streak (Delta), rank and the playoff chip. One card, not a stack. */
 export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: () => void }) {
-  const tint = simCrestSpec(model.name).primary;
+  const tint = crestColor(model.name);
   const body = (
     <>
       <SimTeamLogo name={model.name} size="sheet" label />
@@ -232,7 +232,7 @@ function FeedMark({ item, names, size }: { item: SimFeedItem; names: Record<stri
 export function SimFeedRow({ item, names, onOpen, last = false, showWeek = false }: { item: SimFeedItem; names: Record<string, string>; onOpen?: (item: SimFeedItem) => void; last?: boolean; showWeek?: boolean }) {
   const v = simFeedRowView(item, showWeek);
   return (
-    <li style={last ? undefined : { borderBottom: "var(--border-width-default) solid var(--color-border)" }} data-testid="sim-feed-row" data-kind={item.kind}>
+    <li className="narrow-stack" style={last ? undefined : { borderBottom: "var(--border-width-default) solid var(--color-border)" }} data-testid="sim-feed-row" data-kind={item.kind}>
       <ListRow
         avatar={<FeedMark item={item} names={names} size={40} />}
         title={v.title}

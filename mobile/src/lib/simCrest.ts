@@ -1,79 +1,39 @@
 /**
- * Fantasy Sim: generated team emblems. A team name deterministically picks a
- * shape, a pattern, a color pair and a letter, so every team keeps the same
- * crest everywhere (standings, matchup, trades, feed, scouting sheet) with no
- * stored art. Original artwork: simple geometric shields/badges, never a
- * real franchise's mark.
+ * The crest family: one picture language for everything that has no photo of its own.
  *
- * Pure and import-free, so web (inline SVG) and the app (react-native-svg)
- * render the same description (byte-identical twin, scripts/check_lib_twins.mjs).
- * Coordinates are in a 64x64 box.
+ * The shape says what it is (a team is a shield, a league a rounded square, a person a circle). The colour is one solid fill from one
+ * restrained palette, picked by a stable hash of the key, so the same team, league or person is the same colour on web and app, in
+ * every list, with no stored art. A faint inner rim and the initials in white finish it (one letter at 20px and below, and always
+ * one letter for a person). Every palette colour holds white text at 4.5:1 or better and none is red (scripts/check_verdict_colors.mjs).
+ *
+ * Pure and import-free, so web (inline SVG) and the app (react-native-svg) draw the same description (byte-identical twin,
+ * scripts/check_lib_twins.mjs). Coordinates are in a 64x64 box.
  */
 
-export type SimCrestShape = "shield" | "round" | "diamond" | "hex" | "pennant" | "banner";
-export type SimCrestPattern = "solid" | "stripe" | "chevron" | "split" | "bar";
+export type CrestKind = "team" | "league" | "person";
 
-export interface SimCrestSpec {
-  shape: SimCrestShape;
-  pattern: SimCrestPattern;
-  /** Field color. */
-  primary: string;
-  /** Pattern and rim color. */
-  secondary: string;
-  /** Letter color, picked for contrast against the field. */
-  ink: string;
-  /** Halo behind the letter so it stays readable over the pattern. */
-  halo: string;
-  letter: string;
-}
-
-export interface SimCrestArt {
-  viewBox: string;
-  outline: string;
-  /** Pattern shape (clipped to the outline by the renderer), or null for solid. */
-  pattern: string | null;
-  letter: string;
-  letterX: number;
-  letterY: number;
-  letterSize: number;
-}
-
-// Emblem artwork palette (not UI tokens): [field, accent] pairs chosen to read
-// on both the dark and light surfaces. No field is red: the colour-with-meaning rule (team colour is decoration, a red
-// primary becomes the dusty rose #b0788c = hsl(338 26% 58%), scripts/check_verdict_colors.mjs guards this list).
-const PALETTE: [string, string][] = [
-  ["#1d4ed8", "#facc15"],
-  ["#b0788c", "#f8fafc"],
-  ["#047857", "#fde68a"],
-  ["#6d28d9", "#fbbf24"],
-  ["#0e7490", "#fb923c"],
-  ["#0f766e", "#fef3c7"],
-  ["#334155", "#38bdf8"],
-  ["#b7791f", "#1e293b"],
-  ["#15803d", "#f1f5f9"],
-  ["#4338ca", "#34d399"],
-  ["#a16207", "#0f172a"],
-  ["#b0788c", "#fde68a"],
-  ["#0369a1", "#e0f2fe"],
-  ["#4d7c0f", "#facc15"],
+/** One solid fill per crest; white initials read on every one of them at 4.5:1 or better. */
+export const CREST_PALETTE: readonly string[] = [
+  "#1e4fa3",
+  "#0f6b5c",
+  "#6a3fa0",
+  "#8a4a1f",
+  "#2f6b2f",
+  "#0d6175",
+  "#7a3a5e",
+  "#4a5568",
+  "#3c47a8",
+  "#7a6212",
+  "#0b6a8f",
+  "#9a5b13",
 ];
-const SHAPES: SimCrestShape[] = ["shield", "round", "diamond", "hex", "pennant", "banner"];
-const PATTERNS: SimCrestPattern[] = ["solid", "stripe", "chevron", "split", "bar"];
 
-const OUTLINES: Record<SimCrestShape, string> = {
-  shield: "M32 3 L57 11 V32 C57 47 46 57 32 62 C18 57 7 47 7 32 V11 Z",
-  round: "M4 32 a28 28 0 1 0 56 0 a28 28 0 1 0 -56 0 Z",
-  diamond: "M32 2 L62 32 L32 62 L2 32 Z",
-  hex: "M32 2 L58 17 V47 L32 62 L6 47 V17 Z",
-  pennant: "M7 6 H57 V38 L32 61 L7 38 Z",
-  banner: "M7 5 H57 V57 L44.5 49 L32 58 L19.5 49 L7 57 Z",
-};
+export const CREST_INK = "#ffffff";
 
-const PATTERN_PATHS: Record<Exclude<SimCrestPattern, "solid">, string> = {
-  stripe: "M25 0 H39 V64 H25 Z",
-  chevron: "M0 26 L32 10 L64 26 V40 L32 24 L0 40 Z",
-  split: "M0 64 L64 0 V64 Z",
-  bar: "M0 40 H64 V50 H0 Z",
+const SHAPES: Record<CrestKind, string> = {
+  team: "M32 3.5C39 7.5 47.5 9.5 56 9.8C57.3 9.9 58 10.7 58 12V31C58 46.5 47.5 55.5 32 61.5C16.5 55.5 6 46.5 6 31V12C6 10.7 6.7 9.9 8 9.8C16.5 9.5 25 7.5 32 3.5Z",
+  league: "M18 4H46A14 14 0 0 1 60 18V46A14 14 0 0 1 46 60H18A14 14 0 0 1 4 46V18A14 14 0 0 1 18 4Z",
+  person: "M4 32a28 28 0 1 0 56 0a28 28 0 1 0 -56 0Z",
 };
 
 /** FNV-1a, 32 bit: stable across platforms and JS engines. */
@@ -86,56 +46,74 @@ export function simCrestHash(text: string): number {
   return h >>> 0;
 }
 
-const SKIP_WORDS = new Set(["the", "a", "an", "of", "team", "fc"]);
-
-/** The crest letter: the first letter of the first meaningful word. */
-export function simCrestLetter(name: string): string {
-  const words = name.replace(/[^A-Za-z0-9\s'-]/g, " ").split(/\s+/).filter(Boolean);
-  const word = words.find((w) => !SKIP_WORDS.has(w.toLowerCase())) ?? words[0] ?? "?";
-  return word[0].toUpperCase();
+/** The fill of a key: the same key is the same colour everywhere, forever. Case and padding do not matter. */
+export function crestColor(key: string | null | undefined): string {
+  const k = (key ?? "").trim().toLowerCase() || "?";
+  // A murmur-style finalizer so keys that differ in the last characters (ids, seats) still land on different colours.
+  let h = simCrestHash(k);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0x5bd1e995) >>> 0;
+  h ^= h >>> 15;
+  return CREST_PALETTE[(h >>> 0) % CREST_PALETTE.length];
 }
 
-function luminance(hex: string): number {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const FILLER = /^(the|a|an|of|and|team|fc|league|dynasty|fantasy|football|superflex|ppr|\d+)$/i;
+const isAlnum = (c: string) => /[\p{L}\p{N}]/u.test(c);
+const firstLetter = (word: string): string => Array.from(word).find(isAlnum)?.toUpperCase() ?? "";
+
+/**
+ * The letters on a crest. A person always gets one (the first letter of the name, a leading @ skipped). A team or league gets two
+ * (first letters of the first two meaningful words, or the first two letters of a single word) and one at 20px and below.
+ * Works on code points, so a name ending in an emoji never yields half a surrogate pair. Nothing to show gives "?".
+ */
+export function crestInitials(kind: CrestKind, name: string | null | undefined, size = 32): string {
+  const raw = (name ?? "").trim();
+  const words = raw.split(/\s+/).filter((w) => Array.from(w).some(isAlnum));
+  if (words.length === 0) return "?";
+  if (kind === "person" || size <= 20) return firstLetter(words.find((w) => !FILLER.test(w)) ?? words[0]) || "?";
+  const real = words.filter((w) => !FILLER.test(w));
+  const use = real.length > 0 ? real : words;
+  if (use.length === 1) return Array.from(use[0]).filter(isAlnum).slice(0, 2).join("").toUpperCase() || "?";
+  return (firstLetter(use[0]) + firstLetter(use[1])).toUpperCase();
 }
 
-const LIGHT_INK = "#ffffff";
-const DARK_INK = "#111827";
-
-export function simCrestSpec(name: string): SimCrestSpec {
-  const key = (name || "?").trim().toLowerCase();
-  const h = simCrestHash(key);
-  const [primary, secondary] = PALETTE[h % PALETTE.length];
-  const ink = luminance(primary) > 0.3 ? DARK_INK : LIGHT_INK;
-  return {
-    shape: SHAPES[(h >>> 4) % SHAPES.length],
-    pattern: PATTERNS[(h >>> 9) % PATTERNS.length],
-    primary,
-    secondary,
-    ink,
-    halo: ink === LIGHT_INK ? DARK_INK : LIGHT_INK,
-    letter: simCrestLetter(name || "?"),
-  };
+export interface CrestArt {
+  viewBox: string;
+  kind: CrestKind;
+  outline: string;
+  fill: string;
+  ink: string;
+  text: string;
+  textX: number;
+  textY: number;
+  fontSize: number;
+  /** The faint inner rim: a white stroke drawn twice this wide and clipped to the outline. */
+  rimWidth: number;
+  rimOpacity: number;
 }
 
-export function simCrestArt(spec: SimCrestSpec): SimCrestArt {
+/** Everything a renderer needs. `key` picks the colour (a team name, a league id, a person's seed); `name` supplies the letters. */
+export function crestArt(kind: CrestKind, key: string | null | undefined, name: string | null | undefined, size = 32): CrestArt {
+  const text = crestInitials(kind, name, size);
   return {
     viewBox: "0 0 64 64",
-    outline: OUTLINES[spec.shape],
-    pattern: spec.pattern === "solid" ? null : PATTERN_PATHS[spec.pattern],
-    letter: spec.letter,
-    letterX: 32,
-    letterY: spec.shape === "pennant" || spec.shape === "banner" ? 41 : 43,
-    letterSize: 30,
+    kind,
+    outline: SHAPES[kind],
+    fill: crestColor(key ?? name),
+    ink: CREST_INK,
+    text,
+    textX: 32,
+    textY: kind === "team" ? 40 : 41,
+    fontSize: text.length > 1 ? 25 : 31,
+    rimWidth: 5,
+    rimOpacity: 0.28,
   };
 }
 
 /** Plain-language description for screen readers. */
-export function simCrestLabel(name: string): string {
-  return `${name || "Team"} emblem`;
+export function crestLabel(kind: CrestKind, name: string | null | undefined): string {
+  const n = (name ?? "").trim();
+  if (kind === "league") return `${n || "League"} league emblem`;
+  if (kind === "person") return `${n || "Player"} profile picture`;
+  return `${n || "Team"} emblem`;
 }

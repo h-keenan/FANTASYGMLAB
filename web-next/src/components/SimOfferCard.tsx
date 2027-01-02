@@ -13,7 +13,7 @@ import { simScaleAsset } from "@/lib/tradeScale";
 import { PlayerBadge } from "@/components/ui/PlayerBadge";
 import { simIsPick, simPickShortLabel, simPickViaLine, type SimGamePlayer, type SimInboxItem, type SimPickAsset, type SimTradeAsset } from "@/lib/simGame";
 import { simOfferButtonState } from "@/lib/simOfferButtons";
-import { simFaceMeta, simOfferChips, simOfferExpiry } from "@/lib/simHomeView";
+import { simFaceMeta, simOfferChips, simOfferExpiry, simOfferMessage } from "@/lib/simHomeView";
 import type { SimLeagueRosterTeam } from "@/lib/simGame";
 
 const EYEBROW = { letterSpacing: "var(--letter-spacing-badge)" } as const;
@@ -104,6 +104,7 @@ export function SimOfferCard({
   const btn = { ...simOfferButtonState(busy, busyAction, canAct), ...(ended ? { declineDisabled: busy } : {}) };
   const note = ended ? item.draft?.ended_text : item.draft?.ends_text;
   const chips = simOfferChips(item, me, partner);
+  const quote = simOfferMessage(item);
   // A person's team has no AI persona: only an AI team (or a solo game's team) shows one.
   const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(" \u00b7 ") : null;
   const line = tradeJoin([item.draft ? null : simOfferExpiry(item.expires_week, week), meta], " \u00b7 ");
@@ -128,9 +129,9 @@ export function SimOfferCard({
         get={item.you_get.map((a) => simTradeCardAsset(a, onOpenPlayer))}
         send={item.you_give.map((a) => simTradeCardAsset(a, onOpenPlayer))}
         reason={
-          item.message || chips.length > 0 || roomSpots > 0 || (!canTrade && closedReason) || note ? (
+          quote || chips.length > 0 || roomSpots > 0 || (!canTrade && closedReason) || note ? (
             <span className="flex flex-col gap-2">
-              {item.message ? <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{`\u201c${item.message}\u201d`}</span> : null}
+              {quote ? <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{`\u201c${quote}\u201d`}</span> : null}
               {chips.length > 0 ? (
                 <span className="flex flex-wrap items-center gap-1.5" data-testid="sim-offer-chips">
                   {chips.map((c) =>

@@ -73,7 +73,7 @@ describe("the header button, per place", () => {
     expect(button()).toHaveTextContent("Corner Booth");
     expect(button()).toHaveTextContent("Dynasty");
     expect(button()).toHaveAttribute("aria-label", "Corner Booth, Dynasty. Switch league or game");
-    expect(screen.getByTestId("league-crest")).toBeInTheDocument();
+    expect(screen.getByTestId("crest-league")).toBeInTheDocument();
     await waitFor(() => expect(supabase.from).toHaveBeenCalled());
   });
 

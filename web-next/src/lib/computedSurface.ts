@@ -236,6 +236,19 @@ export function offerGainLines(offer: { you_gain?: string | null; they_gain?: st
   };
 }
 
+/**
+ * The offer's reasons without what the card already shows: the lineup-points line (the gain split says "+8.0 pts") and the "You send
+ * 3,800 in value and get 3,900 back" line (both side totals are on the card), so each fact is stated once.
+ */
+export function offerWhyLines(offer: { lineup_points?: number | null; why?: readonly string[] | null }): string[] {
+  const pointsShown = typeof offer.lineup_points === "number" && Number.isFinite(offer.lineup_points) && Math.abs(offer.lineup_points) >= 1;
+  return (offer.why ?? []).filter((line) => {
+    const t = line.trim();
+    if (pointsShown && /^This (adds|costs) about \d+ lineup points\b/.test(t)) return false;
+    return !/^You send [\d,]+ in value and get [\d,]+ back\.?$/.test(t);
+  });
+}
+
 // ---- GM Plan header / Today ----------------------------------------------------------------------------------
 
 /**

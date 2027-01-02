@@ -43,8 +43,8 @@ import {
 } from '../lib/simGame';
 import type { SimTab } from '../lib/simGameFlow';
 import type { TradeLink } from '../lib/simFriendTrades';
-import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel, playsLabel } from '../lib/simLeagues';
-import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings, seatAwayLine } from '../lib/simMySettings';
+import { LEAGUE_HELD_SHORT, LEAGUE_TAKE_BACK, awayTakenShortText, awayWarning, commandsClosed, gameTimeLabel, playsLabel } from '../lib/simLeagues';
+import { MY_SETTINGS_LINK, hasMySettings, seatAwayLine } from '../lib/simMySettings';
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from '../lib/simSource';
 import { useSimGameRequest } from '../lib/useSimGameRequest';
@@ -92,22 +92,29 @@ function SimLeagueSeatNote({ id, week, caps, onBack, onSettings }: { id: string;
   const mine = hasMySettings(caps.my_settings) ? caps.my_settings : null;
   // This person switched the AI off for their own team, so nobody runs it: say that, not that an AI GM does.
   const heldByChoice = mine != null && !mine.ai_cover.on && !mine.ai_cover.by_commissioner;
+  const back = async () => {
+    const out = await cmd.run({ kind: 'check_in' }, week);
+    if (out && out.kind !== 'retry') onBack();
+  };
+  const disabledReason = caps.closed ? 'Moves are closed until game time passes.' : undefined;
+  if (taken) {
+    // Already taken: one short line and a quiet way back, so the page's own content (an offer, the lineup) stays on screen.
+    return (
+      <Surface primary>
+        <View style={common.stack} testID="ai-seat">
+          <AppText style={common.small} accessibilityLiveRegion="polite">{heldByChoice ? LEAGUE_HELD_SHORT : awayTakenShortText(caps.away)}</AppText>
+          <Button label={LEAGUE_TAKE_BACK} variant="secondary" size="sm" loading={cmd.busy} disabled={caps.closed} disabledReason={disabledReason} onPress={back} />
+          {mine ? <Button label={MY_SETTINGS_LINK} variant="ghost" size="sm" onPress={onSettings} testID="ai-seat-settings" /> : null}
+        </View>
+      </Surface>
+    );
+  }
   return (
     <Surface primary>
-      <View style={common.stack} testID={taken ? 'ai-seat' : 'away-warning'}>
+      <View style={common.stack} testID="away-warning">
         {warn ? <AppText style={common.bodyStrong}>{warn.title}</AppText> : null}
-        <AppText style={common.small} accessibilityLiveRegion="polite">{warn ? warn.line : heldByChoice ? MY_SETTINGS_AWAY_NO_AI : awayTakenText(caps.away)}</AppText>
-        <Button
-          label={warn ? warn.button : LEAGUE_TAKE_BACK}
-          loading={cmd.busy}
-          disabled={caps.closed}
-          disabledReason={caps.closed ? 'Moves are closed until game time passes.' : undefined}
-          onPress={async () => {
-            const out = await cmd.run({ kind: 'check_in' }, week);
-            if (out && out.kind !== 'retry') onBack();
-          }}
-        />
-        {mine ? <Button label={MY_SETTINGS_LINK} variant="ghost" size="sm" onPress={onSettings} testID="ai-seat-settings" /> : null}
+        <AppText style={common.small} accessibilityLiveRegion="polite">{warn?.line}</AppText>
+        <Button label={warn?.button ?? ''} loading={cmd.busy} disabled={caps.closed} disabledReason={disabledReason} onPress={back} />
       </View>
     </Surface>
   );

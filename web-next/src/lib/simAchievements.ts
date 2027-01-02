@@ -87,39 +87,6 @@ export function simAchievementColor(a: Pick<SimAchievement, "rarity" | "tone" | 
   return "var(--color-success)";
 }
 
-/** The SimGlyph a server icon key draws (the app has one glyph set; every key maps to one of its names). */
-export function simAchievementGlyph(icon: string): "trophy" | "hot" | "cold" | "team" | "matchup" | "alert" | "standings" | "trade" | "waiver" | "check" | "bye" {
-  switch (icon) {
-    case "trophy":
-    case "crown":
-      return "trophy";
-    case "flame":
-      return "hot";
-    case "snow":
-      return "cold";
-    case "bolt":
-    case "rocket":
-    case "star":
-      return "trophy";
-    case "shield":
-      return "team";
-    case "target":
-      return "matchup";
-    case "heart":
-      return "alert";
-    case "fall":
-      return "standings";
-    case "swap":
-      return "trade";
-    case "wand":
-      return "waiver";
-    case "calendar":
-      return "bye";
-    default:
-      return "check";
-  }
-}
-
 /** "S3 2028 · Wk 14" (a career badge with no date yet is ""). */
 export function simAchievementDate(a: Pick<SimAchievement, "season_label" | "week" | "unlocked">): string {
   if (!a.unlocked) return "";

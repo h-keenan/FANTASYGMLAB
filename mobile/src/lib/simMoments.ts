@@ -259,23 +259,5 @@ export function simWeekStamp(recap: RecapLike | null | undefined): SimWeekStamp 
   return { letter, tone: letter === "W" ? "good" : "neutral", caption, note, yours: g.your_pts, theirs: g.opp_pts, opponent: g.opponent_name ?? "" };
 }
 
-interface AchievementLike {
-  key?: string;
-  icon?: string;
-  detail?: string;
-  tier?: number | null;
-  progress?: { target?: number } | null;
-}
-
-/** The number a streak badge shows in its disc ("5" for a 5-win streak); null for every other badge. */
-export function simStreakNumber(a: AchievementLike | null | undefined): number | null {
-  if (!a || !/(^|_)streak$/.test(String(a.key ?? "")) ) return null;
-  const fromDetail = /(\d+)/.exec(String(a.detail ?? ""));
-  if (fromDetail) return Number(fromDetail[1]);
-  if (typeof a.tier === "number" && a.tier > 0) return a.tier;
-  if (a.progress && typeof a.progress.target === "number") return a.progress.target;
-  return null;
-}
-
 // Banners say things about one account's leagues: gone when the signed-in account changes.
 registerAccountCacheReset(() => simNoticeStore.clear());

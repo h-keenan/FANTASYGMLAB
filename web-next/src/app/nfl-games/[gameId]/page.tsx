@@ -9,7 +9,7 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { NflGameContent, type NflGameHeader } from "@/components/NflGameContent";
 import { useAuth } from "@/context/AuthContext";
 import { gameViews, keyPlayersGameId } from "@/lib/deskView";
-import { keyPlayersPlan } from "@/lib/gameKeyPlayers";
+import { keyPlayersPlan, startersLeagues } from "@/lib/gameKeyPlayers";
 import { sendSignedOutVisitorToSignIn } from "@/lib/landingEntry";
 import { loadData } from "@/lib/loadState";
 import { NFL_GAMES_PATH, findGameView, parseGameRef } from "@/lib/nflGames";
@@ -36,7 +36,7 @@ export default function NflGamePage() {
   const keys = useGameKeyPlayers(live ? keyId : null, found?.game.state ?? undefined);
   const starters = found?.game.your_starters;
   const yoursIds = useMemo(() => new Set((starters ?? []).map((s) => s.player_id)), [starters]);
-  const plan = keyPlayersPlan({ data: keys.data, pending: keys.pending, error: keys.error, yoursIds });
+  const plan = keyPlayersPlan({ data: keys.data, pending: keys.pending, error: keys.error, yoursIds, yourLeagues: startersLeagues(starters ?? []) });
 
   const backToGames = () => router.push(NFL_GAMES_PATH);
   if (!ref) {

@@ -49,8 +49,10 @@ function droppable(part: MetaPart): boolean {
 
 /** The parts that fit `availablePx` after dropping in ladder order (all of them when width is unknown). */
 export function fitMetaParts(parts: readonly MetaPart[], availablePx: number | null | undefined, fontPx = 13): MetaPart[] {
-  if (availablePx == null || !(availablePx > 0)) return [...parts];
-  let kept = [...parts];
+  // A part with no words is not a part: keeping it would draw a joint with nothing after it (" ·" before PROJ).
+  const present = parts.filter((p) => p.text.trim() !== "");
+  if (availablePx == null || !(availablePx > 0)) return present;
+  let kept = [...present];
   for (const key of META_DROP_ORDER) {
     if (estimateMetaWidth(kept, fontPx) <= availablePx) break;
     const at = kept.findIndex((p) => p.key === key && droppable(p));

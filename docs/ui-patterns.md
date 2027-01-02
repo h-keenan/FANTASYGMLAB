@@ -798,7 +798,7 @@ sentence", ...]`. Cards now also carry `schema: 2` and `rows` with these fields:
 
 Also fixed on the way: `TeamAvatar` built its initials from UTF-16 units, so a team name ending in an
 emoji produced half a surrogate pair (a broken glyph, and a server/client HTML mismatch that failed
-hydration). It now uses `lib/teamInitials.ts` (code points; lib twin), on web and mobile.
+hydration). It now uses the code-point-safe initials of `lib/simCrest.ts` (`crestInitials`; lib twin), on web and mobile.
 
 Not done in this pass (the audit's full Draft Center redesign, section 6.4): merging the five cards into a
 Buyers / Sellers / Pivot / Pick-rich segmented control, deleting the all-caps label bars, merging Partner
@@ -1598,10 +1598,10 @@ One pure lib twin, `lib/simAchievements.ts` (byte-identical web/app, `check_lib_
   claim that landed him).
 
 ## Team identity (Fantasy Sim)
-A sim team is its generated logo (`SimCrest`, shape/pattern/colours seeded from the name, `lib/simCrest.ts`) plus its name, rendered ONLY
+A sim team is its generated logo (`SimCrest`, the team shield in one palette colour hashed from the name, `lib/simCrest.ts`) plus its name, rendered ONLY
 through `components/SimTeamIdentity.tsx` (web + app): `SimTeamIdentity` = logo + name (`stacked`, `hideName`, `isYou`), `SimTeamLogo` = the
 logo alone for layouts that print the name themselves, `SimTeamLink` (in SimGameParts) = the tappable identity that opens the team sheet.
-Never `TeamAvatar` (that is the real-league initials circle) and never `<SimCrest>` directly.
+Never `TeamAvatar` (that is the real-league picture, with the same team shield when it has none) and never `<SimCrest>` directly.
 
 | Size slot | px | Use |
 | --- | --- | --- |
@@ -1744,7 +1744,7 @@ Rebuilt 2026-11-14 from the shared templates (coridian_: "this page is also very
 - **Rule: a label appears once.** The bottom pill (and its family strip) names a tab page, so its header does not: `lib/appHeader.ts` (`headerShowsTitle`, `TAB_PAGE_SEGMENTS`, twin on the app) decides, `headerGuard.test.ts` enforces. Hero kickers never repeat the page ("THIS WEEK", "YOUR TEAM"); module titles never repeat the page ("Free agents", not "Waivers").
 - **Root template** (`ShellHeader`, web phone shell): league identity (crest, the league name wrapping, lens) opening the **league switcher sheet**, search, bell, and a **context ribbon** of at most four glanceable chips the page registers with `useHeaderContext(chips)` (`lib/headerContext.ts`; `StatusHeader` registers its ring and stats, Trades and League Rankings register theirs). The ribbon folds after 24px of scroll (`ribbonCollapsed`, hysteresis, off under reduced motion). **Detail template**: back, title, "?" slot, small crest button, search, bell.
 - **League switcher** (`LeagueSwitcherSheet`, on the shared `Sheet`: Escape, phone Back, outside tap and swipe close through the overlay manager): league cards with crest, full name (wraps, never ellipsized), current league marked, search from 6 leagues (`SWITCHER_SEARCH_FROM`), Connect a league, Fantasy Sim games, the sample league, the lens as a segmented control, and a clear "Couldn't load" state with Try again (`useSavedLeagues`). App: `LeagueSwitcherHeaderButton` (same rows, crest, search, sample league, error + retry).
-- **League crest** (`LeagueCrest`, `lib/leagueCrest.ts` twin): the league's avatar when a caller has one, else a generated disc (initials, a stable hue hashed from the league id, same on web and app).
+- **Crest family** (`Crest`, `lib/simCrest.ts` twin, web and app): the shape says what it is (a team is a shield, a league a rounded square, a person a circle), one solid colour from one restrained palette (stable hash of the key, all hold white initials at 4.5:1, no red), a faint inner rim, two white initials (one at 20px and below, always one for a person). `SimCrest` / `SimTeamLogo` and `TeamAvatar` (no picture) draw the team shield, `LeagueCrest` the league square (its avatar when a caller has one), `FriendCrest` and `Crest kind="person"` the circle. A real picture stays a round picture. Never use `LeagueCrest` for a team or a person.
 - **Plan status (all seven phases shipped, 2026-11-17)**: 1 foundations (#1961), 2 league switcher sheet, 3 root template, 4 sheet/popup chrome (#2065), 5 Sim game header on one row (#1963), 6 immersive variant, 7 legacy header retired + one title source (#2066 and the retire/immersive PR). Detail pages are the shell's detail template (web) and the native header title (app); sheets and popups are phase 4.
 - **Sheet / popup chrome (phase 4)**: `ui/SheetChrome.tsx` (app `components/SheetChrome.tsx`): `SheetCloseButton` (the one round glass X: `corner` on hero-style sheets, `inline` in a row) and `SheetHeader` (leading, title, subtitle, actions, close). `Sheet`, `PopupShell` (team / manager / player popups, the Sim player card), PQV (its close button only), the trade picker, the Sim claim sheet and, on the app, the percentile explorer and manager profile all use them. `headerGuard.test.ts` fails on a bespoke `pqv-close` / `ui-sheet-close`.
 - **Immersive pages (phase 6)**: landing / sign-in, onboarding, paywall, connect-a-league and the live draft room (`IMMERSIVE_SEGMENTS`, `headerSlotsFor("immersive")` in `lib/appHeader.ts`): minimal chrome, back + title + the page's "?" only; no league identity, ribbon, crest, search or bell, on the phone shell and on the wide bar (brand + account). The Sim game keeps its own one-row header.
@@ -1925,7 +1925,7 @@ Twin view model `lib/simArcView.ts` (byte-identical, tests in `web-next/src/lib/
 | Weekly awards page | `SimArcParts.tsx` `SimAwardsList` | same | player of the week, best manager, biggest upset, hard luck; each a fact of that week; gold is the award colour |
 | Season arc | `SimRaceChart`, `SimPictureList`, `SimPathBlock`, `SimSeasonArcBody` (Home arc card opens it in a sheet) | same | rank by week from the standings the recaps already store, playoff cut dashed, picture with bye / over cut / on the line / back / clinched (clinch and elimination only when certain), the engine's playoff-odds estimate labelled as an estimate, path difficulty by the opponent's rank thirds |
 | Rivalry | `SimRivalryCard` | same | needs two meetings; the head-to-head is recorded going forward and always says "since Season N, Week W" |
-| Colour | | | injuries, a decline and a trailing margin are amber, never red; sim crest palettes have no red field (`scripts/check_verdict_colors.mjs` guards `simCrest.ts`) |
+| Colour | | | injuries, a decline and a trailing margin are amber, never red; crest palettes have no red field (`scripts/check_verdict_colors.mjs` guards `simCrest.ts`) |
 
 New persisted state (all display history, outside the state digest, absent in older saves): `state.awards`, `state.h2h_user`, `state.h2h_since`.
 
@@ -2029,3 +2029,6 @@ One `TradeCard` per platform (`web-next/src/components/ui/TradeCard.tsx`, `mobil
 - **Sim** shows no hidden value: no verdict, no value line, no totals; Accept / Counter / Decline sit under the card with every existing disabled state, warning and confirm step.
 - **Past deals** (history, shared, community, recap, GM Plan, briefing): `ExchangeSide` / `ExchangePair` use the same side look, what you get first, one column. A deal between two other teams names the teams (`tradeSideLabels`, "Harbor Foxes got") with neutral labels.
 - **Not the card:** three or more team deals (`MultiTeam*`) keep their layout and only reuse the rows; the Trade Analyzer and the sim builder (`TradeScale`) stay builders; the share pictures are separate.
+
+
+**Sim badges** (`SimAchievementBadge`, `lib/simBadge.ts` twin): one line-drawn symbol per achievement key of `modules/sim/game_achievements.py` (a number where the number is the point: win or loss streak, 2x, 3x). Epic is gold with a dark symbol, rare teal with white, common and every bad badge neutral (never red or green), locked the same symbol in a muted outline. The rarity word stays in the row. An unknown key draws a trophy. `lib/simBadge.test.ts` reads the Python file, so a new key fails until it has a symbol.

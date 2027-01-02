@@ -15,7 +15,7 @@ import { simScaleAsset } from '../lib/tradeScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { TRADES_AI_TAG } from '../lib/simFriendTrades';
 import { simIsPick, simPickShortLabel, simPickViaLine, type SimGamePlayer, type SimInboxItem, type SimLeagueRosterTeam, type SimPickAsset, type SimTradeAsset } from '../lib/simGame';
-import { simFaceMeta, simOfferChips, simOfferExpiry } from '../lib/simHomeView';
+import { simFaceMeta, simOfferChips, simOfferExpiry, simOfferMessage } from '../lib/simHomeView';
 import { simOfferButtonState } from '../lib/simOfferButtons';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
@@ -68,10 +68,11 @@ export function SimOfferCard({ item, week, me, partner, busy, busyAction = null,
   const btn = { ...simOfferButtonState(busy, busyAction, canTrade && !ended), ...(ended ? { declineDisabled: busy } : {}) };
   const note = ended ? item.draft?.ended_text : item.draft?.ends_text;
   const chips = simOfferChips(item, me, partner);
+  const quote = simOfferMessage(item);
   // A person's team has no AI persona: only an AI team (or a solo game's team) shows one.
   const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' \u00b7 ') : null;
   const line = tradeJoin([item.draft ? null : simOfferExpiry(item.expires_week, week), meta], ' \u00b7 ');
-  const hasReason = Boolean(item.message) || chips.length > 0 || roomSpots > 0 || Boolean(note);
+  const hasReason = Boolean(quote) || chips.length > 0 || roomSpots > 0 || Boolean(note);
   return (
     <View testID="sim-offer-card">
       <TradeCard
@@ -95,7 +96,7 @@ export function SimOfferCard({ item, week, me, partner, busy, busyAction = null,
         reason={
           hasReason ? (
             <View style={styles.reasonStack}>
-              {item.message ? <AppText style={styles.note}>{`\u201c${item.message}\u201d`}</AppText> : null}
+              {quote ? <AppText style={styles.note}>{`\u201c${quote}\u201d`}</AppText> : null}
               {chips.length > 0 ? (
                 <View style={styles.chips} testID="sim-offer-chips">
                   {chips.map((c) => (c.delta !== undefined ? <Delta key="delta" pill value={c.delta} decimals={1} label="proj / game" testID="sim-offer-delta" /> : <ToneBadge key={c.label} label={c.label} color={simToneColor(c.tone, colors)} />))}

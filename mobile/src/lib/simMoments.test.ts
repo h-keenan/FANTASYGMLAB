@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerPush, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simCelebrationsParse, simCelebrationsSerialize, simPickMomentGrade, simStreakNumber, simWeekStamp, simNoticePush, simNoticeAnnouncement, simNoticeStore } from './simMoments.ts';
+import { simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerPush, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simCelebrationsParse, simCelebrationsSerialize, simPickMomentGrade, simWeekStamp, simNoticePush, simNoticeAnnouncement, simNoticeStore } from './simMoments.ts';
 
 test('Celebrations defaults to on', () => {
   assert.equal(simCelebrationsParse(null), true);
@@ -17,11 +17,6 @@ test('pick grade and week stamp', () => {
   });
   assert.equal(stamp?.caption, '4-2, up to 3rd');
   assert.equal(stamp?.note, 'J. Pruitt led you with 31.4');
-});
-
-test('streak badge number', () => {
-  assert.equal(simStreakNumber({ key: 'win_streak', detail: '5 wins in a row (through week 7).' }), 5);
-  assert.equal(simStreakNumber({ key: 'closest_win', detail: 'Won by 0.4' }), null);
 });
 
 test('simBoardRows holds back the pick being revealed until it is revealed', () => {
