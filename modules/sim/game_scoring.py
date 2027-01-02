@@ -37,7 +37,8 @@ _MODEL_MODULES = {
     "player-model-7": "modules.sim.player_model_v7",  # frozen copy: + rookie year-1 outcome variance, steady-state injuries
     "player-model-8": "modules.sim.player_model_v8",  # frozen copy: + shallower, rarer busts for top-tier players (the season low tail)
     "player-model-9": "modules.sim.player_model_v9",  # frozen copy: + teammates move together, backups inherit the lead role, real kickers, real injury rates
-    "player-model-10": "modules.sim.player_model",  # + game-day status (Questionable, late scratches), real rookies, breakouts, receivers that do not move together
+    "player-model-10": "modules.sim.player_model_v10",  # frozen copy: + game-day status (Questionable, late scratches), real rookies, breakouts, receivers that do not move together
+    "player-model-11": "modules.sim.player_model",  # + the quarterback's third receiver, running-back breakouts (jobs that open), rookie backs
 }
 
 
@@ -202,7 +203,8 @@ class PlayerModelAdapter(ScoringModel):
         fn = getattr(self._m, "player_shock", None)
         if fn is not None:
             z = fn(seed, team, week, pos, rank)
-            return {} if z is None else {"team_shock": z[0], "team_shock_yd": z[1], "team_shock_td": z[2]}
+            keys = ("team_shock", "team_shock_yd", "team_shock_td", "team_shock_g", "team_shock_eff", "team_shock_cmp")  # player-model-11 adds script, efficiency and catches
+            return {} if z is None else dict(zip(keys, z))
         v, y, t = self._m.team_week_shocks(seed, team, week)
         return {"team_shock": v, "team_shock_yd": y, "team_shock_td": t}
 
