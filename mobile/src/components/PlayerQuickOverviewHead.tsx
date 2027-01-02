@@ -7,7 +7,7 @@ import TapForWhy from './TapForWhy';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { UsageTrend } from '../lib/api';
 import { sentenceCase, usageTrendTone } from '../lib/usageTrendPresentation';
-import { FS, fontWeights, layout, radii, spacing, type ThemeColors } from '../theme';
+import { FS, fontWeights, radii, spacing, type ThemeColors } from '../theme';
 
 /** The first thing in the Overview tab (twin of web): one quiet line of up to three facts (tier, role, owner ...), then the notes. Everything else is under Profile. */
 export function PlayerQuickOverviewHead({ facts, notes }: { facts: readonly string[]; notes: readonly string[] }) {
@@ -87,10 +87,7 @@ export function PlayerQuickUsageRow({ trend, loading, locked }: { trend: UsageTr
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     head: { gap: spacing.xs },
-    lineRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
     line: { fontSize: FS.label, color: colors.textSecondary, flexShrink: 1 },
-    more: { paddingHorizontal: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.glassInset },
-    moreText: { fontSize: FS.label, fontWeight: fontWeights.bold, color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     note: { fontSize: FS.caption, lineHeight: 16, color: colors.textTertiary },
     usage: { gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.md, backgroundColor: colors.glassInset, alignItems: 'flex-start' },
