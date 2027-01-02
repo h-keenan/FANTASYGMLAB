@@ -14,6 +14,7 @@ import { DraftCenterContent, parseDraftCenterTab, type DraftCenterTab } from "@/
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { SettleGate } from "@/components/SettleGate";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { prospectsHref } from "@/lib/retiredRoutes";
 import { useRouter } from "@/lib/useAppRouter";
@@ -88,7 +89,11 @@ function DraftCenterLoader({ leagueId, leagueName, lens, initialTab, onOpenProsp
   // still opens with that free module (it links to Players > Prospects), and the Pro sections show the standard locked card.
   const proLock = data.is_premium === false ? { upsell: data.upsell ?? null } : null;
 
+  // The posture card, the pick values and the live-room tab all arrive after the page body; the page waits for them (or the short deadline)
+  // and shows once, so nothing is slid down by a card that lands late.
+  const beside = [picks, needs, roster, discovery];
   return (
+    <SettleGate ownAnswered={beside.every((read) => read.state.status !== "loading")} skeleton={<LoadingScreen label="Draft" layout="list" wide />}>
     <DraftCenterContent
       leagueId={leagueId}
       leagueName={leagueName}
@@ -109,5 +114,6 @@ function DraftCenterLoader({ leagueId, leagueName, lens, initialTab, onOpenProsp
       onOpenProspects={onOpenProspects}
       onRetry={draftCenter.retry}
     />
+    </SettleGate>
   );
 }

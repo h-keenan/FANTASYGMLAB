@@ -65,7 +65,8 @@ import {
   SimWeekRecapStory,
   useSimWarmChunks,
 } from "@/components/simLazy";
-import { SkeletonCard } from "@/components/Skeleton";
+import { SettleGate } from "@/components/SettleGate";
+import { SkeletonSimHome } from "@/components/Skeleton";
 import { DifficultyTiles, SetupCard, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
 import { MotionIn } from "@/components/Motion";
 import { simHubPresets } from "@/lib/simHubPresets";
@@ -608,12 +609,9 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   // ----------------------------------------------------------------- views
   if (flow.view === "loading") {
     return (
-      <Shell>
-        <div className="flex flex-col gap-3" aria-busy="true">
-          <span className="sr-only" role="status">Loading Fantasy Sim</span>
-          <SkeletonCard lines={3} />
-          <SkeletonCard lines={4} />
-        </div>
+      // The same silhouette and width as the home it becomes, so the first load and the settle step are one continuous skeleton.
+      <Shell desk>
+        <SkeletonSimHome />
       </Shell>
     );
   }
@@ -732,12 +730,15 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   }
 
   // hub
+  const homeReady = [homeSources.daily, homeSources.gauntlet, homeSources.ranked, homeSources.lobbies, homeSources.leagues, homeSources.myLobbies].every((source) => source.status !== "pending") && homeSources.detailsDone === true;
   const block = simNewGameBlock(games.length, options?.max_games ?? 1, options?.is_premium, options?.free_season_used);
   return (
     <Shell desk>
       <SimPreviewBanner preview={preview} />
       {flow.paywall ? <PaywallCard flow={flow} onDismiss={() => dispatch({ type: "dismiss_paywall" })} /> : null}
       <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
+      {/* The home settles together: the switches and your leagues answer, then the whole page shows once (components/SettleGate.tsx). */}
+      <SettleGate className="flex flex-col gap-3" ownAnswered={homeReady} skeleton={<SkeletonSimHome />}>
       <SimHub
         games={games}
         options={options}
@@ -756,6 +757,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         onCustomize={(seed) => { setSetupSeed(seed); dispatch({ type: "setup" }); }}
         onCheckIn={checkIn}
       />
+      </SettleGate>
     </Shell>
   );
 }

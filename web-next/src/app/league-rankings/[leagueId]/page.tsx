@@ -12,6 +12,7 @@ import { LeagueRankingsContent } from "@/components/LeagueRankingsContent";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { SettleGate } from "@/components/SettleGate";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { useRouter } from "@/lib/useAppRouter";
 
@@ -57,14 +58,18 @@ function RankingsLoader({ leagueId, leagueName, lens }: { leagueId: string; leag
   );
   if (rankings.state.status === "loading") return <LoadingScreen label="League Rankings" layout="list" family="league" wide />;
   if (rankings.state.status === "error") return <ErrorState message={rankings.state.message} onRetry={rankings.retry} />;
+  // Your team decides whether "Your standing" sits above Top 3, so the page waits for that answer (or the short deadline) and then shows once.
   return (
-    <LeagueRankingsContent
-      leagueId={leagueId}
-      leagueName={leagueName}
-      data={rankings.state.data}
-      lens={lens}
-      myRosterId={mine.state.status === "ready" ? mine.state.data : ""}
-      onRetryMyRoster={mine.state.status === "error" ? mine.retry : undefined}
-    />
+    <SettleGate ownAnswered={mine.state.status !== "loading"} skeleton={<LoadingScreen label="League Rankings" layout="list" family="league" wide />}>
+      <LeagueRankingsContent
+        leagueId={leagueId}
+        leagueName={leagueName}
+        data={rankings.state.data}
+        lens={lens}
+        myRosterId={mine.state.status === "ready" ? mine.state.data : ""}
+        onRetryMyRoster={mine.state.status === "error" ? mine.retry : undefined}
+        myRosterPending={mine.state.status === "loading"}
+      />
+    </SettleGate>
   );
 }

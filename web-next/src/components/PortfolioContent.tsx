@@ -725,17 +725,18 @@ export function PortfolioContent({
 
       {espnLeagues.length > 0 ? <EspnLeaguesNote leagues={espnLeagues} onArchive={archiveOne} /> : null}
 
-      {failedLeagues.length > 0 ? (
-        <FailedLeaguesNote leagues={failedLeagues} busyLeagueId={busyLeagueId} onRemove={removeFailedLeague} onRetry={onRetryLeague} />
-      ) : null}
-
       {activeCards.length === 0 && pendingCards.length === 0 && failedLeagues.length > 0 ? (
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
           None of your saved leagues could be loaded right now. Try again in a moment.
         </p>
       ) : activeCards.length > 0 || pendingCards.length > 0 ? (
         <div className="desk-grid flex flex-col gap-4">
-          {activeCards.length >= 2 ? <div className="desk-span"><ContinueInHero league={firstLoadedLeague(activeCards, order)} /></div> : null}
+          {activeCards.length >= 2 ? (
+            <div className="desk-span"><ContinueInHero league={firstLoadedLeague(activeCards, order)} /></div>
+          ) : activeCards.length + pendingCards.length >= 2 && pendingCards.length > 0 ? (
+            // Two or more leagues are on their way: hold the "Continue in" place (its height) so the list does not slide down when the second card lands.
+            <div className="desk-span"><SkeletonBlock height={CONTINUE_HERO_HEIGHT} radius="var(--radius-panel)" /></div>
+          ) : null}
           <div className="desk-span"><SectionTitle icon="leagues" topic="portfolio">{LEAGUE_ROW_COPY.allLeagues}</SectionTitle></div>
           <div className="desk-span flex items-center">
             <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
@@ -766,6 +767,10 @@ export function PortfolioContent({
             </Fragment>
           ))}
         </div>
+      ) : null}
+      {/* A league that could not load is found out last (its own read fails after the others answered), so its note sits under the list: above it, it pushed every card down when it appeared. */}
+      {failedLeagues.length > 0 ? (
+        <FailedLeaguesNote leagues={failedLeagues} busyLeagueId={busyLeagueId} onRemove={removeFailedLeague} onRetry={onRetryLeague} />
       ) : null}
       <AddLeagueRow />
         </>
@@ -799,6 +804,9 @@ function NearEndSentinel({ onNearEnd }: { onNearEnd: () => void }) {
   }, [onNearEnd]);
   return <div ref={ref} aria-hidden="true" className="desk-span" data-portfolio-sentinel="" style={{ height: 0, marginTop: "-1rem" }} />;
 }
+
+/** The "Continue in" hero's height, held while the leagues that decide whether it shows are still loading. */
+const CONTINUE_HERO_HEIGHT = 108;
 
 type CardSlot = { kind: "league"; league: PortfolioLeague } | { kind: "pending"; league: PortfolioSavedLeague };
 
