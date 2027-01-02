@@ -107,10 +107,6 @@
   "max": 3,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
  },
- "web-next/src/app/globals.css": {
-  "max": 1,
-  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
- },
  "web-next/src/components/GamePlanCard.tsx": {
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
