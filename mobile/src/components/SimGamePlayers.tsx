@@ -5,6 +5,7 @@ import AppText from './AppText';
 import EmptyState from './EmptyState';
 import { GradeBar, GradeTile } from './LetterGrade';
 import MetricCard from './MetricCard';
+import QuickFactCard from './QuickFactCard';
 import { simAsOfSeason } from '../lib/simAsOf';
 import PlayerQuickViewSheet, { Section as PqvSection, type SimPqvSections } from './PlayerQuickViewSheet';
 import { SimPlayerHistory } from './SimPlayerHistory';
@@ -44,8 +45,6 @@ import {
   simInjuryStatus,
   simIfStartsHint,
   simPlayerTags,
-  simOwnerLabel,
-  simOwnerTone,
   simRoleBadge,
   simPageCount,
   simShowMoreStep,
@@ -360,19 +359,17 @@ function SimOverviewSection({ player, detail, seasonLabel, model = true }: { pla
         right={
           <View style={common.wrapRow}>
             {status ? <SimToneBadge label={status.label} tone={status.tone} /> : null}
-            {player.owner ? <SimToneBadge label={simOwnerLabel(player.owner)} tone={simOwnerTone(player.owner)} /> : null}
             {simRoleBadge(player) ? <SimToneBadge label={simRoleBadge(player)!.label} tone={simRoleBadge(player)!.tone} /> : null}
           </View>
         }
       >
-        <View style={styles.tileGrid}>
-          {ros && !model ? <MetricCard label="Rest of season" value={`${simFmtPts(ros.mean)} ppg`} note={`${simFmtPts(ros.floor)}-${simFmtPts(ros.ceiling)}`} /> : null}
-          <MetricCard
-            label={seasonLabel || "This season"}
-            value={simFmtPts(player.season_points ?? 0)}
-            note={`${player.games ?? 0} games${player.ppg != null ? ` · ${simFmtPts(player.ppg)} ppg` : ''}`}
-          />
-        </View>
+        <QuickFactCard
+          testID="sim-in-game-facts"
+          facts={[
+            ...(ros && !model ? [{ label: 'Rest of season', value: `${simFmtPts(ros.mean)} ppg`, note: `${simFmtPts(ros.floor)}-${simFmtPts(ros.ceiling)}` }] : []),
+            { label: seasonLabel || 'This season', value: `${simFmtPts(player.season_points ?? 0)} pts`, note: `${player.games ?? 0} games${player.ppg != null ? ` · ${simFmtPts(player.ppg)} ppg` : ''}` },
+          ]}
+        />
         {simIfStartsHint(player) ? <AppText style={common.muted} testID="sim-if-starts">{simIfStartsHint(player)}</AppText> : null}
       </PqvSection>
       {(body?.player?.attributes ?? []).length > 0 ? (
@@ -421,9 +418,7 @@ function SimProfileSection({ player }: { player: SimGamePlayer }) {
           </View>
         }
       >
-        <View style={styles.tileGrid}>
-          {read.tiles.map((t) => <MetricCard key={t.label} label={t.label} value={t.value} note={t.note} />)}
-        </View>
+        <QuickFactCard testID="sim-profile-facts" facts={read.tiles.map((t) => ({ label: t.label, value: t.value, note: t.note || undefined }))} />
         <View style={common.stack}>
           {read.lines.map((line) => <AppText key={line} style={common.body}>{line}</AppText>)}
         </View>

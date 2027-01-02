@@ -3,13 +3,12 @@ import type { CSSProperties, ReactNode } from "react";
 import { OvrGauge } from "@/components/OvrGauge";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { SkeletonBlock } from "@/components/Skeleton";
-import { SnapshotTile } from "@/components/SnapshotTile";
 import { ValueRing } from "@/components/ValueRing";
 import { TapForWhy, type TapForWhyProps } from "@/components/ui/TapForWhy";
 import { TeamHelmet } from "@/components/ui/TeamHelmet";
 import { AVATAR_BASE_SIZE } from "@/lib/playerAnatomy";
 import { positionColorVar } from "@/lib/playerPresentation";
-import { adviceDisplay, type QuickSnap } from "@/lib/playerQuickTop";
+import { adviceDisplay, quickLabelParts, type QuickSnap } from "@/lib/playerQuickTop";
 import { heroInitials } from "@/lib/playerQuickViewPresentation";
 
 /** One of the three numbers under the name. `value` is "—" when the answer has none, so the row keeps its place while data loads. */
@@ -18,8 +17,6 @@ export interface QuickTopNumber {
   value: string;
   /** The small line under the figure ("Value · #6", "Wk 10 · soft"). */
   label: string;
-  /** A third line (the Fantasy Sim's range), when there is one. */
-  note?: string;
   testId?: string;
   /** What a screen reader hears for the tile, e.g. "Next game: vs SEA, Wk 10, soft". */
   spoken: string;
@@ -44,7 +41,6 @@ export function PlayerQuickTop({
   position,
   team,
   ageText,
-  byeText = null,
   tier,
   nameAccessory,
   belowIdentity,
@@ -70,8 +66,6 @@ export function PlayerQuickTop({
   team?: string | null;
   /** "24" (or a prospect's "Class of 2027 · 6'4"): the age part of the meta line. */
   ageText: string | null;
-  /** "Bye 9" or "Bye 8 (this week)": the last part of the meta line (null when unknown or not his world). */
-  byeText?: string | null;
   tier?: string | null;
   /** Beside the meta line (the injury chip). */
   nameAccessory?: ReactNode;
@@ -112,12 +106,13 @@ export function PlayerQuickTop({
                 {position}
               </span>
             ) : null}
+            {position ? <span className="pqv-meta-dot" aria-hidden="true">·</span> : null}
             <span className="pqv-meta-team">
               {teamLogo ? <img src={teamLogo} alt="" width={16} height={16} style={{ width: 16, height: 16, objectFit: "contain", maxWidth: "none" }} data-testid="pqv-team-logo" /> : <TeamHelmet team={team} size={18} />}
               <span>{team || (loadingIdentity ? "—" : "FA")}</span>
             </span>
+            {ageText ? <span className="pqv-meta-dot" aria-hidden="true">·</span> : null}
             {ageText ? <span className="pqv-meta-age">{ageText}</span> : null}
-            {byeText ? <span data-testid="pqv-bye-pill">{byeText}</span> : null}
           </p>
           {nameAccessory ? <div className="pqv-ident-chip">{nameAccessory}</div> : null}
         </div>
@@ -126,7 +121,7 @@ export function PlayerQuickTop({
             ? ring
             : (overallRating != null ? (
               <TapForWhy metric="ovr" variant="chip" spoken={`Player score ${overallRating}`} chart={ovrChart} testId="pqv-ovr-why">
-                <OvrGauge rating={overallRating} size="md" />
+                <OvrGauge rating={overallRating} size="lg" />
               </TapForWhy>
             ) : (
               <ValueRing percent={null} display="—" ariaLabel="Player score, none yet" size="md" />
@@ -135,16 +130,30 @@ export function PlayerQuickTop({
       </header>
       {belowIdentity}
 
-      <div className="pqv-numbers" aria-busy={numbersLoading || undefined} data-testid="pqv-numbers" style={{ gridTemplateColumns: `repeat(${Math.max(1, numbers.length)}, minmax(0, 1fr))` }}>
+      {/* One joined panel, two thin dividers; every figure the same size and weight, one label line each (a long label may break at the dot on the smallest phones). */}
+      <div className="pqv-numbers nested-tile" aria-busy={numbersLoading || undefined} data-testid="pqv-numbers" style={{ gridTemplateColumns: `repeat(${Math.max(1, numbers.length)}, minmax(0, 1fr))` }}>
         {numbers.map((n) => {
-          const tile = <SnapshotTile compact label={n.label} value={n.value} note={n.note} />;
+          const parts = quickLabelParts(n.label);
+          const cell = (
+            <>
+              <span className="pqv-number-value">{n.value}</span>
+              <span className="pqv-number-label" data-parts={parts.length}>
+                {parts.map((part, i) => (
+                  <span key={i} className="pqv-number-part">
+                    {i > 0 ? <span className="pqv-number-sep" aria-hidden="true">{" · "}</span> : null}
+                    {part}
+                  </span>
+                ))}
+              </span>
+            </>
+          );
           return n.why ? (
             <TapForWhy key={n.key} metric={n.why.metric} variant="tile" className="pqv-number" spoken={n.spoken} chart={n.why.chart} extra={n.why.extra} title={n.why.title} testId={n.why.testId}>
-              {tile}
+              {cell}
             </TapForWhy>
           ) : (
             <div key={n.key} className="pqv-number" role="group" aria-label={n.spoken} data-testid={n.testId ?? `pqv-number-${n.key}`}>
-              {tile}
+              {cell}
             </div>
           );
         })}

@@ -27,7 +27,7 @@ export function PlayerQuickOverviewHead({ line, chips, notes, help }: { line: Ov
       {line.parts.length > 0 ? (
         <View style={styles.lineRow}>
           <AppText style={styles.line} testID="pqv-ov-line">
-            {line.parts.join(' · ')}
+            {line.parts.join('\u00a0·\u00a0')}
           </AppText>
           {line.more > 0 ? (
             <PressableScale
@@ -91,7 +91,7 @@ export function PlayerQuickUsageRow({ trend, loading, locked }: { trend: UsageTr
         <AppText style={styles.rowLabel}>Usage</AppText>
         <AppText style={[styles.usageText, { color: tint }]}>
           {text}
-          <AppText style={styles.conf}>{` · ${confidence}`}</AppText>
+          <AppText style={styles.conf}>{`\u00a0·\u00a0${confidence}`}</AppText>
         </AppText>
       </View>
     </TapForWhy>

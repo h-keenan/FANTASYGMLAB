@@ -37,7 +37,7 @@ describe("sim player sheet presentation", () => {
   it("hero tiles replace Value and Usage with this week, rest of season and ADP, never a value", () => {
     const tiles = simHeroTiles(p, { mean: 18.2, floor: 9, ceiling: 30 });
     expect(tiles.map((t) => t.label)).toEqual(["This week", "Rest of season", "ADP"]);
-    expect(tiles[1]).toMatchObject({ value: "18.2 ppg", note: "9.0-30.0" });
+    expect(tiles[1]).toMatchObject({ value: "18.2", note: "9.0-30.0 per game" });
     expect(simHeroTiles(p)[1].value).toBe("—");
     expect(tiles.some((t) => /value/i.test(`${t.label} ${t.note}`))).toBe(false);
     expect(tiles[0].value).toBe("20.0");

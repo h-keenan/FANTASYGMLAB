@@ -113,6 +113,27 @@ describe("PlayerQuickTop", () => {
     expect(screen.getByRole("img", { name: "Player score, none yet" })).toBeInTheDocument();
   });
 
+  it("draws the numbers as one joined panel, every figure with the same class, each caption in its parts with a hidden dot", () => {
+    top();
+    const panel = screen.getByTestId("pqv-numbers");
+    expect(panel).toHaveClass("nested-tile");
+    const values = panel.querySelectorAll(".pqv-number-value");
+    expect(values).toHaveLength(3);
+    expect([...values].map((v) => v.textContent)).toEqual(["9,120", "vs SEA", "17.4"]);
+    const next = panel.querySelectorAll(".pqv-number")[1];
+    expect(next.querySelectorAll(".pqv-number-part")).toHaveLength(2);
+    expect(next.querySelector(".pqv-number-sep")).toHaveAttribute("aria-hidden", "true");
+    expect(panel.querySelectorAll(".pqv-number")[2].querySelector(".pqv-number-sep")).toBeNull();
+  });
+
+  it("puts the bye in neither the meta line nor as a pill, and separates the meta parts with hidden dots", () => {
+    top();
+    const meta = screen.getByTestId("pqv-meta-line");
+    expect(meta).not.toHaveTextContent(/Bye/);
+    expect(meta.querySelectorAll(".pqv-meta-dot")).toHaveLength(2);
+    expect(meta.querySelector(".pqv-meta-dot")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("names each number for a screen reader", () => {
     top();
     expect(screen.getByRole("group", { name: "Next game: vs SEA, Wk 10 · soft" })).toBeInTheDocument();

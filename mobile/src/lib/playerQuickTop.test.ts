@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { adviceDisplay, nextGameNumber, overviewLine, projectedNumber, quickAdvice, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop.ts";
+import { adviceDisplay, nextGameNumber, overviewLine, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop.ts";
 
 const week = (over: Partial<QuickWeek> = {}): QuickWeek => ({ week: 10, opponent: "SEA", is_home: true, played: false, bye: false, opponent_defense_tier: "weak", projection: { status: "ok", point_estimate: 17.44 }, ...over });
 
@@ -67,4 +67,14 @@ test("shows three facts and counts the rest", () => {
 test("drops blanks and repeats", () => {
   assert.deepEqual(overviewLine([null, "Elite tier", " ", "elite tier", false, undefined]), { parts: ["Elite tier"], more: 0 });
   assert.deepEqual(overviewLine([]), { parts: [], more: 0 });
+});
+
+test('quickLabelParts splits a caption at its dot and trims', () => {
+  assert.deepEqual(quickLabelParts('Wk 10 · soft'), ['Wk 10', 'soft']);
+  assert.deepEqual(quickLabelParts('Value · #6'), ['Value', '#6']);
+});
+
+test('quickLabelParts keeps a caption without a dot whole and drops empty parts', () => {
+  assert.deepEqual(quickLabelParts('Rest of season'), ['Rest of season']);
+  assert.deepEqual(quickLabelParts('Projected · '), ['Projected']);
 });

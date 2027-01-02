@@ -24,7 +24,7 @@ export interface QuickWeek {
   projection?: { status?: string; point_estimate: number | null } | null;
 }
 
-const TIER_WORD = { weak: "soft", average: "average", tough: "tough" } as const;
+const TIER_WORD = { weak: "soft", average: "mid", tough: "tough" } as const;
 
 /** The next unplayed week of his team's schedule, or null. */
 export function upcomingWeek<T extends QuickWeek>(weeks: readonly T[] | null | undefined): T | null {
@@ -112,4 +112,15 @@ export function overviewLine(facts: ReadonlyArray<string | null | undefined | fa
     return [text];
   });
   return { parts: all.slice(0, show), more: Math.max(0, all.length - show) };
+}
+
+/**
+ * A number's caption as its parts ("Wk 10 · soft" -> ["Wk 10", "soft"]). The top draws the parts on one line with the dot; on the smallest
+ * phones it stacks them and hides the dot, so a dot never ends or starts a line.
+ */
+export function quickLabelParts(label: string): string[] {
+  return label
+    .split("·")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
 }

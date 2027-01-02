@@ -22,7 +22,7 @@ export function PlayerQuickOverviewHead({ line, chips, notes, help }: { line: Ov
     <section className="pqv-ov-head" aria-label="Player facts" data-testid="pqv-ov-head">
       {line.parts.length > 0 ? (
         <p className="pqv-ov-line">
-          <span data-testid="pqv-ov-line">{line.parts.join(" · ")}</span>
+          <span data-testid="pqv-ov-line">{line.parts.join("\u00a0·\u00a0")}</span>
           {line.more > 0 ? (
             <button type="button" className="pqv-ov-more" aria-expanded={open} aria-controls={panelId} aria-label={open ? "Show fewer details" : `Show ${line.more} more details`} onClick={() => setOpen((v) => !v)}>
               {open ? "Less" : `+${line.more}`}
@@ -77,7 +77,7 @@ export function PlayerQuickUsageRow({ trend, loading, locked }: { trend: UsageTr
       <span className="pqv-row-label">Usage</span>
       <span className={`pqv-usage-text pqv-usage-text--${tone}`} aria-hidden="true">
         {text}
-        <span className="pqv-usage-conf"> · {confidence}</span>
+        <span className="pqv-usage-conf">{`\u00a0·\u00a0${confidence}`}</span>
       </span>
     </TapForWhy>
   );

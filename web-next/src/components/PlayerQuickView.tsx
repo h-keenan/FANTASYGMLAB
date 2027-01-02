@@ -459,7 +459,7 @@ export function PlayerQuickView({
   const spokenNumber = (label: string, value: string, sub: string | null) => `${label}: ${value === "—" ? "none yet" : value}${sub ? `, ${sub}` : ""}`;
   let numbers: QuickTopNumber[];
   if (sim?.heroTiles && sim.heroTiles.length > 0) {
-    numbers = sim.heroTiles.map((t) => ({ key: t.label, testId: "pqv-sim-tile", value: t.value, label: t.label, note: t.note || undefined, spoken: spokenNumber(t.label, t.value, t.note || null) }));
+    numbers = sim.heroTiles.map((t) => ({ key: t.label, testId: "pqv-sim-tile", value: t.value, label: t.label, spoken: spokenNumber(t.label, t.value, t.note || null) }));
   } else {
     const next = nextGameNumber(weeks, byeWeek);
     const projected = projectedNumber(weeks);
@@ -497,6 +497,7 @@ export function PlayerQuickView({
     identity.opportunity_label,
     ...(identity.tags ?? []).map((tag) => (tag.key === "owner" && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
     rookie ? rookie.label : null,
+    byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null,
     leagueNote,
     rankLine,
   ];
@@ -505,6 +506,8 @@ export function PlayerQuickView({
     ...(tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label) ? [tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label)!] : []),
     ...(opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null) ? [opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null)!] : []),
     ...(realWorld.showDepthChartNote && model?.depth_chart_note ? [model.depth_chart_note] : []),
+    // The numbers row shows a figure and a caption only; a sim or prospect tile's extra line (range, market pick, class year) reads here.
+    ...(sim?.heroTiles ?? []).filter((t) => t.note).map((t) => `${t.label}: ${t.note}`),
   ];
   const signalChips = (
     <>
@@ -598,7 +601,6 @@ export function PlayerQuickView({
             position={identity.position || resolved?.position}
             team={identity.team || resolved?.team}
             ageText={sim?.headerMeta?.line ?? String(identity.age ?? resolved?.age ?? (loading ? "—" : "N/A"))}
-            byeText={byeWeek != null ? byePillText(byeWeek, realWorld.showBye ? (resolved?.on_bye_this_week ?? false) : false, availability?.unavailable ?? false) : null}
             tier={identity.tier}
             loadingIdentity={loading}
             teamLogo={sim?.headerMeta?.logo ?? null}

@@ -1,5 +1,5 @@
 import React, { useMemo, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -8,15 +8,14 @@ import CircularProgressRing from './CircularProgressRing';
 import OvrGauge from './OvrGauge';
 import PlayerAvatar from './PlayerAvatar';
 import SkeletonBlock from './Skeleton';
-import StatTiles, { StatTile } from './StatTiles';
 import TapForWhy, { type TapForWhyProps } from './TapForWhy';
 import TeamHelmet from './TeamHelmet';
 import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { AVATAR_BASE_SIZE } from '../lib/playerAnatomy';
-import { adviceDisplay, type QuickSnap } from '../lib/playerQuickTop';
+import { adviceDisplay, quickLabelParts, type QuickSnap } from '../lib/playerQuickTop';
 import { heroInitials } from '../lib/playerQuickViewPresentation';
-import { FS, fontWeights, layout, positionColor, spacing, type ThemeColors } from '../theme';
+import { FS, fontWeights, layout, positionColor, radii, spacing, type ThemeColors } from '../theme';
 
 /** One of the three numbers under the name. `value` is "—" when the answer has none, so the row keeps its place while data loads. */
 export interface QuickTopNumber {
@@ -24,8 +23,6 @@ export interface QuickTopNumber {
   value: string;
   /** The small line under the figure ("Value · #6", "Wk 10 · soft"). */
   label: string;
-  /** A third line (the Fantasy Sim's range), when there is one. */
-  note?: string;
   /** What a screen reader hears for the tile. */
   spoken: string;
   testID?: string;
@@ -49,7 +46,6 @@ export default function PlayerQuickTop({
   position,
   team,
   ageText,
-  byeText = null,
   tier,
   nameAccessory,
   belowIdentity,
@@ -74,7 +70,6 @@ export default function PlayerQuickTop({
   position?: string | null;
   team?: string | null;
   ageText: string | null;
-  byeText?: string | null;
   tier?: string | null;
   nameAccessory?: ReactNode;
   belowIdentity?: ReactNode;
@@ -96,6 +91,7 @@ export default function PlayerQuickTop({
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const display = adviceDisplay(snap, advice);
+  const narrow = useWindowDimensions().width < 360;
   return (
     <View style={styles.shell} testID="pqv-top">
       <View style={[styles.topBar, reserveRight ? { paddingRight: reserveRight } : null]}>
@@ -109,10 +105,11 @@ export default function PlayerQuickTop({
           </AppText>
           <View style={styles.metaLine} testID="pqv-meta-line">
             {position ? <AppText style={[styles.meta, styles.metaPos, { color: positionColor(position, isDark, colors.textSecondary) }]}>{position}</AppText> : null}
+            {position ? <AppText style={styles.metaDot} accessibilityElementsHidden importantForAccessibility="no">·</AppText> : null}
             {teamLogo ? <Image source={{ uri: teamLogo }} style={styles.teamLogo} contentFit="contain" accessibilityLabel="" /> : <TeamHelmet team={team} size={18} />}
             <AppText style={styles.meta}>{team || (loadingIdentity ? '—' : 'FA')}</AppText>
-            {ageText ? <AppText style={styles.meta}>{`· ${ageText}`}</AppText> : null}
-            {byeText ? <AppText style={styles.meta}>{`· ${byeText}`}</AppText> : null}
+            {ageText ? <AppText style={styles.metaDot} accessibilityElementsHidden importantForAccessibility="no">·</AppText> : null}
+            {ageText ? <AppText style={styles.meta}>{ageText}</AppText> : null}
           </View>
           {nameAccessory ? <View style={styles.chip}>{nameAccessory}</View> : null}
         </View>
@@ -130,18 +127,40 @@ export default function PlayerQuickTop({
       </View>
       {belowIdentity}
 
-      <StatTiles testID="pqv-numbers">
-        {numbers.map((n) => {
-          const tile = <StatTile key={n.key} value={n.value} label={n.label} note={n.note} accessibilityLabel={n.spoken} testID={n.testID ?? `pqv-number-${n.key}`} />;
+      {/* One joined panel with thin dividers; every figure the same size and weight, one caption line each (stacked without the dot under 360pt). */}
+      <View style={styles.numbers} testID="pqv-numbers">
+        {numbers.map((n, i) => {
+          const parts = quickLabelParts(n.label);
+          const stack = narrow && parts.length > 1;
+          const cell = (
+            <View style={[styles.number, i > 0 ? styles.numberDivider : null]}>
+              <AppText style={styles.numberValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                {n.value}
+              </AppText>
+              {stack ? (
+                parts.map((part) => (
+                  <AppText key={part} style={styles.numberLabel}>
+                    {part}
+                  </AppText>
+                ))
+              ) : (
+                <AppText style={styles.numberLabel} numberOfLines={1}>
+                  {parts.join(' · ')}
+                </AppText>
+              )}
+            </View>
+          );
           return n.why ? (
             <TapForWhy key={n.key} metric={n.why.metric} variant="tile" spoken={n.spoken} chart={n.why.chart} extra={n.why.extra} title={n.why.title} testID={n.why.testID} style={styles.fill}>
-              <StatTile value={n.value} label={n.label} note={n.note} />
+              {cell}
             </TapForWhy>
           ) : (
-            tile
+            <View key={n.key} style={styles.fill} accessible accessibilityLabel={n.spoken} testID={n.testID ?? `pqv-number-${n.key}`}>
+              {cell}
+            </View>
           );
         })}
-      </StatTiles>
+      </View>
 
       {display ? (
         <View testID="pqv-advice" accessible accessibilityLabel={advice ?? undefined}>
@@ -169,7 +188,13 @@ function createStyles(colors: ThemeColors) {
     ident: { flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },
     identCopy: { flex: 1, minWidth: 0, gap: spacing.xs, alignItems: 'flex-start' },
     name: { fontSize: FS.titleSm, lineHeight: 22, fontWeight: fontWeights.bold, color: colors.textPrimary, letterSpacing: -0.2 },
-    metaLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.xs },
+    metaLine: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs },
+    metaDot: { fontSize: FS.label, color: colors.textTertiary },
+    numbers: { flexDirection: 'row', alignItems: 'stretch', backgroundColor: colors.glassInset, borderRadius: radii.md, overflow: 'hidden' },
+    number: { flex: 1, minWidth: 0, gap: 2, paddingVertical: spacing.sm, paddingLeft: spacing.md, paddingRight: spacing.xs, alignItems: 'flex-start' },
+    numberDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
+    numberValue: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold, letterSpacing: -0.3, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    numberLabel: { fontSize: FS.label, lineHeight: 16, color: colors.textTertiary },
     meta: { fontSize: FS.label, color: colors.textSecondary },
     metaPos: { fontWeight: fontWeights.bold },
     teamLogo: { width: 16, height: 16 },

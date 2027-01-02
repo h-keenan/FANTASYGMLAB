@@ -422,7 +422,7 @@ export default function PlayerQuickViewSheet({
   const spokenNumber = (label: string, value: string, sub: string | null) => `${label}: ${value === '—' ? 'none yet' : value}${sub ? `, ${sub}` : ''}`;
   let numbers: QuickTopNumber[];
   if (sim?.heroTiles && sim.heroTiles.length > 0) {
-    numbers = sim.heroTiles.map((t) => ({ key: t.label, testID: 'pqv-sim-tile', value: t.value, label: t.label, note: t.note || undefined, spoken: spokenNumber(t.label, t.value, t.note || null) }));
+    numbers = sim.heroTiles.map((t) => ({ key: t.label, testID: 'pqv-sim-tile', value: t.value, label: t.label, spoken: spokenNumber(t.label, t.value, t.note || null) }));
   } else {
     const weeks = showNextGame ? (scheduleQuery.data?.weeks ?? null) : null;
     const next = nextGameNumber(weeks, byeWeek);
@@ -458,6 +458,7 @@ export default function PlayerQuickViewSheet({
     scoped.opportunityLabel,
     ...headerTags.map((tag) => (tag.key === 'owner' && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
     rookie ? rookie.label : null,
+    byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null,
     leagueNote,
     ranks,
   ]);
@@ -465,6 +466,8 @@ export default function PlayerQuickViewSheet({
     ...(mismatch ? [mismatch] : []),
     ...(usageCaption ? [usageCaption] : []),
     ...(realWorld.showDepthChartNote && model?.depth_chart_note ? [model.depth_chart_note] : []),
+    // The numbers row shows a figure and a caption only; a sim or prospect tile's extra line (range, market pick, class year) reads here.
+    ...(sim?.heroTiles ?? []).filter((t) => t.note).map((t) => `${t.label}: ${t.note}`),
   ];
   const signalChips = (
     <>
@@ -503,7 +506,7 @@ export default function PlayerQuickViewSheet({
     sim.actions ? <View style={styles.actionRow} testID="pqv-actions">{sim.actions}</View> : null
   ) : target && remote ? (
     <View style={styles.actionRow} testID="pqv-actions">
-      {mainAction ? <Button label={mainAction.label} size="sm" accessibilityLabel={mainAction.accessibilityLabel} onPress={mainAction.onPress} style={styles.actionButton} /> : null}
+      {mainAction ? <Button label={mainAction.label} size="sm" accessibilityLabel={mainAction.accessibilityLabel} onPress={mainAction.onPress} style={styles.actionMain} /> : null}
       <Button label="Compare" variant="secondary" size="sm" onPress={openCompare} style={styles.actionButton} />
       <Menu
         label="More actions"
@@ -709,7 +712,6 @@ export default function PlayerQuickViewSheet({
               position={position}
               team={team}
               ageText={sim?.headerMeta?.line ?? String(age ?? (loading ? '—' : 'N/A'))}
-              byeText={byeWeek != null ? byePillText(byeWeek, realWorld.showBye ? (resolved?.on_bye_this_week ?? false) : false, availability?.unavailable ?? false) : null}
               tier={scoped.tier}
               loadingIdentity={loading}
               teamLogo={sim?.headerMeta?.logo ?? null}
@@ -808,6 +810,7 @@ function createStyles(colors: ThemeColors) {
     adpLine: { fontSize: FS.label, color: colors.textSecondary },
     actionButton: { flex: 1 },
     actionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    moreButton: { width: layout.touchMin, height: layout.touchMin, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+    actionMain: { flex: 1.3 },
+    moreButton: { width: layout.touchMin, height: layout.touchMin, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   });
 }

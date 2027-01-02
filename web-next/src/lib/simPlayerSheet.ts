@@ -132,7 +132,7 @@ export function simHeroTiles(player: Pick<SimGamePlayer, "projection" | "next_pr
     percentile: null,
   };
   const rest: SimTile = ros
-    ? { label: "Rest of season", value: `${pts(ros.mean)} ppg`, note: `${pts(ros.floor)}-${pts(ros.ceiling)}`, percentile: null }
+    ? { label: "Rest of season", value: pts(ros.mean), note: `${pts(ros.floor)}-${pts(ros.ceiling)} per game`, percentile: null }
     : { label: "Rest of season", value: "—", note: "", percentile: null };
   return [week, rest, adp];
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adviceDisplay, nextGameNumber, overviewLine, projectedNumber, quickAdvice, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop";
+import { adviceDisplay, nextGameNumber, overviewLine, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop";
 
 const week = (over: Partial<QuickWeek> = {}): QuickWeek => ({ week: 10, opponent: "SEA", is_home: true, played: false, bye: false, opponent_defense_tier: "weak", projection: { status: "ok", point_estimate: 17.44 }, ...over });
 
@@ -71,5 +71,16 @@ describe("the quiet line", () => {
   it("drops blanks and repeats", () => {
     expect(overviewLine([null, "Elite tier", " ", "elite tier", false, undefined])).toEqual({ parts: ["Elite tier"], more: 0 });
     expect(overviewLine([])).toEqual({ parts: [], more: 0 });
+  });
+});
+
+describe("quickLabelParts", () => {
+  it("splits a caption at its dot and trims", () => {
+    expect(quickLabelParts("Wk 10 · soft")).toEqual(["Wk 10", "soft"]);
+    expect(quickLabelParts("Value · #6")).toEqual(["Value", "#6"]);
+  });
+  it("keeps a caption without a dot whole and drops empty parts", () => {
+    expect(quickLabelParts("Rest of season")).toEqual(["Rest of season"]);
+    expect(quickLabelParts("Projected · ")).toEqual(["Projected"]);
   });
 });

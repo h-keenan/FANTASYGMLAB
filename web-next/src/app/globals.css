@@ -1468,7 +1468,7 @@ a {
   width: var(--touch-target-min);
   height: var(--touch-target-min);
   border-radius: var(--radius-panel);
-  border: var(--border-width-default) solid var(--color-border);
+  border: var(--border-width-default) solid var(--color-border-strong);
   color: var(--color-text-secondary);
 }
 .pp-tile-label { order: 2; color: var(--color-text-secondary); }
@@ -1994,18 +1994,15 @@ a {
 }
 .pqv-meta-line {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0 var(--space-xs);
+  white-space: nowrap;
   margin: 0;
   font-size: var(--text-label);
   color: var(--color-text-secondary);
 }
-.pqv-meta-line > span + span::before {
-  content: "\00b7";
-  margin-right: var(--space-xs);
-  color: var(--color-text-muted);
-}
+.pqv-meta-dot { color: var(--color-text-muted); }
 .pqv-meta-pos { font-weight: 700; }
 .pqv-meta-team { display: inline-flex; align-items: center; gap: var(--space-xs); }
 .pqv-ident-chip { max-width: 100%; }
@@ -2015,10 +2012,39 @@ a {
 /* The three numbers: equal cells; each is the shared SnapshotTile (number first, small line under). A cell that explains itself is a button. */
 .pqv-numbers {
   display: grid;
-  gap: var(--space-sm);
+  padding: 0;
+  overflow: hidden;
 }
-.pqv-number { min-width: 0; display: block; text-align: left; }
-.pqv-number > .nested-tile { height: 100%; }
+.pqv-number {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-sm) var(--space-xs) var(--space-sm) var(--space-md);
+  text-align: left;
+}
+.pqv-number + .pqv-number { border-left: var(--border-width-default) solid var(--color-border); }
+/* Every figure the same size and weight. */
+.pqv-number-value {
+  max-width: 100%;
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+.pqv-number-label { max-width: 100%; font-size: var(--text-label); line-height: 1.2; color: var(--color-text-muted); white-space: nowrap; }
+.pqv-number-part { display: inline; }
+/* Under about 360px of screen a long caption stacks its parts and drops the dot, so a dot never ends or starts a line. */
+@container (max-width: 289px) {
+  .pqv-number-label { white-space: normal; }
+  .pqv-number-part { display: block; }
+  .pqv-number-sep { display: none; }
+  .pp-action-row.pqv-action-row > a, .pp-action-row.pqv-action-row > button:not(.ui-menu-trigger) { font-size: var(--text-body-sm); }
+}
 /* One sentence. At half height it is a single line with a fade at its end, so the tab bar stays on screen on the smallest phone; pulled up it wraps whole. */
 .pqv-advice {
   margin: 0;
@@ -2036,7 +2062,10 @@ a {
 .pqv-action-row { flex-wrap: nowrap; }
 /* Both buttons share the row and shrink together, so the menu button never leaves the screen at 320 wide. */
 .pp-action-row.pqv-action-row > a,
+.pp-action-row.pqv-action-row > button:not(.ui-menu-trigger),
 .pp-action-row.pqv-action-row > a:first-child:not(:last-child) { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-inline: var(--space-sm); }
+.pp-action-row.pqv-action-row > a:first-child:not(:last-child),
+.pp-action-row.pqv-action-row > button:first-child:not(:last-child):not(.ui-menu-trigger) { flex-grow: 1.3; }
 /* Overview: the quiet line, its "+N", the usage row. */
 .pqv-ov-head { display: flex; flex-direction: column; gap: var(--space-xs); }
 .pqv-ov-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 var(--space-sm); margin: 0; font-size: var(--text-label); color: var(--color-text-secondary); }
@@ -2047,13 +2076,19 @@ a {
   padding: 0 var(--space-xs);
   border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  background: var(--glass-nested-bg);
+  border: var(--border-width-default) solid var(--glass-nested-border);
+  color: var(--color-text-secondary);
   font-size: var(--text-label);
   font-weight: 700;
   cursor: pointer;
 }
 .pqv-ov-more::after { content: ""; position: absolute; inset: -0.75rem -0.5rem; }
+.pqv-facts { display: flex; flex-direction: column; margin: 0; padding: 0 var(--space-md); }
+.pqv-fact { display: flex; flex-direction: column; gap: 2px; padding: var(--space-sm) 0; }
+.pqv-fact + .pqv-fact { border-top: var(--border-width-default) solid var(--color-border); }
+.pqv-fact dd { margin: 0; font-size: var(--text-body); color: var(--color-text-primary); }
+.pqv-fact-note { color: var(--color-text-muted); }
 .pqv-row-label { font-size: var(--text-label); font-weight: 700; color: var(--color-text-muted); letter-spacing: var(--letter-spacing-badge); }
 .pqv-usage-row {
   display: flex;
@@ -2062,7 +2097,8 @@ a {
   gap: var(--space-xs);
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
+  background: var(--glass-nested-bg);
+  border: var(--border-width-default) solid var(--glass-nested-border);
   text-align: left;
   width: 100%;
 }
