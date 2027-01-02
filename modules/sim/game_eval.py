@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import Iterable, Sequence
 
 from modules.sim import aging, matchups
-from modules.sim.game_scoring import team_roles_mode
+from modules.sim.game_scoring import team_roles_mode, team_roles_scheme
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot, slot_positions
 from modules.sim.picks import FUTURE_SLOT_FRAC, pick_label, pick_market_value, pick_market_value_v2
@@ -63,7 +63,7 @@ class Evaluator:
         book = getattr(snapshot, "_role_book", None)
         if book is None:  # frozen snapshot: memoize on the instance (False = this game does not use team roles)
             mode = team_roles_mode(snapshot.scoring_model)
-            book = RoleBook(snapshot.players) if mode else False
+            book = RoleBook(snapshot.players, team_roles_scheme(snapshot.scoring_model)) if mode else False
             object.__setattr__(snapshot, "_role_book", book)
             object.__setattr__(snapshot, "_role_mode", mode)
         self.book = book or None

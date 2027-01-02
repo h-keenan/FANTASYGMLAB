@@ -133,11 +133,15 @@ def test_deck_carries_points_for_week_series_and_rival(played):
 def playoff_runs():
     import dataclasses
 
+    from modules.sim import game_scoring
+
     from tests import test_sim_game_engine as eng
     from tests import test_sim_wrapped_data as wd
 
     out = {}
     orig = wd._with_flag
+    pin = pytest.MonkeyPatch()  # the seed-5 story (slot 9 champion, slot 10 out first) was found on player-model-8; a fresh game now gets model 9
+    pin.setattr(game_scoring, "default_model", lambda: game_scoring.get_model("player_model-player-model-8"))
     try:
         for slot in (9, 10):  # seed 5: slot 9 wins the title, slot 10 loses its first playoff game
             def run(seed=5, slot=slot):
@@ -148,6 +152,7 @@ def playoff_runs():
             out[slot] = wd._play(1, 5)
     finally:
         wd._with_flag = orig
+        pin.undo()
     return out
 
 

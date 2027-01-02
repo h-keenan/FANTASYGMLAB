@@ -13,6 +13,14 @@ SEEDS = (1, 2, 3)
 PIN_OLD = ["bc7e1fb5de41ec70", "5ab40a2ba2b41aad", "f50dbd192cdfdd5d"]
 
 
+def _on_player_model_8(monkeypatch):
+    """The digests were taken before player-model-9 existed: a fresh game now gets model 9, so the pinned games keep the model they were pinned on."""
+
+    from modules.sim import game_scoring
+
+    monkeypatch.setattr(game_scoring, "default_model", lambda: game_scoring.get_model("player_model-player-model-8"))
+
+
 def _play(seed: int, wire_v: int):
     snap, state = rep._new_game(seed, {"wire_v": wire_v, "cap_v": 0, "posture_v": 0, "cover_v": 0, "wrapped_v": 0})  # the digest pins predate cap_v and posture_v
     user = snap.user_team.tid
@@ -38,7 +46,8 @@ def test_gate_and_serialization():
     assert rules.UPGRADABLE_FLAGS["wire_v"] == (1, rules.WEEK) and rules.FLAGS["wire_v"]["dynasty_only"] is False
 
 
-def test_old_saves_never_lose_a_contested_claim_and_replay_pinned():
+def test_old_saves_never_lose_a_contested_claim_and_replay_pinned(monkeypatch):
+    _on_player_model_8(monkeypatch)
     digests = []
     for seed in SEEDS:
         state, results = _play(seed, 0)

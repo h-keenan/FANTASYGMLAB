@@ -147,6 +147,12 @@ def collapse_daily_repeats(rows: list[dict[str, Any]]) -> tuple[list[dict[str, A
     return kept, len(rows) - len(kept)
 
 
+# feature_use features that are never engagement: the onboarding funnel, the demo surfaces (sample league, no-signup try links) and
+# connect_funnel (2027-01-01: where the connect form was used, which platform was picked, how many leagues were found). Those
+# describe a visitor's path to connecting, not use of the product.
+NON_ENGAGEMENT_FEATURES: frozenset[str] = frozenset({"", "onboarding", "sample_league", "try_link", "connect_funnel"})
+
+
 def _is_engaged(row: Mapping[str, Any]) -> bool:
     props = _props(row)
     if props.get("demo") is True:
@@ -155,7 +161,7 @@ def _is_engaged(row: Mapping[str, Any]) -> bool:
     if event in la.MEANINGFUL_ENGAGEMENT_EVENTS:
         return True
     # Demo surfaces (sample league, no-signup try links) are never engagement, even if a client forgot demo=true.
-    return event == "feature_use" and _text(props.get("feature")) not in {"", "onboarding", "sample_league", "try_link"}
+    return event == "feature_use" and _text(props.get("feature")) not in NON_ENGAGEMENT_FEATURES
 
 
 class _PersonDay:

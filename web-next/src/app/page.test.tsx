@@ -1,7 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import LandingPage from "./page";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -353,8 +352,9 @@ describe("LandingPage simplified content", () => {
       screen.getByRole("heading", { level: 1, name: /Fantasy football advice for your exact team\./ }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Who to start, who to pick up, and whether that trade is fair/)).toBeInTheDocument();
-    expect(screen.getByTestId("landing-create")).toHaveTextContent("Connect my league, free");
-    expect(screen.getByTestId("landing-create")).toHaveAttribute("href", "#get-started");
+    // 2027-01-01: the hero button is gone; the Sleeper username field is the hero (LandingHero.test.tsx). The sticky bar still leads back to it.
+    expect(screen.queryByTestId("landing-create")).toBeNull();
+    expect(screen.getByTestId("landing-sticky-create")).toHaveAttribute("href", "#get-started");
     expect(screen.queryByText(/Paste your Sleeper username/)).not.toBeInTheDocument();
   });
 
@@ -374,27 +374,18 @@ describe("LandingPage simplified content", () => {
   it("gives a newcomer a practice season and the sample league, and friends a league to start or join", () => {
     mockAuth(null);
     render(<LandingPage />);
-    expect(screen.getByTestId("practice-season-link")).toHaveAttribute("href", "/gm-game?quickstart=1");
-    expect(screen.getByTestId("sample-league-link")).toHaveAttribute("href", "/sample-league");
-    expect(screen.getByTestId("landing-new-to-fantasy")).toHaveTextContent("Pick a team you like");
+    // The practice and sample links sit in the hero card now (LandingHero.test.tsx); the page keeps one plain "New to fantasy?" line.
+    expect(screen.getByTestId("landing-new-to-fantasy")).toHaveTextContent("Your first practice season is free, and we explain every pick.");
+    expect(within(screen.getByTestId("landing-new-to-fantasy")).getByRole("link", { name: "Start practicing" })).toHaveAttribute("href", "/gm-game?quickstart=1");
     expect(screen.getByTestId("landing-friends")).toHaveTextContent("Joining is free. Starting one needs Pro.");
     expect(screen.getByTestId("friends-league-link")).toHaveAttribute("href", "/sim-lobby");
-  });
-
-  it("every platform opens the connect entry, next to an honest note that only Sleeper has every page", () => {
-    mockAuth(null);
-    render(<LandingPage />);
-    const links = Array.from(screen.getByTestId("landing-platform-status").querySelectorAll("a"));
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual(
-      ["Sleeper", "ESPN", "Yahoo", "MFL", "Fleaflicker"].map((name) => [name, "#get-started"]),
-    );
-    expect(screen.getByText(/Sleeper gets every page/)).toBeInTheDocument();
   });
 
   it("labels the example advice as made up, once, and keeps the sticky connect button", () => {
     mockAuth(null);
     render(<LandingPage />);
     expect(screen.getAllByText("Example team, made-up players")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "What you get every week" })).toBeInTheDocument();
     expect(screen.getByTestId("landing-sticky-create")).toHaveTextContent("Connect my league, free");
   });
 
@@ -567,76 +558,13 @@ describe("LandingPage product-first hero", () => {
     expect(screen.queryByText("OnboardingCards")).toBeNull();
   });
 
-  it("the quiz appears after the connect CTA and the visitor lands on the connect form; a repeat visit skips the quiz", () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  // 2027-01-01: the tour no longer opens before connecting from the home page. (Removed with this change, they pinned the old design on
+  // purpose: "the quiz appears after the connect CTA", "finishing the cards is remembered", "I already have an account on the cards",
+  // "a device that already did the quiz goes straight to the form".) The sticky button goes back to the field and shows no cards.
+  it("the sticky connect button never opens the welcome cards; it goes back to the field", () => {
     render(<LandingPage />);
-    fireEvent.click(screen.getByTestId("landing-create"));
-    expect(screen.getByText("OnboardingCards")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("finish-quiz"));
-    expect(mockPush).not.toHaveBeenCalled();
-    // A second tap (quiz already done on this device) goes straight to the form, no quiz.
-    fireEvent.click(screen.getByTestId("landing-create"));
+    fireEvent.click(screen.getByTestId("landing-sticky-create"));
     expect(screen.queryByText("OnboardingCards")).toBeNull();
-    expect(scroll).toHaveBeenCalled();
-  });
-
-  it("finishing the cards is remembered on this device", () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    render(<LandingPage />);
-    fireEvent.click(screen.getByTestId("landing-create"));
-    expect(screen.getByText("OnboardingCards")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("finish-quiz"));
-    expect(screen.queryByText("OnboardingCards")).toBeNull();
-    expect(hasCompletedOnboardingStep(DEVICE_PROGRESS_ID, "carousel")).toBe(true);
-  });
-
-  // The pop-up itself answers this event: LandingAuthIsland.connect.test.tsx.
-  it("I already have an account on the cards asks for the log in pop-up, not the connect form", async () => {
-    // The tests before this one finish the cards, which scrolls to the form on a timer: let those run out first.
-    await new Promise((done) => setTimeout(done, 5));
-    const asked = vi.fn();
-    const connect = vi.fn();
-    window.addEventListener(LANDING_SIGNIN_EVENT, asked, { once: true });
-    window.addEventListener(LANDING_CONNECT_EVENT, connect);
-    render(<LandingPage />);
-    fireEvent.click(screen.getByTestId("landing-create"));
-    fireEvent.click(screen.getByText("have-account"));
-    expect(screen.queryByText("OnboardingCards")).toBeNull();
-    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
-    expect(connect).not.toHaveBeenCalled();
-    window.removeEventListener(LANDING_CONNECT_EVENT, connect);
-  });
-
-  it("a device that already did the quiz goes straight to the form from the connect button", () => {
-    localStorage.setItem(`fgl:onboarding:carousel:${DEVICE_PROGRESS_ID}`, "1");
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    render(<LandingPage />);
-    fireEvent.click(screen.getByTestId("landing-create"));
-    expect(screen.queryByText("OnboardingCards")).toBeNull();
-    expect(scroll).toHaveBeenCalled();
-  });
-});
-
-// Owner iPhone screenshots 2026-12: the page stacked a second "Connect your league" block (provider grid, sample button,
-// sign-in link) under the hero. Default front door: the hero is the only starting point until the visitor asks to connect.
-describe("LandingPage one-screen landing (connect front door)", () => {
-  it("does not render the stacked connect block under the hero until the connect button is pressed", async () => {
-    vi.resetModules();
-    vi.doMock("@/lib/landingFrontDoor", () => ({ LANDING_FRONT_DOOR: "connect" }));
-    const { default: Page } = await import("./page");
-    mockAuth(null);
-    localStorage.setItem(`fgl:onboarding:carousel:${DEVICE_PROGRESS_ID}`, "1");
-    render(<Page />);
-    expect(screen.queryByText("Connect your league", { selector: "h2" })).toBeNull();
-    expect(screen.queryByText("Sign in or create an account")).toBeNull();
-    // Exactly one sample-league entry in the hero.
-    expect(screen.getAllByTestId("sample-league-link")).toHaveLength(1);
-    expect(screen.getByTestId("landing-create")).toBeInTheDocument();
-    Element.prototype.scrollIntoView = vi.fn();
-    fireEvent.click(screen.getByTestId("landing-create"));
-    expect(await screen.findByTestId("connect-hero")).toBeInTheDocument();
-    vi.doMock("@/lib/landingFrontDoor", () => ({ LANDING_FRONT_DOOR: "email" }));
+    expect(hasCompletedOnboardingStep(DEVICE_PROGRESS_ID, "carousel")).toBe(false);
   });
 });

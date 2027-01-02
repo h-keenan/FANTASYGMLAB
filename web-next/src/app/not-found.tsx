@@ -1,30 +1,11 @@
-import Image from "next/image";
-
-import { BRAND_NAME } from "@/lib/brand";
 import { ButtonLink } from "@/components/Button";
+import { StatusPage } from "@/components/StatusPage";
 
-/**
- * Launch-readiness pass, 2026-10-18: Next.js's default 404 is a bare,
- * unstyled white page — jarring against the app's dark theme everywhere
- * else. Mirrors LoadingScreen's own branded-splash treatment (brand mark,
- * title, status line) rather than inventing a new one.
- */
+/** A link that leads nowhere: the shared status layout (components/StatusPage.tsx), the code, one line and the way home. */
 export default function NotFound() {
   return (
-    <main className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: "var(--color-bg)" }}>
-      <Image src="/brand-mark.png" alt="" width={100} height={100} className="brand-mark-icon" />
-      <h1 className="text-lg font-bold" style={{ color: "var(--color-text-primary)" }}>
-        {BRAND_NAME}
-      </h1>
-      <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        That page doesn&apos;t exist.
-      </p>
-      <ButtonLink
-        href="/"
-        style={{ alignSelf: "auto" }}
-      >
-        Back to FantasyDesk
-      </ButtonLink>
-    </main>
+    <StatusPage code="404" title="This page doesn't exist" body="The link may be old or mistyped.">
+      <ButtonLink href="/">Go to the home page</ButtonLink>
+    </StatusPage>
   );
 }

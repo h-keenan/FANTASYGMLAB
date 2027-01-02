@@ -3,14 +3,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { InlineScript } from "@/components/InlineScript";
-import { LandingAuthIsland, LandingAuthSlotPlaceholder } from "@/components/LandingAuthIsland";
+import { LandingAuthIsland } from "@/components/LandingAuthIsland";
 import { LandingStickyCta } from "@/components/LandingStickyCta";
+import { HeroConnectPlaceholder } from "@/components/LandingHeroCard";
 import {
-  LANDING_HERO_CTA_ID,
-  LandingAnswers,
+  LANDING_CONNECT_SECTION_ID,
   LandingHero,
   LandingPlans,
   LandingPlay,
+  LandingTrade,
 } from "@/components/LandingSections";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { ValuesCredit } from "@/components/ValuesCredit";
@@ -70,25 +71,25 @@ export default function LandingPage() {
       <JsonLd data={[organizationLd({ description: DESCRIPTION }), webSiteLd({ description: DESCRIPTION })]} />
       <InlineScript html={LANDING_PENDING_SCRIPT} />
       <InlineScript html={LANDING_SHARE_SCRIPT} />
-      <main className="fd-landing-content fd-landing-dark flex-1 flex flex-col items-center px-4 py-4 md:py-8">
+      <main className="fd-landing-content fd-landing-dark lv4-home flex-1 flex flex-col items-center px-4 py-4 md:py-8">
         <div className="onboarding-field" aria-hidden="true" />
         <div className="onboarding-sweep" aria-hidden="true" />
         <div className="lp lv2">
-          <LandingHero />
+          <LandingHero
+            connect={
+              // useSearchParams() (for ?billing=success) needs a Suspense boundary or this page's static prerender fails the
+              // build. The fallback IS the server-rendered connect card (same markup as the real form), so the page does not move
+              // when the form takes over. Only the island sits inside it.
+              <Suspense fallback={<HeroConnectPlaceholder />}>
+                <LandingAuthIsland />
+              </Suspense>
+            }
+          />
           <div className="lp-marketing lv2-flow">
-            <LandingAnswers />
+            <LandingTrade />
             <LandingPlay />
             <LandingPlans />
           </div>
-
-          <section id="get-started" aria-label="Connect your league" className="lp-section lp-start">
-            {/* useSearchParams() (for ?billing=success) needs a Suspense
-                boundary or this page's static prerender fails the build.
-                Only the island sits inside it. */}
-            <Suspense fallback={<LandingAuthSlotPlaceholder />}>
-              <LandingAuthIsland />
-            </Suspense>
-          </section>
 
           <footer className="lp-footer">
             <nav aria-label="Footer">
@@ -104,7 +105,7 @@ export default function LandingPage() {
           </footer>
         </div>
       </main>
-      <LandingStickyCta targetId={LANDING_HERO_CTA_ID} />
+      <LandingStickyCta targetId={LANDING_CONNECT_SECTION_ID} />
       {/* Hidden unless the root is flagged pending (returning user about to
           be redirected). After the marketing content in DOM order so a
           no-JS reader meets the real copy first. */}

@@ -158,9 +158,14 @@ def test_changing_the_team_count_keeps_a_playoff_field_that_still_fits_and_reset
 RANKED_GOLDEN = "30392be3366f731f73b2d385c9b91ff4bb1ae3d8bd66e454c4afa0f3e0eabf7b"
 
 
-def test_a_ranked_league_draws_digests_and_answers_are_exactly_what_they_were_before_the_commissioner_tools():
+def test_a_ranked_league_draws_digests_and_answers_are_exactly_what_they_were_before_the_commissioner_tools(monkeypatch):
     """The whole season of a ranked league (seats, every tick digest, every league page, a command answer, the list summary), hashed. The golden
-    was produced by the same scenario run on the code from before this change (git archive of its parent), not by this code."""
+    was produced by the same scenario run on the code from before this change (git archive of its parent), not by this code. It is about the
+    commissioner tools, not the player model, so it keeps the model it was produced with (player-model-8); the newest model's outputs are pinned by
+    tests/test_sim_game_model_versions.py and tests/test_sim_teammates_backups_kickers.py."""
+
+    from modules.sim import game_scoring
+    monkeypatch.setattr(game_scoring, "_load_real", lambda: game_scoring._load_module("player-model-8"))
 
     lid = "11111111-1111-4111-8111-111111111111"
     store = LeagueStore(InMemoryLeagueBackend())

@@ -15,6 +15,14 @@ from modules.sim.game_types import POSTURE_VERSION, GameSettings
 PIN_OLD = ["f036e1a1efbc396e", "bba80c9ada7ca5e4"]  # computed on the engine before posture_v existed
 
 
+def _on_player_model_8(monkeypatch):
+    """The digests were taken before player-model-9 existed: a fresh game now gets model 9, so the pinned games keep the model they were pinned on."""
+
+    from modules.sim import game_scoring
+
+    monkeypatch.setattr(game_scoring, "default_model", lambda: game_scoring.get_model("player_model-player-model-8"))
+
+
 def _season(seed: int, posture_v: int):
     """A full redraft game: (snapshot, final state, every event including the draft)."""
 
@@ -76,7 +84,8 @@ def test_a_posture_event_changes_the_ai_horizon_and_only_in_posture_v_1():
     assert team_params(snap, tid).horizon == base.horizon  # and so does a caller that passes no state
 
 
-def test_old_saves_never_emit_a_posture_and_replay_pinned():
+def test_old_saves_never_emit_a_posture_and_replay_pinned(monkeypatch):
+    _on_player_model_8(monkeypatch)
     digests = []
     for seed in (1, 2):
         snap, state, events = _season(seed, 0)
