@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
+import { DRAFT_TRADE_WORDS, SimDraftTrade } from "@/components/SimDraftTrade";
 import { EmptyState } from "@/components/EmptyState";
 import { PillRow } from "@/components/PillRow";
 import { Toggle } from "@/components/Toggle";
@@ -65,7 +66,7 @@ import { createQueueSaver, type QueueSaveStatus, type QueueSaver } from "@/lib/d
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
-type Panel = "clock" | "board" | "queue" | "recap";
+type Panel = "clock" | "board" | "queue" | "recap" | "trade";
 
 /**
  * The draft room: ONE compact clock module (a dense status line with the pick action, expanding to needs, best
@@ -85,6 +86,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [queue, dispatchQueue] = useReducer(simQueueReducer, { ids: [] });
   const [players, setPlayers] = useState<Record<string, SimGamePlayer>>({});
   const [panel, setPanel] = useState<Panel>("clock");
+  // The trade panel stays mounted once opened, so an offer being built survives a trip to the pick.
+  const [tradeSeen, setTradeSeen] = useState(false);
   const [busy, setBusy] = useState<"pick" | "auto" | null>(null);
   // Optimistic pick: the player the user just tapped, shown as drafted until the server answers.
   const [optimistic, setOptimistic] = useState<SimGamePlayer | null>(null);
@@ -163,7 +166,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       .then((body) => {
         if (cancelled) return;
         if (body.reason) {
-          ctx.notify(body.message ?? "Could not load the draft.", SIM_NEGATIVE_TONE);
+          ctx.notify(body.message ?? "The draft didn't load.", SIM_NEGATIVE_TONE);
           setLoadState("error");
           return;
         }
@@ -361,6 +364,12 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const hintName = hint?.player.name?.trim() ?? "";
   const hintShort = hintName ? shortPlayerName(hintName) : "";
   const draftChip = onClockNow && hint && hintShort ? { key: "draft", label: `Draft ${hintShort}`, busy: busy === "pick", onPress: () => void pick(hint.player) } : null;
+  const tradeOpen = Boolean(draft?.trade?.open);
+  const tradeOffers = draft?.trade?.offers?.filter((o) => o.draft?.open !== false).length ?? 0;
+  function openPanel(next: Panel) {
+    if (next === "trade") setTradeSeen(true);
+    setPanel(next);
+  }
   const pillOwnsTabs = useBottomPillContext(
     loadState === "ready" && draft
       ? {
@@ -371,9 +380,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
             { key: "board", label: "Best", glyph: "players" },
             { key: "queue", label: queue.ids.length ? `Queue ${queue.ids.length}` : "Queue", glyph: "queue" },
             { key: "recap", label: "Recap", glyph: "recaps" },
+            ...(tradeOpen ? [{ key: "trade", label: tradeOffers ? `Trade ${tradeOffers}` : DRAFT_TRADE_WORDS.title, glyph: "trades" as const }] : []),
           ],
           activeKey: panel,
-          onSelect: (key) => setPanel(key as Panel),
+          onSelect: (key) => openPanel(key as Panel),
           primary: draftChip ?? { key: "auto-pick", label: autoOn ? "Auto draft on" : "Auto draft", glyph: "recommended", disabled: draft.status === "complete" || busy === "pick", onPress: () => void saveAuto({ on: !autoOn, mode: autoMode }) },
         }
       : null,
@@ -612,7 +622,14 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     { label: "Best", value: "board", glyph: "players" as const },
     { label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ""}`, value: "queue", glyph: "queue" as const },
     { label: "Recap", value: "recap", glyph: "recaps" as const },
+    ...(tradeOpen ? [{ label: tradeOffers ? `Trade ${tradeOffers}` : DRAFT_TRADE_WORDS.title, value: "trade", glyph: "trades" as const }] : []),
   ];
+  const tradeClock = game.daily ? "" : draft.on_the_clock?.is_you ? `You are on the clock ${clockText(secondsLeft)}` : `On the clock: ${draft.on_the_clock?.name ?? "a team"}. You pick in ${draft.picks_until_you} ${draft.picks_until_you === 1 ? "pick" : "picks"}.`;
+  const tradePanel = tradeOpen && (tradeSeen || panel === "trade" || wide) ? (
+    <div hidden={!wide && panel !== "trade"}>
+      <SimDraftTrade ctx={ctx} onClock={Boolean(draft.on_the_clock?.is_you) && draft.status === "in_progress"} rules={draft.trade?.rules} clockLine={wide ? null : tradeClock} onGoToPick={() => setPanel("clock")} />
+    </div>
+  ) : null;
 
   // Desktop widths: one live board. The pick clock and AUTO DRAFT sit in the header module, the rounds-by-teams grid on the
   // left, best available, your queue and the latest picks on the right (the same Best and Queue logic as the phone tabs).
@@ -624,8 +641,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
         <div className="grid gap-4 items-start" style={{ gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)" }}>
           <section className="flex flex-col gap-2" aria-label="Draft board">
-            <SectionHeading note="Rounds by team. Your column is outlined.">Draft board</SectionHeading>
+            <SectionHeading note="Rounds by team. Your column is outlined." action={tradeOffers ? <a href="#draft-trade" className="inline-flex min-h-[44px] items-center text-sm font-bold" style={{ color: "var(--color-accent)" }}>{tradeOffers === 1 ? "1 trade offer" : `${tradeOffers} trade offers`}</a> : undefined}>Draft board</SectionHeading>
             <SimDraftGrid draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
+            {/* Under the board, not under the long player list: an offer has to be reachable while the clock runs. */}
+            {tradePanel ? <section id="draft-trade" className="flex scroll-mt-20 flex-col gap-2 pt-2" aria-label="Trade"><SectionHeading>Trade</SectionHeading>{tradePanel}</section> : null}
           </section>
           <div className="flex flex-col gap-4">
             <section className="flex flex-col gap-2" aria-label="Best available">
@@ -652,7 +671,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       {panel === "clock" ? header : null}
       {panel === "clock" ? <SimDraftOverview draft={draft} teams={game.settings.teams} onFullBoard={() => setFullBoard(true)} /> : null}
       <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
-      {pillOwnsTabs ? null : <PillRow ariaLabel="Draft panels" variant="fill" options={tabs} active={panel} onSelect={(value) => setPanel(value as Panel)} />}
+      {pillOwnsTabs ? null : <PillRow ariaLabel="Draft panels" variant="fill" options={tabs} active={panel} onSelect={(value) => openPanel(value as Panel)} />}
+      {tradePanel}
       {panel === "board" ? board : panel === "queue" || panel === "recap" ? side(panel) : null}
       {banner.queue.length ? <SimPickBanner queue={banner.queue} board={banner.board} onQueue={(queue) => setBanner((b) => ({ ...b, queue }))} /> : null}
     </div>

@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
+from modules.sim import draft_slots
 from modules.sim import friend_clock as clock
 from modules.sim import friend_league as fl
 from modules.sim import friend_rules
@@ -118,6 +119,10 @@ MESSAGES = {
     "ai_trades_not_available": "Trades with AI teams are not open in real NFL leagues yet.",
     "partner_trade_limit": "That team has made all the trades it will this season.",
     "duplicate_offer": "You already made that offer this week.",
+    "draft_not_started": "Trades open when the draft starts.",
+    "pick_on_clock": draft_slots.ON_CLOCK,
+    "picks_locked": draft_slots.USED,
+    "draft_roster": "That trade would leave a team unable to fill its roster.",
 }
 
 
@@ -178,7 +183,9 @@ def phase_closed(snap: GameSnapshot, state: GameState, rules: Mapping[str, Any])
     regular season week when the commissioner chose no deadline; never in the playoffs."""
 
     if state.status == "drafting":
-        return "wrong_phase"
+        if not snap.settings.dtrade_v or state.room is None:
+            return "wrong_phase"
+        return None if state.room["state"] in ("live", "paused") else "draft_not_started" if state.room["state"] == "scheduled" else "wrong_phase"
     if state.status != "in_season":
         return "trades_closed"
     deadline = rules["trade_deadline"]
@@ -187,9 +194,18 @@ def phase_closed(snap: GameSnapshot, state: GameState, rules: Mapping[str, Any])
     return None
 
 
+def draft_trades(league: Mapping[str, Any]) -> bool:
+    """A league whose live draft lets people trade (a new random league: ``dtrade_v``) and that is still drafting. Its ``next_due_at`` is the draft timer's wake-up,
+    not a game, so the five-minute cutoff does not apply to it."""
+
+    return league.get("status") == "open" and bool((league.get("settings") or {}).get("dtrade_v"))
+
+
 def in_cutoff(league: Mapping[str, Any], now: datetime) -> bool:
     """The five minutes before a game. A paused league has no next game, so it is never in one."""
 
+    if draft_trades(league):
+        return False
     return bool(league.get("next_due_at")) and now >= parse_time(league["next_due_at"]) - clock.core_cutoff()
 
 
@@ -244,7 +260,7 @@ def gate(leagues: LeagueStore, league_id: str, user_id: str, *, playing: bool = 
     if playing:
         if league["status"] == "complete":
             return None, None, say("league_complete")
-        if league["status"] != "playing" or not me.get("tid"):
+        if (league["status"] != "playing" and not draft_trades(league)) or not me.get("tid"):
             return None, None, say("league_not_playing")
     return load_ctx(leagues, league), me, None
 
@@ -315,9 +331,16 @@ def seats_ok(ctx: Ctx, row: Mapping[str, Any]) -> bool:
     return a_ok and b_ok
 
 
+def _holds(state: GameState, tid: str, pids: Sequence[Any]) -> bool:
+    """Every asset is the team's now: a player on its squads, a pick in ``pick_owner`` (a pick that was used is gone from it)."""
+
+    held = set(state.holdings(tid))
+    return all((state.pick_owner.get(str(p)) == tid) if is_pick_id(str(p)) else str(p) in held for p in pids)
+
+
 def players_ok(state: GameState, row: Mapping[str, Any]) -> bool:
     held_a, held_b = set(state.holdings(str(row["from_tid"]))), set(state.holdings(str(row["to_tid"])))
-    return (all(p in held_a for p in row["give"]) and all(p in held_b for p in row["get"])
+    return (_holds(state, str(row["from_tid"]), row["give"]) and _holds(state, str(row["to_tid"]), row["get"])
             and all(p in held_a or p in row["get"] for p in (row.get("from_drops") or []))  # a drop may be a player who arrives in the same trade
             and all(p in held_b or p in row["give"] for p in (row.get("to_drops") or [])))
 
@@ -330,6 +353,8 @@ def invalid_reason(ctx: Ctx, row: Mapping[str, Any], state: GameState, *, expiry
         return "void", "seat_changed"
     if not players_ok(state, row):
         return "void", "players_moved"
+    if state.status == "drafting" and any(draft_slots.refusal(ctx.snap, state, str(p)) for p in (*row["give"], *row["get"])):
+        return "void", "players_moved"  # a pick that is on the clock cannot be in a deal (it is about to be used), so the offer ends with it
     if expiry and any(untouchable(state, str(row["from_tid"]), str(p)) for p in row["give"]) or expiry and any(untouchable(state, str(row["to_tid"]), str(p)) for p in row["get"]):
         return "void", "untouchable"  # marked after the offer was made (a deal already accepted and waiting for review is not stopped by it)
     if expiry:
@@ -352,6 +377,8 @@ def needs(snap: GameSnapshot, state: GameState, tid: str, leaving: Sequence[str]
     already over a soft limit may not grow, nor shrink below what it is), and one kicker / defense per team."""
 
     S = snap.settings
+    leaving = [p for p in leaving if not is_pick_id(p)]  # a pick never takes a roster spot
+    arriving = [p for p in arriving if not is_pick_id(p)]
     gone = set(leaving)
     kept = [p for p in state.rosters[tid] if p not in gone]
     after = kept + list(arriving)
@@ -375,6 +402,7 @@ def check_drops(ctx: Ctx, state: GameState, tid: str, leaving: Sequence[str], ar
     """Raises ``GameError`` unless ``drops`` is exactly what this side must drop for the trade to fit its roster."""
 
     snap = ctx.snap
+    arriving = [p for p in arriving if not is_pick_id(p)]
     need = needs(snap, state, tid, leaving, arriving)
     team = ctx.name(tid)
     if not snap.settings.pos_rules and need["surplus"] and any(snap.players[p].pos in need["surplus"] for p in arriving):
@@ -412,6 +440,9 @@ def make_plan(ctx: Ctx, state: GameState, row: Mapping[str, Any], to_drops: Sequ
             from_drops = fai.ai_drops(ctx.snap, state, a, give, get)
         else:
             to_drops = fai.ai_drops(ctx.snap, state, b, get, give)
+    bad = draft_slots.offer_problem(ctx.snap, state, a, b, give, get)  # a draft under way: both sides must still fill a legal roster
+    if bad:
+        raise GameError(bad[1], MESSAGES["draft_roster"] + " " + bad[2].replace("a team", ctx.name(bad[0])), team_id=bad[0])
     check_drops(ctx, state, a, give, get, from_drops)
     check_drops(ctx, state, b, get, give, to_drops)
     return Plan(from_drops, to_drops)
@@ -447,7 +478,13 @@ def fair_text(read: Mapping[str, Any], name: Mapping[str, str]) -> str:
 
 
 def _plist(snap: GameSnapshot, pids: Sequence[str]) -> str:
-    parts = [f"{snap.players[p].name} ({snap.players[p].pos}, {snap.players[p].nfl_team})" for p in pids]
+    def one(p: str) -> str:
+        if is_pick_id(p):
+            _, _, rnd, orig = p.split(":", 3)
+            return f"the round {rnd} pick of {snap.team(orig).name}"
+        return f"{snap.players[p].name} ({snap.players[p].pos}, {snap.players[p].nfl_team})"
+
+    parts = [one(p) for p in pids]
     return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
 
 
@@ -481,6 +518,7 @@ def log_once(ctx: Ctx, kind: str, row: Mapping[str, Any], actor: str | None, sum
 
 
 HOW_TEXT = {
+    "draft": " The draft was under way, so the commissioner did not review this trade.",
     "commissioner_own": " The commissioner is one of the two managers, so nobody reviewed this trade.",
     "none": "",
 }
@@ -839,7 +877,7 @@ def sweep(leagues: LeagueStore, now: datetime) -> int:
     def one(lid: str) -> int:
         try:
             league = leagues.get(lid)
-            if league is None or league.get("variant") != "private" or league["status"] != "playing" or not clock.available(league):
+            if league is None or league.get("variant") != "private" or (league["status"] != "playing" and not draft_trades(league)) or not clock.available(league):
                 return 0
             settle(load_ctx(leagues, league), now, apply=True)
             return 1
@@ -881,6 +919,8 @@ def _pids(body: Mapping[str, Any], key: str, *, low: int, high: int) -> list[str
 def _check_players(snap: GameSnapshot, pids: Sequence[str]) -> None:
     for p in pids:
         if is_pick_id(p):
+            if draft_slots.is_slot_id(snap, p):
+                continue  # a pick of the draft being run (dtrade_v); whether it is still there and may move is checked against the log
             raise ValueError("Only players can be traded here.")
         if p not in snap.players:
             raise ValueError("Unknown player.")
@@ -1020,6 +1060,12 @@ def _same_open_offer(rows: Sequence[Mapping[str, Any]], deal: tuple[Any, ...]) -
     return min(twins, key=lambda r: (str(r["created_at"]), str(r["id"]))) if twins else None
 
 
+def _runs_out(league: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, Any]:
+    """When an open offer runs out, for the reply. An offer made while a draft is on has no week to show: it ends when a pick or player in it is gone."""
+
+    return {} if draft_trades(league) else {"expires_after_week": int(row["expires_week"]) - 1}
+
+
 def _answer_existing(ctx: Ctx, made: Mapping[str, Any]) -> dict[str, Any]:
     """The answer to an offer that was already made: the same success a double tap gets, with the existing offer's id."""
 
@@ -1028,7 +1074,7 @@ def _answer_existing(ctx: Ctx, made: Mapping[str, Any]) -> dict[str, Any]:
         from modules.sim import friend_ai_trades as fai  # late: it reads this module
 
         extra = fai.reply_extras(ctx.league, made)
-    return reply(trade_id=made["id"], status=OPEN, duplicate=True, week=int(made["week"]), expires_after_week=int(made["expires_week"]) - 1, **extra)
+    return reply(trade_id=made["id"], status=OPEN, duplicate=True, week=int(made["week"]), **_runs_out(ctx.league, made), **extra)
 
 
 def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
@@ -1042,7 +1088,7 @@ def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
         extra = fai.reply_extras(ctx.league, row)
     if ok:
         _alert_offer(ctx, row)
-        return reply(trade_id=row["id"], status=OPEN, duplicate=False, week=int(row["week"]), expires_after_week=int(row["expires_week"]) - 1, **extra)
+        return reply(trade_id=row["id"], status=OPEN, duplicate=False, week=int(row["week"]), **_runs_out(ctx.league, row), **extra)
     if err != CONFLICT:
         raise SimStoreError(err)
     made = row_of(ctx.leagues, ctx.lid, str(row["id"]))
@@ -1164,9 +1210,10 @@ def accept(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, bo
         if held.get("reason") != "player_locked":
             return held
         return _agree_held(ctx, row, state, drops, command, now, user_id, [str(p) for p in held["players"]])  # a real league: agreed now, moves after the settle
-    if ctx.rules["trade_review"] == "commissioner" and ctx.host not in (str(row["from_user"]), str(row["to_user"])):
+    in_draft = state.status == "drafting"  # a review takes up to a day and a draft pick is used in a minute: a trade made in the draft is not reviewed
+    if ctx.rules["trade_review"] == "commissioner" and not in_draft and ctx.host not in (str(row["from_user"]), str(row["to_user"])):
         return _agree_for_review(ctx, row, state, drops, command, now, user_id)
-    how = "commissioner_own" if ctx.rules["trade_review"] == "commissioner" else "none"
+    how = "draft" if in_draft and ctx.rules["trade_review"] == "commissioner" else "commissioner_own" if ctx.rules["trade_review"] == "commissioner" else "none"
     return apply_row(ctx, row, from_status=OPEN, how=how, now=now, actor_tid=str(me["tid"]), actor_user=user_id, to_drops=drops, command=command,
                      seat=str(me["tid"]), week=week)
 

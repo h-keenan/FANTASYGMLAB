@@ -17,6 +17,7 @@ How it stays correct without any one process being in charge:
 from __future__ import annotations
 
 import hashlib
+import logging
 import threading
 import time
 from datetime import datetime, timedelta
@@ -64,6 +65,7 @@ MESSAGES = {
     "pause_for_time": "Pause the draft before changing the time per pick.",
     "pause_first": "Pause the draft before taking a pick back.",
     "nothing_to_undo": "There is no pick to take back.",
+    "player_traded": "That player was traded after he was picked, so the pick cannot be taken back.",
     "time_already_added": "Time was already added to this pick.",
     "not_everyone_here": "Not everybody is in the room yet.",
     "rate_limited": "Too many tries. Wait a moment and try again.",
@@ -166,6 +168,10 @@ def queues_of(store: LeagueStore, lid: str) -> Callable[[], dict[str, list[str]]
 def make_ctx(snap: GameSnapshot, state: GameState) -> draft.DraftContext:
     ctx = draft.DraftContext(snap, state)
     ctx.order = room_rules.snake(state.room["order"], int(snap.settings.rounds))
+    if snap.settings.dtrade_v:
+        from modules.sim import draft_slots
+
+        ctx.order = draft_slots.effective_order(snap, state, ctx.order)
     return ctx
 
 
@@ -183,7 +189,12 @@ def why_not(ctx: draft.DraftContext, tid: str, n: int, pid: str) -> tuple[str, s
         return None
     pos = snap.players[pid].pos
     s = snap.settings
-    forced = draft._forced_positions(s.slots, ctx.counts(tid), s.rounds - len(state.rosters[tid]))
+    left = s.rounds - len(state.rosters[tid])
+    if s.dtrade_v:
+        from modules.sim import draft_slots
+
+        left = len(draft_slots._picks_held(snap, state, tid))
+    forced = draft._forced_positions(s.slots, ctx.counts(tid), left)
     if forced is not None and pos not in forced:
         return "lineup_needs", "Your team still needs " + " or ".join(sorted(forced)) + " to fill its starting lineup, so this pick has to be one."
     if pos in SINGLETON_POSITIONS:
@@ -269,8 +280,22 @@ def evaluate(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapshot, 
         if done:
             finish_live(store, league, state, now)
         _alert_draft(store, league, snap, state, now)
+        _draft_trades_tick(store, league, now)
         return state
     return load_room(store, lid, snap)
+
+
+def _draft_trades_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> None:
+    """After a pick: answer due offers to AI teams, end offers whose assets are gone, and let an AI team offer (friend_ai_trades.draft_tick). Never raises."""
+
+    if not (league.get("settings") or {}).get("dtrade_v"):
+        return
+    try:
+        from modules.sim import friend_ai_trades  # late: it reads friend_trades
+
+        friend_ai_trades.draft_tick(store, league, now)
+    except Exception:  # noqa: BLE001 - a pick is never held up by a trade
+        logging.getLogger(__name__).exception("draft trades tick failed league=%s", league.get("id"))
 
 
 def _alert_draft(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapshot, state: GameState, now: datetime) -> None:
@@ -500,6 +525,7 @@ def pick(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, An
             finish_live(store, league, state, now)
         else:
             _alert_draft(store, league, snap, state, now)  # the next team is on the clock
+            _draft_trades_tick(store, league, now)
         return reply(duplicate=False, n=n, pid=pid, seq=state.seq, done=state.status != "drafting")
     return say("busy")
 
@@ -681,6 +707,8 @@ def undo(store: LeagueStore, league_id: str, user_id: str, now: datetime) -> dic
         if not state.picks:
             return "nothing_to_undo"
         last = state.picks[-1]
+        if snap.settings.dtrade_v and str(last["pid"]) not in state.rosters[str(last["team"])]:
+            return "player_traded"  # he was traded after the pick: taking the pick back would leave the trade half undone
         taken.update(n=int(last["n"]), team=str(last["team"]), pid=str(last["pid"]), name=snap.players[last["pid"]].name)
         em.emit(0, "engine", "draft_undo", at=max(at, int(room["paused_at"])))
         return reply(undone=taken["n"] + 1)

@@ -69,6 +69,7 @@ from modules.sim.game_types import (
     CREDIT_VERSION,
     FILL_VERSION,
     STEADY_VERSION,
+    DTRADE_VERSION,
     ONESEASON_VERSION,
     DEFAULT_WATCH_WAIVERS,
     WATCH_TRADES,
@@ -740,7 +741,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             if raw.get("mode") == "dynasty" and not raw.get("start_year"):
                 raw["start_year"] = default_start_year()
             settings = GameSettings.parse({**raw, "oneseason_v": ONESEASON_VERSION, "autosub_v": AUTOSUB_VERSION,
-                                        "credit_v": CREDIT_VERSION, "fill_v": FILL_VERSION, "steady_v": STEADY_VERSION})  # a new one-season game: its AI drafts ignore age; a new game has autosub and the newest fair-play rules
+                                        "credit_v": CREDIT_VERSION, "fill_v": FILL_VERSION, "steady_v": STEADY_VERSION, "dtrade_v": DTRADE_VERSION})  # a new one-season game: its AI drafts ignore age; a new game has autosub and the newest fair-play rules
         if not pro and start_needs_pro(picked.mode if start == START_LEAGUE else settings.mode, START_POINT_CURRENT if current else START_POINT_PRESEASON):
             return _premium(None, UPSELL_PRO_START)  # Free's one season is a standard league from the preseason
         store = ctx.store_for(user)
@@ -886,6 +887,17 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         dctx = draft.DraftContext(snap, state)
         return {**_env(pro, state), **view.draft_view(snap, state, dctx, seed, page=page, page_size=page_size,
                                                       pos=pos.upper(), q=q, now=None if row.get("daily") else time.time())}
+
+    @router.get("/games/{game_id}/draft/trade-assets")
+    @guarded
+    def get_draft_trade_assets(game_id: str, user: dict[str, Any] = Depends(require_user)):
+        """What each team could put in a trade right now during a draft (picks that can move and players already drafted)."""
+
+        pro = ctx.is_pro(user)
+        _, _, row, snap, state = load(user, _gid(game_id))
+        if not snap.settings.dtrade_v:
+            return _env(pro, state, "not_available")
+        return {**_env(pro, state), **view.draft_assets(snap, state), "roster_teams": home.league_rosters(snap, state, seedof(row, state))["teams"]}
 
     def _finish_response(pro, row, snap, state, dctx, em, made, completed, recap, seed):
         owners = state.owner_map()

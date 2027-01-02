@@ -272,6 +272,12 @@ def rosters_payload(seen: Seen) -> dict[str, Any]:
     return memo(seen, ("league_rosters",), lambda: home.league_rosters(seen.snap, seen.state, seen.seed))
 
 
+def draft_assets_payload(seen: Seen) -> dict[str, Any]:
+    """The draft's trade assets (``game_view.draft_assets``) and the rosters page's teams, so one read feeds the builder."""
+
+    return {**view.draft_assets(seen.snap, seen.state), "roster_teams": home.league_rosters(seen.snap, seen.state, seen.seed)["teams"]}
+
+
 def picks_payload(seen: Seen) -> dict[str, Any]:
     return dview.picks_view(seen.snap, seen.state)
 

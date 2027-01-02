@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from modules.sim import draft_slots
 from modules.sim.game_ai import trade_window
 from modules.sim.game_dynasty import class_strength, dynasty_summary, rookies_available
 from modules.sim.game_eval import Evaluator
@@ -23,8 +24,12 @@ def picks_view(snap: GameSnapshot, state: GameState) -> dict[str, Any]:
     ev = Evaluator(snap, state)
     user = snap.user_team.tid
     teams = []
+    drafting = bool(snap.settings.dtrade_v) and state.status == "drafting"
     for t in snap.teams:
-        rows = [pick_asset(snap, state, ev, p) for p in sorted(state.picks_of(t.tid), key=lambda p: (p.split(":")[1], int(p.split(":")[2]), p))]
+        held = state.picks_of(t.tid)
+        if drafting:  # the builder's picks during a draft: this draft's later picks first, the pick on the clock and used ones left out
+            held = [p for p in draft_slots.picks_sorted(snap, state, t.tid) if draft_slots.movable(snap, state, p)]
+        rows = [pick_asset(snap, state, ev, p) for p in (held if drafting else sorted(held, key=lambda p: (p.split(":")[1], int(p.split(":")[2]), p)))]
         for r in rows:
             r["own"] = r["orig_team_id"] == t.tid
         teams.append({"team_id": t.tid, "name": t.name, "is_you": t.is_user, "picks": rows})

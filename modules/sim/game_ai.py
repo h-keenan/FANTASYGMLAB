@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from itertools import combinations
 from typing import Any, Iterable, Sequence
 
+from modules.sim import draft_slots
 from modules.sim.game_eval import NEED_K, USER_PARAMS, Evaluator, convex, team_params
 from modules.sim.game_state import GameState, marks_of, untouchable
 from modules.sim.game_need import position_report
@@ -276,6 +277,8 @@ class TradeDesk:
             - sum(convex(ev.worth(params, p)) for p in dropped)
         )
         need = (ev.lineup_total([*new_roster, *self.cover()]) - self.base_total(tid)) * NEED_K * (0.4 + ev.horizon_now(params))
+        if self.snap.settings.dtrade_v and self.state.status == "drafting":
+            need = 0.0  # a half-built roster "needs" everyone; in a draft the picks fill the lineup, and draft_slots.roster_problem holds the legality
         return dval + need, dval, need
 
     def linear_loss(self, tid: str, give: Sequence[str], get: Sequence[str]) -> float:
@@ -317,8 +320,10 @@ class TradeDesk:
         one by the upgrade over its starter and cuts the worse one, see ``after_roster``)."""
 
         out = [p for p in self.state.holdings(tid) if self.snap.players[p].pos not in NON_TRADABLE or (self.snap.settings.pos_rules and tid == self.snap.user_team.tid)]
-        if self.snap.settings.policy.dynasty:
+        if self.snap.settings.policy.dynasty or self.snap.settings.dtrade_v:
             out += self.state.picks_of(tid)
+        if self.snap.settings.dtrade_v:  # the pick on the clock (and a used one) is in no deal, see draft_slots
+            out = [p for p in out if not is_pick_id(p) or draft_slots.movable(self.snap, self.state, p)]
         marked = marks_of(self.state, tid)
         return [p for p in out if p not in marked] if marked else out  # a player his person marked Untouchable is in no deal, asked for or sent
 
@@ -377,6 +382,8 @@ class TradeDesk:
         (a team already over is not made worse). The user can therefore never be pushed over without having chosen it,
         and the AI is never asked to take a roster it would have to cut down."""
 
+        if draft_slots.roster_problem(self.snap, self.state, tid, give, get):
+            return False
         limit = self.snap.settings.roster_limit
         after = self.roster_size_after(tid, give, get)
         return after <= limit or after <= len(self.state.rosters[tid])
@@ -412,6 +419,9 @@ class TradeDesk:
         return [e["pos"] for e in sorted(needy, key=lambda e: (-e["rank"], e["strength"], e["pos"]))]
 
     def verdict(self, ai: str, user_gives: Sequence[str], user_gets: Sequence[str]) -> Verdict:
+        why = draft_slots.roster_problem(self.snap, self.state, ai, user_gets, user_gives)
+        if why:  # a draft: the AI team could not fill a legal roster after this
+            return Verdict("decline", "roster_fit", "That would leave them unable to fill their roster.", chips=["roster"])
         ok, margin, dval, need, loss = self.ai_accepts(ai, user_gives, user_gets)
         params = self.params(ai)
         if ok:
@@ -596,6 +606,8 @@ class TradeDesk:
                 combos.extend(((gives[a], gives[b]), (r,)) for r in gets[:2])
             guarded = [t for t in (proposer, partner) if marks_of(self.state, t)]  # a seat with Untouchable players could not shed a forced drop: its roster must fit as it is
             for give, get in combos:
+                if snap.settings.dtrade_v and state.status == "drafting" and draft_slots.offer_problem(snap, state, proposer, partner, give, get):
+                    continue  # a draft: both sides must still be able to fill a legal roster
                 if want is not None and not (self.legal_for_counter(proposer, give, get) and self.legal_for_counter(partner, get, give)):
                     continue
                 if guarded and any(self.roster_size_after(t, give if t == proposer else get, get if t == proposer else give) > snap.settings.roster_limit and
@@ -657,10 +669,15 @@ def validate_offer(snap: GameSnapshot, state: GameState, partner: str, give: Seq
     for label, side, owner, who in (("give", give, user, "your"), ("get", get, partner, "that team's")):
         for pid in side:
             if is_pick_id(pid):
-                if not snap.settings.policy.dynasty:
+                if not snap.settings.policy.dynasty and not draft_slots.is_slot_id(snap, pid):
                     raise ValueError("Draft picks cannot be traded in this league.")
                 if state.pick_owner.get(pid) != owner:
+                    if draft_slots.is_slot_id(snap, pid) and pid not in state.pick_owner:
+                        raise GameError("picks_locked", draft_slots.USED)
                     raise ValueError(f"You can only trade picks on {who} side that {'you' if label == 'give' else 'they'} own.")
+                refused = draft_slots.refusal(snap, state, pid)
+                if refused:
+                    raise GameError(refused[0], refused[1], pick=pid)
                 # Picks are tradable through the whole rookie draft (the draft order follows
                 # pick ownership); only a pick that has already been used is spent.
                 if state.offseason and any(m.get("pick") == pid for m in state.offseason.get("picks", ())):
@@ -747,7 +764,7 @@ def trade_window(snap: GameSnapshot, state: GameState) -> str | None:
     """None if trading is open, else the closing reason code."""
 
     if state.status == "drafting":
-        return "wrong_phase"
+        return None if snap.settings.dtrade_v else "wrong_phase"  # dtrade_v 1: a draft is a trading moment (modules/sim/draft_slots.py)
     if state.status == "offseason":
         # Dynasty's offseason is trade season, until the rookie draft is under way.
         return None if snap.settings.policy.dynasty else "trades_closed"

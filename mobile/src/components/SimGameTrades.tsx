@@ -305,7 +305,7 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
       setBusyId(null);
       setBusyAction(null);
       if (!lineup?.slots) {
-        ctx.notify('Could not load your roster. Try again.', 'danger');
+        ctx.notify("Your roster didn't load. Try again.", 'danger');
         return;
       }
       const leaving = new Set(item.you_give.map((a) => a.id));
@@ -373,8 +373,8 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
     return (
       <View style={common.stack}>
         {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
-        <EmptyState title="No offers right now" subtitle={simAnswersLater(ctx.caps) ? 'Offers from AI teams and from other managers show up here. They run out after the week they were made.' : 'AI managers send at most a few offers a week. They show up here and expire when you advance.'} />
-        <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
+        <EmptyState title="No offers right now" subtitle={ctx.game.phase === 'draft' ? 'Other teams may make you an offer during the draft, or you can send one.' : simAnswersLater(ctx.caps) ? 'Offers from AI teams and from other managers show up here. They run out after the week they were made.' : 'AI managers send at most a few offers a week. They show up here and expire when you advance.'} />
+        {ctx.game.phase === 'draft' ? null : <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />}
       </View>
     );
   }
@@ -408,7 +408,7 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
         )}
       />
       {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
-      <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
+      {ctx.game.phase === 'draft' ? null : <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />}
     </View>
   );
 }
@@ -849,12 +849,13 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
   const [draft, dispatch] = useReducer(simTradeReducer, SIM_TRADE_EMPTY);
   // "Make an offer" from the block view seeds the builder locally (partner + the asset asked for).
   const [blockSeed, setBlockSeed] = useState<SimTradeSeed | null>(null);
-  const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1 && ctx.caps.block;
+  // No trade block while a draft is under way: every team is still filling its roster, and the server has no block to read yet.
+  const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1 && ctx.caps.block && ctx.game.phase !== 'draft';
   const kit = useLeagueTradeKit(ctx);
   const offers = ctx.game.pending?.inbox ?? 0;
   // One roster read feeds the offer chips (your needs, their needs) and the best fits under the inbox.
   const [teamsAttempt, setTeamsAttempt] = useState(0);
-  const rosters = useSimLeagueRosters(ctx.gameId, ctx.tick, teamsAttempt);
+  const rosters = useSimLeagueRosters(ctx.gameId, ctx.tick, teamsAttempt, true, ctx.game.phase === 'draft');
   const rosterTeams = rosters.status === 'ready' ? rosters.teams : undefined;
   const [prevSeed, setPrevSeed] = useState(seed);
   if (seed && seed !== prevSeed) {
@@ -867,10 +868,10 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
   return (
     <TapForWhyOff>
     <View style={common.stack}>
-      {kit?.failed && !centre ? <RefreshFailedStrip text="Could not load the league's trade rules. Try again." onRetry={kit.reload} /> : null}
+      {kit?.failed && !centre ? <RefreshFailedStrip text="The league's trade rules didn't load. Try again." onRetry={kit.reload} /> : null}
       {centre ? (
         <View style={common.tight} testID="trades-league-notes">
-          {tradeRulesShown(centre) ? <AppText style={common.muted} testID="trades-rules">{tradeRulesLine(centre)}</AppText> : null}
+          {tradeRulesShown(centre) && ctx.game.phase !== 'draft' ? <AppText style={common.muted} testID="trades-rules">{tradeRulesLine(centre)}</AppText> : null}
           {tradesPausedLine(centre) ? <AppText style={common.muted} testID="trades-paused">{tradesPausedLine(centre)}</AppText> : null}
         </View>
       ) : null}

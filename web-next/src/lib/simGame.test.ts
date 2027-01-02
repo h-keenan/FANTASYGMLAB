@@ -927,6 +927,12 @@ describe("simPickSlotText", () => {
     expect(simPickSlotText({ round: 4, slot: 8 })).toBe("R4 P8");
     expect(simPickLabelText({ id: "pick:2027:4:8" })).not.toMatch(/pick:/);
   });
+
+  it("names a pick of the draft being run by its number in all three labels", async () => {
+    const { simPickLabelText, simPickShortLabel, simPickChipText } = await import("./simGame");
+    const draft = { pick_number: 53, round: 5, in_round: 5, text: "5.05", picks_away: 12, movable: true, why_not: null };
+    for (const fn of [simPickLabelText, simPickShortLabel, simPickChipText]) expect(fn({ id: "pick:2027:5:3", draft })).toBe("Pick 5.05");
+  });
 });
 
 describe("simPreviewBannerVisible", () => {

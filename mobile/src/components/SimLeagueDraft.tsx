@@ -17,6 +17,8 @@ import { SimDraftBoard, SimDraftIconButton } from './SimDraftBoard';
 import { SimDraftGrid } from './SimDraftGrid';
 import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip } from './SimDraftOverview';
 import { SimDraftRecapView } from './SimGameDraft';
+import { DRAFT_TRADE_WORDS } from './SimDraftTrade';
+import { SimLeagueScreens } from './SimLeagueGame';
 import { SimPlayerChip, SimPlayerLine, SimRealContext, SimSectionTitle, SimToneBadge, createSimStyles } from './SimGameParts';
 import { simShowsProjections } from '../lib/simSource';
 import { LeagueScroll } from './SimLeagueChrome';
@@ -72,7 +74,7 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
  * fed from the room by ONE adapter (lib/simLeagueDraft.ts roomToDraftState), plus what only a room with other people has: the server clock,
  * who is here, AI GM and autopick labels, and the commissioner's controls. Web twin: web-next/src/components/SimLeagueDraft.tsx.
  */
-type Panel = 'clock' | 'board' | 'queue' | 'team';
+type Panel = 'clock' | 'board' | 'queue' | 'team' | 'trade';
 
 export function SimLeagueDraft({ id, onOpenLeague, onStandings }: { id: string; onOpenLeague: () => void; onStandings: () => void }) {
   const { room, offsetMs, status, feed } = useDraftRoom(id);
@@ -110,6 +112,8 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
   const notify = useNotice();
   const now = useTicker(500, room.state !== 'complete');
   const [panel, setPanel] = useState<Panel>('clock');
+  // The trade panel stays mounted once opened, so an offer being built survives a trip to the pick.
+  const [tradeSeen, setTradeSeen] = useState(false);
   const [fullBoard, setFullBoard] = useState(false);
   const [sheet, setSheet] = useState<RoomRowPlayer | null>(null);
   const [queue, dispatchQueue] = useReducer(simQueueReducer, { ids: [] });
@@ -299,7 +303,12 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
     { key: 'board' as const, label: 'Best', glyph: 'players' as const },
     { key: 'queue' as const, label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ''}`, glyph: 'queue' as const },
     { key: 'team' as const, label: 'Team', glyph: 'recaps' as const },
+    ...(room.trade?.open ? [{ key: 'trade' as const, label: DRAFT_TRADE_WORDS.title, glyph: 'trades' as const }] : []),
   ];
+  function openPanel(next: Panel) {
+    if (next === 'trade') setTradeSeen(true);
+    setPanel(next);
+  }
   const pillOwnsTabs = useBottomPillContext(
     inRoom
       ? {
@@ -307,7 +316,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
           label: 'Draft panels',
           tabs,
           activeKey: panel,
-          onSelect: (key) => setPanel(key as Panel),
+          onSelect: (key) => openPanel(key as Panel),
           primary: onClock && suggestion
             ? { key: 'draft', label: `Draft ${short}`, busy: Boolean(pickBusy), onPress: () => void pick(suggestion.player) }
             : { key: 'autopick', label: autoOn ? 'Autopick on' : 'Autopick', glyph: 'recommended', disabled: autoBusy, onPress: () => void setAuto(!autoOn) },
@@ -586,12 +595,17 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
     <View style={common.stack}>
       {behindStrip}
       {failedStrip}
-      {pillOwnsTabs ? null : <SegmentedTabBar<Panel> options={tabs} active={panel} onChange={setPanel} />}
+      {pillOwnsTabs ? null : <SegmentedTabBar<Panel> options={tabs} active={panel} onChange={openPanel} />}
       {panel === 'clock' ? header : null}
       {panel === 'clock' ? commissioner : null}
       {panel === 'clock' ? <SimLeagueDraftTeams room={room} /> : null}
       {panel === 'clock' ? <SimDraftOverview draft={draft} teams={teamCount} onFullBoard={() => setFullBoard(true)} /> : null}
       <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={teamCount} onOpen={(p) => setSheet(p as RoomRowPlayer)} />
+      {room.trade?.open && (tradeSeen || panel === 'trade') ? (
+        <View style={panel === 'trade' ? undefined : { display: 'none' }}>
+          <SimLeagueScreens id={id} screen="draft" onTab={() => setPanel('clock')} fallback={null} draftTrade={{ onClock, clockLine: room.state === 'live' ? (onClock ? `You are on the clock ${clockText(secondsLeft ?? 0)}` : `On the clock ${clockText(secondsLeft ?? 0)}`) : 'The draft is paused.', onGoToPick: () => setPanel('clock') }} />
+        </View>
+      ) : null}
       {panel === 'board' ? board : panel === 'queue' ? queuePanel : panel === 'team' ? teamPanel : null}
       <LeaguePlayerSheet player={sheet} onClose={() => setSheet(null)} onClock={onClock} busy={Boolean(pickBusy)} onDraft={(p) => void pick(p)} queued={sheet ? queue.ids.includes(sheet.id) : false} onToggleQueue={toggleQueue} />
     </View>

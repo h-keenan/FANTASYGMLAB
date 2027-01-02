@@ -98,11 +98,15 @@ export function SimOfferCard({
   /** Kept for callers that pass it; the card always shows both sides. */
   defaultOpen?: boolean;
 }) {
-  const btn = simOfferButtonState(busy, busyAction, canTrade);
+  // An offer made in a draft ends by itself when a pick in it is used or a player in it moves: Accept and Counter stop, Decline stays to clear it.
+  const ended = item.draft != null && !item.draft.open;
+  const canAct = canTrade && !ended;
+  const btn = { ...simOfferButtonState(busy, busyAction, canAct), ...(ended ? { declineDisabled: busy } : {}) };
+  const note = ended ? item.draft?.ended_text : item.draft?.ends_text;
   const chips = simOfferChips(item, me, partner);
   // A person's team has no AI persona: only an AI team (or a solo game's team) shows one.
   const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(" \u00b7 ") : null;
-  const line = tradeJoin([simOfferExpiry(item.expires_week, week), meta], " \u00b7 ");
+  const line = tradeJoin([item.draft ? null : simOfferExpiry(item.expires_week, week), meta], " \u00b7 ");
   return (
     <div data-testid="sim-offer-card">
       <TradeCard
@@ -124,7 +128,7 @@ export function SimOfferCard({
         get={item.you_get.map((a) => simTradeCardAsset(a, onOpenPlayer))}
         send={item.you_give.map((a) => simTradeCardAsset(a, onOpenPlayer))}
         reason={
-          item.message || chips.length > 0 || roomSpots > 0 || (!canTrade && closedReason) ? (
+          item.message || chips.length > 0 || roomSpots > 0 || (!canTrade && closedReason) || note ? (
             <span className="flex flex-col gap-2">
               {item.message ? <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{`\u201c${item.message}\u201d`}</span> : null}
               {chips.length > 0 ? (
@@ -140,6 +144,7 @@ export function SimOfferCard({
                 </span>
               ) : null}
               {!canTrade && closedReason ? <span className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="sim-offer-closed">{closedReason}</span> : null}
+              {note ? <span className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="sim-offer-draft-note" role={ended ? "status" : undefined}>{note}</span> : null}
             </span>
           ) : null
         }

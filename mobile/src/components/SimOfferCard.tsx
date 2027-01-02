@@ -63,12 +63,15 @@ export function simTradeCardAsset(p: SimTradeAsset, onOpenPlayer?: (p: SimGamePl
 export function SimOfferCard({ item, week, me, partner, busy, busyAction = null, canTrade, roomSpots = 0, onRespond, onCounter, onOpenPlayer }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; /** Which button was tapped, so only that one spins; every button is blocked while `busy`. */ busyAction?: 'accept' | 'decline' | null; canTrade: boolean; /** Open roster spots accepting needs and you lack. */ roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; onOpenPlayer: (p: SimGamePlayer) => void; /** Kept for callers that pass it; the card always shows both sides. */ defaultOpen?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const btn = simOfferButtonState(busy, busyAction, canTrade);
+  // An offer made in a draft ends by itself when a pick in it is used or a player in it moves: Accept and Counter stop, Decline stays to clear it.
+  const ended = item.draft != null && !item.draft.open;
+  const btn = { ...simOfferButtonState(busy, busyAction, canTrade && !ended), ...(ended ? { declineDisabled: busy } : {}) };
+  const note = ended ? item.draft?.ended_text : item.draft?.ends_text;
   const chips = simOfferChips(item, me, partner);
   // A person's team has no AI persona: only an AI team (or a solo game's team) shows one.
   const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' \u00b7 ') : null;
-  const line = tradeJoin([simOfferExpiry(item.expires_week, week), meta], ' \u00b7 ');
-  const hasReason = Boolean(item.message) || chips.length > 0 || roomSpots > 0;
+  const line = tradeJoin([item.draft ? null : simOfferExpiry(item.expires_week, week), meta], ' \u00b7 ');
+  const hasReason = Boolean(item.message) || chips.length > 0 || roomSpots > 0 || Boolean(note);
   return (
     <View testID="sim-offer-card">
       <TradeCard
@@ -103,6 +106,7 @@ export function SimOfferCard({ item, week, me, partner, busy, busyAction = null,
                   {roomSpots === 1 ? 'Your roster is full. Accepting means cutting or moving one player.' : `Accepting needs ${roomSpots} open roster spots. Cut or move ${roomSpots} players first.`}
                 </AppText>
               ) : null}
+              {note ? <AppText style={styles.caption} testID="sim-offer-draft-note" accessibilityRole={ended ? 'alert' : undefined}>{note}</AppText> : null}
             </View>
           ) : null
         }
@@ -124,7 +128,7 @@ function createStyles(colors: ThemeColors) {
     nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
-    caption: { fontSize: FS.caption, color: colors.textTertiary, textAlign: 'center' },
+    caption: { fontSize: FS.caption, color: colors.textSecondary },
     note: { fontSize: FS.bodySm, fontStyle: 'italic', color: colors.textSecondary },
     eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.1 },
     toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.glassInset },

@@ -31,7 +31,7 @@ from modules.sim import friend_clock as clock
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
 from modules.sim.game_state import Emitter, clear_seat_prefs, switch_on
-from modules.sim.game_types import AUTOSUB_VERSION, ONESEASON_VERSION
+from modules.sim.game_types import AUTOSUB_VERSION, DTRADE_VERSION, ONESEASON_VERSION
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import CHANGES, EPOCH, GONE, LEAGUES, LeagueStore, iso
 from modules.sim.lobby import MIN_START_MEMBERS, UPSELL_HOST, LobbyStore, reply, seated
@@ -375,6 +375,7 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
         "host_user_id": str(row["host_user_id"]) if row.get("host_user_id") else None, "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1,
                                                                                          **({} if row.get("real_season") is not None else {"autosub_v": AUTOSUB_VERSION}),
+                                                                                         **({"dtrade_v": DTRADE_VERSION} if row.get("real_season") is None and draft_config.stored_of(row) is not None else {}),  # picks trade during a LIVE draft of a new random league only
                                                                                          **({"game_clock": zone} if row.get("real_season") is None and (zone := clock.chosen_clock(row) or clock.pending_clock(time_zone)) else {})},  # autosub: a NEW league only, never a real NFL league  # a NEW league's AI drafts ignore age; older rows replay as they did
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)

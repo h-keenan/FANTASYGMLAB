@@ -141,6 +141,8 @@ export interface DraftRoom extends DraftEnvelope {
   best?: RoomBest;
   commissioner?: RoomCommissioner;
   league_started?: boolean;
+  /** Only a new random league's room sends it: the room has a Trade tab while `open` (the solo draft's trade panel on the league's own routes). */
+  trade?: { open: boolean };
   /** Only a real NFL league sends it: no projection, grade or ADP value exists there (the same flags the game's capabilities carry). */
   caps?: { real?: boolean; projections?: boolean; grades?: boolean };
 }
