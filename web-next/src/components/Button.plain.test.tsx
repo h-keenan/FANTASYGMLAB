@@ -84,6 +84,8 @@ describe("a working button keeps its colour", () => {
       expect(rule).toContain(':disabled:not([aria-busy="true"])');
     }
     expect(CSS).toContain('.btn-primary:disabled:not([aria-busy="true"])');
+    // Same strength as the rule that draws the hairline, or a disabled outline button gets two edges.
+    expect(CSS).toContain('.btn-secondary:disabled:not([aria-busy="true"]), .btn-ghost:disabled:not([aria-busy="true"]) { --btn-shadow: 0 0 0 0 transparent; }');
   });
   it("flush drops the side padding but not the height", () => {
     render(<Button variant="ghost" size="sm" flush>See all</Button>);

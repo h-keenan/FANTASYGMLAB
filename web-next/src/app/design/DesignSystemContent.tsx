@@ -475,7 +475,7 @@ export function DesignSystemContent() {
 
       {/* 2. BUTTONS */}
       <Family id="buttons" title="Buttons" note="One Button/ButtonLink. Primary is dark ink on cyan; never white on cyan.">
-        <Spec name="Button" path="web-next/src/components/Button.tsx" note="five variants: primary | secondary | ghost | danger | premium; modifiers accent (secondary), outline (danger, premium); size sm | md; fullWidth; loading.">
+        <Spec name="Button" path="web-next/src/components/Button.tsx" note="four variants: primary | secondary | ghost | danger; size sm | md; flush (text buttons); fullWidth; loading.">
           <div className="grid grid-cols-2 gap-3">
             <Variant label="Primary">
               <Button>Analyze trade</Button>
