@@ -18,7 +18,7 @@ const GOLD_SOFT = '#FDE68A';
 function toneColor(tone: ReviewTone): string {
   switch (tone) {
     case 'success': return colors.success;
-    case 'danger': return colors.danger;
+    case 'danger': return colors.textSecondary; // a bad result is neutral, never red
     case 'warning': return colors.warning;
     case 'accent': return colors.accent;
     default: return colors.textSecondary;
@@ -86,7 +86,7 @@ const SimReviewShareCard = forwardRef<View, { model: ReviewShareModel }>(({ mode
         </View>
       </ShareGlass>
       {model.highlights.map((h, i) => (
-        <ShareGlass key={i} style={[styles.row, { borderLeftColor: toneColor(h.tone) }]}>
+        <ShareGlass key={i} style={styles.row}>
           {h.player ? (
             <Headshot player={h.player} size={36} />
           ) : (
@@ -99,7 +99,7 @@ const SimReviewShareCard = forwardRef<View, { model: ReviewShareModel }>(({ mode
               <Ionicons name={REVIEW_ICON[h.glyph]} size={11} color={toneColor(h.tone)} />
               <AppText style={[styles.kind, { color: toneColor(h.tone) }]} numberOfLines={1}>{h.label}</AppText>
             </View>
-            <AppText style={styles.rowTitle} numberOfLines={1}>{h.text}</AppText>
+            <AppText style={styles.rowTitle} numberOfLines={2}>{h.text}</AppText>
             {h.player ? (
               <AppText style={styles.meta} numberOfLines={1}>
                 <AppText style={[styles.meta, { color: positionColor(h.player.pos), fontWeight: '800' }]}>{h.player.pos}</AppText>
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: spacing.xs },
   tag: { paddingHorizontal: spacing.sm, paddingVertical: 2 },
   tagText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, paddingHorizontal: spacing.sm, borderLeftWidth: 4, borderRadius: radii.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, paddingHorizontal: spacing.sm, borderRadius: radii.md },
   photo: { backgroundColor: colors.surface },
   initials: { alignItems: 'center', justifyContent: 'center' },
   initialsText: { fontWeight: '800' },

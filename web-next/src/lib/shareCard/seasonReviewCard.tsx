@@ -23,7 +23,7 @@ export interface SeasonReviewImages {
 function toneHex(tone: ReviewTone): string {
   switch (tone) {
     case "success": return T["--color-success"];
-    case "danger": return T["--color-danger"];
+    case "danger": return T["--color-text-secondary"]; // a bad result is neutral, never red
     case "warning": return T["--color-warning"];
     case "accent": return T["--color-accent"];
     default: return T["--color-text-secondary"];
@@ -191,7 +191,7 @@ export function SeasonReviewShareCard({
             <ShareCrest name={model.teamName} size={tall ? 96 : 72} />
             <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 }}>
               <div style={eyebrowStyle(T["--color-text-muted"], 18)}>Your team</div>
-              <div style={{ display: "block", fontSize: 38, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{model.teamName}</div>
+              <div style={{ display: "block", fontSize: model.teamName.length > 26 ? 28 : 38, fontWeight: 800, lineHeight: 1.1 }}>{model.teamName}</div>
             </div>
           </div>
         ) : null}
@@ -219,7 +219,7 @@ export function SeasonReviewShareCard({
           const shot = h.player?.headshotId ? images?.headshots[h.player.headshotId] ?? null : null;
           const posColor = positionHex(h.player?.pos);
           return (
-            <div key={i} style={{ ...glassStyle(), flexDirection: "row", alignItems: "center", gap: 22, padding: tall ? "20px 30px 20px 24px" : "10px 28px 10px 22px", borderLeft: `8px solid ${tone}`, flexGrow: 1 }}>
+            <div key={i} style={{ ...glassStyle(), flexDirection: "row", alignItems: "center", gap: 22, padding: tall ? "20px 30px" : "10px 28px", flexGrow: 1 }}>
               {h.player ? (
                 <Headshot src={shot} name={h.player.name} pos={h.player.pos} size={avatar} />
               ) : (
@@ -232,7 +232,7 @@ export function SeasonReviewShareCard({
                   <ReviewGlyphSvg glyph={h.glyph} size={24} color={tone} strokeWidth={1.7} />
                   <div style={eyebrowStyle(tone, 20)}>{h.label}</div>
                 </div>
-                <div style={{ display: "block", fontSize: 34, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{h.text}</div>
+                <div style={{ display: "block", fontSize: h.text.length > 24 ? 26 : 34, fontWeight: 800, lineHeight: 1.1 }}>{h.text}</div>
                 {h.player ? (
                   <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 10, fontSize: 20, fontWeight: 700, color: T["--color-text-muted"] }}>
                     {h.player.pos ? <div style={{ display: "flex", color: posColor ?? T["--color-text-muted"], fontWeight: 800 }}>{h.player.pos}</div> : null}
