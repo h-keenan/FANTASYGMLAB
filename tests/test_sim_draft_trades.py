@@ -310,3 +310,14 @@ def test_the_draft_payload_carries_the_trade_block_and_a_pick_on_the_clock_is_re
     ok = {"partner": other["team_id"], "give": [me["picks"][1]["id"]], "get": [other["picks"][0]["id"]]}
     sent = client.post(f"/v1/sim/games/{gid}/trades", json=ok, headers=hdr()).json()
     assert sent["ok"] and sent["verdict"]["decision"] in ("accept", "counter", "decline")
+
+
+def test_a_dynasty_pick_list_during_a_draft_has_the_movable_picks_and_never_the_one_on_the_clock():
+    from tests.test_sim_game_api import hdr, make_app, new_game
+
+    client, _, _ = make_app()
+    gid = new_game(client, user_slot=4, mode="dynasty")["game"]["id"]
+    body = client.get(f"/v1/sim/games/{gid}/picks", headers=hdr()).json()
+    locked = client.get(f"/v1/sim/games/{gid}/draft/trade-assets", headers=hdr()).json()["locked_pick"]
+    assert body["enabled"] is True and body["you"] and locked not in {p["id"] for t in body["teams"] for p in t["picks"]}
+    assert all(p["draft"]["movable"] for p in body["you"] if "draft" in p)
