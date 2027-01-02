@@ -251,17 +251,9 @@ export function TradeIdeaCardView({
       {tags.length > 0 || copy.impactTagHelp(idea.impact_tag) ? (
         <div className="flex items-center gap-2 flex-wrap">
           {tags.map((tag) => (
-            <span
-              key={tag.label}
-              className="flex items-center gap-1 px-1.5 py-0.5  text-xs font-extrabold"
-              style={{
-                color: tag.color,
-                background: "var(--color-surface-muted)",
-                letterSpacing: "var(--letter-spacing-badge)",
-              }}
-            >
+            <span key={tag.label} className="inline-flex items-center gap-1" style={{ color: tag.color }}>
               {tag.kind === "category" ? <TradeCategoryGlyph category={idea.category} /> : null}
-              {tag.label}
+              <ToneBadge label={tag.label} color={tag.color} />
             </span>
           ))}
           <InfoMark label="this trade idea" lines={[copy.impactTagHelp(idea.impact_tag), copy.help("ideaBalance"), BEGINNER_HELP.ideaConfidence, BEGINNER_HELP.ideaRealism]} beginnerOnly />

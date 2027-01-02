@@ -11,7 +11,7 @@ import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { PickTap } from "@/components/ui/PickTap";
 import { PickAvatar } from "@/components/PickAvatar";
 import { SkeletonTradeCard } from "@/components/Skeleton";
-import { avatarSize, type PlayerMode, type PlayerRef } from "@/lib/playerAnatomy";
+import { AVATAR_BASE_SIZE, type PlayerMode, type PlayerRef } from "@/lib/playerAnatomy";
 import { Collapse, PresenceSwap } from "@/components/ui/Presence";
 import { Button } from "@/components/Button";
 import { TradeResolvedRow } from "@/components/ui/TradeResolvedRow";
@@ -84,7 +84,7 @@ export function TradeAssetCard({ asset: a, mode, stacked = false, row = false }:
       {stacked ? (
         <div className="flex min-w-0 flex-col gap-0.5 py-0.5 text-sm font-bold" data-testid="trade-pick-row">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0"><PickAvatar label={a.pickLabel} size={avatarSize("row")} /></span>
+            <span className="shrink-0"><PickAvatar label={a.pickLabel} size={AVATAR_BASE_SIZE.row} /></span>
             <span className="min-w-0 flex-1 whitespace-nowrap">{a.pickLabel}</span>
           </span>
           <span className="flex min-w-0 items-center justify-between gap-2">
@@ -94,7 +94,7 @@ export function TradeAssetCard({ asset: a, mode, stacked = false, row = false }:
         </div>
       ) : (
         <div className="flex items-center gap-2 text-sm font-bold" style={{ minHeight: 44 }} data-testid="trade-pick-row">
-          <span className="shrink-0"><PickAvatar label={a.pickLabel} size={avatarSize("row")} /></span>
+          <span className="shrink-0"><PickAvatar label={a.pickLabel} size={AVATAR_BASE_SIZE.row} /></span>
           <span className="min-w-0 flex-1 [overflow-wrap:normal]">
             <span className="whitespace-nowrap">{a.pickLabel}</span>
             {a.pickDetail ? <span className="block truncate text-xs font-normal" style={{ color: "var(--color-text-secondary)" }}>{a.pickDetail}</span> : null}
@@ -281,8 +281,8 @@ function TradeListRow({ item, bordered }: { item: TradeListItem; bordered: boole
         )}
         <span className="flex min-w-0 flex-1 flex-col">
           {text.get ? <span className="text-body-lg font-semibold [overflow-wrap:anywhere]" data-testid="trade-list-get">{text.get}</span> : null}
-          {text.send ? <span className="text-label leading-4 [overflow-wrap:anywhere]" style={{ color: "var(--color-text-secondary)" }} data-testid="trade-list-send">{text.send}</span> : null}
-          {item.team ? <span className="text-label leading-4 [overflow-wrap:anywhere]" style={{ color: "var(--color-text-muted)" }}>{item.team}</span> : null}
+          {text.send && !open ? <span className="text-label leading-4 [overflow-wrap:anywhere]" style={{ color: "var(--color-text-secondary)" }} data-testid="trade-list-send">{text.send}</span> : null}
+          {item.team && !open ? <span className="text-label leading-4 [overflow-wrap:anywhere]" style={{ color: "var(--color-text-muted)" }}>{item.team}</span> : null}
         </span>
         {value ? (
           <span className="flex shrink-0 flex-col items-end leading-tight" data-testid="trade-list-value" data-tone={value.tone}>

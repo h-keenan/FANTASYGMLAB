@@ -14,7 +14,7 @@ import { SkeletonTradeCard } from './Skeleton';
 import { Collapse, PresenceSwap } from './Presence';
 import TradeResolvedRow from './TradeResolvedRow';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { avatarSize, type PlayerMode, type PlayerRef } from '../lib/playerAnatomy';
+import { AVATAR_BASE_SIZE, type PlayerMode, type PlayerRef } from '../lib/playerAnatomy';
 import {
   TRADE_CARD,
   tradeListRowText,
@@ -107,7 +107,7 @@ export function TradeAssetCard({
       {stacked ? (
         <View style={styles.pickStack} testID="trade-pick-row">
           <View style={[styles.pickRow, styles.pickRowTight]}>
-            <PickAvatar label={a.pickLabel} size={avatarSize('row')} />
+            <PickAvatar label={a.pickLabel} size={AVATAR_BASE_SIZE.row} />
             <AppText style={[styles.pick, styles.pickFlex]} numberOfLines={1}>{a.pickLabel}</AppText>
           </View>
           <View style={styles.pickFoot}>
@@ -117,7 +117,7 @@ export function TradeAssetCard({
         </View>
       ) : (
         <View style={styles.pickRow} testID="trade-pick-row">
-          <PickAvatar label={a.pickLabel} size={avatarSize('row')} />
+          <PickAvatar label={a.pickLabel} size={AVATAR_BASE_SIZE.row} />
           <View style={styles.pickText}>
             <AppText style={styles.pick} numberOfLines={1}>{a.pickLabel}</AppText>
             {a.pickDetail ? <AppText style={styles.pickDetail} numberOfLines={1}>{a.pickDetail}</AppText> : null}
@@ -306,8 +306,8 @@ export function TradeListRow({ item, place = 'only' }: { item: TradeListItem; pl
         )}
         <View style={styles.listText}>
           {text.get ? <AppText style={styles.listGet} testID="trade-list-get">{text.get}</AppText> : null}
-          {text.send ? <AppText style={styles.listSend} testID="trade-list-send">{text.send}</AppText> : null}
-          {item.team ? <AppText style={styles.listTeam}>{item.team}</AppText> : null}
+          {text.send && !open ? <AppText style={styles.listSend} testID="trade-list-send">{text.send}</AppText> : null}
+          {item.team && !open ? <AppText style={styles.listTeam}>{item.team}</AppText> : null}
         </View>
         {value ? (
           <View style={styles.listValue} testID="trade-list-value">
