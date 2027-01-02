@@ -134,7 +134,7 @@ export default function PlayerQuickTop({
           const stack = narrow && parts.length > 1;
           const cell = (
             <View style={[styles.number, i > 0 ? styles.numberDivider : null]}>
-              <AppText style={styles.numberValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              <AppText style={styles.numberValue} numberOfLines={1}>
                 {n.value}
               </AppText>
               {stack ? (
