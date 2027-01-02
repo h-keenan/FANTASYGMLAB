@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop.ts";
+import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, quickLabelParts, roleAfterTier, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop.ts";
 
 const week = (over: Partial<QuickWeek> = {}): QuickWeek => ({ week: 10, opponent: "SEA", is_home: true, played: false, bye: false, opponent_defense_tier: "weak", projection: { status: "ok", point_estimate: 17.44 }, ...over });
 
@@ -67,4 +67,13 @@ test('quickLabelParts splits a caption at its dot and trims', () => {
 test('quickLabelParts keeps a caption without a dot whole and drops empty parts', () => {
   assert.deepEqual(quickLabelParts('Rest of season'), ['Rest of season']);
   assert.deepEqual(quickLabelParts('Projected · '), ['Projected']);
+});
+
+test("the role never repeats the tier's word, and otherwise keeps its own words", () => {
+  assert.equal(roleAfterTier("Starter", "Starter At Risk"), "Job at risk");
+  assert.equal(roleAfterTier("Elite", "Elite Opportunity"), "Top opportunity");
+  assert.equal(roleAfterTier("Depth", "Buried Depth"), "Buried");
+  assert.equal(roleAfterTier("Elite", "Workhorse"), "Workhorse");
+  assert.equal(roleAfterTier(null, "Starter At Risk"), "Starter At Risk");
+  assert.equal(roleAfterTier("Starter", null), null);
 });

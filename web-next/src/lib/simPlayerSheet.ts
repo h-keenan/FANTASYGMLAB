@@ -148,7 +148,7 @@ export function simOutlookTiles(ros: SimRosSummary | null | undefined): SimTile[
   const availability = simAvailabilityLine(ros);
   return [
     { label: "Per game", value: pts(ros.mean), note: "rest of season", percentile: null },
-    { label: "Range", value: `${pts(ros.floor)}-${pts(ros.ceiling)}`, note: ros.mean > 0 && ros.ceiling - ros.floor > ros.mean * 1.6 ? "boom or bust" : "steady", percentile: null },
+    { label: "One-game range", value: `${pts(ros.floor)}-${pts(ros.ceiling)}`, note: ros.mean > 0 && ros.ceiling - ros.floor > ros.mean * 1.6 ? "boom or bust" : "steady", percentile: null },
     { label: "Games left", value: String(ros.playable_weeks ?? ros.weeks_left ?? 0), note: ros.weeks_left > (ros.playable_weeks ?? 0) ? `of ${ros.weeks_left} weeks` : "healthy weeks", percentile: null },
     { label: "Availability", value: availability ? (ros.out_weeks?.length ? "Misses time" : "Bye ahead") : "Clear", note: availability ?? "No bye or injury ahead", percentile: null },
   ];
@@ -196,7 +196,7 @@ export function simProfileRead(player: Pick<SimGamePlayer, "pos" | "age" | "grad
   // The sheet header owns grade, ADP and this week's projection; a tile here would repeat it (or sit empty as "—").
   const tiles: SimTile[] = [
     { label: "Age", value: player.age != null ? String(player.age) : "—", note: age ? age.label : "Unknown", percentile: null },
-    { label: "Range", value: `${pts(player.floor)}-${pts(player.ceiling)}`, note: steady.label.toLowerCase(), percentile: null },
+    { label: "One-game range", value: `${pts(player.floor)}-${pts(player.ceiling)}`, note: steady.label.toLowerCase(), percentile: null },
   ];
   const lines = [age?.line, steady.line, (player.games ?? 0) > 0 ? `${pts(player.season_points ?? 0)} points in ${player.games} ${player.games === 1 ? "game" : "games"}${player.ppg != null ? ` (${pts(player.ppg)} ppg)` : ""}.` : null].filter((l): l is string => Boolean(l));
   return { phase: age ? { label: age.label, tone: age.tone } : null, chips, tiles, lines };
