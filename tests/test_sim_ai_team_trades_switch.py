@@ -1,4 +1,4 @@
-"""The commissioner's "AI GMs trade with each other" switch (``ai_team_trades``): its default in each kind of league, what it does over several simulated
+"""The commissioner's "Trades between AI GMs" switch (``ai_team_trades``): its default in each kind of league, what it does over several simulated
 weeks, that a log written before it replays to the same digest, and that only the commissioner changes it. It covers deals between two AI teams and
 nothing else: an AI team's answer to a person's offer, and the offers AI teams make to people, are not read from it."""
 
@@ -48,7 +48,7 @@ def test_the_default_is_on_in_a_simulated_league_and_off_in_a_real_one_and_asked
     assert opts["default"] is False and opts["real_only"] is False and "not_real" not in opts
     assert friend_rules.options(8)["switches"][KEY]["default"] is True
     view = friend_rules.switch_view(real, editable=True)[KEY]
-    assert view["label"] == "AI GMs trade with each other" and view["current"] is False and view["text"] == "AI GMs do not trade with each other"
+    assert view["label"] == "Trades between AI GMs" and view["current"] is False and view["text"] == "AI GMs do not trade with each other"
     assert friend_rules.parse_switch(KEY, False, real=True) is False and friend_rules.parse_switch(KEY, True, real=False) is True
 
 

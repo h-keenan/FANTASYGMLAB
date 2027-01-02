@@ -116,12 +116,12 @@ describe("the autosub switch", () => {
 });
 
 describe("the AI team trades switch", () => {
-  const sw = (current: boolean) => ({ label: "AI GMs trade with each other", current, text: current ? "AI GMs trade with each other" : "AI GMs do not trade with each other", editable: true });
+  const sw = (current: boolean) => ({ label: "Trades between AI GMs", current, text: current ? "AI GMs can make deals with each other" : "AI GMs do not trade with each other", editable: true });
   const host = LOBBY_RULES_AS_HOST.rules as LobbyRules;
   T("sits after best lineup in the switch list and the rules lines", () => {
     const rules: LobbyRules = { ...host, best_lineup: { ...sw(true), label: "Best lineup every week" }, ai_team_trades: sw(false), autosub: { ...sw(true), label: "Autosub" } };
     EQ(switchList(rules).map((s) => s.key), ["best_lineup", "ai_team_trades", "autosub"]);
-    EQ(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => l.key === "ai_team_trades"), [{ key: "ai_team_trades", label: "AI GMs trade with each other", text: "AI GMs do not trade with each other" }]);
+    EQ(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => l.key === "ai_team_trades"), [{ key: "ai_team_trades", label: "Trades between AI GMs", text: "AI GMs do not trade with each other" }]);
   });
   T("is a short row with its own name, On or Off, and the server sentence to open", () => {
     const rows = friendRuleRows({ ...host, ai_team_trades: sw(false) }, LOBBY_RULES_AS_HOST.members).filter((r) => r.key === "ai_team_trades");

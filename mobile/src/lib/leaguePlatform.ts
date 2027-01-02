@@ -167,7 +167,7 @@ export const ESPN_SAVE_FAILURE_COPY: Record<string, string> = {
 
 /** ESPN setting a league manager changes to make a private league readable. */
 export const ESPN_PRIVATE_LEAGUE_HINT =
-  "This league is private. Ask your league manager to turn on League Settings > Make League Viewable to Public in ESPN, then retry.";
+  "This league is private. Ask your league manager to turn on League Settings > Make League Viewable to Public in ESPN, then try again.";
 
 /** Inline help when an ESPN league is private and no login can be stored here. Uses only the existing private-league options (public toggle, or the espn_s2/SWID login panel); no new auth. */
 export const ESPN_PRIVATE_HELP_STEPS: readonly string[] = [

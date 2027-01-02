@@ -269,7 +269,7 @@ def test_an_away_manager_who_returns_takes_the_team_back_in_every_combination():
     assert out["ok"] and state_of(env, lid).seats[ann]["mode"] == "human" and not untouched(state_of(env, lid), ann)
 
 
-# ------------------------------------------------------------------ "AI GMs trade with each other" (ai_team_trades)
+# ------------------------------------------------------------------ "Trades between AI GMs" (ai_team_trades)
 
 
 def _ai_ai(env, lid):
@@ -278,7 +278,7 @@ def _ai_ai(env, lid):
 
 def test_a_friends_league_has_the_ai_trade_switch_on_only_the_commissioner_changes_it_and_it_stops_the_deals_from_the_next_game():
     env, _, lid = league()
-    assert home(env, lid)["friend"]["rules"]["ai_team_trades"]["current"] is True and home(env, lid)["friend"]["rules"]["ai_team_trades"]["label"] == "AI GMs trade with each other"
+    assert home(env, lid)["friend"]["rules"]["ai_team_trades"]["current"] is True and home(env, lid)["friend"]["rules"]["ai_team_trades"]["label"] == "Trades between AI GMs"
     assert post(env, "ann", lid, "rules", ai_team_trades=False)["reason"] == "not_host"
     assert state_of(env, lid).switches == {}
     play(env, lid, 3)
@@ -286,7 +286,7 @@ def test_a_friends_league_has_the_ai_trade_switch_on_only_the_commissioner_chang
     out = post(env, "host", lid, "rules", ai_team_trades=False)
     assert out["ok"] and out["changed"] and out["switches"]["ai_team_trades"] is False and out["takes_effect"] == {"ai_team_trades": "It counts from the next game that runs."}
     line = log(env, lid)[-1]
-    assert line == "The commissioner turned AI GMs trade with each other off. It counts from the next game that runs." and no_dashes(line)
+    assert line == "The commissioner turned Trades between AI GMs off. It counts from the next game that runs." and no_dashes(line)
     play(env, lid, 4)
     assert len(_ai_ai(env, lid)) == made  # none after the switch
     state = state_of(env, lid)

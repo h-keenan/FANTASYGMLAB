@@ -43,7 +43,7 @@ SWITCHES = ("ai_takeover", "best_lineup", "ai_team_trades", "autosub", "free_pic
 REAL_ONLY_SWITCHES = ("free_pickups",)
 NOT_REAL_SWITCHES = ("autosub",)  # a real NFL league never swaps a starter: it has no such switch
 _SWITCH_LABEL = {"ai_takeover": "AI GM takes over for people who are away", "best_lineup": "Best lineup every week",
-                 "ai_team_trades": "AI GMs trade with each other", "autosub": "Autosub", "free_pickups": "Free pickups after waivers"}
+                 "ai_team_trades": "Trades between AI GMs", "autosub": "Autosub", "free_pickups": "Free pickups after waivers"}
 _SWITCH_DETAIL = {
     "ai_takeover": "On: an AI GM runs a team after its manager misses two weeks in a row, or when the manager leaves. "
                    "It sets the lineup, claims and drops players, moves hurt players to the injured list and can trade with AI teams. "
@@ -64,7 +64,7 @@ _SWITCH_DETAIL = {
 _SWITCH_TEXT = {
     "ai_takeover": {True: "An AI GM runs a team when its manager is away or leaves", False: "Nobody runs a team whose manager is away or gone"},
     "best_lineup": {True: "Best lineup starts every week", False: "A manager's last lineup stays if they set none"},
-    "ai_team_trades": {True: "AI GMs trade with each other", False: "AI GMs do not trade with each other"},
+    "ai_team_trades": {True: "AI GMs can make deals with each other", False: "AI GMs do not trade with each other"},
     "autosub": {True: "A bench player takes the spot of a starter who does not play", False: "A starter who does not play scores nothing"},
     "free_pickups": {True: "Free pickups after waivers", False: "Claims only, all week"},
 }

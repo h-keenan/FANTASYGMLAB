@@ -1138,6 +1138,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                   platform={addPlatform}
                   onStepBackChange={registerStepBack}
                   onTrySample={openSampleLeague}
+                  onUseSleeper={() => choosePlatform('sleeper')}
                   onCapReached={(cap) => setAddCapMessage(capMessageFor(cap))}
                   slots={slots}
                   onOpenLeague={(leagueId, leagueName) => {

@@ -190,6 +190,7 @@ export const IDENTICAL = [
   "myTeamRooms.ts",
   "connectFlow.ts",
   "connectChecking.ts",
+  "privateLeagueHelp.ts",
   "yahooConnect.ts",
   "recapCard.ts",
   "recapPage.ts",

@@ -112,10 +112,10 @@ test('only a changed autosub switch is sent', () => {
 });
 
 test('the AI team trades switch sits after best lineup and is a short row', () => {
-  const sw = (current: boolean) => ({ label: 'AI GMs trade with each other', current, text: current ? 'AI GMs trade with each other' : 'AI GMs do not trade with each other', editable: true });
+  const sw = (current: boolean) => ({ label: 'Trades between AI GMs', current, text: current ? 'AI GMs can make deals with each other' : 'AI GMs do not trade with each other', editable: true });
   const rules: LobbyRules = { ...hostRules, best_lineup: { ...sw(true), label: 'Best lineup every week' }, ai_team_trades: sw(false), autosub: { ...sw(true), label: 'Autosub' } };
   assert.deepEqual(switchList(rules).map((s) => s.key), ['best_lineup', 'ai_team_trades', 'autosub']);
-  assert.deepEqual(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => l.key === 'ai_team_trades'), [{ key: 'ai_team_trades', label: 'AI GMs trade with each other', text: 'AI GMs do not trade with each other' }]);
+  assert.deepEqual(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => l.key === 'ai_team_trades'), [{ key: 'ai_team_trades', label: 'Trades between AI GMs', text: 'AI GMs do not trade with each other' }]);
   const rows = friendRuleRows(rules, LOBBY_RULES_AS_HOST.members).filter((r) => r.key === 'ai_team_trades');
   assert.deepEqual(rows.map((r) => [r.label, r.value, r.glyph, r.detail]), [['AI GM trades', 'Off', 'trade', 'AI GMs do not trade with each other']]);
   assert.equal(ruleShortValue('ai_team_trades', true, 'x'), 'On');

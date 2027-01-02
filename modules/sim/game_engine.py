@@ -580,7 +580,7 @@ def _cover_user_holes(em: Emitter, snap: GameSnapshot, state: GameState, seed: i
 def _ai_trade_phase(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week: int) -> list[dict[str, Any]]:
     if week > snap.settings.trade_deadline_week or state.status != "in_season":
         return []
-    if not switch_on(state, "ai_team_trades"):  # the commissioner's "AI GMs trade with each other" is off: no AI team to AI team deal (a deal with a person is not made here)
+    if not switch_on(state, "ai_team_trades"):  # the commissioner's "Trades between AI GMs" is off: no AI team to AI team deal (a deal with a person is not made here)
         return []
     rng = WorldRng(seed)
     n = len(snap.tids)
