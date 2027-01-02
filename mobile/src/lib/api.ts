@@ -43,7 +43,7 @@ import { invitePreviewAnswer, type SimInvitePreview } from './simInvite';
 import type { AgeCheckEnvelope, FriendEnvelope, FriendOptions, FriendPreview, LearnProgressEnvelope } from './friendLeagues';
 import { env } from './env';
 import { maskShowcaseFields, setShowcaseModeEnabled, unmaskShowcaseFields } from './showcaseMode';
-import { withBackgroundRetry } from './backgroundRetry';
+import { isTransientNetworkError, withBackgroundRetry } from './backgroundRetry';
 import type { DirectionCheckinAction, DirectionCheckinResponse } from './directionCheckin';
 import type { MultiTeamTradeResponse, MultiTransfer } from './multiTeamTrade';
 import type { MultiTeamIdeasResponse } from './multiTeamIdeas';
@@ -223,6 +223,7 @@ async function authorizedRequest<T>(
       withServerBusyRetry(() => performRequest<T>(path, init, accessToken), {
         canRetry: (init?.method ?? 'GET') === 'GET' || init?.idempotent === true,
         signal: init?.signal,
+        isDropped: isTransientNetworkError,
       }),
     () => backgroundTransitions > backgroundSnapshot,
   );

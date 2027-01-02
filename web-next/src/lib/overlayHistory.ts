@@ -12,10 +12,9 @@ import { planHistorySync, type OverlayStack } from "@/lib/overlayStack";
  *   popstate is swallowed.
  * - `reset()` forgets our entries without touching history: used on a route change, where going back would leave
  *   the new page.
- * - While any of our entries exist, `history.scrollRestoration` is "manual". The page below a pop-up is pinned
- *   (lib/scrollLock.ts) when the entry is pushed, so the entry we return to is recorded at scrollY 0; with automatic
- *   restoration the Back traversal then jumps the page to the top ("closing a pop-up takes me to the top of the page").
- *   Restoring the position is scrollLock's job, not the browser's; the previous setting returns once our entries are gone.
+ * - While any of our entries exist, `history.scrollRestoration` is "manual": the page below a pop-up does not move
+ *   (lib/scrollLock.ts), so the browser has nothing to restore when our entry goes. The page's own setting returns a moment
+ *   AFTER the Back has finished, never inside its popstate: WebKit reads the setting when it gets round to restoring.
  * - A tap on an in-app link (or `markNavigating()`, for router.push) means the page is about to change. Closing the
  *   pop-up for that tap must NOT go back in history, or the Back undoes the navigation the tap just started (the
  *   "tapping a More-menu row does nothing" bug). The entries are forgotten instead; the route change closes the rest.
@@ -35,6 +34,9 @@ export function isInAppNavigationClick(event: MouseEvent, origin: string): boole
 
 /** How long a tap on a link / markNavigating() keeps history Back suppressed (covers a slow route transition). */
 const NAVIGATING_WINDOW_MS = 4000;
+
+/** How long after a Back the page's own scroll-restoration setting stays off. */
+const RESTORATION_RELEASE_MS = 600;
 
 let activeMarkNavigating: (() => void) | null = null;
 
@@ -62,12 +64,21 @@ export function installOverlayHistory(stack: OverlayStack, win: Window = window)
 
   // Our own entries must never be scroll-restored by the browser (see the doc above); put the page's setting back after.
   let savedRestoration: ScrollRestoration | null = null;
+  let releaseTimer: number | null = null;
   const holdRestoration = () => {
+    if (releaseTimer !== null) win.clearTimeout(releaseTimer);
+    releaseTimer = null;
     if (savedRestoration !== null || !("scrollRestoration" in win.history)) return;
     savedRestoration = win.history.scrollRestoration;
     win.history.scrollRestoration = "manual";
   };
+  const releaseSoon = () => {
+    if (releaseTimer !== null) win.clearTimeout(releaseTimer);
+    releaseTimer = win.setTimeout(releaseRestoration, RESTORATION_RELEASE_MS);
+  };
   const releaseRestoration = () => {
+    if (releaseTimer !== null) win.clearTimeout(releaseTimer);
+    releaseTimer = null;
     if (savedRestoration === null) return;
     win.history.scrollRestoration = savedRestoration;
     savedRestoration = null;
@@ -102,13 +113,13 @@ export function installOverlayHistory(stack: OverlayStack, win: Window = window)
   const onPopState = () => {
     if (ignorePops > 0) {
       ignorePops -= 1;
-      if (ignorePops === 0 && pushed === 0) releaseRestoration();
+      if (ignorePops === 0 && pushed === 0) releaseSoon();
       return;
     }
     if (pushed > 0) {
       pushed -= 1;
       stack.back();
-      if (pushed === 0) releaseRestoration();
+      if (pushed === 0) releaseSoon();
     }
   };
   win.addEventListener("popstate", onPopState);

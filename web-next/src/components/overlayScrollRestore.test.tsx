@@ -1,7 +1,7 @@
 // Every way of closing a pop-up (swipe, X, backdrop, Esc, browser back) must land the page on the exact scroll offset it
 // had before the pop-up opened. Real overlay stack + history + runtime + scroll lock; only the browser's scroll is faked
 // (a pinned body reads scrollY 0, like iOS, and a history traversal may "restore" a stale 0).
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,9 +44,10 @@ async function openSheet() {
   render(<Page />);
   fireEvent.click(screen.getByText("open"));
   await act(async () => { await Promise.resolve(); });
-  // iOS: once the body is pinned, window.scrollY reads 0.
-  scrollY = 0;
-  expect(document.body.style.position).toBe("fixed");
+  // The page under the pop-up has not moved: nothing has to be put back later.
+  expect(scrollY).toBe(START);
+  expect(document.body.style.position).toBe("");
+  expect(document.documentElement.style.overflow).toBe("hidden");
 }
 
 async function settle() {
@@ -73,7 +74,7 @@ describe("scroll position survives every close path", () => {
     fireEvent.click(screen.getByText("close"));
     await settle();
     expect(scrollY).toBe(START);
-    expect(document.body.style.position).toBe("");
+    expect(document.documentElement.style.overflow).toBe("");
   });
 
   it("backdrop", async () => {
@@ -99,27 +100,32 @@ describe("scroll position survives every close path", () => {
     await settle();
     expect(screen.queryByTestId("sheet")).toBeNull();
     expect(scrollY).toBe(START);
-    expect(document.body.style.position).toBe("");
+    expect(document.documentElement.style.overflow).toBe("");
   });
 
-  it("browser back (popstate), even when the browser restores a stale offset of 0 afterwards", async () => {
+  it("browser back (popstate)", async () => {
     await openSheet();
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     act(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
-    scrollY = 0; // WebKit restoring the position it recorded while the body was pinned
-    act(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
     await settle();
+    expect(screen.queryByTestId("sheet")).toBeNull();
     expect(scrollY).toBe(START);
   });
 
-  it("a stale restore right after a swipe close is corrected", async () => {
-    await openSheet();
-    fireEvent.click(screen.getByText("close"));
-    await act(async () => { await vi.advanceTimersByTimeAsync(5); });
-    scrollY = 0;
-    act(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
-    await settle();
+  it("no close path ever asks the page to scroll: there is no moment at the top to get stuck in", async () => {
+    for (const close of [
+      () => fireEvent.click(screen.getByText("close")),
+      () => fireEvent.keyDown(screen.getByTestId("sheet"), { key: "Escape" }),
+      () => act(() => { window.dispatchEvent(new PopStateEvent("popstate")); }),
+    ]) {
+      await openSheet();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+      close();
+      window.dispatchEvent(new Event("touchstart")); // a tap right after the close used to end the old "hold"
+      await settle();
+      cleanup();
+    }
+    expect(window.scrollTo).not.toHaveBeenCalled();
     expect(scrollY).toBe(START);
   });
 
@@ -131,6 +137,7 @@ describe("scroll position survives every close path", () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(10); });
       expect(value).toBe("manual");
       act(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
+      expect(value).toBe("manual"); // not inside the popstate: the browser may still be about to restore
       await settle();
       expect(value).toBe("auto");
       expect(scrollY).toBe(START);

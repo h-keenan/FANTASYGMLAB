@@ -6,6 +6,10 @@
  * times with that hint (jittered, capped) so a brief spike resolves itself;
  * if it is still busy the error surfaces with its friendly message.
  *
+ * A read whose connection was dropped (no answer at all, or the gateway's 502/504) is sent once more after a short wait:
+ * a phone that changes network or comes back from another app kills the request that was on its way, and the next one
+ * works. A screen only shows "did not load" when that second try fails too.
+ *
  * Kept free of fetch/ApiError imports so it is unit-testable on its own.
  * mobile/src/lib/busyRetry.ts is the same logic for the Expo app.
  */
@@ -13,6 +17,15 @@
 export const SERVER_BUSY_CODE = "server_busy";
 export const MAX_BUSY_RETRIES = 2;
 export const MAX_BUSY_WAIT_MS = 10_000;
+
+/** The wait before a dropped read is sent again. */
+export const DROPPED_RETRY_MS = 800;
+
+/** The gateway in front of the API answered for it: the API itself never saw (or never finished) the request. */
+export function isGatewayError(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null | undefined)?.status;
+  return status === 502 || status === 504;
+}
 
 export interface BusyErrorLike {
   status?: number;
@@ -65,16 +78,25 @@ export interface BusyRetryOptions {
   /** Only idempotent reads are retried. */
   canRetry: boolean;
   signal?: AbortSignal;
+  /** Did this error mean the connection was dropped before an answer came? Each client knows its own shape. */
+  isDropped?: (error: unknown) => boolean;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   random?: () => number;
 }
 
 export async function withServerBusyRetry<T>(run: () => Promise<T>, options: BusyRetryOptions): Promise<T> {
   const sleep = options.sleep ?? abortableSleep;
+  let resent = false;
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await run();
     } catch (error) {
+      if (options.canRetry && !resent && !options.signal?.aborted && (isGatewayError(error) || options.isDropped?.(error))) {
+        resent = true;
+        attempt -= 1; // its own single try, not one of the busy ones
+        await sleep(DROPPED_RETRY_MS, options.signal);
+        continue;
+      }
       if (!options.canRetry || attempt >= MAX_BUSY_RETRIES || !isServerBusyError(error) || options.signal?.aborted) {
         throw error;
       }

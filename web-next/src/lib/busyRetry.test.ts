@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  DROPPED_RETRY_MS,
   MAX_BUSY_RETRIES,
   MAX_BUSY_WAIT_MS,
   busyDelayMs,
@@ -65,6 +66,43 @@ describe("busyRetry", () => {
     controller.abort();
     const run = vi.fn().mockRejectedValue(busy(1));
     await expect(withServerBusyRetry(run, { canRetry: true, signal: controller.signal, sleep: vi.fn() })).rejects.toBeTruthy();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("dropped reads", () => {
+  const dropped = { status: 0 };
+  const isDropped = (e: unknown) => (e as { status?: number }).status === 0;
+  const sleep = () => vi.fn().mockResolvedValue(undefined);
+
+  it("sends a dropped read once more", async () => {
+    const run = vi.fn().mockRejectedValueOnce(dropped).mockResolvedValueOnce("ok");
+    const wait = sleep();
+    await expect(withServerBusyRetry(run, { canRetry: true, isDropped, sleep: wait })).resolves.toBe("ok");
+    expect(wait).toHaveBeenCalledWith(DROPPED_RETRY_MS, undefined);
+  });
+
+  it("treats the gateway's 502 and 504 the same, and a 500 as an answer", async () => {
+    for (const status of [502, 504]) {
+      const run = vi.fn().mockRejectedValueOnce({ status }).mockResolvedValueOnce("ok");
+      await expect(withServerBusyRetry(run, { canRetry: true, sleep: sleep() })).resolves.toBe("ok");
+    }
+    const run = vi.fn().mockRejectedValue({ status: 500 });
+    await expect(withServerBusyRetry(run, { canRetry: true, isDropped, sleep: sleep() })).rejects.toBeTruthy();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up after that one try, and still has its busy tries left", async () => {
+    const down = vi.fn().mockRejectedValue(dropped);
+    await expect(withServerBusyRetry(down, { canRetry: true, isDropped, sleep: sleep() })).rejects.toBe(dropped);
+    expect(down).toHaveBeenCalledTimes(2);
+    const mixed = vi.fn().mockRejectedValueOnce(dropped).mockRejectedValueOnce(busy(1)).mockRejectedValueOnce(busy(1)).mockResolvedValueOnce("ok");
+    await expect(withServerBusyRetry(mixed, { canRetry: true, isDropped, sleep: sleep() })).resolves.toBe("ok");
+  });
+
+  it("never sends a write twice", async () => {
+    const run = vi.fn().mockRejectedValue(dropped);
+    await expect(withServerBusyRetry(run, { canRetry: false, isDropped, sleep: sleep() })).rejects.toBe(dropped);
     expect(run).toHaveBeenCalledTimes(1);
   });
 });

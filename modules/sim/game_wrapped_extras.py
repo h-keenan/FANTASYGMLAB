@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from modules.sim.bench_swaps import missed_swaps
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot
 
@@ -32,7 +33,7 @@ def bench_card_data(weeks: Sequence[Mapping[str, Any]], miss: Mapping[str, Any] 
     }
 
 
-def bench_card(state: GameState, games: Sequence[tuple[int, dict[str, Any]]]) -> dict[str, Any] | None:
+def bench_card(snap: GameSnapshot, state: GameState, games: Sequence[tuple[int, dict[str, Any]]]) -> dict[str, Any] | None:
     weeks = []
     for wk, g in games:
         if "optimal_pts" not in g:
@@ -44,8 +45,9 @@ def bench_card(state: GameState, games: Sequence[tuple[int, dict[str, Any]]]) ->
     miss = None
     if worst["left"] > 0:
         g = dict(games)[worst["week"]]
-        top = next((r for r in g.get("bench", []) if r.get("player")), None)
-        if top:
+        swaps = missed_swaps(snap.settings.slots, g)  # the one he should have started, not just the top scorer on the bench
+        if swaps:
+            top = swaps[0]["in"]
             miss = {"player": top["player"], "week": worst["week"], "pts": top["pts"]}
     return bench_card_data(weeks, miss)
 

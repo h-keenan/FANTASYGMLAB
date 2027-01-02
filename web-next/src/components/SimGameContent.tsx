@@ -252,7 +252,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   useLayoutEffect(() => {
     if (simShouldScrollTop(lastScrollKey.current, scrollKey)) {
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      // A page picked from a pop-up (the navigator menu) changes while the body is pinned: its release must not put the old offset back.
+      // A page picked from a pop-up (the navigator menu) changes while the page is locked: the top is now the position to keep.
       retargetLockedScroll(0);
     }
     lastScrollKey.current = scrollKey;

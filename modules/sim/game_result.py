@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any, Iterable, Mapping, Sequence
 
 from modules.sim import game_actions as act
+from modules.sim.bench_swaps import missed_swaps
 from modules.sim.analysis import CURVE_BASE, CURVE_SLOPE, PLAYOFF_LABEL, PLAYOFF_VALUE, letter_for
 from modules.sim.game_ai import TradeDesk
 from modules.sim.game_draft import DraftContext, draft_recap, run_ai_picks, set_queue, user_pick
@@ -315,18 +316,22 @@ def _lineup_decisions(worst: list[dict[str, Any]], final: GameState, snap: GameS
         if w["left"] < 8.0:
             continue
         g = final.recaps[str(w["week"])]["your_game"]
-        bench = [b for b in g["bench"] if b["player"]][:1]
-        started = [r for r in g["starters"] if r["player"] and r["flag"] is None]
-        low = min(started, key=lambda r: r["pts"], default=None)
-        extra = ""
-        if bench and low:
-            extra = f" ({bench[0]['player']['name']} scored {bench[0]['pts']} on your bench while {low['player']['name']} scored {low['pts']} in your lineup)"
-        players = ([{**_brief(snap, bench[0]["player"]["id"]), "role": "bench", "pts": bench[0]["pts"]}] if bench else []) + (
-            [{**_brief(snap, low["player"]["id"]), "role": "started", "pts": low["pts"]}] if low else [])
+        swaps = missed_swaps(snap.settings.slots, g)
+        players = []
+        for sw in swaps[:2]:  # an older app draws only this list: two swaps, each pair together
+            players.append({**_brief(snap, sw["in"]["player"]["id"]), "role": "bench", "pts": sw["in"]["pts"]})
+            if sw["out"]:
+                players.append({**_brief(snap, sw["out"]["player"]["id"]), "role": "started", "pts": sw["out"]["pts"]})
+        detail = f"The best lineup you could have set would have scored {w['left']} more points that week."
         out.append({
             "kind": "lineup", "week": w["week"], "players": players,
+            "swaps": [{
+                "in": {**_brief(snap, sw["in"]["player"]["id"]), "pts": sw["in"]["pts"]},
+                "out": {**_brief(snap, sw["out"]["player"]["id"]), "pts": sw["out"]["pts"]} if sw["out"] else None,
+                "gain": round(sw["gain"], 1),
+            } for sw in swaps],
             "title": f"Week {w['week']}: {w['left']} points sat on your bench",
-            "detail": f"In hindsight a different lineup was worth {w['left']} more points that week{extra}.",
+            "detail": detail,
             "impact": {"season_value": round(-min(1.0, w["left"] / 60.0), 2), "wins": 0.0,
                        "points_per_game": 0.0, "playoff_result_with": None, "playoff_result_without": None},
         })

@@ -59,3 +59,19 @@ test('never retries writes or non-busy errors', async () => {
   await assert.rejects(withServerBusyRetry(async () => { calls += 1; throw { status: 500 }; }, { canRetry: true }));
   assert.equal(calls, 2);
 });
+
+test('a dropped read is sent once more; a write never is', async () => {
+  const dropped = new TypeError('Network request failed');
+  const isDropped = (e: unknown) => e === dropped;
+  let calls = 0;
+  const waits: number[] = [];
+  const ok = await withServerBusyRetry(async () => { calls += 1; if (calls === 1) throw dropped; return 'ok'; }, { canRetry: true, isDropped, sleep: async (ms) => void waits.push(ms) });
+  assert.equal(ok, 'ok');
+  assert.deepEqual(waits, [800]);
+  calls = 0;
+  await assert.rejects(withServerBusyRetry(async () => { calls += 1; throw dropped; }, { canRetry: true, isDropped, sleep: async () => {} }));
+  assert.equal(calls, 2);
+  calls = 0;
+  await assert.rejects(withServerBusyRetry(async () => { calls += 1; throw dropped; }, { canRetry: false, isDropped }));
+  assert.equal(calls, 1);
+});

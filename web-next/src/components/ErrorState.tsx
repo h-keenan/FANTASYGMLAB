@@ -73,7 +73,8 @@ export function ErrorState({
   useEffect(() => {
     trackClientError("route_error", null, { status: /timed out|could not reach/i.test(message) ? 0 : undefined });
   }, [message]);
-  // When the server comes back (offline banner / unreachable page), a failed read is tried again by itself.
+  // When the server comes back (offline banner / unreachable page), the signal returns, or the person comes back to
+  // the page, a failed read is tried again by itself.
   const retryRef = useRef(onRetry);
   useEffect(() => {
     retryRef.current = onRetry;
@@ -82,7 +83,17 @@ export function ErrorState({
   const retriesItself = Boolean(onRetry) && !leagueLocked && !loginPlatform && kind !== "session" && kind !== "league_gone";
   useEffect(() => {
     if (!retriesItself) return undefined;
-    return onDataRefresh(() => retryRef.current?.());
+    const again = () => {
+      if (document.visibilityState !== "hidden") retryRef.current?.();
+    };
+    const stop = onDataRefresh(again);
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      stop();
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
+    };
   }, [retriesItself]);
   if (leagueLocked) {
     return (

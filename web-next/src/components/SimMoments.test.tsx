@@ -34,7 +34,7 @@ describe("Sim moments", () => {
     expect(screen.getByText("+6 over his slot")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("Your pick, round 1, number 7, J. Pruitt, wide receiver, grade A minus");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.body.style.overflow).not.toBe("hidden");
+    expect(document.documentElement.style.overflow).not.toBe("hidden");
     expect(screen.queryByText("Tap to reveal your pick")).toBeNull();
   });
 
@@ -143,7 +143,7 @@ describe("Notice banner (every Sim action notice, pinned)", () => {
     const status = screen.getByRole("status");
     expect(status.getAttribute("aria-live")).toBe("polite");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.body.style.overflow).not.toBe("hidden");
+    expect(document.documentElement.style.overflow).not.toBe("hidden");
     expect(document.activeElement).toBe(before);
   });
 
