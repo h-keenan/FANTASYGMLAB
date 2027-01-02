@@ -51,7 +51,7 @@ describe("ShellHeader", () => {
     render(<ShellHeader actions={null} />);
     const identity = screen.getByTestId("league-identity");
     expect(identity).toHaveAttribute("aria-label", "The Revivalry Dynasty Superflex League of Champions, Football, Dynasty. Switch league or game");
-    expect(identity.querySelector(".text-caption")?.textContent?.trim()).toBe("Football · Dynasty");
+    expect(identity.querySelector(".text-caption")?.textContent?.trim()).toBe("Football ·\u00a0Dynasty");
     expect(screen.queryByTestId("sport-switcher")).toBeNull();
     expect(screen.queryByTestId("header-ribbon")).toBeNull();
     await waitFor(() => expect(supabase.from).toHaveBeenCalled());

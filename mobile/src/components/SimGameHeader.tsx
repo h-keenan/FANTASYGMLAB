@@ -43,7 +43,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
             onPress={() => you.team_id && onTeam(you.team_id)}
             accessibilityRole="button"
             accessibilityLabel={`Your team: ${you.name}, ${simFmtRecord(you)}. Open team`}
-            style={styles.chip}
+            style={[styles.chip, narrow && styles.chipNarrow]}
             testID="sim-team-chip"
           >
             {/* Under 360pt the crest steps aside so the name gets the room: two lines at most (web: the same). */}
@@ -65,9 +65,12 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
           <View style={styles.spacer} />
         )}
         {bell}
-        <Pressable onPress={onSearch} accessibilityRole="button" accessibilityLabel="Search players in this game" style={styles.icon}>
-          <Icon name="search" size="md" color={colors.textSecondary} />
-        </Pressable>
+        {/* Under 360pt the team name needs this room; the Players tab opens the same search (web: the same). */}
+        {narrow && showTeam ? null : (
+          <Pressable onPress={onSearch} accessibilityRole="button" accessibilityLabel="Search players in this game" style={styles.icon}>
+            <Icon name="search" size="md" color={colors.textSecondary} />
+          </Pressable>
+        )}
         <Pressable onPress={onMore} accessibilityRole="button" accessibilityLabel="Game menu: rules, reset week, delete" style={styles.icon}>
           <Icon name="more" size="md" color={colors.textSecondary} />
         </Pressable>
@@ -126,6 +129,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.glassInset,
     },
+    // Two lines of name need square corners: a capsule cuts into the words.
+    chipNarrow: { borderRadius: radii.md },
     chipText: { flex: 1, minWidth: 0 },
     chipSub: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     chipName: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },

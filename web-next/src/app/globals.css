@@ -5351,6 +5351,7 @@ main > header:has(> h1.sr-only:only-child) {
   color: var(--color-text-primary);
   text-align: left;
 }
+@media (max-width: 359.98px) { .sim-team-chip { border-radius: var(--radius-md); padding-inline: var(--space-sm); } } /* two lines of name need square corners, a capsule cuts into the words */
 
 /* Shared Tabs (components/Tabs.tsx): the active panel slides in a short distance from the side of the tab that was
    picked (~160ms, opacity + transform only, so layout never moves). Off under prefers-reduced-motion. */
