@@ -800,7 +800,7 @@ describe("SimGameContent", () => {
       render(<SimGameContent />);
       expect(await screen.findByText("No games yet")).toBeInTheDocument();
       expect(screen.getByText(/Tap New game and choose Quick/)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /What is Fantasy Sim/ })).toHaveAttribute("aria-expanded", "true");
+      expect(await screen.findByRole("button", { name: /What is Fantasy Sim/ })).toHaveAttribute("aria-expanded", "true");
       fireEvent.click(screen.getByRole("button", { name: /Solo game/ }));
       expect(await screen.findByTestId("sim-preset-chips")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Start Quick game" }));
@@ -813,7 +813,7 @@ describe("SimGameContent", () => {
       mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
       render(<SimGameContent />);
       expect(await screen.findByRole("button", { name: /Open game: Week 4 of/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /What is Fantasy Sim/ })).toHaveAttribute("aria-expanded", "false");
+      expect(await screen.findByRole("button", { name: /What is Fantasy Sim/ })).toHaveAttribute("aria-expanded", "false");
       expect(screen.getByRole("region", { name: "Your leagues and games" })).toBeInTheDocument();
     });
   });
