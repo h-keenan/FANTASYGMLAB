@@ -485,7 +485,7 @@ export function LandingAuthIsland() {
   return stage === "intro" ? (
     <OnboardingCards
       // Signed in already (this stage needs an account), so no Sign in button; Skip is pinned on every card.
-      connectSlot={<SleeperImportForm onLeagueChosen={handleLeagueChosen} />}
+      connectSlot={<SleeperImportForm variant="onboarding" submitLabel="Connect Sleeper" onLeagueChosen={handleLeagueChosen} />}
       onDone={() => {
         markOnboardingStepCompleted(userId, "carousel");
         markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");

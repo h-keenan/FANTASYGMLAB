@@ -12,9 +12,6 @@ vi.mock("@/lib/publicPricing", async () => {
   const actual = await vi.importActual<typeof import("@/lib/publicPricing")>("@/lib/publicPricing");
   return { ...actual, fetchPublicBillingPlans: fetchPlans };
 });
-vi.mock("@/components/ConnectModeTabs", () => ({
-  ConnectModeTabs: ({ children }: { children: React.ReactNode }) => <div data-testid="connect-mode-tabs">{children}</div>,
-}));
 
 import { OnboardingCards } from "./OnboardingCards";
 import { api } from "@/lib/api";
@@ -247,15 +244,26 @@ describe("OnboardingCards", () => {
     // The last counted step: the bar is full, and both ways in are one tap.
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", String(BEGINNER_STEPS.length - 1));
     expect(screen.getByTestId("onboarding-start-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
-    fireEvent.click(screen.getByRole("button", { name: "Connect my league" }));
-    expect(heading()).toBe("Bring in your league");
-    expect(screen.getByText("REAL FORM")).toBeInTheDocument();
-    // Sample league and "no league yet" stay reachable from the connect card, and the bar does not grow.
-    expect(screen.getByTestId("onboarding-connect-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
+    // The guide moved here from the connect card.
     expect(screen.getByTestId("onboarding-guide-link")).toHaveAttribute("href", "/start-your-first-league");
+    fireEvent.click(screen.getByRole("button", { name: "Connect my league" }));
+    expect(heading()).toBe("Connect your league");
+    expect(screen.getByText("REAL FORM")).toBeInTheDocument();
+    // The sample league stays one tap from the connect card (one quiet link, no tab row), and the bar does not grow.
+    expect(screen.getByTestId("sample-league-button")).toBeInTheDocument();
+    expect(screen.queryByTestId("connect-mode-tabs")).toBeNull();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", String(BEGINNER_STEPS.length - 1));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(heading()).toBe(ONBOARDING_CARDS.start.title);
+  });
+
+  it("the animated field, the light sweep and the teal glow sit behind the steps, hidden from screen readers", () => {
+    render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
+    for (const name of ["onboarding-field", "onboarding-sweep", "onboarding-glow"]) {
+      const el = document.querySelector(`.${name}`);
+      expect(el).not.toBeNull();
+      expect(el).toHaveAttribute("aria-hidden", "true");
+    }
   });
 
   it("Advanced maps to advanced and goes plans, connect: no team and no teaching cards", async () => {
@@ -266,11 +274,11 @@ describe("OnboardingCards", () => {
     expect(heading()).toBe(ONBOARDING_CARDS.plans.title);
     expect(screen.queryByRole("group", { name: "NFL teams" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
-    expect(heading()).toBe("Bring in your league");
-    expect(screen.getByTestId("connect-mode-tabs")).toBeInTheDocument();
+    expect(heading()).toBe("Connect your league");
+    expect(screen.queryByTestId("connect-mode-tabs")).toBeNull();
     expect(screen.getByText("REAL FORM")).toBeInTheDocument();
     expect(calls().find((c) => c.action === "path_selected")).toMatchObject({ experience: "expert" });
-    expect(screen.getByTestId("onboarding-connect-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
+    expect(screen.getByTestId("sample-league-button")).toBeInTheDocument();
   });
 
   it("plans: Free next to Pro, only the plans the server returns with their prices, no trial, Best value only on yearly", async () => {
@@ -304,7 +312,7 @@ describe("OnboardingCards", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("$24.99")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
-    expect(heading()).toBe("Bring in your league");
+    expect(heading()).toBe("Connect your league");
   });
 
   it("how: one made-up game becomes points, labelled as a sample, with the chosen team on the player", () => {

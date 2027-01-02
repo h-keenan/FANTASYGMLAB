@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { ConnectPlatformKey } from '../lib/connectFlow';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from './AuthContext';
@@ -23,6 +24,9 @@ const KEY = 'fgl:onboarding-complete';
 /** The pre-2026-12 device-wide flag: only read, to spare accounts that predate the per-account flag (lib/onboardingGate.ts). */
 const LEGACY_DEVICE_KEY = 'fgl:onboarding-complete';
 const TRIAL_OFFER_KEY = 'fgl:trial-offer-pending';
+
+/** What the connect step passes on: which platform tile was picked and, for Sleeper, the typed username. */
+export type AddLeagueHandoff = { platform: ConnectPlatformKey; username?: string };
 
 interface OnboardingContextValue {
   /**
@@ -51,7 +55,9 @@ interface OnboardingContextValue {
    * The same as `completeOnboardingViaGetStarted`, and Home opens its Add League sheet on arrival (the "Connect my league" button
    * on the last step). A route param cannot carry this: finishing flips the flag and the stack remounts.
    */
-  completeOnboardingToAddLeague: () => void;
+  completeOnboardingToAddLeague: (handoff?: AddLeagueHandoff) => void;
+  /** One-shot: the platform (and the Sleeper username) picked on the connect step, for the Add League sheet to open on. */
+  consumeAddLeagueHandoff: () => AddLeagueHandoff | null;
   /** One-shot: true the first time Home asks after `completeOnboardingToAddLeague`, false after. */
   consumeAddLeagueAfterOnboarding: () => boolean;
   /** The signed-out sample's "Connect": remember it, so Home opens the Add League sheet once the person has signed in. */
@@ -109,6 +115,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   // when this flips, only a later imperative read.
   const firstLeagueRoutingRef = useRef(false);
   const addLeagueAfterRef = useRef(false);
+  const addLeagueHandoffRef = useRef<AddLeagueHandoff | null>(null);
   const plansSeenRef = useRef(false);
 
   // The offer is armed per account (userStorage, cleared at sign-out), never for whoever picks the phone up next.
@@ -191,8 +198,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     completeOnboarding();
   };
 
-  const completeOnboardingToAddLeague = () => {
+  const completeOnboardingToAddLeague = (handoff?: AddLeagueHandoff) => {
     addLeagueAfterRef.current = true;
+    addLeagueHandoffRef.current = handoff ?? null;
     completeOnboardingViaGetStarted();
   };
 
@@ -205,6 +213,12 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     if (!addLeagueAfterRef.current) return false;
     addLeagueAfterRef.current = false;
     return true;
+  };
+
+  const consumeAddLeagueHandoff = () => {
+    const handoff = addLeagueHandoffRef.current;
+    addLeagueHandoffRef.current = null;
+    return handoff;
   };
 
   const consumeFirstLeagueTeamStanceRouting = () => {
@@ -232,6 +246,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       completeOnboardingViaGetStarted,
       completeOnboardingToAddLeague,
       consumeAddLeagueAfterOnboarding,
+      consumeAddLeagueHandoff,
       requestAddLeagueAfterSignIn,
       addLeagueRequested,
       consumeFirstLeagueTeamStanceRouting,

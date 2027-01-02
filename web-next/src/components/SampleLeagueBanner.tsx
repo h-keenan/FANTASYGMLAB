@@ -85,7 +85,7 @@ export function SampleLeagueButton({
   fullWidth = true,
 }: {
   surface: "landing_hero" | "connect_step" | "connect_error";
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "ghost";
   fullWidth?: boolean;
 }) {
   return (

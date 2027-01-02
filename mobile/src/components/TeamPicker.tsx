@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 
 import AppText from './AppText';
 import PressableScale from './PressableScale';
@@ -17,6 +17,9 @@ const COLUMNS = 6;
 export default function TeamPicker({ value, onPick }: { value: string | null; onPick: (code: string) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { height } = useWindowDimensions();
+  // Short phones (about 375x667): tighter rows, still a 44pt+ target, so all six rows fit above the button.
+  const short = height <= 720;
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const tile = width > 0 ? Math.floor(width / COLUMNS) : 0;
@@ -32,7 +35,7 @@ export default function TeamPicker({ value, onPick }: { value: string | null; on
                 accessibilityRole="button"
                 accessibilityLabel={t.name}
                 accessibilityState={{ selected }}
-                style={[styles.tile, { width: tile }, selected ? styles.tileSelected : null]}
+                style={[styles.tile, { width: tile }, short ? styles.tileShort : null, selected ? styles.tileSelected : null]}
               >
                 <TeamHelmet team={t.code} size={34} />
                 <AppText style={[styles.code, selected ? styles.codeSelected : null]}>{t.code}</AppText>
@@ -48,6 +51,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     grid: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'stretch', marginTop: spacing.md },
     tile: { minHeight: 64, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radii.md, borderWidth: 1.5, borderColor: 'transparent', paddingVertical: spacing.xs },
+    tileShort: { minHeight: 50, paddingVertical: 0 },
     tileSelected: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
     code: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
     codeSelected: { color: colors.textPrimary },

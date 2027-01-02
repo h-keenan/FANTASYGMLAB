@@ -100,7 +100,7 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   },
   connect: {
     eyebrow: "Connect",
-    title: "Bring in your league",
+    title: "Connect your league",
     body: "Read only. We never post for you.",
   },
 };

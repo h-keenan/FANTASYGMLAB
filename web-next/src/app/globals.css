@@ -2806,6 +2806,8 @@ a {
   .floating-footer::before { mask-image: linear-gradient(to right, transparent, #000 var(--space-3xl), #000 calc(100% - var(--space-3xl)), transparent); }
 }
 .pqv-scroll > .floating-footer, .onboarding-content > .floating-footer { --floating-footer-lift: env(safe-area-inset-bottom, 0px); --floating-footer-kb: 0px; --floating-footer-bleed: 0px; --floating-footer-drop: 0px; }
+/* Over the stadium field the fade under the button is see-through enough that the lines and the glow show, so it never reads as a slab. */
+.onboarding-content > .floating-footer { --floating-footer-fade: color-mix(in srgb, var(--color-bg) 55%, transparent); }
 .pqv-scroll > .floating-footer::before, .onboarding-content > .floating-footer::before { mask-image: none; }
 .floating-footer > * { pointer-events: auto; }
 .floating-footer > .btn-plain { align-self: stretch; }
@@ -3161,6 +3163,16 @@ a {
   bottom: 0;
   align-self: stretch;
 }
+/* The connect step: the tiles and the field sit at the top, the main button and the sample link at the bottom of the screen. */
+.onboarding-connect,
+.onboarding-connect > [data-testid="connect-onboarding-form"],
+.onboarding-connect [data-testid="connect-step"]:not([hidden]),
+.onboarding-connect [data-testid="connect-onboarding-form"] form {
+  flex: 1 1 auto;
+}
+.onboarding-connect [data-testid="connect-onboarding-form"] form > button[type="submit"] {
+  margin-top: auto;
+}
 .onboarding-skip {
   min-height: 2.75rem;
   min-width: var(--touch-target-min);
@@ -3410,6 +3422,17 @@ a {
   font-weight: 600;
   cursor: pointer;
 }
+/* Short phones (about 375x667): tighter rows, still above the 44px tap target, so all six rows of helmets fit above the button. */
+@media (height <= 720px) {
+  .onboarding-team-grid {
+    gap: 0;
+    margin-top: var(--space-sm);
+  }
+  .onboarding-team {
+    min-height: 3rem;
+    padding: 0;
+  }
+}
 .onboarding-team--selected {
   border-color: var(--color-accent-strong);
   background: var(--color-accent-soft);
@@ -3536,7 +3559,15 @@ a {
   to { opacity: 1; transform: none; }
 }
 .onboarding-shell .onboarding-field {
-  opacity: 0.22;
+  opacity: 0.5;
+}
+/* A soft teal glow rising from the bottom edge, still (the lines and the sweep move). */
+.onboarding-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 55% at 50% 108%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 62%);
 }
 .onboarding-shell .onboarding-sweep {
   opacity: 0.45;
@@ -6574,7 +6605,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   justify-content: center;
   padding: var(--space-3xl) var(--space-lg);
   background:
-    linear-gradient(color-mix(in srgb, var(--color-bg) 78%, transparent), color-mix(in srgb, var(--color-bg) 88%, transparent)),
+    linear-gradient(color-mix(in srgb, var(--color-bg) 55%, transparent), color-mix(in srgb, var(--color-bg) 88%, transparent)),
     url("/landing/stadium-bg.jpg") center / cover no-repeat,
     var(--color-bg);
   --field-opacity: 0.3;
@@ -6752,3 +6783,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .signin-email-chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); background: var(--color-surface-secondary); border: 1px solid var(--color-border); color: var(--color-text-primary); font-size: var(--text-body); }
 .signin-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 var(--space-xs); background: transparent; border: 0; color: var(--color-accent); font: inherit; font-size: var(--text-body); font-weight: var(--font-weight-semibold); cursor: pointer; }
 .signin-notice { margin: 0; padding: var(--space-md); border-radius: var(--radius-lg); background: var(--color-surface-secondary); border: 1px solid var(--color-border); font-size: var(--text-body); color: var(--color-text-primary); }
+
+/* Onboarding connect step: the five platform tiles. The picked one gets the accent frame. */
+.connect-tile { border: var(--border-width-semantic, 1px) solid transparent; }
+.connect-tile--on { border-color: var(--color-accent); }

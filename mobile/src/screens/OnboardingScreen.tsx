@@ -29,9 +29,10 @@ import StepProgress from '../components/StepProgress';
 import OnboardingFeatureCard from '../components/OnboardingFeatureCard';
 import TeamPicker from '../components/TeamPicker';
 import { HowSample, StartSample, WelcomeSample } from '../components/OnboardingSamples';
-import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
+import PlatformPicker from '../components/PlatformPicker';
+import Input from '../components/Input';
 import { PLAIN_COPY } from '../lib/experienceCopy';
-import type { ConnectMode } from '../lib/connectFlow';
+import { CONNECT_FIELD_LABEL, connectPlatformLabel, type ConnectPlatformKey } from '../lib/connectFlow';
 import { PAGE_MAX_WIDTH } from '../lib/pageColumn';
 import { Ionicons } from '@expo/vector-icons';
 import { useAndroidKeyboardHeight } from '../lib/useKeyboardHeight';
@@ -44,7 +45,6 @@ import {
   BACK_LABEL,
   CONNECT_CTA,
   FINISH_LABEL,
-  NO_LEAGUE_PRACTICE_LABEL,
   LEVEL_CHOICES,
   NEXT_LABEL,
   ONBOARDING_CARDS,
@@ -66,6 +66,7 @@ import {
   type OnboardingPath,
   type OnboardingStepKey,
 } from '../lib/onboardingFlow';
+import { SAMPLE_TRY_LABEL } from '../lib/sampleLeague';
 import { GUIDE_APP_ROUTE, GUIDE_CARD_CTA } from '../lib/firstLeagueGuide';
 import OnboardingPlans from '../components/OnboardingPlans';
 import { onboardingBackTarget } from '../lib/onboardingBack';
@@ -193,6 +194,12 @@ function isReplayRoute(route: Props['route'] | undefined): boolean {
 /** Per-account place in the welcome cards (see lib/onboardingResume.ts); dropped when they end. */
 const ONBOARDING_RESUME_KEY = 'fgl:onboarding-resume';
 
+/** The line under the tiles for a platform that has no field on this step: what the next screen asks for. */
+function connectNextLine(platform: ConnectPlatformKey): string {
+  if (platform === 'yahoo') return 'Next you sign in with Yahoo.';
+  return `Next you enter your ${connectPlatformLabel(platform)} league ID.`;
+}
+
 export default function OnboardingScreen({ navigation, route }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -218,7 +225,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const [resumeRead, setResumeRead] = useState(isReplay);
   const [restoredTo, setRestoredTo] = useState<number | null>(null);
   const [team, setTeam] = useState<string | null>(null);
-  const [connectMode, setConnectMode] = useState<ConnectMode>('connect');
+  const [connectPlatform, setConnectPlatform] = useState<ConnectPlatformKey>('sleeper');
+  const [sleeperName, setSleeperName] = useState('');
 
   useEffect(() => {
     if (isReplay) return;
@@ -395,6 +403,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   };
 
   // Connect my league: the connect card (the existing connect flow, with the sample league and the no-league way in).
+  // Connect <platform>: the Add League sheet opens on that platform (with the typed Sleeper username already looked up).
+  const connectPicked = () =>
+    finish(() => completeOnboardingToAddLeague({ platform: connectPlatform, username: connectPlatform === 'sleeper' ? sleeperName : undefined }));
+
   const haveLeague = () => goTo(stepKeys.indexOf('connect'));
 
   const renderStep = (key: StepKey) => {
@@ -509,24 +521,24 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           <>
             {header}
             <View style={styles.fullWidth}>
-              <ConnectModeTabs mode={connectMode} onChange={setConnectMode} />
-              {connectMode === 'connect' ? (
-                <Button label={CONNECT_CTA} onPress={() => finish(completeOnboardingToAddLeague)} />
+              <PlatformPicker selected={connectPlatform} onChange={setConnectPlatform} />
+              {connectPlatform === 'sleeper' ? (
+                <View style={styles.connectField}>
+                  <AppText style={styles.connectFieldLabel}>{CONNECT_FIELD_LABEL}</AppText>
+                  <Input
+                    value={sleeperName}
+                    onChangeText={setSleeperName}
+                    placeholder={CONNECT_FIELD_LABEL}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="go"
+                    onSubmitEditing={connectPicked}
+                    maxLength={64}
+                  />
+                </View>
               ) : (
-                <ConnectModePanel
-                  mode={connectMode}
-                  onSample={() => finishAndOpen(SAMPLE_APP_URL)}
-                  onSim={() => {
-                    // The real position of this card in the user's path; left out when the path does not contain it.
-                    const connectIndex = stepsForPath(path).indexOf('connect');
-                    trackOnboarding('sim_selected', connectIndex >= 0 ? { step: 'connect', step_index: connectIndex } : { step: 'connect' });
-                    noteSimStartSource('onboarding_tab');
-                    finishAndOpen(PRACTICE_APP_URL);
-                  }}
-                />
+                <AppText style={styles.connectNext}>{connectNextLine(connectPlatform)}</AppText>
               )}
-              <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
-              <Button label={GUIDE_CARD_CTA} variant="ghost" onPress={() => navigation.navigate(GUIDE_APP_ROUTE)} style={styles.fullWidth} />
             </View>
           </>
         );
@@ -552,6 +564,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const primaryDisabled = !isReplay && currentKey === 'level' && !path;
   // The connect and plans cards carry their own actions (Connect / Sample / Practice, Subscribe / Continue with Free), so no footer primary there.
   const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans' && currentKey !== 'start');
+  const onConnect = !isReplay && currentKey === 'connect';
 
   return (
     <View style={styles.root}>
@@ -594,7 +607,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             accessibilityElementsHidden={stepKeys[index] !== key}
             importantForAccessibility={stepKeys[index] === key ? 'auto' : 'no-hide-descendants'}
             style={{ width }}
-            contentContainerStyle={[!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide, showPrimary || onStart ? { paddingBottom: footerHeight } : null, keyboardInset > 0 ? { paddingBottom: keyboardInset } : null]}
+            contentContainerStyle={[!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide, showPrimary || onStart || onConnect ? { paddingBottom: footerHeight } : null, keyboardInset > 0 ? { paddingBottom: keyboardInset } : null]}
             showsVerticalScrollIndicator={false}
             // First tap on a button (Join, Find) must act, not just dismiss the keyboard; the focused code box scrolls above the keyboard
             // (iOS: automaticallyAdjustKeyboardInsets; Android, edge-to-edge: the keyboardInset padding above).
@@ -622,6 +635,13 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         <FloatingFooter onHeight={setFooterHeight}>
           <Button label={CONNECT_CTA} onPress={haveLeague} />
           <Button label={START_PRACTICE_LABEL} variant="secondary" onPress={startPractice} />
+          <Button label={GUIDE_CARD_CTA} variant="ghost" onPress={() => navigation.navigate(GUIDE_APP_ROUTE)} />
+        </FloatingFooter>
+      ) : null}
+      {onConnect ? (
+        <FloatingFooter onHeight={setFooterHeight}>
+          <Button label={`Connect ${connectPlatformLabel(connectPlatform)}`} onPress={connectPicked} />
+          <Button label={SAMPLE_TRY_LABEL} variant="ghost" onPress={() => finishAndOpen(SAMPLE_APP_URL)} />
         </FloatingFooter>
       ) : null}
     </View>
@@ -667,6 +687,9 @@ function createStyles(colors: ThemeColors) {
     slideWelcome: { flexGrow: 1, alignItems: 'stretch', paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
     welcome: { alignSelf: 'stretch', justifyContent: 'flex-end', flexGrow: 1 },
     welcomeHeadline: { marginTop: spacing.lg },
+    connectField: { marginTop: spacing.lg, gap: spacing.xs },
+    connectFieldLabel: { fontSize: FS.bodySm, color: colors.textSecondary },
+    connectNext: { marginTop: spacing.lg, fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
     choices: { alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.md },
     choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 72, padding: spacing.md, borderRadius: radii.lg, borderWidth: 1.5, borderColor: colors.glassBorder, backgroundColor: colors.glass },
     choiceSelected: { borderColor: colors.accent },

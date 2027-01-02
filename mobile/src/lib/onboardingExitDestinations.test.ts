@@ -53,11 +53,9 @@ test('every navigate() in the screen names a registered route, and every link it
 test('the last card of every path has its own way out, and no earlier card is a dead end', () => {
   for (const steps of [BEGINNER_STEPS, ADVANCED_STEPS]) {
     assert.equal(steps[steps.length - 1], 'connect');
-    // The connect card has no footer button, so its own buttons are the way out: connect, sample / practice link, practice, Skip.
-    const connect = screen.slice(screen.indexOf("case 'connect':"));
-    assert.ok(connect.includes('finish(completeOnboardingToAddLeague)'));
-    assert.ok(connect.includes('startPractice'));
-    assert.ok(connect.includes('finishAndOpen(SAMPLE_APP_URL)'));
+    // The connect card has a footer of its own: Connect <platform> (hands the picked platform to Add a league) and the sample league link.
+    assert.ok(screen.includes('completeOnboardingToAddLeague({ platform: connectPlatform'));
+    assert.match(screen, /<Button label=\{SAMPLE_TRY_LABEL\} variant="ghost" onPress=\{\(\) => finishAndOpen\(SAMPLE_APP_URL\)\} \/>/);
     // Plans (the other card without a footer button) continues to the next card, which exists because it is not last.
     assert.notEqual(steps[steps.length - 1], 'plans');
     assert.ok(steps.indexOf('plans') < steps.length - 1);
@@ -68,4 +66,6 @@ test('the last card of every path has its own way out, and no earlier card is a 
   assert.match(screen, /const haveLeague = \(\) => goTo\(stepKeys\.indexOf\('connect'\)\)/);
   assert.match(screen, /<Button label=\{CONNECT_CTA\} onPress=\{haveLeague\} \/>/);
   assert.match(screen, /<Button label=\{START_PRACTICE_LABEL\} variant="secondary" onPress=\{startPractice\} \/>/);
+  // The guide link moved here from the connect card.
+  assert.match(screen, /<Button label=\{GUIDE_CARD_CTA\} variant="ghost" onPress=\{\(\) => navigation\.navigate\(GUIDE_APP_ROUTE\)\} \/>/);
 });

@@ -12,8 +12,8 @@ import { ModeChoice } from "@/components/friends/ModeChoice";
 import { useFriendLeaguesOn } from "@/components/friends/useFriendLeaguesOn";
 import { MODE_BODY, MODE_TITLE } from "@/lib/friendLeagues";
 import { GlyphWell } from "@/components/friends/FriendGlyph";
-import { ConnectModeTabs } from "@/components/ConnectModeTabs";
-import { usePortalRoot } from "@/components/OnboardingShell";
+import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
+import { OnboardingField, usePortalRoot } from "@/components/OnboardingShell";
 import { RoundButton } from "@/components/ui/RoundButton";
 import { StepProgress } from "@/components/ui/StepProgress";
 import { FloatingFooter } from "@/components/ui/FloatingFooter";
@@ -33,7 +33,6 @@ import {
   FINISH_LABEL,
   LEVEL_CHOICES,
   NEXT_LABEL,
-  NO_LEAGUE_PRACTICE_LABEL,
   ONBOARDING_CARDS,
   PRE_LEVEL_STEPS,
   PRACTICE_WEB_PATH,
@@ -206,6 +205,7 @@ export function OnboardingCards({
       role="region"
       aria-label="Welcome tour"
     >
+      <OnboardingField />
       <div
         className="onboarding-content"
         onTouchStart={(e) => {
@@ -296,22 +296,8 @@ export function OnboardingCards({
 
             {connectCard ? (
               <div className="onboarding-connect">
-                <ConnectModeTabs>
-                  {connectSlot}
-                </ConnectModeTabs>
-                <ButtonLink
-                  href={PRACTICE_WEB_PATH}
-                  variant="secondary"
-                  fullWidth
-                  onClick={startPractice}
-                  data-testid="onboarding-connect-practice"
-                  className="onboarding-no-league"
-                >
-                  {NO_LEAGUE_PRACTICE_LABEL}
-                </ButtonLink>
-                <ButtonLink href={GUIDE_WEB_PATH} variant="ghost" fullWidth data-testid="onboarding-guide-link">
-                  {GUIDE_CARD_CTA}
-                </ButtonLink>
+                {connectSlot}
+                <SampleLeagueButton surface="connect_step" variant="ghost" />
               </div>
             ) : null}
           </div>
@@ -336,6 +322,9 @@ export function OnboardingCards({
               </Button>
               <ButtonLink href={PRACTICE_WEB_PATH} variant="secondary" fullWidth onClick={startPractice} data-testid="onboarding-start-practice">
                 {START_PRACTICE_LABEL}
+              </ButtonLink>
+              <ButtonLink href={GUIDE_WEB_PATH} variant="ghost" fullWidth data-testid="onboarding-guide-link">
+                {GUIDE_CARD_CTA}
               </ButtonLink>
             </div>
           </FloatingFooter>
