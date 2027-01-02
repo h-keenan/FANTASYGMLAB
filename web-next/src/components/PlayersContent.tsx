@@ -33,8 +33,8 @@ import { PageControlsRow } from "@/components/ui/PageControls";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { picksSummaryParts } from "@/lib/playersModules";
 import { FilterChips, FilterSheet } from "@/components/ui/FilterSheet";
-import { ListEmpty, ListSummary, ShowMoreButton } from "@/components/ui/ListControls";
-import { PillRow } from "@/components/PillRow";
+import { ListEmpty, ShowMoreButton } from "@/components/ui/ListControls";
+import { listCountLabel } from "@/lib/listControls";
 import { activeFilterCount, clearFilters, singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from "@/lib/filterSheet";
 import { groupPicksBySeason, visibleDraftPicks } from "@/lib/draftCenterPresentation";
 import { gamePlanTileHref } from "@/lib/gamePlanPresentation";
@@ -321,37 +321,42 @@ export function PlayersContent({
   // facets, committed together with Apply.
   const filterGroups = useMemo<FilterGroup[]>(
     () => [
+      { id: "position", label: "Position", anyValue: "ALL", options: positionOptions.map((pos) => ({ value: pos, label: pos === "ALL" ? "Any" : pos })) },
       { id: "age", label: "Age", anyValue: "ALL", options: PLAYERS_AGE_FILTERS.map((option) => ({ value: option, label: option === "ALL" ? "Any age" : option })) },
       { id: "status", label: "Status", anyValue: "ALL", options: PLAYERS_STATUS_FILTERS.map((option) => ({ value: option, label: option === "ALL" ? "Any status" : option })) },
       { id: "health", label: "Health", anyValue: "ALL", options: PLAYERS_AVAILABILITY_FILTERS.map((option) => ({ value: option, label: option === "ALL" ? "Any health" : option })) },
       { id: "roster", label: "Roster", anyValue: "ALL", hidden: !rosterOwnershipKnown, options: PLAYERS_ROSTER_FILTERS.map((option) => ({ value: option, label: option === "ALL" ? "Any roster status" : option })) },
+      { id: "sort", label: "Sort by", anyValue: VALUE_SORT_KEY, options: sortOptions.map((option) => ({ value: option.key, label: option.label })) },
       { id: "sortMode", label: "Stat view", anyValue: "raw", hidden: !activeSortOption.supportsPercentile, options: [{ value: "raw", label: "Raw" }, { value: "percentile", label: "Percentile" }] },
     ],
-    [rosterOwnershipKnown, activeSortOption.supportsPercentile],
+    [positionOptions, rosterOwnershipKnown, sortOptions, activeSortOption.supportsPercentile],
   );
   const filterValues = useMemo(
-    () => valuesFromSingles(filterGroups, { age: ageFilter, status: statusFilter, health: availabilityFilter, roster: rosterFilter, sortMode }),
-    [filterGroups, ageFilter, statusFilter, availabilityFilter, rosterFilter, sortMode],
+    () => valuesFromSingles(filterGroups, { position, age: ageFilter, status: statusFilter, health: availabilityFilter, roster: rosterFilter, sort: activeSortOption.key, sortMode }),
+    [filterGroups, position, ageFilter, statusFilter, availabilityFilter, rosterFilter, activeSortOption.key, sortMode],
   );
-  // The position is the strip's job and the sort is the summary line's: neither is a chip or part of the Filters count. The stat view
-  // (raw or percentile) does not narrow the list, so it is not a "filter on" for the nothing-found copy.
-  const filtersOn = activeFilterCount(filterGroups.slice(0, 4), filterValues) + (position !== "ALL" ? 1 : 0);
+  // Sorting does not narrow the list, so it is not a "filter on" for the nothing-found copy.
+  const filtersOn = activeFilterCount(filterGroups.slice(0, 5), filterValues);
   const applyFilters = (next: FilterValues) => {
-    setAgeFilter(singleValue(filterGroups[0], next) as PlayersAgeFilter);
-    setStatusFilter(singleValue(filterGroups[1], next) as PlayersStatusFilter);
-    setAvailabilityFilter(singleValue(filterGroups[2], next) as PlayersAvailabilityFilter);
-    setRosterFilter(singleValue(filterGroups[3], next) as PlayersRosterFilter);
-    setSortMode(singleValue(filterGroups[4], next) as PlayersSortMode);
+    setPosition(singleValue(filterGroups[0], next));
+    setAgeFilter(singleValue(filterGroups[1], next) as PlayersAgeFilter);
+    setStatusFilter(singleValue(filterGroups[2], next) as PlayersStatusFilter);
+    setAvailabilityFilter(singleValue(filterGroups[3], next) as PlayersAvailabilityFilter);
+    setRosterFilter(singleValue(filterGroups[4], next) as PlayersRosterFilter);
+    // Madden-style stat sort (Revision 20): Value/OVR always, plus the position-relevant raw stats of the current pool.
+    setSortKey(singleValue(filterGroups[5], next));
+    setSortMode(singleValue(filterGroups[6], next) as PlayersSortMode);
   };
   // How many players a draft selection would show, so Apply can say "Show 24 results".
   const filterResultCount = (draft: FilterValues) => {
-    return filterPlayers(idpPlayers.length > 0 && isIdpPositionFilter(position) ? idpPlayers : offensePool, {
+    const draftPosition = singleValue(filterGroups[0], draft);
+    return filterPlayers(idpPlayers.length > 0 && isIdpPositionFilter(draftPosition) ? idpPlayers : offensePool, {
       search,
-      position,
-      ageFilter: singleValue(filterGroups[0], draft) as PlayersAgeFilter,
-      statusFilter: singleValue(filterGroups[1], draft) as PlayersStatusFilter,
-      availabilityFilter: singleValue(filterGroups[2], draft) as PlayersAvailabilityFilter,
-      rosterFilter: singleValue(filterGroups[3], draft) as PlayersRosterFilter,
+      position: draftPosition,
+      ageFilter: singleValue(filterGroups[1], draft) as PlayersAgeFilter,
+      statusFilter: singleValue(filterGroups[2], draft) as PlayersStatusFilter,
+      availabilityFilter: singleValue(filterGroups[3], draft) as PlayersAvailabilityFilter,
+      rosterFilter: singleValue(filterGroups[4], draft) as PlayersRosterFilter,
       rosteredPlayerIds,
     }).length;
   };
@@ -400,28 +405,12 @@ export function PlayersContent({
           </>
         ) : null}
       </PageControlsRow>
-      {tab === "players" ? (
-        <PillRow
-          variant="scroll"
-          ariaLabel="Position"
-          options={positionOptions.map((pos) => ({ value: pos, label: pos === "ALL" ? "All" : pos }))}
-          active={position}
-          onSelect={setPosition}
-        />
-      ) : null}
       {tab === "players" ? <FilterChips groups={filterGroups} values={filterValues} onApply={applyFilters} fallbackFocus={filtersRef} /> : null}
 
       {tab === "prospects" ? (
         <ProspectsTab leagueId={leagueId} lens={lens} />
       ) : (
       <>
-          {!(visible.length === 0 && search.trim() && (searchState.pending || searchState.failed)) ? (
-            <ListSummary
-              count={filtered.length}
-              position={position}
-              sort={{ value: activeSortOption.key, options: sortOptions.map((option) => ({ value: option.key, label: option.label })), onChange: setSortKey, label: "Sort players" }}
-            />
-          ) : null}
           {visible.length === 0 && search.trim() && searchState.pending ? (
             <p role="status" className="text-sm" style={{ color: "var(--color-text-muted)" }}>Searching...</p>
           ) : visible.length === 0 && search.trim() && searchState.failed ? (
@@ -460,6 +449,11 @@ export function PlayersContent({
             </p>
           ) : null}
           <ShowMoreButton pageSize={PREVIEW_ROWS} remaining={filtered.length - visible.length} onShowMore={() => setGrown({ key: listKey, limit: rowLimit + PREVIEW_ROWS })} />
+          <p className="text-sm" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
+            {filtered.length > visible.length ? `Showing the top ${visible.length} of ` : ""}
+            {listCountLabel(filtered.length, position)}, sorted by {activeSortOption.label}
+            {activeSortOption.supportsPercentile && sortMode === "percentile" ? " percentile" : ""}.
+          </p>
       </>
       )}
       {picks.length > 0 ? (

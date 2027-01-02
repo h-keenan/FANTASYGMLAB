@@ -24,8 +24,8 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { SkeletonList } from '../components/Skeleton';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import FilterSheet, { FilterChips } from '../components/FilterSheet';
-import { ListEmpty, ListSummary } from '../components/ListControls';
-import SegmentedTabBar from '../components/SegmentedTabBar';
+import { ListEmpty } from '../components/ListControls';
+import { listCountLabel } from '../lib/listControls';
 import { activeFilterCount, clearFilters, singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from '../lib/filterSheet';
 import GridBackground from '../components/GridBackground';
 import OverallRatingBadge from '../components/OverallRatingBadge';
@@ -503,43 +503,46 @@ export default function PlayersScreen({ route, navigation }: Props) {
   // One Filters button instead of four dropdown pills (FilterSheet, same groups as web).
   const filterGroups = useMemo<FilterGroup[]>(
     () => [
+      { id: 'position', label: 'Position', anyValue: 'ALL', options: positionOptions.map((pos) => ({ value: pos, label: pos === 'ALL' ? 'Any' : pos })) },
       { id: 'age', label: 'Age', anyValue: 'ALL', options: PLAYERS_AGE_FILTERS.map((option) => ({ value: option, label: option === 'ALL' ? 'Any age' : option })) },
       { id: 'status', label: 'Status', anyValue: 'ALL', options: PLAYERS_STATUS_FILTERS.map((option) => ({ value: option, label: option === 'ALL' ? 'Any status' : option })) },
       { id: 'health', label: 'Health', anyValue: 'ALL', options: PLAYERS_AVAILABILITY_FILTERS.map((option) => ({ value: option, label: option === 'ALL' ? 'Any health' : option })) },
       { id: 'roster', label: 'Roster', anyValue: 'ALL', hidden: !rosterOwnershipKnown, options: PLAYERS_ROSTER_FILTERS.map((option) => ({ value: option, label: option === 'ALL' ? 'Any roster status' : option })) },
+      { id: 'sort', label: 'Sort by', anyValue: VALUE_SORT_KEY, options: sortOptions.map((option) => ({ value: option.key, label: option.label })) },
       { id: 'sortMode', label: 'Stat view', anyValue: 'raw', hidden: !activeSortOption.supportsPercentile, options: [{ value: 'raw', label: 'Raw' }, { value: 'percentile', label: 'Percentile' }] },
       { id: 'layout', label: 'Layout', anyValue: 'list', options: [{ value: 'list', label: 'List' }, { value: 'grid', label: 'Grid' }] },
     ],
-    [rosterOwnershipKnown, activeSortOption.supportsPercentile],
+    [positionOptions, rosterOwnershipKnown, sortOptions, activeSortOption.supportsPercentile],
   );
   const filterValues = useMemo(
-    () => valuesFromSingles(filterGroups, { age: ageFilter, status: statusFilter, health: availabilityFilter, roster: rosterFilter, sortMode, layout: viewMode }),
-    [filterGroups, ageFilter, statusFilter, availabilityFilter, rosterFilter, sortMode, viewMode],
+    () => valuesFromSingles(filterGroups, { position, age: ageFilter, status: statusFilter, health: availabilityFilter, roster: rosterFilter, sort: activeSortOption.key, sortMode, layout: viewMode }),
+    [filterGroups, position, ageFilter, statusFilter, availabilityFilter, rosterFilter, activeSortOption.key, sortMode, viewMode],
   );
   // How many players a draft selection would show, so Apply can say "Show 24 results".
-  // The position is the strip's job and the sort is the summary line's: neither is a chip or part of the Filters count. The stat view and
-  // the list/grid layout do not narrow the list, so they are not a "filter on" for the nothing-found copy.
-  const filtersOn = activeFilterCount(filterGroups.slice(0, 4), filterValues) + (position !== 'ALL' ? 1 : 0);
+  // Sorting and the list/grid layout do not narrow the list, so they are not a "filter on" for the nothing-found copy.
+  const filtersOn = activeFilterCount(filterGroups.slice(0, 5), filterValues);
   const applyFilters = (next: FilterValues) => {
-    setAgeFilter(singleValue(filterGroups[0], next) as PlayersAgeFilter);
-    setStatusFilter(singleValue(filterGroups[1], next) as PlayersStatusFilter);
-    setAvailabilityFilter(singleValue(filterGroups[2], next) as PlayersAvailabilityFilter);
-    setRosterFilter(singleValue(filterGroups[3], next) as PlayersRosterFilter);
-    setSortMode(singleValue(filterGroups[4], next) as PlayersSortMode);
-    setViewMode(singleValue(filterGroups[5], next) as 'list' | 'grid');
+    setPosition(singleValue(filterGroups[0], next));
+    setAgeFilter(singleValue(filterGroups[1], next) as PlayersAgeFilter);
+    setStatusFilter(singleValue(filterGroups[2], next) as PlayersStatusFilter);
+    setAvailabilityFilter(singleValue(filterGroups[3], next) as PlayersAvailabilityFilter);
+    setRosterFilter(singleValue(filterGroups[4], next) as PlayersRosterFilter);
+    setSortKey(singleValue(filterGroups[5], next));
+    setSortMode(singleValue(filterGroups[6], next) as PlayersSortMode);
+    setViewMode(singleValue(filterGroups[7], next) as 'list' | 'grid');
   };
   const filterResultCount = (draft: FilterValues): number | null => {
-    const draftPosition = position;
+    const draftPosition = singleValue(filterGroups[0], draft);
     const draftIdp = idpPlayers.length > 0 && isIdpPositionFilter(draftPosition);
     const draftPool = draftIdp ? idpPlayers : offensePool;
     if (!draftPool) return null;
     return filterPlayers(draftPool, {
       search,
       position: draftPosition,
-      ageFilter: singleValue(filterGroups[0], draft) as PlayersAgeFilter,
-      statusFilter: singleValue(filterGroups[1], draft) as PlayersStatusFilter,
-      availabilityFilter: singleValue(filterGroups[2], draft) as PlayersAvailabilityFilter,
-      rosterFilter: singleValue(filterGroups[3], draft) as PlayersRosterFilter,
+      ageFilter: singleValue(filterGroups[1], draft) as PlayersAgeFilter,
+      statusFilter: singleValue(filterGroups[2], draft) as PlayersStatusFilter,
+      availabilityFilter: singleValue(filterGroups[3], draft) as PlayersAvailabilityFilter,
+      rosterFilter: singleValue(filterGroups[4], draft) as PlayersRosterFilter,
       rosteredPlayerIds,
     }).length;
   };
@@ -600,18 +603,8 @@ export default function PlayersScreen({ route, navigation }: Props) {
           <ExpandingSearch value={search} onChange={setSearch} open={searchOpen} onOpenChange={setSearchOpen} label="Search players" placeholder="Search players" />
           {searchOpen ? null : <FilterSheet round showChips={false} triggerRef={filtersRef} groups={filterGroups} values={filterValues} resultCount={filterResultCount} onApply={applyFilters} />}
         </PageControlRow>
-        <SegmentedTabBar scrollable options={positionOptions.map((pos) => ({ key: pos, label: pos === 'ALL' ? 'All' : pos }))} active={position} onChange={setPosition} />
         <FilterChips groups={filterGroups} values={filterValues} onApply={applyFilters} fallbackRef={filtersRef} />
       </View>
-      {!error && !loading && !(sortedPlayers.length === 0 && search.trim() && (searchState.pending || searchState.failed)) ? (
-        <View style={styles.summaryRow}>
-          <ListSummary
-            count={sortedPlayers.length}
-            position={position}
-            sort={{ value: activeSortOption.key, options: sortOptions.map((option) => ({ value: option.key, label: option.label })), onChange: setSortKey, label: 'Sort players' }}
-          />
-        </View>
-      ) : null}
       {/* One state at a time: loading, or the failure with its retry, or the list (whose own empty state is only for a real empty result). */}
       {error ? (
         <ErrorState compact title="Couldn't load players" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
@@ -644,6 +637,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
             {sortedPlayers.length > 0 ? (
               <>
                 {idpSelected ? <AppText style={styles.idpNote}>{idpMethodNote(idp)}</AppText> : null}
+                <AppText style={styles.idpNote} testID="players-result-count">{`${listCountLabel(sortedPlayers.length, position)}, sorted by ${activeSortOption.label}`}</AppText>
                 <AppText style={styles.idpNote}>{"Ranked by value for this league's scoring, roster, and format settings. OVR percentiles a player against others at their position; tap any player for the full breakdown."}</AppText>
                 <ValuesCredit freshness={['values', 'injuries']} />
               </>
@@ -726,7 +720,6 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   container: { flex: 1, backgroundColor: 'transparent' },
   controls: { paddingHorizontal: spacing.lg },
-  summaryRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   prospectsContent: { paddingHorizontal: spacing.lg },
   discoveryCard: { marginHorizontal: spacing.lg, marginBottom: spacing.md, gap: spacing.sm },
   // Position/Age/Status/Availability now render as one wrapping row of
@@ -742,6 +735,10 @@ function createStyles(colors: ThemeColors) {
   },
   rankingsLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs },
   rankingsLabelText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
+  positionRow: { gap: spacing.xs, paddingVertical: 2 },
+  positionPill: { minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong },
+  positionPillOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
+  positionPillText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   loading: { marginTop: spacing.xl },
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   // One grouped glass surface made of the rows themselves (first/last round the corners): no blur per row in a scrolling list.
