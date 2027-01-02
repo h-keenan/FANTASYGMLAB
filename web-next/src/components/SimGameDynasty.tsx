@@ -22,7 +22,7 @@ export function SimDynastyStrip({ years }: { years: SimDynastyYear[] }) {
   const views = years.map(simDynastyYearView);
   return (
     <section aria-label="Your seasons so far" data-testid="dynasty-strip">
-      <ol className="flex gap-2 overflow-x-auto pb-1">
+      <ol className="card-rail gap-2">
         {views.map((v) => (
           <li key={v.label} className="shrink-0">
             <div

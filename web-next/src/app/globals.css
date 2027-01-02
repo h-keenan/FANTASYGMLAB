@@ -5873,6 +5873,27 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 @media (min-width: 1440px) {
   .page-shell.page-shell-desk { max-width: var(--content-max); }
 }
+
+/* A row of cards you swipe sideways. The scroll box clips everything at its edges, so it keeps room inside for the
+   cards' shadows (or they end in a hard square behind the rounded corners), fades the next card out instead of
+   slicing it, hides the scroll bar, and lets a short card stay short. */
+.card-rail {
+  --rail-bleed: 0.5rem;
+  display: flex;
+  align-items: flex-start;
+  margin: -0.5rem calc(-1 * var(--rail-bleed)) -1.25rem;
+  padding: 0.5rem 1.5rem 1.25rem var(--rail-bleed);
+  scroll-padding-inline: var(--rail-bleed);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--rail-bleed), #000 calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--rail-bleed), #000 calc(100% - 1.5rem), transparent);
+}
+.card-rail::-webkit-scrollbar { display: none; }
+@media (min-width: 768px) {
+  .card-rail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; margin: 0; padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+}
 .desk, .desk-main, .desk-side, .desk-foot, .desk-tiles { display: contents; }
 /* A placeholder for a side column: only loading skeletons use it, so a phone never gets the extra block. */
 .desk-only { display: none; }
@@ -5901,7 +5922,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .desk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
   .desk-tiles > * { min-width: 0; }
   .desk-tiles:empty { display: none; }
-  .desk-tiles .desk-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); overflow: visible; }
+  .desk-tiles .desk-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
   /* A tile fills its grid cell; a long name shortens or wraps instead of pushing into the next tile. */
   .desk-tiles .desk-wrap > *, .desk-side .desk-wrap > * { min-width: 0; }
   .desk-tiles .desk-tile, .desk-side .desk-tile { min-width: 0; width: 100%; }
@@ -5913,7 +5934,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .desk[data-solo="full"]:has(> .desk-side:empty) > .desk-main > :not(.desk-wide) { max-width: var(--prose-max); width: 100%; }
   .desk-only { display: block; }
   /* Tile strips (Position snapshot, shortlists) wrap inside the side column instead of scrolling sideways by a tile. */
-  .desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
   .desk-prose { max-width: var(--prose-max); }
   .desk-compare { max-width: none; }
   .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); align-items: start; }
