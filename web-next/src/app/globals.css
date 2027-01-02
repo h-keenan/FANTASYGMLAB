@@ -2034,10 +2034,14 @@ a {
 }
 .pqv-advice-skeleton { display: flex; align-items: center; min-height: 1.4em; }
 .pqv-action-row { flex-wrap: nowrap; }
-.pqv-action-row > a { white-space: nowrap; }
+/* Both buttons share the row and shrink together, so the menu button never leaves the screen at 320 wide. */
+.pp-action-row.pqv-action-row > a,
+.pp-action-row.pqv-action-row > a:first-child:not(:last-child) { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-inline: var(--space-sm); }
 /* Overview: the quiet line, its "+N", the usage row. */
 .pqv-ov-head { display: flex; flex-direction: column; gap: var(--space-xs); }
-.pqv-ov-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); margin: 0; font-size: var(--text-label); color: var(--color-text-secondary); }
+.pqv-ov-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 var(--space-sm); margin: 0; font-size: var(--text-label); color: var(--color-text-secondary); }
+.pqv-ov-line > * { flex: none; }
+.pqv-ov-line > span:first-child { flex: 0 1 auto; min-width: 0; }
 .pqv-ov-more {
   position: relative;
   padding: 0 var(--space-xs);

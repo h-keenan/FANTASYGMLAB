@@ -101,7 +101,7 @@ export function PlayerQuickUsageRow({ trend, loading, locked }: { trend: UsageTr
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     head: { gap: spacing.xs },
-    lineRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
+    lineRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
     line: { fontSize: FS.label, color: colors.textSecondary, flexShrink: 1 },
     more: { paddingHorizontal: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.glassInset },
     moreText: { fontSize: FS.label, fontWeight: fontWeights.bold, color: colors.textPrimary },
