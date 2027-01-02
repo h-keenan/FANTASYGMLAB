@@ -5465,6 +5465,7 @@ main > header:has(> h1.sr-only:only-child) {
 
 /* Phone shell header (ShellHeader): the one standard page header under the shell flag. */
 .shell-header {
+  --header-icon-border: transparent;
   position: sticky;
   top: 0;
   z-index: 30;
@@ -5482,7 +5483,8 @@ main > header:has(> h1.sr-only:only-child) {
 /* The header row (back / identity or title / actions) and the context ribbon under it (UI pass 7, direction V2). */
 .shell-header-row { display: flex; align-items: center; gap: 0.375rem; min-height: 52px; min-width: 0; }
 .shell-header-identity { display: flex; min-width: 0; flex: 1 1 0; align-items: center; gap: 0.5rem; min-height: var(--touch-target-min); padding: 0.125rem 0.5rem 0.125rem 0.125rem; text-align: left; }
-.shell-header-league { font-size: var(--text-title-sm); font-weight: 800; line-height: 1.12; color: var(--color-text-primary); }
+/* One line, so the header is the same height on every page; the menu under it and the accessible name carry the whole name. */
+.shell-header-league { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-title-sm); font-weight: 800; line-height: 1.3; color: var(--color-text-primary); }
 .wide-place-control { flex: 0 1 auto; max-width: 28rem; }
 .wide-place-control .shell-header-identity { width: max-content; max-width: 100%; flex: 0 1 auto; }
 .shell-header-brand { display: inline-flex; min-width: 0; flex: 1 1 0; align-items: center; gap: 0.5rem; min-height: var(--touch-target-min); }
@@ -5510,9 +5512,9 @@ main > header:has(> h1.sr-only:only-child) {
 @media (max-width: 359.98px) {
   .shell-header-row { gap: 0.125rem; }
   .shell-header [data-testid="shell-title"] { font-size: var(--text-body); }
-  /* A long league name: one step smaller and two lines at most (the button's accessible name and title keep the whole name). */
+  /* A long league name: one step smaller, still one line. */
   .shell-header-identity { gap: 0.375rem; padding-right: 0.25rem; }
-  .shell-header-league { font-size: var(--text-body); line-height: 1.1; }
+  .shell-header-league { font-size: var(--text-body); }
 }
 /* Under 400px a name that would run past two lines stops at two (never three to five); the full text stays in the accessible name / title. */
 @media (max-width: 399.98px) {
@@ -5899,6 +5901,20 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   mask-image: linear-gradient(to right, transparent, #000 var(--rail-bleed), #000 calc(100% - 1.5rem), transparent);
 }
 .card-rail::-webkit-scrollbar { display: none; }
+/* Big cards, one at a time (components/ui/CardCarousel.tsx): the next card shows only its edge, never half a word, and the row is as
+   tall as the card in view. */
+.card-carousel > * { width: calc(100% - 0.75rem); flex: none; scroll-snap-align: start; }
+@media (max-width: 767.98px) {
+  .card-carousel {
+    height: var(--carousel-height, auto); overflow-y: hidden;
+    /* A taller next card fades out at the bottom as well, so its edge never ends in a hard cut. */
+    mask-image: linear-gradient(to right, transparent, #000 var(--rail-bleed), #000 calc(100% - 1.5rem), transparent), linear-gradient(to top, transparent, #000 1.25rem);
+    mask-composite: intersect;
+  }
+  /* Room for the last card to reach the same spot as the others. */
+  .card-carousel > :last-child { margin-right: 0.75rem; }
+}
+@media (min-width: 768px) { .card-carousel > * { width: auto; display: flex; flex-direction: column; } .card-carousel > * > * { flex: 1; } }
 @media (min-width: 768px) {
   .card-rail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; margin: 0; padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
 }

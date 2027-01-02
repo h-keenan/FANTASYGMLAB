@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AccentCard from './AccentCard';
 import TrendChart from './TrendChart';
 import AppText from './AppText';
+import CardCarousel from './CardCarousel';
 import CompactModule from './CompactModule';
 import GlassCard from './GlassCard';
 import ListRow from './ListRow';
@@ -34,7 +35,6 @@ import type {
 } from '../lib/simReview';
 import { reviewSectionParts } from '../lib/simReview';
 import { fontWeights, radii, spacing, FS } from '../theme';
-import { swipeLockProps } from './swipeLock';
 
 /**
  * The data-driven Season in Review body (twin of web's SeasonReviewSections):
@@ -287,31 +287,6 @@ function TallyGroup({ group }: { group: ReviewTallyGroup }) {
   );
 }
 
-/** Swipeable snap cards (about 84% of the content width) instead of a tall stack. */
-function Carousel({ children, label }: { children: React.ReactNode[]; label: string }) {
-  const { width } = useWindowDimensions();
-  // Screen gutters plus the section card's padding come off before taking 84%.
-  const itemWidth = Math.max(220, Math.round((width - 64) * 0.84));
-  const gap = spacing.sm;
-  return (
-    <ScrollView
-      horizontal
-      {...swipeLockProps}
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={itemWidth + gap}
-      decelerationRate="fast"
-      // The scroll box clips at its edges: room inside for the cards' shadows, and a short card stays short.
-      style={{ marginHorizontal: -gap, marginVertical: -gap }}
-      contentContainerStyle={{ gap, padding: gap, alignItems: 'flex-start' }}
-      accessibilityLabel={label}
-    >
-      {React.Children.map(children, (child) => (
-        <View style={{ width: itemWidth }}>{child}</View>
-      ))}
-    </ScrollView>
-  );
-}
-
 /** The stats as recap cards (the section heading above already names them, so a card has no kicker of its own): three label/value rows per card (mirrors web ReviewStatCards), every stat kept, a player chip under its row. */
 function ReviewStatCards({ section }: { section: Extract<ReviewSection, { kind: 'stats' }> }) {
   const { colors } = useThemeMode();
@@ -336,13 +311,13 @@ function SectionBody({ section }: { section: ReviewSection }) {
     case 'stats':
       return <ReviewStatCards section={section} />;
     case 'cards':
-      return <Carousel label={section.title}>{section.cards.map((c) => <ReviewCardView key={c.id} card={c} />)}</Carousel>;
+      return <CardCarousel label={section.title}>{section.cards.map((c) => <ReviewCardView key={c.id} card={c} />)}</CardCarousel>;
     case 'path':
       return <PathView steps={section.steps} caption={section.caption} />;
     case 'journey':
       return <JourneyView points={section.points} teams={section.teams} />;
     case 'leaders':
-      return <Carousel label={section.title}>{section.groups.map((g, i) => <LeaderGroup key={`${g.title}-${i}`} group={g} />)}</Carousel>;
+      return <CardCarousel label={section.title}>{section.groups.map((g, i) => <LeaderGroup key={`${g.title}-${i}`} group={g} />)}</CardCarousel>;
     case 'tally':
       return <View style={common.stack} testID="review-tally">{section.groups.map((g) => <TallyGroup key={g.key} group={g} />)}</View>;
     case 'games':

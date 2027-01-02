@@ -62,7 +62,7 @@ test('the header menu still reaches every place the switcher listed and every de
   assert.deepEqual(buildDeskMenu(input).leagues.map((r) => r.title), ['One']);
   assert.equal(buildSimMenu(input).home?.place.kind, 'simHome');
   assert.deepEqual(buildSimMenu(input).rows.map((r) => r.place.kind).sort(), ['simLeague', 'solo']);
-  // The Sim pages: each item of the Sim menu group is a Play row, Create or join, or a cell of the Sim league grid.
+  // The Sim pages: each item of the Sim menu group is a Play row, Start or join a league, or a cell of the Sim league grid.
   for (const key of placeMenuGroup({ kind: 'simHome', page: 'home' }, { sim: on })!.items.map((i) => i.key)) assert.ok(key === 'leagues' || playItems(on).some((i) => i.key === key), key);
   for (const key of placeMenuGroup({ kind: 'simLeague', id: 'S1', section: 'home' }, { sim: on })!.items.map((i) => i.key)) assert.ok(key === 'sim' || simLeagueCells(on).some((c) => c.key === key), key);
   // Anything switched off is not drawn; the foot follows the plan.

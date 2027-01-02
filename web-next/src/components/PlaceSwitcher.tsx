@@ -22,6 +22,7 @@ import { placeButton, type Place } from "@/lib/headerPlace";
 import { MENU_COPY, acrossCells, buildDeskMenu, buildSimMenu, footProLabel, leagueCells, menuInHeading, menuShowAll, menuSideOf, playItems, productCards, simGridLeague, simLeagueCells, startCells, type MenuSide } from "@/lib/headerMenu";
 import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations } from "@/lib/navDestinations";
 import { type SavedLeagueLite, type SwitcherRow } from "@/lib/placeSwitcher";
+import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import { markOverlayNavigating } from "@/lib/overlayHistory";
 import { pathForSwitch } from "@/lib/placeMemoryStore";
 import { menuItemHref } from "@/lib/placeRoutes";
@@ -39,7 +40,7 @@ import { useRouter } from "@/lib/useAppRouter";
  * THE header menu: the one menu the header button opens (rules and lists in lib/headerMenu.ts, twin of the app's PlaceSwitcherSheet). A switch at
  * the top picks FantasyDesk or Fantasy Sim and opens on the side you are in.
  *   FantasyDesk: Your leagues (with Add a league), then All your leagues; inside a real league a grid of that league's pages; the grid of pages
- *   across your leagues; Getting started; the value view. Fantasy Sim: Play, Your Sim leagues (with Create or join), and inside a Sim league a
+ *   across your leagues; Getting started; the value view. Fantasy Sim: Play, Your Sim leagues (with Start or join a league), and inside a Sim league a
  *   grid of its pages. Both end with Account and Pro.
  * A check marks where you are, a dot marks a league that needs you. Search shows from 6 leagues; with more than 5 leagues the list shows the
  * current one and the next four behind "Show all". Each side says when its own read failed and offers Try again.
@@ -54,7 +55,7 @@ function Dot() {
 
 const quietLink = "inline-flex min-h-11 items-center text-body-sm font-bold";
 
-export function PlaceSwitcherBody({ place, onClose, variant = "sheet" }: { place: Place; onClose: () => void; variant?: "sheet" | "popover" }) {
+export function PlaceSwitcherBody({ place, onClose, onSearch, variant = "sheet" }: { place: Place; onClose: () => void; /** A solo game searches its own players; every other page opens the one search. */ onSearch?: () => void; variant?: "sheet" | "popover" }) {
   const router = useRouter();
   const { session } = useAuth();
   const { collegeInterest } = useDisplayPreferences();
@@ -156,6 +157,22 @@ export function PlaceSwitcherBody({ place, onClose, variant = "sheet" }: { place
 
   return (
     <div className="flex flex-col gap-3" data-testid="place-switcher">
+      {grids ? (
+        <button
+          type="button"
+          className="glass-input inline-flex w-full items-center gap-2 px-3 text-left text-sm"
+          style={{ minHeight: "var(--control-min-height)", color: "var(--color-text-secondary)" }}
+          onClick={() => {
+            onClose();
+            if (onSearch) onSearch();
+            else window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
+          }}
+          data-testid="menu-search"
+        >
+          <Icon name="search" size="sm" />
+          {onSearch ? MENU_COPY.searchGame : MENU_COPY.search}
+        </button>
+      ) : null}
       <ProductCards
         cards={productCards(simSwitches)}
         activeKey={side === "sim" ? "sim" : sport ?? current?.sport ?? "football"}
@@ -307,6 +324,20 @@ export function PlaceSwitcherBody({ place, onClose, variant = "sheet" }: { place
               </div>
             ) : null}
             {sim.rows.length ? <Surface padding="none">{sim.rows.map(renderRow)}</Surface> : null}
+            {!sim.rows.length && !simLoading && !sim.failed ? (
+              <Surface padding="none">
+                <ListRow
+                  avatar={<GlyphCircle><Icon name="plus" size="sm" /></GlyphCircle>}
+                  title={MENU_COPY.simEmpty}
+                  subtitle={MENU_COPY.simEmptyLine}
+                  onPress={() => {
+                    markOverlayNavigating();
+                    onClose();
+                    router.push(menuItemHref({ kind: "simHome", page: "leagues" }, "leagues"));
+                  }}
+                />
+              </Surface>
+            ) : null}
           </div>
           {grids && simGridId ? (
             <div className="flex flex-col gap-1">
@@ -344,10 +375,10 @@ function GlyphCircle({ children }: { children: ReactNode }) {
 }
 
 /** Phones: the shared Sheet. */
-export function PlaceSwitcherSheet({ open, onClose, place }: { open: boolean; onClose: () => void; place: Place }) {
+export function PlaceSwitcherSheet({ open, onClose, place, onSearch }: { open: boolean; onClose: () => void; place: Place; onSearch?: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title={MENU_COPY.title} testId="league-switcher">
-      <PlaceSwitcherBody place={place} onClose={onClose} />
+      <PlaceSwitcherBody place={place} onClose={onClose} onSearch={onSearch} />
     </Sheet>
   );
 }
