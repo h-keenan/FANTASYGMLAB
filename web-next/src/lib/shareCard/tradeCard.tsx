@@ -1,20 +1,18 @@
 /**
- * Trade idea share card. The title is the verdict in words ("Fair trade", from the server's own value_edge_band and
- * trade_gain) with the value line under it ("+400 value for me"), then "I get" first (green) and "I send" (neutral,
- * never red), each a short list of rows: photo, name, position and team, value at the right. Below: both team names,
- * the confidence, the caution note and the plain why, or the pitch variant's headline and lines. Every field comes
- * straight off the server's TradeIdea (GET .../trade-hub); nothing here is derived beyond formatting. No NFL marks:
- * team identity is the manager's own Sleeper avatar or initials.
+ * The trade share card: an OFFER to the person who receives it (lib/tradePitch.ts). It leads with the best thing they get, then
+ * "You get" (green) and "You send" (neutral, never red) from THEIR side, both team names, and the supported reasons it helps them. It
+ * shows no values, verdict, edge or confidence: those are the sender's own notes. The one exception is the public analyzer's link
+ * preview (`kind: "value-check"`), which is a value comparison and keeps its numbers. No NFL marks: team identity is the manager's own
+ * Sleeper avatar or initials.
  *
  * Two sizes: 1080x1350 (stories/posts) and 1200x630 (link unfurls).
  */
 
 import { fitPlayerName } from "@/lib/playerNameDisplay";
 import type { TradeAsset, TradeIdea } from "@/lib/api";
-import { LOW_CONFIDENCE_USER_NOTE } from "@/lib/tradeHubPresentation";
+import { TRADE_OFFER_COPY, type TradePitch } from "@/lib/tradePitch";
 
 import { ShareAvatar, ShareFooterRow, ShareFrame, ShareQr, type ShareBrandAssets, eyebrowStyle, formatValue, initials } from "./frame";
-import { TRADE_SHARE_COPY, plainTradeWhy, tradeValueLine, tradeVerdictTitle } from "./tradeCopy";
 import { SHARE_TOKEN_HEX as T, shareRadius, withAlpha } from "./tokens";
 import { BRAND_NAME } from "@/lib/brand";
 import { SHARE_DOMAIN } from "@/lib/shareLinks";
@@ -37,16 +35,6 @@ export function pickTitle(asset: TradeAsset): string {
   const parts = [asset.season, asset.round ? `Round ${asset.round}` : ""].filter(Boolean);
   if (parts.length) return parts.join(" ");
   return (asset.label || "").replace(/\s*\([^)]*\)\s*$/, "") || "Draft pick";
-}
-
-/** Confidence label -> 1..3 meter bars; null when the label isn't one the
- * meter can honestly draw. */
-export function confidenceBars(label: string | null | undefined): 1 | 2 | 3 | null {
-  const text = (label || "").toLowerCase();
-  if (text.startsWith("high")) return 3;
-  if (text.startsWith("med") || text.startsWith("mod")) return 2;
-  if (text.startsWith("low")) return 1;
-  return null;
 }
 
 function PickPlate({ asset, size }: { asset: TradeAsset; size: number }) {
@@ -83,10 +71,10 @@ function rowMetrics(rows: number, compact: boolean) {
   return { height: 58, avatar: 48, name: 28, meta: 21, value: 30 };
 }
 
-function AssetRow({ asset, rows, compact, headshot }: { asset: TradeAsset; rows: number; compact: boolean; headshot: string | null }) {
+function AssetRow({ asset, rows, compact, showValue, headshot }: { asset: TradeAsset; rows: number; compact: boolean; showValue: boolean; headshot: string | null }) {
   const m = rowMetrics(rows, compact);
   const isPick = asset.asset_type === "pick";
-  const value = formatValue(asset.score);
+  const value = showValue ? formatValue(asset.score) : null;
   const meta: string[] = [];
   if (isPick) {
     meta.push("Draft pick");
@@ -112,8 +100,8 @@ function AssetRow({ asset, rows, compact, headshot }: { asset: TradeAsset; rows:
   );
 }
 
-/** One side of the exchange: its label and total, then the rows. "I get" is green, "I send" is plain and muted
- * (no red anywhere: sending is not a loss). */
+/** One side of the exchange: its label, then the rows; totals and values only when `total` is given. The get side is green, the send
+ * side plain and muted (no red anywhere: sending is not a loss). */
 function ExchangePanel({
   label,
   side,
@@ -126,7 +114,7 @@ function ExchangePanel({
 }: {
   label: string;
   side: Side;
-  total: number;
+  total: number | null;
   assets: TradeAsset[];
   maxRows: number;
   rows: number;
@@ -154,7 +142,7 @@ function ExchangePanel({
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", fontSize: compact ? 22 : 32, fontWeight: 800, color: get ? SIDE_GREEN : T["--color-text-muted"] }}>{label}</div>
-        <div style={{ display: "flex", fontSize: compact ? 24 : 34, fontWeight: 800, lineHeight: 1, color: get ? SIDE_GREEN : T["--color-text-secondary"] }}>{formatValue(total) || "0"}</div>
+        {total != null ? <div style={{ display: "flex", fontSize: compact ? 24 : 34, fontWeight: 800, lineHeight: 1, color: get ? SIDE_GREEN : T["--color-text-secondary"] }}>{formatValue(total) || "0"}</div> : null}
       </div>
       {shown.map((asset, index) => (
         <AssetRow
@@ -162,6 +150,7 @@ function ExchangePanel({
           asset={asset}
           rows={rows}
           compact={compact}
+          showValue={total != null}
           headshot={asset.player_id ? headshots[asset.player_id] ?? null : null}
         />
       ))}
@@ -180,43 +169,8 @@ function SwapArrows({ size }: { size: number }) {
   );
 }
 
-function ConfidenceMeter({ label, size }: { label: string; size: number }) {
-  const bars = confidenceBars(label);
-  if (!bars) return null;
-  const color = bars === 3 ? T["--color-success"] : bars === 2 ? T["--color-action"] : T["--color-warning"];
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: size }}>
-        {[1, 2, 3].map((n) => (
-          <div key={n} style={{ display: "flex", width: Math.round(size * 0.3), height: Math.round(size * (0.4 + n * 0.2)), borderRadius: 3, backgroundColor: n <= bars ? color : T["--color-border-strong"] }} />
-        ))}
-      </div>
-      <div style={{ display: "flex", fontSize: size, fontWeight: 700, color: T["--color-text-secondary"] }}>{`${(label || "").trim()} confidence`}</div>
-    </div>
-  );
-}
-
-export interface TradePitch {
-  headline: string;
-  /** Supported facts only; may be empty (then no "why" block is drawn). */
-  lines: string[];
-  /** Small label above the lines; defaults to the partner pitch's "Why it works for you". */
-  eyebrow?: string;
-}
-
-/** Title block: the verdict in words and the value line under it, or the pitch's own headline. */
-function TitleBlock({ idea, pitch, compact }: { idea: TradeIdea; pitch?: TradePitch; compact: boolean }) {
-  if (pitch) {
-    return <div style={{ display: "block", fontSize: compact ? 44 : 64, fontWeight: 900, lineHeight: 1.05, lineClamp: 2 }}>{pitch.headline}</div>;
-  }
-  const gain = idea.trade_gain;
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 6 : 8 }}>
-      <div style={{ display: "block", fontSize: compact ? 52 : 72, fontWeight: 900, lineHeight: 1.02 }}>{tradeVerdictTitle(idea.value_edge_band, gain)}</div>
-      <div style={{ display: "flex", fontSize: compact ? 28 : 38, fontWeight: 800, color: gain > 0 ? SIDE_GREEN : T["--color-text-muted"] }}>{tradeValueLine(gain)}</div>
-    </div>
-  );
-}
+/** What the card says: the offer built for the receiver, or the public analyzer's value check (its own headline, numbers shown). */
+export type TradeCardPitch = TradePitch & { kind?: "offer" | "value-check" };
 
 function TeamsLine({ images, myTeam, partnerTeam, compact }: { images: TradeCardImages; myTeam: string; partnerTeam: string; compact: boolean }) {
   const avatar = compact ? 30 : 38;
@@ -232,33 +186,14 @@ function TeamsLine({ images, myTeam, partnerTeam, compact }: { images: TradeCard
   );
 }
 
-/** Confidence, the caution note, the plain why (or the pitch lines) and the low-confidence note. */
-function DetailBlock({ idea, pitch, why, compact }: { idea: TradeIdea; pitch?: TradePitch; why: string; compact: boolean }) {
-  const lowConfidence = (idea.confidence_label || "").trim().toLowerCase() === "low";
-  // A softened label never travels without its reason; the numbers are untouched.
-  const cautionTag = (idea.caution_tag || "").trim();
-  const body = compact ? 22 : 27;
-  const small = compact ? 19 : 23;
-  const warn = { display: "block", fontSize: small, fontWeight: 600, lineHeight: 1.2, color: T["--color-warning"] } as const;
-  if (pitch) {
-    if (!pitch.lines.length) return null;
-    return (
-      <div style={{ display: "flex", flexDirection: "column", gap: compact ? 4 : 8 }}>
-        <div style={eyebrowStyle(T["--color-accent"], compact ? 18 : 24)}>{pitch.eyebrow ?? "Why it works for you"}</div>
-        {pitch.lines.slice(0, 3).map((line) => (
-          <div key={line} style={{ display: "block", fontSize: body, fontWeight: 600, lineHeight: 1.2, color: T["--color-text-secondary"] }}>{`\u2022 ${line}`}</div>
-        ))}
-      </div>
-    );
-  }
-  const confidenceShown = confidenceBars(idea.confidence_label) !== null;
-  if (!confidenceShown && !cautionTag && !why && !lowConfidence) return null;
+function ReasonBlock({ pitch, compact }: { pitch: TradeCardPitch; compact: boolean }) {
+  if (!pitch.lines.length) return null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 6 : 12 }}>
-      <ConfidenceMeter label={idea.confidence_label} size={compact ? 17 : 23} />
-      {cautionTag ? <div style={warn}>{cautionTag}</div> : null}
-      {why ? <div style={{ display: "block", fontSize: body, fontWeight: 500, lineHeight: 1.25, color: T["--color-text-primary"] }}>{why}</div> : null}
-      {lowConfidence ? <div style={warn}>{LOW_CONFIDENCE_USER_NOTE}</div> : null}
+    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 4 : 10 }}>
+      <div style={eyebrowStyle(T["--color-accent"], compact ? 18 : 26)}>{pitch.kind === "value-check" ? "Value check" : TRADE_OFFER_COPY.why}</div>
+      {pitch.lines.slice(0, 3).map((line) => (
+        <div key={line} style={{ display: "block", fontSize: compact ? 22 : 30, fontWeight: 600, lineHeight: 1.25, color: T["--color-text-primary"] }}>{line}</div>
+      ))}
     </div>
   );
 }
@@ -273,9 +208,7 @@ export function TradeShareCard({
   height,
 }: {
   idea: TradeIdea;
-  /** Trade Analyzer card: a pitch to the trade partner. Replaces the verdict title and the confidence block (the
-   * sender is advertising the trade, not grading it). `lines` are the supported "why it works for you" facts. */
-  pitch?: TradePitch;
+  pitch: TradeCardPitch;
   brand: ShareBrandAssets;
   images: TradeCardImages;
   lens?: string;
@@ -291,24 +224,26 @@ export function TradeShareCard({
   const send = idea.package.send ?? [];
   const maxRows = maxRowsFor(compact);
   const rows = Math.min(maxRows, Math.max(send.length, receive.length, 1));
-  // Engine reasons rewritten to plain English, whole sentences only.
-  const why = plainTradeWhy(idea.rationale, partnerTeam, compact ? 90 : undefined);
+  const valueCheck = pitch.kind === "value-check";
   const panel = (side: Side, label: string, total: number, assets: TradeAsset[]) => (
-    <ExchangePanel label={label} side={side} total={total} assets={assets} maxRows={maxRows} rows={rows} headshots={images.headshots} compact={compact} />
+    <ExchangePanel label={label} side={side} total={valueCheck ? total : null} assets={assets} maxRows={maxRows} rows={rows} headshots={images.headshots} compact={compact} />
   );
-  // The pitch card leads with its own headline, so it says "I get" and "I send" too.
-  const getLabel = pitch ? TRADE_SHARE_COPY.pitchGet : TRADE_SHARE_COPY.get;
-  const sendLabel = pitch ? TRADE_SHARE_COPY.pitchSend : TRADE_SHARE_COPY.send;
+  // An offer is read by the other manager: what I send is what THEY get. A value check has no receiver and keeps the analyzer's sides.
+  const panels = valueCheck
+    ? [panel("get", "I get", idea.receive_score, receive), panel("send", "I send", idea.send_score, send)]
+    : [panel("get", TRADE_OFFER_COPY.get, idea.send_score, send), panel("send", TRADE_OFFER_COPY.send, idea.receive_score, receive)];
+  const headline = <div style={{ display: "block", fontSize: compact ? 46 : 70, fontWeight: 900, lineHeight: 1.05, lineClamp: 3 }}>{pitch.headline}</div>;
+  const kind = valueCheck ? "Trade check" : TRADE_OFFER_COPY.kind;
 
   if (compact) {
     return (
-      <ShareFrame brand={brand} kind="Trade idea" width={width} height={height} footer={false}>
+      <ShareFrame brand={brand} kind={kind} width={width} height={height} footer={false}>
         <div style={{ display: "flex", flexGrow: 1, gap: 32, minHeight: 0 }}>
           <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 470, flexShrink: 0 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <TitleBlock idea={idea} pitch={pitch} compact />
+              {headline}
               <TeamsLine images={images} myTeam={myTeam} partnerTeam={partnerTeam} compact />
-              <DetailBlock idea={idea} pitch={pitch} why={why} compact />
+              <ReasonBlock pitch={pitch} compact />
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               <ShareQr brand={brand} size={92} />
@@ -319,8 +254,7 @@ export function TradeShareCard({
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexBasis: 0, minWidth: 0, justifyContent: "center", gap: 14 }}>
-            {panel("get", getLabel, idea.receive_score, receive)}
-            {panel("send", sendLabel, idea.send_score, send)}
+            {panels}
           </div>
         </div>
       </ShareFrame>
@@ -328,16 +262,15 @@ export function TradeShareCard({
   }
 
   return (
-    <ShareFrame brand={brand} kind="Trade idea" width={width} height={height} footer={false}>
+    <ShareFrame brand={brand} kind={kind} width={width} height={height} footer={false}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <TitleBlock idea={idea} pitch={pitch} compact={false} />
+        {headline}
         <TeamsLine images={images} myTeam={myTeam} partnerTeam={partnerTeam} compact={false} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-        {panel("get", getLabel, idea.receive_score, receive)}
-        {panel("send", sendLabel, idea.send_score, send)}
+        {panels}
       </div>
-      <DetailBlock idea={idea} pitch={pitch} why={why} compact={false} />
+      <ReasonBlock pitch={pitch} compact={false} />
       <ShareFooterRow brand={brand} />
     </ShareFrame>
   );

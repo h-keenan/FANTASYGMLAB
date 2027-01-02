@@ -1060,7 +1060,9 @@ describe("TradeAnalyzerContent", () => {
       expect((await screen.findByRole("status")).textContent).toMatch(/Couldn't build the image on this device.*Sharing text instead/);
       await waitFor(() => expect(share).toHaveBeenCalled());
       expect(share.mock.calls[0][0].files).toBeUndefined();
-      expect(share.mock.calls[0][0].text).toContain("ACCEPT");
+      expect(share.mock.calls[0][0].text).toContain("Trade offer for Rival Team\nYou get: ");
+      // The sender's own verdict never travels with the offer.
+      expect(share.mock.calls[0][0].text).not.toContain("ACCEPT");
     });
   });
 });

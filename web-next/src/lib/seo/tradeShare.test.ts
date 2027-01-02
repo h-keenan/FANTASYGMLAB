@@ -23,7 +23,7 @@ describe("public trade share card data", () => {
     expect(card.idea.send_score).toBe(9100);
     expect(card.idea.receive_score).toBe(5100);
     expect(card.idea.package.send[0]).toMatchObject({ asset_type: "player", player_id: "1", name: "Star WR", score: 9100 });
-    expect(card.pitch.eyebrow).toBe("Value check");
+    expect(card.pitch.kind).toBe("value-check");
     expect(card.pitch.headline).toBe("Lopsided against you");
     expect(card.pitch.lines.join(" ")).toMatch(/Superflex/);
   });

@@ -24,6 +24,7 @@ import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
+import { shareAssetsToPicks } from '../lib/tradeShareAssets';
 import { partnerFitLine, pickCompactLabel, pickProjectionLine } from '../lib/tradeIdeaPick';
 import type { DraftPickAsset, PresentationAsset, RankedPlayer, TradeIdea, TradeVerdict } from '../lib/api';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
@@ -397,8 +398,9 @@ export default function TradeIdeaCard({
       leagueName={leagueName}
       partnerTeamName={idea.partner_team_name}
       partnerTeamAvatarUrl={idea.partner_team_avatar_url}
-      sendTotal={idea.send_score}
-      receiveTotal={idea.receive_score}
+      partnerReason={idea.partner_fit_reason}
+      sendPicks={shareAssetsToPicks(idea.package.send)}
+      receivePicks={shareAssetsToPicks(idea.package.receive)}
       verdict={ideaToShareVerdict(idea)}
       sendPlayers={shareAssetsToPlayers(idea.package.send)}
       receivePlayers={shareAssetsToPlayers(idea.package.receive)}

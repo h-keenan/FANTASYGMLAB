@@ -85,7 +85,7 @@ export function ShareTradeButton({
     build: canBuild ? () => api.getTradeHubIdeaShareCardBlob(leagueId!, recommendationId!, strategy, lens) : undefined,
     filename: `fantasydesk-trade-${recommendationId ?? "idea"}.png`,
     text: tradeIdeaShareText(idea),
-    title: `Trade idea vs. ${idea.partner_team_name}`,
+    title: `Trade offer for ${idea.partner_team_name}`,
     itemKind: "trade_idea",
     leagueId,
     lazy: true,

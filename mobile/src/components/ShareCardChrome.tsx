@@ -26,25 +26,6 @@ export function ShareGlass({ style, children }: { style?: StyleProp<ViewStyle>; 
   return <View style={[styles.glass, style]}>{children}</View>;
 }
 
-/** 1-3 segment confidence meter, fixed palette (see ConfidenceMeter for the
- * in-app, themed twin). Level 1 = low, 2 = medium, 3 = high. */
-export function ShareConfidenceBars({ level, label }: { level: number; label: string }) {
-  const color = level >= 3 ? colors.successText : level === 2 ? colors.premium : '#F59E0B';
-  return (
-    <View style={styles.meter}>
-      <View style={styles.meterBars}>
-        {[1, 2, 3].map((n) => (
-          <View
-            key={n}
-            style={[styles.meterBar, { height: 5 + n * 3, backgroundColor: n <= level ? color : colors.borderStrong }]}
-          />
-        ))}
-      </View>
-      <AppText style={styles.meterLabel}>{label}</AppText>
-    </View>
-  );
-}
-
 /** Teal glow top left, soft violet glow top right, violet for the second glow. Static, drawn once. */
 const GLOW_TEAL = '#22D3EE';
 const GLOW_VIOLET = '#8B5CF6';
@@ -177,19 +158,4 @@ const styles = StyleSheet.create({
   qrBrand: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
   qrDomain: { fontSize: FS.caption, fontWeight: '500', color: colors.textSecondary, marginTop: 2 },
   qrWrap: { padding: spacing.xs, backgroundColor: '#fff', borderRadius: radii.sm },
-  meter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radii.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  meterBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  meterBar: { width: 4, borderRadius: 1 },
-  meterLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
 });

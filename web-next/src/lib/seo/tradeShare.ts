@@ -5,7 +5,7 @@
  * account value ever reaches a shared image.
  */
 import type { TradeAsset, TradeIdea } from "@/lib/api";
-import type { TradePitch } from "@/lib/shareCard/tradeCard";
+import type { TradeCardPitch } from "@/lib/shareCard/tradeCard";
 
 import { absoluteUrl } from "./site";
 import {
@@ -54,7 +54,7 @@ function resolveSide(ids: readonly string[], board: TradeBoard): TradeBoardPlaye
 export function buildPublicTradeCard(
   state: TradeUrlState,
   board: TradeBoard,
-): { idea: TradeIdea; pitch: TradePitch } | null {
+): { idea: TradeIdea; pitch: TradeCardPitch } | null {
   const settings: TradeSettings = { format: state.settings.format, tep: state.settings.tep && board.tepAvailable };
   const sideA = resolveSide(state.a, board);
   const sideB = resolveSide(state.b, board);
@@ -79,8 +79,8 @@ export function buildPublicTradeCard(
     receive_score: result.totalB,
     package: { send, receive, value_edge: result.badge, confidence: "" },
   };
-  const pitch: TradePitch = {
-    eyebrow: "Value check",
+  const pitch: TradeCardPitch = {
+    kind: "value-check",
     headline: result.headline,
     lines: [
       `${Math.round(result.totalA).toLocaleString("en-US")} sent vs ${Math.round(result.totalB).toLocaleString("en-US")} received`,
