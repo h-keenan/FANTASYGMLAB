@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SleeperImportForm } from "./SleeperImportForm";
@@ -200,7 +200,8 @@ describe("ESPN import in the Connect League flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Make League Viewable to Public/));
+    // The private-league card leads with what works on a phone; the setting hint lives in its steps, one tap below.
+    await waitFor(() => expect(screen.getByTestId("private-league-steps")).toHaveTextContent(/Make League Viewable to Public/));
     expect(trackUse).toHaveBeenCalledWith("league_import", "failed", { props: { result: "espn_private" } });
     expect(JSON.stringify(vi.mocked(trackUse).mock.calls)).not.toContain("99887766");
 
@@ -300,7 +301,8 @@ describe("ESPN import in the Connect League flow", () => {
     fireEvent.change(screen.getByLabelText("espn_s2"), { target: { value: "abc" } });
     fireEvent.change(screen.getByLabelText("SWID"), { target: { value: "{x}" } });
     fireEvent.click(screen.getByRole("button", { name: /test on my league and connect/i }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/didn't accept/i));
+    // The private-league card is itself an alert now, so the login form's own message is read inside its steps.
+    await waitFor(() => expect(within(screen.getByTestId("private-league-steps")).getByRole("alert")).toHaveTextContent(/didn't accept/i));
     expect(api.previewEspnLeague).toHaveBeenCalledTimes(1);
   });
 
@@ -331,5 +333,71 @@ describe("ESPN import in the Connect League flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(screen.queryByText(/espn login connected/i)).toBeNull());
     expect(api.deleteEspnCredentials).toHaveBeenCalled();
+  });
+
+  it("leads a private ESPN league with a sample league and Sleeper, steps collapsed one tap below, and keeps Try again", async () => {
+    vi.mocked(api.previewEspnLeague).mockResolvedValue({ ok: false, reason: "private_league", message: "x" });
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+
+    const card = await screen.findByTestId("private-league-help");
+    expect(within(card).getByText("This league is private")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /try a sample league/i })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Use Sleeper instead" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1); // the form's own button, in place of Continue
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    // The existing technical steps are all still there, collapsed.
+    const steps = within(card).getByTestId("private-league-steps");
+    expect(steps).not.toHaveAttribute("open");
+    expect(within(steps).getByTestId("espn-private-help")).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/\u2014/);
+  });
+
+  it("Use Sleeper instead opens the Sleeper step", async () => {
+    vi.mocked(api.previewEspnLeague).mockResolvedValue({ ok: false, reason: "private_league", message: "x" });
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    fireEvent.click(await screen.findByTestId("use-sleeper-instead"));
+    expect(screen.getByLabelText(/sleeper username/i)).toBeVisible();
+  });
+
+  it("keeps the ESPN login form one tap below the same card when the server can store a login", async () => {
+    vi.mocked(api.previewEspnLeague).mockResolvedValue({ ok: false, reason: "private_league", message: "x", can_connect: true });
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    const card = await screen.findByTestId("private-league-help");
+    expect(within(card).getByRole("link", { name: /try a sample league/i })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Use Sleeper instead" })).toBeInTheDocument();
+    const steps = within(card).getByTestId("private-league-steps");
+    expect(steps).not.toHaveAttribute("open");
+    expect(within(steps).getByLabelText("espn_s2")).toBeInTheDocument();
+  });
+
+  it("gives a private Fleaflicker or MFL league the same card with the server's own words in the steps", async () => {
+    vi.mocked(api.previewImportedLeague).mockResolvedValue({ ok: false, reason: "private_league", message: "This Fleaflicker league isn't viewable to the public, so FantasyDesk can't read it." });
+    render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
+    fireEvent.click(screen.getByRole("button", { name: /fleaflicker/i }));
+    fireEvent.change(screen.getByLabelText(/fleaflicker league id/i), { target: { value: "206154" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    const card = await screen.findByTestId("private-league-help");
+    expect(within(card).getByRole("button", { name: "Use Sleeper instead" })).toBeInTheDocument();
+    expect(within(card).getByTestId("private-league-steps")).toHaveTextContent(/isn't viewable to the public/);
+  });
+
+  it("does not show the private-league card for a wrong id", async () => {
+    vi.mocked(api.previewEspnLeague).mockResolvedValue({ ok: false, reason: "league_not_found", message: "Not found." });
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Not found."));
+    expect(screen.queryByTestId("private-league-help")).toBeNull();
   });
 });

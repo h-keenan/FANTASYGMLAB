@@ -61,10 +61,13 @@ def test_lookup_user_leagues_merges_current_and_prior_season():
         status_code=200,
         json=lambda: [{"league_id": "lg-2025", "name": "Dynasty Home"}],
     )
-    with patch(
-        "modules.sleeper_leagues.requests.get",
-        side_effect=[user_response, current, prior],
-    ):
+    # Seasons are asked at the same time now, so the fake answers by URL, not by call order.
+    by_url = {"/leagues/nfl/2026": current, "/leagues/nfl/2025": prior}
+
+    def fake_get(url, timeout=0):
+        return next((r for tail, r in by_url.items() if url.endswith(tail)), user_response)
+
+    with patch("modules.sleeper_leagues.requests.get", side_effect=fake_get):
         result = lookup_user_leagues("founder", season=2026)
     assert result.status == "ok"
     ids = [row["league_id"] for row in result.leagues]

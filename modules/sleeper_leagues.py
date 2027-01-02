@@ -1,3 +1,7 @@
+import concurrent.futures
+import contextvars
+import threading
+import time
 import requests
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,6 +17,49 @@ SLEEPER_BASE = "https://api.sleeper.app/v1"
 # Set by _resolve_user_id / lookup_user_leagues when the latest provider failure was an HTTP 429 (module-level flag: the
 # lookup is user-initiated and short; the status string is what callers read).
 _last_rate_limited = False
+
+# One overall time budget for a whole username lookup (user id, then every season in parallel). Whatever has not answered
+# when it runs out counts as "one season failed" (partial list, "Check again") instead of holding the person for up to
+# 5 s + 3 x 8 s as the old one-after-another lookup could.
+LOOKUP_BUDGET_SECONDS = 8.0
+_USER_TIMEOUT_SECONDS = 5.0
+_SEASON_TIMEOUT_SECONDS = 8.0
+# Bounded pool (one season per worker; a lookup asks 2 or 3 seasons, so about 4 people at the same moment before anyone queues). Threads are never left running past their
+# own request timeout, which is clipped to the time left in the budget.
+_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=12, thread_name_prefix="sleeper-lookup")
+
+# Successful answers only, kept briefly: username -> user id (changes almost never) and (user id, season) -> league list.
+# A failure, an unreadable body or an empty list caused by a failure is never stored.
+USER_ID_CACHE_SECONDS = 600.0
+LEAGUE_LIST_CACHE_SECONDS = 60.0
+_CACHE_MAX = 512
+_cache_lock = threading.Lock()
+_user_id_cache: Dict[str, tuple[float, str]] = {}
+_league_list_cache: Dict[tuple[str, int], tuple[float, List[Dict]]] = {}
+
+
+def reset_lookup_cache_for_tests() -> None:
+    with _cache_lock:
+        _user_id_cache.clear()
+        _league_list_cache.clear()
+
+
+def _cache_get(store: dict, key, ttl: float):
+    with _cache_lock:
+        hit = store.get(key)
+        if hit and time.monotonic() - hit[0] < ttl:
+            return hit[1]
+        if hit:
+            store.pop(key, None)
+    return None
+
+
+def _cache_put(store: dict, key, value) -> None:
+    with _cache_lock:
+        if len(store) >= _CACHE_MAX:
+            store.pop(next(iter(store)), None)
+        store[key] = (time.monotonic(), value)
+
 
 LeagueLookupStatus = Literal["empty_username", "user_not_found", "no_leagues", "ok", "unavailable", "rate_limited"]
 
@@ -63,16 +110,27 @@ def _username_candidates(username: str) -> List[str]:
     return candidates
 
 
-def _resolve_user_id(username: str) -> tuple[Optional[str], bool]:
-    """Return Sleeper user_id and whether a transport error occurred (5xx, 429, timeout, unreadable body)."""
+def _resolve_user_id(username: str, deadline: Optional[float] = None) -> tuple[Optional[str], bool]:
+    """Return Sleeper user_id and whether a transport error occurred (5xx, 429, timeout, unreadable body).
+
+    ``deadline`` (time.monotonic) bounds the whole call: each request's timeout is clipped to the time left."""
     global _last_rate_limited
     _last_rate_limited = False
     transport_error = False
+    cached = _cache_get(_user_id_cache, username, USER_ID_CACHE_SECONDS)
+    if cached:
+        return cached, False
     for candidate in _username_candidates(username):
+        timeout = _USER_TIMEOUT_SECONDS
+        if deadline is not None:
+            timeout = min(timeout, deadline - time.monotonic())
+            if timeout <= 0.05:
+                transport_error = True
+                break
         url = f"{SLEEPER_BASE}/user/{quote(candidate, safe='')}"
         try:
             sleeper_budget.record_call()
-            response = requests.get(url, timeout=5)
+            response = requests.get(url, timeout=timeout)
         except Exception:
             transport_error = True
             continue
@@ -90,6 +148,7 @@ def _resolve_user_id(username: str) -> tuple[Optional[str], bool]:
             transport_error = True
             continue
         if isinstance(payload, dict) and payload.get("user_id"):
+            _cache_put(_user_id_cache, username, str(payload.get("user_id")))
             return str(payload.get("user_id")), False
         if payload is not None and not isinstance(payload, dict):
             transport_error = True  # a list / string where a user object belongs is a bad response, not "no such user"
@@ -118,7 +177,39 @@ def resolve_sleeper_user_id(username: str) -> Optional[str]:
     get_user_id doesn't expose (a real "Sleeper is down" vs. "that username
     doesn't exist" difference), so it keeps its own uncached path."""
 
+    cached = _cache_get(_user_id_cache, (username or "").strip(), USER_ID_CACHE_SECONDS)
+    if cached:  # the lookup that just listed these leagues already resolved it: one upstream call fewer after connecting
+        return cached
     return _sleeper.get_user_id(username)
+
+
+def _fetch_season_leagues(user_id: str, yr: int, deadline: float) -> tuple[Optional[List[Dict]], bool, bool]:
+    """One season's league list: (leagues | None, transport_error, rate_limited). Only a clean list is cached."""
+    key = (user_id, yr)
+    cached = _cache_get(_league_list_cache, key, LEAGUE_LIST_CACHE_SECONDS)
+    if cached is not None:
+        return [dict(lg) if isinstance(lg, dict) else lg for lg in cached], False, False
+    timeout = min(_SEASON_TIMEOUT_SECONDS, deadline - time.monotonic())
+    if timeout <= 0.05:
+        return None, True, False
+    url = f"{SLEEPER_BASE}/user/{user_id}/leagues/nfl/{yr}"
+    try:
+        sleeper_budget.record_call()
+        resp = requests.get(url, timeout=timeout)
+    except Exception:
+        return None, True, False
+    if resp.status_code != 200:
+        limited = resp.status_code == 429
+        return None, resp.status_code >= 500 or limited, limited
+    try:
+        leagues = resp.json()
+    except Exception:
+        return None, True, False
+    if not isinstance(leagues, list):
+        return None, leagues is not None, False  # an object where a list belongs: bad response, not "no leagues"
+    if leagues:  # an empty list is not kept: a person who just joined a league must see it on the next try
+        _cache_put(_league_list_cache, key, [dict(lg) if isinstance(lg, dict) else lg for lg in leagues])
+    return leagues, False, False
 
 
 def lookup_user_leagues(username: str, season: Optional[int] = None) -> LeagueLookupResult:
@@ -129,7 +220,8 @@ def lookup_user_leagues(username: str, season: Optional[int] = None) -> LeagueLo
     if not username_clean:
         return LeagueLookupResult([], "empty_username")
 
-    user_id, user_lookup_transport_error = _resolve_user_id(username_clean)
+    deadline = time.monotonic() + LOOKUP_BUDGET_SECONDS
+    user_id, user_lookup_transport_error = _resolve_user_id(username_clean, deadline)
     if user_lookup_transport_error and not user_id:
         status = "rate_limited" if _last_rate_limited else "unavailable"
         log_league_import_diagnostic(stage="username_lookup", status=status)
@@ -143,32 +235,28 @@ def lookup_user_leagues(username: str, season: Optional[int] = None) -> LeagueLo
     rate_limited = False
     merged: List[Dict] = []
     seen_ids: set[str] = set()
-    year_ok = False
 
+    # Every season is asked at once (same calls as before, no retries); results are merged in seasons_to_try order.
+    futures = []
     for yr in seasons_to_try:
-        url = f"{SLEEPER_BASE}/user/{user_id}/leagues/nfl/{yr}"
+        ctx = contextvars.copy_context()
+        futures.append(_POOL.submit(ctx.run, _fetch_season_leagues, user_id, yr, deadline))
+    concurrent.futures.wait(futures, timeout=max(0.0, deadline - time.monotonic()))
+
+    for yr, future in zip(seasons_to_try, futures):
+        if not future.done():
+            future.cancel()
+            transport_error = True  # no answer inside the budget: reads as "one season failed"
+            continue
         try:
-            sleeper_budget.record_call()
-            resp = requests.get(url, timeout=8)
+            leagues, failed, limited = future.result()
         except Exception:
             transport_error = True
             continue
-        if resp.status_code != 200:
-            if resp.status_code == 429:
-                rate_limited = True
-            if resp.status_code >= 500 or resp.status_code == 429:
-                transport_error = True
+        transport_error = transport_error or failed
+        rate_limited = rate_limited or limited
+        if leagues is None:
             continue
-        try:
-            leagues = resp.json()
-        except Exception:
-            transport_error = True
-            continue
-        if not isinstance(leagues, list):
-            if leagues is not None:
-                transport_error = True  # an object where a list belongs: bad response, not "no leagues"
-            continue
-        year_ok = True
         for lg in leagues:
             if not isinstance(lg, dict):
                 continue
