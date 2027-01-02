@@ -61,6 +61,11 @@ export function injuryChipKind(status: string | null | undefined): InjuryChipKin
   return key ? (KINDS[key] ?? null) : null;
 }
 
+/** The chip's text where there is no room for the word: the letter roster rows use. Null = the word already is short. */
+export function injuryChipLetter(kind: InjuryChipKind): string | null {
+  return kind === "questionable" ? "Q" : kind === "doubtful" ? "D" : null;
+}
+
 /** The chip for a status, or null for healthy / unknown / non-injury statuses (a suspension is not an injury chip). */
 export function injuryChipView(input: InjuryChipInput): InjuryChipView | null {
   const kind = injuryChipKind(input.status);

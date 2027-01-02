@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
@@ -7,12 +7,12 @@ import AppText from './AppText';
 import { GLOW_STYLE_BY_INTENSITY } from './PlayerAvatar';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { glowLayers } from '../lib/avatarGlow';
-import type { InjuryChipView } from '../lib/injuryChip';
+import { injuryChipLetter, type InjuryChipView } from '../lib/injuryChip';
 
 /** The fields the chip draws; a roster row passes just these. */
-type InjuryChipLike = Pick<InjuryChipView, 'tone' | 'text' | 'ariaLabel' | 'pulse'>;
+type InjuryChipLike = Pick<InjuryChipView, 'tone' | 'text' | 'ariaLabel' | 'pulse'> & Partial<Pick<InjuryChipView, 'kind'>>;
 import { useMotion } from '../lib/useMotion';
-import { radii, FS } from '../theme';
+import { radii, spacing, FS } from '../theme';
 
 /** The chip's halo: the prestige-glow technique (stacked faint layers, withRepeat opacity), gated by useMotion().ambient. Decorative only. */
 function ChipGlow({ color }: { color: string }) {
@@ -47,16 +47,18 @@ function ChipGlow({ color }: { color: string }) {
  * (colors.injuryQuestionable) for Questionable. Red is allowed for THIS chip and its glyph only. With `onToggle` it is
  * the one control that opens the injury panel (44pt target); without it, a static label.
  */
-export default function InjuryChip({ chip, expanded, onToggle, testID = 'injury-chip' }: { chip: InjuryChipLike; expanded?: boolean; onToggle?: () => void; testID?: string }) {
+export default function InjuryChip({ chip, expanded, onToggle, testID = 'injury-chip', compact = false }: { chip: InjuryChipLike; expanded?: boolean; onToggle?: () => void; testID?: string; /** Small enough to sit on a line of text: no icons, a tap area larger than its face, and just the letter on a narrow phone. */ compact?: boolean }) {
   const { colors } = useThemeMode();
   const color = chip.tone === 'danger' ? colors.injury : colors.injuryQuestionable;
   const fill = chip.tone === 'danger' ? colors.injuryMuted : colors.injuryQuestionableMuted;
   const face = useMemo(() => ({ backgroundColor: fill, borderColor: color }), [fill, color]);
+  const narrow = useWindowDimensions().width < 370;
+  const text = (compact && narrow && chip.kind ? injuryChipLetter(chip.kind) : null) ?? chip.text;
   const body = (
-    <View style={[styles.face, face]}>
-      <Ionicons name="medkit" size={14} color={color} />
-      <AppText style={[styles.text, { color }]} importantForAccessibility="no">{chip.text}</AppText>
-      {onToggle ? <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color={color} /> : null}
+    <View style={[styles.face, compact ? styles.faceCompact : null, face]}>
+      {compact ? null : <Ionicons name="medkit" size={14} color={color} />}
+      <AppText style={[styles.text, { color }]} importantForAccessibility="no">{text}</AppText>
+      {onToggle && !compact ? <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color={color} /> : null}
     </View>
   );
   const wrapped = (
@@ -79,8 +81,8 @@ export default function InjuryChip({ chip, expanded, onToggle, testID = 'injury-
       accessibilityLabel={chip.ariaLabel}
       accessibilityHint={expanded ? 'Hides the injury details' : 'Shows the injury details'}
       accessibilityState={{ expanded: expanded === true }}
-      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-      style={styles.target}
+      hitSlop={compact ? { top: 12, bottom: 12, left: 8, right: 8 } : { top: 8, bottom: 8, left: 4, right: 4 }}
+      style={compact ? undefined : styles.target}
       testID={testID}
     >
       {wrapped}
@@ -93,5 +95,6 @@ const styles = StyleSheet.create({
   target: { minHeight: 44, justifyContent: 'center' },
   glowBox: { alignSelf: 'flex-start' },
   face: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, borderRadius: radii.pill, borderWidth: 1 },
+  faceCompact: { minHeight: 22, paddingHorizontal: spacing.sm },
   text: { fontSize: FS.caption, fontWeight: '800' },
 });

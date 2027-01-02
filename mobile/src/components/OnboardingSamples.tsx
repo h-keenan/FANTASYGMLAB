@@ -94,27 +94,33 @@ export function HowSample({ team }: { team: string | null }) {
   );
 }
 
-/** "Where do you want to start?": a made-up week so the two choices below have a picture. */
+/** "Where do you want to start?": one piece of made-up advice, which of two players to start and why. */
 export function StartSample() {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { yours, rival, week } = START_SAMPLE;
+  const { label, question, answer, players, reason } = START_SAMPLE;
   return (
-    <View style={styles.wrap} accessibilityLabel={`${SAMPLE_LABEL} matchup`} testID="onboarding-start-sample">
-      <View style={[styles.card, styles.cardPad]}>
+    <View style={styles.wrap} testID="onboarding-start-sample">
+      <AppText style={styles.label}>{label}</AppText>
+      <View style={[styles.card, styles.cardAdvice]}>
         <CardFrost radius={radii.lg} />
-        <AppText style={styles.label}>{week}</AppText>
-        <View style={styles.vs}>
-          <View style={styles.who}>
-            <AppText style={styles.name}>{yours.name}</AppText>
-            <AppText style={styles.meta}>{yours.note}</AppText>
-          </View>
-          <AppText style={styles.big}>{yours.points}</AppText>
-        </View>
-        <View style={styles.vs}>
-          <AppText style={[styles.name, styles.who]}>{rival.name}</AppText>
-          <AppText style={[styles.big, styles.quiet]}>{rival.points}</AppText>
-        </View>
+        <AppText style={styles.meta}>{question}</AppText>
+        <AppText style={styles.answer}>{answer}</AppText>
+        {players.map((p, i) => (
+          <PhotoRow
+            key={p.name}
+            last={i === players.length - 1}
+            photo={{ playerId: null, name: p.name, position: p.position, team: p.team }}
+            title={p.name}
+            metaParts={[
+              { key: 'pos', text: p.position, position: p.position },
+              { key: 'team', text: p.team },
+            ]}
+            trailingValue={p.points}
+            trailingLabel={p.status}
+          />
+        ))}
+        <AppText style={styles.reason}>{reason}</AppText>
       </View>
     </View>
   );
@@ -126,6 +132,9 @@ function createStyles(colors: ThemeColors) {
     label: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
     card: { alignSelf: 'stretch', backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, overflow: 'hidden' },
     cardRows: { paddingHorizontal: spacing.lg },
+    cardAdvice: { paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
+    answer: { marginTop: 2, marginBottom: spacing.xs, fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
+    reason: { marginTop: spacing.xs, fontSize: FS.body, color: colors.textPrimary },
     cardPad: { padding: spacing.lg, gap: spacing.md },
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     who: { flex: 1, minWidth: 0, gap: 2 },
@@ -139,8 +148,6 @@ function createStyles(colors: ThemeColors) {
     total: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.glassInset },
     totalText: { flex: 1, minWidth: 0, gap: 2 },
     big: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary },
-    quiet: { color: colors.textSecondary },
     spots: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    vs: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   });
 }

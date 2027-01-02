@@ -7,8 +7,16 @@ export const PASSWORD_MIN_LENGTH = 6;
 export const PASSWORD_HINT = 'New? Choose a password (6+). Have one? Enter it.';
 export const EXISTING_ACCOUNT_MESSAGE = 'An account with this email already exists. Try signing in instead.';
 export const WRONG_PASSWORD_MESSAGE = 'Incorrect password. Try again.';
-/** Shown with the age question: the sign-in failed and it is not yet known whether the account exists. */
+/**
+ * The screen after a failed sign-in, when it is not yet known whether the account exists. It fits both people: the one with an account
+ * gets "try again" and "reset" first, the new one goes on to create it. Nothing is ever created without that second choice.
+ */
 export const NO_MATCH_MESSAGE = 'That email and password did not match an account.';
+export const ACCOUNT_QUESTION = 'Do you already have an account?';
+export const TRY_PASSWORD_AGAIN = 'Try my password again';
+export const RESET_MY_PASSWORD = 'Reset my password';
+export const NEW_HERE = 'New here?';
+export const CREATE_ACCOUNT = 'Create my account';
 
 /** Keyboard autofill and pasting add stray spaces; an email is never meaningful with them. */
 export function normalizeEmail(email: string): string {
@@ -28,8 +36,8 @@ export function plainAuthError(message: string | null | undefined): string | nul
   return isConnectionError(message) ? AUTH_OFFLINE_MESSAGE : message;
 }
 
-/** 'age-required': the sign-in failed, an account might have to be created, and the caller has not yet confirmed the person's age. */
-export type EmailAuthOutcome = { kind: 'signed-in' } | { kind: 'check-email' } | { kind: 'age-required' } | { kind: 'error'; message: string };
+/** 'confirm-new-account': the sign-in failed and an account would be created next, but the person has not said that they are new (and old enough). */
+export type EmailAuthOutcome = { kind: 'signed-in' } | { kind: 'check-email' } | { kind: 'confirm-new-account' } | { kind: 'error'; message: string };
 
 export async function continueWithEmail(args: {
   email: string;
@@ -38,10 +46,11 @@ export async function continueWithEmail(args: {
   signUp: (email: string, password: string) => Promise<{ error: string | null; signedIn?: boolean }>;
   /**
    * Asked once, only when the sign-in failed for a reason other than being offline and an account would be created next.
-   * Return false when the person's age is not confirmed yet: nothing is created and the outcome is 'age-required' (the caller
-   * asks, then calls again). Omit it where age is confirmed before the form (the app).
+   * Return false until the person has said they are new here: nothing is created and the outcome is 'confirm-new-account' (the
+   * caller asks, with the age check where it is still needed, then calls again). Without this a mistyped email or an old
+   * password would quietly make a second account.
    */
-  confirmAgeBeforeSignUp?: () => boolean | Promise<boolean>;
+  confirmNewAccount: () => boolean | Promise<boolean>;
 }): Promise<EmailAuthOutcome> {
   const email = normalizeEmail(args.email);
   const signedIn = await args.signIn(email, args.password);
@@ -50,7 +59,7 @@ export async function continueWithEmail(args: {
   if (isConnectionError(signedIn.error)) return { kind: 'error', message: AUTH_OFFLINE_MESSAGE };
   // Either no account yet or a wrong password: the sign-up reply tells them apart (an "already exists" answer means the
   // earlier failure was the password).
-  if (args.confirmAgeBeforeSignUp && !(await args.confirmAgeBeforeSignUp())) return { kind: 'age-required' };
+  if (!(await args.confirmNewAccount())) return { kind: 'confirm-new-account' };
   const created = await args.signUp(email, args.password);
   if (created.error) {
     if (isConnectionError(created.error)) return { kind: 'error', message: AUTH_OFFLINE_MESSAGE };
