@@ -2,7 +2,7 @@
 
 import { TrendChart } from "@/components/ui/TrendChart";
 import type { WeeklyStatPoint } from "@/lib/api";
-import { weeklyGapRows, type ChartBandPoint, type ChartInputPoint, type WeeklyGapOptions } from "@/lib/chartSeries";
+import { seriesHeadline, weeklyGapRows, type ChartBandPoint, type ChartInputPoint, type WeeklyGapOptions } from "@/lib/chartSeries";
 import type { WeeklyProjectionPoint } from "@/lib/weeklyProjection";
 import { CHART_HEIGHT } from "@/components/weeklyPointsChartHeight";
 
@@ -74,7 +74,8 @@ export function WeeklyPointsPanel({
         name={name}
         unit={pointsLabel}
         xNoun={xLabel.toLowerCase()}
-        formatX={(x) => String(x)}
+        formatX={(x) => `${xLabel} ${x}`}
+        headline={seriesHeadline(weeks.map((w) => ({ week: w.week, points: w.fantasy_points_ppr })), pointsLabel, xLabel)}
         includeZero
         height={CHART_HEIGHT}
         emptyText={emptyText ?? `No weekly fantasy points are recorded for the ${season} season yet.`}

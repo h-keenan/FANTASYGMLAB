@@ -210,19 +210,27 @@ export function RoomStrength({ bars }: { bars: RoomBar[] }) {
   );
 }
 
-/** The value split bar: "Where your value sits". */
-export function ValueSplit({ segments, line, colorFor }: { segments: { key: string; percent: number }[]; line: string; colorFor: (key: string) => string }) {
+/** The value split bar ("Where your value sits"): a distinct color per group, 3px gaps, and a legend with a square, label and bold percent. */
+export function ValueSplit({ segments, line, colorFor }: { segments: { key: string; label: string; percent: number }[]; line: string; colorFor: (key: string) => string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={{ gap: 4, paddingHorizontal: spacing.xs }} testID="value-split">
-      <AppText style={[styles.muted, { fontWeight: '800' }]}>Where your value sits</AppText>
+    <View style={{ gap: spacing.sm, paddingHorizontal: spacing.xs }} testID="value-split">
+      <AppText style={{ fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary }}>Where your value sits</AppText>
       <View style={styles.splitBar} accessible accessibilityRole="image" accessibilityLabel={line}>
-        {segments.map((s) => (
-          <View key={s.key} style={{ width: `${s.percent}%`, backgroundColor: colorFor(s.key) }} />
+        {segments.filter((s) => s.percent > 0).map((s) => (
+          <View key={s.key} style={{ width: `${s.percent}%`, minWidth: 3, backgroundColor: colorFor(s.key) }} />
         ))}
       </View>
-      <AppText style={styles.muted}>{line}</AppText>
+      <View style={styles.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {segments.map((s) => (
+          <View key={s.key} style={styles.legendItem}>
+            <View style={[styles.legendSwatch, { backgroundColor: colorFor(s.key) }]} />
+            <AppText style={styles.legendText}>{s.label}</AppText>
+            <AppText style={styles.legendPct}>{`${s.percent}%`}</AppText>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -260,6 +268,11 @@ function createStyles(colors: ThemeColors) {
     roomTick: { position: 'absolute', width: 2, height: 14, top: -3 },
     roomValue: { width: 36, textAlign: 'right', fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
     roomCallout: { paddingLeft: 44, fontSize: FS.bodySm, fontWeight: '600', color: colors.warning },
-    splitBar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' },
+    splitBar: { flexDirection: 'row', height: 10, gap: 3, borderRadius: 5, overflow: 'hidden' },
+    legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs },
+    legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
+    legendSwatch: { width: 10, height: 10, borderRadius: 3 },
+    legendText: { fontSize: FS.caption, color: colors.textSecondary },
+    legendPct: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary },
   });
 }

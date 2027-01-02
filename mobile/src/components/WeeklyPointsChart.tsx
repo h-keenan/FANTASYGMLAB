@@ -1,7 +1,7 @@
 import React from 'react';
 
 import type { WeeklyStatPoint } from '../lib/api';
-import { weeklyGapRows, type ChartBandPoint, type ChartInputPoint, type WeeklyGapOptions } from '../lib/chartSeries';
+import { seriesHeadline, weeklyGapRows, type ChartBandPoint, type ChartInputPoint, type WeeklyGapOptions } from '../lib/chartSeries';
 import type { WeeklyProjectionPoint } from '../lib/weeklyProjection';
 import TrendChart from './TrendChart';
 
@@ -49,6 +49,8 @@ export default function WeeklyPointsChart({
       name="Points by week"
       unit={pointsLabel}
       xNoun={xLabel.toLowerCase()}
+      formatX={(x) => `${xLabel} ${x}`}
+      headline={seriesHeadline(weeks.map((w) => ({ week: w.week, points: w.fantasy_points_ppr })), pointsLabel, xLabel)}
       includeZero
       height={140}
       emptyText={emptyText ?? 'No weekly points recorded for this season yet.'}

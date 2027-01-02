@@ -1,4 +1,5 @@
 import { TERMS } from '../lib/terms';
+import { withAlpha } from '../lib/tradeSideLabels';
 import { myTeamNotShownLine } from '../lib/myTeamNotShown';
 import NotReadyState from '../components/NotReadyState';
 import { myTeamReasonMessage } from '../lib/notReadyPages';
@@ -322,7 +323,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const flaggedStarters = bestBall ? 0 : starters.filter((p) => isActionableLineupIssue(p)).length;
   const openSlotsText = !bestBall ? openSlotsMessage(myTeamData?.open_slots) : null;
   const keeperIds = new Set(Object.entries(keepers?.players ?? {}).filter(([, info]) => info?.is_keeper).map(([id]) => id));
-  const colorFor = (key: string) => (key === 'bench' ? colors.textSecondary : key === 'ir' ? colors.warning : key === 'taxi' ? colors.success : colors.accent);
+  const colorFor = (key: string) => (key === 'bench' ? withAlpha(colors.accent, 0.5) : key === 'ir' ? colors.warning : key === 'taxi' ? colors.textTertiary : colors.accent);
   const openRow = (p: { player_id: string }) => {
     const full = [...rawStarters, ...rawBench, ...idpRoster].find((x) => x.player_id === p.player_id);
     if (full) goToPlayer(full);

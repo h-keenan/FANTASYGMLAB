@@ -424,7 +424,7 @@ export default function SimWeekRecapStory({
         <>
           <RecapHeroZone>
             {game.efficiency != null ? (
-              <CircularProgressRing percent={Math.round(game.efficiency * 100)} size={96} strokeWidth={9} color={colors.accent} valueLabel={`${Math.round(game.efficiency * 100)}%`} />
+              <CircularProgressRing percent={Math.round(game.efficiency * 100)} size={96} strokeWidth={6} color={colors.accent} valueLabel={`${Math.round(game.efficiency * 100)}%`} />
             ) : (
               <RecapHero value={simFmtPts(game.your_pts)} color={colors.accent} />
             )}

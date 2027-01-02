@@ -21,6 +21,8 @@ export default function CircularProgressRing({
   valueLabel,
   valueFontScale = 0.26,
   innerLabel,
+  valueColor,
+  roundCaps = true,
 }: {
   /** 0-100 */
   percent: number;
@@ -37,6 +39,10 @@ export default function CircularProgressRing({
   valueFontScale?: number;
   /** Small caption centred INSIDE the ring under the number (e.g. "to win"). */
   innerLabel?: string;
+  /** Color of the centered number; defaults to the primary text color. */
+  valueColor?: string;
+  /** Round the arc ends (default on). */
+  roundCaps?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -66,7 +72,7 @@ export default function CircularProgressRing({
             stroke={resolvedColor}
             strokeWidth={strokeWidth}
             fill="none"
-            strokeLinecap="butt"
+            strokeLinecap={roundCaps && clamped > 0 && clamped < 100 ? 'round' : 'butt'}
             strokeDasharray={`${circumference} ${circumference}`}
             strokeDashoffset={dashOffset}
             // Start at 12 o'clock, not 3 o'clock (SVG circles default to 0deg = right).
@@ -76,7 +82,7 @@ export default function CircularProgressRing({
           />
         </Svg>
         <View style={[StyleSheet.absoluteFillObject, styles.centerContent]}>
-          <AppText style={[styles.value, { color: resolvedColor, fontSize: size * valueFontScale }]} numberOfLines={1}>
+          <AppText style={[styles.value, { color: valueColor ?? colors.textPrimary, fontSize: size * valueFontScale }]} numberOfLines={1}>
             {valueLabel ?? `${Math.round(clamped)}%`}
           </AppText>
           {innerLabel ? <AppText style={[styles.inner, { fontSize: Math.max(11, size * 0.13) }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{innerLabel}</AppText> : null}

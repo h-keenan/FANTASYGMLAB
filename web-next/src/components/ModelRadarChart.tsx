@@ -24,24 +24,44 @@ type RadarRatings = Partial<Record<(typeof SUB_RATING_DISPLAY)[number]["key"], n
  * chip row stays the fallback for a player without a full Model read on
  * every factor — same split the Python source makes.
  */
+const RADIUS = 58;
+
 export function ModelRadarChart({ model }: { model: RadarRatings }) {
-  const data = SUB_RATING_DISPLAY.map(({ key, abbr }) => ({ abbr, value: model[key] }));
+  const data = SUB_RATING_DISPLAY.map(({ key, abbr, label }) => ({ abbr, label, value: model[key] }));
   if (data.some((point) => point.value == null)) return null;
 
+  // Full word with its value under it, placed by the axis angle: top above, bottom below, sides beside.
+  const renderTick = (props: { x?: number | string; y?: number | string; cx?: number | string; cy?: number | string; index?: number; payload?: { value?: string | number } }) => {
+    const x = Number(props.x);
+    const y = Number(props.y);
+    const cx = Number(props.cx);
+    const cy = Number(props.cy);
+    const point = data.find((d) => d.label === props.payload?.value);
+    if (!point || !Number.isFinite(x) || !Number.isFinite(y)) return <g />;
+    const dx = x - cx;
+    const anchor = Math.abs(dx) < 6 ? "middle" : dx > 0 ? "start" : "end";
+    const top = y < cy - RADIUS * 0.8;
+    const bottom = y > cy + RADIUS * 0.3;
+    const labelY = top ? y - 16 : bottom ? y + 6 : y - 4;
+    return (
+      <text x={x} textAnchor={anchor} fontWeight={700}>
+        <tspan x={x} y={labelY} fontSize={12} fill="var(--color-text-muted)">{point.label}</tspan>
+        <tspan x={x} y={labelY + 15} fontSize={14} fontWeight={800} fill="var(--color-text-primary)">{point.value}</tspan>
+      </text>
+    );
+  };
+
   return (
-    <div style={{ width: "100%", maxWidth: "16rem", height: 220, margin: "0 auto", display: "block" }} aria-hidden="true">
+    <div style={{ width: "100%", maxWidth: "20rem", height: 240, margin: "0 auto", display: "block" }} aria-hidden="true">
       <ResponsiveContainer>
-        <RadarChart data={data} outerRadius="68%" cx="50%" cy="54%">
-          <PolarGrid stroke="var(--color-border)" />
-          <PolarAngleAxis
-            dataKey="abbr"
-            tick={{ fill: "var(--color-text-muted)", fontSize: 12, fontWeight: 700 }}
-          />
+        <RadarChart data={data} outerRadius={RADIUS} cx="50%" cy="50%">
+          <PolarGrid stroke="var(--color-border)" polarRadius={[RADIUS / 2, RADIUS]} />
+          <PolarAngleAxis dataKey="label" tick={renderTick} />
           <Radar
             dataKey="value"
             stroke="var(--color-accent-strong)"
             fill="var(--color-accent-strong)"
-            fillOpacity={0.28}
+            fillOpacity={0.2}
             strokeWidth={1.5}
             dot={{ r: 2.5, fill: "var(--color-accent-strong)", strokeWidth: 0 }}
             isAnimationActive={false}

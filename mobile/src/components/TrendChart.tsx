@@ -1,11 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { LayoutChangeEvent, Pressable, View } from 'react-native';
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
-  areaPath,
   bandPathFor,
   chartPlaceholder,
   chartSummary,
@@ -59,6 +58,8 @@ export interface TrendChartProps {
   pointColor?: (point: ChartPoint, ctx: { peak: ChartPoint | null; low: ChartPoint | null }, colors: ThemeColors) => string | undefined;
   /** Annotations pinned to a real x / y on the plot (a data reset): a hollow amber ring and a short label, never a spike. */
   markers?: readonly { x: number; y: number; label: string }[];
+  /** Big number above the full chart. Pass it only where the card does not already show that number. */
+  headline?: { value: string; caption: string; aside?: string } | null;
   testID?: string;
 }
 
@@ -81,7 +82,7 @@ export default function TrendChart(props: TrendChartProps) {
     yPad = 0,
     clamp = null,
     yDomain = null,
-    yTickCount = 4,
+    yTickCount = 2,
     xMax = null,
     invertY = false,
     smooth = true,
@@ -90,6 +91,7 @@ export default function TrendChart(props: TrendChartProps) {
     markers = [],
     testID,
     lineColor: lineColorProp,
+    headline = null,
   } = props;
   const { colors } = useThemeMode();
   const lineColor = lineColorProp ?? colors.accent;
@@ -155,15 +157,18 @@ export default function TrendChart(props: TrendChartProps) {
 
   return (
     <View testID={testID ?? 'trend-chart'} accessibilityLabel={summary}>
+      {headline && !compact ? (
+        <View style={styles.headRow} testID="trend-headline">
+          <View style={styles.headMain}>
+            <AppText style={styles.headValue}>{headline.value}</AppText>
+            <AppText style={styles.headCaption}>{headline.caption}</AppText>
+          </View>
+          {headline.aside ? <AppText style={styles.headCaption}>{headline.aside}</AppText> : null}
+        </View>
+      ) : null}
       <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
         {scales ? (
           <Svg width={width} height={height}>
-            <Defs>
-              <LinearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={lineColor} stopOpacity={0.35} />
-                <Stop offset="1" stopColor={lineColor} stopOpacity={0} />
-              </LinearGradient>
-            </Defs>
             {compact ? null : (
               <>
                 {series.yTicks.map((t) => (
@@ -174,8 +179,8 @@ export default function TrendChart(props: TrendChartProps) {
                     </SvgText>
                   </React.Fragment>
                 ))}
-                {series.xTicks.map((t) => (
-                  <SvgText key={t} x={scales.x(t)} y={height - 6} textAnchor="middle" fontSize={10} fill={colors.textTertiary}>
+                {(sparse ? series.xTicks : [series.xDomain[0], series.xDomain[1]]).map((t) => (
+                  <SvgText key={t} x={scales.x(t)} y={height - 6} textAnchor={t === series.xDomain[0] && !sparse ? 'start' : t === series.xDomain[1] && !sparse ? 'end' : 'middle'} fontSize={10} fill={colors.textTertiary}>
                     {formatX(t)}
                   </SvgText>
                 ))}
@@ -188,9 +193,6 @@ export default function TrendChart(props: TrendChartProps) {
             {series.bridges.map((b) => (
               <Line key={`b${b.from.x}`} x1={scales.x(b.from.x)} y1={scales.y(b.from.y)} x2={scales.x(b.to.x)} y2={scales.y(b.to.y)} stroke={colors.textTertiary} strokeOpacity={0.75} strokeWidth={1.5} strokeDasharray="3 4" strokeLinecap="round" />
             ))}
-            {compact
-              ? null
-              : series.segments.filter((s) => s.length > 1).map((s) => <Path key={`a${s[0].x}`} d={areaPath(toPx(s), scales.plot.bottom, smooth)} fill="url(#trendFill)" />)}
             {series.segments.filter((s) => s.length > 1).map((s) => (
               <Path key={`l${s[0].x}`} d={linePath(toPx(s), smooth)} fill="none" stroke={lineColor} strokeWidth={compact ? 1.75 : 2} strokeLinecap="round" strokeLinejoin="round" />
             ))}
@@ -203,9 +205,10 @@ export default function TrendChart(props: TrendChartProps) {
             )}
             {series.played.map((p, i) => {
               const isLast = i === series.played.length - 1;
-              if (compact && !isLast) return null;
-              const isPeak = peak && p.x === peak.x && series.played.length > 3;
-              return <Circle key={`d${p.x}`} cx={scales.x(p.x)} cy={scales.y(p.y)} r={sparse ? 5 : isPeak || compact ? 4.5 : 3} fill={pointColor?.(p, { peak, low }, colors) ?? colors.accent} stroke={colors.surface} strokeWidth={1} />;
+              const custom = pointColor?.(p, { peak, low }, colors);
+              // Only the last point, plus peak / low where a caller colors them (sparse charts mark every point).
+              if (!sparse && !isLast && !custom) return null;
+              return <Circle key={`d${p.x}`} cx={scales.x(p.x)} cy={scales.y(p.y)} r={sparse || isLast ? 4.5 : 3.5} fill={custom ?? lineColor} stroke={colors.surface} strokeWidth={1} />;
             })}
             {sparse && !compact
               ? series.played.map((p) => (
@@ -258,6 +261,10 @@ export default function TrendChart(props: TrendChartProps) {
 function createStyles(colors: ThemeColors) {
   return {
     empty: { ...typography.bodyMuted, color: colors.textSecondary, textAlign: 'center' as const, paddingVertical: spacing.lg },
+    headRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'baseline' as const, justifyContent: 'space-between' as const, columnGap: spacing.sm },
+    headMain: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'baseline' as const, columnGap: spacing.xs + 2, flexShrink: 1 },
+    headValue: { fontSize: FS.title, fontWeight: '800' as const, color: colors.textPrimary },
+    headCaption: { ...typography.caption, color: colors.textTertiary },
     caption: { ...typography.caption, color: colors.textTertiary },
     stat: { gap: spacing.xs, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
     statRow: { flexDirection: 'row' as const, alignItems: 'baseline' as const, justifyContent: 'space-between' as const },

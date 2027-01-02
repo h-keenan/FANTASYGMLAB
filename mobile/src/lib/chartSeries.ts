@@ -154,6 +154,12 @@ export function fixedDomain(domain: [number, number], count: number): { domain: 
   return { domain: [lo, hi], ticks };
 }
 
+/** At most three y ticks (first, middle, last): the chart labels its scale lightly. */
+export function thinYTicks(ticks: readonly number[]): number[] {
+  if (ticks.length <= 3) return [...ticks];
+  return [ticks[0], ticks[Math.floor((ticks.length - 1) / 2)], ticks[ticks.length - 1]];
+}
+
 /** Thin an ordered list of x values to at most `max` evenly stepped ticks, starting at the first. */
 export function thinTicks(xs: readonly number[], max: number): number[] {
   if (xs.length <= max) return [...xs];
@@ -216,7 +222,8 @@ export function prepareSeries(input: readonly ChartInputPoint[], options: Prepar
   const lo0 = Math.min(...ys) - yPad;
   const hi0 = Math.max(...ys) + yPad;
   const fixed = options.yDomain ?? null;
-  const { domain: yDomain, ticks: yTicks } = fixed ? fixedDomain(fixed, options.yTickCount ?? 4) : niceDomain(options.includeZero ? Math.min(0, lo0) : lo0, options.includeZero ? Math.max(0, hi0) : hi0, options.yTickCount ?? 4, options.clamp);
+  const { domain: yDomain, ticks: allYTicks } = fixed ? fixedDomain(fixed, options.yTickCount ?? 2) : niceDomain(options.includeZero ? Math.min(0, lo0) : lo0, options.includeZero ? Math.max(0, hi0) : hi0, options.yTickCount ?? 2, options.clamp);
+  const yTicks = thinYTicks(allYTicks);
 
   const xs = [...rows.map((r) => r.x), ...band.map((b) => b.x)];
   const xDomain: [number, number] = [Math.min(...xs), Math.max(...xs)];
@@ -296,6 +303,15 @@ export interface ChartScales {
 }
 
 /** `invert` puts the domain's low end at the top (a rank chart: #1 on top). */
+/** "25.0 points in Week 8" plus "Average 16.6", from the real played steps; null until there are two. */
+export function seriesHeadline(rows: readonly { week: number; points: number | null | undefined }[], unit: string, xLabel: string): { value: string; caption: string; aside: string } | null {
+  const played = rows.filter((r): r is { week: number; points: number } => typeof r.points === "number" && Number.isFinite(r.points)).sort((a, b) => a.week - b.week);
+  if (played.length < 2) return null;
+  const last = played[played.length - 1];
+  const avg = played.reduce((sum, r) => sum + r.points, 0) / played.length;
+  return { value: last.points.toFixed(1), caption: `${unit} in ${xLabel} ${last.week}`, aside: `Average ${avg.toFixed(1)}` };
+}
+
 export function makeScales(series: Pick<PreparedSeries, "xDomain" | "yDomain">, width: number, height: number, pad: ChartPad, invert = false): ChartScales {
   const left = pad.left;
   const right = Math.max(left + 1, width - pad.right);
