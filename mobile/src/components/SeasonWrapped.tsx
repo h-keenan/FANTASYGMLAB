@@ -457,7 +457,7 @@ function createStyles(colors: ThemeColors) {
     tap: { position: 'absolute', width: '25%' },
     footer: { padding: spacing.lg },
     panel: { backgroundColor: colors.sheetBacking, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
-    locked: { alignItems: 'center', borderColor: colors.premium },
+    locked: { alignItems: 'center' },
     // Rings and pill as on web (SeasonWrapped.tsx there): the lock in premium, the takeaway glyph in accent, grades in their own tone.
     lockDisc: { width: 36, height: 36, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.premium, alignItems: 'center', justifyContent: 'center' },
     glyphDisc: { width: 56, height: 56, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentMuted, alignItems: 'center', justifyContent: 'center' },

@@ -68,7 +68,10 @@ describe("TradeOfferContent", () => {
     expect(screen.getByTestId("offer-headline")).toHaveTextContent("1 way to get Their RB from Rivals.");
     expect(screen.getAllByTestId("offer-card")).toHaveLength(1);
     expect(screen.getByText("Likely to accept")).toBeInTheDocument();
-    expect(screen.getByText(/adds about 8 lineup points/)).toBeInTheDocument();
+    // The lineup gain is stated once (the "+8.0 pts" gain line), and the side totals are not said again in a sentence.
+    expect(screen.queryByText(/adds about 8 lineup points/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You send 3,800 in value/)).not.toBeInTheDocument();
+    expect(screen.getByText(/\+8\.0 pts/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open in Trade Analyzer" })).toHaveAttribute(
       "href",
       "/trade-analyzer/L1?name=Dynasty+Overlords&send=p1&receive=t1&sendPicks=2027:2:1",

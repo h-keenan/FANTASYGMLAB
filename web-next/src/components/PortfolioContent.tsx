@@ -326,7 +326,7 @@ function PortfolioLeagueCard({ league, signalsPending = false, menu }: { league:
   return (
     <article className="portfolio-row-in" data-portfolio-card="" style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}>
       <Surface padding="none" style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}>
-      <div className="flex items-center">
+      <div className="narrow-stack flex items-center">
         <div className="min-w-0 flex-1">
           {/* Same Sleeper CDN avatar the user's own roster has everywhere else. The whole header row opens the
               dashboard; the archive menu is its own 44px control beside it, never inside the row. */}

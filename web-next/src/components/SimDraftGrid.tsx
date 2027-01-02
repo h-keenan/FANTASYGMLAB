@@ -59,7 +59,7 @@ export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; t
           <tbody>
             {grid.rows.map((row, i) => (
               <tr key={i}>
-                <th scope="row" className="sticky left-0 z-10 text-caption font-extrabold" style={{ background: "var(--color-bg)", color: "var(--color-text-muted)" }}>R{i + 1}</th>
+                <th scope="row" className="sticky left-0 z-10 whitespace-nowrap px-1 text-center text-caption font-extrabold tabular-nums" style={{ width: 40, minWidth: 40, background: "var(--color-bg)", color: "var(--color-text-muted)" }}>R{i + 1}</th>
                 {row.map((cell, c) => {
                   const you = grid.teams[c].is_you;
                   const colorVar = cell.pick ? positionColorVar(cell.pick.player.pos) : undefined;

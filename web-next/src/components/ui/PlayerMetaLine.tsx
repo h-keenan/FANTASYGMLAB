@@ -27,7 +27,10 @@ export function PlayerMetaLine({ parts, trailing, trailingPx = 0, fontPx = 13, t
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const read = () => setWidth(el.getBoundingClientRect().width);
+    const read = () => {
+      setWidth(el.getBoundingClientRect().width);
+      hideLineEndJoints(el);
+    };
     read();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(read);
@@ -35,6 +38,10 @@ export function PlayerMetaLine({ parts, trailing, trailingPx = 0, fontPx = 13, t
     return () => ro.disconnect();
   }, []);
   const shown = fitMetaParts(parts, width, fontPx);
+  // Whichever way the line wraps, no " ·" is left hanging at the end of a line: a joint whose next part starts the next line is hidden.
+  useLayoutEffect(() => {
+    if (ref.current) hideLineEndJoints(ref.current);
+  });
   return (
     <span className="flex min-w-0 flex-wrap items-start gap-x-1.5 leading-4" style={{ color: "var(--color-text-secondary)", fontSize: "var(--text-label)" }} data-testid={testId}>
       <span ref={ref} className="flex min-w-min flex-1 flex-wrap" data-testid="row-meta-parts">
@@ -46,7 +53,7 @@ export function PlayerMetaLine({ parts, trailing, trailingPx = 0, fontPx = 13, t
             <span key={part.key} className={part.key.startsWith("detail") ? "min-w-0" : "whitespace-nowrap"} data-meta={part.key} style={{ color, fontWeight: bold ? 700 : undefined }}>
               <Money>{part.text}</Money>
               {/* The joint is its own element: a plain trailing space inside a flex item is collapsed (the joint uses non-breaking spaces), which drew "DET ·Age 24". */}
-              {i < shown.length - 1 ? <span aria-hidden="true" style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>{"\u00A0\u00B7\u00A0"}</span> : null}
+              {i < shown.length - 1 ? <span aria-hidden="true" data-joint="" style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>{"\u00A0\u00B7\u00A0"}</span> : null}
             </span>
           );
         })}
@@ -54,4 +61,15 @@ export function PlayerMetaLine({ parts, trailing, trailingPx = 0, fontPx = 13, t
       {trailing ? <span className="shrink-0" style={{ minWidth: trailingPx || undefined }}>{trailing}</span> : null}
     </span>
   );
+}
+
+/** Hides (keeping its width, so nothing moves) the joint after a part when the next part has wrapped onto a new line. */
+function hideLineEndJoints(box: HTMLElement) {
+  const items = Array.from(box.querySelectorAll<HTMLElement>(":scope > [data-meta]"));
+  items.forEach((item, i) => {
+    const joint = item.querySelector<HTMLElement>(":scope > [data-joint]");
+    if (!joint) return;
+    const next = items[i + 1];
+    joint.style.visibility = next && next.offsetTop > item.offsetTop + 2 ? "hidden" : "visible";
+  });
 }

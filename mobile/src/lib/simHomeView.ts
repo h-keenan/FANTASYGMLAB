@@ -690,6 +690,18 @@ interface OfferLike {
 const isPlayerAsset = (a: { pos?: string; kind?: string }): a is { pos: SimPos; kind?: string; projection?: number; id: string } => a.kind !== "pick" && a.pos !== "PICK" && Boolean(a.pos);
 
 /**
+ * The seller's own words on an offer card, or null when they only restate the card's title: the server's fallback line ("Harbor Foxes sent
+ * you an offer.") says who is asking, which the card's header already does.
+ */
+export function simOfferMessage(offer: { message?: string | null; from: { name: string } }): string | null {
+  const text = (offer.message ?? "").trim();
+  if (!text) return null;
+  const bare = text.replace(/[.!\s]+$/, "").toLowerCase();
+  const name = offer.from.name.trim().toLowerCase();
+  return bare === `${name} sent you an offer` || bare === `${name} sent an offer` ? null : text;
+}
+
+/**
  * What an offer does to your roster, from the engine's own needs and surplus: the change in projected points per game
  * (get minus give), a need it fills, a position it thins, a need of theirs you fill, and "from your block". No trade value
  * is shown: the Fantasy Sim never reveals its internal value.

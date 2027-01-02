@@ -417,6 +417,14 @@ def test_price_note_says_how_much_the_user_pays_over():
     assert "expect them to ask for more" in tto.price_note({"analyzer_value_delta": 400}, "Star")
 
 
+def test_price_note_explains_itself_when_the_totals_point_the_other_way():
+    two, one = [{"score": 2000}, {"score": 2000}], [{"score": 3900}]
+    pays = tto.price_note({"analyzer_value_delta": -900, "my_score": 3900, "their_score": 4000, "send_assets": one, "receive_assets": two}, "Star")
+    assert "totals look even" in pays and "900" in pays
+    gains = tto.price_note({"analyzer_value_delta": 900, "my_score": 4000, "their_score": 3900, "send_assets": two, "receive_assets": one}, "Star")
+    assert "several pieces for one star" in gains and "900" in gains
+
+
 def test_a_realism_stretch_is_never_better_than_a_long_shot():
     idea = _idea([_p("a")], hub_stretch_reasons=["market_realism: best_asset_problem"])
     assert tto.acceptance_read(idea)["label"] == tto.ACCEPT_LONG_SHOT

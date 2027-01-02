@@ -30,6 +30,8 @@ export default function PlayerMetaLine({ parts, trailing, testID = 'row-meta' }:
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [width, setWidth] = useState<number | null>(null);
+  // Each part's top edge once laid out: a joint whose next part wrapped to a new line is hidden, so no " ·" hangs at a line end.
+  const [tops, setTops] = useState<Record<string, number>>({});
   const fontPx = FS.label * Math.min(PixelRatio.getFontScale(), 1.6);
   const shown = fitMetaParts(parts, width, fontPx);
   // Widest part that never leaves (about 0.62em a character): below this the grade drops under it instead of covering it.
@@ -38,9 +40,9 @@ export default function PlayerMetaLine({ parts, trailing, testID = 'row-meta' }:
     <View style={styles.row} testID={testID}>
       <View style={[styles.parts, { minWidth: minParts }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {shown.map((part, i) => (
-          <AppText key={part.key} style={[styles.meta, part.key.startsWith('detail') ? { flexShrink: 1 } : null, part.key === 'pos' ? { color: positionColor(part.position, isDark, colors.textSecondary), fontWeight: '700' } : null, part.key === 'slot' ? { color: colors.textSecondary, fontWeight: '700' } : null, part.tone ? { color: toneColor(part.tone, colors) } : null, part.tone === 'warning' || part.key === 'proj' ? { fontWeight: '700' } : null]}>
+          <AppText key={part.key} onLayout={(e) => { const y = Math.round(e.nativeEvent.layout.y); setTops((prev) => (prev[part.key] === y ? prev : { ...prev, [part.key]: y })); }} style={[styles.meta, part.key.startsWith('detail') ? { flexShrink: 1 } : null, part.key === 'pos' ? { color: positionColor(part.position, isDark, colors.textSecondary), fontWeight: '700' } : null, part.key === 'slot' ? { color: colors.textSecondary, fontWeight: '700' } : null, part.tone ? { color: toneColor(part.tone, colors) } : null, part.tone === 'warning' || part.key === 'proj' ? { fontWeight: '700' } : null]}>
             <Money>{part.text}</Money>
-            {i < shown.length - 1 ? <AppText style={styles.meta}>{' · '}</AppText> : null}
+            {i < shown.length - 1 ? <AppText style={[styles.meta, (tops[shown[i + 1].key] ?? 0) > (tops[part.key] ?? 0) ? styles.jointHidden : null]}>{' · '}</AppText> : null}
           </AppText>
         ))}
       </View>
@@ -54,5 +56,6 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 6 },
     parts: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', flexWrap: 'wrap' },
     meta: { fontSize: FS.label, color: colors.textSecondary, flexShrink: 0 },
+    jointHidden: { color: 'transparent' },
   });
 }

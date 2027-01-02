@@ -111,7 +111,8 @@ export function TodayAllClear({ rows }: { rows: ReadonlyArray<OverviewRow> }) {
       icon="today"
       tone="success"
       value={`${handled.length} handled`}
-      parts={handled.map((r, i) => ({ key: r.key, text: r.status, strong: i === 0 }))}
+      // The first row in words and a count for the rest (every row is in the open group), so the closed line stays short on a narrow phone.
+      parts={[{ key: handled[0].key, text: handled[0].status, strong: true }, handled.length > 1 ? { key: "more", text: `+${handled.length - 1} more`, tone: "muted" as const } : null]}
     >
       <div>
         {handled.map((r) => (

@@ -180,7 +180,7 @@ function createStyles(colors: ThemeColors) {
     chipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
     mini: { gap: 3 },
     miniRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    round: { width: 24, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
+    round: { minWidth: 30, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
     cells: { flex: 1, flexDirection: 'row', gap: 3 },
     cell: { flex: 1, height: 18, borderRadius: 4 },
     stripWrap: { gap: 4 },

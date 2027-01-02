@@ -271,7 +271,7 @@ function TradeListRow({ item, bordered }: { item: TradeListItem; bordered: boole
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full min-w-0 items-center gap-3 py-2 text-left"
+        className="flex w-full min-w-0 items-center gap-3 py-2 text-left max-[359px]:flex-wrap max-[359px]:gap-y-0"
         style={{ minHeight: TRADE_CARD.rowMin, background: "none", border: 0, color: "inherit" }}
       >
         {item.lead ? (
@@ -279,13 +279,13 @@ function TradeListRow({ item, bordered }: { item: TradeListItem; bordered: boole
         ) : (
           <PickAvatar label={item.pickLabel ?? undefined} size={TRADE_CARD.listPhoto} />
         )}
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 flex-1 flex-col max-[359px]:min-w-[8rem]">
           {text.get ? <span className="text-body-lg font-semibold [overflow-wrap:anywhere]" data-testid="trade-list-get">{text.get}</span> : null}
           {text.send && !open ? <span className="text-label leading-4 [overflow-wrap:anywhere]" style={{ color: "var(--color-text-secondary)" }} data-testid="trade-list-send">{text.send}</span> : null}
           {item.team && !open ? <span className="text-label leading-4 [overflow-wrap:anywhere]" style={{ color: "var(--color-text-muted)" }}>{item.team}</span> : null}
         </span>
         {value ? (
-          <span className="flex shrink-0 flex-col items-end leading-tight" data-testid="trade-list-value" data-tone={value.tone}>
+          <span className="flex shrink-0 flex-col items-end leading-tight max-[359px]:ml-[60px] max-[359px]:flex-row max-[359px]:items-baseline max-[359px]:gap-1.5" data-testid="trade-list-value" data-tone={value.tone}>
             <span className="text-body-lg font-semibold tabular-nums" style={{ color: VALUE_COLOR[value.tone] }}>{value.text}</span>
             <span className="text-label" style={{ color: "var(--color-text-muted)" }}>value</span>
           </span>

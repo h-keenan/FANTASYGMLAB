@@ -6601,6 +6601,9 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
     url("/landing/stadium-bg.jpg") center / cover no-repeat,
     var(--color-bg);
   --field-opacity: 0.3;
+  /* Inside the app shell the page ends above the bottom bar: fade its own background out there instead of cutting it with a hard edge. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent);
 }
 .status-page::before {
   content: none;

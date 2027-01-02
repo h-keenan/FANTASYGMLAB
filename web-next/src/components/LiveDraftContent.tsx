@@ -40,6 +40,7 @@ import { OvrGauge } from "@/components/OvrGauge";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
 import { tierTextLabel } from "@/lib/playerTier";
 import { PickPlate } from "@/components/PickRow";
+import { joinSubParts } from "@/lib/uiPrimitives";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { LiveDraftTradeEvaluator } from "@/components/LiveDraftTradeEvaluator";
 import {
@@ -135,7 +136,7 @@ function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; pr
           <div className="min-w-0 flex-1">
             <CompactPlayerCard
               player={{ id: rec.player_id, name: rec.name || `Player ${rec.player_id}`, position: rec.position, team: rec.team, tier: rec.tier }}
-              detail={`${rec.team || "—"} · ${tierTextLabel(rec.tier) ?? (rec.tier || "Board Value")}`}
+              detail={joinSubParts([rec.team, tierTextLabel(rec.tier) ?? (rec.tier || "Board Value")])}
               testId="live-draft-rec-player"
             />
           </div>
@@ -571,23 +572,13 @@ export function LiveDraftContent({
                   { key: "away", text: state.is_my_pick ? "You are on the clock" : state.picks_until_mine !== null ? `${plural(state.picks_until_mine, "pick")} away` : "Slot unavailable", tone: state.is_my_pick ? "action" : "muted" },
                 ]}
               >
-                <div className="flex flex-col gap-2">
-                <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
-                  On The Clock
-                </span>
-                <span style={{ font: "var(--type-app-section-title)" }}>
-                  Pick {state.current_pick} · Round {state.current_round}
-                </span>
-                <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                  {state.current_manager_name} · {state.current_team_name}
-                </span>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  <span>{state.is_my_pick ? "On the clock" : state.picks_until_mine !== null ? `${plural(state.picks_until_mine, "pick")} away` : "Slot unavailable"}</span>
+                {/* The header above already says the pick, round, team and picks away: the panel adds only what it does not. */}
+                <div className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                  {state.current_manager_name && state.current_manager_name !== state.current_team_name ? <span>Manager: {state.current_manager_name}</span> : null}
                   <span>
                     Your next picks: {state.my_upcoming_picks.length > 0 ? state.my_upcoming_picks.map((p) => `#${p}`).join(", ") : "Unavailable"}
                   </span>
                   <span>Recent run: {state.positional_run}</span>
-                </div>
                 </div>
               </CompactModule>
 
