@@ -155,8 +155,8 @@ export function PlayerNewsTab({
         </p>
       ) : null}
       {nextOffset != null ? (
-        <Button size="sm" variant="secondary" onClick={loadMore} disabled={moreBusy}>
-          {moreBusy ? "Loading…" : moreError ? "Try again" : "Load more news"}
+        <Button size="sm" variant="secondary" onClick={loadMore} loading={moreBusy}>
+          {moreError ? "Try again" : "Load more news"}
         </Button>
       ) : null}
     </div>

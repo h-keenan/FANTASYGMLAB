@@ -226,7 +226,6 @@ export default function CollegeScoutingPanel({
       <View style={styles.panel}>
         {controls()}
         <SkeletonList label="prospects" count={6} />
-        <AppText style={styles.muted}>Loading prospects and last season&apos;s stats</AppText>
       </View>
     );
   }

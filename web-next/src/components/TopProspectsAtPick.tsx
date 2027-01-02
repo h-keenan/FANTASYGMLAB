@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonList } from "@/components/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 
 import { PlayerName } from "@/components/PlayerName";
@@ -79,7 +80,7 @@ export function TopProspectsAtPick({
       {failed ? (
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>Prospects didn&apos;t load. Open the Prospects tab to try again.</p>
       ) : !top ? (
-        <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }}>Loading prospects and last season&apos;s stats</p>
+        <SkeletonList label="prospects" count={3} />
       ) : top.rows.length === 0 ? (
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
           No projected scores yet{pick?.season ? ` for the ${pick.season} class` : ""}. They appear once a prospect has a season of stats.

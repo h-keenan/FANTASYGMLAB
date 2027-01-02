@@ -21,7 +21,7 @@ export function GameKeyPlayersSection({ plan, onRetry }: { plan: KeyPlayersPlan;
       <section className="flex flex-col gap-2" data-testid="game-key-players-loading">
         <SectionTitle>Key players</SectionTitle>
         <Surface padding="sm">
-          <SkeletonList label="Loading the key players" count={3} />
+          <SkeletonList label="the key players" count={3} />
         </Surface>
       </section>
     );

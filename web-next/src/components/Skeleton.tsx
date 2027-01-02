@@ -1,11 +1,12 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { EXPAND_ROW_MIN_HEIGHT } from "@/components/ui/ExpandHeader";
 import { SlowLoadNote } from "@/components/SlowLoadNote";
 import { pageTabFamily, type PageTabFamilyKey } from "@/lib/pageFamilies";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { Tile } from "@/components/ui/Tile";
 import { ALSO_TODAY_KEYS, type AlsoTodayKey } from "@/lib/todayFirst";
-import { avatarSize, type AvatarTier } from "@/lib/playerAnatomy";
+import { avatarSize, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER, type AvatarTier } from "@/lib/playerAnatomy";
 import { BENTO_GAP, BENTO_HERO_HEIGHT, BENTO_HERO_PHONE_HEIGHT, BENTO_SLOTS } from "@/lib/todayBento";
 
 /**
@@ -83,10 +84,10 @@ export function SkeletonAvatar({ tier = "row", size }: { tier?: AvatarTier; size
   return <SkeletonBlock width={px} height={px} radius="var(--radius-pill)" style={{ flexShrink: 0 }} />;
 }
 
-/** A PlayerAccordionRow silhouette: avatar, name + meta lines, one trailing number. Same 44px minimum as the real row. */
-export function SkeletonPlayerRow({ tier = "row", trailing = true, className = "" }: { tier?: AvatarTier; trailing?: boolean; className?: string }) {
+/** A PlayerAccordionRow silhouette: avatar, name + meta lines, one trailing number. Same photo size and minimum height as the real row, so a list does not move when it fills in. */
+export function SkeletonPlayerRow({ tier = PLAYER_ROW_TIER, trailing = true, className = "" }: { tier?: AvatarTier; trailing?: boolean; className?: string }) {
   return (
-    <div className={`flex min-w-0 items-center gap-2.5 ${className}`.trim()} style={{ minHeight: "var(--touch-target-min)", padding: "0.125rem 0.5rem" }} aria-hidden="true" data-testid="skeleton-player-row">
+    <div className={`flex min-w-0 items-center gap-2.5 ${className}`.trim()} style={{ minHeight: tier === "dense" ? "var(--touch-target-min)" : PLAYER_ROW_MIN_HEIGHT + 4, padding: "0.125rem 0.5rem" }} aria-hidden="true" data-testid="skeleton-player-row">
       <SkeletonAvatar tier={tier} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <SkeletonBlock width="55%" height={14} />
@@ -98,11 +99,11 @@ export function SkeletonPlayerRow({ tier = "row", trailing = true, className = "
 }
 
 /** A stack of player rows with the real list's hairlines. */
-export function SkeletonPlayerRows({ count = 4, tier = "row" }: { count?: number; tier?: AvatarTier }) {
+export function SkeletonPlayerRows({ count = 4, tier = PLAYER_ROW_TIER }: { count?: number; tier?: AvatarTier }) {
   return (
     <div className="flex flex-col" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} style={index === 0 ? undefined : { borderTop: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)" }}>
+        <div key={index} style={{ borderBottom: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)" }}>
           <SkeletonPlayerRow tier={tier} />
         </div>
       ))}
@@ -210,7 +211,7 @@ export function SkeletonAlsoToday() {
 /** A CompactModule silhouette: title line, one or two summary lines, the expand mark. */
 export function SkeletonModule({ lines = 2, className = "" }: { lines?: number; className?: string }) {
   return (
-    <div className={`glass-surface flex min-w-0 flex-col gap-1.5 p-3 ${className}`.trim()} style={{ borderLeft: "var(--border-width-semantic) solid var(--color-border)", minHeight: "var(--touch-target-min)" }} aria-hidden="true" data-testid="skeleton-module">
+    <div className={`glass-surface flex min-w-0 flex-col gap-1.5 p-3 ${className}`.trim()} style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }} aria-hidden="true" data-testid="skeleton-module">
       <SkeletonBlock width="28%" height={10} />
       {Array.from({ length: Math.max(1, Math.min(2, lines)) }, (_, index) => (
         <SkeletonBlock key={index} width={index === 0 ? "88%" : "58%"} height={13} />
@@ -287,7 +288,7 @@ export function SkeletonTradeCard({ assets = 2 }: { assets?: number }) {
 /** A StatusHeader silhouette: ring + headline, three mini stats, three player rows, the primary button. */
 export function SkeletonStatusHeader({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="glass-surface flex flex-col gap-3 p-4" style={{ borderLeft: "var(--border-width-semantic) solid var(--color-border)" }} aria-hidden="true" data-testid="skeleton-status-header">
+    <div className="glass-surface flex flex-col gap-3 p-4" aria-hidden="true" data-testid="skeleton-status-header">
       <div className="flex items-center gap-3">
         <SkeletonAvatar size={54} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -409,7 +410,7 @@ export function SkeletonText({ lines = 3, label, className = "" }: { lines?: num
 }
 
 /** Player-row skeleton with its own status name: the loading body of a list region. */
-export function SkeletonList({ label, count = 4, tier = "row" }: { label: string; count?: number; tier?: AvatarTier }) {
+export function SkeletonList({ label, count = 4, tier = PLAYER_ROW_TIER }: { label: string; count?: number; tier?: AvatarTier }) {
   return (
     <SkeletonRegion label={label}>
       <SkeletonPlayerRows count={count} tier={tier} />

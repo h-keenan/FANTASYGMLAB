@@ -181,7 +181,7 @@ function BlockedSheet({ open, onClose }: { open: boolean; onClose: () => void })
   return (
     <Sheet open={open} onClose={onClose} title={SOCIAL_BLOCKED} description={SOCIAL_BLOCKED_NOTE} size="sm" testID="friends-blocked-sheet">
       <View style={styles.stack}>
-        {rows === null && !error ? <AppText style={styles.muted} accessibilityRole="progressbar">Loading</AppText> : null}
+        {rows === null && !error ? <SkeletonList label="blocked people" count={3} /> : null}
         {rows && rows.length === 0 ? <AppText style={styles.muted}>{SOCIAL_BLOCKED_EMPTY}</AppText> : null}
         {rows && rows.length ? (
           <Surface padding="none">
@@ -222,7 +222,7 @@ export function FriendsTab({ store, snap, header, linkOpen, onLinkClose, onViewL
     void requireUsername(() => true, FRIENDS_SAVE_AND_ADD);
   }, [snap.phase, requireUsername]);
 
-  if (snap.phase === 'loading') return <FriendsFrame header={header}><SkeletonList label="Loading friends" count={4} /></FriendsFrame>;
+  if (snap.phase === 'loading') return <FriendsFrame header={header}><SkeletonList label="friends" count={4} /></FriendsFrame>;
   if (snap.phase === 'error') return <FriendsFrame header={header}><ErrorState message={snap.error} onRetry={() => void store.load()} /></FriendsFrame>;
   if (snap.phase === 'off') return <FriendsFrame header={header}><EmptyState title="Friends are not available yet" subtitle="Check back soon." /></FriendsFrame>;
   if (snap.phase === 'under_13') return <FriendsFrame header={header}><EmptyState title={SOCIAL_TITLE} subtitle={FRIENDS_UNDER_13} /></FriendsFrame>;

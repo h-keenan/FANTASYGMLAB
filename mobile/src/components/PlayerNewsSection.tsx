@@ -99,10 +99,10 @@ export default function PlayerNewsSection({
       {query.isFetchNextPageError ? <AppText style={styles.muted}>Couldn&apos;t load more news.</AppText> : null}
       {query.hasNextPage ? (
         <Button
-          label={query.isFetchingNextPage ? 'Loading…' : query.isFetchNextPageError ? 'Try again' : 'Load more news'}
+          label={query.isFetchNextPageError ? 'Try again' : 'Load more news'}
           variant="secondary"
           size="sm"
-          disabled={query.isFetchingNextPage}
+          loading={query.isFetchingNextPage}
           onPress={() => void query.fetchNextPage()}
         />
       ) : null}

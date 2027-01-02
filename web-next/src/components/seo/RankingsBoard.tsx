@@ -67,7 +67,7 @@ function RowSparkline({ playerId, name }: { playerId: string; name: string }) {
           </button>
         </span>
       ) : history === undefined ? (
-        <SkeletonText lines={1} label="Loading 90-day history" />
+        <SkeletonText lines={1} label="90-day history" />
       ) : points.length >= 2 ? (
         <TrendChart points={ratingChartPoints(points)} name={`${name} rating`} unit="rating" xNoun="day" variant="compact" height={44} clamp={[0, 99]} yPad={2} testId="rank-sparkline" />
       ) : (

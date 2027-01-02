@@ -8,7 +8,8 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { useShimmerClock } from '../lib/shimmerClock';
 import { pageTabFamily, type PageTabFamilyKey } from '../lib/pageFamilies';
 import SlowLoadNote from './SlowLoadNote';
-import { avatarSize, type AvatarTier } from '../lib/playerAnatomy';
+import { avatarSize, PLAYER_ROW_MIN_HEIGHT, PLAYER_ROW_TIER, type AvatarTier } from '../lib/playerAnatomy';
+import { EXPAND_ROW_MIN_HEIGHT } from './ExpandHeader';
 import { BENTO_GAP, BENTO_HERO_PHONE_HEIGHT, BENTO_SLOTS } from '../lib/todayBento';
 import { ALSO_TODAY_KEYS, type AlsoTodayKey } from '../lib/todayFirst';
 import Tile from './Tile';
@@ -134,12 +135,13 @@ export function SkeletonRows({ count = 5, style }: { count?: number; style?: Sty
 
 const rowStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  playerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, paddingVertical: 2 },
+  playerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: PLAYER_ROW_MIN_HEIGHT, paddingVertical: 2 },
+  playerRowDense: { minHeight: 44 },
   rowTextGroup: { flex: 1, gap: spacing.xs },
   headerGroup: { gap: spacing.sm },
   tabs: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 6, minHeight: 44, borderRadius: radii.pill },
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  module: { padding: spacing.md, gap: spacing.xs, minHeight: 44 },
+  module: { padding: spacing.md, gap: spacing.xs, minHeight: EXPAND_ROW_MIN_HEIGHT },
   statRow: { flexDirection: 'row', gap: spacing.sm },
 });
 
@@ -183,10 +185,10 @@ export function SkeletonAvatar({ tier = 'row', size }: { tier?: AvatarTier; size
   return <SkeletonBlock width={px} height={px} radius={radii.pill} style={{ flexShrink: 0 }} />;
 }
 
-/** A PlayerAccordionRow silhouette: avatar, name + meta lines, one trailing number. Same 44pt minimum as the real row. */
-export function SkeletonPlayerRow({ tier = 'row', trailing = true, style }: { tier?: AvatarTier; trailing?: boolean; style?: StyleProp<ViewStyle> }) {
+/** A PlayerAccordionRow silhouette: avatar, name + meta lines, one trailing number. Same photo size and minimum height as the real row, so a list does not move when it fills in. */
+export function SkeletonPlayerRow({ tier = PLAYER_ROW_TIER, trailing = true, style }: { tier?: AvatarTier; trailing?: boolean; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[rowStyles.playerRow, style]} testID="skeleton-player-row">
+    <View style={[rowStyles.playerRow, tier === 'dense' && rowStyles.playerRowDense, style]} testID="skeleton-player-row">
       <SkeletonAvatar tier={tier} />
       <View style={rowStyles.rowTextGroup}>
         <SkeletonBlock width="55%" height={14} />
@@ -198,7 +200,7 @@ export function SkeletonPlayerRow({ tier = 'row', trailing = true, style }: { ti
 }
 
 /** A stack of player rows. */
-export function SkeletonPlayerRows({ count = 4, tier = 'row' }: { count?: number; tier?: AvatarTier }) {
+export function SkeletonPlayerRows({ count = 4, tier = PLAYER_ROW_TIER }: { count?: number; tier?: AvatarTier }) {
   return (
     <View>
       {Array.from({ length: count }, (_, index) => (
@@ -419,7 +421,7 @@ export function SkeletonText({ lines = 3, label, style }: { lines?: number; labe
 }
 
 /** Player-row skeleton with its own status name: the loading body of a list region. */
-export function SkeletonList({ label, count = 4, tier = 'row', style }: { label: string; count?: number; tier?: AvatarTier; style?: StyleProp<ViewStyle> }) {
+export function SkeletonList({ label, count = 4, tier = PLAYER_ROW_TIER, style }: { label: string; count?: number; tier?: AvatarTier; style?: StyleProp<ViewStyle> }) {
   return (
     <SkeletonRegion label={label} style={style}>
       <SkeletonPlayerRows count={count} tier={tier} />

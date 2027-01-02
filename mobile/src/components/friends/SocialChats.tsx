@@ -65,7 +65,7 @@ export function SocialChats() {
   }, [attempt]);
 
   if (failed) return <ErrorState compact message={SOCIAL_CHATS_ERROR} onRetry={() => setAttempt((n) => n + 1)} />;
-  if (!data) return <SkeletonList label="Loading chats" count={3} />;
+  if (!data) return <SkeletonList label="chats" count={3} />;
   const view = socialChatsView(data);
   if (view === 'off') return <EmptyState title={SOCIAL_CHATS_OFF} />;
   if (view === 'empty') {
