@@ -393,7 +393,7 @@ describe("LiveDraftContent", () => {
       />,
     );
     expandAll();
-    expect(screen.getByRole("combobox", { name: "Position filter" })).toBeInTheDocument(); // the rankings filter select only
+    expect(screen.getByRole("tablist", { name: "Position filter" })).toBeInTheDocument(); // the rankings position control only
     expect(screen.queryByRole("combobox", { name: "Draft" })).not.toBeInTheDocument();
 
     const onSelectDraft = vi.fn();
@@ -410,7 +410,7 @@ describe("LiveDraftContent", () => {
       />,
     );
     expandAll();
-    expect(screen.getAllByRole("combobox").length).toBe(2);
+    expect(screen.getAllByRole("combobox").length).toBe(1); // the Draft select; position is a tablist now
     fireEvent.change(screen.getByRole("combobox", { name: "Draft" }), { target: { value: "draft-2" } });
     expect(onSelectDraft).toHaveBeenCalledWith("draft-2");
   });

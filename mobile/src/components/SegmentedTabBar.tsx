@@ -6,6 +6,7 @@ import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue,
 
 import AppText from './AppText';
 import { PulseOnIncrease } from './Motion';
+import { swipeLockProps } from './swipeLock';
 import TabIcon from './TabIcon';
 import ToneBadge from './ToneBadge';
 import { SkeletonTabs } from './Skeleton';
@@ -200,6 +201,7 @@ export default function SegmentedTabBar<T extends string>({
       }}
       onScroll={(event) => { scrollX.current = event.nativeEvent.contentOffset.x; }}
       scrollEventThrottle={32}
+      {...swipeLockProps}
     >
       {body}
     </ScrollView>

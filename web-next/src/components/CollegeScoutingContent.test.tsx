@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CollegeScoutingContent } from "./CollegeScoutingContent";
@@ -77,7 +77,8 @@ describe("CollegeScoutingContent", () => {
     expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("Projected");
     expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("medium confidence");
     expect(screen.getByText("Scouted by 5")).toBeInTheDocument();
-    expect(screen.getByTestId("prospect-showing")).toHaveTextContent("Showing 1 of 1 · sorted by Projected score");
+    expect(screen.getByTestId("prospect-showing")).toHaveTextContent("1 player");
+    expect(screen.getByRole("combobox", { name: "Sort prospects" })).toHaveValue("projected");
   });
 
   it("shows no 'Scouted by' tag and an honest no-stats row for a prospect with no reports and no stats", () => {
@@ -104,20 +105,19 @@ describe("CollegeScoutingContent", () => {
     fireEvent.change(screen.getByLabelText("Search prospects by name or school"), { target: { value: "okafor" } });
     await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ q: "okafor", position: "All", sort: "projected" })));
     expect(await screen.findByText("D. Okafor")).toBeInTheDocument();
-    expect(screen.getByTestId("prospect-showing")).toHaveTextContent("Showing 1 of 1");
+    expect(screen.getByTestId("prospect-showing")).toHaveTextContent("1 player");
 
-    // One Filters button (position and sort live in its sheet), committed with Apply.
-    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    fireEvent.click(await screen.findByRole("radio", { name: "WR" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Touchdowns" }));
-    fireEvent.click(screen.getByRole("button", { name: /Show|Apply/ }));
+    // The one position control and the sort on the count line apply at once.
+    fireEvent.click(screen.getByRole("tab", { name: "WR" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort prospects" }), { target: { value: "td" } });
     await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ position: "WR", sort: "td" })));
   });
 
-  it("keeps the first screen short: one search and Filters row, the explainer closed until asked for, and no WR/TE chips cut off", () => {
+  it("keeps the first screen short: one search row, one position control with every position, the explainer closed until asked for", () => {
     render(<CollegeScoutingContent data={response([prospect({})])} />);
     expect(screen.queryByTestId("prospect-explainer")).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "WR" })).not.toBeInTheDocument();
+    const position = screen.getByRole("tablist", { name: "Position" });
+    expect(within(position).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["All", "QB", "RB", "WR", "TE"]);
     fireEvent.click(screen.getByRole("button", { name: "What is the projected score?" }));
     expect(screen.getByTestId("prospect-explainer")).toBeInTheDocument();
   });
@@ -126,10 +126,10 @@ describe("CollegeScoutingContent", () => {
     vi.mocked(api.getCollegeProspects).mockResolvedValue({ ok: true, prospects: [prospect({ id: "pr2", name: "Next Page" })], total: 2, total_all: 2, catalog_available: true, reason: "" });
     render(<CollegeScoutingContent data={response([prospect({})], { total: 2, total_all: 2 })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
     await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ offset: 1 })));
     expect(await screen.findByText("N. Page")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Show \d+ more$/ })).not.toBeInTheDocument();
   });
 
   it("keeps the loaded rows when Show more fails and asks for the same page again", async () => {
@@ -138,7 +138,7 @@ describe("CollegeScoutingContent", () => {
       .mockResolvedValue({ ok: true, prospects: [prospect({ id: "pr2", name: "Next Page" })], total: 2, total_all: 2, catalog_available: true, reason: "" });
     render(<CollegeScoutingContent data={response([prospect({})], { total: 2, total_all: 2 })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
     expect(await screen.findByText("Couldn't load more prospects.")).toBeInTheDocument();
     expect(screen.getByText("T. Prospect")).toBeInTheDocument();
 
@@ -184,8 +184,7 @@ describe("CollegeScoutingContent", () => {
     render(<CollegeScoutingContent data={response([prospect({})], { is_premium: false })} />);
 
     expect(screen.queryByRole("button", { name: /^Follow / })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    expect(screen.queryByRole("radio", { name: "Following" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Filters/ })).not.toBeInTheDocument();
     expect(screen.getByText("Test Prospect".replace("Test", "T."))).toBeInTheDocument();
   });
 

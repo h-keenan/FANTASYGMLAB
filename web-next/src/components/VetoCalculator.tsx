@@ -1,5 +1,7 @@
 "use client";
 
+import { ExpandingSearch } from "@/components/ui/ExpandingSearch";
+import { ListEmpty } from "@/components/ui/ListControls";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { useMemo, useState } from "react";
@@ -436,15 +438,7 @@ function VetoBuilder({ leagueId, lens, pool }: { leagueId: string; lens: string;
               active={assetType}
               onSelect={(v) => setAssetType(v === "picks" ? "picks" : "players")}
             />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={assetType === "picks" ? "Search picks" : "Search players"}
-              aria-label="Search assets"
-              className="glass-input w-full px-3 py-2 text-sm"
-              style={{ color: "var(--color-text-primary)" }}
-            />
+            <ExpandingSearch field value={search} onChange={setSearch} label={assetType === "picks" ? "Search picks" : "Search players"} placeholder={assetType === "picks" ? "Search picks" : "Search players"} />
             <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
               Tap an asset to add it. Tap a selected one to remove it.
             </span>
@@ -465,9 +459,11 @@ function VetoBuilder({ leagueId, lens, pool }: { leagueId: string; lens: string;
                     </button>
                   ))
                 ) : (
+                  search.trim() ? <ListEmpty query={search} position="PICKS" filtersOn={0} onClearSearch={() => setSearch("")} onClearFilters={() => setSearch("")} /> : (
                   <p className="text-sm py-2" style={{ color: "var(--color-text-muted)" }}>
                     No picks to add.
                   </p>
+                  )
                 )
               ) : playerResults.length ? (
                 playerResults.map((player) => (
@@ -484,9 +480,11 @@ function VetoBuilder({ leagueId, lens, pool }: { leagueId: string; lens: string;
                   </button>
                 ))
               ) : (
+                search.trim() ? <ListEmpty query={search} filtersOn={0} onClearSearch={() => setSearch("")} onClearFilters={() => setSearch("")} /> : (
                 <p className="text-sm py-2" style={{ color: "var(--color-text-muted)" }}>
                   No players to add.
                 </p>
+                )
               )}
             </div>
           </div>

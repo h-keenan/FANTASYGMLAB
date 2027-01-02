@@ -95,7 +95,7 @@ export function applyButtonLabel(resultCount: number | null | undefined): string
 
 /** Accessible name for the trigger. */
 export function filterTriggerAria(count: number): string {
-  return count > 0 ? `Filters, ${count} active` : "Filters, none active";
+  return count > 0 ? `Filters, ${count} on` : "Filters";
 }
 
 /** Build the initial committed values from per-group single values (the shape page state usually has). */

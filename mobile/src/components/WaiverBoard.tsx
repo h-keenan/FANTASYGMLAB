@@ -21,7 +21,7 @@ import SectionHeading from './SectionHeading';
 import ToneBadge from './ToneBadge';
 import { SurfaceChipPill } from './SurfaceChips';
 import { injuryGapNote, waiverBoardChips, type SurfaceChip } from '../lib/computedSurface';
-import { ViewTabs } from './PageControlRow';
+import { ListSummary } from './ListControls';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { WaiverPlayer } from '../lib/api';
 import {
@@ -323,16 +323,16 @@ function Stat({ label, value, tone, styles }: { label: string; value: string; to
 const SORTS = Object.keys(EXPLORE_SORT_LABEL) as ExploreSort[];
 
 /** "Explore all" header: sort tabs + the cut the "value gained" is measured against. Rows come from `exploreBoardRows`. */
-export function ExploreAllHeader({ board, count, sort, onSort }: { board: WaiverBoard | null | undefined; count: number; sort: ExploreSort; onSort: (s: ExploreSort) => void }) {
+export function ExploreAllHeader({ board, count, position, sort, onSort }: { board: WaiverBoard | null | undefined; count: number | null; position?: string; sort: ExploreSort; onSort: (s: ExploreSort) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.wrap}>
-      <SectionHeading title={`Explore all ${count}`} />
+      <SectionHeading title="Explore all" />
       <AppText style={styles.muted}>
         {`Value gained is measured against your cheapest cut${board?.cut?.name ? ` (${board.cut.name})` : ''}. Roster % is not tracked, so it is not shown.`}
       </AppText>
-      <ViewTabs<string> label="Sort by" options={SORTS.map((s) => EXPLORE_SORT_LABEL[s])} value={EXPLORE_SORT_LABEL[sort]} onChange={(l) => onSort(SORTS.find((s) => EXPLORE_SORT_LABEL[s] === l) ?? 'delta')} testID="waiver-explore-sort" />
+      <ListSummary<ExploreSort> count={count} position={position} sort={{ value: sort, options: SORTS.map((s) => ({ value: s, label: EXPLORE_SORT_LABEL[s] })), onChange: onSort, label: 'Sort by' }} testID="waiver-explore-sort" />
     </View>
   );
 }

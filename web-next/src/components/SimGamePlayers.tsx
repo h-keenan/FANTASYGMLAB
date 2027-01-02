@@ -12,8 +12,7 @@ import { SimScoutingSections } from "@/components/SimScoutingSections";
 import { WeeklyPointsPanel } from "@/components/WeeklyPointsChartLazy";
 import type { PlayerQuickViewIdentity } from "@/context/PlayerQuickViewContext";
 import { EmptyState } from "@/components/EmptyState";
-import { Input } from "@/components/Input";
-import { FilterSheet } from "@/components/ui/FilterSheet";
+import { ListEmpty, ListSummary, ListToolbar, ShowMoreButton } from "@/components/ui/ListControls";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { SimDraftRow } from "@/components/SimDraftBoard";
 import { subscribeSimPlayerSearchFocus, takeSimPlayerSearchFocus } from "@/lib/simSearchFocus";
@@ -33,7 +32,6 @@ import {
   simStatusOptions,
   simDefaultFilter,
   simFilterGroups,
-  simFilterSummary,
   simFilterValues,
   simFilterQuery,
   simFilterReducer,
@@ -178,39 +176,21 @@ export function SimPlayerBrowser({
     [positions, sorts, showStatusFilter, fixedStatus, blockEnabled, initial?.sort],
   );
   const filterValues = useMemo(() => simFilterValues(filterGroups, filter), [filterGroups, filter]);
-  const filterSummary = simFilterSummary(filterGroups, filterValues);
+  // Position is the pill row and sort is the count line; the sheet is only the Show (status) group, when the page has one.
+  const sheetGroups = useMemo(() => filterGroups.filter((group) => group.id === "status"), [filterGroups]);
+  const filtersOn = (filter.pos ? 1 : 0) + (filter.status && !fixedStatus ? 1 : 0);
   const state: "loading" | "ready" | "error" = answer.key !== windowKey ? "loading" : answer.status;
   const suppressed = simSuppressedBadges(items);
   const rows = simWindow(items, wide ? items.length : visible);
   return (
     <section className="flex flex-col gap-3" aria-label="Players">
-      {/* One control row: search and one Filters button (position, show and sort live in the sheet, like the Players page). */}
-      <div className="flex items-center gap-2" data-testid="sim-players-controls">
-        <Input
-          key={`search-${focusNonce}`}
-          autoFocus={focusNonce > 0}
-          type="search"
-          inputMode="search"
-          placeholder="Search players or NFL teams"
-          aria-label="Search players"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          className="min-w-0 flex-1"
-        />
-        <FilterSheet
-          groups={filterGroups}
-          values={filterValues}
-          showChips={false}
-          testId="sim-players-filters"
-          onApply={(next) => {
-            dispatch({ type: "pos", value: singleValue(filterGroups[0], next) as SimPosFilter | "" });
-            const status = filterGroups.find((g) => g.id === "status");
-            if (status) dispatch({ type: "status", value: singleValue(status, next) as SimPlayerStatusFilter });
-            const sort = filterGroups.find((g) => g.id === "sort");
-            if (sort) dispatch({ type: "sort", value: singleValue(sort, next) as SimPlayerSort });
-          }}
-        />
-      </div>
+      {/* Search with the round Filters button (Show, only when the page has it), the one position control, then the count and sort line. */}
+      <ListToolbar
+        search={{ value: text, onChange: setText, label: "Search players or NFL teams", autoFocus: focusNonce > 0, focusKey: `search-${focusNonce}` }}
+        filters={sheetGroups.length > 0 ? { groups: sheetGroups, values: filterValues, testId: "sim-players-filters", onApply: (next) => dispatch({ type: "status", value: singleValue(sheetGroups[0], next) as SimPlayerStatusFilter }) } : undefined}
+        position={{ ariaLabel: "Position filter", options: [{ label: "All", value: "" }, ...positions], active: filter.pos, onChange: (value) => dispatch({ type: "pos", value: value as SimPosFilter | "" }) }}
+        testId="sim-players-controls"
+      />
       {state === "loading" && items.length === 0 ? (
         <SkeletonRows count={6} />
       ) : state === "error" ? (
@@ -221,14 +201,28 @@ export function SimPlayerBrowser({
           onAction={() => { setAnswer({ key: null, status: "ready" }); setAttempt((n) => n + 1); }}
         />
       ) : items.length === 0 ? (
-        <EmptyState title={emptyTitle} subtitle="Try a different search or filter." />
+        filter.q.trim() || filtersOn > 0 ? (
+          <ListEmpty
+            query={filter.q}
+            position={filter.pos}
+            filtersOn={filtersOn}
+            onClearSearch={() => setText("")}
+            onClearFilters={() => {
+              dispatch({ type: "pos", value: "" });
+              if (!fixedStatus) dispatch({ type: "status", value: "" });
+            }}
+          />
+        ) : (
+          <EmptyState title={emptyTitle} subtitle="Nothing to show yet." />
+        )
       ) : (
         <div className="flex flex-col" style={{ opacity: state === "loading" ? 0.6 : 1 }}>
           {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
-          <p className="text-xs pb-1" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
-            {total} player{total === 1 ? "" : "s"}
-            {filterSummary ? `, ${filterSummary}` : ""}
-          </p>
+          <ListSummary<SimPlayerSort>
+            count={total}
+            position={filter.pos}
+            sort={sorts.length > 1 ? { value: filter.sort, options: sorts, onChange: (value) => dispatch({ type: "sort", value }), label: "Sort players" } : undefined}
+          />
           {rows.shown.map((player) => (
             <SimDraftRow
               key={player.id}
@@ -241,20 +235,17 @@ export function SimPlayerBrowser({
             />
           ))}
           {rows.remaining > 0 || Math.ceil(items.length / SIM_PAGE_SIZE) < simPageCount(total, SIM_PAGE_SIZE) ? (
-            <button
-              type="button"
-              className="tap-link self-center text-sm font-bold"
-              style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
-              disabled={pageBusy}
-              onClick={() => {
+            <ShowMoreButton
+              pageSize={SIM_WINDOW_STEP}
+              remaining={Math.max(0, total - Math.min(wide ? items.length : visible, items.length))}
+              busy={pageBusy}
+              onShowMore={() => {
                 const step = simShowMoreStep({ loaded: items.length, remaining: rows.remaining, page: filter.page, total, busy: pageBusy });
                 if (step.page !== null) dispatch({ type: "page", value: step.page });
                 if (step.retry) setPageRetry((n) => n + 1);
                 if (step.reveal) setVisible((n) => n + SIM_WINDOW_STEP);
               }}
-            >
-              {pageBusy ? "Loading" : `Show more (${Math.max(0, total - Math.min(wide ? items.length : visible, items.length))} left)`}
-            </button>
+            />
           ) : null}
         </div>
       )}

@@ -70,7 +70,7 @@ export const WAIVER_ROW_COPY = {
   addNow: "Add now in Sleeper",
   sheetDescription: "Why this add, the bid and the cut",
   positionFilter: "Position",
-  anyPosition: "Any",
+  anyPosition: "All",
 } as const;
 
 /** "WR · CIN · Questionable · vs DAL": the quiet line under the name on a row. Injury label and context are optional. */

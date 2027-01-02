@@ -8,14 +8,14 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { api, type CollegeProspect, type CollegeProspectsResponse } from "@/lib/api";
+import { ListEmpty, ListSummary, ShowMoreButton } from "@/components/ui/ListControls";
 import { ProspectListControls } from "@/components/ProspectListControls";
 import { ProspectListRow } from "@/components/ProspectListRow";
-import { Button } from "@/components/Button";
 import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { Toast, ToastSlot } from "@/components/ui/Toast";
 import { PROSPECT_MORE_FAILED, PROSPECT_OWN_LISTS_DOWN, prospectFollowFailedMessage } from "@/lib/collegeScoutingCopy";
-import { PROSPECT_PAGE_SIZE, prospectShowingLine, type ProspectSortKey } from "@/lib/prospectProfile";
+import { PROSPECT_PAGE_SIZE, PROSPECT_SORT_OPTIONS, type ProspectSortKey } from "@/lib/prospectProfile";
 import { ViewTabs } from "@/components/ui/ViewTabs";
 import { PageControl } from "@/components/ui/PageControls";
 import { draftFromProspect, type ReportDraft, type ReportFlash } from "@/components/ProspectReportForm";
@@ -261,7 +261,7 @@ export function CollegeScoutingContent({
         )
       ) : (
         <div className="flex flex-col gap-4">
-          <ProspectListControls search={search} onSearchChange={setSearch} position={position} onPositionChange={setPosition} sort={sort} onSortChange={setSort} show={isPremium ? filter : undefined} onShowChange={isPremium ? setFilter : undefined} />
+          <ProspectListControls search={search} onSearchChange={setSearch} position={position} onPositionChange={setPosition} show={isPremium ? filter : undefined} onShowChange={isPremium ? setFilter : undefined} />
           {/* The league overlay is a view, not a filter, so it keeps its own select; Following lives in the Filters sheet. */}
           {lens ? (
             <PageControl>
@@ -288,19 +288,33 @@ export function CollegeScoutingContent({
             <ErrorState bare message={listError} onRetry={() => setRetryToken((n) => n + 1)} />
           ) : (
             <>
-              <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="prospect-showing" aria-live="polite">
-                {loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : prospectShowingLine(visible.length, total, sort)}
-              </p>
+              <ListSummary<ProspectSortKey>
+                testId="prospect-showing"
+                count={loadingRows && visible.length === 0 ? null : total}
+                position={position}
+                text={loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : undefined}
+                sort={{ value: sort, options: PROSPECT_SORT_OPTIONS, onChange: setSort, label: "Sort prospects" }}
+              />
               {noneHaveStats ? (
                 <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="prospect-no-stats-note">
                   No stats yet. Stats appear after a prospect&apos;s first season.
                 </p>
               ) : null}
               {visible.length === 0 && !loadingRows && !ownListsOk && filter === "watchlist" ? null : visible.length === 0 && !loadingRows ? (
-                <EmptyState
-                  title={filter === "watchlist" ? "No prospects followed yet" : "No prospects match"}
-                  subtitle={filter === "watchlist" ? "Follow a prospect from All to track them here." : "Try a different name, school or position."}
-                />
+                filter === "watchlist" && debouncedSearch === "" && position === "All" ? (
+                  <EmptyState title="No prospects followed yet" subtitle="Follow a prospect from All to track them here." />
+                ) : (
+                  <ListEmpty
+                    query={debouncedSearch}
+                    position={position}
+                    filtersOn={(position === "All" ? 0 : 1) + (filter === "watchlist" ? 1 : 0)}
+                    onClearSearch={() => setSearch("")}
+                    onClearFilters={() => {
+                      setPosition("All");
+                      setFilter("all");
+                    }}
+                  />
+                )
               ) : (
                 <div className="desk-grid flex flex-col gap-3" style={{ opacity: loadingRows ? 0.6 : 1 }} aria-busy={loadingRows}>
                   {visible.map((prospect) => (
@@ -319,9 +333,7 @@ export function CollegeScoutingContent({
               )}
               {moreError ? <RefreshFailedStrip text={PROSPECT_MORE_FAILED} onRetry={showMore} testId="prospects-more-failed" /> : null}
               {prospects.length < total && !moreError ? (
-                <Button variant="secondary" onClick={showMore} disabled={loadingRows}>
-                  Show more
-                </Button>
+                <ShowMoreButton pageSize={PROSPECT_PAGE_SIZE} remaining={total - prospects.length} onShowMore={showMore} busy={loadingRows} />
               ) : null}
             </>
           )}

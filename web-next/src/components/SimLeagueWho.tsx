@@ -3,10 +3,8 @@ import { simShowsProjections } from "@/lib/simSource";
 
 import { useMemo, useState } from "react";
 
-import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
-import { Input } from "@/components/Input";
-import { PillRow } from "@/components/PillRow";
+import { ListEmpty, ListSummary, ListToolbar, ShowMoreButton } from "@/components/ui/ListControls";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SimPlayerLine, SimSectionTitle, type SimCtx } from "@/components/SimGameParts";
 import { SimTeamCard } from "@/components/SimTeamCard";
@@ -56,31 +54,27 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
   return (
     <section className="flex flex-col gap-3" aria-label="League players">
       <SimSectionTitle glyph="league" tone="accent" note="Every rostered player and who owns him. Free agents are on the Players tab.">Find a player</SimSectionTitle>
-      <Input
-        type="search"
-        inputMode="search"
-        placeholder="Search by player name or NFL team"
-        aria-label="Find a player"
-        value={text}
-        onChange={(event) => { setText(event.target.value); setVisible(SIM_WINDOW_STEP); }}
-        className="w-full"
-      />
-      <PillRow
-        ariaLabel="Position filter"
-        variant="scroll"
-        options={[{ label: "All", value: "ALL" }, ...positions.map((p) => ({ label: p, value: p })), ...(blockCount > 0 || onlyBlock ? [{ label: `On the block ${blockCount}`, value: "BLOCK" }] : [])]}
-        active={onlyBlock ? "BLOCK" : pos}
-        onSelect={(value) => {
-          setOnlyBlock(value === "BLOCK");
-          setPos(value === "BLOCK" ? "ALL" : (value as SimRosterPosFilter));
-          setVisible(SIM_WINDOW_STEP);
+      <ListToolbar
+        search={{ value: text, onChange: (next) => { setText(next); setVisible(SIM_WINDOW_STEP); }, label: "Search players or NFL teams" }}
+        position={{
+          ariaLabel: "Position filter",
+          options: [{ label: "All", value: "ALL" }, ...positions.map((p) => ({ label: p, value: p })), ...(blockCount > 0 || onlyBlock ? [{ label: `On the block ${blockCount}`, value: "BLOCK" }] : [])],
+          active: onlyBlock ? "BLOCK" : pos,
+          onChange: (value) => {
+            setOnlyBlock(value === "BLOCK");
+            setPos(value === "BLOCK" ? "ALL" : (value as SimRosterPosFilter));
+            setVisible(SIM_WINDOW_STEP);
+          },
         }}
+        testId="who-toolbar"
       />
-      <p className="text-xs" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
-        {entries.length} {entries.length === 1 ? "player" : "players"}{onlyBlock ? " on a trade block" : pos === "ALL" ? "" : ` at ${pos}`}, best first
-      </p>
+      <ListSummary<string> count={entries.length} position={onlyBlock ? null : pos} text={onlyBlock ? `${entries.length} ${entries.length === 1 ? "player" : "players"} on a trade block` : undefined} />
       {entries.length === 0 ? (
-        <EmptyState title="No one matches" subtitle="Try another name, or pick All positions. Free agents are on the Players tab." />
+        text.trim() || pos !== "ALL" || onlyBlock ? (
+          <ListEmpty query={text} position={onlyBlock ? null : pos} filtersOn={pos !== "ALL" || onlyBlock ? 1 : 0} onClearSearch={() => setText("")} onClearFilters={() => { setPos("ALL"); setOnlyBlock(false); }} />
+        ) : (
+          <EmptyState title="No rostered players yet" subtitle="Free agents are on the Players tab." />
+        )
       ) : (
         <ul className="flex flex-col" aria-label="Rostered players">
           {shown.map(({ player, team }) => (
@@ -107,11 +101,7 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
           ))}
         </ul>
       )}
-      {remaining > 0 ? (
-        <Button variant="secondary" size="sm" onClick={() => setVisible((n) => n + SIM_WINDOW_STEP)}>
-          Show {Math.min(remaining, SIM_WINDOW_STEP)} more
-        </Button>
-      ) : null}
+      <ShowMoreButton pageSize={SIM_WINDOW_STEP} remaining={remaining} onShowMore={() => setVisible((n) => n + SIM_WINDOW_STEP)} />
     </section>
   );
 }
