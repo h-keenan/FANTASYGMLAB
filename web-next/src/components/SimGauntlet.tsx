@@ -294,7 +294,7 @@ function PastGauntlets({ skipSeason }: { skipSeason?: number }) {
         {shown.map((p) => (
           <ListRow
             key={`${p.season}-${p.finished_at}`}
-            avatar={p.champion ? <SimTeamLogo name={p.champion.name} size="row" /> : undefined}
+            avatar={p.champion ? <SimTeamLogo name={p.champion.name} seat={p.champion.team_id} size="row" /> : undefined}
             title={pastYouLine(p)}
             subtitle={[pastDate(p.finished_at), pastFieldLine(p), p.champion ? `Champion: ${championText(p.champion)}` : ""].filter(Boolean).join(" · ")}
             chevron={false}

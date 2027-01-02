@@ -765,7 +765,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
                 onPress={() => choosePartner(team.rosterId)}
               >
                 {/* team-tap-exempt: a partner picker pill, tapping selects the trade partner (picker rule); the selected team's sheet opens from the link below */}
-                <TeamAvatar avatarId={team.avatarId} name={team.ownerName} size={16} />
+                <TeamAvatar avatarId={team.avatarId} name={team.teamName} seat={team.rosterId} size={16} />
                 <AppText style={[styles.pillText, selectedTeamId === team.rosterId && styles.pillTextActive]}>
                   {team.ownerName}
                 </AppText>

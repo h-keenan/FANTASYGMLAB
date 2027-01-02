@@ -30,7 +30,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
         </button>
         {showTeam && you ? (
           <button type="button" className="sim-team-chip" onClick={() => you.team_id && onTeam(you.team_id)} data-testid="sim-team-chip">
-            <SimTeamLogo name={you.name} size="chip" />
+            <SimTeamLogo name={you.name} seat={you.team_id} size="chip" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="break-words text-sm font-extrabold leading-tight">{you.name}</span>
               {/* Week, season and record ride in the chip's second line (they used to be a ribbon row of their own). */}

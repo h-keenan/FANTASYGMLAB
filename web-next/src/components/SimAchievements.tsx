@@ -18,7 +18,7 @@ import {
   type SimTrophyRow,
 } from "@/lib/simAchievements";
 import { Collapse } from "@/components/ui/Presence";
-import { BADGE_GRID, BADGE_STROKE, badgeLook, badgeSymbol, badgeTagToken } from "@/lib/simBadge";
+import { BADGE_GRID, badgeLook, badgeNumberPx, badgeStrokeWidth, badgeSymbolPx, badgeSymbol, badgeTagToken } from "@/lib/simBadge";
 import { ProgressFill } from "@/components/Motion";
 
 /**
@@ -38,15 +38,16 @@ export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 
     background: look.fill ?? (locked ? "transparent" : "color-mix(in srgb, var(--color-text-muted) 20%, transparent)"),
     boxShadow: locked ? "inset 0 0 0 2px var(--color-text-muted)" : undefined,
   };
-  const inner = Math.round(size * 0.58);
+  const inner = badgeSymbolPx(size);
+  const stroke = badgeStrokeWidth(inner);
   return (
     <span className="inline-flex shrink-0 items-center justify-center" style={style} aria-hidden="true" data-testid="achievement-badge" data-rarity={a.rarity} data-tone={look.tone} data-unlocked={a.unlocked ? "true" : "false"}>
       {sym.kind === "number" ? (
-        <span className="font-extrabold tabular-nums" style={{ fontSize: Math.round(size * (sym.text.length > 1 ? 0.4 : 0.46)) }} data-testid="streak-number">{sym.text}</span>
+        <span className="font-extrabold tabular-nums" style={{ fontSize: badgeNumberPx(size, sym.text) }} data-testid="streak-number">{sym.text}</span>
       ) : (
-        <svg width={inner} height={inner} viewBox={`0 0 ${BADGE_GRID} ${BADGE_GRID}`} fill="none" stroke="currentColor" strokeWidth={BADGE_STROKE} strokeLinecap="round" strokeLinejoin="round" focusable="false" data-testid="badge-symbol">
+        <svg width={inner} height={inner} viewBox={`0 0 ${BADGE_GRID} ${BADGE_GRID}`} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" focusable="false" data-testid="badge-symbol">
           {sym.paths.map((p, i) => (
-            <path key={i} d={p.d} fill={p.mode === "fill" || p.mode === "both" ? "currentColor" : "none"} stroke={p.mode === "fill" ? "none" : "currentColor"} strokeWidth={p.w ?? BADGE_STROKE} />
+            <path key={i} d={p.d} fill={p.mode === "fill" || p.mode === "both" ? "currentColor" : "none"} stroke={p.mode === "fill" ? "none" : "currentColor"} strokeWidth={p.w ? p.w * (stroke / 1.9) : stroke} />
           ))}
         </svg>
       )}

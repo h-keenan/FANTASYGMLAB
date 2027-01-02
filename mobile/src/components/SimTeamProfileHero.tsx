@@ -38,7 +38,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
   }, [gameId, ctx.tick]);
 
   const name = game.you?.name ?? 'Your team';
-  const hero = simHeroModel({ name, home, week: game.week, regularWeeks: game.settings.regular_weeks, fallbackRecord: game.you });
+  const hero = simHeroModel({ name, teamId: game.you?.team_id, home, week: game.week, regularWeeks: game.settings.regular_weeks, fallbackRecord: game.you });
   const names = useMemo(() => ({ ...simTeamNameMap(league?.teams), ...Object.fromEntries((home?.standings?.rows ?? []).map((r) => [r.team_id, r.name])) }), [league?.teams, home?.standings?.rows]);
   const rivals = simRivals({ standings: home?.standings?.rows ?? league?.standings, schedule: league?.schedule, youId: game.you?.team_id, nextOpponentId: home?.matchup?.opponent?.team_id ?? null, names });
   const core = simCoreScorers(roster);
@@ -47,7 +47,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
     <View style={styles.stack} testID="sim-team-identity">
       <GlassCard open primary padding="lg">
         <View style={styles.center}>
-          <SimTeamLogo name={name} size="sheet" label />
+          <SimTeamLogo name={name} seat={hero.team_id} size="sheet" label />
           <AppText style={[styles.eyebrow, { color: colors.accent }]}>{simTeamIdentityCaption(hero)}</AppText>
           <AppText style={styles.name} accessibilityRole="header">{name}</AppText>
           <View style={styles.chips}>

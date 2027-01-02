@@ -129,7 +129,7 @@ export function SimPictureList({ arc, window }: { arc: SimArc; window?: number }
             data-you={r.team.is_you ? "true" : undefined}
           >
             <span className="text-sm font-extrabold tabular-nums" style={{ color: r.team.rank <= arc.playoff_spots ? "var(--color-success)" : "var(--color-text-muted)" }}>{r.team.rank}</span>
-            <SimTeamLogo name={r.team.name} size="row" />
+            <SimTeamLogo name={r.team.name} seat={r.team.team_id} size="row" />
             <span className="min-w-0 break-words text-sm font-bold leading-tight">{r.team.is_you ? "You" : r.team.name}</span>
             <span className="text-sm font-bold tabular-nums">{`${r.team.wins}-${r.team.losses}${r.team.ties ? `-${r.team.ties}` : ""}`}</span>
             <span className="flex flex-col items-end gap-0.5">
@@ -159,7 +159,7 @@ export function SimPathBlock({ arc }: { arc: SimArc }) {
         {path.games.slice(0, 4).map((g) => (
           <li key={g.week} className="flex flex-col items-center gap-1.5 px-1 py-2 text-center" style={{ borderRadius: "var(--radius-card, 12px)", border: "var(--border-width-default) solid var(--color-border)", background: "var(--color-surface-secondary)" }}>
             <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>{`Wk ${g.week}`}</span>
-            {g.bye ? null : <SimTeamLogo name={g.name} size="row" />}
+            {g.bye ? null : <SimTeamLogo name={g.name} seat={g.team_id} size="row" />}
             <span className="w-full break-words text-caption font-bold leading-tight">{g.bye ? "Bye" : g.name}</span>
             {g.difficulty ? <ToneBadge label={g.difficulty} color={simToneColor(g.tone)} size="xs" /> : null}
           </li>
@@ -198,7 +198,7 @@ export function SimAwardsList({ awards, youId, onOpenPlayer }: { awards: readonl
       {rows.map((r) => (
         <li key={r.key} className="flex items-center gap-3 px-3 py-2.5" style={{ borderRadius: "var(--radius-card, 12px)", border: `var(--border-width-default) solid ${r.isYou ? "color-mix(in srgb, var(--color-premium) 55%, transparent)" : "var(--color-border)"}`, background: "var(--color-surface-secondary)" }} data-testid="sim-award">
           <span className="shrink-0" style={{ color: "var(--color-premium)" }}><SimGlyph name={r.glyph} size={18} /></span>
-          {r.award.player ? <SimFace player={r.award.player} size={40} onOpen={onOpenPlayer} /> : <SimTeamLogo name={r.award.team_name} size="row" />}
+          {r.award.player ? <SimFace player={r.award.player} size={40} onOpen={onOpenPlayer} /> : <SimTeamLogo name={r.award.team_name} seat={r.award.team_id} size="row" />}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "var(--color-premium)" }}>{r.title}</span>
             <span className="break-words text-base font-extrabold leading-tight">{r.who}</span>
@@ -211,7 +211,7 @@ export function SimAwardsList({ awards, youId, onOpenPlayer }: { awards: readonl
 }
 
 /** The rivalry badge: only after two meetings; says since when the head-to-head has been recorded. */
-export function SimRivalryCard({ arc, youName }: { arc: SimArc; youName: string }) {
+export function SimRivalryCard({ arc, youName, youId }: { arc: SimArc; youName: string; youId?: string | null }) {
   const rival = simRivalryModel(arc);
   if (!rival) {
     return (
@@ -228,9 +228,9 @@ export function SimRivalryCard({ arc, youName }: { arc: SimArc; youName: string 
         <ToneBadge label={rival.series} color={color} size="xs" />
       </div>
       <div className="flex items-center justify-between gap-3">
-        <SimTeamIdentity name={youName} size="row" stacked bold={false} />
+        <SimTeamIdentity name={youName} seat={youId} size="row" stacked bold={false} />
         <span className="text-title-sm font-extrabold" style={{ color }}>vs</span>
-        <SimTeamIdentity name={rival.opponent.name} size="row" stacked bold={false} />
+        <SimTeamIdentity name={rival.opponent.name} seat={rival.opponent.team_id} size="row" stacked bold={false} />
       </div>
       <ul className="flex flex-wrap gap-2">
         {rival.chips.map((c) => (
@@ -282,7 +282,7 @@ export function SimSeasonArcBody({ arc, youName, youId, onOpenPlayer }: { arc: S
         )}
       </section>
       <section className={section} aria-label="Rivalry">
-        <SimRivalryCard arc={arc} youName={youName} />
+        <SimRivalryCard arc={arc} youName={youName} youId={youId} />
         {arc.rivals.length > 0 ? (
           <ul className="flex flex-col gap-1.5" aria-label="Head to head">
             {arc.rivals.map((r) => (

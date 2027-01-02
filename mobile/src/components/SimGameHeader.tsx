@@ -39,7 +39,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
             style={styles.chip}
             testID="sim-team-chip"
           >
-            <SimTeamLogo name={you.name} size='chip' />
+            <SimTeamLogo name={you.name} seat={you.team_id} size='chip' />
             <View style={styles.chipText}>
               <AppText style={styles.chipName}>{you.name}</AppText>
               {/* Week, season and record ride in the chip's second line (they used to be a ribbon row of their own). */}

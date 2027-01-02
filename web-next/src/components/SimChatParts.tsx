@@ -134,7 +134,7 @@ export function ChatMessageRow({
         <span className="sim-chat-side">
           {row.tail ? (
             <button type="button" className="sim-chat-face" onClick={() => onPerson(m)} aria-label={`About ${who.name}`} data-testid="chat-face">
-              <SimTeamLogo name={who.name} size="row" />
+              <SimTeamLogo name={who.name} seat={who.team_id} size="row" />
             </button>
           ) : null}
         </span>
@@ -196,7 +196,7 @@ export function ChatActionSheet({
     setConfirming(false);
   }
   const m = message ?? held;
-  const who = m ? authorLine(m) : { name: "", handle: null };
+  const who = m ? authorLine(m) : { name: "", handle: null, team_id: null };
   const keys = m ? (person ? personActions : messageActions)(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
   const choose = (key: ChatActionKey) => {
     if (!m) return;
@@ -218,7 +218,7 @@ export function ChatActionSheet({
       {m ? (
         <div className="flex flex-col gap-3">
           <div className="sim-chat-sheet-who">
-            <SimTeamLogo name={who.name} size="card" />
+            <SimTeamLogo name={who.name} seat={who.team_id} size="card" />
             <span className="min-w-0">
               <b className="block">{who.name}</b>
               {who.handle ? <span className="block text-sm" style={muted}>{who.handle}</span> : null}

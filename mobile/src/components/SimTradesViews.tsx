@@ -363,7 +363,7 @@ function MakerSheet({ id, centre, runner, start, onClose }: { id: string; centre
             return (
               <ListRow
                 key={p.team_id}
-                avatar={<SimTeamLogo name={p.name} size="row" />}
+                avatar={<SimTeamLogo name={p.name} seat={p.team_id} size="row" />}
                 title={p.name}
                 subtitle={full ? `You already have ${limits.open_per_pair} open offers with this team.` : p.open_between > 0 ? `${p.open_between} open ${p.open_between === 1 ? 'offer' : 'offers'} between you` : undefined}
                 trailing={p.is_commissioner ? <Tag label="Commissioner" tone="accent" /> : undefined}
@@ -432,7 +432,7 @@ export function OfferRow({ offer, showState, onOpen, divider }: { offer: TradeOf
   const ai = offer.direction === 'league' ? offer.from_team.is_ai || offer.to_team.is_ai : team.is_ai;
   return (
     <ListRow
-      avatar={<SimTeamLogo name={team.name} size="row" />}
+      avatar={<SimTeamLogo name={team.name} seat={team.team_id} size="row" />}
       title={offerTitle(offer)}
       subtitle={offerRowLine(offer)}
       trailing={tag || ai ? <View style={styles.row}>{ai ? <Tag label={TRADES_AI_TAG} /> : null}{tag ? <Tag label={tag} /> : null}</View> : undefined}

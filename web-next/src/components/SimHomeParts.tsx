@@ -13,7 +13,7 @@ import { SimPlayerChip, SimSheet, SimTeamLink, SimTeamOpenContext, simToneColor 
 import { ScoreCard } from "@/components/ui/ScoreCard";
 import { scoreCardView } from "@/lib/scoreCard";
 import { Delta } from "@/components/ui/Delta";
-import { crestColor } from "@/lib/simCrest";
+import { crestTeamColor } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
 import {simStreakText,
   simFeedOpenLabel,
@@ -72,10 +72,10 @@ export function SimFaceTile({ player, size = 52, meta, caption, captionColor, on
 
 /** The team-identity hero: crest, name, season and week, record, streak (Delta), rank and the playoff chip. One card, not a stack. */
 export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: () => void }) {
-  const tint = crestColor(model.name);
+  const tint = crestTeamColor(model.name, model.team_id);
   const body = (
     <>
-      <SimTeamLogo name={model.name} size="sheet" label />
+      <SimTeamLogo name={model.name} seat={model.team_id} size="sheet" label />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary))" }}>{model.eyebrow}</span>
         <h2 className="min-w-0 break-words text-headline font-extrabold leading-tight" style={{ textWrap: "balance" }}>{model.name}</h2>
@@ -112,7 +112,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
 /** A Fantasy Sim crest as the team-sheet tap target (the page's SimTeamOpenContext); a plain crest with no team to open. */
 export function SimCrestTap({ teamId, name, size }: { teamId: string | null | undefined; name: string; size: number }) {
   const open = useContext(SimTeamOpenContext);
-  const crest = <SimScoreCrest name={name} size={size} />;
+  const crest = <SimScoreCrest name={name} seat={teamId} size={size} />;
   if (!open || !teamId) return <span className="inline-flex shrink-0">{crest}</span>;
   return (
     <button type="button" className="tap-link inline-flex shrink-0" style={{ minHeight: "var(--touch-target-min)", minWidth: "var(--touch-target-min)" }} onClick={() => open(teamId)}>
@@ -140,6 +140,7 @@ export function SimNameTap({ teamId, name, end = false, children }: { teamId: st
 export function SimThisWeekCard({
   model,
   youName,
+  youId,
   onOpenPlayer,
   onSetLineup,
   onMatchup,
@@ -148,6 +149,7 @@ export function SimThisWeekCard({
 }: {
   model: SimThisWeekModel;
   youName: string;
+  youId?: string | null;
   onOpenPlayer: (player: SimGamePlayer) => void;
   onSetLineup: () => void;
   onMatchup: () => void;
@@ -181,7 +183,7 @@ export function SimThisWeekCard({
     <section className={CARD} data-testid="sim-this-week" aria-label="This week">
       <ScoreCard
         view={view}
-        mine={{ name: "You", record: model.youRecord, crest: (size) => <SimScoreCrest name={youName} size={size} /> }}
+        mine={{ name: "You", record: model.youRecord, crest: (size) => <SimScoreCrest name={youName} seat={youId} size={size} /> }}
         theirs={{
           name: oppName,
           record: model.oppRecord,
@@ -222,7 +224,7 @@ function FeedMark({ item, names, size }: { item: SimFeedItem; names: Record<stri
   if (p) return <SimFace player={faceOf(p)} size={size} />;
   const id = item.score?.winnerId ?? item.teamIds[0];
   const name = (id ? names[id] : undefined) ?? item.lead;
-  return <SimTeamLogo name={name || "Team"} size={size >= 44 ? "card" : "row"} />;
+  return <SimTeamLogo name={name || "Team"} seat={id} size={size >= 44 ? "card" : "row"} />;
 }
 
 /**

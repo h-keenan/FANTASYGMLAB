@@ -35,6 +35,8 @@ export const STARTERS_SHOWN = 3;
 export const BENCH_SHOWN = 3;
 
 export interface TeamRankingLike {
+  /** The team's roster id (its fixed seat): the generated crest takes its colour from it. */
+  roster_id?: string | null;
   team_name?: string | null;
   avatar_url?: string | null;
   wins?: number | null;

@@ -152,7 +152,7 @@ export function simPictureRows(arc: SimArc | null | undefined, opts: { window?: 
 }
 
 export interface SimPathModel {
-  games: { week: number; bye: boolean; name: string; rank: number | null; record: string; difficulty: "Hard" | "Even" | "Soft" | null; tone: Tone }[];
+  games: { week: number; bye: boolean; name: string; team_id: string | null; rank: number | null; record: string; difficulty: "Hard" | "Even" | "Soft" | null; tone: Tone }[];
   /** "8 games left" / "Regular season complete". */
   line: string;
 }
@@ -163,9 +163,9 @@ export function simPathModel(arc: SimArc | null | undefined): SimPathModel | nul
   const n = arc.picture.length || 1;
   const rec = (g: SimArcPathGame) => `${g.wins ?? 0}-${g.losses ?? 0}${g.ties ? `-${g.ties}` : ""}`;
   const games = arc.path.map((g) => {
-    if (g.bye || g.rank == null) return { week: g.week, bye: true, name: "Bye", rank: null, record: "", difficulty: null, tone: "muted" as Tone };
+    if (g.bye || g.rank == null) return { week: g.week, bye: true, name: "Bye", team_id: null, rank: null, record: "", difficulty: null, tone: "muted" as Tone };
     const difficulty = g.rank <= n / 3 ? "Hard" : g.rank > (2 * n) / 3 ? "Soft" : "Even";
-    return { week: g.week, bye: false, name: g.name ?? "Opponent", rank: g.rank, record: rec(g), difficulty: difficulty as "Hard" | "Even" | "Soft", tone: (difficulty === "Hard" ? "warning" : difficulty === "Soft" ? "success" : "muted") as Tone };
+    return { week: g.week, bye: false, name: g.name ?? "Opponent", team_id: g.team_id ?? null, rank: g.rank, record: rec(g), difficulty: difficulty as "Hard" | "Even" | "Soft", tone: (difficulty === "Hard" ? "warning" : difficulty === "Soft" ? "success" : "muted") as Tone };
   });
   const left = games.filter((g) => !g.bye).length;
   return { games, line: `${left} game${left === 1 ? "" : "s"} left` };

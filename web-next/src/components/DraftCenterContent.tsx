@@ -420,7 +420,7 @@ function DraftSignalRowView({ row, mine, leagueId }: { row: DraftSignalRow; mine
   return (
     <StructuredRow
       // team-tap-exempt: the whole row is one tap target (opens the detail sheet, which holds the team sheet link)
-      lead={<TeamAvatar avatarUrl={row.avatar_url} name={row.team_name} size={36} />}
+      lead={<TeamAvatar avatarUrl={row.avatar_url} name={row.team_name} seat={row.team_id} size={36} />}
       title={row.team_name}
       chip={{ label: row.strategy_display, color: SIGNAL_TONE_COLOR[strategyTone(row.strategy)] }}
       pills={signalPills(row)}

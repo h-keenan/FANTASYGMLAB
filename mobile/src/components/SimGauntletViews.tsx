@@ -303,7 +303,7 @@ function PastGauntlets({ skipSeason }: { skipSeason?: number }) {
         {shown.map((p) => (
           <ListRow
             key={`${p.season}-${p.finished_at}`}
-            avatar={p.champion ? <SimTeamLogo name={p.champion.name} size="row" /> : undefined}
+            avatar={p.champion ? <SimTeamLogo name={p.champion.name} seat={p.champion.team_id} size="row" /> : undefined}
             title={pastYouLine(p)}
             subtitle={[pastDate(p.finished_at), pastFieldLine(p), p.champion ? `Champion: ${championText(p.champion)}` : ''].filter(Boolean).join(' · ')}
             chevron={false}
@@ -510,7 +510,7 @@ function NightRow({ row }: { row: GauntletNightRow }) {
   return (
     <YouWash on={row.is_you}>
       <ListRow
-        avatar={<SimTeamLogo name={row.name} size="row" />}
+        avatar={<SimTeamLogo name={row.name} seat={row.team_id} size="row" />}
         title={`${row.rank}. ${row.name}`}
         subtitle={subtitleWith(row.username, nightRowSubtitle(row))}
         trailing={<AppText style={styles.strong}>{nightScoreText(row.score)}</AppText>}

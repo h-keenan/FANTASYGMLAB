@@ -475,7 +475,7 @@ function DraftInsightCard({ card, myRosterId, leagueId, leagueName }: { card: Dr
           renderRow={(row) => (
             <StructuredRow
               // team-tap-exempt: the whole row is one tap target (opens the detail sheet, which holds the team sheet link)
-              lead={<TeamAvatar avatarId={row.avatar_url} name={row.team_name} size={36} />}
+              lead={<TeamAvatar avatarId={row.avatar_url} name={row.team_name} seat={row.team_id} size={36} />}
               title={row.team_name}
               chip={{ label: row.strategy_display, color: signalColor[strategyTone(row.strategy)] }}
               pills={signalPills(row)}
