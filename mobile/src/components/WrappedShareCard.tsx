@@ -16,7 +16,7 @@ export default function WrappedShareCard({ model, shareRef }: { model: WrappedSh
   return (
     <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
       <ShareCardChrome ref={shareRef as React.RefObject<View>} kind="Season Wrapped" height={WRAPPED_SHARE_HEIGHT}>
-        <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '800', letterSpacing: 2, marginTop: 6 }}>{model.eyebrow}</AppText>
+        <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '800', marginTop: 6 }}>{model.eyebrow}</AppText>
         <AppText style={{ color: '#f7f8fa', fontSize: FS.headline, fontWeight: '900', marginTop: 2 }}>{model.title}</AppText>
         {model.players.length ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
@@ -50,7 +50,7 @@ export function WrappedPosterShareCard({ poster, shareRef }: { poster: WrappedPo
   return (
     <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
       <ShareCardChrome ref={shareRef as React.RefObject<View>} kind="Season Wrapped" height={WRAPPED_POSTER_HEIGHT}>
-        <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '800', letterSpacing: 2, marginTop: spacing.sm }}>{poster.eyebrow}</AppText>
+        <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '800', marginTop: spacing.sm }}>{poster.eyebrow}</AppText>
         <AppText style={{ color: colors.textPrimary, fontSize: FS.title, fontWeight: '900', marginTop: spacing.xs }}>{poster.teamName}</AppText>
         <AppText style={{ color: colors.textPrimary, fontSize: FS.hero, lineHeight: 48, fontWeight: '900', marginTop: spacing.xs }}>{poster.record}</AppText>
         {poster.outcomeLine ? <AppText style={{ color: colors.textSecondary, fontSize: FS.bodySm, fontWeight: '600' }}>{poster.outcomeLine}</AppText> : null}

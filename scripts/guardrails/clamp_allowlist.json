@@ -88,7 +88,7 @@
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
  },
  "mobile/src/components/TradeShareCard.tsx": {
-  "max": 4,
+  "max": 1,
   "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
  },
  "mobile/src/components/TradeVerdictHero.tsx": {
@@ -127,16 +127,12 @@
   "max": 3,
   "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
  },
- "web-next/src/lib/shareCard/playerCard.tsx": {
-  "max": 2,
-  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
- },
  "web-next/src/lib/shareCard/seasonReviewCard.tsx": {
   "max": 2,
   "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
  },
  "web-next/src/lib/shareCard/tradeCard.tsx": {
-  "max": 4,
+  "max": 2,
   "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
  },
  "web-next/src/lib/shareCard/wrappedCard.tsx": {

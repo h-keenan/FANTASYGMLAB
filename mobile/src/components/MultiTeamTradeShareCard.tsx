@@ -114,7 +114,7 @@ function TeamCard({ team, showFrom }: { team: ShareTeam; showFrom: boolean }) {
           {team.name}
         </AppText>
         <View style={styles.valueCol}>
-          <AppText style={styles.valueLabel}>VALUE CHANGE</AppText>
+          <AppText style={styles.valueLabel}>Value change</AppText>
           <AppText style={[styles.valueText, { color: TONE_COLOR[team.valueTone] }]}>{team.valueChangeText}</AppText>
         </View>
       </View>
@@ -145,7 +145,7 @@ const MultiTeamTradeShareCard = forwardRef<View, { model: ShareModel; leagueName
       </AppText>
       {flow ? (
         <ShareGlass style={styles.flow}>
-          <AppText style={styles.eyebrow}>WHO SENDS WHAT</AppText>
+          <AppText style={styles.eyebrow}>Who sends what</AppText>
           {model.edges.slice(0, MAX_EDGE_ROWS).map((edge) => (
             <View key={`${edge.fromRosterId}>${edge.toRosterId}`} style={styles.edgeBlock}>
               <EdgeRow edge={edge} />
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   title: { fontSize: FS.headline, fontWeight: '900', color: colors.textPrimary, marginTop: spacing.xs },
   subtitle: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
   verdict: { fontSize: FS.caption, fontWeight: '800', marginBottom: spacing.sm },
-  eyebrow: { fontSize: 9, fontWeight: '800', color: colors.accent, letterSpacing: 1.6 },
+  eyebrow: { fontSize: 9, fontWeight: '800', color: colors.accent },
   flow: { padding: spacing.sm, gap: 6, marginBottom: spacing.sm },
   edgeBlock: { gap: 2 },
   edgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   sends: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: colors.textSecondary },
   detail: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: colors.textTertiary },
   valueCol: { alignItems: 'flex-end' },
-  valueLabel: { fontSize: 8, fontWeight: '800', color: colors.textTertiary, letterSpacing: 1 },
+  valueLabel: { fontSize: 8, fontWeight: '800', color: colors.textTertiary },
   valueText: { fontSize: 18, fontWeight: '900' },
   mark: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.borderStrong, backgroundColor: colors.surface },
   markText: { fontWeight: '800', color: colors.textTertiary },
