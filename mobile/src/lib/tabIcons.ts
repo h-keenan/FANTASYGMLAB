@@ -119,10 +119,10 @@ export const CUSTOM_TAB_GLYPHS: Record<string, CustomGlyphElement[]> = {
     { tag: "path", attrs: { d: "M216 128h232M216 256h232M216 384h232" } },
     { tag: "path", attrs: { d: "M64 128l32 32 56-64M64 256l32 32 56-64M64 384l32 32 56-64" } },
   ],
-  // Play-forward: a play triangle with an end bar. Auto draft and Autopick.
+  // Fast-forward: two triangles. Auto draft and Autopick.
   "custom-play-forward": [
-    { tag: "path", attrs: { d: "M112 128l224 128-224 128z" } },
-    { tag: "path", attrs: { d: "M400 128v256" } },
+    { tag: "path", attrs: { d: "M72 136l176 120L72 376z" } },
+    { tag: "path", attrs: { d: "M264 136l176 120-176 120z" } },
   ],
   // Scoreboard: a framed board with two score blocks and a divider, on two posts. Replaces the football glyph that read as a soccer ball.
   "custom-scoreboard": [
