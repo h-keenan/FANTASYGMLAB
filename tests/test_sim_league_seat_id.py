@@ -16,10 +16,10 @@ def test_started_league_uses_the_real_tid():
     assert out["team_id"] == "7"
 
 
-def test_before_the_start_the_seat_is_the_place_in_sign_up_order():
-    members = [_member("b", "2027-01-02"), _member("a", "2027-01-01"), _member("c", "2027-01-03")]
-    assert league_views.summary(_row(), members, "b")["team_id"] == "2"
-    assert league_views.summary(_row(), members, "a")["team_id"] == "1"
+def test_before_the_start_there_is_no_seat_yet():
+    """Seats are dealt when the league starts and a person leaving shifts them, so the list draws from the name, like the lobby does."""
+    members = [_member("b", "2027-01-02"), _member("a", "2027-01-01")]
+    assert league_views.summary(_row(), members, "b")["team_id"] is None
 
 
 def test_not_a_member_has_no_seat():

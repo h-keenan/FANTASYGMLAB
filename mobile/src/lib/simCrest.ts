@@ -20,22 +20,22 @@ export type CrestKind = "team" | "league" | "person";
 
 /**
  * One solid fill per crest; white initials read on every one of them at 4.5:1 or better. The twelve are chosen so that no two are
- * close to each other, also for people with red-green colour blindness (deuteranopia, protanopia): the closest pair is at least 14
- * CIELAB units apart in normal vision and in both simulations (lib/simCrest.test.ts computes it).
+ * close to each other, also for people with red-green colour blindness (deuteranopia, protanopia): the closest pair is at least 25
+ * CIELAB units apart in normal vision and 16 in both simulations (lib/simCrest.test.ts computes it).
  */
 export const CREST_PALETTE: readonly string[] = [
-  "#2070c0",
-  "#304870",
-  "#6068a0",
-  "#504090",
-  "#287080",
-  "#107868",
-  "#085048",
-  "#307048",
-  "#507830",
-  "#806808",
-  "#684000",
-  "#604020",
+  "#2a3a53",
+  "#40238b",
+  "#876a56",
+  "#c24380",
+  "#3976b5",
+  "#3b3c0f",
+  "#19615e",
+  "#52407e",
+  "#527c2f",
+  "#3834cc",
+  "#586ad3",
+  "#612b35",
 ];
 
 export const CREST_INK = "#ffffff";
@@ -106,9 +106,9 @@ const toRgb = (hex: string): [number, number, number] => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-/** The darker shade of a colour used for a mark: 30% toward black, so white text still reads on it. */
+/** The darker shade of a colour used for a mark: 38% toward black, so white text still reads on it. */
 export function crestShade(hex: string): string {
-  return `#${toRgb(hex).map((v) => Math.round(v * 0.7).toString(16).padStart(2, "0")).join("")}`;
+  return `#${toRgb(hex).map((v) => Math.round(v * 0.62).toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** What a seat looks like: its colour and its mark. Seats 1 to 12 are 12 different colours with no mark, 13 to 36 add a mark. */

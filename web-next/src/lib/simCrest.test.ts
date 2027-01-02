@@ -39,14 +39,14 @@ describe("crest colour", () => {
     const app = readFileSync(path.resolve(__dirname, "../../../mobile/src/lib/simCrest.ts"), "utf8");
     expect(app).toBe(here);
     // Pinned in mobile/src/lib/simCrest.test.ts too: a change to the hash or palette fails both platforms' tests.
-    expect(["Granite Lake Otters", "Work League", "copperkid", "12345"].map(crestColor)).toEqual(["#6068a0", "#107868", "#604020", "#287080"]);
+    expect(["Granite Lake Otters", "Work League", "copperkid", "12345"].map(crestColor)).toEqual(["#876a56", "#3b3c0f", "#612b35", "#3976b5"]);
     expect([1, 2, 3, 12, 13, 25].map((n) => crestSlotLook(n))).toEqual([
-      { fill: "#2070c0", mark: "none" },
-      { fill: "#107868", mark: "none" },
-      { fill: "#684000", mark: "none" },
-      { fill: "#307048", mark: "none" },
-      { fill: "#2070c0", mark: "split" },
-      { fill: "#2070c0", mark: "chevron" },
+      { fill: "#2a3a53", mark: "none" },
+      { fill: "#3b3c0f", mark: "none" },
+      { fill: "#586ad3", mark: "none" },
+      { fill: "#52407e", mark: "none" },
+      { fill: "#2a3a53", mark: "split" },
+      { fill: "#2a3a53", mark: "chevron" },
     ]);
   });
 
@@ -140,10 +140,10 @@ const dE = (a: string, b: string, m: readonly (readonly number[])[] | null) => M
 
 describe("palette is clearly different for colour-blind eyes", () => {
   for (const [name, m] of Object.entries(M)) {
-    it(`the closest two colours are at least 14 CIELAB units apart (${name})`, () => {
+    it(`the closest two colours are at least ${m ? 16 : 25} CIELAB units apart (${name})`, () => {
       let closest = Infinity;
       for (let i = 0; i < CREST_PALETTE.length; i += 1) for (let j = i + 1; j < CREST_PALETTE.length; j += 1) closest = Math.min(closest, dE(CREST_PALETTE[i], CREST_PALETTE[j], m));
-      expect(closest).toBeGreaterThanOrEqual(14);
+      expect(closest).toBeGreaterThanOrEqual(m ? 16 : 25);
     });
   }
   it("the darker shade of a mark still holds white text at 4.5:1 and is clearly darker than its colour", () => {

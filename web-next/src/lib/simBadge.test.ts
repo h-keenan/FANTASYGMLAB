@@ -53,8 +53,8 @@ describe("one symbol per achievement key", () => {
   it("numbers where the number is the point", () => {
     expect(badgeSymbol({ key: "back_to_back" })).toEqual({ kind: "number", text: "2×" });
     expect(badgeSymbol({ key: "three_peat" })).toEqual({ kind: "number", text: "3×" });
-    expect(badgeSymbol({ key: "win_streak", detail: "8 wins in a row (through week 9)." })).toEqual({ kind: "number", text: "8" });
-    expect(badgeSymbol({ key: "loss_streak", detail: "5 losses in a row.", tier: 5 })).toEqual({ kind: "number", text: "5" });
+    expect(badgeSymbol({ key: "win_streak", detail: "8 wins in a row (through week 9)." })).toEqual({ kind: "number", text: "W8" });
+    expect(badgeSymbol({ key: "loss_streak", detail: "5 losses in a row.", tier: 5 })).toEqual({ kind: "number", text: "L5" });
     expect(badgeStreakNumber({ key: "closest_win", detail: "Won by just 0.4" })).toBeNull();
     expect(badgeStreakNumber({ key: "win_streak", progress: { target: 8 } })).toBe(8);
   });

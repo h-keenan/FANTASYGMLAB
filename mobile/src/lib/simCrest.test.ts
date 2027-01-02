@@ -15,7 +15,7 @@ const lum = (hex: string) => {
 
 test('a key always gets the same crest colour, pinned like the web test so the platforms cannot drift', () => {
   assert.equal(crestColor('Gridiron Ghosts'), crestColor('  gridiron ghosts '));
-  assert.deepEqual(['Granite Lake Otters', 'Work League', 'copperkid', '12345'].map(crestColor), ['#6068a0', '#107868', '#604020', '#287080']);
+  assert.deepEqual(['Granite Lake Otters', 'Work League', 'copperkid', '12345'].map(crestColor), ['#876a56', '#3b3c0f', '#612b35', '#3976b5']);
 });
 
 test('every palette colour holds white initials at 4.5:1', () => {
@@ -24,12 +24,12 @@ test('every palette colour holds white initials at 4.5:1', () => {
 
 test('a seat picks the colour and the mark, pinned like the web test so the platforms cannot drift', () => {
   assert.deepEqual([1, 2, 3, 12, 13, 25].map((n) => crestSlotLook(n)), [
-    { fill: '#2070c0', mark: 'none' },
-    { fill: '#107868', mark: 'none' },
-    { fill: '#684000', mark: 'none' },
-    { fill: '#307048', mark: 'none' },
-    { fill: '#2070c0', mark: 'split' },
-    { fill: '#2070c0', mark: 'chevron' },
+    { fill: '#2a3a53', mark: 'none' },
+    { fill: '#3b3c0f', mark: 'none' },
+    { fill: '#586ad3', mark: 'none' },
+    { fill: '#52407e', mark: 'none' },
+    { fill: '#2a3a53', mark: 'split' },
+    { fill: '#2a3a53', mark: 'chevron' },
   ]);
   assert.deepEqual([crestSeat('t4'), crestSeat(4), crestSeat('x'), crestSeat(0)], [4, 4, null, null]);
 });
