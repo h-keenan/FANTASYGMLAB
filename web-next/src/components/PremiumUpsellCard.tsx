@@ -84,14 +84,14 @@ export function PremiumUpsellCard({
       )}
       <AccentCard accent="var(--color-premium)" as="div">
         <div className="flex items-start justify-between gap-3">
-          <TitleTag className="min-w-0 break-words" style={{ fontSize: "20px", fontWeight: 700, lineHeight: 1.25 }}>
+          <TitleTag className="min-w-0 break-words" style={{ fontSize: "var(--text-title)", fontWeight: 700, lineHeight: 1.25 }}>
             {title}
           </TitleTag>
           <span className="shrink-0 pt-0.5">
             <ToneBadge label="Pro" color="var(--color-premium)" />
           </span>
         </div>
-        <p style={{ fontSize: "15px", color: "var(--color-text-muted)" }}>{body}</p>
+        <p style={{ fontSize: "var(--text-body)", color: "var(--color-text-muted)" }}>{body}</p>
         {preview ? (
           <div className="flex flex-col" data-testid="paid-preview">
             <span className="sr-only">What you get with Pro</span>
