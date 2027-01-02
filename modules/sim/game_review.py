@@ -19,6 +19,7 @@ from modules.sim.game_engine import _brief
 from modules.sim.game_state import GameState, apply_event, effective_lineup
 from modules.sim.game_trade_roundup import trade_roundup_for
 from modules.sim.game_types import GameSnapshot
+from modules.sim.types import is_pick_id
 
 _log = logging.getLogger(__name__)
 
@@ -114,6 +115,8 @@ def _trade_awards(snap: GameSnapshot, state: GameState, events: Sequence[Mapping
         p = e["payload"]
         if e["type"] != "trade" or e["actor"] != "user" or user not in (p["team_a"], p["team_b"]):
             continue
+        if any(is_pick_id(str(i)) for i in [*p["give"], *p["get"]]):
+            continue  # the award compares the points players scored after the deal: a draft pick has no points to compare, so a deal with one is not ranked
         sent, got = (p["give"], p["get"]) if p["team_a"] == user else (p["get"], p["give"])
         week = int(e.get("week") or 1)
         got_pts = sum(_sum_from(state.points, i, week) for i in got)

@@ -283,8 +283,8 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
     switches_old = friend_rules.switches_of(row)
     switches_new = {k: (friend_rules.parse_switch(k, body[k], real=real) if k in body else switches_old[k]) for k in friend_rules.SWITCHES}
     for k in friend_rules.SWITCHES:
-        if switches_new[k] is False:  # stored only when OFF
-            new[k] = False
+        if switches_new[k] != friend_rules.switch_default(row, k):  # stored only when it differs from the default (OFF for a friends league, ON for a switch a real league starts with OFF)
+            new[k] = switches_new[k]
     draft_old = draft_config.stored_of(row)
     draft_new, draft_changed = draft_old, False
     if "draft" in body:

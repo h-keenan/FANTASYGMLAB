@@ -1016,6 +1016,10 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
            **({} if other else {"pause_used_at_accept": clock.pause_used(ctx.league)})}  # (an offer to an AI team keeps the pause time so far: its answer clock stops while paused)
     if not players_ok(state, {**row, "from_drops": []}):  # (the drops are checked with the roster rules below)
         return say("players_moved")
+    if state.status == "drafting":  # a live draft: the pick on the clock (and one already used) is in no deal, said now and not by an offer that ends as soon as it is read
+        for p in (*give, *get):
+            if (no := draft_slots.refusal(ctx.snap, state, str(p))) is not None:
+                return reply(no[0], message=no[1])
     try:
         check_untouchable(ctx.snap, state, mine, partner, give, get)
     except GameError as exc:

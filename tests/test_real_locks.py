@@ -36,7 +36,7 @@ def cid() -> str:
 def week6():
     """A real league with week 6 open and the schedule in its tables. Returns (store, league id, snapshot, source)."""
 
-    store, lid, source, _, _ = replay(weeks=range(1, 6))
+    store, lid, source, _, _ = replay(weeks=range(1, 6), rules={"best_lineup": True})  # the lineups these lock tests move players in and out of are the automatic ones: the commissioner's switch is on
     real_data.save_games(store.b, source.games(SEASON))
     snap = core.get_snapshot(store, lid)
     assert store.load_state(lid, snap).week == 6
