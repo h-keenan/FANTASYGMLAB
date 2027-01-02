@@ -249,7 +249,7 @@ export function SleeperImportForm({
         {key === "sleeper" ? (
           <SleeperUsernameImport onLeagueChosen={onLeagueChosen} sampleCtaBelow={sampleCtaBelow} onStartSession={onStartSession} onStepBackChange={stepBackFor(key)} />
         ) : (
-          <EspnImportForm platform={key} onLeagueChosen={onLeagueChosen} onStepBackChange={stepBackFor(key)} />
+          <EspnImportForm platform={key} onLeagueChosen={onLeagueChosen} onStepBackChange={stepBackFor(key)} onUseSleeper={() => choose("sleeper")} />
         )}
       </div>
     );

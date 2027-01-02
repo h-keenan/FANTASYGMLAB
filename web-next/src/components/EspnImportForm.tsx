@@ -18,7 +18,8 @@ import { Input } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { CONNECT_ADD_LABEL, CONNECT_CONTINUE_LABEL, IMPORT_STEP_ORDER, importStepProgress, importStepTitle, type ImportStepKey } from "@/lib/connectFlow";
-import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
+import { PrivateLeagueHelp } from "@/components/PrivateLeagueHelp";
+import { isPrivateLeagueFailure } from "@/lib/privateLeagueHelp";
 import { EspnLoginPanel, EspnLoginStatus } from "@/components/EspnLoginPanel";
 import { YahooConnectStep } from "@/components/YahooConnectStep";
 import { yahooNeedsConnect, yahooReasonMessage } from "@/lib/yahooConnect";
@@ -129,9 +130,12 @@ export function EspnImportForm({
   onLeagueChosen,
   platform = "espn",
   onStepBackChange,
+  onUseSleeper,
 }: {
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
   platform?: ImportPlatform;
+  /** The private-league card's "Use Sleeper instead": opens the Sleeper step of the Connect flow. */
+  onUseSleeper?: () => void;
   /** Tells the step header what its Back does here: one step back inside this form, or null on the first step (Back then returns to the platforms). */
   onStepBackChange?: (back: (() => void) | null) => void;
 }) {
@@ -259,7 +263,7 @@ export function EspnImportForm({
         const espnPrivate = platform === "espn" && result.reason === "private_league";
         const refused = platform === "espn" && result.reason === "espn_login_rejected";
         setLoginRefused(refused);
-        setIsPrivate(espnPrivate);
+        setIsPrivate(isPrivateLeagueFailure(platform, result.reason));
         setCanConnect((espnPrivate || refused) && Boolean(result.can_connect));
         setMessage((espnPrivate || refused) && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
         if (platform === "espn") trackUse("league_import", "failed", { props: { result: espnImportFailureResult(result.reason) } });
@@ -511,19 +515,22 @@ export function EspnImportForm({
   }
 
   if (canConnect) {
+    // The login form (two cookies from a computer) stays whole, one tap below what works on a phone right away.
     return (
       <div className="flex flex-col gap-3">
-        <EspnLoginPanel
-          refused={loginRefused}
-          leagueId={leagueId.trim()}
-          season={season ?? undefined}
-          onConnected={() => {
-            setLoginSaved(true);
-            setLoginRefused(false);
-            setCanConnect(false);
-            void handleSubmit();
-          }}
-        />
+        <PrivateLeagueHelp onUseSleeper={onUseSleeper} stepsOpen={loginRefused}>
+          <EspnLoginPanel
+            refused={loginRefused}
+            leagueId={leagueId.trim()}
+            season={season ?? undefined}
+            onConnected={() => {
+              setLoginSaved(true);
+              setLoginRefused(false);
+              setCanConnect(false);
+              void handleSubmit();
+            }}
+          />
+        </PrivateLeagueHelp>
       </div>
     );
   }
@@ -604,29 +611,23 @@ export function EspnImportForm({
           }}
         />
       ) : null}
-      {message ? (
+      {isPrivate && !canConnect ? (
+        <PrivateLeagueHelp onUseSleeper={onUseSleeper} onTryAgain={() => void handleSubmit()} tryAgainDisabled={status === "loading"}>
+          {message ? <p className="m-0">{message}</p> : null}
+          {platform === "espn" ? (
+            <ol className="m-0 flex list-decimal flex-col gap-1 pl-5" data-testid="espn-private-help">
+              {ESPN_PRIVATE_HELP_STEPS.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          ) : (
+            <p className="m-0">{copy.privateNote}</p>
+          )}
+        </PrivateLeagueHelp>
+      ) : message ? (
         <p role="alert" className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>
           {message}
         </p>
-      ) : null}
-      {isPrivate && !canConnect ? (
-        <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-xs" data-testid="espn-private-help" style={{ color: "var(--color-text-secondary)" }}>
-          {ESPN_PRIVATE_HELP_STEPS.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-      ) : null}
-      {isPrivate && !canConnect ? <SampleLeagueButton surface="connect_error" variant="secondary" /> : null}
-      {isPrivate ? (
-        <button
-          type="button"
-          onClick={() => void handleSubmit()}
-          disabled={status === "loading"}
-          className="text-xs font-bold self-start"
-          style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
-        >
-          Try again
-        </button>
       ) : null}
       <Button type="submit" disabled={status === "loading"}>
         {status === "loading" ? `Loading league from ${copy.label}…` : CONNECT_CONTINUE_LABEL}

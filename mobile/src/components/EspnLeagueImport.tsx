@@ -31,6 +31,8 @@ import {
 } from '../lib/leagueSettingsCheck';
 import { yahooNeedsConnect, yahooReasonMessage } from '../lib/yahooConnect';
 import { trackImport, trackUse } from '../lib/analytics';
+import PrivateLeagueHelp from './PrivateLeagueHelp';
+import { isPrivateLeagueFailure } from '../lib/privateLeagueHelp';
 import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions, IMPORT_SEASON_AUTO } from '../lib/leaguePlatform';
 
 export type ImportPlatform = 'espn' | 'fleaflicker' | 'mfl' | 'yahoo';
@@ -88,6 +90,7 @@ export default function EspnLeagueImport({
   onCapReached,
   onStepBackChange,
   onTrySample,
+  onUseSleeper,
   slots,
   onOpenLeague,
   onUpgrade,
@@ -105,6 +108,8 @@ export default function EspnLeagueImport({
   onStepBackChange?: (back: (() => void) | null) => void;
   /** Opens the existing SampleLeague screen; offered next to the private-league help. */
   onTrySample?: () => void;
+  /** The private-league card's "Use Sleeper instead": opens the Sleeper step of the Add a league sheet. */
+  onUseSleeper?: () => void;
 }) {
   const copy = PLATFORM_COPY[platform];
   const { colors } = useThemeMode();
@@ -218,7 +223,7 @@ export default function EspnLeagueImport({
         const espnPrivate = platform === 'espn' && result.reason === 'private_league';
         const refused = platform === 'espn' && result.reason === 'espn_login_rejected';
         setLoginRefused(refused);
-        setIsPrivate(espnPrivate);
+        setIsPrivate(isPrivateLeagueFailure(platform, result.reason));
         setCanConnect((espnPrivate || refused) && Boolean(result.can_connect));
         setMessage((espnPrivate || refused) && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
         if (platform === 'espn') trackUse('league_import', 'failed', { props: { result: espnImportFailureResult(result.reason) } });
@@ -408,19 +413,22 @@ export default function EspnLeagueImport({
   }
 
   if (canConnect) {
+    // The login form (two cookies from a computer) stays whole, one tap below what works on a phone right away.
     return (
       <View>
-        <EspnLoginPanel
-          refused={loginRefused}
-          leagueId={leagueId.trim()}
-          season={season === IMPORT_SEASON_AUTO ? undefined : Number(season)}
-          onConnected={() => {
-            setLoginSaved(true);
-            setLoginRefused(false);
-            setCanConnect(false);
-            void findLeague();
-          }}
-        />
+        <PrivateLeagueHelp onTrySample={onTrySample} onUseSleeper={onUseSleeper} stepsOpen={loginRefused}>
+          <EspnLoginPanel
+            refused={loginRefused}
+            leagueId={leagueId.trim()}
+            season={season === IMPORT_SEASON_AUTO ? undefined : Number(season)}
+            onConnected={() => {
+              setLoginSaved(true);
+              setLoginRefused(false);
+              setCanConnect(false);
+              void findLeague();
+            }}
+          />
+        </PrivateLeagueHelp>
       </View>
     );
   }
@@ -485,19 +493,21 @@ export default function EspnLeagueImport({
           }}
         />
       ) : null}
-      {message ? <AppText style={styles.error}>{message}</AppText> : null}
       {isPrivate && !canConnect ? (
-        <View testID="espn-private-help">
-          {ESPN_PRIVATE_HELP_STEPS.map((step, index) => (
-            <AppText key={step} style={styles.featureText}>{`${index + 1}. ${step}`}</AppText>
-          ))}
-          {onTrySample ? (
-            <Button label="Try a sample league" variant="ghost" onPress={onTrySample} />
-          ) : null}
-        </View>
-      ) : null}
-      {isPrivate ? (
-        <Button label="Try again" variant="ghost" onPress={() => void findLeague()} disabled={busy} />
+        <PrivateLeagueHelp onTrySample={onTrySample} onUseSleeper={onUseSleeper} onTryAgain={() => void findLeague()} tryAgainDisabled={busy}>
+          {message ? <AppText style={styles.featureText}>{message}</AppText> : null}
+          {platform === 'espn' ? (
+            <View testID="espn-private-help">
+              {ESPN_PRIVATE_HELP_STEPS.map((step, index) => (
+                <AppText key={step} style={styles.featureText}>{`${index + 1}. ${step}`}</AppText>
+              ))}
+            </View>
+          ) : (
+            <AppText style={styles.featureText}>{copy.hint}</AppText>
+          )}
+        </PrivateLeagueHelp>
+      ) : message ? (
+        <AppText style={styles.error}>{message}</AppText>
       ) : null}
       <Button label={CONNECT_CONTINUE_LABEL} loading={busy} onPress={() => void findLeague()} />
     </View>

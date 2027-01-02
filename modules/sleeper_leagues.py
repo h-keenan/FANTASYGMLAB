@@ -177,6 +177,9 @@ def resolve_sleeper_user_id(username: str) -> Optional[str]:
     get_user_id doesn't expose (a real "Sleeper is down" vs. "that username
     doesn't exist" difference), so it keeps its own uncached path."""
 
+    cached = _cache_get(_user_id_cache, (username or "").strip(), USER_ID_CACHE_SECONDS)
+    if cached:  # the lookup that just listed these leagues already resolved it: one upstream call fewer after connecting
+        return cached
     return _sleeper.get_user_id(username)
 
 

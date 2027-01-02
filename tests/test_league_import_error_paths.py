@@ -631,3 +631,12 @@ def test_successful_lookup_is_reused_briefly(monkeypatch):
         two = sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
     assert [lg["league_id"] for lg in one.leagues] == [lg["league_id"] for lg in two.leagues] == ["L1"]
     assert get.call_count == 4  # user + both seasons once; the second lookup asks only for the empty season again
+
+
+def test_linking_right_after_a_lookup_reuses_the_resolved_user_id():
+    user = resp(200, {"user_id": "u1"})
+    by_year = {YEAR: resp(200, [{"league_id": "L1"}]), YEAR - 1: resp(200, [])}
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_router(user, by_year)):
+        sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
+    with patch("modules.sleeper.requests.get", side_effect=AssertionError("no second user lookup")):
+        assert sleeper_leagues.resolve_sleeper_user_id("someone") == "u1"
