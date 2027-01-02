@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop";
+import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, quickLabelParts, roleAfterTier, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop";
 
 const week = (over: Partial<QuickWeek> = {}): QuickWeek => ({ week: 10, opponent: "SEA", is_home: true, played: false, bye: false, opponent_defense_tier: "weak", projection: { status: "ok", point_estimate: 17.44 }, ...over });
 
@@ -61,6 +61,19 @@ describe("the quiet line", () => {
   it("drops blanks and repeats", () => {
     expect(overviewFacts([null, "Elite tier", " ", "elite tier", false, undefined])).toEqual(["Elite tier"]);
     expect(overviewFacts([])).toEqual([]);
+  });
+});
+
+describe("roleAfterTier", () => {
+  it("never repeats the tier's word, and otherwise keeps the role's own words", () => {
+    expect(roleAfterTier("Starter", "Starter At Risk")).toBe("Job at risk");
+    expect(roleAfterTier("Core Starter", "Starter At Risk")).toBe("Job at risk");
+    expect(roleAfterTier("Elite", "Elite Opportunity")).toBe("Top opportunity");
+    expect(roleAfterTier("Depth", "Buried Depth")).toBe("Buried");
+    expect(roleAfterTier("Star", "Starter At Risk")).toBe("Starter At Risk");
+    expect(roleAfterTier("Elite", "Workhorse")).toBe("Workhorse");
+    expect(roleAfterTier(null, "Starter At Risk")).toBe("Starter At Risk");
+    expect(roleAfterTier("Starter", " ")).toBeNull();
   });
 });
 

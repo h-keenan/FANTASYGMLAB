@@ -41,7 +41,7 @@ import SeasonStatsRows from './SeasonStatsRows';
 import { HeadlineTiles } from './StatRows';
 import UsageBlock from './UsageBlock';
 import { headlineRows } from '../lib/statRows';
-import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, valueLabelWithRank } from '../lib/playerQuickTop';
+import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, roleAfterTier, valueLabelWithRank } from '../lib/playerQuickTop';
 import ValuesCredit from './ValuesCredit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
@@ -458,7 +458,7 @@ export default function PlayerQuickViewSheet({
   const overview = overviewFacts([
     resolved?.on_bye_this_week ? byeText : null, // a bye this week comes first; any other bye waits its turn
     tierText,
-    scoped.opportunityLabel,
+    roleAfterTier(scoped.tier, scoped.opportunityLabel),
     ...headerTags.map((tag) => (tag.key === 'owner' && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
     rookie ? rookie.label : null,
     byeText,
