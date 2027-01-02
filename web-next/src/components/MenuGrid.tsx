@@ -36,13 +36,24 @@ export function MenuHeading({ children, action }: { children: ReactNode; action?
  * A grid of page icons for the header menu: five across (four under 360px, so a label never gets cut off). Each cell is one link of at least
  * 44px; the page you are on is marked (aria-current) and tapping it only closes the menu. Labels are short, the full name is the spoken one.
  */
+/** The page a link opens, or null for a link to a spot on a page. */
+const menuPath = (href: string): string | null => (href.includes("#") ? null : href.split("?")[0]!);
+
+/** The one path in the menu that is closest to where you are, or null. */
+export function currentMenuPath(hrefs: readonly string[], pathname: string): string | null {
+  return hrefs.map(menuPath).filter((p): p is string => p !== null && (pathname === p || pathname.startsWith(`${p}/`))).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
 export function MenuGrid({ items, onClose, label }: { items: readonly MenuGridItem[]; onClose: () => void; label: string }) {
   const pathname = usePathname() ?? "";
+  // One tile is "here": the closest match. A league's Home is the start of every other page's address, so matching each tile on its own
+  // lit Home up on the Team page too, and a lit tile ignores taps.
+  const current = currentMenuPath(items.map((i) => i.href), pathname);
   return (
     <nav aria-label={label} className="grid grid-cols-4 gap-1 min-[360px]:grid-cols-5" data-testid="menu-grid">
       {items.map((item) => {
-        const base = item.href.split("?")[0]!.split("#")[0]!;
-        const here = !item.href.includes("#") && (pathname === base || pathname.startsWith(`${base}/`));
+        const base = menuPath(item.href);
+        const here = base !== null && base === current;
         return (
           <Link
             key={item.key}
@@ -50,7 +61,7 @@ export function MenuGrid({ items, onClose, label }: { items: readonly MenuGridIt
             aria-label={item.pro ? `${item.name}, Pro` : item.name}
             aria-current={here ? "page" : undefined}
             onClick={(e) => {
-              if (here) e.preventDefault();
+              if (here && pathname === base) e.preventDefault();
               onClose();
             }}
             data-testid="menu-grid-cell"

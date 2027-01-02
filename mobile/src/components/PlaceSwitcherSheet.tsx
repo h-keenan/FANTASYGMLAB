@@ -12,6 +12,7 @@ import IconCircle from './IconCircle';
 import ListRow from './ListRow';
 import PlaceCrest from './PlaceCrest';
 import PressableScale from './PressableScale';
+import ProductCards from './ProductCards';
 import SegmentedControl from './SegmentedControl';
 import { Sheet } from './Sheet';
 import ToneBadge from './ToneBadge';
@@ -24,7 +25,7 @@ import { api } from '../lib/api';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { pageTopicColor } from '../lib/destinationAccent';
 import { isFounderSession } from '../lib/founderAnalytics';
-import { MENU_COPY, MENU_SIDES, acrossCells, buildDeskMenu, buildSimMenu, footProLabel, leagueCells, menuInHeading, menuShowAll, menuSideOf, playItems, simGridLeague, simLeagueCells, startCells, type MenuCell, type MenuSide } from '../lib/headerMenu.ts';
+import { MENU_COPY, acrossCells, buildDeskMenu, buildSimMenu, footProLabel, leagueCells, menuInHeading, menuShowAll, menuSideOf, playItems, productCards, simGridLeague, simLeagueCells, startCells, type MenuCell, type MenuSide } from '../lib/headerMenu.ts';
 import { placeButton, socialPlaceParams, type Place } from '../lib/headerPlace.ts';
 import { glanceCache } from '../lib/glanceStore';
 import { standingsFromGlance } from '../lib/glanceStandings.ts';
@@ -78,8 +79,8 @@ function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
   const { leagues: savedLeagues, failed, refetch } = useSavedLeagues();
   const { sources, reload: reloadSim } = useSwitcherSources(true);
   const [side, setSide] = useState<MenuSide>(() => menuSideOf(place));
-  // The Sim switches are read only once the Sim side is showing (never for the FantasyDesk side).
-  const simPlace: Place = side === 'sim' ? (menuSideOf(place) === 'sim' ? place : { kind: 'simHome', page: 'home' }) : place;
+  // The Sim switches are read for the Sim side and for the Fantasy Sim card's line (Daily is named only when the server has it on).
+  const simPlace: Place = menuSideOf(place) === 'sim' ? place : { kind: 'simHome', page: 'home' };
   const simSwitches = useSimSwitches(simPlace, true);
   const leagueId = place.kind === 'league' ? place.leagueId : '';
   const { lens, setLens } = useValuationLens(leagueId);
@@ -111,7 +112,7 @@ function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
   };
   const to = (name: string, params?: Record<string, unknown>) => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.popTo(name as never, params as never)));
   const lite: SavedLeagueLite[] = savedLeagues.map((r) => ({ league_id: r.league_id, league_name: r.league_name }));
-  const currentLine = place.kind === 'league' ? placeButton(place, { lensLabel }).line : null;
+  const currentLine = place.kind === 'league' ? placeButton(place, { lensLabel }).detail : null;
   // Record and place from the leagues glance already in memory (peek: no read of its own); without it the rows keep their old lines.
   const standings = useMemo(() => standingsFromGlance(glanceCache.peek()?.data), []);
   const input = { place, leagues: lite, sources, query, sport, currentLine, standings };
@@ -209,7 +210,14 @@ function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
 
   return (
     <>
-      <SegmentedControl options={MENU_SIDES.map((s) => ({ key: s.key, label: s.label }))} active={side} onChange={setSide} testID="menu-side" />
+      <ProductCards
+        cards={productCards(simSwitches)}
+        activeKey={side === 'sim' ? 'sim' : sport ?? 'football'}
+        onChoose={(card) => {
+          setSide(card.side);
+          if (card.side === 'desk') setSport(card.key);
+        }}
+      />
       {side === 'desk' ? (
         <>
           {desk.sports ? <SegmentedControl options={desk.sports.map((s) => ({ key: s.id, label: s.label }))} active={desk.sports.find((s) => s.active)?.id ?? ''} onChange={(k) => setSport(k)} testID="place-sport-row" /> : null}

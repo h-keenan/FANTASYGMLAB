@@ -5,6 +5,10 @@ import { SimGameContent } from "./SimGameContent";
 import { api } from "@/lib/api";
 import type { SimGame, SimGameOptionsResponse, SimGamePlayer, SimLineupResponse, SimOffseason } from "@/lib/simGame";
 
+vi.mock("@/context/ValuationLensContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/context/ValuationLensContext")>();
+  return { ...actual, useValuationLens: () => ({ lens: "Dynasty", setLens: vi.fn() }) };
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/supabase", () => ({
   supabase: { from: () => ({ select: () => Promise.resolve({ data: [{ league_id: "111", league_name: "Dynasty Dogs" }], error: null }) }) },

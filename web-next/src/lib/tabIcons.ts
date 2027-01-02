@@ -63,7 +63,11 @@ export const TAB_ICONS = {
   today: "sunny-outline",
   // What-If Simulator inside Games (dice); the Fantasy Sim destination uses `fantasySim`.
   sim: "dice-outline",
-  fantasySim: "custom-fantasy-sim",
+  // One product, one icon: Fantasy Sim is the controller wherever it is drawn (header, menu, side nav, orb, More).
+  fantasySim: "custom-controller",
+  controller: "custom-controller",
+  football: "custom-football",
+  basketball: "custom-basketball",
   pickem: "checkmark-done-outline",
   leagues: "layers-outline",
   exposure: "pie-chart-outline",
@@ -108,11 +112,23 @@ export interface CustomGlyphElement {
 }
 
 export const CUSTOM_TAB_GLYPHS: Record<string, CustomGlyphElement[]> = {
-  // Calendar with a play triangle: Fantasy Sim.
-  "custom-fantasy-sim": [
-    { tag: "rect", attrs: { x: 64, y: 96, width: 384, height: 352, rx: 48 } },
-    { tag: "path", attrs: { d: "M64 208h384M160 48v80M352 48v80" } },
-    { tag: "path", attrs: { d: "M224 272l96 56-96 56z" } },
+  // Game controller: Fantasy Sim, the one icon for that product.
+  "custom-controller": [
+    { tag: "rect", attrs: { x: 48, y: 144, width: 416, height: 224, rx: 100 } },
+    { tag: "path", attrs: { d: "M156 224v64M124 256h64" } },
+    { tag: "circle", attrs: { cx: 332, cy: 236, r: 16 }, fill: true },
+    { tag: "circle", attrs: { cx: 380, cy: 284, r: 16 }, fill: true },
+  ],
+  // Football with laces: the FantasyDesk product.
+  "custom-football": [
+    { tag: "path", attrs: { d: "M84 428C56 250 150 96 428 84c16 262-132 372-344 344z" } },
+    { tag: "path", attrs: { d: "M196 316 316 196M212 252l48 48M252 212l48 48" } },
+    { tag: "path", attrs: { d: "M96 330l86 86M330 96l86 86" } },
+  ],
+  // Basketball: a ball with seams. Drawn only once a basketball league exists.
+  "custom-basketball": [
+    { tag: "circle", attrs: { cx: 256, cy: 256, r: 196 } },
+    { tag: "path", attrs: { d: "M60 256h392M256 60v392M118 118c76 76 76 200 0 276M394 118c-76 76-76 200 0 276" } },
   ],
   // Checklist: three ticked lines. Moves, the ranked list of what to do.
   "custom-checklist": [

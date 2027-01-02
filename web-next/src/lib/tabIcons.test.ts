@@ -24,9 +24,9 @@ describe("tab icon registry", () => {
     expect(html).toContain('fill="currentColor"');
     expect(html).toContain(`href="${TAB_GLYPH_SPRITE_URL}#home-outline"`);
   });
-  it("renders the custom Fantasy Sim glyph", () => {
+  it("renders the controller as the Fantasy Sim glyph", () => {
     const html = renderToStaticMarkup(createElement(TabGlyph, { name: "fantasySim" }));
-    expect(html).toContain("M224 272l96 56-96 56z");
+    expect(html).toContain("M156 224v64M124 256h64"); // the controller: one product, one icon
     expect(html).toContain("<rect");
   });
 });

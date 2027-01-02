@@ -1,18 +1,22 @@
 "use client";
 
-import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useState, type ReactNode } from "react";
+import { PlaceButton } from "@/components/PlaceButton";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SimGlyph } from "@/components/SimGlyph";
 import { simStatusChips, simCompactSeason, simCompactWeek } from "@/lib/bottomNav";
 import { simFmtRecord, type SimGame } from "@/lib/simGame";
 import type { SimTab } from "@/lib/simGameFlow";
 
+const PlaceSwitcherSheet = dynamic(() => import("@/components/PlaceSwitcher").then((m) => m.PlaceSwitcherSheet), { ssr: false });
+
 export const SIM_ICON_BTN = "inline-flex shrink-0 items-center justify-center";
 export const SIM_ICON_STYLE = { width: "var(--touch-target-min)", height: "var(--touch-target-min)", color: "var(--color-text-secondary)" } as const;
 
 /**
  * The phone game header, on the same V2 anatomy as the Desk shell header (UI pass 7, docs/audits/2026-11-header-rewrite.md): ONE 52px row (back
- * to All games, your team as a tappable crest chip whose name wraps and never truncates, with the week, season and record as its second
+ * to All games, the product tile that opens the one header menu, your team as a tappable crest chip whose name wraps and never truncates, with the week, season and record as its second
  * line, the bell, search, the game menu). The glance chips used to be a ribbon row of their own under it; merged, the game chrome is one bar. Phones only (md:hidden); desktop keeps its own header. Mobile twin: mobile/src/components/SimGameHeader.tsx.
  */
 export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: { game: SimGame; onHub: () => void; onTeam: (teamId: string) => void; onMore: () => void; /** Search finds players of THIS game (the Players tab and its search box), not the real NFL. */ onSearch: () => void; bell?: ReactNode }) {
@@ -20,6 +24,9 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
   const season = simCompactSeason(game.dynasty);
   const drafting = game.phase === "draft";
   const showTeam = Boolean(you) && !drafting;
+  // The same product tile and menu as every other header: the controller says "Fantasy Sim", one tap opens the switcher.
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const place = { kind: "solo", gameId: game.id } as const;
   return (
     <header className="sim-game-header md:hidden" data-testid="sim-game-header">
       <div className="sim-game-header-row">
@@ -28,6 +35,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
             <path d="m15 18-6-6 6-6" />
           </svg>
         </button>
+        <PlaceButton compact place={place} open={switcherOpen} onOpen={() => setSwitcherOpen(true)} />
         {showTeam && you ? (
           <button type="button" className="sim-team-chip" onClick={() => you.team_id && onTeam(you.team_id)} data-testid="sim-team-chip">
             {/* Under 360px the crest steps aside so the team name gets the room (two lines at most); the name itself still says whose team it is. */}
@@ -50,7 +58,8 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
           <span className="flex-1" />
         )}
         {bell}
-        <button type="button" className={SIM_ICON_BTN} style={SIM_ICON_STYLE} onClick={onSearch} aria-label="Search players in this game">
+        {/* Under 360px the team name needs this room; the Players tab in the bottom bar opens the same search. */}
+        <button type="button" className={`${SIM_ICON_BTN}${showTeam ? " max-[359.98px]:hidden" : ""}`} style={SIM_ICON_STYLE} onClick={onSearch} aria-label="Search players in this game">
           <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
@@ -64,6 +73,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
           </svg>
         </button>
       </div>
+      {switcherOpen ? <PlaceSwitcherSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} place={place} /> : null}
     </header>
   );
 }

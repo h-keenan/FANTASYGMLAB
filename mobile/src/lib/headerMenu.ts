@@ -5,17 +5,48 @@
 // pages). The foot (Account, Pro) is the same on both. The lists of pages, their short grid labels and their order live here once, so the
 // phone sheet, the computer popover and the app sheet cannot drift apart; a page's full name and its Pro flag come from lib/navCatalog.ts,
 // the same catalog the More sheet and the side menu read. The leagues themselves come from lib/placeSwitcher.ts (buildSwitcher).
-import type { Place, SimSwitches } from "./headerPlace.ts";
+import { HEADER_SPORTS } from "./headerContext.model.ts";
+import { PRODUCT_LABEL, type Place, type ProductKey, type SimSwitches } from "./headerPlace.ts";
 import { navPage } from "./navCatalog.ts";
 import { buildSwitcher, type SwitcherInput, type SwitcherRow } from "./placeSwitcher.ts";
 
 export type MenuSide = "desk" | "sim";
 
-/** The two-part switch at the top. */
+/** The two sides of the menu, one per product family: FantasyDesk (real leagues) and Fantasy Sim. Kept as the menu's one-choice-of-two. */
 export const MENU_SIDES: readonly { key: MenuSide; label: string }[] = [
   { key: "desk", label: "FantasyDesk" },
   { key: "sim", label: "Fantasy Sim" },
 ];
+
+export interface ProductCard {
+  /** "football" (or another registered sport) for the desk side, "sim" for Fantasy Sim. */
+  key: string;
+  side: MenuSide;
+  product: ProductKey;
+  name: string;
+  /** The one short line under the name. */
+  line: string;
+}
+
+/** The line under the Fantasy Sim card: Daily is named only when the server has it on (the same switch playItems reads). */
+export function simCardLine(sim: Pick<SimSwitches, "daily">): string {
+  return sim.daily ? "Friends, solo, daily" : "Friends and solo";
+}
+
+/**
+ * The product cards at the top of the menu: one per sport that has data (the registry in headerContext.model.ts: football only today),
+ * then Fantasy Sim. Two cards today. A card is one choice of the group (radio semantics on both platforms).
+ */
+export function productCards(sim: Pick<SimSwitches, "daily">): ProductCard[] {
+  const sports = HEADER_SPORTS.filter((s) => s.hasData).map<ProductCard>((s) => ({
+    key: s.id,
+    side: "desk",
+    product: s.id === "basketball" ? "basketball" : "football",
+    name: s.label,
+    line: "Your real leagues",
+  }));
+  return [...sports, { key: "sim", side: "sim", product: "sim", name: PRODUCT_LABEL.sim, line: simCardLine(sim) }];
+}
 
 /** The side you are in opens first: any Fantasy Sim place is the Sim side, everything else is FantasyDesk. */
 export function menuSideOf(place: Place): MenuSide {

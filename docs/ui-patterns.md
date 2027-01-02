@@ -1969,14 +1969,19 @@ with `topicVar(topic)`, the app with `topicColor(colors, topic)` (`lib/destinati
 
 | Colour | Topics |
 | --- | --- |
-| accent | today, trades, leagues, account, display, legal |
+| accent | today, trades, leagues, account, display, legal, football |
 | information (same hue as accent) | news |
 | success | team, plan, scouting, privacy |
-| opportunity (teal) | waivers, games, sim, notifications, export |
-| diagnostic (violet) | players, tradeHistory, commissioner, help, session |
+| opportunity (teal) | waivers, games, notifications, export |
+| diagnostic (violet) | players, tradeHistory, commissioner, help, session, sim (Fantasy Sim, so it is not confused with football's accent) |
 | danger (the menu's coral) | matchup, draft, liveDraft |
 | premium (the menu's gold) | rankings, portfolio, social, pro |
-| warning (amber) | alerts |
+| warning (amber) | alerts, basketball (only once a basketball league exists) |
+
+Product tile (`ProductTile`, web and app): the header button, the menu's product cards and the solo game's header draw the product's icon
+(football, basketball, or the controller for every Fantasy Sim place) in the one icon tile look (`TILE_SIZE`, `TILE_RADIUS`, `TILE_TINT`, no
+outline), coloured by the product topic. The short line under the name names the product first in that colour ("Football · Dynasty",
+"Fantasy Sim · Friends"); the menu's two product cards (`productCards` in `lib/headerMenu.ts`) replace the FantasyDesk / Fantasy Sim switch.
 
 Rules:
 - A topic glyph may wear the menu's coral or gold as its identity colour. Red and yellow chips, badges and text still mean injuries,
