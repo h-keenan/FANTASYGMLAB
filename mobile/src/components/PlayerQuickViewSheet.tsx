@@ -16,7 +16,7 @@ import MetricCard from './MetricCard';
 import ModelRadarChart from './ModelRadarChart';
 import PercentileExplorerSheet from './PercentileExplorerSheet';
 import PlayerQuickTop, { type QuickTopNumber } from './PlayerQuickTop';
-import { PlayerQuickOverviewHead, PlayerQuickUsageRow } from './PlayerQuickOverviewHead';
+import { PlayerQuickDetails, PlayerQuickOverviewHead, PlayerQuickUsageRow } from './PlayerQuickOverviewHead';
 import { usePlayerLeagueActions } from './PlayerLeagueActions';
 import { LatestNewsSection } from './PlayerQuickViewNews';
 import { DepthChartSection } from './PlayerDepthInjury';
@@ -41,7 +41,7 @@ import SeasonStatsRows from './SeasonStatsRows';
 import { HeadlineTiles } from './StatRows';
 import UsageBlock from './UsageBlock';
 import { headlineRows } from '../lib/statRows';
-import { nextGameNumber, overviewLine, projectedNumber, quickAdvice, valueLabelWithRank } from '../lib/playerQuickTop';
+import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, valueLabelWithRank } from '../lib/playerQuickTop';
 import ValuesCredit from './ValuesCredit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
@@ -94,12 +94,12 @@ function tagToneColor(tone: 'success' | 'accent' | 'warning' | 'danger' | 'muted
   }
 }
 
-export function Section({ title, icon, right, children }: { title: string; icon?: React.ComponentProps<typeof SectionHeading>['icon']; right?: React.ReactNode; children: React.ReactNode }) {
+export function Section({ title, icon, info, right, children }: { title: string; icon?: React.ComponentProps<typeof SectionHeading>['icon']; info?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.section}>
-      <SectionHeading title={title} icon={icon} right={right} />
+      <SectionHeading title={title} icon={icon} info={info} right={right} />
       {children}
     </View>
   );
@@ -453,17 +453,21 @@ export default function PlayerQuickViewSheet({
   const advice = quickAdvice(sim ? sim.advice : model?.decision_fit_narrative);
   const rookie = rookieBadge(bio);
   const leagueNote = onWaivers ? 'Free agent in your league' : null;
-  const overview = overviewLine([
-    // The injury chip takes the age's place beside the team, so the age opens this line instead.
-    chip && age != null ? `Age ${age}` : null,
-    scoped.tier ? `${sentenceCase(scoped.tier)} tier` : null,
+  const byeText = byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null;
+  const tierText = scoped.tier ? `${sentenceCase(scoped.tier)} tier` : null;
+  const overview = overviewFacts([
+    resolved?.on_bye_this_week ? byeText : null, // a bye this week comes first; any other bye waits its turn
+    tierText,
     scoped.opportunityLabel,
     ...headerTags.map((tag) => (tag.key === 'owner' && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
     rookie ? rookie.label : null,
-    byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null,
+    byeText,
     leagueNote,
     ranks,
-  ], chip && age != null ? 4 : 3);
+  ]);
+  // Under Profile: the facts that have no badge of their own (the injury chip takes the age's place beside the team, so the age is here).
+  const details = overviewFacts([tierText, chip && age != null ? `Age ${age}` : null, byeText, leagueNote, ranks], Infinity);
+  const hasDetails = details.length > 0 || Boolean(scoped.opportunityLabel || headerTags.length > 0 || rookie || (injury && !chip));
   const overviewNotes = [
     ...(mismatch ? [mismatch] : []),
     ...(usageCaption ? [usageCaption] : []),
@@ -503,6 +507,11 @@ export default function PlayerQuickViewSheet({
       ) : null}
     </>
   );
+  const detailsSection = hasDetails ? (
+    <Section title="Details" info={helpLines.some(Boolean) && helpCopy.showsHelp ? <InfoMark label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'} beginnerOnly lines={helpLines} /> : null}>
+      <PlayerQuickDetails facts={details} chips={signalChips} />
+    </Section>
+  ) : null;
   // Sim: its own buttons (Add to trade, Put on the block). Desk: the main action, Compare and the "..." menu.
   const actionsRow = sim ? (
     sim.actions ? <View style={styles.actionRow} testID="pqv-actions">{sim.actions}</View> : null
@@ -549,12 +558,7 @@ export default function PlayerQuickViewSheet({
       label: 'Overview',
       render: () => (
         <>
-          <PlayerQuickOverviewHead
-            line={overview}
-            chips={signalChips}
-            notes={overviewNotes}
-            help={helpLines.some(Boolean) && helpCopy.showsHelp ? <InfoMark label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'} beginnerOnly lines={helpLines} /> : null}
-          />
+          <PlayerQuickOverviewHead facts={overview} notes={overviewNotes} />
           {sim?.overview ?? null}
           {isSim && realWorld.showDepthChart && sim?.depthChart !== undefined ? <DepthChartSection chart={sim.depthChart} idPrefix="simpqv" /> : null}
           {bodyGate ?? (
@@ -629,8 +633,9 @@ export default function PlayerQuickViewSheet({
             key: 'profile',
             label: 'Profile',
             render: () =>
-              !remote ? <View style={styles.body}>{sim?.profile ?? null}</View> : bodyGate ?? (
+              !remote ? <View style={styles.body}>{detailsSection}{sim?.profile ?? null}</View> : bodyGate ?? (
                 <View style={styles.body}>
+                  {detailsSection}
                   {sim?.profile ?? null}
                   {awards.length > 0 ? (
                     <Section title="Awards">

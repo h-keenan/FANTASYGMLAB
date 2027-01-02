@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { adviceDisplay, nextGameNumber, overviewLine, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop.ts";
+import { adviceDisplay, nextGameNumber, overviewFacts, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop.ts";
 
 const week = (over: Partial<QuickWeek> = {}): QuickWeek => ({ week: 10, opponent: "SEA", is_home: true, played: false, bye: false, opponent_defense_tier: "weak", projection: { status: "ok", point_estimate: 17.44 }, ...over });
 
@@ -38,8 +38,8 @@ test("is the trimmed server sentence, or nothing", () => {
 });
 test("is one line with a fade at half height and whole when pulled up (the tab bar must stay on a 667 high phone)", () => {
   const s = "A useful starter at RB2 while his hamstring is checked; check his status before kickoff.";
-  assert.deepEqual(adviceDisplay("peek", s), { lines: 1, fade: true });
-  assert.deepEqual(adviceDisplay("full", s), { lines: "all", fade: false });
+  assert.deepEqual(adviceDisplay("peek", s), { lines: 2 });
+  assert.deepEqual(adviceDisplay("full", s), { lines: "all" });
 });
 test("shows no sentence when there is none", () => {
   assert.equal(adviceDisplay("peek", null), null);
@@ -61,12 +61,12 @@ test("never writes an em-dash", () => {
   for (const s of all) assert.ok(!String(s).includes("—"));
 });
 
-test("shows three facts and counts the rest", () => {
-  assert.deepEqual(overviewLine(["Elite tier", "Workhorse", "On Lakeside Dynasty", "Rising", "Rookie"]), { parts: ["Elite tier", "Workhorse", "On Lakeside Dynasty"], more: 2 });
+test("shows the first three facts", () => {
+  assert.deepEqual(overviewFacts(["Elite tier", "Workhorse", "On Lakeside Dynasty", "Rising", "Rookie"]), ["Elite tier", "Workhorse", "On Lakeside Dynasty"]);
 });
 test("drops blanks and repeats", () => {
-  assert.deepEqual(overviewLine([null, "Elite tier", " ", "elite tier", false, undefined]), { parts: ["Elite tier"], more: 0 });
-  assert.deepEqual(overviewLine([]), { parts: [], more: 0 });
+  assert.deepEqual(overviewFacts([null, "Elite tier", " ", "elite tier", false, undefined]), ["Elite tier"]);
+  assert.deepEqual(overviewFacts([]), []);
 });
 
 test('quickLabelParts splits a caption at its dot and trims', () => {

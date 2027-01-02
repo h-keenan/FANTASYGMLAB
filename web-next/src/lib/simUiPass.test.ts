@@ -35,9 +35,12 @@ describe("review sections never collapse to an empty header", () => {
 describe("sim player sheet presentation", () => {
   const p = { projection: 20, next_projection: 21, projection_note: null, status: "healthy" as const, out_weeks: 0, floor: 10, ceiling: 31, adp: 12 };
   it("hero tiles replace Value and Usage with this week, rest of season and ADP, never a value", () => {
-    const tiles = simHeroTiles(p, { mean: 18.2, floor: 9, ceiling: 30 });
+    const tiles = simHeroTiles(p, { mean: 18.2, avg_floor: 15.1, avg_ceiling: 21.4 });
     expect(tiles.map((t) => t.label)).toEqual(["This week", "Rest of season", "ADP"]);
-    expect(tiles[1]).toMatchObject({ value: "18.2", note: "9.0-30.0 per game" });
+    expect(tiles[1]).toMatchObject({ value: "18.2", note: "15.1-21.4 average" });
+    // an older server sends no average range: show none, never one game's range again
+    expect(simHeroTiles(p, { mean: 18.2 })[1].note).toBe("");
+    expect(tiles[2]).toMatchObject({ value: "12", note: "" });
     expect(simHeroTiles(p)[1].value).toBe("—");
     expect(tiles.some((t) => /value/i.test(`${t.label} ${t.note}`))).toBe(false);
     expect(tiles[0].value).toBe("20.0");

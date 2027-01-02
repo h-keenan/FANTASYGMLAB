@@ -79,12 +79,10 @@ describe("PlayerQuickTop", () => {
 
   it("makes the sentence one faded line at half height and whole when pulled up", () => {
     const { unmount } = top({ snap: "peek" });
-    expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-lines", "1");
-    expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-fade", "true");
+    expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-lines", "2");
     unmount();
     top({ snap: "full" });
     expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-lines", "all");
-    expect(screen.getByTestId("pqv-advice")).not.toHaveAttribute("data-fade");
   });
 
   it("draws no sentence when there is none, and a skeleton line while it loads", () => {

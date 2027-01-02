@@ -1,46 +1,43 @@
 "use client";
 
-import { Collapse } from "@/components/ui/Presence";
-import { useId, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { TapForWhy } from "@/components/ui/TapForWhy";
 import { SkeletonBlock } from "@/components/Skeleton";
 import type { UsageTrend } from "@/lib/api";
-import type { OverviewLine } from "@/lib/playerQuickTop";
 import { sentenceCase, usageTrendTone } from "@/lib/playerQuickViewPresentation";
 
-/**
- * The first thing in the Overview tab: one quiet line of facts (tier, role, owner ...) with "+N" for the rest. Tapping "+N" opens the
- * full chip row (every fact as its own badge, each with its own explanation), tapping again closes it. Notes (the tier / role mismatch,
- * the depth-chart move) sit under the line. The beginner "?" sits beside the line, the first label on the tab.
- */
-export function PlayerQuickOverviewHead({ line, chips, notes, help }: { line: OverviewLine; chips: ReactNode; notes: readonly string[]; help?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
-  if (line.parts.length === 0 && notes.length === 0) return null;
+/** The first thing in the Overview tab: one quiet line of up to three facts (tier, role, owner ...), then the notes. Everything else about him is under Profile. */
+export function PlayerQuickOverviewHead({ facts, notes }: { facts: readonly string[]; notes: readonly string[] }) {
+  if (facts.length === 0 && notes.length === 0) return null;
   return (
     <section className="pqv-ov-head" aria-label="Player facts" data-testid="pqv-ov-head">
-      {line.parts.length > 0 ? (
-        <p className="pqv-ov-line">
-          <span data-testid="pqv-ov-line">{line.parts.join("\u00a0·\u00a0")}</span>
-          {line.more > 0 ? (
-            <button type="button" className="pqv-ov-more" aria-expanded={open} aria-controls={panelId} aria-label={open ? "Show fewer details" : `Show ${line.more} more details`} onClick={() => setOpen((v) => !v)}>
-              {open ? "Less" : `+${line.more}`}
-            </button>
-          ) : null}
-          {help}
+      {facts.length > 0 ? (
+        <p className="pqv-ov-line" data-testid="pqv-ov-line">
+          {facts.join("\u00a0· ")}
         </p>
       ) : null}
-      <Collapse open={open} id={panelId}>
-        <div className="pqv-signal-row" data-testid="pqv-signal-row">
-          {chips}
-        </div>
-      </Collapse>
       {notes.map((note) => (
         <p key={note} className="pqv-tier-mismatch-note">
           {note}
         </p>
       ))}
+    </section>
+  );
+}
+
+/** Every tag and fact he has, first in the Profile tab: the badges (each explains itself), the plain facts, and the beginner "?" beside the heading. */
+export function PlayerQuickDetails({ facts, chips, help }: { facts: readonly string[]; chips: ReactNode; help?: ReactNode }) {
+  return (
+    <section className="pqv-stat-season" data-testid="pqv-details">
+      <h3 className="flex items-center">
+        Details
+        {help}
+      </h3>
+      <div className="pqv-signal-row" data-testid="pqv-signal-row">
+        {chips}
+      </div>
+      {facts.length > 0 ? <p className="pqv-ov-line">{facts.join("\u00a0· ")}</p> : null}
     </section>
   );
 }

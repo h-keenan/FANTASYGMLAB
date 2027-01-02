@@ -770,6 +770,9 @@ export interface SimRosSummary {
   mean: number;
   floor: number;
   ceiling: number;
+  /** The range for his AVERAGE over the games left (floor / ceiling are one game's). Absent on an older server. */
+  avg_floor?: number | null;
+  avg_ceiling?: number | null;
   weeks_left: number;
   playable_weeks: number;
   bye_week: number | null;

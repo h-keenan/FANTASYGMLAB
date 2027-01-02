@@ -119,9 +119,10 @@ function pts(n: number | null | undefined): string {
 /**
  * The three numbers under a sim player's name in place of the real app's Value, next game and Projected (the sim never shows
  * the model's value and has no real usage feed): what he projects for his next game, for the rest of the season (a dash
- * until that answer arrives, so the row keeps its place) and where the market (ADP) has him.
+ * until that answer arrives, so the row keeps its place) and where the market (ADP) has him. The rest-of-season range is the one for his
+ * AVERAGE (narrower than one game's); an older server does not send it, and then no range shows, never the single game's again.
  */
-export function simHeroTiles(player: Pick<SimGamePlayer, "projection" | "next_projection" | "projection_note" | "status" | "out_weeks" | "floor" | "ceiling" | "adp">, ros?: Pick<SimRosSummary, "mean" | "floor" | "ceiling"> | null): SimTile[] {
+export function simHeroTiles(player: Pick<SimGamePlayer, "projection" | "next_projection" | "projection_note" | "status" | "out_weeks" | "floor" | "ceiling" | "adp">, ros?: Pick<SimRosSummary, "mean" | "avg_floor" | "avg_ceiling"> | null): SimTile[] {
   const out = player.projection_note === "out" || player.status === "out";
   const bye = player.projection_note === "bye" || (!out && player.status === "bye");
   const week: SimTile = out
@@ -132,11 +133,11 @@ export function simHeroTiles(player: Pick<SimGamePlayer, "projection" | "next_pr
   const adp: SimTile = {
     label: "ADP",
     value: player.adp != null ? String(Math.round(player.adp)) : "—",
-    note: player.adp == null ? "No ADP" : "Market pick",
+    note: player.adp == null ? "No ADP" : "",
     percentile: null,
   };
   const rest: SimTile = ros
-    ? { label: "Rest of season", value: pts(ros.mean), note: `${pts(ros.floor)}-${pts(ros.ceiling)} per game`, caption: ROS_CAPTION, percentile: null }
+    ? { label: "Rest of season", value: pts(ros.mean), note: ros.avg_floor != null && ros.avg_ceiling != null ? `${pts(ros.avg_floor)}-${pts(ros.avg_ceiling)} average` : "", caption: ROS_CAPTION, percentile: null }
     : { label: "Rest of season", value: "—", note: "", caption: ROS_CAPTION, percentile: null };
   return [week, rest, adp];
 }

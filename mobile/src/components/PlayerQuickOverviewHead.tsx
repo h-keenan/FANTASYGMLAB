@@ -1,59 +1,45 @@
-import React, { useMemo, useState, type ReactNode } from 'react';
+import React, { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import { Collapse } from './Presence';
-import PressableScale from './PressableScale';
 import SkeletonBlock from './Skeleton';
 import TapForWhy from './TapForWhy';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { UsageTrend } from '../lib/api';
-import type { OverviewLine } from '../lib/playerQuickTop';
 import { sentenceCase, usageTrendTone } from '../lib/usageTrendPresentation';
 import { FS, fontWeights, layout, radii, spacing, type ThemeColors } from '../theme';
 
-/**
- * The first thing in the Overview tab (twin of web PlayerQuickOverviewHead): one quiet line of facts (tier, role, owner ...) with "+N" for the
- * rest. Tapping "+N" opens the full chip row (every fact as its own badge, each with its own explanation), tapping again closes it. Notes (the
- * tier / role mismatch, the depth-chart move) sit under the line. The beginner "?" sits beside the line, the first label on the tab.
- */
-export function PlayerQuickOverviewHead({ line, chips, notes, help }: { line: OverviewLine; chips: ReactNode; notes: readonly string[]; help?: ReactNode }) {
+/** The first thing in the Overview tab (twin of web): one quiet line of up to three facts (tier, role, owner ...), then the notes. Everything else is under Profile. */
+export function PlayerQuickOverviewHead({ facts, notes }: { facts: readonly string[]; notes: readonly string[] }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [open, setOpen] = useState(false);
-  if (line.parts.length === 0 && notes.length === 0) return null;
+  if (facts.length === 0 && notes.length === 0) return null;
   return (
     <View style={styles.head} testID="pqv-ov-head">
-      {line.parts.length > 0 ? (
-        <View style={styles.lineRow}>
-          <AppText style={styles.line} testID="pqv-ov-line">
-            {line.parts.join('\u00a0·\u00a0')}
-          </AppText>
-          {line.more > 0 ? (
-            <PressableScale
-              onPress={() => setOpen((v) => !v)}
-              accessibilityRole="button"
-              accessibilityLabel={open ? 'Show fewer details' : `Show ${line.more} more details`}
-              accessibilityState={{ expanded: open }}
-              hitSlop={layout.touchMin / 4}
-              style={styles.more}
-            >
-              <AppText style={styles.moreText}>{open ? 'Less' : `+${line.more}`}</AppText>
-            </PressableScale>
-          ) : null}
-          {help}
-        </View>
+      {facts.length > 0 ? (
+        <AppText style={styles.line} testID="pqv-ov-line">
+          {facts.join('\u00a0· ')}
+        </AppText>
       ) : null}
-      <Collapse open={open}>
-        <View style={styles.chips} testID="pqv-signal-row">
-          {chips}
-        </View>
-      </Collapse>
       {notes.map((note) => (
         <AppText key={note} style={styles.note}>
           {note}
         </AppText>
       ))}
+    </View>
+  );
+}
+
+/** Every tag and fact he has, first in the Profile tab: the badges (each explains itself) and the plain facts. The heading and its "?" are the caller's Section. */
+export function PlayerQuickDetails({ facts, chips }: { facts: readonly string[]; chips: ReactNode }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  return (
+    <View style={styles.head} testID="pqv-details">
+      <View style={styles.chips} testID="pqv-signal-row">
+        {chips}
+      </View>
+      {facts.length > 0 ? <AppText style={styles.line}>{facts.join('\u00a0· ')}</AppText> : null}
     </View>
   );
 }

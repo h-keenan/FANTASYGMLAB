@@ -162,7 +162,7 @@ export function PlayerQuickTop({
       </div>
 
       {display ? (
-        <p className="pqv-advice" data-lines={display.lines} data-fade={display.fade || undefined} data-testid="pqv-advice">
+        <p className="pqv-advice" data-lines={display.lines} data-testid="pqv-advice">
           {advice}
         </p>
       ) : adviceLoading ? (

@@ -17,7 +17,7 @@ export const SAMPLE_LEAGUE_NAME = "Sample Dynasty League";
 export const SAMPLE_TEAM_NAME = "Demo Squad";
 export const SAMPLE_BANNER_TITLE = "Sample league";
 export const SAMPLE_BANNER_BODY = "Made-up data";
-export const SAMPLE_CONNECT_TITLE = "Connect your league to see yours";
+export const SAMPLE_CONNECT_TITLE = "See this for your own team";
 export const SAMPLE_CONNECT_BODY = "Real rosters, real values and verdicts that weigh your needs. Sleeper import takes about a minute.";
 export const SAMPLE_CTA_LABEL = "Connect your league";
 /** Where the CTA goes: the existing Add-a-league flow. */

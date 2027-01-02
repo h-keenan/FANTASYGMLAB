@@ -82,7 +82,7 @@ describe("SampleLeagueContent", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Trade" }));
     // One in the desktop rail (lg+) and one at the end of the tab (hidden from lg).
     const cta = screen.getAllByTestId("sample-connect-module")[0];
-    expect(cta.textContent).toContain("Connect your league to see yours");
+    expect(cta.textContent).toContain("See this for your own team");
     expect(cta.querySelector("a")?.getAttribute("href")).toBe("/connect-league");
   });
 

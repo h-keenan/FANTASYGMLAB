@@ -70,7 +70,7 @@ export function MatchupSummaryHero({
     <section
       data-testid="matchup-hero"
       className="enter-hero glass-surface glass-surface--primary flex flex-col gap-4 p-4"
-      style={{ backgroundImage: "linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%)" }}
+      style={{ backgroundImage: "linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%), var(--glass-under-tint)" }}
     >
       <ScoreHeadline title={hero.headline} detail={hero.detail} testId="matchup-headline" />
       <ScoreCard
