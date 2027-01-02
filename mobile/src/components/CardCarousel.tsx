@@ -1,14 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { LayoutAnimation, Platform, ScrollView, StyleSheet, UIManager, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import AppText from './AppText';
 import { swipeLockProps } from './swipeLock';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { railIndex, railPosition } from '../lib/cardRail';
-import { useReducedMotion } from '../lib/useMotion';
 import { FS, fontWeights, spacing } from '../theme';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
 
 const GAP = spacing.sm;
 /** What shows of the next card: its edge, never half a word. */
@@ -21,7 +18,6 @@ const PEEK = spacing.md;
 export default function CardCarousel({ children, label }: { children: React.ReactNode; label: string }) {
   const { colors } = useThemeMode();
   const { width: windowWidth } = useWindowDimensions();
-  const reduced = useReducedMotion();
   const cards = useMemo(() => React.Children.toArray(children), [children]);
   const [rowWidth, setRowWidth] = useState(0);
   const [index, setIndex] = useState(0);
@@ -30,13 +26,6 @@ export default function CardCarousel({ children, label }: { children: React.Reac
   const step = itemWidth + GAP;
   const at = Math.min(index, Math.max(0, cards.length - 1));
   const target = heights[at] ? heights[at] + GAP * 2 : 0;
-
-  const show = (next: number) => {
-    if (next === index) return;
-    // The height settles with the swipe; with reduced motion it just changes.
-    if (!reduced) LayoutAnimation.configureNext(LayoutAnimation.create(180, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
-    setIndex(next);
-  };
 
   return (
     <View onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
@@ -50,7 +39,7 @@ export default function CardCarousel({ children, label }: { children: React.Reac
           scrollEventThrottle={32}
           onScroll={(e) => {
             const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-            show(railIndex(contentOffset.x, step, cards.length, contentSize.width - layoutMeasurement.width));
+            setIndex(railIndex(contentOffset.x, step, cards.length, contentSize.width - layoutMeasurement.width));
           }}
           contentContainerStyle={styles.content}
           accessibilityLabel={label}
