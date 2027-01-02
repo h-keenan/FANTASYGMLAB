@@ -743,6 +743,15 @@ def team_roster(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any
 # --------------------------------------------------------------------- inbox
 
 
+DRAFT_OFFER_ENDS = "This offer ends when one of its picks is used, or when the draft ends."
+
+
+def open_draft_offer_fields(kind: str = "swap") -> dict[str, Any]:
+    """The ``draft`` block of an offer that is still open (a friends league's inbox: an offer that can no longer be applied is not listed at all)."""
+
+    return {"draft": {"kind": kind, "open": True, "ended": None, "ended_text": None, "ends_text": DRAFT_OFFER_ENDS}}
+
+
 def _draft_offer_fields(snap: GameSnapshot, state: GameState, o: Mapping[str, Any]) -> dict[str, Any]:
     """An offer made during a draft: still open or not, and if not why, in words. Additive; absent on every other offer."""
 
@@ -753,7 +762,7 @@ def _draft_offer_fields(snap: GameSnapshot, state: GameState, o: Mapping[str, An
     open_, why = game_draft_trade.offer_state(snap, state, dict(o))
     words = {"pick_used": "This offer ended: one of its picks was used.", "moved": "This offer ended: a player in it moved.",
              "on_clock": "This offer ended: one of its picks is on the clock now."}
-    ends = "This offer ends when one of its picks is used, or when the draft ends."
+    ends = DRAFT_OFFER_ENDS
     return {"draft": {"kind": o.get("kind", "swap"), "open": open_, "ended": None if open_ else why, "ended_text": None if open_ else words.get(why, "This offer ended."),
                       "ends_text": ends}}
 

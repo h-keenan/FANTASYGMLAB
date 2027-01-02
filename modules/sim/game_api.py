@@ -897,7 +897,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         _, _, row, snap, state = load(user, _gid(game_id))
         if not snap.settings.dtrade_v:
             return _env(pro, state, "not_available")
-        return {**_env(pro, state), **view.draft_assets(snap, state)}
+        return {**_env(pro, state), **view.draft_assets(snap, state), "roster_teams": home.league_rosters(snap, state, seedof(row, state))["teams"]}
 
     def _finish_response(pro, row, snap, state, dctx, em, made, completed, recap, seed):
         owners = state.owner_map()

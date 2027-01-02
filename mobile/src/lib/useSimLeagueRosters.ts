@@ -13,13 +13,15 @@ export type SimLeagueRostersState =
  * trade partner list. Refetches when `tick` changes (a move was made) or `attempt` is bumped (retry). Pass
  * `enabled: false` to hold the request until the view is opened. Twin of web-next's useSimLeagueRosters.
  */
-export function useSimLeagueRosters(gameId: string, tick: number, attempt = 0, enabled = true): SimLeagueRostersState {
+export function useSimLeagueRosters(gameId: string, tick: number, attempt = 0, enabled = true, inDraft = false): SimLeagueRostersState {
   const [state, setState] = useState<{ key: string; value: SimLeagueRostersState } | null>(null);
   const key = `${gameId}:${tick}:${attempt}`;
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    Promise.resolve(api.getSimLeagueRosters(gameId)).then(
+    // In a draft the rosters page has no answer; the draft's trade assets carry every team in the same shape.
+    const load = inDraft ? Promise.resolve(api.getSimDraftTradeAssets(gameId)).then((b) => ({ ...b, teams: b.roster_teams })) : Promise.resolve(api.getSimLeagueRosters(gameId));
+    load.then(
       (body) => {
         if (cancelled) return;
         setState({ key, value: !body || body.reason || !body.teams ? { status: 'error', message: body?.reason ? body.message || simGameReasonMessage(body.reason, body) : undefined } : { status: 'ready', teams: body.teams } });
@@ -31,7 +33,7 @@ export function useSimLeagueRosters(gameId: string, tick: number, attempt = 0, e
     return () => {
       cancelled = true;
     };
-  }, [gameId, key, enabled]);
+  }, [gameId, key, enabled, inDraft]);
   // Keep showing the last good data while a refresh is in flight (no flash to a skeleton after a move).
   if (!state) return { status: 'loading' };
   if (state.key !== key && state.value.status === 'error') return { status: 'loading' };

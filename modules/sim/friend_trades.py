@@ -1060,6 +1060,12 @@ def _same_open_offer(rows: Sequence[Mapping[str, Any]], deal: tuple[Any, ...]) -
     return min(twins, key=lambda r: (str(r["created_at"]), str(r["id"]))) if twins else None
 
 
+def _runs_out(league: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, Any]:
+    """When an open offer runs out, for the reply. An offer made while a draft is on has no week to show: it ends when a pick or player in it is gone."""
+
+    return {} if draft_trades(league) else {"expires_after_week": int(row["expires_week"]) - 1}
+
+
 def _answer_existing(ctx: Ctx, made: Mapping[str, Any]) -> dict[str, Any]:
     """The answer to an offer that was already made: the same success a double tap gets, with the existing offer's id."""
 
@@ -1068,7 +1074,7 @@ def _answer_existing(ctx: Ctx, made: Mapping[str, Any]) -> dict[str, Any]:
         from modules.sim import friend_ai_trades as fai  # late: it reads this module
 
         extra = fai.reply_extras(ctx.league, made)
-    return reply(trade_id=made["id"], status=OPEN, duplicate=True, week=int(made["week"]), expires_after_week=int(made["expires_week"]) - 1, **extra)
+    return reply(trade_id=made["id"], status=OPEN, duplicate=True, week=int(made["week"]), **_runs_out(ctx.league, made), **extra)
 
 
 def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
@@ -1082,7 +1088,7 @@ def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
         extra = fai.reply_extras(ctx.league, row)
     if ok:
         _alert_offer(ctx, row)
-        return reply(trade_id=row["id"], status=OPEN, duplicate=False, week=int(row["week"]), expires_after_week=int(row["expires_week"]) - 1, **extra)
+        return reply(trade_id=row["id"], status=OPEN, duplicate=False, week=int(row["week"]), **_runs_out(ctx.league, row), **extra)
     if err != CONFLICT:
         raise SimStoreError(err)
     made = row_of(ctx.leagues, ctx.lid, str(row["id"]))

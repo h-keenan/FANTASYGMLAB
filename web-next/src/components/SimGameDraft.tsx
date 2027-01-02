@@ -627,7 +627,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const tradeClock = game.daily ? "" : draft.on_the_clock?.is_you ? `You are on the clock ${clockText(secondsLeft)}` : `On the clock: ${draft.on_the_clock?.name ?? "a team"}. You pick in ${draft.picks_until_you} ${draft.picks_until_you === 1 ? "pick" : "picks"}.`;
   const tradePanel = tradeOpen && (tradeSeen || panel === "trade" || wide) ? (
     <div hidden={!wide && panel !== "trade"}>
-      <SimDraftTrade ctx={ctx} draft={draft} clockLine={wide ? null : tradeClock} onGoToPick={() => setPanel("clock")} />
+      <SimDraftTrade ctx={ctx} onClock={Boolean(draft.on_the_clock?.is_you) && draft.status === "in_progress"} rules={draft.trade?.rules} clockLine={wide ? null : tradeClock} onGoToPick={() => setPanel("clock")} />
     </div>
   ) : null;
 

@@ -614,7 +614,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       )}
       {tradeOpen && (tradeSeen || panel === 'trade') ? (
         <View style={panel === 'trade' ? undefined : { display: 'none' }}>
-          <SimDraftTrade ctx={ctx} draft={draft} clockLine={tradeClock} onGoToPick={() => setPanel('clock')} />
+          <SimDraftTrade ctx={ctx} onClock={Boolean(draft.on_the_clock?.is_you) && draft.status === 'in_progress'} rules={draft.trade?.rules} clockLine={tradeClock} onGoToPick={() => setPanel('clock')} />
         </View>
       ) : null}
       {panel === 'board' ? board : panel === 'clock' || panel === 'trade' ? null : side()}

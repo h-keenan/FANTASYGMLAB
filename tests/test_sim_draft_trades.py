@@ -358,3 +358,22 @@ def test_a_rookie_draft_starts_a_new_offer_count_and_a_traded_rookie_pick_is_mad
     made = {m["pick"]: m["team"] for m in st.offseason["picks"]}
     assert st.offseason["stage"] == "cutdown" and len(made) == len(off["order"])
     assert made[mine] == ai and made[theirs] == user
+
+
+def test_the_builder_gets_every_team_in_the_rosters_page_shape_from_the_draft_assets_while_the_rosters_route_still_waits():
+    from tests.test_sim_game_api import hdr, make_app, new_game
+
+    client, _, _ = make_app()
+    gid = new_game(client, user_slot=4)["game"]["id"]
+    assets = client.get(f"/v1/sim/games/{gid}/draft/trade-assets", headers=hdr()).json()
+    assert len(assets["roster_teams"]) == len(assets["teams"]) == 12
+    need = {"team_id", "name", "is_you", "persona", "power_rank", "positions", "needs", "surplus", "top_assets", "players"}
+    assert all(need <= set(t) for t in assets["roster_teams"])
+    assert client.get(f"/v1/sim/games/{gid}/league/rosters", headers=hdr()).json()["reason"] == "wrong_phase"  # the old answer stays for everyone else
+    # every other read the trade panel makes in a draft answers (inbox, preview) and none says wrong_phase
+    inbox = client.get(f"/v1/sim/games/{gid}/inbox", headers=hdr()).json()
+    assert inbox["ok"] is True
+    me = next(t for t in assets["teams"] if t["is_you"])
+    other = next(t for t in assets["teams"] if not t["is_you"])
+    body = {"partner": other["team_id"], "give": [me["picks"][1]["id"]], "get": [other["picks"][1]["id"]]}
+    assert client.post(f"/v1/sim/games/{gid}/trades/preview", json=body, headers=hdr()).json()["reason"] in ("", "draft_roster")

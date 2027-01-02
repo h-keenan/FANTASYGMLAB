@@ -832,7 +832,7 @@ export function SimTradesTab({
   const kit = useLeagueTradeKit(ctx);
   // One roster read feeds the offer chips (your needs, their needs) and the best fits under the inbox.
   const [teamsAttempt, setTeamsAttempt] = useState(0);
-  const rosters = useSimLeagueRosters(ctx.gameId, ctx.tick, teamsAttempt);
+  const rosters = useSimLeagueRosters(ctx.gameId, ctx.tick, teamsAttempt, true, ctx.game.phase === "draft");
   const rosterTeams = rosters.status === "ready" ? rosters.teams : undefined;
   // A league with no AI trades and no trades between people has nothing here to open.
   if (!ctx.caps.ai_trades && !ctx.caps.people_trades) return <EmptyState title="Trades are not open yet" subtitle="Trades between managers will show up here." />;
@@ -843,7 +843,7 @@ export function SimTradesTab({
       {kit?.failed && !centre ? <RefreshFailedStrip text="Could not load the league's trade rules. Try again." onRetry={kit.reload} /> : null}
       {centre ? (
         <div className="flex flex-col gap-1" data-testid="trades-league-notes">
-          {tradeRulesShown(centre) ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="trades-rules">{tradeRulesLine(centre)}</p> : null}
+          {tradeRulesShown(centre) && ctx.game.phase !== "draft" ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="trades-rules">{tradeRulesLine(centre)}</p> : null}
           {tradesPausedLine(centre) ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="trades-paused">{tradesPausedLine(centre)}</p> : null}
         </div>
       ) : null}

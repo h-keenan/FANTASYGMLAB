@@ -3,12 +3,12 @@
 import { Button } from "@/components/Button";
 import { SimTradesTab } from "@/components/SimGameTrades";
 import type { SimCtx } from "@/components/SimGameParts";
-import type { SimDraftState } from "@/lib/simGame";
 
 /** The words above the draft room's trade panel. One place, so the website and the app say the same thing. */
 export const DRAFT_TRADE_WORDS = {
   goToPick: "Go to my pick",
   title: "Trade",
+  rules: "Trade later picks, future picks and drafted players. The pick on the clock can't be traded.",
 } as const;
 
 /**
@@ -18,8 +18,7 @@ export const DRAFT_TRADE_WORDS = {
  * once opened (the caller hides it) so a half-built offer is not lost when your turn comes and you go and make the pick. On a computer the clock card is already on the
  * same page, so `clockLine` is null there and the strip only says the rule.
  */
-export function SimDraftTrade({ ctx, draft, clockLine, onGoToPick }: { ctx: SimCtx; draft: SimDraftState; clockLine: string | null; onGoToPick: () => void }) {
-  const onClock = Boolean(draft.on_the_clock?.is_you) && draft.status === "in_progress";
+export function SimDraftTrade({ ctx, onClock, rules = DRAFT_TRADE_WORDS.rules, clockLine, onGoToPick }: { ctx: SimCtx; /** It is your pick now (the button that goes back to it shows). */ onClock: boolean; rules?: string | null; clockLine: string | null; onGoToPick: () => void }) {
   return (
     <div className="flex flex-col gap-3" data-testid="draft-trade-panel">
       <div className="glass-surface flex flex-col gap-2 p-3" data-testid="draft-trade-clock">
@@ -29,7 +28,7 @@ export function SimDraftTrade({ ctx, draft, clockLine, onGoToPick }: { ctx: SimC
             {onClock ? <Button size="sm" onClick={onGoToPick}>{DRAFT_TRADE_WORDS.goToPick}</Button> : null}
           </div>
         ) : null}
-        {draft.trade?.rules ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{draft.trade.rules}</p> : null}
+        {rules ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{rules}</p> : null}
       </div>
       <SimTradesTab ctx={ctx} seed={null} onSeedUsed={() => undefined} />
     </div>

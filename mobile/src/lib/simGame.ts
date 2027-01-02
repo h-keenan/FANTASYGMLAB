@@ -279,6 +279,8 @@ export interface SimDraftTradeAssetsResponse extends SimGameEnvelope {
   teams?: { team_id: string; name: string; is_you: boolean; picks: SimPickAsset[]; players: SimGamePlayer[] }[];
   locked_pick?: string | null;
   rules?: string;
+  /** Every team in the shape of the rosters page (one read feeds both the picks and the partner list of the builder). */
+  roster_teams?: SimLeagueRosterTeam[];
 }
 
 export type SimPickSlotHint = "early" | "mid" | "late";

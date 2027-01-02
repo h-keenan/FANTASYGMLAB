@@ -46,6 +46,7 @@ ANSWER_COMMAND = "ai:answer"
 DRAFT_ANSWER_SECONDS = 5
 SEAT_STEP = 7919  # each person's offers are searched under their own seed, so the same AI teams do not offer the same week to everybody
 ANSWER_TEXT = "The AI team answers within a day, and always before the next game. You will see the answer here."
+DRAFT_ANSWER_TEXT = "The AI team answers in a few seconds. You will see the answer here."
 
 
 # ------------------------------------------------------------------ the clock
@@ -88,7 +89,7 @@ def reply_extras(league: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str,
     """What an offer to an AI team tells the person who made it: that an AI team answers it, and when to look."""
 
     at = answer_at(league, row)
-    return {"to_ai": True, "answer_by": iso(at) if at else None, "paused": bool(league.get("paused_at")), "answer_text": ANSWER_TEXT}
+    return {"to_ai": True, "answer_by": iso(at) if at else None, "paused": bool(league.get("paused_at")), "answer_text": DRAFT_ANSWER_TEXT if ft.draft_trades(league) else ANSWER_TEXT}
 
 
 # --------------------------------------------------------------- views of the table

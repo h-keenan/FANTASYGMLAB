@@ -175,3 +175,60 @@ def test_a_pick_cannot_be_taken_back_once_the_player_was_traded():
     assert tpost(env, other, lid, f"{out['trade_id']}/accept")["status"] == "accepted"
     assert post(env, "host", lid, "pause")["ok"]
     assert post(env, "host", lid, "undo")["reason"] == "player_traded"
+
+
+def test_the_league_draft_gives_the_trade_panel_everything_it_reads_and_nothing_else_opens_early():
+    env, lid, users = room()
+    base = f"/v1/sim/leagues/{lid}"
+
+    def read(path, user="host"):
+        return env.client.get(base + path, headers={"Authorization": user}).json()
+
+    game = read("/game")
+    assert game["ok"] and game["game"]["phase"] == "draft" and game["game"]["can_trade"] is True
+    assert game["capabilities"]["closed"] is False and game["capabilities"]["next_game_at"] is None  # the draft timer is not a game
+    assets = read("/game/draft/trade-assets")
+    assert assets["ok"] and len(assets["roster_teams"]) == 12 and assets["locked_pick"] not in {p["id"] for t in assets["teams"] for p in t["picks"]}
+    assert read("/game/inbox")["ok"] and read("/trades")["open"] is True
+    me = next(t for t in assets["teams"] if t["is_you"])
+    other = next(t for t in assets["teams"] if not t["is_you"])
+    body = {"partner": other["team_id"], "give": [me["picks"][3]["id"]], "get": [other["picks"][3]["id"]]}
+    assert env.client.post(base + "/game/trades/preview", json=body, headers={"Authorization": "host"}).json()["ok"] is True
+    # the rest of the game pages still wait for the season, and a stranger gets nothing
+    assert read("/game/league/rosters")["reason"] == "league_not_playing"
+    assert read("/game/draft/trade-assets", "nobody")["reason"] in ("not_member", "league_not_found", "league_not_playing")
+
+
+def test_a_league_draft_without_the_version_and_a_real_league_have_no_trade_assets():
+    env, lid, users = room()
+    row = env.store.get(lid)
+    env.store.set_league(lid, {"settings": {k: v for k, v in row["settings"].items() if k != "dtrade_v"}})
+    out = env.client.get(f"/v1/sim/leagues/{lid}/game/draft/trade-assets", headers={"Authorization": "host"}).json()
+    assert out["reason"] == "league_not_playing"
+
+
+def test_the_draft_room_says_when_it_has_a_trade_tab():
+    env, lid, users = room()
+    assert env.client.get(f"/v1/sim/leagues/{lid}/draft", headers={"Authorization": "host"}).json()["trade"] == {"open": True}
+
+
+def test_an_offer_made_in_a_league_draft_has_no_week_to_run_out_and_says_when_it_ends():
+    env, lid, users = room()
+    tid, mine, theirs = swap(env, lid)
+    base = f"/v1/sim/leagues/{lid}"
+    got = env.client.get(base + "/game/inbox", headers={"Authorization": "u1"}).json()["items"]
+    assert len(got) == 1 and got[0]["draft"]["open"] is True and "draft ends" in got[0]["draft"]["ends_text"]
+    out = env.client.get(base + "/game/inbox", headers={"Authorization": "host"}).json()["outgoing"]
+    assert out and out[0]["draft"]["open"] is True
+    made = tpost(env, "host", lid, "offer", partner=tid_of(env, lid, "u1"), give=[picks(env, lid, "host")[6]], get=[picks(env, lid, "u1")[6]])
+    assert "expires_after_week" not in made  # no "runs out after week 1" in a draft
+
+
+def test_an_offer_to_an_ai_team_in_a_league_draft_says_it_is_answered_in_seconds():
+    env, lid, users = room()
+    assets = env.client.get(f"/v1/sim/leagues/{lid}/game/draft/trade-assets", headers={"Authorization": "host"}).json()
+    held = {tid_of(env, lid, u) for u in users}
+    ai = next(t for t in assets["teams"] if t["team_id"] not in held)
+    me = next(t for t in assets["teams"] if t["is_you"])
+    out = tpost(env, "host", lid, "offer", partner=ai["team_id"], give=[me["picks"][6]["id"]], get=[ai["picks"][6]["id"]])
+    assert out["ok"] and "a few seconds" in out["answer_text"]

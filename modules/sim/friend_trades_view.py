@@ -89,7 +89,7 @@ def offer_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, row: Mapping[str, A
         "fair": {"read": read.get("read", "even"), "favors_team_id": favors, "text": ft.fair_text(read, names)},
         "closed_reason": closed_reason, "closed_text": CLOSED_TEXT.get(closed_reason or "", "") if closed_reason else "",
     }
-    if status == ft.OPEN:
+    if status == ft.OPEN and not ft.draft_trades(ctx.league):  # an offer made in a draft has no week to run out: it ends when a pick or player in it is gone
         out["expires_after_week"] = int(row["expires_week"]) - 1
         out["games_left"] = max(0, int(row["expires_week"]) - state.week)
     held = status in (ft.REVIEW, ft.APPLYING) and row.get("review_result") == "held"  # a real league: agreed, waiting for the week to settle

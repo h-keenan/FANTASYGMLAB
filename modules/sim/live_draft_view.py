@@ -227,6 +227,8 @@ def room(store: LeagueStore, league_id: str, user_id: str, now: datetime, *, q: 
         "add_time": host and r["state"] in ("live", "paused") and r["extra_n"] != state.pick_index, "start_now": host and r["state"] == "scheduled",
         "settings": host and r["state"] == "scheduled", "pick_time": host and r["state"] in ("scheduled", "paused"), "auto_all": host and r["state"] == "scheduled"}}
     out["league_started"] = state.status != "drafting"
+    if snap.settings.dtrade_v and not real and tid is not None:  # the draft room shows its Trade tab (a new random league only)
+        out["trade"] = {"open": state.status == "drafting" and r["state"] in ("live", "paused")}
     if real:
         out["caps"] = dict(REAL_CAPS)
     return out

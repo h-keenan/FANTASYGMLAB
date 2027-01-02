@@ -855,7 +855,7 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
   const offers = ctx.game.pending?.inbox ?? 0;
   // One roster read feeds the offer chips (your needs, their needs) and the best fits under the inbox.
   const [teamsAttempt, setTeamsAttempt] = useState(0);
-  const rosters = useSimLeagueRosters(ctx.gameId, ctx.tick, teamsAttempt);
+  const rosters = useSimLeagueRosters(ctx.gameId, ctx.tick, teamsAttempt, true, ctx.game.phase === 'draft');
   const rosterTeams = rosters.status === 'ready' ? rosters.teams : undefined;
   const [prevSeed, setPrevSeed] = useState(seed);
   if (seed && seed !== prevSeed) {
@@ -871,7 +871,7 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
       {kit?.failed && !centre ? <RefreshFailedStrip text="Could not load the league's trade rules. Try again." onRetry={kit.reload} /> : null}
       {centre ? (
         <View style={common.tight} testID="trades-league-notes">
-          {tradeRulesShown(centre) ? <AppText style={common.muted} testID="trades-rules">{tradeRulesLine(centre)}</AppText> : null}
+          {tradeRulesShown(centre) && ctx.game.phase !== 'draft' ? <AppText style={common.muted} testID="trades-rules">{tradeRulesLine(centre)}</AppText> : null}
           {tradesPausedLine(centre) ? <AppText style={common.muted} testID="trades-paused">{tradesPausedLine(centre)}</AppText> : null}
         </View>
       ) : null}
