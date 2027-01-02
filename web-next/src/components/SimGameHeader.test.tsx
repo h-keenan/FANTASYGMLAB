@@ -5,6 +5,13 @@ import type { SimGame } from "@/lib/simGame";
 
 import { SimGameHeader, SimStatusChips } from "./SimGameHeader";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/gm-game", useSearchParams: () => new URLSearchParams("game=g1") }));
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: null, loading: false, signOut: vi.fn() }) }));
+vi.mock("@/context/ValuationLensContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/context/ValuationLensContext")>();
+  return { ...actual, useValuationLens: () => ({ lens: "Dynasty", setLens: vi.fn() }) };
+});
+
 const game = {
   id: "g1",
   phase: "regular",
@@ -16,6 +23,15 @@ const game = {
 } as unknown as SimGame;
 
 describe("SimGameHeader", () => {
+  it("shows the Fantasy Sim controller tile and opens the one header menu", async () => {
+    render(<SimGameHeader game={game} onHub={() => {}} onTeam={() => {}} onMore={() => {}} onSearch={() => {}} />);
+    const tile = screen.getByTestId("place-button-compact");
+    expect(tile).toHaveAttribute("aria-label", "Fantasy Sim, Solo game. Switch league or game");
+    expect(screen.getByTestId("product-tile-sim")).toBeInTheDocument();
+    fireEvent.click(tile);
+    expect(await screen.findByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+  });
+
   it("is one line: back, week + season, team chip, search, menu", () => {
     const onHub = vi.fn();
     const onTeam = vi.fn();

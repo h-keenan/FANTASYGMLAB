@@ -7,6 +7,10 @@ import { api } from "@/lib/api";
 import { __resetScrollLock } from "@/lib/scrollLock";
 import type { SimDraftState, SimGame, SimGameOptionsResponse, SimGamePlayer, SimHomeResponse, SimLineupResponse, SimTeamRosterResponse } from "@/lib/simGame";
 
+vi.mock("@/context/ValuationLensContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/context/ValuationLensContext")>();
+  return { ...actual, useValuationLens: () => ({ lens: "Dynasty", setLens: vi.fn() }) };
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/gm-game" }));
 
 // The overlay runtime's own scroll restore (and its hold) can be switched off to prove the page's scroll memory holds on its own.

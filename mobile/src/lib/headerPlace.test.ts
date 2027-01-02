@@ -21,13 +21,15 @@ const sources = (over: Partial<SwitcherSources> = {}): SwitcherSources => ({ lea
 const base = { place: league, leagues: saved(2), sources: sources(), query: "", sport: null as string | null };
 
 it("the header button says where you are", () => {
-  assert.deepEqual(placeButton(league, { lensLabel: "Dynasty", teams: 12 }), { title: "Corner Booth", line: "Dynasty, 12 teams", crest: { kind: "league", seed: "L1" }, ariaLabel: "Corner Booth, Dynasty, 12 teams. Switch league or game" });
-  assert.equal(placeButton(league, { lensLabel: "Redraft" }).line, "Redraft");
-  assert.equal(placeButton(league, { lensLabel: "Dynasty", sportLabel: "Football" }).line, "Football, Dynasty");
-  assert.deepEqual([placeButton({ kind: "all" }).title, placeButton({ kind: "all" }).line], ["Your leagues", null]);
+  assert.deepEqual(placeButton(league, { lensLabel: "Dynasty", teams: 12 }), { title: "Corner Booth", product: "football", productLabel: "Football", detail: "Dynasty, 12 teams", line: "Football · Dynasty, 12 teams", crest: { kind: "league", seed: "L1" }, ariaLabel: "Corner Booth, Football, Dynasty, 12 teams. Switch league or game" });
+  assert.equal(placeButton(league, { lensLabel: "Redraft" }).line, "Football · Redraft");
+  assert.equal(placeButton(league, { lensLabel: "Dynasty", sport: "basketball" }).line, "Basketball · Dynasty");
+  assert.equal(placeButton(league, { lensLabel: "Dynasty", sport: "basketball" }).product, "basketball");
+  assert.deepEqual([placeButton({ kind: "all" }).title, placeButton({ kind: "all" }).line], ["Your leagues", "Football"]);
   assert.deepEqual([placeButton(simHome).title, placeButton(simHome).line], ["Fantasy Sim", "Home"]);
   assert.equal(placeButton({ kind: "simHome", page: "friends" }).line, "Social");
-  assert.deepEqual([placeButton(simLeague, { simName: "Sunday Crew", simKind: "friends" }).title, placeButton(simLeague, { simName: "Sunday Crew", simKind: "friends" }).line], ["Sunday Crew", "Fantasy Sim, friends"]);
+  assert.deepEqual([placeButton(simLeague, { simName: "Sunday Crew", simKind: "friends" }).title, placeButton(simLeague, { simName: "Sunday Crew", simKind: "friends" }).line], ["Sunday Crew", "Fantasy Sim · Friends"]);
+  assert.equal(placeButton(simLeague, { simName: "Sunday Crew", simKind: "friends" }).ariaLabel, "Sunday Crew, Fantasy Sim, friends. Switch league or game");
   // Before the Sim reads answer the league still has a name and a line.
   assert.deepEqual([placeButton(simLeague).title, placeButton(simLeague).line], ["Sim league", "Fantasy Sim"]);
 });

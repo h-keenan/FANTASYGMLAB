@@ -14,7 +14,7 @@ import { trackFeatureUse } from "@/lib/analytics";
 import { importProviderOf, trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
 import { trackConnectCta, trackConnectPlatform, trackLeaguesFound } from "@/lib/connectAnalytics";
 import { HeroCard, HeroLinks, HeroUsernameForm } from "@/components/LandingHeroCard";
-import { CONNECT_CHECKING_SLOW_MS, connectCheckingLines } from "@/lib/connectChecking";
+import { CONNECT_CHECKING_LABEL, CONNECT_CHECKING_SLOW_MS, connectCheckingLines } from "@/lib/connectChecking";
 import { readLandingDraft } from "@/lib/landingHeroField";
 import { redeemWaitingReferral } from "@/lib/referralRedeemWeb";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
@@ -728,9 +728,9 @@ function SleeperUsernameImport({
     return (
       <div className="flex flex-col gap-3 motion-in" data-motion="in" data-testid="league-picker">
         {hero ? (
-          <button type="button" onClick={backToUsername} className="tap-link flex items-center self-start text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}>
-            <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;{CONNECT_STEP_BACK_LABEL}
-          </button>
+          <Button variant="ghost" size="sm" flush onClick={backToUsername}>
+            <Icon name="chevron-left" size="sm" /> {CONNECT_STEP_BACK_LABEL}
+          </Button>
         ) : null}
         <h2 style={{ font: "var(--font-card-title)" }}>
           Found {leagues.length} leagues for {username.trim()}
@@ -822,7 +822,7 @@ function SleeperUsernameImport({
         {CONNECT_FIELD_LABEL}
         <Input value={username} onChange={(event) => setUsername(event.target.value)} placeholder={CONNECT_PLACEHOLDER} autoCapitalize="none" autoCorrect="off" {...usernameError.field} />
       </label>
-      <Button type="submit" loading={loading}>
+      <Button type="submit" loading={loading} loadingLabel={CONNECT_CHECKING_LABEL}>
         {submitLabel ?? CONNECT_PRIMARY_LABEL}
       </Button>
       <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
@@ -830,7 +830,7 @@ function SleeperUsernameImport({
       </p>
       <div role="status" aria-live="polite" className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="connect-status">
         {checkingLines.map((line) => (
-          <p key={line} className="m-0">
+          <p key={line} className={line === CONNECT_CHECKING_LABEL ? "sr-only" : "m-0"}>
             {line}
           </p>
         ))}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 
-import { MENU_LEAGUES_SHOWN, MENU_SIDES, acrossCells, buildDeskMenu, buildSimMenu, footProLabel, leagueCells, menuInHeading, menuShowAll, menuSideOf, simGridLeague, startCells, windowLeagues } from "./headerMenu.ts";
+import { MENU_LEAGUES_SHOWN, MENU_SIDES, productCards, simCardLine, acrossCells, buildDeskMenu, buildSimMenu, footProLabel, leagueCells, menuInHeading, menuShowAll, menuSideOf, simGridLeague, startCells, windowLeagues } from "./headerMenu.ts";
 import { EMPTY_SWITCHER_SOURCES, type SavedLeagueLite } from "./placeSwitcher.ts";
 import type { Place } from "./headerPlace.ts";
 
@@ -11,6 +11,9 @@ const base = { place: league("L1"), leagues: saved(3), sources: EMPTY_SWITCHER_S
 
 it("the switch names the two sides and opens on the side you are in", () => {
   assert.deepEqual(MENU_SIDES.map((s) => s.label), ["FantasyDesk", "Fantasy Sim"]);
+  // The two product cards: football only has data today, so exactly two; Daily is named only when it is on.
+  assert.deepEqual(productCards({ daily: true }).map((c) => [c.key, c.name, c.line]), [["football", "Football", "Your real leagues"], ["sim", "Fantasy Sim", "Friends, solo, daily"]]);
+  assert.equal(simCardLine({ daily: false }), "Friends and solo");
   assert.equal(menuSideOf(league("L1")), "desk");
   assert.equal(menuSideOf({ kind: "all" }), "desk");
   for (const p of [{ kind: "simHome", page: "home" }, { kind: "simLeague", id: "S", section: "home" }, { kind: "solo", gameId: "G" }] as Place[]) assert.equal(menuSideOf(p), "sim");

@@ -38,7 +38,7 @@ test('the switcher sheet closes before it navigates, never changes the page by c
   assert.match(sheet, /onRetry=\{\(\) => void refetch\(\)\}/);
   assert.match(sheet, /onRetry=\{reloadSim\}/);
   assert.doesNotMatch(sheet, /['"`]Retry['"`]/);
-  assert.match(sheet, /MENU_SIDES/);
+  assert.match(sheet, /productCards\(/); // the two product cards replaced the FantasyDesk / Fantasy Sim switch
   assert.match(sheet, /MENU_COPY\.addLeague/);
   assert.match(sheet, /startCells\(\)/);
   assert.match(sheet, /MENU_COPY\.valueView/);

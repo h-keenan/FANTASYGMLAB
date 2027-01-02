@@ -41,7 +41,7 @@ describe("ShellHeader", () => {
     const identity = screen.getByTestId("league-identity");
     expect(identity).toHaveTextContent("The Revivalry Dynasty Superflex League of Champions");
     expect(identity).toHaveTextContent("Dynasty");
-    expect(screen.getByTestId("crest-league")).toBeInTheDocument();
+    expect(screen.getByTestId("product-tile-football")).toBeInTheDocument();
     // The page name is for screen readers only (the bottom pill names the page).
     expect(screen.getByTestId("shell-title")).toHaveClass("sr-only");
     await waitFor(() => expect(supabase.from).toHaveBeenCalled());
@@ -50,8 +50,8 @@ describe("ShellHeader", () => {
   it("football output is unchanged: subline, aria-label, no switcher, no ribbon", async () => {
     render(<ShellHeader actions={null} />);
     const identity = screen.getByTestId("league-identity");
-    expect(identity).toHaveAttribute("aria-label", "The Revivalry Dynasty Superflex League of Champions, Dynasty. Switch league or game");
-    expect(identity.querySelector(".text-caption")?.textContent?.trim()).toBe("Dynasty");
+    expect(identity).toHaveAttribute("aria-label", "The Revivalry Dynasty Superflex League of Champions, Football, Dynasty. Switch league or game");
+    expect(identity.querySelector(".text-caption")?.textContent?.trim()).toBe("Football ·\u00a0Dynasty");
     expect(screen.queryByTestId("sport-switcher")).toBeNull();
     expect(screen.queryByTestId("header-ribbon")).toBeNull();
     await waitFor(() => expect(supabase.from).toHaveBeenCalled());
@@ -102,7 +102,7 @@ describe("ShellHeader", () => {
     await waitFor(() => expect(screen.getAllByTestId("place-row")).toHaveLength(3));
     expect(screen.getByRole("link", { name: /Add a league/ })).toHaveAttribute("href", "/connect-league");
     expect(screen.getByRole("link", { name: /Try the sample league/ })).toHaveAttribute("href", "/sample-league");
-    fireEvent.click(screen.getByRole("tab", { name: "Fantasy Sim" }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Fantasy Sim/ }));
     expect(await screen.findByRole("button", { name: /Fantasy Sim home/ })).toBeInTheDocument();
     // 2 leagues: no search field (it shows from 6).
     expect(screen.queryByRole("searchbox", { name: "Search leagues" })).toBeNull();

@@ -85,12 +85,17 @@ export function placeHome(place: Place): Place {
 
 // ----------------------------------------------------------------------------------------------------------------- the header button
 
+/** The three products the header can name. The key is also the topic (lib/topicColors.ts) that colours the tile and the product name. */
+export type ProductKey = "football" | "basketball" | "sim";
+
+export const PRODUCT_LABEL: Record<ProductKey, string> = { football: "Football", basketball: "Basketball", sim: SIM_TITLE };
+
 export interface PlaceButtonInfo {
   /** The real league's value view ("Dynasty"), when known. */
   lensLabel?: string | null;
   teams?: number | null;
-  /** The sport's name, only once more than one sport has data. */
-  sportLabel?: string | null;
+  /** The saved league's sport ("football", "basketball"); missing is football. */
+  sport?: string | null;
   /** A shared Sim league's name and kind, when the Sim reads have answered. */
   simName?: string | null;
   simKind?: "friends" | "ranked" | "real" | null;
@@ -100,48 +105,68 @@ export interface PlaceButtonInfo {
 
 export interface PlaceButtonModel {
   title: string;
-  /** The short line under the title, or null for none. */
+  /** Which product tile the button draws: football or basketball for FantasyDesk places, the controller for every Fantasy Sim place. */
+  product: ProductKey;
+  /** The product's name, drawn first in its colour on the short line; null when the title already is the product (Sim home, solo game). */
+  productLabel: string | null;
+  /** What follows the product name ("Dynasty, 12 teams", "Friends"), or null. */
+  detail: string | null;
+  /** The whole short line as plain text ("Football · Dynasty"), or null for none. */
   line: string | null;
-  /** What the crest is drawn from: a league crest, a Sim crest, or the overview / Sim glyph. */
+  /** What the crest is drawn from; the menu rows still draw it (PlaceCrest). */
   crest: { kind: "league" | "sim" | "all" | "simHome"; seed: string; seat?: string | number | null };
   ariaLabel: string;
 }
 
 const SIM_PAGE_LINE: Record<SimPage, string> = { home: "Home", leagues: "Leagues", friends: "Social", daily: "Daily Season", gauntlet: "The Gauntlet" };
+const LINE_SEPARATOR = " \u00b7 ";
 
-/** The one header button: crest, name, and a short line under it ("Dynasty, 12 teams"). Outside any league it says "Your leagues". */
+/** The product a place belongs to: every Fantasy Sim place is the Sim; a real league is its sport (football unless it says basketball). */
+export function productOf(place: Place, sport?: string | null): ProductKey {
+  if (place.kind === "simHome" || place.kind === "simLeague" || place.kind === "solo") return "sim";
+  return place.kind === "league" && sport === "basketball" ? "basketball" : "football";
+}
+
+/** The one header button: product tile, name, and a short line under it that names the product first ("Football · Dynasty"). */
 export function placeButton(place: Place, info: PlaceButtonInfo = {}): PlaceButtonModel {
+  const product = productOf(place, info.sport);
   let title: string;
-  let line: string | null;
+  let productLabel: string | null = PRODUCT_LABEL[product];
+  let detail: string | null;
   let crest: PlaceButtonModel["crest"];
   switch (place.kind) {
     case "all":
       title = YOUR_LEAGUES_TITLE;
-      line = null;
+      detail = null;
       crest = { kind: "all", seed: "all" };
       break;
     case "league":
       title = place.leagueName;
-      line = [info.sportLabel || null, info.lensLabel || null, info.teams ? `${info.teams} teams` : null].filter(Boolean).join(", ") || null;
+      detail = [info.lensLabel || null, info.teams ? `${info.teams} teams` : null].filter(Boolean).join(", ") || null;
       crest = { kind: "league", seed: place.leagueId };
       break;
     case "simHome":
       title = SIM_TITLE;
-      line = SIM_PAGE_LINE[place.page];
+      productLabel = null;
+      detail = SIM_PAGE_LINE[place.page];
       crest = { kind: "simHome", seed: "sim" };
       break;
     case "simLeague":
       title = info.simName || "Sim league";
-      line = info.simKind === "real" ? "Real NFL league" : info.simKind === "friends" ? "Fantasy Sim, friends" : info.simKind === "ranked" ? "Fantasy Sim, ranked" : SIM_TITLE;
+      detail = info.simKind === "real" ? "Real NFL league" : info.simKind === "friends" ? "Friends" : info.simKind === "ranked" ? "Ranked" : null;
       crest = info.simCrest ? { kind: "sim", seed: info.simCrest.name, seat: info.simCrest.seat } : { kind: "sim", seed: info.simName || place.id };
       break;
     case "solo":
       title = SIM_TITLE;
-      line = "Solo game";
+      productLabel = null;
+      detail = "Solo game";
       crest = { kind: "simHome", seed: "sim" };
       break;
   }
-  return { title, line, crest, ariaLabel: `${title}${line ? `, ${line}` : ""}. Switch league or game` };
+  const ariaDetail = place.kind === "simLeague" && info.simKind !== "real" && detail ? detail.toLowerCase() : detail;
+  const line = [productLabel, detail].filter(Boolean).join(LINE_SEPARATOR) || null;
+  const spoken = [title, productLabel, ariaDetail].filter(Boolean).join(", ");
+  return { title, product, productLabel, detail, line, crest, ariaLabel: `${spoken}. Switch league or game` };
 }
 
 // --------------------------------------------------------------------------------------------------------------------- the bottom bar

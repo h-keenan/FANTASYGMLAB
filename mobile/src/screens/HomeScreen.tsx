@@ -13,6 +13,7 @@ import { leagueSlots, needsReplace, pickHint, pickLimit, replaceFailedMessage, s
 import { redeemWaitingReferral } from '../lib/referralRedeemApp';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
   FlatList,
   InteractionManager,
@@ -78,7 +79,7 @@ import {
   planSaves,
   toggleLeague,
 } from '../lib/connectFlow';
-import { CONNECT_CHECKING_SLOW_MS, connectCheckingLines } from '../lib/connectChecking';
+import { CONNECT_CHECKING_LABEL, CONNECT_CHECKING_SLOW_MS, connectCheckingLines } from '../lib/connectChecking';
 import { glanceRecordParts, glanceSectionState, type LeagueGlance } from '../lib/leaguesGlance';
 import { isCacheableGlance } from '../lib/glanceCache';
 import { continueInStats, LEAGUE_ROW_COPY, leagueStatusLabel, leagueStatusTone } from '../lib/leagueRowView';
@@ -138,21 +139,22 @@ interface SavedLeague {
 }
 
 /**
- * "Checking Sleeper…" at once while a lookup runs, and after CONNECT_CHECKING_SLOW_MS a second line that it is taking longer than
- * usual. Announced politely by screen readers (live region). Words: lib/connectChecking.ts, the twin of the web's.
+ * After CONNECT_CHECKING_SLOW_MS of a running lookup, a line that it is taking longer than usual (live region). "Checking Sleeper…"
+ * itself shows inside the button (Button `loadingLabel`); here it is only spoken. Words: lib/connectChecking.ts, the twin of the web's.
  */
 function CheckingNote({ busy }: { busy: boolean }) {
   const { colors } = useThemeMode();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (!busy) return;
+    AccessibilityInfo.announceForAccessibility(CONNECT_CHECKING_LABEL);
     const timer = setTimeout(() => setSlow(true), CONNECT_CHECKING_SLOW_MS);
     return () => {
       clearTimeout(timer);
       setSlow(false);
     };
   }, [busy]);
-  const lines = connectCheckingLines(busy, slow ? CONNECT_CHECKING_SLOW_MS : 0);
+  const lines = connectCheckingLines(busy, slow ? CONNECT_CHECKING_SLOW_MS : 0).filter((line) => line !== CONNECT_CHECKING_LABEL);
   if (lines.length === 0) return null;
   return (
     <AppText accessibilityLiveRegion="polite" style={{ fontSize: FS.label, lineHeight: 19, color: colors.textSecondary }}>
@@ -1301,6 +1303,7 @@ export default function HomeScreen({ navigation, route }: Props) {
               confirmDisabled={addOptions != null && addOptions.length > 1 && (addSelected.length === 0 || needsReplace(slots, addSelected))}
               onConfirm={() => void (addOptions && addOptions.length > 1 ? connectSelected() : findLeagues())}
               confirmLoading={addBusy}
+              confirmLoadingLabel={addOptions && addOptions.length > 1 ? undefined : CONNECT_CHECKING_LABEL}
             />
 
             </>

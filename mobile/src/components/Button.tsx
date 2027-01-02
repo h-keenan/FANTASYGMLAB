@@ -5,6 +5,7 @@ import PressableScale from './PressableScale';
 import type { HapticIntent } from '../lib/hapticCore';
 import { buttonHaptic } from '../lib/pressHaptics';
 import { buttonA11y } from '../lib/buttonA11y';
+import { withAlpha } from '../lib/tradeSideLabels';
 
 import AppText from './AppText';
 import { Icon } from './Icon';
@@ -30,6 +31,7 @@ export default function Button({
   variant = 'primary',
   disabled = false,
   loading = false,
+  loadingLabel,
   disabledReason,
   size = 'md',
   style,
@@ -44,6 +46,8 @@ export default function Button({
   variant?: ButtonVariant;
   disabled?: boolean;
   loading?: boolean;
+  /** Short words beside the spinner while it works ("Checking Sleeper…"). Room for them is kept from the start, so the width never changes. Mirrors web. */
+  loadingLabel?: string;
   /** Why the button is disabled ("Pick one to continue"). Shown as a short line under it while disabled. Mirrors web. */
   disabledReason?: string;
   size?: 'sm' | 'md';
@@ -58,8 +62,8 @@ export default function Button({
   /** A shared Icon after the label (web: `Add now in Sleeper <Icon arrow-up-right>`); takes the label's ink color, decorative. */
   trailingIcon?: IconName;
 }) {
-  const { colors, isDark } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const showDisabled = disabled && !loading;
   // With a reason line the caller's style (margins, width, flex) belongs to the wrapper alone; on both it was applied twice.
   const withReason = Boolean(disabled && disabledReason);
@@ -89,7 +93,21 @@ export default function Button({
         <AppText style={[styles.text, (size === 'sm' || variant === 'ghost') && styles.textSm, { color: inkColor }]}>{label}</AppText>
         {trailingIcon ? <Icon name={trailingIcon} size="sm" color={inkColor} /> : null}
       </View>
-      {loading ? <ActivityIndicator color={inkColor} style={styles.spinner} /> : null}
+      {loadingLabel ? (
+        // A zero-height copy keeps the button wide enough for the working words before they show.
+        <View style={styles.reserve} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <WorkingRow label={loadingLabel} color={inkColor} small={size === 'sm' || variant === 'ghost'} styles={styles} />
+        </View>
+      ) : null}
+      {loading ? (
+        loadingLabel ? (
+          <View style={styles.working} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <WorkingRow spinning label={loadingLabel} color={inkColor} small={size === 'sm' || variant === 'ghost'} styles={styles} />
+          </View>
+        ) : (
+          <ActivityIndicator color={inkColor} style={styles.spinner} />
+        )
+      ) : null}
     </PressableScale>
   );
   if (withReason) {
@@ -103,9 +121,18 @@ export default function Button({
   return button;
 }
 
-function createStyles(colors: ThemeColors, isDark: boolean) {
-  // Web --color-surface-muted: pure black in dark, the pale chip fill in light.
-  const mutedFill = isDark ? colors.background : colors.backgroundElevated;
+function WorkingRow({ label, color, small, spinning = false, styles }: { label: string; color: string; small: boolean; spinning?: boolean; styles: ReturnType<typeof createStyles> }) {
+  return (
+    <View style={styles.workingRow}>
+      {spinning ? <ActivityIndicator size="small" color={color} /> : <View style={styles.spinnerRoom} />}
+      <AppText style={[styles.text, small && styles.textSm, { color }]}>{label}</AppText>
+    </View>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  // One disabled look in both themes (web: --btn-disabled-fill / --btn-disabled-edge): a flat grey fill, a faint edge, grey words.
+  const disabledLook = { backgroundColor: withAlpha(colors.textPrimary, 0.12), borderWidth: 1, borderColor: withAlpha(colors.textPrimary, 0.1) };
   return StyleSheet.create({
     labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
     labelHidden: { opacity: 0 },
@@ -127,10 +154,13 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.borderStrong },
     ghost: { backgroundColor: 'transparent' },
     danger: { backgroundColor: colors.dangerStrong },
-    // Hairline so a disabled filled button never reads as a loose label (web: inset box-shadow).
-    primaryDisabled: { backgroundColor: mutedFill, borderWidth: 1, borderColor: colors.borderStrong },
-    dangerDisabled: { backgroundColor: mutedFill, borderWidth: 1, borderColor: colors.borderStrong },
-    secondaryDisabled: {},
+    primaryDisabled: disabledLook,
+    dangerDisabled: disabledLook,
+    secondaryDisabled: disabledLook,
+    reserve: { height: 0, overflow: 'hidden' },
+    working: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+    workingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+    spinnerRoom: { width: 20 },
     ghostDisabled: {},
     reasonWrap: { gap: spacing.xs },
     reason: { fontSize: FS.label, color: colors.textTertiary, textAlign: 'center' },

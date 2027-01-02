@@ -513,7 +513,7 @@ function TileRow({ title, players, highlightPlayerId, help }: { title: string; p
   return (
     <section className="flex flex-col gap-2">
       <SectionHeading icon="addDrop" topic="waivers" help={help}>{title}</SectionHeading>
-      <div className="desk-wrap flex gap-3 overflow-x-auto pb-1">
+      <div className="desk-wrap card-rail gap-3">
         {players.map((player) => (
           <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
             <PlayerTile position={player.position ?? ""} player={player} note={player.team ?? undefined} />
@@ -730,7 +730,7 @@ export function WaiversContent({
     bestAvailable.length > 0 ? (
       <section className="flex flex-col gap-2" aria-labelledby="snapshot-heading">
         <SectionTitle id="snapshot-heading" icon="stats" topic="waivers">{WAIVER_COPY.positionSnapshot}</SectionTitle>
-        <div className="desk-wrap flex gap-3 overflow-x-auto pb-1">
+        <div className="desk-wrap card-rail gap-3">
           {bestAvailable.map(({ position: pos, player, count }) => (
             <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} />
           ))}

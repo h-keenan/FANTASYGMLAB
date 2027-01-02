@@ -94,25 +94,25 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
   // The accessible name starts with the visible text (WCAG 2.5.3), then adds the plain-language detail.
   const advanceText = confirming ? "Advance anyway" : simAdvanceButtonLabel(game);
   return (
-    <div className="sim-action-bar action-pill max-md:relative md:sticky md:inset-x-auto md:bottom-4 md:mx-auto md:flex md:w-full md:items-center md:justify-between md:gap-4 md:px-4 md:py-2" data-testid="sim-action-bar">
+    <div className="sim-action-bar action-pill max-md:relative md:sticky md:inset-x-auto md:bottom-4 md:mx-auto md:flex md:w-full md:flex-wrap md:items-center md:justify-between md:gap-4 md:px-4 md:py-2" data-testid="sim-action-bar">
       {confirming && state.confirm && !paywalled ? (
-        <div className="sim-advance-confirm px-4 pt-1.5 text-center text-xs font-bold md:flex-1 md:p-0 md:text-left md:text-sm" role="alertdialog" aria-label="Confirm advance" data-testid="sim-advance-confirm" style={{ color: "var(--color-warning)" }}>
+        <div className="sim-advance-confirm px-4 pt-1.5 text-center text-xs font-bold md:basis-full md:p-0 md:text-left md:text-sm" role="alertdialog" aria-label="Confirm advance" data-testid="sim-advance-confirm" style={{ color: "var(--color-warning)" }}>
           <p>{state.confirm}</p>
           {onTab ? (
-            <p className="mt-1 flex justify-center gap-3 md:justify-start">
-              <button type="button" className="tap-link underline" onClick={() => { setConfirming(false); onTab("team"); }}>Fill from bench</button>
-              <button type="button" className="tap-link underline" onClick={() => { setConfirming(false); onTab("players"); }}>Free agents</button>
-              <button type="button" className="tap-link underline" onClick={() => setConfirming(false)}>Cancel</button>
+            <p className="mt-1 flex flex-wrap justify-center gap-x-4 whitespace-nowrap md:justify-start">
+              <Button variant="ghost" size="sm" flush onClick={() => { setConfirming(false); onTab("team"); }}>Fill from bench</Button>
+              <Button variant="ghost" size="sm" flush onClick={() => { setConfirming(false); onTab("players"); }}>Free agents</Button>
+              <Button variant="ghost" size="sm" flush onClick={() => setConfirming(false)}>Cancel</Button>
             </p>
           ) : null}
         </div>
       ) : state.warning && !state.reason && !paywalled ? (
-        <p className="max-md:hidden px-4 pt-1.5 text-center text-xs font-bold md:flex-1 md:p-0 md:text-left md:text-sm" style={{ color: "var(--color-warning)" }} role="status" data-testid="sim-advance-warning">
+        <p className="max-md:hidden px-4 pt-1.5 text-center text-xs font-bold md:min-w-64 md:flex-1 md:p-0 md:text-left md:text-sm" style={{ color: "var(--color-warning)" }} role="status" data-testid="sim-advance-warning">
           {state.warning}
         </p>
       ) : null}
       {state.reason && !paywalled ? (
-        <p id={reasonId} className="px-4 pt-1.5 text-center text-xs font-bold md:flex-1 md:p-0 md:text-left md:text-sm" style={{ color: "var(--color-warning)" }} role="status">
+        <p id={reasonId} className="px-4 pt-1.5 text-center text-xs font-bold md:min-w-64 md:flex-1 md:p-0 md:text-left md:text-sm" style={{ color: "var(--color-warning)" }} role="status">
           {state.reason}
         </p>
       ) : confirming && state.confirm && !paywalled ? null : state.warning && !paywalled ? null : (
@@ -123,11 +123,11 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
         </p>
       )}
       <PillMorph segment={phoneSegment ?? plan.segment} orb={orb}>
-      <div className="mx-auto flex max-w-3xl items-center gap-2 max-md:p-0 md:mx-0 md:max-w-none md:flex-none md:gap-2 md:p-0">
+      <div className="mx-auto flex max-w-3xl items-center gap-2 max-md:p-0 md:mx-0 md:max-w-none md:flex-none md:flex-wrap md:gap-2 md:p-0">
         {plan.simTo ? (
-          <Button variant="secondary" size="sm" className="min-w-0 shrink-0 max-md:flex-col max-md:gap-0 max-md:self-stretch max-md:px-2" disabled={advancing} onClick={onSimTo} aria-label="Sim to..." data-testid="sim-to-button">
+          <Button variant="secondary" size="sm" className={`min-w-0 shrink-0 max-md:flex-col max-md:gap-0 max-md:self-stretch max-md:px-2${confirming ? " md:hidden" : ""}`} disabled={advancing} onClick={onSimTo} aria-label="Sim to..." data-testid="sim-to-button">
             <SimGlyph name="matchup" size={16} />
-            <span className="text-xs leading-4 md:ml-1.5">Sim to<span className="max-md:hidden">...</span></span>
+            <span className="max-md:text-xs max-md:leading-4 md:ml-1.5">Sim to<span className="max-md:hidden">...</span></span>
           </Button>
         ) : null}
         {plan.inlineAction ? (
@@ -136,7 +136,7 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
             <span className="pill-inline-label ml-1.5">{plan.inlineAction.label}</span>
           </Button>
         ) : null}
-        <Button className="max-md:hidden" variant="secondary" size="sm" loading={auto.busy} disabled={auto.optimal || paywalled} onClick={auto.run} aria-label={auto.optimal ? "Lineup is optimal" : "Auto-set best lineup"}>
+        <Button className="shrink-0 whitespace-nowrap max-md:hidden" variant="secondary" size="sm" loading={auto.busy} disabled={auto.optimal || paywalled} onClick={auto.run} aria-label={auto.optimal ? "Lineup is optimal" : "Auto-set best lineup"}>
           <SimGlyph name={auto.optimal ? "check" : "checklist"} size={16} />
           <span className="ml-1.5">{auto.optimal ? "Optimal" : "Auto-set"}</span>
         </Button>
