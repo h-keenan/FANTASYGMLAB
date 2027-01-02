@@ -10,7 +10,7 @@ import { Button } from "@/components/Button";
 import { Input, PasswordInput } from "@/components/Input";
 import { OAuthButton } from "@/components/OAuthButton";
 import { SESSION_ENDED_NOTICE } from "@/lib/sessionEnded";
-import { AUTH_OFFLINE_MESSAGE, continueWithEmail, plainAuthError, NO_MATCH_MESSAGE, PASSWORD_HINT, PASSWORD_MIN_LENGTH, WRONG_PASSWORD_MESSAGE } from "@/lib/emailSignIn";
+import { ACCOUNT_QUESTION, AUTH_OFFLINE_MESSAGE, continueWithEmail, CREATE_ACCOUNT, NEW_HERE, plainAuthError, NO_MATCH_MESSAGE, PASSWORD_HINT, PASSWORD_MIN_LENGTH, RESET_MY_PASSWORD, TRY_PASSWORD_AGAIN, WRONG_PASSWORD_MESSAGE } from "@/lib/emailSignIn";
 
 /**
  * Ports modules/account_ui.py's render_mobile_auth_entry sign-in/create-
@@ -72,7 +72,9 @@ export interface SignInHeading {
   title: string;
   description?: string;
 }
-const AGE_HEADING: SignInHeading = { title: "One quick check", description: "Only for new accounts. Asked before anything is created." };
+/** A guest making an account: the age check alone. */
+const AGE_HEADING: SignInHeading = { title: "One quick check", description: "Asked before your account is created." };
+const ACCOUNT_HEADING: SignInHeading = { title: ACCOUNT_QUESTION, description: NO_MATCH_MESSAGE };
 const AGE_HEADING_OAUTH: SignInHeading = { title: "One quick check", description: "Asked before you continue." };
 
 export function SignInForm({
@@ -214,23 +216,23 @@ export function SignInForm({
 
   /**
    * The one sequence the app shares (lib/emailSignIn): sign in; only when that fails for a reason other than being offline,
-   * confirm age and then create the account. `ageOk` is true right after the person passed the gate on this form.
+   * ask whether they are new, confirm age, and only then create the account. `isNew` is true right after they said so on this form.
    */
-  const runEmailSignIn = async (ageOk: boolean) => {
+  const runEmailSignIn = async (isNew: boolean) => {
     const outcome = await continueWithEmail({
       email,
       password,
       signIn,
       signUp,
-      confirmAgeBeforeSignUp: () => ageOk || ageConfirmed || hasPassedAgeGate(),
+      confirmNewAccount: () => isNew,
     }).catch((): Awaited<ReturnType<typeof continueWithEmail>> => ({ kind: "error", message: AUTH_OFFLINE_MESSAGE }));
     setBusy(false);
     if (outcome.kind === "signed-in") {
       onSignedIn();
       return;
     }
-    if (outcome.kind === "age-required") {
-      // Asked before any account exists, and only of someone this browser has not already cleared.
+    if (outcome.kind === "confirm-new-account") {
+      // Asked before any account exists, every time: an old password or a mistyped email must never make a second account.
       setNeedsAgeGate(true);
       return;
     }
@@ -278,7 +280,16 @@ export function SignInForm({
     await runEmailSignIn(false);
   };
 
-  const ageAsked = needsAgeGate && !ageConfirmed && !hasPassedAgeGate();
+  /** They said they are new, and the age check is behind them: only now may an account be created. */
+  const createAccount = () => {
+    setAgeConfirmed(true);
+    setPassedAgeGate();
+    setNeedsAgeGate(false);
+    setBusy(true);
+    void (isGuest ? finishGuestUpgrade() : runEmailSignIn(true));
+  };
+
+  const ageAsked = needsAgeGate;
   const heading: SignInHeading | null = resetMode
     ? { title: "Reset your password", description: "We'll email you a reset link." }
     : step === "check-email"
@@ -288,7 +299,9 @@ export function SignInForm({
           ? AGE_HEADING_OAUTH
           : null
         : ageAsked
-          ? AGE_HEADING
+          ? isGuest
+            ? AGE_HEADING
+            : ACCOUNT_HEADING
           : { title: "Enter your password" };
   const headingTitle = heading?.title ?? null;
   const headingDescription = heading?.description;
@@ -426,7 +439,7 @@ export function SignInForm({
   return (
     <div className={embedded ? "flex flex-col gap-4" : "glass-surface flex flex-col gap-4 p-6"}>
       {headingBlock}
-      {ageAsked ? null : (
+      {ageAsked && isGuest ? null : (
       <div className="signin-email">
         <span className="signin-email-chip" title={email}>
           {email}
@@ -483,29 +496,38 @@ export function SignInForm({
         </form>
       ) : ageAsked ? (
         <div className="flex flex-col gap-3">
-          {/* The sign-in just failed and the server does not say why, so name both reasons before asking anything. */}
+          {/* The sign-in just failed and the server does not say why. Getting back in comes first, so nobody makes a second account by mistake. */}
           {!isGuest ? (
             <>
-              <p role="alert" className="signin-notice">
-                {NO_MATCH_MESSAGE}
-              </p>
-              <button type="button" className="signin-link self-start" onClick={() => setNeedsAgeGate(false)}>
-                Try my password again
-              </button>
-              <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-                New here? Create your account
-              </p>
+              <span role="alert" className="sr-only">
+                {`${ACCOUNT_QUESTION} ${NO_MATCH_MESSAGE}`}
+              </span>
+              <Button type="button" fullWidth onClick={() => setNeedsAgeGate(false)}>
+                {TRY_PASSWORD_AGAIN}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setNeedsAgeGate(false);
+                  setResetMode(true);
+                  setError(null);
+                  setNotice(null);
+                }}
+              >
+                {RESET_MY_PASSWORD}
+              </Button>
+              <p className="signin-new">{NEW_HERE}</p>
             </>
           ) : null}
-          <AgeGate
-            onConfirmed={() => {
-              setAgeConfirmed(true);
-              setPassedAgeGate();
-              setNeedsAgeGate(false);
-              setBusy(true);
-              void (isGuest ? finishGuestUpgrade() : runEmailSignIn(true));
-            }}
-          />
+          {!isGuest && (ageConfirmed || hasPassedAgeGate()) ? (
+            <Button type="button" variant="secondary" onClick={createAccount}>
+              {CREATE_ACCOUNT}
+            </Button>
+          ) : (
+            <AgeGate onConfirmed={createAccount} {...(isGuest ? null : { buttonLabel: CREATE_ACCOUNT, buttonVariant: "secondary" as const })} />
+          )}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">

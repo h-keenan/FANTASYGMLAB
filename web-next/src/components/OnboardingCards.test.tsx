@@ -398,7 +398,8 @@ describe("OnboardingCards", () => {
     next(); // how -> plans
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
     expect(heading()).toBe(ONBOARDING_CARDS.start.title);
-    expect(screen.getByTestId("onboarding-start-sample")).toHaveTextContent("121.4");
+    expect(screen.getByTestId("onboarding-start-sample")).toHaveTextContent("Start Cole Hart");
+    expect(screen.getByTestId("onboarding-start-sample")).toHaveTextContent("7.4 more points");
     const cta = screen.getByTestId("onboarding-start-practice");
     expect(cta).toHaveTextContent("Start a practice season");
     expect(cta).toHaveAttribute("href", "/gm-game?quickstart=1");

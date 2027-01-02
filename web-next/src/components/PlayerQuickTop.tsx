@@ -17,6 +17,8 @@ export interface QuickTopNumber {
   value: string;
   /** The small line under the figure ("Value · #6", "Wk 10 · soft"). */
   label: string;
+  /** Each part of the label on its own line, without the dot (a caption too long for one). */
+  stack?: boolean;
   testId?: string;
   /** What a screen reader hears for the tile, e.g. "Next game: vs SEA, Wk 10, soft". */
   spoken: string;
@@ -67,7 +69,7 @@ export function PlayerQuickTop({
   /** "24" (or a prospect's "Class of 2027 · 6'4"): the age part of the meta line. */
   ageText: string | null;
   tier?: string | null;
-  /** Beside the meta line (the injury chip). */
+  /** On the meta line after the team (the injury chip). It takes the age's place; the age then opens the Overview line. */
   nameAccessory?: ReactNode;
   /** Directly under the identity row (the injury panel). */
   belowIdentity?: ReactNode;
@@ -111,10 +113,10 @@ export function PlayerQuickTop({
               {teamLogo ? <img src={teamLogo} alt="" width={16} height={16} style={{ width: 16, height: 16, objectFit: "contain", maxWidth: "none" }} data-testid="pqv-team-logo" /> : <TeamHelmet team={team} size={18} />}
               <span>{team || (loadingIdentity ? "—" : "FA")}</span>
             </span>
-            {ageText ? <span className="pqv-meta-dot" aria-hidden="true">·</span> : null}
-            {ageText ? <span className="pqv-meta-age">{ageText}</span> : null}
+            {ageText && !nameAccessory ? <span className="pqv-meta-dot" aria-hidden="true">·</span> : null}
+            {ageText && !nameAccessory ? <span className="pqv-meta-age">{ageText}</span> : null}
+            {nameAccessory ? <span className="pqv-ident-chip">{nameAccessory}</span> : null}
           </p>
-          {nameAccessory ? <div className="pqv-ident-chip">{nameAccessory}</div> : null}
         </div>
         <div className="pqv-ring">
           {ring !== undefined
@@ -137,7 +139,7 @@ export function PlayerQuickTop({
           const cell = (
             <>
               <span className="pqv-number-value">{n.value}</span>
-              <span className="pqv-number-label" data-parts={parts.length}>
+              <span className="pqv-number-label" data-parts={parts.length} data-stack={n.stack || undefined}>
                 {parts.map((part, i) => (
                   <span key={i} className="pqv-number-part">
                     {i > 0 ? <span className="pqv-number-sep" aria-hidden="true">{" · "}</span> : null}

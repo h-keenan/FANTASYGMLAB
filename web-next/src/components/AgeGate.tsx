@@ -30,7 +30,7 @@ function calculateAge(birthDate: Date, today: Date = new Date()): number {
   return age;
 }
 
-export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
+export function AgeGate({ onConfirmed, buttonLabel = "Confirm date of birth", buttonVariant = "primary" }: { onConfirmed: () => void; buttonLabel?: string; buttonVariant?: "primary" | "secondary" }) {
   const [month, setMonth] = useState("");
   const [day, setDay] = useState("");
   const [year, setYear] = useState("");
@@ -125,8 +125,8 @@ export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
           {error}
         </p>
       ) : null}
-      <Button type="button" onClick={handleSubmit}>
-        Confirm date of birth
+      <Button type="button" variant={buttonVariant} onClick={handleSubmit}>
+        {buttonLabel}
       </Button>
     </div>
   );

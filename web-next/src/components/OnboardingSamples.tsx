@@ -83,24 +83,30 @@ export function HowSample({ team }: { team: string | null }) {
   );
 }
 
-/** "Where do you want to start?": a made-up week so the two choices below have a picture. */
+/** "Where do you want to start?": one piece of made-up advice, which of two players to start and why. */
 export function StartSample() {
-  const { yours, rival, week } = START_SAMPLE;
+  const { label, question, answer, players, reason } = START_SAMPLE;
   return (
-    <section className="ob-sample" aria-label={`${SAMPLE_LABEL} matchup`} data-testid="onboarding-start-sample">
-      <div className="glass-surface ob-sample-card ob-sample-pad">
-        <p className="ob-sample-label">{week}</p>
-        <div className="ob-sample-vs">
-          <span className="ob-sample-who">
-            <span className="ob-sample-name">{yours.name}</span>
-            <span className="ob-sample-meta">{yours.note}</span>
-          </span>
-          <span className="ob-sample-big">{yours.points}</span>
-        </div>
-        <div className="ob-sample-vs">
-          <span className="ob-sample-name">{rival.name}</span>
-          <span className="ob-sample-big ob-sample-big--quiet">{rival.points}</span>
-        </div>
+    <section className="ob-sample" aria-label={label} data-testid="onboarding-start-sample">
+      <p className="ob-sample-label">{label}</p>
+      <div className="glass-surface ob-sample-card ob-sample-advice">
+        <p className="ob-sample-meta">{question}</p>
+        <p className="ob-sample-answer">{answer}</p>
+        {players.map((p, i) => (
+          <PhotoRow
+            key={p.name}
+            last={i === players.length - 1}
+            photo={{ playerId: null, name: p.name, position: p.position, team: p.team }}
+            title={p.name}
+            metaParts={[
+              { key: "pos", text: p.position, position: p.position },
+              { key: "team", text: p.team },
+            ]}
+            trailingValue={p.points}
+            trailingLabel={p.status}
+          />
+        ))}
+        <p className="ob-sample-reason">{reason}</p>
       </div>
     </section>
   );

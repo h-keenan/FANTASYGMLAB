@@ -105,8 +105,12 @@ export interface SimTile {
   label: string;
   value: string;
   note: string;
+  /** What the quick view prints under the figure when the name alone does not say what it counts. */
+  caption?: string;
   percentile: null;
 }
+
+const ROS_CAPTION = "Pts per game · rest of season";
 
 function pts(n: number | null | undefined): string {
   return typeof n === "number" && Number.isFinite(n) ? (Math.round(n * 10) / 10).toFixed(1) : "—";
@@ -132,8 +136,8 @@ export function simHeroTiles(player: Pick<SimGamePlayer, "projection" | "next_pr
     percentile: null,
   };
   const rest: SimTile = ros
-    ? { label: "Rest of season", value: pts(ros.mean), note: `${pts(ros.floor)}-${pts(ros.ceiling)} per game`, percentile: null }
-    : { label: "Rest of season", value: "—", note: "", percentile: null };
+    ? { label: "Rest of season", value: pts(ros.mean), note: `${pts(ros.floor)}-${pts(ros.ceiling)} per game`, caption: ROS_CAPTION, percentile: null }
+    : { label: "Rest of season", value: "—", note: "", caption: ROS_CAPTION, percentile: null };
   return [week, rest, adp];
 }
 

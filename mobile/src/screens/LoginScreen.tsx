@@ -31,7 +31,7 @@ import { trackUse } from '../lib/analytics';
 import { SESSION_ENDED_NOTICE } from '../lib/sessionEnded';
 import { SAMPLE_TRY_LABEL } from '../lib/sampleLeague';
 import { HAVE_ACCOUNT_LABEL, ONBOARDING_CARDS, WELCOME_CTA } from '../lib/onboardingFlow';
-import { continueWithEmail, PASSWORD_HINT } from '../lib/emailSignIn';
+import { ACCOUNT_QUESTION, continueWithEmail, CREATE_ACCOUNT, NEW_HERE, NO_MATCH_MESSAGE, PASSWORD_HINT, RESET_MY_PASSWORD, TRY_PASSWORD_AGAIN } from '../lib/emailSignIn';
 import { useGoogleSignIn } from '../lib/useGoogleSignIn';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
@@ -135,10 +135,12 @@ export default function LoginScreen() {
   // Google's error clears itself on retry; show it without a stale copy lingering.
   const shownError = error ?? google.error;
   const [appleBusy, setAppleBusy] = useState(false);
+  const [askNew, setAskNew] = useState(false);
 
   // A ref as well as state: the keyboard's Return can fire twice before the re-render that disables the button.
   const submittingRef = useRef(false);
-  const submit = async () => {
+  /** `isNew`: they pressed "Create my account" on the question below, so an account may be created. */
+  const submit = async (isNew = false) => {
     setError(null);
     setNotice(null);
     if (submitting || submittingRef.current) return;
@@ -146,19 +148,23 @@ export default function LoginScreen() {
     submittingRef.current = true;
     setSubmitting(true);
     // A thrown network failure must end in a message, never a spinner that stays on.
-    const outcome = await continueWithEmail({ email, password, signIn, signUp })
+    const outcome = await continueWithEmail({ email, password, signIn, signUp, confirmNewAccount: () => isNew })
       .catch((): Awaited<ReturnType<typeof continueWithEmail>> => ({ kind: 'error', message: 'We could not reach the server. Check your connection and try again.' }))
       .finally(() => {
         submittingRef.current = false;
         setSubmitting(false);
       });
+    if (outcome.kind === 'confirm-new-account') {
+      // Nothing exists yet: an old password or a mistyped email must never make a second account.
+      setAskNew(true);
+      return;
+    }
+    setAskNew(false);
     trackUse('auth', outcome.kind === 'check-email' ? 'sign_up' : 'sign_in', { props: { result: outcome.kind === 'error' ? 'error' : 'ok' } });
     if (outcome.kind === 'error') {
       setError(outcome.message);
       return;
     }
-    // The app confirms age before this form, so it never passes the hook that produces this outcome.
-    if (outcome.kind === 'age-required') return;
     // Signed in: the session change takes over. A new account that needs confirming gets its own screen.
     if (outcome.kind === 'check-email') setStep('check-email');
   };
@@ -175,6 +181,8 @@ export default function LoginScreen() {
         setNotice(null);
       } else if (step === 'check-email') {
         setStep('password');
+      } else if (askNew) {
+        setAskNew(false);
       } else if (step === 'password') {
         setStep('email');
         setError(null);
@@ -185,7 +193,7 @@ export default function LoginScreen() {
       return true;
     });
     return () => sub.remove();
-  }, [ageVerified, welcome, resetMode, step, legalPageKey]);
+  }, [ageVerified, welcome, resetMode, askNew, step, legalPageKey]);
 
   const resetRef = useRef(false);
   const onResetPasswordPress = async () => {
@@ -332,9 +340,11 @@ export default function LoginScreen() {
               ? 'Log in'
               : step === 'check-email'
                 ? 'Check your email'
-                : 'Enter your password'}
+                : askNew
+                  ? ACCOUNT_QUESTION
+                  : 'Enter your password'}
         </AppText>
-        {step === 'email' && !resetMode ? <AppText style={styles.subtitle}>{LOGIN_SUBTITLE}</AppText> : <View style={styles.titleGap} />}
+        {step === 'email' && !resetMode ? <AppText style={styles.subtitle}>{LOGIN_SUBTITLE}</AppText> : askNew && !resetMode ? <AppText style={styles.subtitle} accessibilityRole="alert" accessibilityLiveRegion="assertive">{NO_MATCH_MESSAGE}</AppText> : <View style={styles.titleGap} />}
 
         {shownError ? <AppText style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">{shownError}</AppText> : null}
         {notice || sessionEnded ? <AppText style={styles.notice} accessibilityLiveRegion="polite">{notice ?? SESSION_ENDED_NOTICE}</AppText> : null}
@@ -438,8 +448,27 @@ export default function LoginScreen() {
               <View style={styles.emailChip}>
                 <AppText numberOfLines={1} ellipsizeMode="middle" style={styles.emailChipText}>{email.trim()}</AppText>
               </View>
-              <TextLink label="Change" accent onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
+              <TextLink label="Change" accent onPress={() => { setStep('email'); setAskNew(false); setError(null); setNotice(null); }} />
             </View>
+            {askNew ? (
+              <>
+                <Button label={TRY_PASSWORD_AGAIN} onPress={() => setAskNew(false)} style={styles.button} />
+                <Button
+                  label={RESET_MY_PASSWORD}
+                  variant="secondary"
+                  onPress={() => {
+                    setAskNew(false);
+                    setResetMode(true);
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  style={styles.button}
+                />
+                <AppText style={styles.newHere}>{NEW_HERE}</AppText>
+                <Button label={CREATE_ACCOUNT} variant="secondary" onPress={() => void submit(true)} loading={submitting} style={styles.button} />
+              </>
+            ) : (
+              <>
             <AppText style={styles.fieldLabel}>Password</AppText>
             <PasswordInput
               style={styles.input}
@@ -452,7 +481,7 @@ export default function LoginScreen() {
               onChangeText={setPassword}
             />
             <AppText style={styles.hint}>{PASSWORD_HINT}</AppText>
-            <Button label="Continue" onPress={submit} disabled={!email.trim() || !password} disabledReason={!email.trim() ? 'Enter your email to continue' : !password ? 'Enter your password to continue' : undefined} loading={submitting} style={styles.button} />
+            <Button label="Continue" onPress={() => void submit()} disabled={!email.trim() || !password} disabledReason={!email.trim() ? 'Enter your email to continue' : !password ? 'Enter your password to continue' : undefined} loading={submitting} style={styles.button} />
             <TextLink
               accent
               label="Forgot password?"
@@ -462,6 +491,8 @@ export default function LoginScreen() {
                 setNotice(null);
               }}
             />
+              </>
+            )}
           </>
         )}
 
@@ -493,6 +524,7 @@ function createStyles(colors: ThemeColors) {
     textAlign: 'center',
     marginBottom: spacing.xs,
   },
+  newHere: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, marginTop: spacing.lg, marginBottom: spacing.sm },
   subtitle: {
     fontSize: FS.bodyLg,
     color: colors.textSecondary,
