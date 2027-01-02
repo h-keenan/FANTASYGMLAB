@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
 import { ListRow } from "@/components/ui/kit";
@@ -8,10 +8,11 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerName } from "@/components/PlayerName";
 import { SimProgressBar } from "@/components/SimGameParts";
 import { ToneBadge } from "@/components/ToneBadge";
-import { SimTeamLogo } from "@/components/SimTeamIdentity";
-import { SimPlayerChip, SimSheet, SimTeamLink, simToneColor } from "@/components/SimGameParts";
+import { SimScoreCrest, SimTeamLogo } from "@/components/SimTeamIdentity";
+import { SimPlayerChip, SimSheet, SimTeamLink, SimTeamOpenContext, simToneColor } from "@/components/SimGameParts";
+import { ScoreCard } from "@/components/ui/ScoreCard";
+import { scoreCardView } from "@/lib/scoreCard";
 import { Delta } from "@/components/ui/Delta";
-import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
 import { simCrestSpec } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
 import {simStreakText,
@@ -108,6 +109,30 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
   );
 }
 
+/** A Fantasy Sim crest as the team-sheet tap target (the page's SimTeamOpenContext); a plain crest with no team to open. */
+export function SimCrestTap({ teamId, name, size }: { teamId: string | null | undefined; name: string; size: number }) {
+  const open = useContext(SimTeamOpenContext);
+  const crest = <SimScoreCrest name={name} size={size} />;
+  if (!open || !teamId) return <span className="inline-flex shrink-0">{crest}</span>;
+  return (
+    <button type="button" className="tap-link inline-flex shrink-0" style={{ minHeight: "var(--touch-target-min)", minWidth: "var(--touch-target-min)" }} onClick={() => open(teamId)}>
+      {crest}
+      <span className="sr-only">{`${name}. Open team`}</span>
+    </button>
+  );
+}
+
+/** The team name (and record) as the same tap target; plain text with no team to open. */
+export function SimNameTap({ teamId, name, end = false, children }: { teamId: string | null | undefined; name: string; end?: boolean; children: ReactNode }) {
+  const open = useContext(SimTeamOpenContext);
+  if (!open || !teamId) return <span className="block max-w-full min-w-0">{children}</span>;
+  return (
+    <button type="button" className={`tap-link block max-w-full min-w-0 ${end ? "text-right" : "text-left"}`} style={{ minHeight: "var(--touch-target-min)", color: "inherit" }} onClick={() => open(teamId)} aria-label={`${name}. Open team`}>
+      {children}
+    </button>
+  );
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // This week game card
 // ---------------------------------------------------------------------------------------------------------------------
@@ -139,46 +164,39 @@ export function SimThisWeekCard({
       </section>
     );
   }
-  // No projection from the server: no win bar and no percentage (the neutral tone only colours the header dot).
+  // No projection from the server: no win bar and no percentage, and no score is made up.
   const pct = model.winProb == null ? null : Math.round(model.winProb * 100);
-  const band = bandSimNoRedTone(percentBand(pct ?? 50));
-  const tone = band;
+  const oppName = model.opponentName;
+  const view = scoreCardView({
+    week: `${model.playoff ? "Playoffs \u00B7 " : ""}Week ${model.week}`,
+    status: [model.playoff ? null : model.tag, playsAt].filter(Boolean).join(" \u00B7 ") || null,
+    mineScore: model.youScore,
+    theirsScore: model.oppScore,
+    winPercent: pct,
+    basis: model.scoreBasis,
+    mineName: "You",
+    theirsName: oppName,
+  });
   return (
     <section className={CARD} data-testid="sim-this-week" aria-label="This week">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className={`${EYEBROW} flex items-center gap-1.5`} style={{ ...EYEBROW_STYLE, color: "var(--color-success)" }}>
-          <span aria-hidden="true" className="inline-block h-2 w-2" style={{ borderRadius: "50%", background: "var(--color-success)" }} />
-          {model.playoff ? `Playoffs · Week ${model.week}` : `This week · Week ${model.week}`}
-        </span>
-        {model.tag || playsAt ? (
-          <span className="flex items-center gap-2">
-            {model.tag ? <ToneBadge label={model.tag} color="var(--color-premium)" size="sm" /> : null}
-            {playsAt ? <span className="text-caption tabular-nums" style={{ color: "var(--color-text-secondary)" }} data-testid="sim-this-week-plays">{playsAt}</span> : null}
-          </span>
-        ) : null}
-      </div>
-      <div className="grid grid-cols-2 items-center gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <SimTeamLogo name={youName} size="card" />
-          <span className="flex min-w-0 flex-col leading-tight">
-            <span className="text-sm font-bold">You</span>
-            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{model.youLine}</span>
-          </span>
-        </div>
-        <div className="flex min-w-0 flex-row-reverse items-center gap-2 text-right">
-          <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
-          <span className="flex min-w-0 flex-col leading-tight">
-            <span className="whitespace-nowrap text-[clamp(0.7rem,3.6vw,0.875rem)] font-bold sm:text-sm">{model.opponentName}</span>
-            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{model.oppLine}</span>
-          </span>
-        </div>
-      </div>
-      {model.winLabel ? <div className="flex justify-center"><ToneBadge label={model.winLabel} color={simToneColor(tone)} size="sm" testId="sim-this-week-win" /></div> : null}
-      {pct == null ? null : <SimProgressBar done={pct} total={100} tone={tone} label={`${pct}% win chance`} />}
+      <ScoreCard
+        view={view}
+        mine={{ name: "You", record: model.youRecord, crest: (size) => <SimScoreCrest name={youName} size={size} /> }}
+        theirs={{
+          name: oppName,
+          record: model.oppRecord,
+          crest: (size) => <SimCrestTap teamId={model.opponentId} name={oppName} size={size} />,
+          wrapName: (content) => <SimNameTap teamId={model.opponentId} name={oppName} end>{content}</SimNameTap>,
+        }}
+        emptyText="Not played yet"
+        ids={{ root: "sim-this-week-card", win: "sim-this-week-win", status: "sim-this-week-plays" }}
+      />
       {model.faces.length > 0 ? (
-        <div className="flex items-center gap-1" data-testid="sim-this-week-faces">
-          {model.faces.map((p) => <SimFace key={p.id} player={p} size={40} onOpen={onOpenPlayer} />)}
-          <span className="min-w-0 flex-1 pl-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>{model.facesLabel}</span>
+        <div className="flex flex-col gap-1" data-testid="sim-this-week-faces">
+          <div className="flex items-center gap-1">
+            {model.faces.map((p) => <SimFace key={p.id} player={p} size={40} onOpen={onOpenPlayer} />)}
+          </div>
+          <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{model.facesLabel}</span>
         </div>
       ) : null}
       <div className="grid grid-cols-2 gap-2">

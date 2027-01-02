@@ -236,12 +236,14 @@ describe("DashboardContent", () => {
       const card = screen.getByTestId("today-matchup");
       expect(card).toHaveTextContent("Week 10");
       expect(card).toHaveTextContent("Shiesty");
-      expect(screen.getByTestId("today-matchup-score")).toHaveTextContent("109.7vs136.9");
+      expect(screen.getByTestId("today-matchup-score")).toHaveTextContent("109.7");
+      expect(screen.getByTestId("today-matchup-opp-score")).toHaveTextContent("136.9");
       expect(screen.getByTestId("today-matchup-win")).toHaveTextContent("3% to win");
-      expect(screen.getByTestId("today-matchup-chip")).toHaveTextContent("Trailing by 27.2");
-      // No red anywhere in the hero: trailing and a 3% long shot are amber.
+      // The lead line sits in the score card's status (Today has no title that says it).
+      expect(screen.getByTestId("today-matchup-status")).toHaveTextContent("Trailing by 27.2");
+      // Losing is never red and never amber: the trailing side is just the muted number.
       expect(card.innerHTML).not.toContain("--color-danger");
-      expect(screen.getByTestId("today-matchup-chip").getAttribute("style")).toContain("--color-warning");
+      expect(card.innerHTML).not.toContain("--color-warning");
       expect(within(card).getByTestId("today-matchup-toggle")).toHaveAttribute("aria-expanded", "false");
       // The matchup card sits directly above the overview.
       const html = document.body.innerHTML;

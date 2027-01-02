@@ -1,6 +1,4 @@
-import { winChancePercent } from '../lib/displayFormat';
 import ProgressiveRows from './ProgressiveRows';
-import TeamNameLink from './TeamNameLink';
 import { WeatherNoteLine } from './CaveatChip';
 import { weatherNote } from '../lib/computedSurface';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,19 +11,15 @@ import { PlayerCard } from './PlayerCardKit';
 import PlayerAvatar from './PlayerAvatar';
 import PositionBadge from './PositionBadge';
 import SegmentedTabBar from './SegmentedTabBar';
-import TickNumber from './TickNumber';
-import ToneBadge from './ToneBadge';
+import VersusRow, { type VersusSide } from './VersusRow';
 import { useThemeMode } from '../context/ThemeModeContext';
-import type { MatchupSide, MatchupWinProbability } from '../lib/api';
 import { changedPlayerIds, slotTotals, sortSlots, type SlotComparison, type SlotSortMode } from '../lib/lineupSlots';
 import { freshnessLabel } from '../lib/liveScores';
 import { formatSigned, type LineupPlayer } from '../lib/matchupPresentation';
 import { headlinePoints, playerCardAriaLabel, playerGameStatusLine, playerStatusChips, trendVsProjection, type ChipTone } from '../lib/playerCard';
-import { probabilityColor } from '../lib/verdictToneTheme';
 import { marginNowLabel } from '../lib/matchupModules';
-import { percentWord } from '../lib/verdictTone';
+import { VERSUS_AVATAR, VERSUS_ROW_MIN_HEIGHT, marksOnScreen, versusLead, type VersusLead } from '../lib/versusRow';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
-import { Collapse } from './Presence';
 import Icon from './Icon';
 import type { IconName } from '../lib/iconNames';
 
@@ -52,30 +46,14 @@ export function usePointPulses(slots: SlotComparison[]): Map<string, number> {
   return pulses;
 }
 
-function leadColor(colors: ThemeColors, value: number): string {
-  if (Math.abs(value) < 0.05) return colors.textTertiary;
-  // Trailing is muted, never red (owner rule: no red values); only leading is green.
-  return value > 0 ? colors.successText : colors.textTertiary;
-}
-
 export function ComparisonHeader({
-  mine,
-  opponent,
   slots,
-  odds,
   ageSeconds,
   live,
   sort,
   onSort,
-  leagueId,
-  leagueName,
 }: {
-  leagueId?: string | null;
-  leagueName?: string;
-  mine: MatchupSide;
-  opponent: MatchupSide;
   slots: SlotComparison[];
-  odds: MatchupWinProbability | null | undefined;
   ageSeconds?: number | null;
   live: boolean;
   sort: SlotSortMode;
@@ -85,37 +63,20 @@ export function ComparisonHeader({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const totals = slotTotals(slots);
   const showFinal = slots.some((slot) => slot.remaining >= 1);
-  // Only a game that is over is certain; until then the chance stays between 1% and 99%.
-  const decided = slots.length > 0 && slots.every((slot) => slot.remaining <= 0);
-  const pct = odds?.available === true ? winChancePercent(odds.probability, decided) : null;
   const leads = slots.filter((slot) => slot.leader === 'mine').length;
   const trails = slots.filter((slot) => slot.leader === 'opponent').length;
   const hasDeciding = slots.some((slot) => slot.decides);
+  // The score card above already shows both scores and the win chance, so what is left is ONE quiet line: the margin on these
+  // lineups, the projected finals while games are still to play, the slot count and how fresh the data is.
+  const facts = [
+    marginNowLabel(totals.marginNow, formatSigned(totals.marginNow)),
+    showFinal ? `Proj final ${totals.mineFinal.toFixed(1)} to ${totals.opponentFinal.toFixed(1)}` : null,
+    `You lead ${leads} slot${leads === 1 ? '' : 's'}, trail ${trails}`,
+  ].filter(Boolean) as string[];
   return (
     <View style={{ gap: spacing.sm }} testID="comparison-header">
-      <View style={styles.headerRow}>
-        <View style={styles.flex}>
-          <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={mine.roster_id} name={mine.team_name || 'You'} avatarId={mine.avatar_url} textStyle={[styles.teamName, { color: colors.accent }]} />
-          <TickNumber value={totals.mineNow} variant="roll" style={styles.total} />
-          {showFinal ? <AppText style={styles.sub}>{`Proj final ${totals.mineFinal.toFixed(1)}`}</AppText> : null}
-        </View>
-        <View style={{ alignItems: 'center', gap: 4 }}>
-          {pct != null ? (
-            <AppText style={[styles.winPct, { color: probabilityColor(colors, pct / 100) }]}>{`${pct}% win · ${percentWord(pct)}`}</AppText>
-          ) : null}
-          <ToneBadge
-            label={marginNowLabel(totals.marginNow, formatSigned(totals.marginNow))}
-            color={leadColor(colors, totals.marginNow)}
-          />
-        </View>
-        <View style={[styles.flex, { alignItems: 'flex-end' }]}>
-          <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={opponent.roster_id} name={opponent.team_name || 'Opponent'} avatarId={opponent.avatar_url} textStyle={[styles.teamName, { color: colors.textPrimary }]} alignEnd />
-          <TickNumber value={totals.opponentNow} variant="roll" style={styles.total} />
-          {showFinal ? <AppText style={styles.sub}>{`Proj final ${totals.opponentFinal.toFixed(1)}`}</AppText> : null}
-        </View>
-      </View>
-      <AppText style={styles.sub} accessibilityLiveRegion="polite" announce={false}>
-        {`You lead ${leads} slot${leads === 1 ? '' : 's'}, trail ${trails}`}
+      <AppText style={styles.facts} accessibilityLiveRegion="polite" announce={false} testID="header-facts">
+        {facts.join(' · ')}
         {ageSeconds != null ? ` · ${freshnessLabel(ageSeconds)}` : live ? ' · Live' : ''}
       </AppText>
       {hasDeciding ? (
@@ -150,56 +111,54 @@ function dotColor(colors: ThemeColors, tone: ChipTone): string {
   }
 }
 
-function CompactSide({
+/** One side of a row as the shared VersusRow draws it: face, score, name, one small line. */
+function versusSideOf({
   cell,
   mirror,
-  emphasis,
+  lead,
   pulseKey,
   onPress,
   onOpenPlayer,
-  expanded = false,
+  colors,
+  styles,
 }: {
   cell: SlotComparison['mine'];
-  /** Set while the row's own tap is the swap: the photo and the name still open the Player Quick View. */
-  onOpenPlayer?: () => void;
-  expanded?: boolean;
   mirror: boolean;
-  emphasis: 'win' | 'lose' | 'even';
+  lead: VersusLead;
   pulseKey: number;
   onPress?: () => void;
-}) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  if (cell.kind === 'none') return <View style={styles.flex} />;
+  /** Set while the row's own tap is the swap: the photo and the name still open the Player Quick View. */
+  onOpenPlayer?: () => void;
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
+}): VersusSide | null {
+  if (cell.kind === 'none') return null;
   if (cell.kind === 'empty') {
     // With a handler the empty slot is a real button that opens the same options sheet as a filled one.
-    return onPress ? (
-      <PressableScale style={styles.emptyButton} onPress={onPress} accessibilityRole="button" accessibilityLabel="Fill this slot" testID="lineup-empty-slot">
-        <AppText style={[styles.empty, { color: colors.accent }]}>Empty, tap to fill</AppText>
-      </PressableScale>
-    ) : (
-      <View style={styles.flex}>
+    return {
+      avatar: null,
+      score: null,
+      lead,
+      name: null,
+      empty: onPress ? (
+        <PressableScale style={styles.emptyButton} onPress={onPress} accessibilityRole="button" accessibilityLabel="Fill this slot" testID="lineup-empty-slot">
+          <AppText style={[styles.empty, { color: colors.accent }]}>Empty, tap to fill</AppText>
+        </PressableScale>
+      ) : (
         <AppText style={styles.empty}>Empty slot</AppText>
-      </View>
-    );
+      ),
+    };
   }
   const card = cell.card;
   const head = headlinePoints(card);
   const trend = trendVsProjection(card);
   const gameLine = playerGameStatusLine(card);
-  const live = card.gameStatus === 'in_progress';
   const chips = playerStatusChips(card);
   const primary = chips[0];
   const flag = chips.find((chip) => chip.kind === 'questionable' || chip.kind === 'doubtful');
-  const align = mirror ? 'flex-end' : 'flex-start';
-  const identityZone = (node: React.ReactNode, fill = false) =>
+  const identityZone = (node: React.ReactNode) =>
     onOpenPlayer ? (
-      <PressableScale
-        onPress={onOpenPlayer}
-        accessibilityRole="button"
-        accessibilityLabel={`Open ${card.name}`}
-        style={fill ? { alignSelf: mirror ? 'flex-end' : 'flex-start' } : undefined}
-      >
+      <PressableScale onPress={onOpenPlayer} accessibilityRole="button" accessibilityLabel={`Open ${card.name}`}>
         {node}
       </PressableScale>
     ) : (
@@ -207,69 +166,46 @@ function CompactSide({
     );
   // verdict-color-ok: live-scoring projected-final move, not a usage state; below projection stays muted, never red
   const trendColor = trend && trend.dir === 'up' ? colors.successText : colors.textTertiary;
-  return (
-    <PressableScale
-      style={[
-        styles.flex,
-        styles.side,
-        mirror && { flexDirection: 'row-reverse' },
-        emphasis === 'win' && { backgroundColor: colors.accentMuted },
-        live && { backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
-      ]}
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole="button"
-      accessibilityLabel={playerCardAriaLabel(card)}
-    >
-      {pulseKey > 0 ? <PulseRing pulseKey={pulseKey} /> : null}
-      {identityZone(<PlayerAvatar playerId={card.playerId} tier={card.tier} size={36} name={card.name} position={card.position} team={card.team} />)}
-      <View style={[styles.flex, { alignItems: align, gap: 1 }]}>
-        {identityZone(<PlayerName short name={card.name} style={[styles.sideName, mirror && { textAlign: 'right' }]} />, true)}
-        <View style={[styles.statusRow, mirror && { flexDirection: 'row-reverse' }]}>
-          {primary ? (
-            primary.kind === 'bye' ? (
-              <AppText style={[styles.statusText, { color: dotColor(colors, primary.tone) }]} accessibilityLabel={primary.label}>
-                –
-              </AppText>
-            ) : (
-              <View accessible accessibilityLabel={primary.label}>
-                <Icon name={STATUS_ICON[primary.kind] ?? 'dot'} size="sm" color={dotColor(colors, primary.tone)} />
-              </View>
-            )
-          ) : null}
-          {flag ? <AppText style={[styles.statusText, { color: dotColor(colors, flag.tone) }]}>{flag.kind === 'doubtful' ? 'D' : 'Q'}</AppText> : null}
-          {gameLine ? <AppText style={[styles.statusText, { fontSize: FS.caption, color: colors.textSecondary }]} testID="compact-game-line">{gameLine}</AppText> : null}
-        </View>
-        {live && expanded && card.statLine ? (
-          <AppText style={[styles.statusText, { fontSize: FS.caption, color: colors.textTertiary, textAlign: mirror ? 'right' : 'left' }]} testID="compact-stat-line">
-            {card.statLine}
-          </AppText>
-        ) : null}
-        <View style={{ alignItems: align }}>
-          {head.value != null && head.kind === 'pts' ? (
-            <TickNumber
-              value={head.value}
-              variant="roll"
-              style={[styles.sidePoints, { color: emphasis === 'lose' && !live ? colors.textTertiary : colors.textPrimary }]}
-            />
+  // Live or final: the real points are the big number and the projection moves to the small line.
+  const proj = head.kind === 'pts' ? (card.projectedFinal ?? card.projection) : null;
+  const small =
+    primary || flag || gameLine || proj != null ? (
+      <>
+        {primary ? (
+          primary.kind === 'bye' ? (
+            <AppText style={[styles.statusText, { color: dotColor(colors, primary.tone) }]} accessibilityLabel={primary.label}>
+              –
+            </AppText>
           ) : (
-            <AppText style={[styles.sidePoints, { color: colors.textTertiary }]}>{card.bye || card.out ? '0.0' : '—'}</AppText>
-          )}
-          {card.projectedFinal != null ? (
-            <View style={styles.statusRow} testID="compact-proj-final">
-              {trend && (trend.dir === 'up' || trend.dir === 'down') ? <Icon name={trend.dir === 'up' ? 'trend-up' : 'trend-down'} size="sm" color={trendColor} /> : null}
-              <AppText style={[styles.statusText, { color: trendColor }]}>
-                {trend && trend.dir !== 'up' && trend.dir !== 'down' ? '–' : ''}
-                {card.projectedFinal.toFixed(1)} proj
-              </AppText>
+            <View accessible accessibilityLabel={primary.label}>
+              <Icon name={STATUS_ICON[primary.kind] ?? 'dot'} size="sm" color={dotColor(colors, primary.tone)} />
             </View>
-          ) : head.kind === 'proj' ? (
-            <AppText style={[styles.statusText, { color: colors.textTertiary }]} testID="compact-pregame-proj">{head.value?.toFixed(1)} proj</AppText>
-          ) : null}
-        </View>
-      </View>
-    </PressableScale>
-  );
+          )
+        ) : null}
+        {flag ? <AppText style={[styles.statusText, { color: dotColor(colors, flag.tone) }]}>{flag.kind === 'doubtful' ? 'D' : 'Q'}</AppText> : null}
+        {gameLine ? <AppText style={styles.statusText} testID="compact-game-line">{gameLine}</AppText> : null}
+        {proj != null ? (
+          <View style={styles.statusRow} testID="compact-proj-final">
+            {trend && (trend.dir === 'up' || trend.dir === 'down') ? <Icon name={trend.dir === 'up' ? 'trend-up' : 'trend-down'} size="sm" color={trendColor} /> : null}
+            <AppText style={[styles.statusText, { color: trendColor }]}>{`proj ${proj.toFixed(1)}`}</AppText>
+          </View>
+        ) : null}
+      </>
+    ) : null;
+  const score = head.value != null ? head.value.toFixed(1) : card.bye || card.out ? '0.0' : '-';
+  return {
+    avatar: identityZone(<PlayerAvatar playerId={card.playerId} tier={card.tier} size={VERSUS_AVATAR} name={card.name} position={card.position} team={card.team} />),
+    score,
+    lead,
+    name: identityZone(<PlayerName name={card.name} style={[styles.sideName, mirror && { textAlign: 'right' }]} />),
+    small,
+    wrap: (content) => (
+      <PressableScale onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityLabel={playerCardAriaLabel(card)}>
+        {pulseKey > 0 ? <PulseRing pulseKey={pulseKey} /> : null}
+        {content}
+      </PressableScale>
+    ),
+  };
 }
 
 function PulseRing({ pulseKey }: { pulseKey: number }) {
@@ -293,7 +229,7 @@ function sourceWeatherNote(source: unknown) {
   return weatherNote(projection?.weather, projection?.point_estimate);
 }
 
-/** Phone row: [my player] [slot label + lead bar + margin, tap to expand] [opponent mirrored]. */
+/** One player-by-player row of the lineup comparison: the shared VersusRow, opening to the two full player cards. */
 export function SlotRow({
   slot,
   pulses,
@@ -301,6 +237,7 @@ export function SlotRow({
   onEditMine,
   open,
   onToggle,
+  first = false,
 }: {
   slot: SlotComparison;
   pulses: Map<string, number>;
@@ -308,95 +245,82 @@ export function SlotRow({
   onEditMine?: () => void;
   open: boolean;
   onToggle: () => void;
+  first?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const emphasis = (side: 'mine' | 'opponent') =>
-    slot.leader == null || slot.leader === 'tie' ? 'even' : slot.leader === side ? 'win' : 'lose';
   const pulse = (cell: SlotComparison['mine']) => (cell.kind === 'player' && cell.card.playerId ? (pulses.get(cell.card.playerId) ?? 0) : 0);
-  const lead = slot.leader === 'mine' ? slot.margin : slot.leader === 'opponent' ? -slot.margin : 0;
-  const share = slot.barShare;
   return (
-    <View
-      style={[styles.slotRow, slot.decides && { borderColor: colors.warning, backgroundColor: colors.warningMuted }]}
-      testID="slot-row"
-    >
-      <View style={styles.compactGrid}>
-        <CompactSide
-          cell={slot.mine}
-          mirror={false}
-          emphasis={emphasis('mine')}
-          pulseKey={pulse(slot.mine)}
-          expanded={open}
-          onPress={onEditMine ?? (slot.mine.kind === 'player' ? () => onPressPlayer((slot.mine as { source: LineupPlayer }).source) : undefined)}
-          onOpenPlayer={onEditMine && slot.mine.kind === 'player' ? () => onPressPlayer((slot.mine as { source: LineupPlayer }).source) : undefined}
-        />
-        <PressableScale
-          style={styles.compactCenter}
-          onPress={onToggle}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityLabel={`${slot.label} details`}
-        >
-          <PositionBadge position={slot.slot} label={slot.label} />
-          <View style={styles.barTrack}>
-            <View style={[styles.barFill, { width: `${share ?? 50}%`, opacity: share == null ? 0.25 : 1 }]} />
-          </View>
-          <AppText style={[styles.leadSmall, { color: leadColor(colors, lead) }]}>
-            {slot.leader == null ? '—' : slot.leader === 'tie' ? 'Even' : formatSigned(lead)}
-            {' '}<Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={leadColor(colors, lead)} />
-          </AppText>
-        </PressableScale>
-        <CompactSide
-          cell={slot.opponent}
-          mirror
-          emphasis={emphasis('opponent')}
-          pulseKey={pulse(slot.opponent)}
-          expanded={open}
-          onPress={slot.opponent.kind === 'player' ? () => onPressPlayer((slot.opponent as { source: LineupPlayer }).source) : undefined}
-        />
-      </View>
-      <Collapse open={open}>
-        <View style={{ gap: 6, paddingTop: 6 }} testID="slot-expanded">
+    <VersusRow
+      first={first}
+      close={slot.decides}
+      open={open}
+      onToggle={onToggle}
+      centerLabel={`${slot.label} details`}
+      position={<PositionBadge position={slot.slot} label={slot.label} />}
+      mine={versusSideOf({
+        cell: slot.mine,
+        mirror: false,
+        lead: versusLead(slot.leader, 'mine'),
+        pulseKey: pulse(slot.mine),
+        onPress: onEditMine ?? (slot.mine.kind === 'player' ? () => onPressPlayer((slot.mine as { source: LineupPlayer }).source) : undefined),
+        onOpenPlayer: onEditMine && slot.mine.kind === 'player' ? () => onPressPlayer((slot.mine as { source: LineupPlayer }).source) : undefined,
+        colors,
+        styles,
+      })}
+      theirs={versusSideOf({
+        cell: slot.opponent,
+        mirror: true,
+        lead: versusLead(slot.leader, 'opponent'),
+        pulseKey: pulse(slot.opponent),
+        onPress: slot.opponent.kind === 'player' ? () => onPressPlayer((slot.opponent as { source: LineupPlayer }).source) : undefined,
+        colors,
+        styles,
+      })}
+      expanded={
+        <>
           {([['mine', slot.mine], ['opponent', slot.opponent]] as const).map(([side, cell]) =>
             cell.kind === 'player' ? (
-              <View key={side} style={{ gap: 4 }}>
-                <PlayerCard
-                  variant="matchup"
-                  model={cell.card}
-                  emphasis={emphasis(side)}
-                  sideTag={side === 'mine' ? 'you' : 'opp'}
-                  onPress={() => onPressPlayer(cell.source)}
-                />
+              <View key={side} style={{ gap: spacing.xs }}>
+                <PlayerCard variant="matchup" model={cell.card} emphasis={versusLead(slot.leader, side)} sideTag={side === 'mine' ? 'you' : 'opp'} onPress={() => onPressPlayer(cell.source)} />
                 <WeatherNoteLine note={sourceWeatherNote(cell.source)} />
               </View>
             ) : null,
           )}
-        </View>
-      </Collapse>
-    </View>
+        </>
+      }
+    />
   );
 }
 
-function Legend() {
+/** The legend lists only the marks that are on screen: a status glyph per kind in use, "Close" when a row carries it, and how to open a row. */
+function Legend({ slots }: { slots: SlotComparison[] }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const items: [string, string, string][] = [
-    ['live', 'LIVE', colors.successText],
-    ['upcoming', 'UPCOMING', colors.accent],
-    ['final', 'FINAL', colors.textTertiary],
-    ['bye', 'BYE', colors.warning],
-    ['out', 'OUT', colors.danger],
-  ];
+  const kinds = slots.flatMap((slot) => [slot.mine, slot.opponent].map((cell) => (cell.kind === 'player' ? playerStatusChips(cell.card)[0]?.kind : null)));
+  const marks = marksOnScreen(kinds);
+  const looks: Record<string, [string, string]> = {
+    live: ['Live', colors.successText],
+    upcoming: ['Upcoming', colors.accent],
+    final: ['Final', colors.textTertiary],
+    bye: ['Bye', colors.warning],
+    out: ['Out', colors.danger],
+  };
+  const close = slots.some((slot) => slot.decides);
   return (
-    <View style={styles.legend}>
-      {items.map(([kind, label, color]) => (
-        <View key={label} style={styles.statusRow}>
-          {STATUS_ICON[kind] ? <Icon name={STATUS_ICON[kind]} size="sm" color={color} /> : <AppText style={[styles.statusText, { color }]}>–</AppText>}
-          <AppText style={styles.statusText}>{label}</AppText>
+    <View style={styles.legend} testID="slot-legend">
+      {marks.map((kind) => (
+        <View key={kind} style={styles.statusRow}>
+          {STATUS_ICON[kind] ? <Icon name={STATUS_ICON[kind]} size="sm" color={looks[kind][1]} /> : <AppText style={[styles.statusText, { color: looks[kind][1] }]}>–</AppText>}
+          <AppText style={styles.statusText}>{looks[kind][0]}</AppText>
         </View>
       ))}
-      <AppText style={styles.statusText}>DECIDES = amber ring · tap middle to expand</AppText>
+      {close ? (
+        <AppText style={styles.statusText}>
+          <AppText style={[styles.statusText, { color: colors.warning }]}>Close</AppText> decides it
+        </AppText>
+      ) : null}
+      <AppText style={styles.statusText}>Tap the middle to expand</AppText>
     </View>
   );
 }
@@ -417,16 +341,17 @@ export function SlotList({
   const [openKey, setOpenKey] = useState<string | null>(null);
   return (
     <View style={{ gap: spacing.xs }}>
-      <Legend />
+      <Legend slots={slots} />
       <ProgressiveRows
         items={ordered}
         initial={6}
         step={6}
-        rowHeight={72}
-        renderItem={(slot) => (
+        rowHeight={VERSUS_ROW_MIN_HEIGHT}
+        renderItem={(slot, index) => (
           <SlotRow
             key={slot.key}
             slot={slot}
+            first={index === 0}
             pulses={pulses}
             onPressPlayer={onPressPlayer}
             onEditMine={planEditIndex?.(slot)}
@@ -442,34 +367,12 @@ export function SlotList({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     // A full-size tap target, not just the height of its one line of text.
-    emptyButton: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
-    flex: { flex: 1, minWidth: 0 },
-    headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    teamName: { fontSize: FS.caption, fontWeight: '700' },
-    total: { fontSize: FS.headline, fontWeight: '800', lineHeight: 32, color: colors.textPrimary },
-    sub: { fontSize: FS.caption, color: colors.textTertiary },
-    winPct: { fontSize: FS.label, fontWeight: '800' },
-    slotRow: {
-      gap: 6,
-      padding: 2,
-      borderRadius: radii.md,
-      borderWidth: 1,
-      borderColor: 'transparent',
-    },
-    compactGrid: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    compactCenter: { width: 52, alignItems: 'center', gap: 4 },
-    side: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.xs, paddingHorizontal: 3, borderRadius: radii.md },
-    sideName: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
-    sidePoints: { fontSize: FS.titleSm, fontWeight: '800', fontVariant: ['tabular-nums'] },
-    statusRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-    statusText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
-    dot: { width: 6, height: 6, borderRadius: 3 },
+    emptyButton: { minHeight: 44, justifyContent: 'center' },
+    facts: { fontSize: FS.bodySm, color: colors.textTertiary },
+    sideName: { fontSize: FS.label, color: colors.textSecondary, alignSelf: 'stretch' },
+    statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    statusText: { fontSize: FS.caption, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
     empty: { fontSize: FS.caption, fontStyle: 'italic', color: colors.textTertiary },
-    leadSmall: { fontSize: FS.caption, fontWeight: '800', fontVariant: ['tabular-nums'] },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-    center: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xs },
-    barTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
-    barFill: { height: '100%', backgroundColor: colors.successFill },
-    lead: { fontSize: FS.caption, fontWeight: '800', minWidth: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
   });
 }

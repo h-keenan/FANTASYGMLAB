@@ -5,6 +5,7 @@
  */
 import type { CompactPart, CompactTone } from "./compactModule";
 import { bandSimTone, percentBand, percentWord } from "./verdictTone.ts";
+import { scoreCardView, type ScoreCardView } from "./scoreCard.ts";
 
 export interface MatchupEdgeInput {
   position: string;
@@ -224,6 +225,10 @@ export interface MatchupCardInput {
   swing: MatchupSwingPlayer[];
   /** The page's status line already says "Week N" (Matchup): the card must not repeat it. Today and Sim Home leave it on. */
   omitWeek?: boolean;
+  /** The score card's top-left text when it is not "Week N" ("Playoffs 14"). */
+  weekLabel?: string | null;
+  /** The score card's top-right text ("Before kickoff", "Between games"); defaults to "Live" / "Final" / nothing. */
+  status?: string | null;
 }
 
 export interface MatchupCardModel {
@@ -237,6 +242,8 @@ export interface MatchupCardModel {
   bar: number | null;
   detail: string | null;
   swing: MatchupSwingPlayer[];
+  /** The facts the shared score card draws (lib/scoreCard.ts): week, status, both scores, the leader, the win line. */
+  card: ScoreCardView;
 }
 
 export function matchupCardModel(input: MatchupCardInput): MatchupCardModel {
@@ -258,6 +265,17 @@ export function matchupCardModel(input: MatchupCardInput): MatchupCardModel {
     bar: wp,
     detail: [useReal ? proj : null, left].filter(Boolean).join(" · ") || null,
     swing: input.swing,
+    card: scoreCardView({
+      week: input.weekLabel ?? (input.week != null ? `Week ${input.week}` : "This week"),
+      status: input.status !== undefined ? input.status : state,
+      mineScore: useReal ? input.myScore : input.myProjected,
+      theirsScore: useReal ? input.opponentScore : input.opponentProjected,
+      winPercent: wp,
+      decided: input.final,
+      basis: input.final ? "final" : useReal ? "live" : "projected",
+      mineName: input.myName,
+      theirsName: input.opponentName,
+    }),
   };
 }
 
@@ -340,7 +358,8 @@ export function simMatchupCardModel(input: SimMatchupCardInput): MatchupCardMode
       week: input.week, live: false, final: false, myName: input.youName, opponentName: input.opponentName, myScore: mine ?? 0, opponentScore: theirs ?? 0,
       myProjected: null, opponentProjected: null, winPercent: null, kickedOff: true, playersLeft: null, swing: [],
     });
-    return { ...model, kicker: `${input.playoff ? "Playoffs" : "Week"} ${input.week}`, detail: "Points appear when each game is final" };
+    const weekLabel = `${input.playoff ? "Playoffs" : "Week"} ${input.week}`;
+    return { ...model, kicker: weekLabel, detail: "Points appear when each game is final", card: { ...model.card, week: weekLabel } };
   }
   const swingInputs: MatchupSwingInput[] = [];
   for (const row of input.rows) {
@@ -364,5 +383,6 @@ export function simMatchupCardModel(input: SimMatchupCardInput): MatchupCardMode
     playersLeft: null,
     swing: matchupSwingPlayers(swingInputs, input.opponentName),
   });
-  return { ...model, kicker: `${input.playoff ? "Playoffs" : "Week"} ${input.week}` };
+  const weekLabel = `${input.playoff ? "Playoffs" : "Week"} ${input.week}`;
+  return { ...model, kicker: weekLabel, card: { ...model.card, week: weekLabel } };
 }
