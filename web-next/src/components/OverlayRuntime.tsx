@@ -37,8 +37,13 @@ export function OverlayRuntime() {
     const root = document.documentElement;
     const update = () => root.style.setProperty("--kb-inset", `${keyboardInset(window.innerHeight, vv, isEditableFocus(document.activeElement))}px`);
     update();
+    const timers = new Set<number>(); // every delayed re-read, dropped with the effect so none runs after it
+    const later = (run: () => void, ms: number) => {
+      const id = window.setTimeout(() => { timers.delete(id); run(); }, ms);
+      timers.add(id);
+    };
     // Focus moves and the page coming back to the foreground re-read it: iOS does not always fire a visualViewport resize when the keyboard leaves.
-    const settle = () => { update(); window.setTimeout(update, 150); window.setTimeout(update, 500); };
+    const settle = () => { update(); later(update, 150); later(update, 500); };
     document.addEventListener("focusout", settle);
     document.addEventListener("visibilitychange", settle);
     window.addEventListener("pageshow", settle);
@@ -47,11 +52,12 @@ export function OverlayRuntime() {
     vv?.addEventListener("scroll", update);
     const onFocus = (event: FocusEvent) => {
       const el = event.target as Element | null;
-      if (shouldScrollIntoView(el)) window.setTimeout(() => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "auto" }), 280);
+      if (shouldScrollIntoView(el)) later(() => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "auto" }), 280);
     };
     document.addEventListener("focusin", onFocus);
     document.addEventListener("focusin", settle);
     return () => {
+      timers.forEach((id) => window.clearTimeout(id));
       document.removeEventListener("focusout", settle);
       document.removeEventListener("focusin", settle);
       document.removeEventListener("visibilitychange", settle);
