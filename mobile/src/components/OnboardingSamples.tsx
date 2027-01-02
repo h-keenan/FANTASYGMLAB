@@ -123,7 +123,7 @@ export function StartSample() {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.sm },
-    label: { fontSize: FS.label, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', color: colors.textSecondary },
+    label: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
     card: { alignSelf: 'stretch', backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, overflow: 'hidden' },
     cardRows: { paddingHorizontal: spacing.lg },
     cardPad: { padding: spacing.lg, gap: spacing.md },
