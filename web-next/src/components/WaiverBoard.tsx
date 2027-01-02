@@ -172,7 +172,7 @@ function BestAddHero({ item, reason }: { item: WaiverBoardItem; reason: string |
             </div>
             <div className="flex h-2.5 gap-[3px]" role="img" aria-label={`${view.split.dropLabel}. ${view.split.addLabel}.`}>
               <span style={{ width: `${Math.round(view.split.dropFraction * 100)}%`, borderRadius: "var(--radius-pill) 3px 3px var(--radius-pill)", background: "var(--color-text-muted)" }} />
-              <span className="room-bar-fill" style={{ flex: 1, borderRadius: "3px var(--radius-pill) var(--radius-pill) 3px", background: "linear-gradient(90deg, color-mix(in srgb, var(--color-success) 60%, transparent), var(--color-success))" }} />
+              <span className="room-bar-fill" style={{ flex: 1, borderRadius: "3px var(--radius-pill) var(--radius-pill) 3px", background: "var(--color-success)" }} />
             </div>
           </div>
         ) : null}
@@ -229,7 +229,7 @@ function PickCard({ item, maxGain }: { item: WaiverBoardItem; maxGain: number })
       </div>
       {view.gainFill > 0 ? (
         <span className="block h-[7px] w-full" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="img" aria-label={`Value gain ${view.gain?.label ?? ""}`}>
-          <span className="room-bar-fill block h-full" style={{ width: `${Math.round(view.gainFill * 100)}%`, borderRadius: "var(--radius-pill)", background: "linear-gradient(90deg, color-mix(in srgb, var(--color-success) 60%, transparent), var(--color-success))" }} />
+          <span className="room-bar-fill block h-full" style={{ width: `${Math.round(view.gainFill * 100)}%`, borderRadius: "var(--radius-pill)", background: "var(--color-success)" }} />
         </span>
       ) : null}
       <Collapse open={open}>

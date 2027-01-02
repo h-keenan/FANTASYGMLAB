@@ -22,8 +22,8 @@ describe("SimPlayerChip", () => {
     expect(container.querySelector("img")).toBeNull();
     const ring = container.querySelector("span[aria-hidden]") as HTMLElement;
     expect(ring.textContent).toBe("JS");
-    expect(ring.style.width).toBe(`calc(${photoPx(32)}px * var(--sim-scale, 1))`);
-    expect(ring.style.height).toBe(`calc(${photoPx(32)}px * var(--sim-scale, 1))`);
+    expect(ring.style.width).toBe(`${photoPx(32)}px`);
+    expect(ring.style.height).toBe(`${photoPx(32)}px`);
   });
 
   it("uses the team code for a defense", () => {

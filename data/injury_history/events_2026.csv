@@ -2071,3 +2071,4 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2027-01-01T23:59:17Z,2026,17,8180,LV,WR,Active,Questionable,Undisclosed,,,sleeper_live
 2027-01-01T23:59:17Z,2026,17,8207,DAL,RB,Active,,,,,sleeper_live
 2027-01-01T23:59:17Z,2026,17,9753,SEA,RB,Active,,,,,sleeper_live
+2027-01-02T05:53:38Z,2026,17,11320,HOU,WR,Inactive,IR,Concussion,,,sleeper_live
