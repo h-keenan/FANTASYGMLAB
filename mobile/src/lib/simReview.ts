@@ -118,6 +118,8 @@ export interface ReviewTallyRow {
   id: string;
   /** "J. Surname" for a player, the team name otherwise. */
   name: string;
+  /** The team's fixed seat id (a team award); null for a player. */
+  team_id?: string | null;
   count: number;
   /** The weeks it was won ("Weeks 2, 5, 9"). */
   sub: string;
@@ -261,7 +263,7 @@ export function reviewAwardTally(raw: unknown): ReviewSection | null {
       const name = player ? tallyShortName(player.name) : str(h.team_name);
       if (!name) continue;
       const weeks = Array.isArray(h.weeks) ? h.weeks.filter((w): w is number => typeof w === "number") : [];
-      rows.push({ id: str(h.id, name), name, count, sub: weeks.length ? reviewTallyWeeks(weeks) : "", player, isYou: h.is_you === true });
+      rows.push({ id: str(h.id, name), name, team_id: player ? null : str(h.team_id, "") || null, count, sub: weeks.length ? reviewTallyWeeks(weeks) : "", player, isYou: h.is_you === true });
     }
     if (rows.length) groups.push({ key, title, rows });
   }
@@ -579,6 +581,8 @@ export interface ReviewShareModel {
   letter: string;
   gradeTone: ReviewTone;
   teamName: string;
+  /** Your team id (its fixed seat): the crest on the card takes its colour from it. */
+  teamId?: string | null;
   outcome: ReviewOutcome;
   /** The outcome title: "League Champion", "Runner-up", ... */
   headline: string;
@@ -596,6 +600,7 @@ export function buildReviewShareModel(input: {
   letter: string;
   gradeTone: ReviewTone;
   teamName?: string;
+  teamId?: string | null;
   /** Raw playoff_result key from the standings row. */
   playoffResult?: string | null;
   isChampion?: boolean;
@@ -648,6 +653,7 @@ export function buildReviewShareModel(input: {
     letter: input.letter,
     gradeTone: input.gradeTone,
     teamName: input.teamName ?? "",
+    teamId: input.teamId ?? null,
     outcome,
     headline: input.headline ?? REVIEW_OUTCOME_TITLE[outcome],
     subline,

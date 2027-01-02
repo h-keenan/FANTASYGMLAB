@@ -639,7 +639,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         {shown.map((m, i) => (
           <ListRow
             key={`${i}-${m.team_name}`}
-            avatar={<SimTeamLogo name={m.team_name} size="card" />}
+            avatar={<SimTeamLogo name={m.team_name} seat={m.team_id} size="card" />}
             title={m.team_name}
             subtitle={friendLobby ? (m.is_you ? 'You' : undefined) : m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}
             trailing={m.is_host ? <Tag label={FRIEND_COMMISSIONER} tone="accent" /> : undefined}

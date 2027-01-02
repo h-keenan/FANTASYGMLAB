@@ -115,7 +115,7 @@ export function LeagueStandings({ rows, onReport, advanceAfter, advanceLabel, hi
         <Fragment key={row.team_id}>
           <YouWash on={highlightYou && row.is_you}>
             <ListRow
-              avatar={<SimTeamLogo name={row.name} size="row" />}
+              avatar={<SimTeamLogo name={row.name} seat={row.team_id} size="row" />}
               title={`${row.rank}. ${row.name}`}
               subtitle={subtitleWith(row.username, row.is_you ? "You" : undefined)}
               trailing={<span className="whitespace-nowrap text-sm font-bold tabular-nums">{recordText(row)}</span>}
@@ -196,7 +196,7 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
       ) : !row ? (
         <Surface padding="none">
           {rows.filter(canReportRow).map((r) => (
-            <ListRow key={r.team_id} avatar={<SimTeamLogo name={r.name} size="row" />} title={r.name} onPress={() => setRow(r)} />
+            <ListRow key={r.team_id} avatar={<SimTeamLogo name={r.name} seat={r.team_id} size="row" />} title={r.name} onPress={() => setRow(r)} />
           ))}
         </Surface>
       ) : (

@@ -333,7 +333,7 @@ function PortfolioLeagueCard({ league, signalsPending = false, menu }: { league:
           {/* team-tap-exempt: the user's own team inside the row that opens its dashboard (no second tap target in a link) */}
           <ListRow
             divider={false}
-            avatar={<TeamAvatar avatarUrl={league.team_avatar_url} name={league.team_name} size={32} />}
+            avatar={<TeamAvatar avatarUrl={league.team_avatar_url} name={league.team_name} seat={league.roster_id} size={32} />}
             title={`${league.team_name || "Unclaimed team"} in ${league.league_name}`}
             subtitle={metadata || undefined}
             trailing={showRankBadge ? <ToneBadge label={formatRank(league.power_rank, league.power_rank_tied)} color="var(--color-accent)" /> : undefined}

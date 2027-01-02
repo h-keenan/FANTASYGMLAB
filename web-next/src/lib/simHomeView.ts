@@ -92,6 +92,8 @@ export function simPlayoffChip(standings: SimHomeResponse["standings"] | null | 
 
 export interface SimHeroModel {
   name: string;
+  /** Its fixed seat in the league (the Sim team id): the crest takes its colour from it. */
+  team_id: string | null;
   /** "Season 2 · Week 6 of 14" (the season part only in a dynasty). */
   eyebrow: string;
   record: string | null;
@@ -115,6 +117,7 @@ export const simOrdinal = ORD;
 
 export function simHeroModel(input: {
   name: string | null | undefined;
+  teamId?: string | null;
   home: Pick<SimHomeResponse, "standings" | "matchup" | "week" | "dynasty"> | null | undefined;
   week: number | null | undefined;
   regularWeeks: number | null | undefined;
@@ -133,6 +136,7 @@ export function simHeroModel(input: {
   const weekPart = week ? (input.regularWeeks ? `Week ${week} of ${input.regularWeeks}` : `Week ${week}`) : null;
   return {
     name: input.name ?? "Your team",
+    team_id: input.teamId ?? mine?.team_id ?? null,
     eyebrow: [season, weekPart].filter(Boolean).join(" · ") || "Your team",
     record: record ? simFmtRecord(record) : null,
     streak: simParseStreak(mine?.streak ?? home?.matchup?.you_record?.streak),

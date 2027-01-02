@@ -73,7 +73,7 @@ export function LeagueTeamPicker({ leagueId, onPick }: { leagueId: string; onPic
           <StructuredRow
             key={team.roster_id}
             /* team-tap-exempt: a picker row selects the team, it is itself the tap target */
-            lead={<TeamAvatar avatarUrl={team.avatar_url} name={team.team_name} size={36} />}
+            lead={<TeamAvatar avatarUrl={team.avatar_url} name={team.team_name} seat={team.roster_id} size={36} />}
             title={team.owner_name && team.owner_name !== team.team_name ? `${team.team_name} (${team.owner_name})` : team.team_name}
             wrapTitle
             pills={[{ key: "record", label: simFmtRecord(team) }]}

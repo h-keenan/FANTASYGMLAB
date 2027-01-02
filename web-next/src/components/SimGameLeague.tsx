@@ -59,7 +59,7 @@ export function SimStandingsList({ rows, regularWeeks, playoffTeams }: { rows: S
               }}
             >
               <ListRow
-                avatar={<SimTeamLogo name={row.name} size="row" />}
+                avatar={<SimTeamLogo name={row.name} seat={row.team_id} size="row" />}
                 title={v.title}
                 subtitle={v.subtitle}
                 value={v.value}
@@ -93,7 +93,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
   const right = side(g.away, g.away_pts);
   const team = (t: ReturnType<typeof side>) => (
     <span className="flex min-w-0 flex-col items-center gap-1 text-center" style={{ opacity: t.lost ? 0.7 : 1 }}>
-      <SimTeamLogo name={names[t.id] ?? "Team"} size="row" />
+      <SimTeamLogo name={names[t.id] ?? "Team"} seat={t.id} size="row" />
       <span className="text-xs leading-tight break-words" style={{ fontWeight: t.won ? 800 : 600, color: "var(--color-text-primary)" }}>{names[t.id] ?? "Team"}</span>
       {t.id === youId ? <ToneBadge label="YOU" color="var(--color-accent)" size="xs" /> : null}
     </span>

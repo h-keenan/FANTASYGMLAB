@@ -9,7 +9,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { Delta } from "@/components/ui/Delta";
 import { simFetchOnce } from "@/lib/simFetchOnce";
 import { api } from "@/lib/api";
-import { crestColor } from "@/lib/simCrest";
+import { crestTeamColor } from "@/lib/simCrest";
 import { simStreakText, simFaceMeta, simCoreScorers, simHeroModel, simRivals, simTeamIdentityCaption } from "@/lib/simHomeView";
 import { simTeamNameMap, type SimGamePlayer, type SimHomeResponse, type SimLeagueResponse } from "@/lib/simGame";
 
@@ -44,17 +44,17 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
   }, [gameId, ctx.tick]);
 
   const name = game.you?.name ?? "Your team";
-  const hero = simHeroModel({ name, home, week: game.week, regularWeeks: game.settings.regular_weeks, fallbackRecord: game.you });
+  const hero = simHeroModel({ name, teamId: game.you?.team_id, home, week: game.week, regularWeeks: game.settings.regular_weeks, fallbackRecord: game.you });
   const names = useMemo(() => ({ ...simTeamNameMap(league?.teams), ...Object.fromEntries((home?.standings?.rows ?? []).map((r) => [r.team_id, r.name])) }), [league?.teams, home?.standings?.rows]);
   const rivals = simRivals({ standings: home?.standings?.rows ?? league?.standings, schedule: league?.schedule, youId: game.you?.team_id, nextOpponentId: home?.matchup?.opponent?.team_id ?? null, names });
   const core = simCoreScorers(roster);
-  const tint = crestColor(name);
+  const tint = crestTeamColor(name, hero.team_id);
   const diff = hero.pointDiff;
   return (
     <section className="flex flex-col gap-3" aria-label="Team identity" data-testid="sim-team-identity">
       <div className="glass-surface flex flex-col overflow-hidden enter-rise" style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${tint} 24%, var(--color-surface)) 0%, var(--color-surface) 70%)`, boxShadow: `0 0 28px -10px color-mix(in srgb, ${tint} 55%, transparent)` }}>
         <div className="flex flex-col items-center gap-2 px-4 pt-5 text-center">
-          <SimTeamLogo name={name} size="sheet" label />
+          <SimTeamLogo name={name} seat={hero.team_id} size="sheet" label />
           <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary))" }}>{simTeamIdentityCaption(hero)}</span>
           <h2 className="break-words text-headline font-extrabold leading-tight" style={{ textWrap: "balance" }}>{name}</h2>
           <div className="flex flex-wrap items-center justify-center gap-1.5 pb-3">

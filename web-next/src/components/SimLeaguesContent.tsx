@@ -232,7 +232,7 @@ function LeagueList({ leagues, now }: { leagues: LeagueSummary[]; now: number })
       {leagues.map((l) => (
         <ListRow
           key={l.id}
-          avatar={<SimTeamLogo name={l.team_name ?? l.name} size="row" />}
+          avatar={<SimTeamLogo name={l.team_name ?? l.name} seat={l.team_id} size="row" />}
           title={l.name}
           subtitle={l.team_name ? `${l.team_name} · ${lineOf(l, now)}` : lineOf(l, now)}
           trailing={l.name_hidden ? <Tag label="Name hidden" tone="caution" /> : isFriendLeague(l) ? <Tag label={friendListTag(l)} tone={l.status === "playing" ? "accent" : "neutral"} /> : <Tag label={l.status === "playing" ? "Playing" : l.status === "open" ? "Lobby" : l.status === "complete" ? "Final" : "Cancelled"} tone={l.status === "playing" ? "accent" : "neutral"} />}
@@ -302,7 +302,7 @@ function FriendDraftingView({ data, friend, plan, reload }: { data: LeagueLobbyR
             <Surface padding="none">
               {lobby.seats.map((seat) =>
                 seat.kind === "person" ? (
-                  <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={subtitleWith(seat.username, seat.is_you ? "You" : undefined)} />
+                  <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} seat={seat.seat} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={subtitleWith(seat.username, seat.is_you ? "You" : undefined)} />
                 ) : (
                   <ListRow key={seat.seat} avatar={<AiSeatMark />} title="AI GM" subtitle="Holds an empty seat" />
                 ),
@@ -405,7 +405,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
               <Surface padding="none">
                 {lobby.seats.map((seat) =>
                   seat.kind === "person" ? (
-                    <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={subtitleWith(seat.username, seat.is_you ? "You" : undefined)} trailing={seat.is_you && seat.name_hidden ? <Tag label="Name hidden" tone="caution" /> : undefined} />
+                    <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} seat={seat.seat} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={subtitleWith(seat.username, seat.is_you ? "You" : undefined)} trailing={seat.is_you && seat.name_hidden ? <Tag label="Name hidden" tone="caution" /> : undefined} />
                   ) : (
                     <ListRow key={seat.seat} avatar={<AiSeatMark />} title="Open seat" subtitle="An AI GM fills it at the start" trailing={<Tag label="AI GM" />} />
                   ),
@@ -474,9 +474,9 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
                 </div>
                 {day.tonight?.kind === "game" && opp ? (
                   <div className="flex items-start justify-around gap-2">
-                    <SimTeamIdentity name={you.team_name ?? "Your team"} size="card" stacked />
+                    <SimTeamIdentity name={you.team_name ?? "Your team"} seat={you.team_id} size="card" stacked />
                     <span className="self-center text-sm font-bold" style={muted}>vs</span>
-                    <SimTeamIdentity name={opp.name} size="card" stacked />
+                    <SimTeamIdentity name={opp.name} seat={opp.team_id} size="card" stacked />
                   </div>
                 ) : (
                   <div className="flex flex-col gap-1">
@@ -511,7 +511,7 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
               <Surface>
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center gap-3" data-testid="last-night">
-                    <SimTeamLogo name={you.team_name ?? "Your team"} size="card" />
+                    <SimTeamLogo name={you.team_name ?? "Your team"} seat={you.team_id} size="card" />
                     <div className="min-w-0">
                       <p className="text-base font-bold">{last.title}</p>
                       <p className="text-sm" style={muted}>{last.note}</p>
@@ -594,7 +594,7 @@ function FinalView({ id, day, friend, trades, chat, result, reload }: { id: stri
           <Surface variant="primary">
             <div className="flex flex-col items-center gap-3 text-center" data-testid="final-card">
               <span className="text-label font-semibold" style={muted}>{pool ? "Pool closed" : "Season complete"}</span>
-              {champ ? <SimTeamIdentity name={champ.name} size="hero" stacked isYou={champ.is_you} /> : null}
+              {champ ? <SimTeamIdentity name={champ.name} seat={champ.team_id} size="hero" stacked isYou={champ.is_you} /> : null}
               {pool ? null : <p className="text-lg font-bold">{championLine(day)}</p>}
               <p className="text-base" data-testid="your-finish">{finishLine(day)}</p>
               {day.you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}

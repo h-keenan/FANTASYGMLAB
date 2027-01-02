@@ -86,7 +86,7 @@ function TeamRow({
 }) {
   const body = (
     <>
-      <TeamAvatar avatarUrl={identity?.avatarUrl} name={identity?.name || name} size={32} ringColor={ring} />
+      <TeamAvatar avatarUrl={identity?.avatarUrl} name={identity?.name || name} seat={rosterId} size={32} ringColor={ring} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
           <span className="min-w-0 break-words text-sm font-bold" style={{ color: muted ? "var(--color-text-secondary)" : "var(--color-text-primary)" }}>

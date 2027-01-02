@@ -529,7 +529,7 @@ function RookieStage({
                 <AppText style={[common.small, common.grow]}>
                   #{row.n} {row.made?.name} ({row.made?.pos})
                 </AppText>
-                {row.is_yours || !row.team_name ? <AppText style={[common.muted, { color: colors.accent }]}>You</AppText> : <SimTeamIdentity name={row.team_name} size='inline' bold={false} fontSize={12} />}
+                {row.is_yours || !row.team_name ? <AppText style={[common.muted, { color: colors.accent }]}>You</AppText> : <SimTeamIdentity name={row.team_name} seat={row.team_id} size='inline' bold={false} fontSize={12} />}
               </View>
             ))
         )}

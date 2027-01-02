@@ -95,7 +95,7 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
                   onPress={() => ctx.openTeam(team.team_id)}
                   style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <SimTeamLogo name={team.name} size='row' />
+                  <SimTeamLogo name={team.name} seat={team.team_id} size='row' />
                 </Pressable>
               }
             />

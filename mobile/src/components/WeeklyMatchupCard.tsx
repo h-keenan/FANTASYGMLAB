@@ -70,6 +70,7 @@ export default function WeeklyMatchupCard({
           <TeamAvatar
             avatarId={mine.avatar_url}
             name={mine.team_name}
+            seat={mine.roster_id}
             size={40}
             style={StyleSheet.flatten([styles.matchupAvatar, { borderColor: colors.accent }])}
           />
@@ -81,6 +82,7 @@ export default function WeeklyMatchupCard({
           <TeamAvatar
             avatarId={opponent.avatar_url}
             name={opponent.team_name}
+            seat={opponent.roster_id}
             size={40}
             style={StyleSheet.flatten([styles.matchupAvatar, { borderColor: colors.danger }])}
           />

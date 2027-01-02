@@ -2475,6 +2475,8 @@ export interface PortfolioLeague {
   league_name: string;
   team_name: string;
   team_avatar_url: string;
+  /** The team's roster id in the league (its fixed seat): the generated crest takes its colour from it. Absent on an older server. */
+  roster_id?: string;
   wins: number | null;
   losses: number | null;
   ties: number | null;

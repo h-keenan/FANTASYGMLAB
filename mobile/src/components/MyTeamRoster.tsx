@@ -52,7 +52,7 @@ export function TeamHero({
       kicker={view.kicker ?? undefined}
       title={view.title}
       // team-tap-exempt: the user's own team hero card, there is no other team sheet to open
-      leading={<TeamAvatar avatarId={ranking?.avatar_url} name={ranking?.team_name || leagueName} size={48} />}
+      leading={<TeamAvatar avatarId={ranking?.avatar_url} name={ranking?.team_name || leagueName} seat={ranking?.roster_id} size={48} />}
       tag={view.tag ?? undefined}
       stats={view.tiles.map((t) => ({ value: t.value, label: t.label }))}
       primaryLabel={primary?.label}

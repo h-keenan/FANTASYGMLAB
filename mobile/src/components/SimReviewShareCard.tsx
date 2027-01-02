@@ -51,7 +51,7 @@ const SimReviewShareCard = forwardRef<View, { model: ReviewShareModel }>(({ mode
       <ShareGlass style={[styles.hero, { borderColor: champion ? GOLD : `${gradeColor}80`, borderWidth: champion ? 2 : 1, backgroundColor: champion ? `${GOLD}26` : undefined }]}>
         {model.teamName ? (
           <View style={styles.teamRow}>
-            <SimTeamLogo name={model.teamName} size='row' />
+            <SimTeamLogo name={model.teamName} seat={model.teamId} size='row' />
             <View style={styles.flex}>
               <AppText style={styles.kind}>Your team</AppText>
               <AppText style={styles.team}>{model.teamName}</AppText>

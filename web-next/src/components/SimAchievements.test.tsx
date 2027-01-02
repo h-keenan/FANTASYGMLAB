@@ -83,8 +83,8 @@ describe("badges", () => {
     expect(el.querySelector("[data-testid=badge-symbol]")).not.toBeNull();
   });
 
-  it("draws the number for a streak and 2x for back-to-back", () => {
-    expect(badge({ key: "win_streak", detail: "8 wins in a row (through week 9)." }).textContent).toBe("8");
+  it("draws W or L and the number for a streak and 2x for back-to-back", () => {
+    expect(badge({ key: "win_streak", detail: "8 wins in a row (through week 9)." }).textContent).toBe("W8");
     expect(badge({ key: "back_to_back" }).textContent).toBe("2×");
   });
 

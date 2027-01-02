@@ -534,7 +534,7 @@ function RookieStage({
                 <span className="min-w-0">
                   <span className="font-bold tabular-nums">#{row.n}</span> {row.made ? <SimPlayerNameTap player={row.made}>{row.made.name}</SimPlayerNameTap> : null} <span style={{ color: "var(--color-text-muted)" }}>({row.made?.pos})</span>
                 </span>
-                <span className="shrink-0" style={{ color: row.is_yours ? "var(--color-accent)" : "var(--color-text-muted)" }}>{row.is_yours || !row.team_name ? "You" : <SimTeamIdentity name={row.team_name} size="inline" bold={false} nameClassName="text-xs" />}</span>
+                <span className="shrink-0" style={{ color: row.is_yours ? "var(--color-accent)" : "var(--color-text-muted)" }}>{row.is_yours || !row.team_name ? "You" : <SimTeamIdentity name={row.team_name} seat={row.team_id} size="inline" bold={false} nameClassName="text-xs" />}</span>
               </li>
             ))}
           </ol>

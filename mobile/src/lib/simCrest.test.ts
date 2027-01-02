@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CREST_INK, CREST_PALETTE, crestArt, crestColor, crestInitials } from './simCrest.ts';
+import { CREST_INK, CREST_PALETTE, crestArt, crestColor, crestInitials, crestSeat, crestSlotLook } from './simCrest.ts';
 import { simChecklistProgress, simMarginLine, simRowEdge, simStandingsWindow, simStrengthNeedLine, simTrendText, simWinChanceLabel } from './simGame.ts';
 
 const lum = (hex: string) => {
@@ -15,11 +15,29 @@ const lum = (hex: string) => {
 
 test('a key always gets the same crest colour, pinned like the web test so the platforms cannot drift', () => {
   assert.equal(crestColor('Gridiron Ghosts'), crestColor('  gridiron ghosts '));
-  assert.deepEqual(['Granite Lake Otters', 'Work League', 'copperkid', '12345'].map(crestColor), ['#6a3fa0', '#0d6175', '#9a5b13', '#2f6b2f']);
+  assert.deepEqual(['Granite Lake Otters', 'Work League', 'copperkid', '12345'].map(crestColor), ['#876a56', '#3b3c0f', '#963c00', '#3976b5']);
 });
 
 test('every palette colour holds white initials at 4.5:1', () => {
   for (const hex of CREST_PALETTE) assert.ok((lum(CREST_INK) + 0.05) / (lum(hex) + 0.05) >= 4.5, hex);
+});
+
+test('a seat picks the colour and the mark, pinned like the web test so the platforms cannot drift', () => {
+  assert.deepEqual([1, 2, 3, 12, 13, 25].map((n) => crestSlotLook(n)), [
+    { fill: '#2a3a53', mark: 'none' },
+    { fill: '#3b3c0f', mark: 'none' },
+    { fill: '#586ad3', mark: 'none' },
+    { fill: '#52407e', mark: 'none' },
+    { fill: '#2a3a53', mark: 'split' },
+    { fill: '#2a3a53', mark: 'chevron' },
+  ]);
+  assert.deepEqual([crestSeat('t4'), crestSeat(4), crestSeat('x'), crestSeat(0)], [4, 4, null, null]);
+});
+
+test('12 seats are 12 different crests and 36 seats are 36, on the app copy too', () => {
+  const look = (seat: number) => { const a = crestArt('team', 'same', 'Same Name', 28, seat); return `${a.fill}|${a.mark?.d ?? ''}`; };
+  assert.equal(new Set(Array.from({ length: 12 }, (_, i) => look(i + 1))).size, 12);
+  assert.equal(new Set(Array.from({ length: 36 }, (_, i) => look(i + 1))).size, 36);
 });
 
 test('shape per kind, initials rules and the 64 box', () => {

@@ -238,7 +238,7 @@ export function ManagerProfileSheet({
       <div className="pqv-scroll">
         <TeamSheetFrame
           id="manager-profile"
-          logo={<TeamAvatar avatarUrl={sheet?.team?.avatar_url || avatarUrl} name={owner || nameShown} size={48} />}
+          logo={<TeamAvatar avatarUrl={sheet?.team?.avatar_url || avatarUrl} name={nameShown} seat={rosterId} size={48} />}
           name={nameShown}
           nameId="mgr-profile-name"
           nameTestId="team-sheet-name"

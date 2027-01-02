@@ -18,12 +18,15 @@ import { Crest } from "@/components/Crest";
 export function TeamAvatar({
   avatarUrl,
   name,
+  seat,
   size = 32,
   ringColor = "var(--color-border)",
 }: {
   avatarUrl?: string | null;
   /** Name for the team shield shown when there is no (or a broken) avatar. */
   name?: string | null;
+  /** The team's fixed seat in its league (Sleeper roster_id): picks the shield's colour so no two teams in a league match. */
+  seat?: string | number | null;
   size?: number;
   ringColor?: string;
 }) {
@@ -32,7 +35,7 @@ export function TeamAvatar({
   const dimension = { width: size, height: size, borderRadius: "50%", maxWidth: "none", flexShrink: 0 };
 
   // Never an empty circle: a nameless team still gets a shield with "?".
-  if (!avatarUrl || failed) return <Crest kind="team" name={name} size={size} />;
+  if (!avatarUrl || failed) return <Crest kind="team" name={name} seat={seat} size={size} />;
 
   return (
     // eslint-disable-next-line @next/next/no-img-element

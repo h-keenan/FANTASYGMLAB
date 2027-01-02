@@ -75,7 +75,7 @@ export function SimLeagueDraftTeams({ room }: { room: DraftRoom }) {
         {teams.map((t) => (
           <ListRow
             key={t.team_id}
-            avatar={t.is_ai ? <AiSeatMark /> : <SimTeamLogo name={t.name} size="row" />}
+            avatar={t.is_ai ? <AiSeatMark /> : <SimTeamLogo name={t.name} seat={t.team_id} size="row" />}
             title={teamLabel(t)}
             subtitle={hereText(t) ?? (t.is_ai ? 'Picks for an empty seat' : undefined)}
             trailing={<TeamTagChip team={t} />}
@@ -174,7 +174,7 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, autopick
               return (
                 <ListRow
                   key={o.team_id}
-                  avatar={team?.is_ai ? <AiSeatMark /> : <SimTeamLogo name={o.name} size="row" />}
+                  avatar={team?.is_ai ? <AiSeatMark /> : <SimTeamLogo name={o.name} seat={o.team_id} size="row" />}
                   title={`${o.pick}. ${o.name}${o.team_id === you ? ' (you)' : ''}`}
                   subtitle={team ? hereText(team) : undefined}
                   trailing={team ? <TeamTagChip team={team} /> : undefined}

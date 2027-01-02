@@ -64,7 +64,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
   const { colors, styles } = useStyles();
   const body = (
     <View style={styles.heroRow}>
-      <SimTeamLogo name={model.name} size="sheet" label />
+      <SimTeamLogo name={model.name} seat={model.team_id} size="sheet" label />
       <View style={styles.grow}>
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>{model.eyebrow}</AppText>
         <AppText style={styles.heroName} accessibilityRole="header">{model.name}</AppText>
@@ -96,7 +96,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
 /** A Fantasy Sim crest as the team-sheet tap target (the screen's SimTeamOpenContext); a plain crest with no team to open. */
 export function SimCrestTap({ teamId, name, size }: { teamId: string | null | undefined; name: string; size: number }) {
   const open = useContext(SimTeamOpenContext);
-  const crest = <SimScoreCrest name={name} size={size} />;
+  const crest = <SimScoreCrest name={name} seat={teamId} size={size} />;
   if (!open || !teamId) return crest;
   return (
     <Pressable onPress={() => open(teamId)} accessibilityRole="button" accessibilityLabel={`${name}. Open team`} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
@@ -117,7 +117,7 @@ export function SimNameTap({ teamId, name, children }: { teamId: string | null |
 }
 
 /** This week's game card: the shared score card (both crests, scores, win chance), the top projected starters' faces, Set lineup and Matchup. */
-export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onMatchup, playsAt, note }: { model: SimThisWeekModel; youName: string; onOpenPlayer: (player: SimGamePlayer) => void; onSetLineup: () => void; onMatchup: () => void; /** A shared league: when the game plays ("Plays 9:05 AM"), top right. */ playsAt?: string; /** A shared league: the one quiet line under the buttons. */ note?: string }) {
+export function SimThisWeekCard({ model, youName, youId, onOpenPlayer, onSetLineup, onMatchup, playsAt, note }: { model: SimThisWeekModel; youName: string; youId?: string | null; onOpenPlayer: (player: SimGamePlayer) => void; onSetLineup: () => void; onMatchup: () => void; /** A shared league: when the game plays ("Plays 9:05 AM"), top right. */ playsAt?: string; /** A shared league: the one quiet line under the buttons. */ note?: string }) {
   const { colors, styles } = useStyles();
   if (model.bye || !model.opponentName) {
     return (
@@ -145,7 +145,7 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
       <View style={styles.gap}>
         <ScoreCard
           view={view}
-          mine={{ name: 'You', record: model.youRecord, crest: (size) => <SimScoreCrest name={youName} size={size} /> }}
+          mine={{ name: 'You', record: model.youRecord, crest: (size) => <SimScoreCrest name={youName} seat={youId} size={size} /> }}
           theirs={{
             name: oppName,
             record: model.oppRecord,
@@ -189,7 +189,7 @@ export function SimFeedRow({ item, names, onOpen, last = false, showWeek = false
   const v = simFeedRowView(item, showWeek);
   return (
     <ListRow
-      avatar={p ? <SimFace player={faceOf(p)} size={40} /> : <SimTeamLogo name={(id ? names[id] : undefined) ?? item.lead ?? 'Team'} size="row" />}
+      avatar={p ? <SimFace player={faceOf(p)} size={40} /> : <SimTeamLogo name={(id ? names[id] : undefined) ?? item.lead ?? 'Team'} seat={id} size="row" />}
       title={v.title}
       trailing={<ToneBadge label={v.badge} color={simToneColor(showWeek ? 'muted' : item.tone, colors)} />}
       onPress={onOpen ? () => onOpen(item) : undefined}

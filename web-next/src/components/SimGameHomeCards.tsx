@@ -180,7 +180,7 @@ export function SimInboxCard({ inbox, onTab }: { ctx?: SimCtx; inbox: SimHomeRes
             const v = simOfferRowView(o);
             return (
               <li key={o.id} data-testid="home-offer">
-                <ListRow avatar={<SimTeamLogo name={o.from.name} size="row" />} title={v.title} subtitle={v.subtitle} value={v.value} onPress={() => onTab("trades")} ariaLabel={v.spoken} />
+                <ListRow avatar={<SimTeamLogo name={o.from.name} seat={o.from.team_id} size="row" />} title={v.title} subtitle={v.subtitle} value={v.value} onPress={() => onTab("trades")} ariaLabel={v.spoken} />
               </li>
             );
           })}
@@ -249,7 +249,7 @@ export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; stand
                 background: r.is_you ? "var(--color-accent-soft)" : undefined,
               }}
             >
-              <ListRow avatar={<SimTeamLogo name={r.name} size="row" />} title={v.title} subtitle={v.subtitle} value={v.value} onPress={() => ctx.openTeam(r.team_id)} ariaLabel={v.spoken} divider={!v.cut} />
+              <ListRow avatar={<SimTeamLogo name={r.name} seat={r.team_id} size="row" />} title={v.title} subtitle={v.subtitle} value={v.value} onPress={() => ctx.openTeam(r.team_id)} ariaLabel={v.spoken} divider={!v.cut} />
             </li>
           );
         })}

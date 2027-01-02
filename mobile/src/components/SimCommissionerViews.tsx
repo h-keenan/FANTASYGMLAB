@@ -358,7 +358,7 @@ function CommissionerContent({ id, name, c, reload, lobby }: { id: string; name:
             return (
               <ListRow
                 key={s.team_id}
-                avatar={<SimTeamLogo name={s.team_name} size="row" />}
+                avatar={<SimTeamLogo name={s.team_name} seat={s.team_id} size="row" />}
                 title={s.team_name}
                 subtitle={seatLine(s)}
                 trailing={tag ? <Tag label={tag} tone={s.state === 'open' ? 'caution' : s.state === 'ai' ? 'neutral' : 'accent'} /> : undefined}

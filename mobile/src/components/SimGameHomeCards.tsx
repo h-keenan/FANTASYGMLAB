@@ -198,7 +198,7 @@ export function SimInboxCard({ inbox, onTab }: { ctx?: SimCtx; inbox: SimHomeRes
           return (
             <ListRow
               key={o.id}
-              avatar={<SimTeamLogo name={o.from.name} size="row" />}
+              avatar={<SimTeamLogo name={o.from.name} seat={o.from.team_id} size="row" />}
               title={v.title}
               subtitle={v.subtitle}
               value={v.value}
@@ -284,7 +284,7 @@ export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; stand
               ]}
             >
               <ListRow
-                avatar={<SimTeamLogo name={r.name} size="row" />}
+                avatar={<SimTeamLogo name={r.name} seat={r.team_id} size="row" />}
                 title={v.title}
                 subtitle={v.subtitle}
                 value={v.value}

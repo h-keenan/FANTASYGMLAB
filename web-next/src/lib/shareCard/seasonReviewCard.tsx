@@ -60,8 +60,8 @@ export function ReviewGlyphSvg({ glyph, size, color, strokeWidth = 1.5 }: { glyp
 
 /** The team's crest (the shared shield, lib/simCrest.ts). The letters are a real text
  * node over the shape: text inside an svg image would not get the card fonts. */
-export function ShareCrest({ name, size }: { name: string; size: number }) {
-  const art = crestArt("team", name, name, size);
+export function ShareCrest({ name, seat, size }: { name: string; seat?: string | null; size: number }) {
+  const art = crestArt("team", name, name, size, seat);
   const clip = "crest-clip";
   const fontSize = Math.round((art.fontSize / 64) * size);
   const top = Math.round(((art.textY - art.fontSize * 0.74) / 64) * size);
@@ -74,6 +74,7 @@ export function ShareCrest({ name, size }: { name: string; size: number }) {
           </clipPath>
         </defs>
         <path d={art.outline} fill={art.fill} />
+        {art.mark ? <path d={art.mark.d} fill={art.mark.fill} clipPath={`url(#${clip})`} /> : null}
         <path d={art.outline} fill="none" stroke="#fff" strokeOpacity={art.rimOpacity} strokeWidth={art.rimWidth} clipPath={`url(#${clip})`} />
       </svg>
       <div
@@ -182,7 +183,7 @@ export function SeasonReviewShareCard({
       >
         {model.teamName ? (
           <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 20 }}>
-            <ShareCrest name={model.teamName} size={tall ? 96 : 72} />
+            <ShareCrest name={model.teamName} seat={model.teamId} size={tall ? 96 : 72} />
             <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 }}>
               <div style={eyebrowStyle(T["--color-text-muted"], 18)}>Your team</div>
               <div style={{ display: "block", fontSize: model.teamName.length > 26 ? 28 : 38, fontWeight: 800, lineHeight: 1.1 }}>{model.teamName}</div>

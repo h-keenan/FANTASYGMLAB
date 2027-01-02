@@ -53,7 +53,7 @@ function TeamRow({ team, leagueId, leagueName, styles }: { team: LineupCheckTeam
       testID={`lineup-team-${team.roster_id}`}
       label={`${team.team_name}, ${setVsBestLine(team)}`}
       // team-tap-exempt: the whole row is one expand toggle; the team sheet opens from the team link inside it
-      leading={<TeamAvatar avatarId={team.avatar_url} name={team.team_name} size={32} />}
+      leading={<TeamAvatar avatarId={team.avatar_url} name={team.team_name} seat={team.roster_id} size={32} />}
       title={team.team_name}
       caption={setVsBestLine(team)}
       chips={

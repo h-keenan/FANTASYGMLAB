@@ -632,7 +632,7 @@ function PortfolioLeagueCard({
         <PressableScale onPress={onPress} accessibilityRole="button">
           <View style={styles.headerRow}>
             {/* Same Sleeper team avatar the website's league card shows. */}
-            <TeamAvatar avatarId={league.team_avatar_url} name={league.team_name} size={32} />
+            <TeamAvatar avatarId={league.team_avatar_url} name={league.team_name} seat={league.roster_id} size={32} />
             <View style={styles.identityGroup}>
               <AppText style={styles.teamName}>
                 {league.team_name || 'Unclaimed team'} in {league.league_name}

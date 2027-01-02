@@ -437,9 +437,9 @@ describe("message menu", () => {
     assert.equal(actionDestructive("mute"), false);
   });
   it("shows the @username only when the server sends one", () => {
-    assert.deepEqual(authorLine(msg(1, { from: { team_id: "t", team_name: "Owls", username: "nightowl" } })), { name: "Owls", handle: "@nightowl" });
-    assert.deepEqual(authorLine(msg(1)), { name: "Harbor Foxes", handle: null });
-    assert.deepEqual(authorLine(msg(1, { you: true })), { name: "You", handle: null });
+    assert.deepEqual(authorLine(msg(1, { from: { team_id: "t", team_name: "Owls", username: "nightowl" } })), { name: "Owls", handle: "@nightowl", team_id: "t" });
+    assert.deepEqual(authorLine(msg(1)), { name: "Harbor Foxes", handle: null, team_id: "t1" });
+    assert.deepEqual(authorLine(msg(1, { you: true })), { name: "You", handle: null, team_id: "t1" });
   });
 });
 

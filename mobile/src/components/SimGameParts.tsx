@@ -706,7 +706,7 @@ export function SimTeamLink({
   stacked?: boolean;
 }) {
   const open = useContext(SimTeamOpenContext);
-  const body = <SimTeamIdentity name={name} size={size} stacked={stacked} isYou={isYou} suffix={suffix} bold={bold} hideName={hideName} />;
+  const body = <SimTeamIdentity name={name} seat={teamId} size={size} stacked={stacked} isYou={isYou} suffix={suffix} bold={bold} hideName={hideName} />;
   if (!open || !teamId) return body;
   return (
     <Pressable

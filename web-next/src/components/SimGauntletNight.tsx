@@ -51,7 +51,7 @@ function Row({ row }: { row: GauntletNightRow }) {
   return (
     <YouWash on={row.is_you}>
       <ListRow
-        avatar={<SimTeamLogo name={row.name} size="row" />}
+        avatar={<SimTeamLogo name={row.name} seat={row.team_id} size="row" />}
         title={`${row.rank}. ${row.name}`}
         subtitle={subtitleWith(row.username, nightRowSubtitle(row))}
         trailing={<span className="text-sm font-bold tabular-nums">{nightScoreText(row.score)}</span>}

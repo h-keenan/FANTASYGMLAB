@@ -72,7 +72,7 @@ function PlayerHistory({ gameId, playerId }: { gameId: string; playerId: string 
         {origin ? (
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
-              {origin.team_name ? <SimTeamLogo name={origin.team_name} size="row" /> : null}
+              {origin.team_name ? <SimTeamLogo name={origin.team_name} seat={origin.team_id} size="row" /> : null}
               <div className="flex min-w-0 flex-col">
                 <span className="text-sm font-extrabold">{origin.kind === "drafted" ? simDraftSlotText(origin.round, origin.pick, origin.auto) : `Started on ${origin.team_name ?? "a team"}`}</span>
                 <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{simHistoryText(origin)}</span>
@@ -122,7 +122,7 @@ function PlayerHistory({ gameId, playerId }: { gameId: string; playerId: string 
                   </div>
                   {s.teams.map((t) => (
                     <div key={t.team_id} className="flex items-center justify-between gap-2 text-xs">
-                      {t.team_name ? <SimTeamIdentity name={t.team_name} size="inline" bold={false} nameClassName="text-xs" className="min-w-0" /> : <span />}
+                      {t.team_name ? <SimTeamIdentity name={t.team_name} seat={t.team_id} size="inline" bold={false} nameClassName="text-xs" className="min-w-0" /> : <span />}
                       <span className="tabular-nums" style={{ color: "var(--color-text-secondary)" }}>{t.games} g · {t.ppg.toFixed(1)} ppg</span>
                     </div>
                   ))}
