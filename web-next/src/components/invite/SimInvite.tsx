@@ -122,9 +122,9 @@ export function SimInviteSignedOut({ code }: { code: string }) {
         {canJoin ? <p className="text-sm" style={muted}>{INVITE_COPY.accountLine}</p> : null}
       </div>
       <SignInForm onSignedIn={() => undefined} />
-      <button type="button" className="min-h-11 self-start text-sm font-semibold" style={{ color: "var(--color-accent)" }} onClick={() => setMode("invite")}>
+      <Button variant="ghost" size="sm" flush onClick={() => setMode("invite")}>
         {INVITE_COPY.accountBack}
-      </button>
+      </Button>
     </div>
   );
 

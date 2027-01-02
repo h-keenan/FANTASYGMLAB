@@ -77,3 +77,19 @@ describe("capsule Button", () => {
     expect(CSS).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.btn-plain \{ transition: none; \}\s*\.btn-plain:active[^}]*transform: none/);
   });
 });
+
+describe("a working button keeps its colour", () => {
+  it("the muted rules leave aria-busy buttons alone, so a main button never flashes grey while it works", () => {
+    for (const rule of CSS.match(/^\.btn-[a-z]+:disabled[^{]*\{[^}]*(background|color:)[^}]*\}/gm) ?? []) {
+      expect(rule).toContain(':disabled:not([aria-busy="true"])');
+    }
+    expect(CSS).toContain('.btn-primary:disabled:not([aria-busy="true"])');
+    // Same strength as the rule that draws the hairline, or a disabled outline button gets two edges.
+    expect(CSS).toContain('.btn-secondary:disabled:not([aria-busy="true"]), .btn-ghost:disabled:not([aria-busy="true"]) { --btn-shadow: 0 0 0 0 transparent; }');
+  });
+  it("flush drops the side padding but not the height", () => {
+    render(<Button variant="ghost" size="sm" flush>See all</Button>);
+    expect(screen.getByRole("button", { name: "See all" }).className).toContain("btn-flush");
+    expect(CSS).toMatch(/\.btn-flush \{ padding-inline: 0; min-width: var\(--touch-target-min\)/);
+  });
+});

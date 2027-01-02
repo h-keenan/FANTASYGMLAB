@@ -155,7 +155,7 @@ export function SimHub({
   const list = (
     <section id="sim-saved-games" className="flex flex-col gap-2" aria-label={HOME_LIST_TITLE} data-testid="sim-list">
       <SectionHeading
-        action={model.hasMore ? <button type="button" className="min-h-11 px-1 text-sm font-bold" style={{ color: "var(--color-accent)" }} onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>{expanded ? HOME_SEE_LESS : HOME_SEE_ALL}</button> : undefined}
+        action={model.hasMore ? <Button variant="ghost" size="sm" flush onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>{expanded ? HOME_SEE_LESS : HOME_SEE_ALL}</Button> : undefined}
       >
         {HOME_LIST_TITLE}
       </SectionHeading>
