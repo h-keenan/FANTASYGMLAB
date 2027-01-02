@@ -196,7 +196,7 @@ describe("the Gauntlet page: none, put off and failures", () => {
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(await screen.findByText(/Could not load The Gauntlet/)).toBeInTheDocument();
+    expect(await screen.findByText(/The Gauntlet didn't load/)).toBeInTheDocument();
     expect(screen.getByTestId("gauntlet-header")).toBeInTheDocument();
   });
 
@@ -343,7 +343,7 @@ describe("the pool stage (the picture)", () => {
   it("a failed pool table read says so with Try again and keeps the rest of the page", async () => {
     apiMock.getLeagueHome.mockRejectedValue({ status: 500, message: "Request failed" });
     await page(gauntletPoolStage);
-    expect(await screen.findByText(/Could not load your pool/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your pool didn't load/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByTestId("gauntlet-pool-table")).toBeNull();
     expect(screen.getByTestId("gauntlet-header")).toBeInTheDocument();
@@ -352,7 +352,7 @@ describe("the pool stage (the picture)", () => {
   it("an empty pool answer is a failed read too", async () => {
     apiMock.getLeagueHome.mockResolvedValue({});
     await page(gauntletPoolStage);
-    expect(await screen.findByText(/Could not load your pool/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your pool didn't load/)).toBeInTheDocument();
   });
 
   it("leaving is here: the confirm says an AI GM takes the seat, and confirming leaves", async () => {
@@ -420,7 +420,7 @@ describe("knockout", () => {
   it("a failed board read says so and the page stays", async () => {
     apiMock.getGauntletNight.mockRejectedValue({ status: 500, message: "Request failed" });
     await page(gauntletKnockout);
-    expect(await screen.findByText(/Could not load the night board/)).toBeInTheDocument();
+    expect(await screen.findByText(/The night board didn't load/)).toBeInTheDocument();
     expect(main("Review lineup")).toBeInTheDocument();
   });
 
@@ -491,13 +491,13 @@ describe("past Gauntlets", () => {
   it("a failed read shows Try again, not 'none yet'", async () => {
     apiMock.getGauntletResults.mockRejectedValue({ status: 500, message: "Request failed" });
     await page(gauntletSignup);
-    expect(await screen.findByText(/Could not load past Gauntlets/)).toBeInTheDocument();
+    expect(await screen.findByText(/Past Gauntlets didn't load/)).toBeInTheDocument();
     expect(screen.queryByTestId("gauntlet-past-empty")).toBeNull();
   });
 
   it("an empty answer is a failed read", async () => {
     apiMock.getGauntletResults.mockResolvedValue({});
     await page(gauntletSignup);
-    expect(await screen.findByText(/Could not load past Gauntlets/)).toBeInTheDocument();
+    expect(await screen.findByText(/Past Gauntlets didn't load/)).toBeInTheDocument();
   });
 });

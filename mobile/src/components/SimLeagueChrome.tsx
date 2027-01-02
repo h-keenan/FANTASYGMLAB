@@ -79,7 +79,7 @@ export function YouWash({ on, children }: { on: boolean; children: React.ReactNo
 export function NotOpen() {
   return (
     <LeagueScroll>
-      <EmptyState icon="trophy-outline" title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} />
+      <EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} />
     </LeagueScroll>
   );
 }

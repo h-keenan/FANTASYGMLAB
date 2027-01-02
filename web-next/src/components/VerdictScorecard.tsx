@@ -57,7 +57,7 @@ export function VerdictScorecard() {
   const { card, failed } = useVerdictScorecard();
   if (failed) {
     return (
-      <CompactModule id="verdict-scorecard" title={SCORECARD_COPY.title} parts={[{ key: "err", text: "Could not load right now", strong: true }]} testId="verdict-scorecard-error">
+      <CompactModule id="verdict-scorecard" title={SCORECARD_COPY.title} parts={[{ key: "err", text: "Didn't load", strong: true }]} testId="verdict-scorecard-error">
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{SCORECARD_COPY.loadError}</p>
       </CompactModule>
     );

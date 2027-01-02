@@ -143,7 +143,7 @@ export function inviteStateCopy(view: InviteView, invite?: SimInvite): { title: 
     case "unavailable":
       return { title: "Fantasy Sim leagues are not open right now", body: "Try your link again later." };
     case "offline":
-      return { title: "We could not reach FantasyDesk", body: "Check your connection and try again. Your invite link is still good." };
+      return { title: "We could not reach FantasyDesk", body: "We couldn't reach the server. Your invite link is still good." };
     default:
       return { title: inviteLeagueName(invite ?? { status: "open" }), body: invite ? inviteHostLine(invite) : "" };
   }

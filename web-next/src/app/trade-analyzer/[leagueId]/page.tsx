@@ -174,7 +174,7 @@ function TradeAnalyzerLoader({
     },
     leagueId,
     `${lens}|${urlPlayerIds.join(",")}`,
-    (err) => toUserErrorMessage(err, "Couldn't load Trade Analyzer."),
+    (err) => toUserErrorMessage(err, "Trade Analyzer didn't load."),
   );
 
   if (load.state.status === "loading") {

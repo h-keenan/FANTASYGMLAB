@@ -51,7 +51,7 @@ export function SimLeagueRecapEntry({ ctx, onFixLineup }: { ctx: SimCtx; onFixLi
       <Surface padding="none">
         <ListRow title={leagueRecapLabel(week, ctx.game.settings)} subtitle={busy ? "Loading" : "See how it went"} onPress={busy ? undefined : open} chevron divider={false} testId="league-recap-entry" />
       </Surface>
-      {failed ? <ErrorState compact message="Could not load the recap. Try again." onRetry={open} /> : null}
+      {failed ? <ErrorState compact message="The recap didn't load. Try again." onRetry={open} /> : null}
       {recap ? <SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={close} onClose={close} onFixLineup={() => { close(); onFixLineup(); }} /> : null}
     </>
   );

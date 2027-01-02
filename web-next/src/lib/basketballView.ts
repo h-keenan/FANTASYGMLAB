@@ -38,7 +38,7 @@ export const BB_COPY = {
   noGame: "No game this week",
   locked: "Locked",
   voided: "Pick moved",
-  loadFailed: "We could not load your week.",
+  loadFailed: "Your week didn't load.",
   actionFailed: "That change did not go through. Try again.",
   emptyTitle: "No players on your squad yet",
   emptyBody: "Add players to your squad and their picks show up here.",

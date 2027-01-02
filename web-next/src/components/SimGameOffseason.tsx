@@ -474,7 +474,7 @@ function RookieStage({
           onSelect={(value) => setPos(value as SimPos | "")}
         />
         {boardStale ? (
-          <EmptyState title="Could not load these rookies" subtitle="Check your connection and try again." actionLabel="Try again" onAction={onRetryBoard} />
+          <EmptyState title="These rookies didn't load" subtitle="Check your connection and try again." actionLabel="Try again" onAction={onRetryBoard} />
         ) : d.available.length === 0 ? (
           <EmptyState title="No rookies left that match" subtitle="Try a different position." />
         ) : (
@@ -618,7 +618,7 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
           </div>
         ) : null}
         {players.length === 0 && rosterFailed ? (
-          <EmptyState title="Could not load your roster" subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setRosterFailed(false); setRosterAttempt((n) => n + 1); }} />
+          <EmptyState title="Your roster didn't load" subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setRosterFailed(false); setRosterAttempt((n) => n + 1); }} />
         ) : players.length === 0 ? (
           <SkeletonList label="your roster" count={5} />
         ) : (

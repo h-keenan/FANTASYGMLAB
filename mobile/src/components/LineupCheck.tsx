@@ -113,7 +113,7 @@ function TeamRow({ team, leagueId, leagueName, styles }: { team: LineupCheckTeam
 function LineupCheckView({ data, leagueId, leagueName }: { data: CommissionerLineupsResponse; leagueId: string; leagueName: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  if (data.reason) return <EmptyState icon="shield-checkmark-outline" title="Nothing to check yet" subtitle={lineupsReasonMessage(data.reason)} />;
+  if (data.reason) return <EmptyState title="Nothing to check yet" subtitle={lineupsReasonMessage(data.reason)} />;
   return (
     <View style={styles.stack}>
       <View style={styles.summaryRow}>

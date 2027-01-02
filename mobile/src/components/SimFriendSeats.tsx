@@ -33,8 +33,8 @@ export function FriendOpenSeats({ stage, seats, busy, onTake }: { stage: Visitor
   const styles = useFriendStyles();
   const [flight] = useState(() => createSingleFlight());
   const [choice, setChoice] = useState<string | null>(null);
-  if (stage === 'removed') return <EmptyState icon="people-outline" title={SEATS_REMOVED_TITLE} subtitle={SEATS_REMOVED_BODY} />;
-  if (stage === 'closed') return <EmptyState icon="people-outline" title={SEATS_NONE_TITLE} subtitle={SEATS_NONE_BODY} />;
+  if (stage === 'removed') return <EmptyState title={SEATS_REMOVED_TITLE} subtitle={SEATS_REMOVED_BODY} />;
+  if (stage === 'closed') return <EmptyState title={SEATS_NONE_TITLE} subtitle={SEATS_NONE_BODY} />;
   const picked = seats.some((s) => s.team_id === choice) ? choice : seatStart(seats);
   return (
     <Surface>

@@ -30,7 +30,7 @@ describe("ModuleErrorBoundary", () => {
       </div>,
     );
     expect(screen.getByText("sibling stays")).toBeTruthy();
-    expect(screen.getByTestId("error-state-compact")).toHaveTextContent("Couldn't load this");
+    expect(screen.getByTestId("error-state-compact")).toHaveTextContent("This didn't load");
     expect(screen.queryByText("x.map is not a function")).toBeNull();
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(reportError.mock.calls[0][1]).toMatchObject({ source: "module_error_boundary", module: "demo" });

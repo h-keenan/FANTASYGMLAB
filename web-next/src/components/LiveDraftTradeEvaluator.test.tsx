@@ -224,7 +224,7 @@ describe("LiveDraftTradeEvaluator", () => {
     });
     await vi.waitFor(() => expect(api.getLiveDraftTradeEvaluatorOptions).toHaveBeenCalledTimes(2));
     await act(async () => {});
-    expect(screen.queryByText("Could not load the remaining picks.")).toBeNull();
+    expect(screen.queryByText("The remaining picks didn't load.")).toBeNull();
     expect(screen.getAllByText("Pick 2.01 · Rd 2 · My Dynasty").length).toBeGreaterThan(0);
   });
 

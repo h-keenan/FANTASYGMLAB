@@ -50,7 +50,7 @@ export const STYLES_PLAN_UNKNOWN: CardStylesResponse = {
   styles: STYLES_SOME_EARNED.styles?.map((s) => (s.id === "gold_foil" ? { ...s, need: "Could not check your plan. Try again." } : s)),
 };
 /** A failed read (the server could not load them): the page says so and offers Try again. */
-export const STYLES_FAILED: CardStylesResponse = { ok: false, reason: "card_styles_failed", message: "Could not load card styles. Try again." };
+export const STYLES_FAILED: CardStylesResponse = { ok: false, reason: "card_styles_failed", message: "Card styles didn't load. Try again." };
 /** The table is not set up: the section is hidden. */
 export const STYLES_UNAVAILABLE: CardStylesResponse = { ok: false, reason: "card_styles_unavailable", message: "Card styles are not available yet." };
 /** A choice the server refused. */

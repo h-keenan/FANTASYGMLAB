@@ -96,7 +96,7 @@ function PlayersLoader({
     },
     leagueId,
     lens,
-    (err) => toUserErrorMessage(err, "Couldn't load Players."),
+    (err) => toUserErrorMessage(err, "Players didn't load."),
   );
 
   if (load.state.status === "loading") return <LoadingScreen label="Players" layout="list" family="team" wide />;

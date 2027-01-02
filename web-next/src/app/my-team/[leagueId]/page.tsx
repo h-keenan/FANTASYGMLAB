@@ -83,21 +83,21 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
     (signal) => api.getMyTeam(leagueId, lens, signal),
     subject,
     0,
-    "Couldn't load My Team.",
+    "My Team didn't load.",
   );
   // Supplements: the page still shows without them, but a failed read says so and can be retried (never a quiet "nothing to show").
   const needsLoad = useRefreshableLoad<MyTeamNeedsResponse>(
     (signal) => api.getMyTeamNeeds(leagueId, lens, signal),
     subject,
     0,
-    "Couldn't load your team's needs.",
+    "Your team's needs didn't load.",
   );
   // GET .../team-rankings starts alongside the My Team request; this page picks its own team out of the result once both have landed.
   const rankingsLoad = useRefreshableLoad<TeamRanking[]>(
     async (signal) => (await api.getTeamRankings(leagueId, lens, signal)).teams,
     subject,
     0,
-    "Couldn't load league rankings.",
+    "League rankings didn't load.",
   );
   const [keepers, setKeepers] = useState<KeepersResponse | null>(null);
   // The keeper read has answered (data, failed, or this league has none): part of what the page waits for before it shows.
@@ -138,7 +138,7 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
   }
 
   if (!myTeam) {
-    return <ErrorState message={myTeamLoad.state.status === "error" ? myTeamLoad.state.message : "Couldn't load My Team."} onRetry={myTeamLoad.retry} />;
+    return <ErrorState message={myTeamLoad.state.status === "error" ? myTeamLoad.state.message : "My Team didn't load."} onRetry={myTeamLoad.retry} />;
   }
   const supplementsFailed = needsLoad.state.status === "error" || rankingsLoad.state.status === "error";
   const retrySupplements = () => {

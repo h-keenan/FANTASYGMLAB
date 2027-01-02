@@ -139,7 +139,7 @@ describe("CollegeScoutingContent", () => {
     render(<CollegeScoutingContent data={response([prospect({})], { total: 2, total_all: 2 })} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
-    expect(await screen.findByText("Couldn't load more prospects.")).toBeInTheDocument();
+    expect(await screen.findByText("More prospects didn't load.")).toBeInTheDocument();
     expect(screen.getByText("T. Prospect")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
@@ -207,7 +207,7 @@ describe("CollegeScoutingContent", () => {
   it("shows the unreachable-catalog state when catalog_available is false", () => {
     render(<CollegeScoutingContent data={response([], { catalog_available: false })} />);
 
-    expect(screen.getByText("College Scouting isn't available right now")).toBeInTheDocument();
+    expect(screen.getByText("The prospect list didn't load")).toBeInTheDocument();
   });
 
   it("filters to Following through the server and shows its own empty state", async () => {
@@ -220,7 +220,7 @@ describe("CollegeScoutingContent", () => {
     fireEvent.click(screen.getByRole("button", { name: /Show|Apply/ }));
 
     await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ watchlist: true })));
-    expect(await screen.findByText("No prospects followed yet")).toBeInTheDocument();
+    expect(await screen.findByText("You don't follow any prospects")).toBeInTheDocument();
     expect(screen.queryByText("N. Followed")).not.toBeInTheDocument();
   });
 

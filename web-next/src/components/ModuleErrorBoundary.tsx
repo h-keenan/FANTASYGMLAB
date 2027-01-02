@@ -8,7 +8,7 @@ import { reportError } from "@/lib/errorReporter";
 
 /**
  * Per-module error boundary: a render error in one module shows a compact
- * inline "Couldn't load this · Retry" card in that module's place instead of
+ * inline "This didn't load · Try again" card in that module's place instead of
  * sending the whole route to the "Something went wrong" screen. The error is
  * reported through the shared reporter. Retry remounts the subtree (key bump)
  * so poisoned state is dropped. Mirrors mobile/src/components/ModuleErrorBoundary.tsx.
@@ -33,7 +33,7 @@ export class ModuleErrorBoundary extends Component<{ children: ReactNode; name?:
     if (this.state.error) {
       return (
         <>
-          <ErrorState compact message="Couldn't load this" onRetry={this.retry} />
+          <ErrorState compact message="This didn't load" onRetry={this.retry} />
           {this.props.keep}
         </>
       );

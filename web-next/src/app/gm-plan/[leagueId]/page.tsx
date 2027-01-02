@@ -105,7 +105,7 @@ function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: stri
     },
     leagueId,
     lens,
-    (err) => toUserErrorMessage(err, "Couldn't load GM Plan."),
+    (err) => toUserErrorMessage(err, "GM Plan didn't load."),
   );
 
   if (load.state.status === "loading") return <GmPlanSkeleton leagueName={leagueName} />;
@@ -124,7 +124,7 @@ function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: stri
     <>
       {load.state.refreshFailed || ownUnread ? (
         <div className="px-4 pt-2">
-          <RefreshFailedStrip onRetry={load.retry} text={load.state.refreshFailed ? undefined : "Couldn't load your team direction or watchlist."} />
+          <RefreshFailedStrip onRetry={load.retry} text={load.state.refreshFailed ? undefined : "Your team direction or watchlist didn't load."} />
         </div>
       ) : null}
       {/* The page edits its own copy of the person's choices and takes them from here once they first load, so Retry keeps the open tab. */}

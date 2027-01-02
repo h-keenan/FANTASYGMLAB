@@ -395,7 +395,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
     <View style={common.stack}>
       <SimSectionTitle glyph="checklist" title="Queue" caption={`${DRAFT_AUTO_NOTE} ${queue.ids.length}/${SIM_QUEUE_MAX}`} />
       {queued.length === 0 ? (
-        <EmptyState icon="list-outline" title="Nothing queued" subtitle="Tap Queue on any player to line up your picks." />
+        <EmptyState title="Nothing queued" subtitle="Tap Queue on any player to line up your picks." />
       ) : (
         queued.map((player, index) => (
           <SimPlayerLine
@@ -433,13 +433,13 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
         </View>
       ) : null}
       {draft.your_roster.length === 0 ? (
-        <EmptyState icon="people-outline" title="No picks yet" subtitle="Tap a player to draft them." />
+        <EmptyState title="No picks yet" subtitle="Tap a player to draft them." />
       ) : (
         draft.your_roster.map((player) => <SimPlayerLine key={player.id} player={player} onOpen={(p) => setSheet(p as RoomRowPlayer)} />)
       )}
       <SectionHeading title="Pick log" caption={simShowsProjections(room.caps) ? 'Newest first. Steal and reach compare a pick to its ADP.' : 'Newest first.'} />
       {recent.length === 0 ? (
-        <EmptyState icon="time-outline" title="No picks yet" subtitle="Picks show up here as the draft moves." />
+        <EmptyState title="No picks yet" subtitle="Picks show up here as the draft moves." />
       ) : (
         recent.map((pk) => {
           const owner = names[pk.team_id];

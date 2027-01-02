@@ -133,7 +133,7 @@ export const SIM_TEAM_PICK = {
   title: "Which team is yours?",
   body: "We could not match your Sleeper account to a team in this league. Tap yours and we will remember it.",
   change: "Not your team? Pick again",
-  loadError: "We could not load this league's teams. Try again.",
+  loadError: "This league's teams didn't load. Try again.",
 } as const;
 
 /** Per-account storage key (web userStorage / app userStorage) for the team picked in a league. */

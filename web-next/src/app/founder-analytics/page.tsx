@@ -54,7 +54,7 @@ export default function FounderAnalyticsPage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(toUserErrorMessage(err, "Could not load Founder Analytics."));
+          setError(toUserErrorMessage(err, "Founder Analytics didn't load."));
         }
       });
 

@@ -46,7 +46,7 @@ test('ESPN leagues get their own glance note, not the "Couldn\'t load" one', () 
     { league_id: 'espn:1:2026', league_name: 'ESPN Dynasty', reason: 'espn_not_supported' },
     { league_id: '99', league_name: 'Broken', reason: 'unavailable' },
   ];
-  assert.equal(glanceFailedNote(failed), "Couldn't load 1 league right now: Broken.");
+  assert.equal(glanceFailedNote(failed), "1 league didn't load: Broken.");
   assert.equal(glanceEspnNote(failed), 'Not available for ESPN leagues: ESPN Dynasty. Open it from My Team.');
   assert.equal(glanceEspnNote([failed[1]]), '');
 });

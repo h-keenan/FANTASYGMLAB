@@ -160,7 +160,7 @@ export function useLineupPlanner(leagueId: string, lens: ValuationLens, matchup:
         );
       } catch (err) {
         // Only the sheet still open on this slot hears about the failure: one the user closed (or moved to another slot) stays closed.
-        setSheet((current) => (current && current.lens === lens && current.index === index ? { lens, index, data: null, error: toUserErrorMessage(err, 'Couldn’t load options. Try again.') } : current));
+        setSheet((current) => (current && current.lens === lens && current.index === index ? { lens, index, data: null, error: toUserErrorMessage(err, "Options didn't load. Try again.") } : current));
       }
     },
     [plan, leagueId, lens],
@@ -318,7 +318,7 @@ export function SwapSheet({
           </View>
           <SheetScrollView style={styles.sheetBody}>
             {sheet.error ? (
-              <ErrorState compact title="Couldn't load options" message={sheet.error} onRetry={onRetry} />
+              <ErrorState compact title="Options didn't load" message={sheet.error} onRetry={onRetry} />
             ) : !sheet.data ? (
               <SkeletonText label="swap options" lines={3} />
             ) : sheet.data.slot_locked ? (

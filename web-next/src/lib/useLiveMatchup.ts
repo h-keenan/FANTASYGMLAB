@@ -82,7 +82,7 @@ export function useLiveMatchup(leagueId: string, lens: string, enabled: boolean)
         failures.current += 1;
         retryAfter = (err as { retryAfterSeconds?: number } | null)?.retryAfterSeconds;
         // Keep showing the last good payload; only a first-load failure is an error screen.
-        if (!latest.current) setError(toUserErrorMessage(err, "Couldn't load this week's matchup. Try again."));
+        if (!latest.current) setError(toUserErrorMessage(err, "This week's matchup didn't load. Try again."));
         else setRefreshFailed(true);
       } finally {
         if (isCurrent()) inFlight.current = false;

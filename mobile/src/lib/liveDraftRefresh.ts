@@ -6,4 +6,4 @@
 export const LIVE_DRAFT_REFRESH_FAILED = "Couldn't refresh the draft board. Showing the last picks we loaded.";
 
 /** Shown when there is no board yet and the first read fails. */
-export const LIVE_DRAFT_LOAD_FAILED = "Couldn't load the draft board.";
+export const LIVE_DRAFT_LOAD_FAILED = "The draft board didn't load.";

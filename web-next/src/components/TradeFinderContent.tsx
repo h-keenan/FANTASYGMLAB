@@ -447,7 +447,7 @@ export function TradeFinderContent({
           side={
           <>
           {picksFailed ? (
-            <RefreshFailedStrip text="Couldn't load your picks." onRetry={() => { setPicksFailed(false); setPicksAttempt((n) => n + 1); }} testId="trade-finder-picks-failed" />
+            <RefreshFailedStrip text="Your picks didn't load." onRetry={() => { setPicksFailed(false); setPicksAttempt((n) => n + 1); }} testId="trade-finder-picks-failed" />
           ) : null}
           {ownedPicks.length > 0 ? (
             <CompactModule

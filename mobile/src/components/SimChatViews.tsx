@@ -441,15 +441,15 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
     </View>
   );
 
-  if (phase === 'absent') return frame(<EmptyState icon="chatbubble-outline" title={CHAT_UNAVAILABLE_TITLE} subtitle={CHAT_UNAVAILABLE_NOTE} />);
-  if (phase === 'gone') return frame(<EmptyState icon="chatbubble-outline" title={CHAT_GONE_TITLE} subtitle={CHAT_GONE_NOTE} />);
-  if (phase === 'under_13') return frame(<><EmptyState icon="chatbubble-outline" title={CHAT_UNDER_13_TITLE} subtitle={store.error || reasonText({ reason: 'under_13' })} /></>);
+  if (phase === 'absent') return frame(<EmptyState title={CHAT_UNAVAILABLE_TITLE} subtitle={CHAT_UNAVAILABLE_NOTE} />);
+  if (phase === 'gone') return frame(<EmptyState title={CHAT_GONE_TITLE} subtitle={CHAT_GONE_NOTE} />);
+  if (phase === 'under_13') return frame(<><EmptyState title={CHAT_UNDER_13_TITLE} subtitle={store.error || reasonText({ reason: 'under_13' })} /></>);
   if (phase === 'loading') return frame(<><SkeletonCard /></>);
   if (phase === 'error') return frame(<><ErrorState compact message={store.error || CHAT_LOAD_ERROR} onRetry={store.reload} /></>);
   if (phase === 'terms') {
     return frame(
       <>
-        <EmptyState icon="chatbubble-outline" title="Chat with your league" subtitle="Read the chat rules once, then you are in." actionLabel={CHAT_AGREE} onPressAction={() => setTermsOpen(true)} />
+        <EmptyState title="Chat with your league" subtitle="Read the chat rules once, then you are in." actionLabel={CHAT_AGREE} onPressAction={() => setTermsOpen(true)} />
         <ChatTermsSheet open={termsOpen} onClose={() => setTermsOpen(false)} points={store.terms?.points ?? []} changed={store.terms?.changed ?? false} onAgree={agree} />
       </>,
     );
@@ -461,7 +461,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
     <>
       {notice ? <View style={styles.notice}><RefreshFailedStrip text={notice} onRetry={store.pollNow} /></View> : null}
       {state.off ? (
-        <EmptyState icon="chatbubble-outline" title={CHAT_OFF_TITLE} subtitle={CHAT_OFF_NOTE} actionLabel={CHAT_TURN_ON} onPressAction={() => void turnOn()} />
+        <EmptyState title={CHAT_OFF_TITLE} subtitle={CHAT_OFF_NOTE} actionLabel={CHAT_TURN_ON} onPressAction={() => void turnOn()} />
       ) : (
         <View style={styles.flex} testID="chat-panel">
           <FlatList

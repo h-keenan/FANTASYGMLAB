@@ -160,7 +160,7 @@ export interface ProfileResponse extends LeagueEnvelope {
 export const RANK_CARD_TITLE = "Your rank";
 export const RANK_NONE_TITLE = "No rank yet";
 export const RANK_NONE_NOTE = "Finish a ranked league to get one.";
-export const RANK_LOAD_ERROR = "Could not load your rank. Try again.";
+export const RANK_LOAD_ERROR = "Your rank didn't load. Try again.";
 export const RANK_MOVED_TITLE = "What moved your rank";
 export const RANK_AI_LINE = "An AI GM ran your team most nights, so no points were added. Losses still count.";
 export const RESULT_PENDING_TITLE = "Your grade is being worked out";
@@ -169,15 +169,15 @@ export const RESULT_LOAD_ERROR = "Could not check the next league. Try again.";
 export const BOARD_TITLE = "Leaderboard";
 export const BOARD_PEOPLE_ONLY = "People only. Bots never appear here.";
 export const BOARD_EMPTY = { title: "No ranks yet", subtitle: "The board fills in when the first ranked league finishes." };
-export const BOARD_LOAD_ERROR = "Could not load the leaderboard. Try again.";
-export const BOARD_MORE_ERROR = "Could not load more. Try again.";
+export const BOARD_LOAD_ERROR = "The leaderboard didn't load. Try again.";
+export const BOARD_MORE_ERROR = "The rest didn't load. Try again.";
 export const BOARD_SCOPES: { key: BoardScope; label: string }[] = [
   { key: "season", label: "This season" },
   { key: "all_time", label: "All time" },
 ];
 export const BOARD_PAGE_SIZE = 25;
 export const PROFILE_TITLE = "Profile";
-export const PROFILE_LOAD_ERROR = "Could not load this profile. Try again.";
+export const PROFILE_LOAD_ERROR = "This profile didn't load. Try again.";
 export const PROFILE_GONE = { title: "Team not found", subtitle: "That profile is not there." };
 export const PROFILE_REPORT_OPEN = "Report this team name";
 export const PROFILE_NONE_YET = "None yet";

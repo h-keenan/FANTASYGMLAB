@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorCard } from "@/components/ErrorCard";
 import { plural } from "@/lib/displayFormat";
 import { Icon } from "@/components/ui/Icon";
 import { useEffect, useState } from "react";
@@ -108,11 +109,7 @@ export function PlayerCareerTab({ playerId }: { playerId: string }) {
     return <SkeletonList label="career history" count={5} />;
   }
   if (loadError) {
-    return (
-      <p className="pqv-status-text" role="alert">
-        Couldn&apos;t load this player&apos;s career history right now.
-      </p>
-    );
+    return <ErrorCard compact title="Career history didn't load" />;
   }
   if (!seasons || seasons.length === 0) {
     return <p className="pqv-status-text">No season history available for this player yet.</p>;

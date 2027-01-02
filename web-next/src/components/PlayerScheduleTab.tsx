@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorCard } from "@/components/ErrorCard";
 import { ProjectionAvailabilityNote, ProjectionWeatherChip } from "@/components/WeatherReasonChip";
 import { useEffect, useState } from "react";
 
@@ -157,11 +158,7 @@ export function PlayerScheduleTab({ playerId, leagueId }: { playerId: string; le
     return <SkeletonList label="schedule" count={5} />;
   }
   if (loadError) {
-    return (
-      <p className="pqv-status-text" role="alert">
-        Couldn&apos;t load this player&apos;s schedule right now.
-      </p>
-    );
+    return <ErrorCard compact title="Schedule didn't load" />;
   }
   if (!weeks || weeks.length === 0) {
     return <p className="pqv-status-text">{notice || "No schedule available for this player's team yet."}</p>;

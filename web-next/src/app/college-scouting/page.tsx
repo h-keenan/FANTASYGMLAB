@@ -51,7 +51,7 @@ export default function CollegeScoutingPage() {
         if (!cancelled) setData(result);
       })
       .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, "Could not load College Scouting."));
+        if (!cancelled) setError(toUserErrorMessage(err, "College Scouting didn't load."));
       });
 
     return () => {
@@ -67,7 +67,7 @@ export default function CollegeScoutingPage() {
 
   if (error || !data) {
     return (
-      <ErrorState message={error || "Could not load College Scouting."} onRetry={reloadPage} />
+      <ErrorState message={error || "College Scouting didn't load."} onRetry={reloadPage} />
     );
   }
 

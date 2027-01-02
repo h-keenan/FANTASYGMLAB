@@ -507,11 +507,11 @@ function CareerSection({ playerId }: { playerId: string }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [expandedIndex, setExpandedIndex] = useState(0);
   // A failed read is an error with Retry (lib/loadState.ts), never "no history".
-  const { state, retry } = useRefreshableLoad(() => api.getPlayerCareer(playerId).then((r) => r.seasons), playerId, 0, "Couldn't load this player's career.");
+  const { state, retry } = useRefreshableLoad(() => api.getPlayerCareer(playerId).then((r) => r.seasons), playerId, 0, "This player's career didn't load.");
   const seasons = loadData(state);
 
   if (state.status === 'error') {
-    return <ErrorState title="Couldn't load the career" message={state.message} onRetry={retry} compact />;
+    return <ErrorState title="The career didn't load" message={state.message} onRetry={retry} compact />;
   }
   if (seasons === null) {
     // Shaped like the two most recent CareerSeasonCard entries (header +
@@ -651,12 +651,12 @@ function ScheduleRow({ week, projLabel }: { week: ScheduleWeek; projLabel: strin
 function ScheduleSection({ playerId, leagueId }: { playerId: string; leagueId?: string | null }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { state, retry } = useRefreshableLoad(() => api.getPlayerSchedule(playerId, leagueId), `${playerId}|${leagueId ?? ''}`, 0, "Couldn't load this player's schedule.");
+  const { state, retry } = useRefreshableLoad(() => api.getPlayerSchedule(playerId, leagueId), `${playerId}|${leagueId ?? ''}`, 0, "This player's schedule didn't load.");
   const schedule = loadData(state);
   const weeks = schedule ? schedule.weeks : null;
 
   if (state.status === 'error') {
-    return <ErrorState title="Couldn't load the schedule" message={state.message} onRetry={retry} compact />;
+    return <ErrorState title="The schedule didn't load" message={state.message} onRetry={retry} compact />;
   }
   if (weeks === null) {
     // Row-shaped — matches ScheduleRow's own avatar-less row layout better
@@ -1652,7 +1652,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       content.push(
         <ErrorState
           key="load-error"
-          title="Couldn't load this player"
+          title="This player didn't load"
           message={toUserErrorMessage(quickViewQuery.error, 'Try again in a moment.')}
           onRetry={() => void quickViewQuery.refetch()}
         />,

@@ -331,9 +331,9 @@ export default function PercentileExplorerSheet({
             />
 
             {view === 'loading' ? <View style={styles.skeleton} testID="pe-loading" /> : null}
-            {view === 'error' ? <ErrorState compact title="Couldn't load this stat" onRetry={() => { setState({ status: 'loading' }); setRetryToken((n) => n + 1); }} /> : null}
+            {view === 'error' ? <ErrorState compact title="This stat didn't load" onRetry={() => { setState({ status: 'loading' }); setRetryToken((n) => n + 1); }} /> : null}
             {view === 'insufficient_pool' || view === 'season_unavailable' || view === 'no_data' ? (
-              <EmptyState icon="stats-chart-outline" {...explorerEmptyCopy(data?.reason ?? 'no_data', positionLabel)} />
+              <EmptyState {...explorerEmptyCopy(data?.reason ?? 'no_data', positionLabel)} />
             ) : null}
 
             {view === 'chart' && me && data ? (

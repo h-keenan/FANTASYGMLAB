@@ -41,7 +41,7 @@ test("5: a finished lesson goes back to the home that opened it", () => {
 
 test("6: the News roster digest reports a failed read with the shared strip", () => {
   const src = read("screens/NewsScreen.tsx");
-  assert.match(src, /RefreshFailedStrip text="Couldn't load news on your players\."/);
+  assert.match(src, /RefreshFailedStrip text="News on your players didn't load\."/);
   assert.doesNotMatch(src, /the digest just has no roster section/);
 });
 

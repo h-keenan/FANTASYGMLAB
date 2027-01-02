@@ -69,7 +69,7 @@ export function MultiTeamIdeasSection({ leagueId, leagueName, lens }: { leagueId
 
   const section = response ? ideasSection(response) : null;
   const parts = error
-    ? [{ key: "e", text: "Couldn't load 3-team ideas", tone: "danger" as const }]
+    ? [{ key: "e", text: "3-team ideas didn't load", tone: "danger" as const }]
     : !section
       ? [{ key: "l", text: "Looking for 3-team deals" }]
       : section.kind === "ideas"

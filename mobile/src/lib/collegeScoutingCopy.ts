@@ -8,7 +8,7 @@ export const PROSPECT_OWN_LISTS_DOWN = "Couldn't read your followed prospects an
 export const PROSPECT_SHEET_PAUSED = "Your grades are not readable right now, so grading is paused. Try again from the list.";
 
 /** A "Show more" read that failed. The rows already on screen stay. */
-export const PROSPECT_MORE_FAILED = "Couldn't load more prospects.";
+export const PROSPECT_MORE_FAILED = "More prospects didn't load.";
 
 /** Why a follow or unfollow was put back. */
 export function prospectFollowFailedMessage(reason: string | undefined, wasFollowing: boolean): string {

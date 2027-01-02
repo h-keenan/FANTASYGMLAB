@@ -15,7 +15,7 @@ export function savedLeaguesUnavailable(response: { reason?: string | null } | n
 }
 
 export const SAVED_LEAGUES_UNAVAILABLE_COPY = {
-  title: "Couldn't load your leagues",
+  title: "Your leagues didn't load",
   message: "Your saved leagues could not be read just now. Nothing was removed. Try again in a moment.",
 } as const;
 

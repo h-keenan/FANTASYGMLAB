@@ -210,7 +210,7 @@ export default function LeagueRecapPanel({
     return (
       <View style={styles.root}>
         {controlRow()}
-        <ErrorState title="Couldn't load the recap" message={error} onRetry={() => void recapQuery.refetch()} />
+        <ErrorState title="The recap didn't load" message={error} onRetry={() => void recapQuery.refetch()} />
       </View>
     );
   }
@@ -225,7 +225,7 @@ export default function LeagueRecapPanel({
         <AppText style={styles.leagueName} testID="recap-league-name">{leagueName}</AppText>
         <WeekSelect weeks={chips.map((c) => Number(c.value))} value={Number(activeWeek)} onChange={setSelectedWeek} />
       </View>
-      {weekFailed ? <RefreshFailedStrip text={`Couldn't load that week. Showing week ${recap?.week ?? maxCompletedWeek}.`} onRetry={retryRecap} testID="recap-week-failed" /> : null}
+      {weekFailed ? <RefreshFailedStrip text={`That week didn't load. Showing week ${recap?.week ?? maxCompletedWeek}.`} onRetry={retryRecap} testID="recap-week-failed" /> : null}
     </>
   );
 
@@ -234,7 +234,6 @@ export default function LeagueRecapPanel({
       <View style={styles.root}>
         {weekStrip}
         <EmptyState
-          icon="newspaper-outline"
           title="No recap yet"
           subtitle="No completed week is ready for a recap yet. Open History for the recorded transaction timeline."
           actionLabel="Open History"

@@ -132,7 +132,7 @@ export interface DailyBoardResponse extends LeagueEnvelope {
 // -------------------------------------------------------------------------------------------------------------- words
 
 export const DAILY_TITLE = "Daily Season";
-export const DAILY_LOAD_ERROR = "Could not load the Daily Season. Try again.";
+export const DAILY_LOAD_ERROR = "The Daily Season didn't load. Try again.";
 export const DAILY_START_ERROR = "Could not start the season. Try again.";
 export const DAILY_PLAY = "Play today's season";
 export const DAILY_CONTINUE = "Continue";
@@ -165,8 +165,8 @@ export const DAILY_BOARDS: { key: DailyWhich; label: string }[] = [
   { key: "yesterday", label: "Yesterday" },
 ];
 export const DAILY_BOARD_EMPTY = { title: "No finished seasons yet", subtitle: "The board fills in as people finish. Yours can be first." };
-export const DAILY_BOARD_LOAD_ERROR = "Could not load the leaderboard. Try again.";
-export const DAILY_BOARD_MORE_ERROR = "Could not load more. Try again.";
+export const DAILY_BOARD_LOAD_ERROR = "The leaderboard didn't load. Try again.";
+export const DAILY_BOARD_MORE_ERROR = "The rest didn't load. Try again.";
 export const DAILY_BOARD_PAGE_SIZE = 25;
 export const DAILY_BOARD_PEOPLE_ONLY = "People only. Bots never appear here.";
 export const DAILY_NOT_OPEN = { title: "The Daily Season is not open yet", subtitle: "Check back soon." };

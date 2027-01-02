@@ -306,9 +306,9 @@ export function SimLeaguesHomeView({ onOpen, onLeaderboard, onFriends, gauntletS
         </Surface>
       ) : groups.current.length === 0 ? (
         res.data.ranked ? (
-          <EmptyState icon="trophy-outline" title="No league open right now" subtitle="A new ranked league opens for sign-up every Monday." />
+          <EmptyState title="No league open right now" subtitle="A new ranked league opens for sign-up every Monday." />
         ) : (
-          <EmptyState icon="people-outline" title={MY_LEAGUES_EMPTY.title} subtitle={MY_LEAGUES_EMPTY.subtitle} actionLabel={onFriends ? MY_LEAGUES_EMPTY.action : undefined} onPressAction={onFriends} />
+          <EmptyState title={MY_LEAGUES_EMPTY.title} subtitle={MY_LEAGUES_EMPTY.subtitle} actionLabel={onFriends ? MY_LEAGUES_EMPTY.action : undefined} onPressAction={onFriends} />
         )
       ) : null}
       {groups.current.length > 0 ? (
@@ -366,7 +366,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onLeague,
   if (screen === 'gone') {
     return (
       <LeagueScroll>
-        <EmptyState icon="trophy-outline" title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || 'league_not_found')} actionLabel={MY_LEAGUES_TITLE} onPressAction={onLeft} />
+        <EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || 'league_not_found')} actionLabel={MY_LEAGUES_TITLE} onPressAction={onLeft} />
       </LeagueScroll>
     );
   }
@@ -458,7 +458,7 @@ function LobbyView({ id, data, cancelled, reload, onLeft }: { id: string; data: 
     <>
       <AppText style={styles.pageTitle} accessibilityRole="header">{league.name}</AppText>
       {cancelled ? (
-        <EmptyState icon="trophy-outline" title="This league was cancelled" subtitle="Not enough people signed up. The next one opens Monday." actionLabel={LEAGUES_TITLE} onPressAction={onLeft} />
+        <EmptyState title="This league was cancelled" subtitle="Not enough people signed up. The next one opens Monday." actionLabel={LEAGUES_TITLE} onPressAction={onLeft} />
       ) : (
         <>
           <Surface primary>

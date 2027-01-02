@@ -186,7 +186,7 @@ export function LiveDraftTradeEvaluator({
       .catch((err) => {
         if (cancelled) return;
         if (haveOptionsFor.current === draftId) return; // the list on screen stays; the server checks every pick again when a trade is sent
-        setOptionsError(toUserErrorMessage(err, "Could not load the remaining picks."));
+        setOptionsError(toUserErrorMessage(err, "The remaining picks didn't load."));
         setPickOptionsLoadedFor(draftId);
       });
     return () => {

@@ -318,7 +318,7 @@ export function MyTeamContent({
         <LargeTitle>{MY_TEAM_COPY.title}</LargeTitle>
       </div>
       {myTeam.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeam.sleeper_data_as_of} className="block text-xs" /> : null}
-      {onRetrySupplements ? <RefreshFailedStrip text="Couldn't load your team's needs and league rank." onRetry={onRetrySupplements} testId="myteam-supplements-failed" /> : null}
+      {onRetrySupplements ? <RefreshFailedStrip text="Your team's needs and league rank didn't load." onRetry={onRetrySupplements} testId="myteam-supplements-failed" /> : null}
 
       <div className="myteam-grid" data-testid="myteam-grid">
         <TeamHero
@@ -418,7 +418,7 @@ export function MyTeamContent({
         <section className="flex flex-col gap-[var(--page-gap)] scroll-mt-4" data-testid="needs-tab" aria-labelledby="needs">
             <SectionTitle id="needs" icon="stats" topic="team">{MY_TEAM_COPY.needs}</SectionTitle>
             {tiles.length > 0 ? <PositionStrength tiles={tiles} need={null} primary={null} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : onRetrySupplements ? null : (
-              <EmptyState title="No position needs to show yet." />
+              <EmptyState title="No position needs yet" />
             )}
             {needPosition && hasNeed && (tradeHref ?? gradeHref) ? (
               <ButtonLink variant="secondary" size="sm" href={(tradeHref ?? gradeHref) as string}>

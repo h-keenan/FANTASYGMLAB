@@ -71,7 +71,7 @@ export async function GET(request: Request): Promise<Response> {
     myTeam = mine?.league ?? null;
   } catch (error) {
     const status = error instanceof UpstreamError ? error.status : 502;
-    return jsonError(status, error instanceof Error ? error.message : "Could not load this trade.");
+    return jsonError(status, error instanceof Error ? error.message : "This trade didn't load.");
   }
 
   const idea = (board.ideas ?? []).find((candidate) => candidate.recommendation_id === recommendationId);

@@ -131,7 +131,7 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
     },
     lens,
     0,
-    (err) => (err instanceof SavedLeaguesUnreadableError ? SAVED_LEAGUES_UNAVAILABLE_COPY.message : toUserErrorMessage(err, "Could not load exposure.")),
+    (err) => (err instanceof SavedLeaguesUnreadableError ? SAVED_LEAGUES_UNAVAILABLE_COPY.message : toUserErrorMessage(err, "Exposure didn't load.")),
   );
   const data: PortfolioExposureResponse | null = loadData(state);
   const [sort, setSort] = useState<SortKey>("leagues");

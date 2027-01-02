@@ -339,7 +339,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         if (cancelled) return;
         const status = (error as { status?: number })?.status;
         if (status === 404) dispatch({ type: "gate", gate: { kind: "unavailable", cause: "off" } });
-        else dispatch({ type: "error", message: simErrorText(error, "Could not load Fantasy Sim.") });
+        else dispatch({ type: "error", message: simErrorText(error, "Fantasy Sim didn't load.") });
       }
     })();
     return () => {
@@ -629,7 +629,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
     );
   }
   if (flow.view === "error") {
-    return <ErrorState message={flow.message || "Could not load Fantasy Sim."} onRetry={() => { dispatch({ type: "loading" }); setAttempt((n) => n + 1); }} />;
+    return <ErrorState message={flow.message || "Fantasy Sim didn't load."} onRetry={() => { dispatch({ type: "loading" }); setAttempt((n) => n + 1); }} />;
   }
 
   if (flow.view === "setup") {

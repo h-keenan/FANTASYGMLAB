@@ -115,7 +115,7 @@ export default function TrackRecordModule() {
   // The module stays visible when the read fails: a short error line with Try again, never a blank where it used to be.
   if (failed) {
     return (
-      <CompactModule id="track-record" title="Your track record" parts={[{ key: 'err', text: 'Could not load right now', strong: true }]} testID="track-record-error">
+      <CompactModule id="track-record" title="Your track record" parts={[{ key: 'err', text: "Didn't load", strong: true }]} testID="track-record-error">
         <RefreshFailedStrip text="Couldn't read your track record." onRetry={() => setAttempt((n) => n + 1)} />
       </CompactModule>
     );

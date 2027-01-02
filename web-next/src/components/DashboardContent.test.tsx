@@ -324,7 +324,7 @@ describe("DashboardContent", () => {
   it("News says why when the feed cannot load", async () => {
     vi.spyOn(api, "getLeagueAlerts").mockRejectedValue(new Error("down"));
     render(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
-    expect(await screen.findByText("News could not load. Try again soon.")).toBeInTheDocument();
+    expect(await screen.findByText("News didn't load. Try again soon.")).toBeInTheDocument();
     expect(within(screen.getByTestId("overview-news")).getByTestId("overview-state")).toHaveAttribute("data-state", "muted");
   });
 

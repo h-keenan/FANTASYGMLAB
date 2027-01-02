@@ -76,7 +76,7 @@ function PlayerProfileLoader({
     },
     `${leagueId}|${playerId}`,
     lens,
-    (err) => toUserErrorMessage(err, "Couldn't load this player's profile."),
+    (err) => toUserErrorMessage(err, "This player's profile didn't load."),
   );
 
   if (load.state.status === "loading") return <LoadingScreen label="player profile" layout="detail" />;

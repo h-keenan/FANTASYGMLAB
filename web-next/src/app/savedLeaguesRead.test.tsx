@@ -32,7 +32,7 @@ describe.each([
   ])("offers Try again when the read %s, and goes on once it works", async (_case, fail) => {
     read.mockImplementation(fail);
     render(<Page />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load your leagues");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your leagues didn't load");
     expect(replace).not.toHaveBeenCalled();
     read.mockResolvedValue(one);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));

@@ -174,7 +174,7 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
       } catch (err) {
         // Only the sheet still open on this slot hears about the failure: one the user closed (or moved to another slot) stays closed.
         setSheet((current) =>
-          current && current.lens === lens && current.index === index ? { lens, index, data: null, error: toUserErrorMessage(err, "Couldn't load options. Try again.") } : current,
+          current && current.lens === lens && current.index === index ? { lens, index, data: null, error: toUserErrorMessage(err, "Options didn't load. Try again.") } : current,
         );
       }
     },

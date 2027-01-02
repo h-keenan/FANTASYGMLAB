@@ -790,7 +790,6 @@ export default function GmGameScreen({ navigation, route }: Props) {
     const copy = simGameUnavailableCopy(flow.cause ?? 'off');
     return shell(
       <EmptyState
-        icon="flask-outline"
         title={copy.title}
         subtitle={copy.subtitle}
         actionLabel={flow.cause === 'off' ? undefined : 'Try again'}

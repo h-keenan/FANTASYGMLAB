@@ -82,7 +82,7 @@ export default function BasketballRecapScreen() {
     return shell(
       <>
         {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
-        <EmptyState icon="basketball-outline" title={BB_RECAP_COPY.unavailableTitle} subtitle={BB_RECAP_COPY.unavailableBody} />
+        <EmptyState title={BB_RECAP_COPY.unavailableTitle} subtitle={BB_RECAP_COPY.unavailableBody} />
       </>,
     );
   }
@@ -95,7 +95,7 @@ export default function BasketballRecapScreen() {
           <LargeTitle>{BB_RECAP_COPY.title}</LargeTitle>
           {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
           {!recap ? (
-            <EmptyState icon="basketball-outline" title={BB_RECAP_COPY.emptyTitle} subtitle={BB_RECAP_COPY.emptyBody} />
+            <EmptyState title={BB_RECAP_COPY.emptyTitle} subtitle={BB_RECAP_COPY.emptyBody} />
           ) : (
             <>
               <GlassCard variant="primary" padding="lg">

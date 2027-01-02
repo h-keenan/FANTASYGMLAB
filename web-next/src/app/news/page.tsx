@@ -101,7 +101,7 @@ function NewsPageBody() {
     },
     ready ? (filter ? `player:${filter.playerId}` : "all") : "waiting",
     0,
-    (err) => toUserErrorMessage(err, "Couldn't load News. Try again."),
+    (err) => toUserErrorMessage(err, "News didn't load. Try again."),
   );
   const data = loadData(feed.state);
 
@@ -112,7 +112,7 @@ function NewsPageBody() {
     () => (wantsAlerts && rosterLeagueId ? api.getLeagueAlerts(rosterLeagueId, 30) : new Promise<AlertsResponse>(() => {})),
     wantsAlerts ? `alerts:${rosterLeagueId}` : "none",
     0,
-    "Couldn't load news on your players.",
+    "News on your players didn't load.",
   );
 
   if (authLoading || feed.state.status === "loading") {
@@ -123,7 +123,7 @@ function NewsPageBody() {
 
   if (feed.state.status === "error" || !data) {
     return (
-      <ErrorState message={feed.state.status === "error" ? feed.state.message : "Could not load News."} onRetry={feed.retry} />
+      <ErrorState message={feed.state.status === "error" ? feed.state.message : "News didn't load."} onRetry={feed.retry} />
     );
   }
 

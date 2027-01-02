@@ -77,7 +77,7 @@ export function TopProspectsAtPick({
         {chip ? <ToneBadge label={chip} color="var(--color-warning)" /> : null}
       </div>
       {failed ? (
-        <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>Could not load prospects right now. Open the Prospects tab to try again.</p>
+        <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>Prospects didn&apos;t load. Open the Prospects tab to try again.</p>
       ) : !top ? (
         <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }}>Loading prospects and last season&apos;s stats</p>
       ) : top.rows.length === 0 ? (

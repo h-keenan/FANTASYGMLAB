@@ -288,7 +288,7 @@ describe("PortfolioContent", () => {
       />,
     );
 
-    expect(screen.getByText(/Couldn't load 1 league right now/)).toBeInTheDocument();
+    expect(screen.getByText(/1 league didn't load/)).toBeInTheDocument();
     expect(screen.getByText("Broken League")).toBeInTheDocument();
     expect(screen.getByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
   });

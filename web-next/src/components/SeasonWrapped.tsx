@@ -489,7 +489,7 @@ export function SeasonWrappedLauncher({ label, itemId, load, variant = "secondar
       if (parsed) setDeck(parsed);
       else setNote("Nothing to wrap yet. Play a few more weeks.");
     } catch {
-      setNote("Could not load your wrapped. Try again.");
+      setNote("Your wrapped didn't load. Try again.");
     } finally {
       setBusy(false);
     }

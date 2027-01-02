@@ -743,7 +743,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
 
         {savedLeaguesFailed && savedLeagues.length === 0 ? (
-          <ErrorState compact title="Could not load your saved leagues" onRetry={() => setSavedLeaguesAttempt((n) => n + 1)} />
+          <ErrorState compact title="Your saved leagues didn't load" onRetry={() => setSavedLeaguesAttempt((n) => n + 1)} />
         ) : null}
         <SectionHeading title="Saved leagues" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
@@ -968,7 +968,7 @@ export default function MoreScreen({ navigation, route }: Props) {
               icon="notifications-outline"
               iconColor={colors.accent}
               label="Push notifications"
-              description="Could not load your notification settings."
+              description="Your notification settings didn't load."
               value="Try again"
               onPress={() => {
                 setPushReadFailed(false);
@@ -1011,7 +1011,7 @@ export default function MoreScreen({ navigation, route }: Props) {
               icon="people-outline"
               iconColor={colors.textSecondary}
               label="Show my trades in the Social feed"
-              description="Could not load this setting."
+              description="This setting didn't load."
               value="Try again"
               onPress={() => {
                 setCommunityReadFailed(false);

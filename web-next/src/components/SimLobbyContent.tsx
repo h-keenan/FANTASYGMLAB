@@ -217,7 +217,7 @@ export function SimLobbyHub() {
       ) : lobbies === null ? (
         <SkeletonCard lines={4} />
       ) : lobbies.length === 0 ? (
-        <EmptyState topic="sim" title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onAction={() => router.push("/sim-lobby/new")} />
+        <EmptyState title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onAction={() => router.push("/sim-lobby/new")} />
       ) : (
         <Surface padding="none" className="desk-rows">
           {lobbies.map((lobby) => (

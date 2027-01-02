@@ -75,7 +75,7 @@ export default function TradeAnalyzerBridgePage() {
   if (failed) {
     return (
       <ErrorState
-        message="We couldn't load your leagues, so your trade is on hold."
+        message="Your leagues didn't load, so your trade is on hold."
         onRetry={() => {
           setFailed(false);
           setAttempt((n) => n + 1);

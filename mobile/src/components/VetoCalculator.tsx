@@ -354,7 +354,7 @@ function VetoBuilder({ leagueId, lens, pool, styles }: { leagueId: string; lens:
         />
       );
     } else {
-      outcome = <EmptyState icon="swap-horizontal-outline" title="Can't check this trade" subtitle={vetoStatusMessage(result)} />;
+      outcome = <EmptyState title="Can't check this trade" subtitle={vetoStatusMessage(result)} />;
     }
   }
 
@@ -494,15 +494,15 @@ export default function VetoCalculator({ leagueId, lens }: { leagueId: string; l
   } else if (error) {
     body = (
       <ErrorState
-        title="Couldn't load the league's teams"
-        message={toUserErrorMessage(error, 'Could not load the league’s teams.')}
+        title="The league's teams didn't load"
+        message={toUserErrorMessage(error, "The league’s teams didn't load.")}
         onRetry={() => setAttempt((n) => n + 1)}
       />
     );
   } else if (loading || !pool) {
     body = <SkeletonText label="both rosters" lines={3} />;
   } else if (pool.teams.length < 2) {
-    body = <EmptyState icon="people-outline" title="Not enough teams" subtitle="This league needs at least two teams with rosters." />;
+    body = <EmptyState title="Not enough teams" subtitle="This league needs at least two teams with rosters." />;
   } else {
     body = <VetoBuilder leagueId={leagueId} lens={lens} pool={pool} styles={styles} />;
   }

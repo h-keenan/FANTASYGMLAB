@@ -178,7 +178,7 @@ describe("PlayerProfileContent", () => {
 
     render(<PlayerProfileContent player={player()} leagueId="league-1" leagueName="My League" />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Couldn.t load this player.s profile right now/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/The profile didn't load/);
   });
 
   it("renders the Stats tab by default, with awards/bio tab-agnostic below it", async () => {

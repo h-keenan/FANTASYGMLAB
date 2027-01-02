@@ -747,7 +747,7 @@ export function GmPlanContent({
       {notice}
     </p>
   ) : quiet ? (
-    <EmptyState title="Not enough to build a GM Plan yet." subtitle="We need more of this league's data first." />
+    <EmptyState title="No GM Plan yet" subtitle="It needs more of this league's data first." />
   ) : null;
 
   // The hero's deadline chip is the one place the trade deadline shows (the card, the banner, the Why strip and the Why bullets leave it out
@@ -789,7 +789,7 @@ export function GmPlanContent({
       planGate
     ) : items.length === 0 ? (
       <EmptyState
-        title="No trade ideas right now."
+        title="No trade ideas right now"
         subtitle={tradeArea?.watch_for || "Check back as rosters change."}
         actionLabel={tradeHubHref ? "Open Trade Hub" : undefined}
         onAction={tradeHubHref ? () => router.push(tradeHubHref) : undefined}
@@ -928,7 +928,7 @@ export function GmPlanContent({
               {protectedRows.length > 0 ? (
                 protectedList(protectedRows.slice(0, 3))
               ) : leagueId && !seenChoices.targets ? (
-                <RefreshFailedStrip testId="protected-unread" text="Couldn't load your protected players." onRetry={onRetryRankings ?? reloadPage} />
+                <RefreshFailedStrip testId="protected-unread" text="Your protected players didn't load." onRetry={onRetryRankings ?? reloadPage} />
               ) : (
                 <p className="glass-surface px-3 py-3 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>No protected players yet</p>
               )}
@@ -997,16 +997,16 @@ export function GmPlanContent({
           </SectionHeading>
           {targetsNote}
           {!myTeam || !leagueId ? null : noRoster ? (
-            <EmptyState title="No roster players found for this league." />
+            <EmptyState title="No roster players found" />
           ) : (
             <>
               {protectedRows.length > 0 ? (
                 protectedList(protectedRows)
               ) : leagueId && !seenChoices.targets ? (
-                <RefreshFailedStrip testId="protected-unread" text="Couldn't load your protected players." onRetry={onRetryRankings ?? reloadPage} />
+                <RefreshFailedStrip testId="protected-unread" text="Your protected players didn't load." onRetry={onRetryRankings ?? reloadPage} />
               ) : (
                 <EmptyState
-                  title="No protected players yet."
+                  title="No protected players yet"
                   subtitle="Protect the players you won't trade."
                   actionLabel={showRoster ? undefined : "Show roster"}
                   onAction={() => setShowRoster(true)}
@@ -1038,7 +1038,7 @@ export function GmPlanContent({
           {targetsNote}
           {/* A watchlist that was never read is said by the strip on top; it is not an empty one. */}
           {!leagueId || !seenChoices.targets ? null : !rankings && trackedRows.length > 0 ? (
-            <RefreshFailedStrip testId="watchlist-names-unread" text="Couldn't load the player details for your watchlist." onRetry={onRetryRankings ?? reloadPage} />
+            <RefreshFailedStrip testId="watchlist-names-unread" text="The player details for your watchlist didn't load." onRetry={onRetryRankings ?? reloadPage} />
           ) : (rankings ? watching.length === 0 : true) ? (
             <EmptyState
               title="Nothing here yet."

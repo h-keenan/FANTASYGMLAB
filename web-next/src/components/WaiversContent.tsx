@@ -538,7 +538,7 @@ function SearchEmpty({ pending, failed, query, position, onClearSearch, onClearF
   if (pending) return <SkeletonList label="matching free agents" count={3} />;
   if (failed) return null; // the failed-search strip above the list says so and offers Try again
   const positionOn = position !== "ALL";
-  if (!query.trim() && !positionOn) return <EmptyState title="No free agents right now." />;
+  if (!query.trim() && !positionOn) return <EmptyState title="No free agents right now" />;
   return <ListEmpty query={query} position={position} filtersOn={positionOn ? 1 : 0} onClearSearch={onClearSearch} onClearFilters={onClearFilters} />;
 }
 
@@ -599,7 +599,7 @@ export function WaiversContent({
     async () => (tab === "watchlist" && leagueId ? (await api.getGmTargets(leagueId)).targets.map((t) => t.player_id) : []),
     tab === "watchlist" && leagueId ? `watchlist:${leagueId}` : "idle",
     0,
-    "Couldn't load your Watchlist.",
+    "Your Watchlist didn't load.",
   );
   const targetIds = watchlistLoad.state.status === "ready" ? watchlistLoad.state.data : null;
 
@@ -878,7 +878,7 @@ export function WaiversContent({
                 <FilterDropdownButton<WaiverRecFilter> label="Recommendation filter" options={REC_FILTER_OPTIONS} value={recFilter} onChange={setRecFilter} testId="waivers-rec-filter" />
               </div>
               {visibleSecondary.length === 0 ? (
-                <EmptyState title="None in this group." />
+                <EmptyState title="Nobody in this group" />
               ) : (
                 <Surface padding="none">
                   {sharedDrop || bidNote ? (
@@ -960,13 +960,13 @@ export function WaiversContent({
         <section className="flex flex-col gap-3" aria-labelledby="watchlist-heading">
           <SectionTitle id="watchlist-heading" icon="watchlist" topic="waivers">{WAIVER_COPY.watchlist}</SectionTitle>
           {watchlistLoad.state.status === "error" || !leagueId ? (
-            <RefreshFailedStrip text="Couldn't load your Watchlist." onRetry={watchlistLoad.retry} testId="watchlist-load-failed" />
+            <RefreshFailedStrip text="Your Watchlist didn't load." onRetry={watchlistLoad.retry} testId="watchlist-load-failed" />
           ) : targetIds === null ? (
             <SkeletonList label={TERMS.watchlist} count={3} />
           ) : watched.pending && watchlistPlayers.length === 0 ? (
             <SkeletonList label={TERMS.watchlist} count={3} />
           ) : watchlistPlayers.length === 0 && !watched.failed ? (
-            <EmptyState title="None of your Watchlist players are free agents right now." />
+            <EmptyState title="No Watchlist players are free agents right now" />
           ) : watchlistPlayers.length === 0 ? null : (
             <div className="glass-surface flex flex-col px-3">
               {watchlistPlayers.map((player) => (

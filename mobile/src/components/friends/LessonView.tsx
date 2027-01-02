@@ -119,7 +119,7 @@ export function LessonView({ lessonKey, onOpenLesson, onFinish }: { lessonKey: s
   const [saveFailed, setSaveFailed] = useState(false);
   // One saver per lesson: the first pick saves, a failed save is tried again on the next pick.
   const saver = useMemo(() => createLessonSaver(() => api.putLearnProgress(lessonKey), setSaveFailed), [lessonKey]);
-  if (!lesson) return <FriendScroll><EmptyState icon="book-outline" title="Lesson not found" subtitle="Pick a lesson from your league." /></FriendScroll>;
+  if (!lesson) return <FriendScroll><EmptyState title="Lesson not found" subtitle="Pick a lesson from your league." /></FriendScroll>;
   const answer = picked ? lessonAnswer(lesson, picked) : null;
   const next = nextLessonKey(lesson.key);
 

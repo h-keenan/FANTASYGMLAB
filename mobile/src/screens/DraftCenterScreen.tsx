@@ -260,7 +260,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <GridBackground />
-        <ErrorState title="Couldn't load the draft center" message={error} onRetry={retry} />
+        <ErrorState title="The draft center didn't load" message={error} onRetry={retry} />
       </View>
     );
   }
@@ -274,7 +274,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
       <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}>
         {error && hasData ? <RefreshFailedStrip onRetry={retry} /> : null}
-        {!error && (picksFailed || rosterFailed) ? <RefreshFailedStrip onRetry={retry} text={picksFailed ? "Couldn't load the draft picks." : "Couldn't load your roster, so your picks can't be shown."} testID="draft-picks-failed-strip" /> : null}
+        {!error && (picksFailed || rosterFailed) ? <RefreshFailedStrip onRetry={retry} text={picksFailed ? "The draft picks didn't load." : "Couldn't load your roster, so your picks can't be shown."} testID="draft-picks-failed-strip" /> : null}
         <View style={styles.scopeRow}>
           {locked ? null : !discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab> topic="draft"
             options={[
@@ -313,7 +313,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
 
         {tab === 'overview' && notReady ? (
           <View style={styles.center}>
-            <EmptyState icon="time-outline" title={DRAFT_CENTER_NOT_READY_TITLE} subtitle={DRAFT_CENTER_NOT_READY_SUBTITLE} actionLabel={DRAFT_CENTER_NOT_READY_ACTION} onPressAction={retry} />
+            <EmptyState title={DRAFT_CENTER_NOT_READY_TITLE} subtitle={DRAFT_CENTER_NOT_READY_SUBTITLE} actionLabel={DRAFT_CENTER_NOT_READY_ACTION} onPressAction={retry} />
           </View>
         ) : null}
 
@@ -347,7 +347,6 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           </CompactModule>
         ) : (
           <EmptyState
-            icon="information-circle-outline"
             title={POSTURE_REASON_MESSAGE[postureReason] ?? "Your draft stance isn't available right now."}
           />
         )}
@@ -407,11 +406,10 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
               />
             ) : picksUnknown(pickScope, pickReads) ? null : (
               <EmptyState
-                icon="information-circle-outline"
                 title={
                   pickScope === 'mine'
-                    ? "You don't hold any tracked picks in this league right now."
-                    : 'No draft pick assets available for this league yet.'
+                    ? "You hold no tracked picks"
+                    : "No draft picks yet"
                 }
               />
             )}

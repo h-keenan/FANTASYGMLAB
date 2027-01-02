@@ -124,7 +124,6 @@ function ReasonState({ reason, navigation }: { reason: string; navigation: Props
   const toAccount = gamesReasonAction(reason) === 'account';
   return (
     <EmptyState
-      icon="game-controller-outline"
       title={gamesReasonMessage(reason)}
       actionLabel={toAccount ? 'Open Account' : 'Back to Home'}
       onPressAction={() => navigation.navigate(toAccount ? 'More' : 'Home')}
@@ -163,14 +162,14 @@ function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared)
         if (isCurrent()) setHeld({ key, data: result });
       })
       .catch((err) => {
-        if (isCurrent()) setHeldError({ key, message: toUserErrorMessage(err, 'Could not load the simulator.') });
+        if (isCurrent()) setHeldError({ key, message: toUserErrorMessage(err, "The simulator didn't load.") });
       });
     return () => gate.cancel();
     // `key` is leagueId + lens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leagueId, lens, lensReady, reloadToken, gate, planVersion]);
 
-  if (error && !data) return <ErrorState title="Couldn't load the simulator" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
+  if (error && !data) return <ErrorState title="The simulator didn't load" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
   if (!data) return <SkeletonPage label="Games" layout="cards" family="league" />;
   if (data.reason || !data.my_team) return <ReasonState reason={data.reason || 'unavailable'} navigation={navigation} />;
 
@@ -418,7 +417,7 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
           if (isCurrent()) setData(result);
         })
         .catch((err) => {
-          if (isCurrent()) setError(toUserErrorMessage(err, "Could not load Pick'em."));
+          if (isCurrent()) setError(toUserErrorMessage(err, "Pick'em didn't load."));
         })
         .finally(() => {
           if (isCurrent()) setLoadingWeek(false);
@@ -433,12 +432,11 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
   }, [load]);
 
   // A failed week read keeps the page you were on (note + retry below); the error page is only for a first load with nothing to show.
-  if (error && data === null) return <ErrorState title="Couldn't load Pick'em" message={error ?? ''} onRetry={() => load()} />;
+  if (error && data === null) return <ErrorState title="Pick'em didn't load" message={error ?? ''} onRetry={() => load()} />;
   if (!data) return <SkeletonPage label="Pick'em" layout="cards" family="league" />;
   if (!data.available) {
     return (
       <EmptyState
-        icon="game-controller-outline"
         title="Pick'em is not open yet"
         actionLabel="Back to Home"
         onPressAction={() => navigation.navigate('Home')}
@@ -500,7 +498,7 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
       {error ? <RefreshFailedStrip onRetry={() => load(week)} /> : null}
       {saveError ? <AppText style={styles.error}>{saveError}</AppText> : null}
       {data.matchups.length === 0 ? (
-        <EmptyState icon="calendar-outline" title="No matchups this week" />
+        <EmptyState title="No matchups this week" />
       ) : (
         data.matchups.map((matchup) => (
           <GlassCard open key={matchup.matchup_id} style={styles.pickCard}>
@@ -564,7 +562,6 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
         </GlassCard>
       ) : (
         <EmptyState
-          icon="trophy-outline"
           title="No graded picks yet"
           subtitle="Standings start once a week you picked is final."
         />

@@ -44,7 +44,7 @@ describe("Draft & Watch report card read failures", () => {
   it("a report that cannot be parsed shows the error and the Pro upsell for a Free game, never a blank", async () => {
     getReport.mockResolvedValue({ ok: true, is_premium: false, report: { nonsense: true } });
     render(<SimWatchReportCard ctx={ctx({ paywalled: true, weeks_left: 0, paywall_week: 0 }) as never} onStartGame={() => {}} onHub={() => {}} />);
-    expect(await screen.findByTestId("watch-report-error")).toHaveTextContent("report card could not load");
+    expect(await screen.findByTestId("watch-report-error")).toHaveTextContent("report card didn't load");
     expect(screen.getByRole("link", { name: /Run it back · Pro/ })).toBeInTheDocument();
   });
 

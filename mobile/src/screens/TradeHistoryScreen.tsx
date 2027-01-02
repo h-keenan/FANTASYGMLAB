@@ -203,9 +203,8 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
         ListEmptyComponent={
           !error ? (
             <EmptyState
-              icon="swap-horizontal-outline"
               title="No trade history yet"
-              subtitle="Confirm a trade to see it here."
+              subtitle="Confirmed trades show up here."
               actionLabel={lastLeague ? 'Analyze a trade' : undefined}
               onPressAction={
                 lastLeague
@@ -228,7 +227,7 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
                 <Button label="Show more" variant="ghost" loading={moreBusy} onPress={() => void showMore()} />
               </View>
             ) : null}
-            {error ? <ErrorState compact title="Couldn't load Trade History" message={error} onRetry={() => void load('first')} /> : null}
+            {error ? <ErrorState compact title="Trade History didn't load" message={error} onRetry={() => void load('first')} /> : null}
             <SharedTradesFeed
               available={shared.available}
               trades={shared.trades}

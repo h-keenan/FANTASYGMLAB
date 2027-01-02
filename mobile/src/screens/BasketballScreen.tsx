@@ -177,7 +177,7 @@ export default function BasketballScreen() {
     return shell(
       <>
         {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
-        <EmptyState icon="basketball-outline" title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} />
+        <EmptyState title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} />
       </>,
     );
   }
@@ -205,7 +205,7 @@ export default function BasketballScreen() {
           </View>
           {load.refreshFailed ? <RefreshFailedStrip onRetry={retryRefresh} /> : null}
           {empty ? (
-            <EmptyState icon="basketball-outline" title={empty.title} subtitle={empty.body} />
+            <EmptyState title={empty.title} subtitle={empty.body} />
           ) : (
             <>
               <GlassCard variant="primary" padding="lg" style={{ borderColor: BB_ACCENT.rim }}>

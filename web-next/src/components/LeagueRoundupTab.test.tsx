@@ -68,7 +68,7 @@ describe("LeagueRoundupTab", () => {
     expect(await screen.findByText("Week 5")).toBeTruthy();
     mock.mockRejectedValueOnce(new Error("offline"));
     fireEvent.change(screen.getByRole("combobox", { name: "Roundup week" }), { target: { value: "3" } });
-    expect(await screen.findByTestId("roundup-week-failed")).toHaveTextContent("Couldn't load week 3. Showing week 5.");
+    expect(await screen.findByTestId("roundup-week-failed")).toHaveTextContent("Week 3 didn't load. Showing week 5.");
     expect(screen.getByText("Week 5")).toBeTruthy();
     mock.mockResolvedValueOnce(response({ max_completed_week: 5 }));
     fireEvent.click(screen.getByTestId("roundup-week-failed-retry"));
@@ -127,7 +127,7 @@ describe("LeagueRoundupTab", () => {
     mock.mockRejectedValueOnce(new Error("boom"));
     render(<LeagueRoundupTab leagueId="L1" />);
     // A raw error ("boom") is never shown: plain words instead.
-    expect(await screen.findByText(/Could not load your roundup/)).toBeTruthy();
+    expect(await screen.findByText(/Your roundup didn't load/)).toBeTruthy();
     expect(screen.queryByText("boom")).toBeNull();
     mock.mockResolvedValue(response());
     fireEvent.click(screen.getByText("Try again"));

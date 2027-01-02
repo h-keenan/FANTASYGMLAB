@@ -19,7 +19,7 @@ export const SOCIAL_UNBLOCK = "Unblock";
 export const SOCIAL_CHATS_EMPTY_TITLE = "Start a league with friends";
 export const SOCIAL_CHATS_EMPTY_BODY = "Every friends league comes with its own chat.";
 export const SOCIAL_CHATS_EMPTY_BUTTON = "Start a league";
-export const SOCIAL_CHATS_ERROR = "We could not load your chats.";
+export const SOCIAL_CHATS_ERROR = "Your chats didn't load.";
 export const SOCIAL_CHATS_OFF = "Chat is not available yet.";
 export const SOCIAL_CHATS_TERMS_NOTE = "Open a chat to read the rules and join in.";
 export const SOCIAL_NO_MESSAGES = "No messages yet";
@@ -216,9 +216,9 @@ export const PERSON_REMOVE_PROMPT = "Remove this friend?";
 export const PERSON_BLOCK_PROMPT = "Block this person? They are removed from your friends and cannot find you.";
 export const PERSON_INVITE_TITLE = "Invite to a league";
 export const PERSON_INVITED = "Invited";
-export const PERSON_LOAD_ERROR = "We could not load this person.";
+export const PERSON_LOAD_ERROR = "This person didn't load.";
 export const PERSON_NO_LEAGUES = "You have no league open to invite them to.";
-export const PERSON_LEAGUES_ERROR = "We could not load your leagues.";
+export const PERSON_LEAGUES_ERROR = "Your leagues didn't load.";
 
 const RELATION: Record<PersonState, string> = {
   friends: "Friends",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
+import { ErrorCard } from "@/components/ErrorCard";
 import { PaywallLegalLinks, PlanOption } from "@/components/PaywallParts";
 import { ProUnlocks } from "@/components/ProPageGlass";
 import { SectionTitle } from "@/components/ui/TitleKit";
@@ -72,20 +73,15 @@ export function PublicPricingContent() {
           <SectionTitle id="plans-heading">{PRO_PAGE_COPY.planTitle}</SectionTitle>
           {plans === null && !failed ? <SkeletonCard lines={2} /> : null}
           {failed && plans === null ? (
-            <div role="alert" className="flex flex-col gap-2">
-              <p className="text-sm m-0" style={{ color: "var(--color-text-secondary)" }}>
-                Plans could not load. Check your connection and try again.
-              </p>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setFailed(false);
-                  setAttempt((n) => n + 1);
-                }}
-              >
-                Try again
-              </Button>
-            </div>
+            <ErrorCard
+              title="Plans didn't load"
+              body="Check your connection and try again."
+              actionLabel="Try again"
+              onAction={() => {
+                setFailed(false);
+                setAttempt((n) => n + 1);
+              }}
+            />
           ) : null}
           <div {...radios.group} aria-label="Billing period" className="flex flex-col gap-2">
             {proPlans.map((plan, planIndex) => (

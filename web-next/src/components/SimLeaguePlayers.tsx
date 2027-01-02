@@ -88,7 +88,7 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
       } catch (e) {
         if (!current()) return;
         if (isLeaguesOff(e)) return setPhase("off");
-        setError(simErrorText(e, "Could not load players. Try again."));
+        setError(simErrorText(e, "Players didn't load. Try again."));
         if (reset) setPhase("error");
         else setMoreFailed(true);
       } finally {
@@ -159,7 +159,7 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
       {phase === "loading" ? (
         <SkeletonCard lines={6} />
       ) : phase === "error" ? (
-        <ErrorState compact message={error || "Could not load players. Try again."} onRetry={() => { setPhase("loading"); void fetchPage(1, true); }} />
+        <ErrorState compact message={error || "Players didn't load. Try again."} onRetry={() => { setPhase("loading"); void fetchPage(1, true); }} />
       ) : items.length === 0 ? (
         text.trim() || pos ? (
           <ListEmpty query={text} position={pos} filtersOn={pos ? 1 : 0} onClearSearch={() => setText("")} onClearFilters={() => setPos("")} />
@@ -179,7 +179,7 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
             ))}
           </Surface>
           {nextPage === null ? null : moreFailed && !loadingMore ? (
-            <ErrorState compact message={error || "Could not load more."} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+            <ErrorState compact message={error || "The rest didn't load."} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
           ) : (
             <Button variant="secondary" fullWidth loading={loadingMore} onClick={() => { setLoadingMore(true); void fetchPage(nextPage, false); }}>{showMoreLabel(LEAGUE_FA_PAGE_SIZE, (meta?.total ?? items.length) - items.length) ?? "Show more"}</Button>
           )}

@@ -289,7 +289,7 @@ export default function DesignScreen() {
             name="EmptyState"
             path="components/EmptyState.tsx (shared Button action)"
           >
-            <EmptyState icon="people-outline" title="Nothing here yet" subtitle="Add a league to see your team." actionLabel="Connect league" onPressAction={noop} />
+            <EmptyState title="Nothing here yet" subtitle="Add a league to see your team." actionLabel="Connect league" onPressAction={noop} />
           </Spec>
         </Family>
 
@@ -378,10 +378,10 @@ export default function DesignScreen() {
             <SkeletonRows count={2} />
           </Spec>
           <Spec styles={styles} name="ErrorState" path="mobile/src/components/ErrorState.tsx">
-            <ErrorState message="We could not load your league." onRetry={noop} />
+            <ErrorState message="Your league didn't load." onRetry={noop} />
           </Spec>
           <Spec styles={styles} name="EmptyState" path="mobile/src/components/EmptyState.tsx">
-            <EmptyState icon="file-tray-outline" title="No action available" subtitle="Title and subtitle only." />
+            <EmptyState title="No action available" subtitle="Title and subtitle only." />
           </Spec>
         </Family>
       </ScrollView>

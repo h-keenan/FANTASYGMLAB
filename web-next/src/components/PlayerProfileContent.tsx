@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorCard } from "@/components/ErrorCard";
 import type { TabIconName } from "@/lib/tabIcons";
 import { ExplorerLeagueProvider } from "@/context/ExplorerLeagueContext";
 import { useEffect, useState } from "react";
@@ -347,14 +348,7 @@ export function PlayerProfileContent({
             {loading ? (
               <SkeletonText label="player profile" lines={5} />
             ) : loadError ? (
-              <div className="flex flex-col items-start gap-2">
-                <p className="pqv-status-text" role="alert">
-                  Couldn&apos;t load this player&apos;s profile right now.
-                </p>
-                <Button size="sm" variant="secondary" onClick={() => { setLoadError(false); setLoadedFor(null); setAttempt((n) => n + 1); }}>
-                  Try again
-                </Button>
-              </div>
+              <ErrorCard compact title="The profile didn't load" actionLabel="Try again" onAction={() => { setLoadError(false); setLoadedFor(null); setAttempt((n) => n + 1); }} />
             ) : (
               <>
                 <PlayerSectionRows

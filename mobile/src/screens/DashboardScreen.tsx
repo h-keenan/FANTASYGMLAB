@@ -580,7 +580,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <ErrorState
-          title="Couldn't load your briefing"
+          title="Your briefing didn't load"
           message={error}
           onRetry={() => void dashboardQuery.refetch()}
         />
@@ -811,7 +811,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
         <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={heroDecision ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
         </DismissibleModule>
       ) : matchupQuery.isError ? (
-        <ErrorState compact title="Couldn't load your matchup" message={toUserErrorMessage(matchupQuery.error, 'Check your connection and try again.')} onRetry={() => void matchupQuery.refetch()} />
+        <ErrorState compact title="Your matchup didn't load" message={toUserErrorMessage(matchupQuery.error, 'Check your connection and try again.')} onRetry={() => void matchupQuery.refetch()} />
       ) : null}
       {matchupQuery.isError && matchupLine ? <RefreshFailedStrip onRetry={() => void matchupQuery.refetch()} testID="today-matchup-refresh-failed" /> : null}
 

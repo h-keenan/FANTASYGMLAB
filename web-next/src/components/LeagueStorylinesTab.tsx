@@ -135,7 +135,7 @@ export function StorylinesTab({
         if (!cancelled) setData(response);
       })
       .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, "Could not load league storylines."));
+        if (!cancelled) setError(toUserErrorMessage(err, "League storylines didn't load."));
       });
     return () => {
       cancelled = true;

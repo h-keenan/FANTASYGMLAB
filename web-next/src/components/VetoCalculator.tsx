@@ -552,7 +552,7 @@ export function VetoCalculator({ leagueId, lens }: { leagueId: string; lens: str
         .sort((a, b) => a.label.localeCompare(b.label));
       setPool({ teams, rankings: rankings.players, picks: picks.picks });
     } catch (err) {
-      setError(toUserErrorMessage(err, "Could not load the league's teams."));
+      setError(toUserErrorMessage(err, "The league's teams didn't load."));
     } finally {
       setLoading(false);
     }
@@ -576,7 +576,7 @@ export function VetoCalculator({ leagueId, lens }: { leagueId: string; lens: str
       ) : loading || (!pool && !error) ? (
         <SkeletonText label="the league’s teams" lines={2} />
       ) : error || !pool ? (
-        <ErrorState message={error || "Could not load the league's teams."} onRetry={() => void load()} />
+        <ErrorState message={error || "The league's teams didn't load."} onRetry={() => void load()} />
       ) : pool.teams.length < 2 ? (
         <EmptyState title="Not enough teams" subtitle="This league needs at least two teams with rosters." />
       ) : (

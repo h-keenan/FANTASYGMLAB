@@ -165,7 +165,7 @@ export function SharedTradesFeed({
       ) : null}
       {visible.length === 0 ? (
         <div className="desk-span">
-          <EmptyState compact title="Nothing shared yet." />
+          <EmptyState compact title="Nothing shared yet" />
         </div>
       ) : (
         visible.map((trade) => (

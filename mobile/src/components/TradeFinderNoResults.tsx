@@ -37,8 +37,7 @@ export default function TradeFinderNoResults({
   if (search?.status === 'error') {
     return (
       <EmptyState
-        icon="alert-circle-outline"
-        title="The search hit a problem."
+        title="The trade search didn't finish"
         subtitle={search.headline}
         actionLabel={onRetry ? 'Try again' : undefined}
         onPressAction={onRetry}
@@ -51,7 +50,6 @@ export default function TradeFinderNoResults({
   return (
     <View style={styles.wrap}>
       <EmptyState
-        icon="people-outline"
         title={
           blocked
             ? "We couldn't build a trade with everything you selected."

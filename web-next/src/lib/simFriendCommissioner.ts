@@ -164,7 +164,7 @@ export interface CommissionerResponse {
 export const COMMISSIONER_TITLE = "Commissioner tools";
 export const COMMISSIONER_ENTRY_NOTE = "Change the clock, pause the league or manage teams";
 export const COMMISSIONER_BACK_LABEL = "League";
-export const COMMISSIONER_LOAD_ERROR = "Could not load the commissioner tools. Try again.";
+export const COMMISSIONER_LOAD_ERROR = "The commissioner tools didn't load. Try again.";
 export const COMMISSIONER_NOT_AVAILABLE = { title: "Commissioner tools are not available", subtitle: "They are not switched on for this league yet." };
 export const COMMISSIONER_NOT_YOU = { title: "Only the commissioner can use these", subtitle: "Ask the commissioner of your league if something needs changing." };
 export const COMMISSIONER_TEAMS_TITLE = "Teams";

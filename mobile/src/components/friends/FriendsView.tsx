@@ -224,8 +224,8 @@ export function FriendsTab({ store, snap, header, linkOpen, onLinkClose, onViewL
 
   if (snap.phase === 'loading') return <FriendsFrame header={header}><SkeletonList label="Loading friends" count={4} /></FriendsFrame>;
   if (snap.phase === 'error') return <FriendsFrame header={header}><ErrorState message={snap.error} onRetry={() => void store.load()} /></FriendsFrame>;
-  if (snap.phase === 'off') return <FriendsFrame header={header}><EmptyState icon="people-outline" title="Friends are not available yet" subtitle="Check back soon." /></FriendsFrame>;
-  if (snap.phase === 'under_13') return <FriendsFrame header={header}><EmptyState icon="people-outline" title={SOCIAL_TITLE} subtitle={FRIENDS_UNDER_13} /></FriendsFrame>;
+  if (snap.phase === 'off') return <FriendsFrame header={header}><EmptyState title="Friends are not available yet" subtitle="Check back soon." /></FriendsFrame>;
+  if (snap.phase === 'under_13') return <FriendsFrame header={header}><EmptyState title={SOCIAL_TITLE} subtitle={FRIENDS_UNDER_13} /></FriendsFrame>;
   if (snap.phase === 'age') return <AgeStep store={store} error={snap.ageError} header={header} />;
 
   const d = snap.data;
@@ -316,7 +316,7 @@ export function FriendsTab({ store, snap, header, linkOpen, onLinkClose, onViewL
           {d.friends.has_more ? <Button label={FRIENDS_SEE_MORE} variant="secondary" loading={isBusy('more')} onPress={() => void store.loadMore()} /> : null}
         </>
       ) : (
-        <EmptyState icon="people-outline" title={FRIENDS_EMPTY_TITLE} subtitle={FRIENDS_EMPTY_BODY} />
+        <EmptyState title={FRIENDS_EMPTY_TITLE} subtitle={FRIENDS_EMPTY_BODY} />
       )}
     </SectionBlock>
   );

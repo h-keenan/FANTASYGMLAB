@@ -235,7 +235,7 @@ export function SimLobbyHubView({ onOpen, onCreate, onOpenLeague }: { onOpen: (c
       ) : lobbies === null ? (
         <SkeletonCard />
       ) : lobbies.length === 0 ? (
-        <EmptyState icon="people-outline" topic="sim" title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onPressAction={onCreate} />
+        <EmptyState title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onPressAction={onCreate} />
       ) : (
         <Surface open padding="none">
           {lobbies.map((lobby) => (
@@ -579,7 +579,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   if (notFound) {
     return (
       <LobbyScroll>
-        <EmptyState icon="people-outline" title={lobbyGoneCopy(notFound).title} subtitle={lobbyGoneCopy(notFound).subtitle} actionLabel={JOIN_LEAGUE_COPY.title} onPressAction={onOpenHub} />
+        <EmptyState title={lobbyGoneCopy(notFound).title} subtitle={lobbyGoneCopy(notFound).subtitle} actionLabel={JOIN_LEAGUE_COPY.title} onPressAction={onOpenHub} />
       </LobbyScroll>
     );
   }
@@ -587,7 +587,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   if (!lobby) return <LobbyScroll><SkeletonCard /></LobbyScroll>;
 
   if (stage === 'left') {
-    return <LobbyScroll><EmptyState icon="people-outline" title={FRIEND_LEFT_TITLE} subtitle={lobby.result_league_id && onOpenSeason ? FRIEND_LEFT_BODY_READ : lobby.league_status === 'complete' ? FRIEND_LEFT_BODY_ENDED : FRIEND_LEFT_BODY} actionLabel={lobby.result_league_id && onOpenSeason ? FRIEND_LEFT_READ_ACTION : JOIN_LEAGUE_COPY.title} onPressAction={lobby.result_league_id && onOpenSeason ? () => onOpenSeason(lobby.result_league_id as string) : onOpenHub} /></LobbyScroll>;
+    return <LobbyScroll><EmptyState title={FRIEND_LEFT_TITLE} subtitle={lobby.result_league_id && onOpenSeason ? FRIEND_LEFT_BODY_READ : lobby.league_status === 'complete' ? FRIEND_LEFT_BODY_ENDED : FRIEND_LEFT_BODY} actionLabel={lobby.result_league_id && onOpenSeason ? FRIEND_LEFT_READ_ACTION : JOIN_LEAGUE_COPY.title} onPressAction={lobby.result_league_id && onOpenSeason ? () => onOpenSeason(lobby.result_league_id as string) : onOpenHub} /></LobbyScroll>;
   }
   if (stage === 'open') return <LobbyScroll><AppText style={styles.body} accessibilityLiveRegion="polite">{FRIEND_OPENING}</AppText></LobbyScroll>;
   const friendLobby = stage === 'before' || stage === 'drafting';

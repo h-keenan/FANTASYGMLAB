@@ -47,7 +47,7 @@ function TradeFinderLoader({ leagueId, leagueName, lens, initialPlayerId }: { le
     async (signal) => ({ lens, myTeam: await api.getMyTeam(leagueId, lens, signal) }),
     leagueId,
     lens,
-    (err) => toUserErrorMessage(err, "Couldn't load Trade Finder."),
+    (err) => toUserErrorMessage(err, "Trade Finder didn't load."),
   );
   if (load.state.status === "loading") return <LoadingScreen label="Trade Finder" layout="cards" family="trades" wide />;
   if (load.state.status === "error") return <ErrorState message={load.state.message} onRetry={load.retry} />;

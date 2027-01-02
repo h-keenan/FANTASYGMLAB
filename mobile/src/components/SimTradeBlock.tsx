@@ -110,7 +110,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
     );
   }
   if (!block) return <SkeletonCard rows={5} />;
-  if (!block.enabled) return <EmptyState icon="swap-horizontal-outline" title="No trade block in this game" subtitle="This game was started before the trade block existed." />;
+  if (!block.enabled) return <EmptyState title="No trade block in this game" subtitle="This game was started before the trade block existed." />;
   const mine = block.mine ?? [];
   const full = mine.length >= (block.max_items ?? 8);
   return (

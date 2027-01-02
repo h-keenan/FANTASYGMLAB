@@ -44,7 +44,7 @@ export const SCORECARD_COPY = {
   caveat:
     "Calls that finished within a hair of each other count as too close to call, not as hits. A small sample is noisy, so read a rate as a trend and not a promise.",
   empty: "No graded calls yet. Results show up here a few weeks after the first calls are made.",
-  loadError: "The scorecard could not load. Try again in a moment.",
+  loadError: "The scorecard didn't load. Try again in a moment.",
   tooEarlyShort: "Too early for a rate",
 } as const;
 
