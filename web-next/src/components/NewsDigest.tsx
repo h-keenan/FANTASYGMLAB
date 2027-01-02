@@ -35,7 +35,7 @@ function RosterStrip({ players, active, onPick }: { players: NewsStripPlayer[]; 
       summaryWhenCollapsed
       testId="news-strip"
     >
-      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter news by player">
+      <div className="card-rail gap-2" role="group" aria-label="Filter news by player">
         {players.map((p) => {
           const on = p.key === active;
           return (

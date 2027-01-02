@@ -276,8 +276,8 @@ function TallyGroup({ group }: { group: ReviewTallyGroup }) {
 }
 
 /** Phone: swipeable snap cards (one screen of height, not a tall stack); md and up: the original grid. */
-const CAROUSEL = "-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0";
-const CAROUSEL_ITEM = "flex w-[84%] shrink-0 snap-start flex-col md:w-auto [&>*]:flex-1";
+const CAROUSEL = "card-rail card-rail-grid snap-x gap-2";
+const CAROUSEL_ITEM = "flex w-[84%] shrink-0 snap-start flex-col md:w-auto md:[&>*]:flex-1";
 
 function SectionBody({ section }: { section: ReviewSection }): ReactNode {
   switch (section.kind) {

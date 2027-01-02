@@ -111,7 +111,7 @@ export function SimDraftHero({
       {!done ? (
         <div className="flex flex-col gap-1">
           <span className="text-caption font-extrabold " style={LABEL_STYLE}>Best available</span>
-          <ul className="flex gap-2 overflow-x-auto" style={{ minHeight: 44 }} aria-label="Best available by position">
+          <ul className="card-rail gap-2" aria-label="Best available by position">
             {strip.map((chip) => {
               const { pos, player, status } = chip;
               return (

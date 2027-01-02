@@ -300,7 +300,9 @@ function Carousel({ children, label }: { children: React.ReactNode[]; label: str
       showsHorizontalScrollIndicator={false}
       snapToInterval={itemWidth + gap}
       decelerationRate="fast"
-      contentContainerStyle={{ gap }}
+      // The scroll box clips at its edges: room inside for the cards' shadows, and a short card stays short.
+      style={{ marginHorizontal: -gap, marginVertical: -gap }}
+      contentContainerStyle={{ gap, padding: gap, alignItems: 'flex-start' }}
       accessibilityLabel={label}
     >
       {React.Children.map(children, (child) => (

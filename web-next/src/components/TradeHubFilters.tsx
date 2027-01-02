@@ -40,7 +40,7 @@ export function TradeHubFilters({
   const positions = boardPositions(ideas);
   const allActive = !filter.impact && !filter.position;
   return (
-    <div className="flex flex-nowrap items-center gap-2 overflow-x-auto max-w-full" role="group" aria-label="Filter trade ideas">
+    <div className="card-rail gap-2" role="group" aria-label="Filter trade ideas">
       <button
         type="button"
         onClick={() => onChange({ impact: null, position: null })}
