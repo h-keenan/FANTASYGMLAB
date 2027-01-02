@@ -14,7 +14,7 @@ from modules.sim import aging, matchups
 from modules.sim.game_scoring import team_roles_mode, team_roles_scheme
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot, slot_positions
-from modules.sim.picks import FUTURE_SLOT_FRAC, pick_label, pick_market_value, pick_market_value_v2
+from modules.sim.picks import FUTURE_SLOT_FRAC, slot_label, pick_label, pick_market_value, pick_market_value_v2
 from modules.sim.lineup import Assignment, SlotPlan, carry_lineup, pick_lineup
 from modules.sim.personas import PERSONAS, TeamParams
 from modules.sim import team_roles as tr
@@ -573,6 +573,11 @@ class Evaluator:
 
     def pick_name(self, pid: str) -> str:
         season, rnd, orig = self.pick_parts(pid)
+        if self.snap.settings.dtrade_v and season == int(self.snap.settings.start_year):
+            from modules.sim import draft_slots
+
+            at = draft_slots.label(self.snap, self.state, pid)
+            return f"Pick {at['text']} ({self.snap.team(orig).name})" if at else f"{slot_label(rnd)} ({self.snap.team(orig).name})"
         return f"{pick_label(season, rnd)} ({self.snap.team(orig).name})"
 
     def worth(self, params: TeamParams, pid: str, healthy: bool = False) -> float:

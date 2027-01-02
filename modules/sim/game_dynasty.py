@@ -761,6 +761,10 @@ def run_ai_rookie_picks(em: Emitter, seed: int) -> list[dict[str, Any]]:
         made.append(_emit_rookie(em, tid, choose_rookie(snap, state, Evaluator(snap, state), tid, n, seed), False))
     if off["stage"] == "rookie_draft" and off["pick_index"] >= len(off["order"]):
         finish_rookie_draft(em, seed)
+    elif snap.settings.dtrade_v and off["stage"] == "rookie_draft":  # the user is on the clock: an AI team may make an offer (game_draft_trade)
+        from modules.sim import game_draft_trade
+
+        game_draft_trade.maybe_offer(em, snap, state, seed)
     return made
 
 

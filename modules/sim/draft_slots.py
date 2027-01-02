@@ -234,3 +234,13 @@ def label(snap: GameSnapshot, state: Any, pid: str) -> dict[str, Any] | None:
     rnd, k = divmod(n, teams)
     away = n - state.pick_index
     return {"overall": n + 1, "round": rnd + 1, "in_round": k + 1, "text": f"{rnd + 1}.{k + 1:02d}", "picks_away": away}
+
+
+def picks_sorted(snap: GameSnapshot, state: Any, tid: str) -> list[str]:
+    """``tid``'s picks: this draft's slots in draft order, then the future picks by year and round."""
+
+    def key(p: str) -> tuple:
+        n = overall_of(snap, state, p)
+        return (0, n, p) if n is not None else (1, 0, p)
+
+    return sorted(state.picks_of(tid), key=key)

@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Mapping
 
-from modules.sim import friend_rules
+from modules.sim import draft_slots, friend_rules
 from modules.sim import friend_trades as ft
 from modules.sim import game_grades, league_views
 from modules.sim.game_ai import AI_SEASON_TRADE_CAP, offer_message
@@ -19,6 +19,8 @@ from modules.sim.friend_ai_trades import ANSWER_TEXT, MAX_HOURS, MIN_HOURS
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import GameState
 from modules.sim.game_types import headshot_id
+from modules.sim.game_view import pick_asset
+from modules.sim.types import is_pick_id
 from modules.sim.league_store import GONE, LeagueStore, together
 from modules.sim.store import SimStoreError
 
@@ -51,7 +53,10 @@ def roster_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, tid: str) -> dict[
     for squad, pids in (("roster", state.rosters[tid]), ("ir", state.ir.get(tid, [])), ("taxi", state.taxi.get(tid, []))):
         out += [{**player_row(snap, state, ev, p), "squad": squad, "starting": p in starting} for p in pids]
     out.sort(key=lambda r: (r["squad"] != "roster", -r["projection"], r["name"], r["id"]))
-    return {"team_id": tid, "size": len(state.rosters[tid]), "limit": snap.settings.roster_limit, "players": out}
+    extra = {}
+    if snap.settings.dtrade_v and state.status == "drafting":  # the picks of the draft under way that can still move (the one on the clock cannot)
+        extra = {"picks": [pick_asset(snap, state, ev, p) for p in draft_slots.picks_sorted(snap, state, tid) if draft_slots.movable(snap, state, p)]}
+    return {"team_id": tid, "size": len(state.rosters[tid]), "limit": snap.settings.roster_limit, "players": out, **extra}
 
 
 def _team(names: Mapping[str, str], tid: str, ctx: ft.Ctx | None = None) -> dict[str, Any]:
@@ -73,7 +78,7 @@ def offer_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, row: Mapping[str, A
     status = str(row["status"])
     me_out, me_in = str(row.get("from_user") or "") == viewer, str(row.get("to_user") or "") == viewer
     a, b = str(row["from_tid"]), str(row["to_tid"])
-    pr = lambda pids: [player_row(snap, state, ev, p) for p in pids]  # noqa: E731
+    pr = lambda pids: [pick_asset(snap, state, ev, p) if is_pick_id(p) else player_row(snap, state, ev, p) for p in pids]  # noqa: E731
     read = row.get("fair") or {}
     favors = str(read["favors_tid"]) if read.get("favors_tid") else None
     out: dict[str, Any] = {
@@ -103,7 +108,7 @@ def offer_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, row: Mapping[str, A
             out["answer_by"] = out["ai"]["answer_by"]  # when an offer to an AI team is answered (null while paused, and once it is answered)
         if out["ai"].get("answer") and status == "declined" and closed_reason in ("declined", "countered"):
             out["closed_text"] = out["ai"]["answer"]["reason"] + (" They countered." if closed_reason == "countered" else "")
-    deal_open = ft.phase_closed(snap, state, ctx.rules) is None and ctx.league["status"] == "playing"
+    deal_open = ft.phase_closed(snap, state, ctx.rules) is None and (ctx.league["status"] == "playing" or ft.draft_trades(ctx.league))
     host_may = bool(ctx.host == viewer and status == ft.REVIEW and not held and not me_out and not me_in)
     out["can"] = {"accept": bool(me_in and status == ft.OPEN and deal_open), "decline": bool(me_in and status == ft.OPEN),
                   "counter": bool(me_in and status == ft.OPEN and deal_open), "cancel": bool(me_out and status == ft.OPEN),
@@ -240,7 +245,7 @@ def centre(leagues: LeagueStore, league_id: str, viewer: str, partner: str, now:
     mine = str(me["tid"]) if me.get("tid") else ""
     if keep is not None:
         keep.update(ctx=ctx, me=me, state=state, reported=reported)
-    closed = ft.phase_closed(snap, state, ctx.rules) if ctx.league["status"] == "playing" else ("league_complete" if ctx.league["status"] == "complete" else "league_not_playing")
+    closed = ft.phase_closed(snap, state, ctx.rules) if (ctx.league["status"] == "playing" or ft.draft_trades(ctx.league)) else ("league_complete" if ctx.league["status"] == "complete" else "league_not_playing")
     out: dict[str, Any] = {
         "week": state.week, "open": closed is None, "closed": closed, "closed_text": ft.MESSAGES.get(closed or "", "") if closed else "",
         "rules": {"deadline": {"current": ctx.rules["trade_deadline"], "text": friend_text(ctx.rules), "locked": True},

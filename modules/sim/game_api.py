@@ -888,6 +888,17 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         return {**_env(pro, state), **view.draft_view(snap, state, dctx, seed, page=page, page_size=page_size,
                                                       pos=pos.upper(), q=q, now=None if row.get("daily") else time.time())}
 
+    @router.get("/games/{game_id}/draft/trade-assets")
+    @guarded
+    def get_draft_trade_assets(game_id: str, user: dict[str, Any] = Depends(require_user)):
+        """What each team could put in a trade right now during a draft (picks that can move and players already drafted)."""
+
+        pro = ctx.is_pro(user)
+        _, _, row, snap, state = load(user, _gid(game_id))
+        if not snap.settings.dtrade_v:
+            return _env(pro, state, "not_available")
+        return {**_env(pro, state), **view.draft_assets(snap, state)}
+
     def _finish_response(pro, row, snap, state, dctx, em, made, completed, recap, seed):
         owners = state.owner_map()
         ev = Evaluator(snap, state)

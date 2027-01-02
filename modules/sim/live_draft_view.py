@@ -15,6 +15,7 @@ from modules.sim import game_draft as draft
 from modules.sim import league_core as core
 from modules.sim import league_views as views
 from modules.sim import live_draft as live
+from modules.sim import draft_slots
 from modules.sim.game_setup import pick_round
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot, headshot_id
@@ -236,8 +237,10 @@ def _order(snap: GameSnapshot, state: GameState, names: Mapping[str, str]) -> li
 
 
 def _next(snap: GameSnapshot, state: GameState, names: Mapping[str, str]) -> list[dict[str, Any]]:
-    order = room_rules.snake(state.room["order"], int(snap.settings.rounds))
-    return [{"n": n + 1, "round": pick_round(snap, n), "pick_in_round": n % int(snap.settings.teams) + 1, "team_id": order[n], "name": names[order[n]]}
+    base = room_rules.snake(state.room["order"], int(snap.settings.rounds))
+    order = draft_slots.effective_order(snap, state, base)  # the owner of each pick (a traded one is its new owner's)
+    return [{"n": n + 1, "round": pick_round(snap, n), "pick_in_round": n % int(snap.settings.teams) + 1, "team_id": order[n], "name": names[order[n]],
+             **({"orig_team_id": base[n], "traded": base[n] != order[n]} if snap.settings.dtrade_v else {})}
             for n in range(state.pick_index, min(len(order), state.pick_index + NEXT_PICKS))]
 
 

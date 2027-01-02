@@ -26,6 +26,8 @@ EVENT_WINDOW = 400  # how many recent events are read per request
 def _asset(snap: GameSnapshot, pid: str) -> str:
     if is_pick_id(pid):
         _, season, rnd, _orig = pid.split(":", 3)
+        if snap.settings.dtrade_v and int(season) == int(snap.settings.start_year):
+            return f"round {rnd} pick of this draft"
         return f"{season_label_for_year(int(season), snap.settings.start_year)} round {rnd} pick"
     p = snap.players.get(pid)
     return p.name if p else "a player"

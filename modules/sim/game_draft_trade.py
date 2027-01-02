@@ -55,30 +55,27 @@ def message(snap: GameSnapshot, state: GameState, tid: str, ai_gives: list[str],
     return offer_message(snap, tid)
 
 
-def maybe_offer(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> bool:
-    """Write at most one ``inbox_offer`` for the user now. True when one was written. Safe to call any number of times at the same moment: the
-    chance is keyed to the pick number, and an offer already waiting ends the search."""
+def find_offer(snap: GameSnapshot, state: GameState, seed: int, *, odds: float = OFFER_ODDS, skip: frozenset[str] = frozenset(), salt: int = 0
+               ) -> tuple[str, list[str], list[str]] | None:
+    """The deal an AI team would offer the user of ``snap`` right now, as (team, what it gives, what it asks), or None: the chance roll, the team
+    order and the search are all keyed to (seed, pick number, salt), so the same moment always gives the same answer. Writes nothing."""
 
-    if not snap.settings.dtrade_v or state.seats:
-        return False
     ph = draft_slots.phase(state)
     if ph is None:
-        return False
-    if state.offers or state.draft_offers >= MAX_DRAFT_OFFERS:
-        return False
+        return None
     index = state.pick_index if ph == "startup" else int(state.offseason["pick_index"])
     if index < MIN_PICKS_IN:
-        return False
+        return None
     rng = WorldRng(seed)
-    if float(rng.stream(index, "gdtoffer", 0).random()) > OFFER_ODDS:
-        return False
+    if float(rng.stream(index, "gdtoffer", salt).random()) > odds:
+        return None
     user = snap.user_team.tid
     ev = Evaluator(snap, state)
     desk = TradeDesk(ev, seed, 0)
-    order = rng.stream(index, "gdtoffer", 1).permutation(len(snap.tids))
+    order = rng.stream(index, "gdtoffer", 1 + salt).permutation(len(snap.tids))
     for ti in order:
         tid = snap.tids[int(ti)]
-        if tid == user:
+        if tid == user or tid in skip:
             continue
         params = team_params(snap, tid, state)
         if params.activity <= 0 or state.trades_made[tid] >= params.max_trades:
@@ -89,10 +86,23 @@ def maybe_offer(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) ->
         _, give, get, _, _ = deal
         if not any(is_pick_id(p) for p in [*give, *get]):
             continue
-        em.emit(state.week, "engine", "inbox_offer", id=f"o{state.seq}", team=tid, give=list(give), get=list(get), expires_week=state.week,
-                message=message(snap, state, tid, list(give), list(get)), draft=True, kind=kind_of(snap, state, list(get), list(give)))
-        return True
-    return False
+        return tid, list(give), list(get)
+    return None
+
+
+def maybe_offer(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> bool:
+    """Write at most one ``inbox_offer`` for the user now. True when one was written. Safe to call any number of times at the same moment: the
+    chance is keyed to the pick number, and an offer already waiting ends the search."""
+
+    if not snap.settings.dtrade_v or state.seats or state.offers or state.draft_offers >= MAX_DRAFT_OFFERS:
+        return False
+    found = find_offer(snap, state, seed)
+    if found is None:
+        return False
+    tid, give, get = found
+    em.emit(state.week, "engine", "inbox_offer", id=f"o{state.seq}", team=tid, give=give, get=get, expires_week=state.week,
+            message=message(snap, state, tid, give, get), draft=True, kind=kind_of(snap, state, get, give))
+    return True
 
 
 def offer_state(snap: GameSnapshot, state: GameState, offer: dict[str, Any]) -> tuple[bool, str]:

@@ -12,6 +12,7 @@ from modules.sim import game_autosub, game_grades, scouting
 from modules.sim.game_story import depth_chart_view
 from modules.sim.injuries import out_label
 from modules.sim.game_state import auto_manage_on, untouchable_anywhere
+from modules.sim import draft_slots
 from modules.sim.game_ai import trade_window
 from modules.sim.game_lineup_plan import auto_sets, planned_lineup
 from modules.sim.game_dynasty import season_seed
@@ -132,12 +133,17 @@ def pick_asset(snap: GameSnapshot, state: GameState, ev: Evaluator, pid: str) ->
 
     season, rnd, orig = ev.pick_parts(pid)
     holder = state.pick_owner.get(pid)
-    frac = ev.pick_slot_frac(orig) if season <= ev.draft_year_now() else None
+    slot = draft_slots.label(snap, state, pid) if draft_slots.is_slot_id(snap, pid) else None
+    frac = ev.pick_slot_frac(orig) if season <= ev.draft_year_now() and slot is None else None
     hint = None if frac is None else ("early" if frac < 0.34 else "mid" if frac < 0.67 else "late")
     team = snap.team(holder) if holder else None
+    refused = draft_slots.refusal(snap, state, pid) if draft_slots.enabled(snap) else None
     return {
-        "id": pid, "kind": "pick", "headshot_id": None, "name": f"{season_label_for_year(season, snap.settings.start_year)} Round {rnd}", "pos": "PICK", "team": "",
-        "season": season, "season_label": season_label_for_year(season, snap.settings.start_year), "round": rnd, "orig_team_id": orig, "orig_team_name": snap.team(orig).name,
+        **({"draft": {**slot, "movable": refused is None, "why_not": refused[1] if refused else None}} if slot else {}),
+        **({"draft": {"movable": refused is None, "why_not": refused[1]}} if refused and not slot else {}),
+        "id": pid, "kind": "pick", "headshot_id": None,
+        "name": f"Pick {slot['text']}" if slot else f"{season_label_for_year(season, snap.settings.start_year)} Round {rnd}", "pos": "PICK", "team": "",
+        "season": season, "season_label": "This draft" if slot else season_label_for_year(season, snap.settings.start_year), "round": rnd, "orig_team_id": orig, "orig_team_name": snap.team(orig).name,
         "slot_hint": hint, "label": ev.pick_name(pid), "age": None, "adp": None, "grade": None, "grade_range": None, "grade_uncertain": False,
         "projection": 0.0, "ros_mean": 0.0, "floor": 0.0, "ceiling": 0.0, "status": "healthy", "out_weeks": 0,
         "bye_week": None, "owner": ({"type": "you" if team.is_user else "ai", "team_id": holder, "name": team.name}
@@ -556,6 +562,8 @@ def draft_view(
         "auto_draft": auto_draft_view(state),
         "your_roster": [player_row(snap, state, ev, p, owners) for p in state.rosters[user]],
     }
+    if snap.settings.dtrade_v:
+        draft["trade"] = draft_trade_block(snap, state, ev)
     if full:
         draft["order"] = [{"pick_no": i + 1, "round": i // snap.settings.teams + 1, "team_id": t} for i, t in enumerate(ctx.order)]
         draft["picks"] = [pick_row(snap, state, ev, owners, p) for p in state.picks if p["pid"] in snap.players]  # a later season's view omits retired players
@@ -585,6 +593,37 @@ def draft_view(
     }
 
 
+DRAFT_TRADE_RULES = "You can trade later picks, future picks and players already drafted. The pick on the clock stays out of a deal, so it cannot be made twice."
+
+
+def draft_trade_block(snap: GameSnapshot, state: GameState, ev: Evaluator) -> dict[str, Any]:
+    """What the draft room needs to show trading (``dtrade_v`` 1): whether it is open, the pick that is locked and why, your picks and the offers waiting."""
+
+    user = snap.user_team.tid
+    locked = draft_slots.on_clock_pick(snap, state)
+    mine = sorted(draft_slots.picks_sorted(snap, state, user), key=lambda p: (draft_slots.overall_of(snap, state, p) is None, draft_slots.overall_of(snap, state, p) or 0, p))
+    owners = state.owner_map()
+    return {
+        "open": trade_window(snap, state) is None, "rules": DRAFT_TRADE_RULES,
+        "locked_pick": pick_asset(snap, state, ev, locked) if locked and locked in state.pick_owner else None,
+        "your_picks": [pick_asset(snap, state, ev, p) for p in mine],
+        "offers": inbox_view(snap, state), "roster_limit": snap.settings.roster_limit, "slots": len(snap.settings.slots),
+    }
+
+
+def draft_assets(snap: GameSnapshot, state: GameState) -> dict[str, Any]:
+    """Everything that can be in a draft trade, per team: its movable picks (this draft's and future ones) and its drafted players. Read only."""
+
+    ev = Evaluator(snap, state)
+    owners = state.owner_map()
+    out = []
+    for t in snap.teams:
+        picks = [p for p in draft_slots.picks_sorted(snap, state, t.tid) if draft_slots.movable(snap, state, p)]
+        out.append({"team_id": t.tid, "name": t.name, "is_you": t.is_user, "picks": [pick_asset(snap, state, ev, p) for p in picks],
+                    "players": [player_row(snap, state, ev, p, owners) for p in sorted(state.rosters[t.tid], key=lambda p: (-ev.ros_mean(p), p))]})
+    return {"teams": out, "locked_pick": draft_slots.on_clock_pick(snap, state), "rules": DRAFT_TRADE_RULES}
+
+
 def pick_row(snap: GameSnapshot, state: GameState, ev: Evaluator, owners: Mapping[str, str], p: Mapping[str, Any]) -> dict[str, Any]:
     player = snap.players[p["pid"]]
     return {
@@ -600,6 +639,8 @@ def pick_row(snap: GameSnapshot, state: GameState, ev: Evaluator, owners: Mappin
 def _asset_name(snap: GameSnapshot, pid: str) -> str:
     if is_pick_id(pid):
         _, season, rnd, orig = pid.split(":", 3)
+        if snap.settings.dtrade_v and int(season) == int(snap.settings.start_year):
+            return f"round {rnd} pick of this draft ({snap.team(orig).name})"
         return f"{season} round {rnd} pick ({snap.team(orig).name})"
     player = snap.players.get(pid)
     if player is None:
@@ -702,6 +743,21 @@ def team_roster(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any
 # --------------------------------------------------------------------- inbox
 
 
+def _draft_offer_fields(snap: GameSnapshot, state: GameState, o: Mapping[str, Any]) -> dict[str, Any]:
+    """An offer made during a draft: still open or not, and if not why, in words. Additive; absent on every other offer."""
+
+    if not o.get("draft"):
+        return {}
+    from modules.sim import game_draft_trade
+
+    open_, why = game_draft_trade.offer_state(snap, state, dict(o))
+    words = {"pick_used": "This offer ended: one of its picks was used.", "moved": "This offer ended: a player in it moved.",
+             "on_clock": "This offer ended: one of its picks is on the clock now."}
+    ends = "This offer ends when one of its picks is used, or when the draft ends."
+    return {"draft": {"kind": o.get("kind", "swap"), "open": open_, "ended": None if open_ else why, "ended_text": None if open_ else words.get(why, "This offer ended."),
+                      "ends_text": ends}}
+
+
 def inbox_view(snap: GameSnapshot, state: GameState) -> list[dict[str, Any]]:
     ev = Evaluator(snap, state)
     owners = state.owner_map()
@@ -715,6 +771,7 @@ def inbox_view(snap: GameSnapshot, state: GameState) -> list[dict[str, Any]]:
             "you_get": [player_row(snap, state, ev, p, owners) for p in o["give"]],
             "message": o.get("message", ""), "expires_week": o["expires_week"],
             **({"via_block": True} if o.get("via_block") else {}),
+            **_draft_offer_fields(snap, state, o),
         })
     return items
 
@@ -738,6 +795,6 @@ def players_for(snap: GameSnapshot, state: GameState, pids: Sequence[str]) -> li
 
 __all__ = [
     "preview_block", "paywalled", "player_row", "players_page", "player_detail", "lineup_view", "game_view",
-    "draft_view", "league_view", "game_delta", "pending_block", "pick_asset", "reserve_block", "dynasty_block", "team_roster", "inbox_view", "pending_claims", "players_for", "pick_row",
+    "draft_view", "draft_assets", "draft_trade_block", "league_view", "game_delta", "pending_block", "pick_asset", "reserve_block", "dynasty_block", "team_roster", "inbox_view", "pending_claims", "players_for", "pick_row",
     "SORTS", "PAGE_MAX", "rank_teams",
 ]
