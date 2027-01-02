@@ -22,6 +22,8 @@ export type NavGlyphName =
   | "teamSituation"
   | "community"
   | "games"
+  | "moves"
+  | "nflGames"
   | "fantasySim"
   | "commissioner"
   | "playoffOdds"
@@ -71,14 +73,31 @@ export function NavDestinationGlyph({ name, size = 18 }: { name: NavGlyphName; s
     case "dashboard":
       return (
         <svg {...common}>
-          <path d="M315.27 33 96 304h128l-31.51 173.23a2.36 2.36 0 0 0 2.33 2.77h0a2.36 2.36 0 0 0 1.89-.95L416 208H288l31.66-173.25a2.45 2.45 0 0 0-2.44-2.75h0a2.42 2.42 0 0 0-1.95 1" {...stroke} />
+          <path d="M80 212v236a16 16 0 0 0 16 16h96V328a24 24 0 0 1 24-24h80a24 24 0 0 1 24 24v136h96a16 16 0 0 0 16-16V212" {...stroke} />
+          <path d="M480 256 266.89 52c-5-5.28-16.69-5.34-21.78 0L32 256M400 179V64h-48v69" {...stroke} />
         </svg>
       );
     case "home":
+      // Your leagues: a stack.
       return (
         <svg {...common}>
-          <path d="M80 212v236a16 16 0 0 0 16 16h96V328a24 24 0 0 1 24-24h80a24 24 0 0 1 24 24v136h96a16 16 0 0 0 16-16V212" {...stroke} />
-          <path d="M480 256 266.89 52c-5-5.28-16.69-5.34-21.78 0L32 256M400 179V64h-48v69" {...stroke} />
+          <path d="m434.8 137.65-149.36-68.1c-16.19-7.4-42.69-7.4-58.88 0L77.3 137.65c-17.6 8-17.6 21.09 0 29.09l148 67.5c16.89 7.7 44.69 7.7 61.58 0l148-67.5c17.52-8 17.52-21.1-.08-29.09M160 308.52l-82.7 37.11c-17.6 8-17.6 21.1 0 29.1l148 67.5c16.89 7.69 44.69 7.69 61.58 0l148-67.5c17.6-8 17.6-21.1 0-29.1l-79.94-38.47" {...stroke} />
+          <path d="m160 204.48-82.8 37.16c-17.6 8-17.6 21.1 0 29.1l148 67.49c16.89 7.7 44.69 7.7 61.58 0l148-67.49c17.7-8 17.7-21.1.1-29.1L352 204.48" {...stroke} />
+        </svg>
+      );
+    case "moves":
+      // A checklist: the ranked list of what to do (the "custom-checklist" tab glyph).
+      return (
+        <svg {...common}>
+          <path d="M216 128h232M216 256h232M216 384h232M64 128l32 32 56-64M64 256l32 32 56-64M64 384l32 32 56-64" {...stroke} />
+        </svg>
+      );
+    case "nflGames":
+      // A scoreboard (the "custom-scoreboard" tab glyph).
+      return (
+        <svg {...common}>
+          <rect x="48" y="96" width="416" height="240" rx="36" {...stroke} />
+          <path d="M256 144v144M160 336v80M352 336v80M112 416h96M304 416h96M132 192h60M132 240h60M320 192h60M320 240h60" {...stroke} />
         </svg>
       );
     case "portfolio":

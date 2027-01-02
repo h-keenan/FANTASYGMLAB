@@ -14,7 +14,7 @@ export default function PlaceCrest({ crest, name, size = 36 }: { crest: Switcher
   if (crest.kind === 'sim') return <SimCrest name={crest.seed} size={size} />;
   return (
     <View testID={`place-crest-${crest.kind}`} style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accentMuted, borderColor: colors.glassBorder }]}>
-      <TabIcon name={crest.kind === 'all' ? 'home' : 'fantasySim'} color={colors.accentOnTint} size={Math.round(size * 0.55)} />
+      <TabIcon name={crest.kind === 'all' ? 'leagues' : 'fantasySim'} color={colors.accentOnTint} size={Math.round(size * 0.55)} />
     </View>
   );
 }
