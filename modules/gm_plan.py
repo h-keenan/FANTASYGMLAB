@@ -192,23 +192,23 @@ PHASE_HEADLINES: dict[str, str] = {
 
 STANCE_PLAN_CLAUSES: dict[str, str] = {
     team_stance_module.STANCE_REBUILDING: (
-        "You're rebuilding, so this plan favors younger players and draft picks."
+        "Your declared rebuild means this plan leans toward youth and future draft capital."
     ),
     team_stance_module.STANCE_COMPETING: (
-        "You're going for it now, so this plan favors players who help right away."
+        "Your declared win-now stance means this plan leans toward immediate roster impact."
     ),
     team_stance_module.STANCE_BALANCED: (
-        "You're balancing now and later, so this plan weighs both."
+        "Your declared balanced stance means this plan weighs both immediate value and future flexibility."
     ),
 }
 # One-season leagues (redraft): no youth, picks or future flexibility to trade toward, so the same stances talk about this season only.
 ONE_SEASON_STANCE_PLAN_CLAUSES: dict[str, str] = {
     team_stance_module.STANCE_REBUILDING: (
-        "You're rebuilding, so this plan favors selling players who won't help you this season."
+        "Your declared rebuild means this plan leans toward selling players who will not help you this season."
     ),
     team_stance_module.STANCE_COMPETING: STANCE_PLAN_CLAUSES[team_stance_module.STANCE_COMPETING],
     team_stance_module.STANCE_BALANCED: (
-        "You're balancing now and later, so this plan weighs this week and the rest of the season."
+        "Your declared balanced stance means this plan weighs this week's lineup and the rest of the season."
     ),
 }
 NO_STANCE_PLAN_CLAUSE = (
@@ -216,14 +216,14 @@ NO_STANCE_PLAN_CLAUSE = (
 )
 
 TRADE_STANCE_EMPHASIS: dict[str, str] = {
-    team_stance_module.STANCE_REBUILDING: "Look for offers that add younger players and draft picks.",
-    team_stance_module.STANCE_COMPETING: "Look for offers that make your starting lineup better now.",
-    team_stance_module.STANCE_BALANCED: "Look for offers that help now without costing you later.",
+    team_stance_module.STANCE_REBUILDING: "Prioritize offers that add youth and future draft capital.",
+    team_stance_module.STANCE_COMPETING: "Prioritize offers that upgrade immediate starting production.",
+    team_stance_module.STANCE_BALANCED: "Weigh offers on both immediate impact and future flexibility.",
 }
 ONE_SEASON_TRADE_STANCE_EMPHASIS: dict[str, str] = {
-    team_stance_module.STANCE_REBUILDING: "Look for offers that sell players who won't help you this season.",
+    team_stance_module.STANCE_REBUILDING: "Prioritize offers that sell players who will not help you this season.",
     team_stance_module.STANCE_COMPETING: TRADE_STANCE_EMPHASIS[team_stance_module.STANCE_COMPETING],
-    team_stance_module.STANCE_BALANCED: "Look for offers that help this week and the rest of the season.",
+    team_stance_module.STANCE_BALANCED: "Weigh offers on both this week's lineup and the rest of the season.",
 }
 NO_TRADE_STANCE_EMPHASIS = "Declare a Team Situation stance to sharpen how these are framed."
 

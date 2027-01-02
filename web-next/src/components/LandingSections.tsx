@@ -198,7 +198,7 @@ export function LandingPlans() {
   return (
     <section aria-labelledby="lv2-terms-h" className="lv2-sec">
       <h2 id="lv2-terms-h" className="lv2-h2">
-        What's free and what's Pro
+        What&apos;s free and what&apos;s Pro
       </h2>
       <div className="onboarding-glass lv2-cmp">
         <table>

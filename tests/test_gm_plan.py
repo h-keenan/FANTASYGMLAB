@@ -119,8 +119,8 @@ def test_stance_changes_trade_focus_area_framing_text():
     rebuild_trade = next(fa for fa in rebuild_plan["focus_areas"] if fa["key"] == gm_plan.FOCUS_TRADE)
     compete_trade = next(fa for fa in compete_plan["focus_areas"] if fa["key"] == gm_plan.FOCUS_TRADE)
     assert rebuild_trade["framing"] != compete_trade["framing"]
-    assert "younger" in rebuild_trade["framing"].lower()
-    assert "now" in compete_trade["framing"].lower()
+    assert "youth" in rebuild_trade["framing"].lower()
+    assert "immediate" in compete_trade["framing"].lower()
 
 
 # --- build_gm_plan: signal traceability + honest no-signal behavior --------
