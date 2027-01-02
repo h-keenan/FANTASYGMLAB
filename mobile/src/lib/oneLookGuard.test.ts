@@ -41,6 +41,8 @@ export const CONVERTED: readonly string[] = [
   'components/TodayHome.tsx',
   'components/TodayOverview.tsx',
   'components/TodayMatchupCard.tsx',
+  'components/ScoreCard.tsx',
+  'components/VersusRow.tsx',
   'components/desk/PhotoCard.tsx',
   'components/desk/DeskParts.tsx',
   'components/PlayerQuickViewSheet.tsx',

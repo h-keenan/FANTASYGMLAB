@@ -6,6 +6,7 @@
  */
 import { playerSurname } from "./playerNameDisplay.ts";
 import { bandSimTone, percentBand } from "./verdictTone.ts";
+import type { ScoreBasis, ScoreCardInput } from "./scoreCard.ts";
 import type { DecisionPlayer, DecisionSwap } from "./decisionQueue";
 import type { TeamStatusMatchup, TeamStatusPosition, TeamStatusStanding } from "./teamStatus";
 
@@ -72,6 +73,29 @@ export function todayMatchupRing(m: TeamStatusMatchup): TodayMatchupRing {
     scoreLine: known ? `${(mine as number).toFixed(1)} vs ${(theirs as number).toFixed(1)}` : null,
     scoreCaption: known ? (m.stateLabel === "Final" ? "final" : m.live ? "live" : "projected") : null,
     chip: known && Math.abs(diff) >= 0.1 ? { label: `${diff < 0 ? "Trailing" : "Leading"} by ${Math.abs(diff).toFixed(1)}`, tone: diff < 0 ? "warning" : "success" } : null,
+  };
+}
+
+/**
+ * What Today's score card shows (lib/scoreCard.ts): real points once games started, else the projections labelled "Projected"
+ * (the approved card shows them before kickoff, as projections, never as a score). The status is the state the week already has
+ * ("Live", "Final", "Before kickoff"), with the lead line ("Leading by 5.0") beside it because Today has no title that says it.
+ */
+export function todayScoreCardInput(m: TeamStatusMatchup): ScoreCardInput {
+  const ring = todayMatchupRing(m);
+  const live = !ring.beforeKickoff && m.live != null;
+  const basis: ScoreBasis = m.stateLabel === "Final" ? "final" : live ? "live" : "projected";
+  const state = m.stateLabel ?? (ring.beforeKickoff ? "Before kickoff" : null);
+  return {
+    week: ring.week,
+    status: [state, ring.chip?.label].filter(Boolean).join(" \u00B7 ") || null,
+    mineScore: live ? m.live!.mine : m.myProjected,
+    theirsScore: live ? m.live!.opponent : m.opponentProjected,
+    winPercent: m.winPercent,
+    decided: m.stateLabel === "Final",
+    basis,
+    mineName: "You",
+    theirsName: m.opponentName,
   };
 }
 

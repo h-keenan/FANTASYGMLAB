@@ -91,6 +91,10 @@ export interface MatchupHeroView {
   opponentProjected: string | null;
   /** One sentence: "You lead by 4.6 projected points. One swap adds 6.3." */
   summary: string;
+  /** The page title, the first part of the sentence: "You lead by 4.6", "You trail by 4.6", "Even". */
+  headline: string;
+  /** The rest, on its own line under the headline: "One swap adds 6.3 projected points."; null when there is nothing more to say. */
+  detail: string | null;
 }
 
 function oneDecimal(value: number): string {
@@ -102,15 +106,27 @@ export function matchupHeroView(input: MatchupHeroInput): MatchupHeroView {
   const hasOdds = typeof winProbability === "number" && Number.isFinite(winProbability);
   const percent = hasOdds ? winChancePercent(winProbability as number, gameState === "final") : null;
   let lead = "";
+  let headline = "";
+  const hasGain = typeof bestGain === "number" && bestGain > 0;
   if (myProjected != null && opponentProjected != null) {
     const margin = Math.round((myProjected - opponentProjected) * 10) / 10;
-    if (margin > 0) lead = `You lead by ${oneDecimal(margin)} projected points.`;
-    else if (margin < 0) lead = `You trail by ${oneDecimal(Math.abs(margin))} projected points.`;
-    else lead = "You are projected even.";
+    if (margin > 0) {
+      lead = `You lead by ${oneDecimal(margin)} projected points.`;
+      headline = `You lead by ${oneDecimal(margin)}`;
+    } else if (margin < 0) {
+      lead = `You trail by ${oneDecimal(Math.abs(margin))} projected points.`;
+      headline = `You trail by ${oneDecimal(Math.abs(margin))}`;
+    } else {
+      lead = "You are projected even.";
+      headline = "Even";
+    }
   } else {
     lead = "Projections for both lineups are not ready yet.";
+    headline = "Projections are not ready yet";
   }
-  const swap = typeof bestGain === "number" && bestGain > 0 ? ` One swap adds ${oneDecimal(bestGain)}.` : "";
+  const swap = hasGain ? ` One swap adds ${oneDecimal(bestGain as number)}.` : "";
+  const hasProjections = myProjected != null && opponentProjected != null;
+  const detail = hasGain ? (hasProjections && headline !== "Even" ? `One swap adds ${oneDecimal(bestGain as number)} projected points.` : `One swap adds ${oneDecimal(bestGain as number)}.`) : headline === "Even" ? "You are projected even." : null;
   return {
     winChance: percent != null ? `Win chance ${percent}%` : null,
     barPercent: percent,
@@ -118,6 +134,8 @@ export function matchupHeroView(input: MatchupHeroInput): MatchupHeroView {
     myProjected: myProjected != null ? oneDecimal(myProjected) : null,
     opponentProjected: opponentProjected != null ? oneDecimal(opponentProjected) : null,
     summary: lead + swap,
+    headline,
+    detail,
   };
 }
 

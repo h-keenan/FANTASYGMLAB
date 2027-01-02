@@ -21,6 +21,7 @@ export function TeamNameLink({
   name,
   avatarUrl,
   showAvatar = false,
+  avatarOnly = false,
   avatarSize = 24,
   ringColor,
   ownerName,
@@ -35,6 +36,8 @@ export function TeamNameLink({
   avatarUrl?: string | null;
   /** Draw the team avatar inside the same tap target, before the name. */
   showAvatar?: boolean;
+  /** Only the avatar is drawn (a crest with its name printed elsewhere); the tap target keeps its label. */
+  avatarOnly?: boolean;
   avatarSize?: number;
   /** Avatar ring colour (e.g. accent for your own team). */
   ringColor?: string;
@@ -50,8 +53,8 @@ export function TeamNameLink({
   const shown = teamDisplayName(name);
   const content = (
     <>
-      {showAvatar ? <TeamAvatar avatarUrl={avatarUrl} name={name} size={avatarSize} ringColor={ringColor} /> : null}
-      <span className="min-w-0 break-words">{children ?? shown}</span>
+      {showAvatar || avatarOnly ? <TeamAvatar avatarUrl={avatarUrl} name={name} size={avatarSize} ringColor={ringColor} /> : null}
+      {avatarOnly ? null : <span className="min-w-0 break-words">{children ?? shown}</span>}
     </>
   );
   if (!teamLinkInteractive({ leagueId, rosterId, name }, current) || !leagueId || rosterId == null) {

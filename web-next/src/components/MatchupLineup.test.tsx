@@ -36,13 +36,27 @@ function trailingSlot(status: "in_progress" | "final"): SlotComparison {
 }
 
 describe("CompactSlotRow live points", () => {
-  it("keeps a trailing live player's points in the primary text colour", () => {
+  // The row's design: the higher side is primary text, the lower side muted, live or not (lib/versusRow.ts versusLead).
+  it("draws a trailing live player's real points big, muted, with the projected final in the small line", () => {
     render(<CompactSlotRow slot={trailingSlot("in_progress")} pulses={new Map()} open={false} onToggle={() => {}} />);
-    expect(screen.getByText("5.7").style.color).toBe("var(--color-text-primary)");
+    expect((screen.getByText("5.7").closest("[data-testid='versus-score']") as HTMLElement).style.color).toBe("var(--color-text-muted)");
+    expect(screen.getByTestId("compact-proj-final")).toHaveTextContent("proj 11.2");
   });
 
-  it("still softens a trailing player whose game is final", () => {
+  it("draws a trailing player whose game is final muted too", () => {
     render(<CompactSlotRow slot={trailingSlot("final")} pulses={new Map()} open={false} onToggle={() => {}} />);
-    expect(screen.getByText("5.7").style.color).toBe("var(--color-text-muted)");
+    expect((screen.getByText("5.7").closest("[data-testid='versus-score']") as HTMLElement).style.color).toBe("var(--color-text-muted)");
+  });
+
+  it("has no placeholder dash line, no Even word and no Close mark unless the row decides the matchup", () => {
+    render(<CompactSlotRow slot={trailingSlot("final")} pulses={new Map()} open={false} onToggle={() => {}} />);
+    expect(screen.queryByText("Even")).toBeNull();
+    expect(screen.queryByTestId("slot-close")).toBeNull();
+    expect(screen.queryByText("\u2014")).toBeNull();
+  });
+
+  it("marks only the deciding rows Close", () => {
+    render(<CompactSlotRow slot={{ ...trailingSlot("final"), decides: true }} pulses={new Map()} open={false} onToggle={() => {}} />);
+    expect(screen.getByTestId("slot-close")).toHaveTextContent("Close");
   });
 });

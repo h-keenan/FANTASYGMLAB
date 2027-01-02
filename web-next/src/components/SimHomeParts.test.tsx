@@ -64,19 +64,24 @@ describe("This week card win bar", () => {
   const model = (winProb: number | null): SimThisWeekModel => ({
     week: 4, playoff: false, bye: false, opponentId: "7", opponentName: "Rival Rovers", youProj: 101.2, oppProj: 99.1,
     winProb, winLabel: winProb == null ? null : `${Math.round(winProb * 100)}% win`, faces: [], tag: null, youLine: "proj 101.2", oppLine: "proj 99.1", facesLabel: "Your top 0 projected starters",
+    youScore: 101.2, oppScore: 99.1, scoreBasis: "projected", youRecord: "3-1", oppRecord: "2-2",
   });
   const card = (m: SimThisWeekModel) => render(<SimThisWeekCard model={m} youName="You" onOpenPlayer={vi.fn()} onSetLineup={vi.fn()} onMatchup={vi.fn()} />);
 
   it("draws no bar and no percentage when the server sent no win probability", () => {
     const { container } = card(model(null));
-    expect(screen.queryByRole("img", { name: /win chance/ })).toBeNull();
-    expect(container.textContent).not.toMatch(/\d+% win/);
+    expect(screen.queryByRole("img", { name: /win chance/i })).toBeNull();
+    expect(container.textContent).not.toMatch(/\d+% (to )?win/);
     expect(container.textContent).not.toMatch(/50%/);
   });
 
   it("draws the bar and the percentage when there is one", () => {
     const { container } = card(model(0.64));
-    expect(container.textContent).toMatch(/64% win/);
-    expect(screen.getByRole("img", { name: "64% win chance" })).toBeInTheDocument();
+    expect(container.textContent).toMatch(/64% to win/);
+    expect(screen.getByRole("img", { name: "Win chance 64%" })).toBeInTheDocument();
+    // Both scores big with their labels and records under the names.
+    expect(container.textContent).toMatch(/101\.2/);
+    expect(container.textContent).toMatch(/Projected/);
+    expect(container.textContent).toMatch(/3-1/);
   });
 });

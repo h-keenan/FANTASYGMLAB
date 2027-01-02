@@ -52,10 +52,9 @@ import WeatherReasonChip from '../components/WeatherReasonChip';
 import { RANGE_CAPTION, leanLabel, rangeDisplayRows } from '../lib/startSitRange';
 import NextSteps from '../components/NextSteps';
 import SegmentedControl from '../components/SegmentedControl';
-import Tag from '../components/Tag';
 import { LargeTitle } from '../components/TitleKit';
-import { BestSwapCard, MatchupSummaryHero } from '../components/MatchupSummary';
-import { LINEUP_VIEW_OPTIONS, MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from '../lib/matchupView';
+import { BestSwapCard, MatchupSummaryHero, matchupScoreSides } from '../components/MatchupSummary';
+import { LINEUP_VIEW_OPTIONS, MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupStateTag, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from '../lib/matchupView';
 import ValuesCredit from '../components/ValuesCredit';
 import {
   type MatchupStarter,
@@ -397,20 +396,13 @@ export default function MatchupScreen({ route, navigation }: Props) {
         {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} /> : null}
         <View style={styles.titleRow} testID="matchup-title-row">
           <LargeTitle>{MATCHUP_COPY.title}</LargeTitle>
-          <View style={styles.titleTags}>
-            {matchup.game_state === 'live' ? (
-              <View accessibilityLabel="Games in progress">
-                <Tag label={MATCHUP_COPY.live} tone="positive" />
-              </View>
-            ) : null}
-            {matchupWeekTag(matchup.week) ? <Tag label={matchupWeekTag(matchup.week)!} tone="accent" /> : null}
-          </View>
         </View>
         {hasKickedOff(matchup) ? (
         <HeroEnter scope="matchup-live">
         <MatchupHero
           matchup={shown}
           leagueId={leagueId}
+          leagueName={leagueName}
           ageSeconds={matchup.as_of_age_seconds != null ? dataAgeSeconds(matchup.as_of_age_seconds, matchupQuery.dataUpdatedAt, nowMs) : null}
           mine={mine}
           opponent={opponent}
@@ -426,7 +418,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         </HeroEnter>
         ) : (
           <>
-            <MatchupSummaryHero hero={heroView} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
+            <MatchupSummaryHero hero={heroView} week={matchupWeekTag(matchup.week)} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
             {heroView.barPercent == null ? (
               <AppText style={styles.oddsUnavailable}>{winProbabilityUnavailableMessage(shown)}</AppText>
             ) : imputedCaveat(shown.win_probability) ? (
@@ -606,9 +598,11 @@ function MatchupHero({
   onOpenPlayer,
   onOpenLineup,
   leagueId,
+  leagueName,
   ageSeconds,
 }: {
   leagueId?: string | null;
+  leagueName?: string;
   ageSeconds?: number | null;
   matchup: MatchupResponse;
   mine: MatchupSide;
@@ -635,6 +629,7 @@ function MatchupHero({
     playersLeft: hasKickedOff(matchup) ? playersLeft : null,
     swing: matchupSwingPlayers(swingInputs, opponent.team_name),
     omitWeek: true,
+    status: matchupStateTag(matchup.game_state),
   });
   const feedEvents = useSyncExternalStore(
     liveFeedStore.subscribe,
@@ -656,7 +651,7 @@ function MatchupHero({
     : undefined;
   return (
     <>
-      <MatchupHeroCard model={model} liveSections={liveSections} onOpenPlayer={onOpenPlayer} action={<Button label="Open lineup" onPress={onOpenLineup} />} testID="matchup-hero" />
+      <MatchupHeroCard model={model} sides={leagueId ? matchupScoreSides(mine, opponent, leagueId, leagueName ?? '') : undefined} headline liveSections={liveSections} onOpenPlayer={onOpenPlayer} action={<Button label="Open lineup" onPress={onOpenLineup} />} testID="matchup-hero" />
       {myPct == null ? (
         <AppText style={styles.oddsUnavailable}>{winProbabilityUnavailableMessage(matchup)}</AppText>
       ) : imputedCaveat(matchup.win_probability) ? (
@@ -921,17 +916,7 @@ function LineupComparison({
         </AppText>
       ) : (
         <View style={{ gap: spacing.md }}>
-          <ComparisonHeader
-            mine={mine}
-            opponent={opponent}
-            slots={slots}
-            odds={matchup.win_probability}
-            ageSeconds={ageSeconds}
-            live={matchup.game_state === 'live'}
-            sort={sort}
-            onSort={setSort}
-            leagueId={leagueId}
-          />
+          <ComparisonHeader slots={slots} ageSeconds={ageSeconds} live={matchup.game_state === 'live'} sort={sort} onSort={setSort} />
           <SlotList
             slots={slots}
             sort={sort}
@@ -1242,7 +1227,6 @@ function createStyles(colors: ThemeColors) {
     moveBody: { flex: 1, gap: 1, minWidth: 0 },
     moveTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    titleTags: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     moveSub: { fontSize: FS.label, color: colors.textTertiary },
     gainBox: {
       alignItems: 'center',

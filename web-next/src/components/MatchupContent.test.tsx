@@ -259,12 +259,13 @@ describe("MatchupContent", () => {
     expect(screen.getByTestId("matchup-hero")).toHaveTextContent("64%");
     expect(screen.getByTestId("matchup-hero")).toHaveTextContent("42.3");
 
-    expect(screen.getByLabelText("Games in progress")).toBeInTheDocument();
+    // The state ("Live") sits on the score card's top line, not in a tag beside the title.
+    expect(screen.getByTestId("matchup-state")).toHaveTextContent("Live");
     expect(screen.getAllByText("42.3").length).toBeGreaterThan(0);
-    // The win figure lives once: on the Win odds row's chip (the hero no longer repeats it, nor the projected-final line).
-    expect(screen.queryByTestId("matchup-win-chip")).toBeNull();
+    // The win figure lives once: on the score card ("64% to win"); the Win odds row keeps only its word.
+    expect(screen.getByTestId("matchup-win-chip")).toHaveTextContent("64% to win");
     expect(screen.getByTestId("matchup-section-odds-toggle")).toHaveTextContent("Favored");
-    expect(screen.getByTestId("matchup-section-odds-toggle").querySelector('[data-testid="expand-value"]')).toHaveTextContent("64%");
+    expect(screen.getByTestId("matchup-section-odds-toggle").querySelector('[data-testid="expand-value"]')).toBeNull();
     expect(screen.queryByTestId("matchup-detail")).toBeNull();
     expect(container.querySelector("[aria-label='Win chance 64%'] > div")).toHaveStyle({ width: "64%" });
     expect(screen.getByText("You're on track to win")).toBeInTheDocument();
@@ -336,9 +337,11 @@ describe("MatchupContent", () => {
     expect(within(table).getByText("7.4")).toBeInTheDocument();
     expect(within(table).queryByText("0.0")).not.toBeInTheDocument();
     expect(within(table).getByText("Empty slot")).toBeInTheDocument();
-    // Cards, not bare rows: every filled slot carries a status chip and a team line.
-    expect(within(table).getAllByTestId("player-card-matchup").length).toBeGreaterThan(1);
-    expect(within(table).getAllByTestId("slot-bar").length).toBeGreaterThan(1);
+    // One compact row per slot at every width (the full player cards open under a row on tap); no per-row bar or "Even" word.
+    expect(within(table).getAllByTestId("slot-row").length).toBeGreaterThan(1);
+    expect(within(table).queryAllByTestId("player-card-matchup")).toHaveLength(0);
+    expect(within(table).queryAllByTestId("slot-bar")).toHaveLength(0);
+    expect(within(table).queryByText("Even")).not.toBeInTheDocument();
   });
 
   it("phone: one compact row per slot, accordion expands one slot at a time", () => {
@@ -377,7 +380,8 @@ describe("MatchupContent", () => {
     });
     const onRefresh = vi.fn();
     render(<MatchupContent leagueName="My League" matchup={matchup} ageSeconds={12} onRefresh={onRefresh} />);
-    expect(screen.getByTestId("proj-final")).toHaveTextContent("Proj final 18.4");
+    // Live: the real points are the big number, the projected final moves to the small line.
+    expect(screen.getAllByTestId("compact-proj-final")[0]).toHaveTextContent("proj 18.4");
     expect(screen.getByTestId("matchup-freshness")).toHaveTextContent("Updated 12s ago");
     screen.getByRole("button", { name: "Refresh" }).click();
     expect(onRefresh).toHaveBeenCalled();
@@ -396,7 +400,10 @@ describe("MatchupContent", () => {
       }),
     ];
     render(<MatchupContent leagueName="My League" matchup={withBye} />);
-    expect(screen.getByText("Bye")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Lineup comparison by slot" });
+    expect(within(list).getByTestId("compact-status-bye")).toBeInTheDocument();
+    // The legend lists Bye because a bye mark is on screen.
+    expect(within(screen.getByTestId("slot-legend")).getByText("Bye")).toBeInTheDocument();
   });
 
   it("suggested moves: start X over Y with slot badge and points gained; View all expands", () => {
@@ -551,23 +558,26 @@ describe("MatchupContent compact header, hero and best swap", () => {
     suggested_moves: [{ ...MOVES[0], over_reason: "ruled_out", over: { ...MOVES[0].over!, injury_label: "Out" } }],
   };
 
-  it("title and Week tag share one row, the hero is the first module, and Compare / Moves / Teams sit under it", () => {
+  it("the title is alone on its row, the hero (week and state on its score card) is the first module, and Compare / Moves / Teams sit under it", () => {
     render(<MatchupContent leagueName="My League" matchup={pregameWithMoves} />);
     const row = screen.getByTestId("matchup-title-row");
     expect(within(row).getByRole("heading", { name: "Matchup" })).toBeInTheDocument();
-    expect(within(row).getByText("Week 7")).toBeInTheDocument();
+    // The week and the state moved onto the score card's top line.
+    expect(within(row).queryByText("Week 7")).toBeNull();
+    expect(within(screen.getByTestId("matchup-hero")).getByText("Week 7")).toBeInTheDocument();
     expect(screen.getByTestId("matchup-hero").compareDocumentPosition(screen.getByTestId("matchup-tabs")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(screen.getByTestId("matchup-tabs")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Compare", "Moves", "Teams"]);
   });
 
-  it("hero: win chance, both teams with projections, a plain win bar, and one summary line", () => {
+  it("hero: headline and its own line, both teams with projections, the win bar and the win line", () => {
     render(<MatchupContent leagueName="My League" matchup={pregameWithMoves} />);
     const hero = screen.getByTestId("matchup-hero");
-    expect(hero).toHaveTextContent("Win chance 64%");
+    expect(hero).toHaveTextContent("64% to win");
     expect(hero).toHaveTextContent("Before kickoff");
     expect(hero).toHaveTextContent("124.8");
     expect(hero).toHaveTextContent("116.2");
-    expect(hero).toHaveTextContent("You lead by 8.6 projected points. One swap adds 8.3.");
+    expect(screen.getByRole("heading", { name: "You lead by 8.6" })).toBeInTheDocument();
+    expect(hero).toHaveTextContent("One swap adds 8.3 projected points.");
     expect(screen.getByTestId("matchup-win-bar").firstElementChild).toHaveStyle({ width: "64%" });
     expect(hero.innerHTML).not.toContain("--color-danger");
   });
