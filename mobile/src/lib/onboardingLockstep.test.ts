@@ -9,8 +9,10 @@ import {
   ADVANCED_STEPS,
   BEGINNER_STEPS,
   PRE_LEVEL_STEPS,
-  SPORT_CHOICES,
-  SPORTS_SHOWN,
+  HOW_SAMPLE,
+  WELCOME_SAMPLE,
+  progressFor,
+  resumeStepAlias,
   NFL_TEAMS,
   ONBOARDING_CARDS,
   PRACTICE_APP_URL,
@@ -37,17 +39,23 @@ test('only the cards up to the level question until a path is chosen; the answer
   assert.deepEqual(stepsForPath(null), PRE_LEVEL_STEPS);
   assert.deepEqual(stepsForPath('beginner'), BEGINNER_STEPS);
   assert.deepEqual(stepsForPath('advanced'), ADVANCED_STEPS);
-  assert.deepEqual(BEGINNER_STEPS, ['welcome', 'level', 'sports', 'team', 'roles', 'how', 'practice', 'plans', 'connect']);
-  assert.deepEqual(ADVANCED_STEPS, ['welcome', 'level', 'team', 'plans', 'connect']);
+  assert.deepEqual(BEGINNER_STEPS, ['welcome', 'level', 'team', 'how', 'plans', 'start', 'connect']);
+  assert.deepEqual(ADVANCED_STEPS, ['welcome', 'level', 'plans', 'connect']);
   assert.equal(levelForPath('beginner'), 'new_to_fantasy');
   assert.equal(levelForPath('advanced'), 'advanced');
   assert.equal(bucketForPath('beginner'), 'new');
   assert.equal(bucketForPath('advanced'), 'expert');
 });
 
-test('only Football is a live sport, and only live sports are shown', () => {
-  assert.deepEqual(SPORTS_SHOWN.map((c) => c.key), ['football']);
-  assert.deepEqual(SPORT_CHOICES.filter((c) => c.live).map((c) => c.key), ['football']);
+test('connect is a sub-step of start for a beginner, a saved step of an older build maps to its replacement, and the samples are made up', () => {
+  assert.deepEqual(progressFor('beginner', BEGINNER_STEPS, BEGINNER_STEPS.indexOf('connect')), { value: 6, total: 6 });
+  assert.deepEqual(progressFor('advanced', ADVANCED_STEPS, ADVANCED_STEPS.indexOf('connect')), { value: 4, total: 4 });
+  assert.equal(resumeStepAlias('beginner', 'sports'), 'team');
+  assert.equal(resumeStepAlias('beginner', 'roles'), 'how');
+  assert.equal(resumeStepAlias('beginner', 'practice'), 'start');
+  assert.equal(resumeStepAlias('advanced', 'team'), 'plans');
+  assert.deepEqual(WELCOME_SAMPLE.map((p) => p.name), ['Cole Hart', 'Miles Dorsey', 'Tate Brennan']);
+  assert.equal(HOW_SAMPLE.lines.reduce((n, l) => n + Number(l.points), 0).toFixed(1), HOW_SAMPLE.total);
 });
 
 test('every card has copy without an em-dash and Skip is the one skip label', () => {
@@ -75,6 +83,11 @@ test('the screen reads its steps from the shared module and keeps the always-nav
   assert.match(screen, /from '\.\.\/lib\/onboardingFlow'/);
   assert.match(screen, /leaveOnboarding\(navigation/);
   assert.match(screen, /onPress=\{onSkip\}/);
+});
+
+test('the screen reads a saved place through the older-step alias, so a step that is gone never crashes or strands anyone', () => {
+  const screen = readFileSync('src/screens/OnboardingScreen.tsx', { encoding: 'utf8' });
+  assert.match(screen, /parseResume\(raw, stepsForPath, resumeStepAlias\)/);
 });
 
 test('the anchor line is sentence case and the replay samples are em-dash free', () => {

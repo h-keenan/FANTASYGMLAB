@@ -2802,6 +2802,8 @@ a {
   .floating-footer::before { mask-image: linear-gradient(to right, transparent, #000 var(--space-3xl), #000 calc(100% - var(--space-3xl)), transparent); }
 }
 .pqv-scroll > .floating-footer, .onboarding-content > .floating-footer { --floating-footer-lift: env(safe-area-inset-bottom, 0px); --floating-footer-kb: 0px; --floating-footer-bleed: 0px; --floating-footer-drop: 0px; }
+/* Over the stadium field the fade under the button is see-through enough that the lines and the glow show, so it never reads as a slab. */
+.onboarding-content > .floating-footer { --floating-footer-fade: color-mix(in srgb, var(--color-bg) 55%, transparent); }
 .pqv-scroll > .floating-footer::before, .onboarding-content > .floating-footer::before { mask-image: none; }
 .floating-footer > * { pointer-events: auto; }
 .floating-footer > .btn-plain { align-self: stretch; }
@@ -3157,6 +3159,16 @@ a {
   bottom: 0;
   align-self: stretch;
 }
+/* The connect step: the tiles and the field sit at the top, the main button and the sample link at the bottom of the screen. */
+.onboarding-connect,
+.onboarding-connect > [data-testid="connect-onboarding-form"],
+.onboarding-connect [data-testid="connect-step"]:not([hidden]),
+.onboarding-connect [data-testid="connect-onboarding-form"] form {
+  flex: 1 1 auto;
+}
+.onboarding-connect [data-testid="connect-onboarding-form"] form > button[type="submit"] {
+  margin-top: auto;
+}
 .onboarding-skip {
   min-height: 2.75rem;
   min-width: var(--touch-target-min);
@@ -3384,11 +3396,12 @@ a {
 }
 .onboarding-team-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-xs);
-  padding: 2px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-xs) 0;
+  margin-top: var(--space-md);
 }
 .onboarding-team {
+  position: relative;
   min-height: 4rem;
   min-width: 0;
   display: flex;
@@ -3398,41 +3411,28 @@ a {
   gap: 2px;
   padding: var(--space-xs) 0;
   border-radius: var(--radius-control);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--color-text-primary);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
   font-weight: 600;
   cursor: pointer;
 }
-.onboarding-team img {
-  width: 2.1rem;
-  height: 2.1rem;
-  max-width: none;
-  object-fit: contain;
-}
-.onboarding-team {
-  position: relative;
+/* Short phones (about 375x667): tighter rows, still above the 44px tap target, so all six rows of helmets fit above the button. */
+@media (height <= 720px) {
+  .onboarding-team-grid {
+    gap: 0;
+    margin-top: var(--space-sm);
+  }
+  .onboarding-team {
+    min-height: 3rem;
+    padding: 0;
+  }
 }
 .onboarding-team--selected {
   border-color: var(--color-accent-strong);
   background: var(--color-accent-soft);
-}
-.onboarding-team-check {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 1.1rem;
-  height: 1.1rem;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--color-accent-strong);
-  color: var(--color-on-accent);
-}
-.onboarding-team-confirm {
-  margin-top: var(--space-sm);
-  padding: 0 var(--space-md);
+  color: var(--color-text-primary);
 }
 /* Live example cards on replay slides (components/OnboardingFeatureCard.tsx). */
 .onboarding-sample {
@@ -3555,7 +3555,15 @@ a {
   to { opacity: 1; transform: none; }
 }
 .onboarding-shell .onboarding-field {
-  opacity: 0.22;
+  opacity: 0.5;
+}
+/* A soft teal glow rising from the bottom edge, still (the lines and the sweep move). */
+.onboarding-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 55% at 50% 108%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 62%);
 }
 .onboarding-shell .onboarding-sweep {
   opacity: 0.45;
@@ -6593,7 +6601,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   justify-content: center;
   padding: var(--space-3xl) var(--space-lg);
   background:
-    linear-gradient(color-mix(in srgb, var(--color-bg) 78%, transparent), color-mix(in srgb, var(--color-bg) 88%, transparent)),
+    linear-gradient(color-mix(in srgb, var(--color-bg) 55%, transparent), color-mix(in srgb, var(--color-bg) 88%, transparent)),
     url("/landing/stadium-bg.jpg") center / cover no-repeat,
     var(--color-bg);
   --field-opacity: 0.3;
@@ -6663,22 +6671,13 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .today-shell .today-phone-folded { display: none !important; }
 }
 
-.onboarding-content--hero { padding-top: 0; padding-left: 0; padding-right: 0; }
-.onboarding-topbar--welcome { position: absolute; z-index: 3; top: max(var(--space-md), env(safe-area-inset-top)); right: max(var(--space-lg), env(safe-area-inset-right)); }
-/* Over the picture the pill is solid, so the word stays readable on any part of it in light and dark. */
-.onboarding-topbar--welcome .onboarding-skip { background: var(--color-bg); color: var(--color-text-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-pill); }
-.onboarding-welcome { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-.onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
-.onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }
-.onboarding-footer--welcome { flex-direction: column; align-items: stretch; gap: var(--space-sm); padding-left: var(--space-xl); padding-right: var(--space-xl); }
-/* Wide screens: the visual fills the left 55% edge to edge and full height; the copy and the one button sit in the right column. */
-@media (min-width: 900px) {
-  .onboarding-content--hero { max-width: none; }
-  .onboarding-welcome { flex-direction: row; }
-  .onboarding-welcome .scoreboard-hero { flex: 0 0 55%; min-height: 100dvh; }
-  .onboarding-welcome-copy { flex: 1 1 auto; justify-content: flex-end; padding: var(--space-xl) var(--space-2xl, 48px) 11rem; max-width: 40rem; }
-  .onboarding-footer--welcome { box-sizing: border-box; position: fixed; right: 0; bottom: 0; margin-left: 0; width: 45%; max-width: 45%; padding-left: var(--space-2xl, 48px); padding-right: var(--space-2xl, 48px); padding-bottom: var(--space-2xl, 48px); }
-}
+/* Welcome card: the same centred column as every step; Skip sits in the top bar and the two actions are pinned under the copy. */
+.onboarding-topbar--welcome { display: flex; justify-content: flex-end; }
+.onboarding-footer--welcome { flex-direction: column; align-items: stretch; gap: var(--space-sm); padding-bottom: max(var(--space-lg), env(safe-area-inset-bottom)); }
+/* The first card sits low in the screen, the way the picture was drawn: the sample, then the words, right above the button. The field behind shows above. */
+.onboarding-section[data-step="welcome"] { justify-content: flex-end; padding-bottom: var(--space-lg); }
+.onboarding-section[data-step="welcome"] > .ob-sample { margin-top: 0; margin-bottom: var(--space-lg); }
+.onboarding-start-actions { display: flex; flex-direction: column; gap: var(--space-md); width: 100%; }
 .onboarding-link { min-height: 2.75rem; padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-body-lg); cursor: pointer; }
 
 /* Onboarding plans step (components/OnboardingPlans.tsx): Free and Pro as two plain columns, then the real plans. */
@@ -6746,3 +6745,41 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   }
   .tile-group > .tile-row:not(.today-phone-folded) ~ .tile-row { border-top: 1px solid var(--glass-border); }
 }
+
+/* Continue with Apple / Google in each company's own button style (components/OAuthButton.tsx). Dark page: Apple white, Google dark.
+   Light page: Apple black, Google white. Neither uses the product's accent, so the one cyan button on a screen stays the main one. */
+:root {
+  --oauth-apple-bg: #ffffff;
+  --oauth-apple-ink: #000000;
+  --oauth-google-bg: #131314;
+  --oauth-google-ink: #e3e3e3;
+  --oauth-google-bd: #8e918f;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --oauth-apple-bg: #000000;
+    --oauth-apple-ink: #ffffff;
+    --oauth-google-bg: #ffffff;
+    --oauth-google-ink: #1f1f1f;
+    --oauth-google-bd: #747775;
+  }
+}
+:root[data-theme="light"] {
+  --oauth-apple-bg: #000000;
+  --oauth-apple-ink: #ffffff;
+  --oauth-google-bg: #ffffff;
+  --oauth-google-ink: #1f1f1f;
+  --oauth-google-bd: #747775;
+}
+.oauth-button { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: center; gap: var(--space-sm); padding: 0 var(--space-lg); border-radius: var(--radius-pill); border: 1px solid transparent; font: inherit; font-size: var(--text-body); font-weight: var(--font-weight-semibold); cursor: pointer; }
+.oauth-button:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; }
+.oauth-button--apple { background: var(--oauth-apple-bg); color: var(--oauth-apple-ink); }
+.oauth-button--google { background: var(--oauth-google-bg); color: var(--oauth-google-ink); border-color: var(--oauth-google-bd); }
+.signin-email { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+.signin-email-chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); background: var(--color-surface-secondary); border: 1px solid var(--color-border); color: var(--color-text-primary); font-size: var(--text-body); }
+.signin-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 var(--space-xs); background: transparent; border: 0; color: var(--color-accent); font: inherit; font-size: var(--text-body); font-weight: var(--font-weight-semibold); cursor: pointer; }
+.signin-notice { margin: 0; padding: var(--space-md); border-radius: var(--radius-lg); background: var(--color-surface-secondary); border: 1px solid var(--color-border); font-size: var(--text-body); color: var(--color-text-primary); }
+
+/* Onboarding connect step: the five platform tiles. The picked one gets the accent frame. */
+.connect-tile { border: var(--border-width-semantic, 1px) solid transparent; }
+.connect-tile--on { border-color: var(--color-accent); }

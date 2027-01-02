@@ -22,15 +22,19 @@ export function serializeResume(path: ResumePath, step: string): string {
 export function parseResume(
   raw: string | null | undefined,
   stepsFor: (path: ResumePath) => readonly string[],
+  /** A step saved by an older build that no longer exists maps to the one that took its place. */
+  alias: (path: ResumePath, step: string) => string = (_path, step) => step,
 ): OnboardingResume | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<OnboardingResume>;
     const path = parsed.path ?? null;
     if (path !== null && path !== "beginner" && path !== "advanced") return null;
+    if (typeof parsed.step !== "string") return null;
     const steps = stepsFor(path);
-    if (typeof parsed.step !== "string" || !steps.includes(parsed.step) || steps.indexOf(parsed.step) === 0) return null;
-    return { path, step: parsed.step };
+    const step = alias(path, parsed.step);
+    if (!steps.includes(step) || steps.indexOf(step) === 0) return null;
+    return { path, step };
   } catch {
     return null;
   }

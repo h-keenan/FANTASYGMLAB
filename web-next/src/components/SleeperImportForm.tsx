@@ -147,6 +147,7 @@ export function SleeperImportForm({
   initialPlatform = null,
   variant = "tiles",
   onSignInClick,
+  submitLabel,
 }: {
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
   /** The caller already renders its own "Try a sample league" button under this
@@ -163,11 +164,14 @@ export function SleeperImportForm({
    * "hero" (the front page, 2027-01-01): the Sleeper username field is the card itself; the other platforms are links under it
    * that open their own step in the same place, with Back returning to the field. The same Sleeper step, handlers and errors.
    */
-  variant?: "tiles" | "hero";
+  variant?: "tiles" | "hero" | "onboarding";
+  /** Onboarding only: the Sleeper step's main button names the platform ("Connect Sleeper"). */
+  submitLabel?: string;
   /** Hero only: the "Sign in or create an account" link (the front page opens its Log in pop-up). */
   onSignInClick?: () => void;
 }) {
   const hero = variant === "hero";
+  const onboarding = variant === "onboarding";
   // Back from Yahoo's sign-in (the API callback redirects to /connect-league?yahoo=connected|error): reopen the Yahoo step.
   // This form is only rendered client-side behind the session gate, so reading the URL here cannot mismatch hydration.
   const [platform, setPlatform] = useState<ConnectPlatformKey | null>(() =>
@@ -180,15 +184,18 @@ export function SleeperImportForm({
   const [visited, setVisited] = useState<ConnectPlatformKey[]>(() => {
     const opened = platform ? [platform] : [];
     // The hero's Sleeper field is always mounted (hidden behind another platform's step), so a typed name survives a detour.
-    return hero && !opened.includes("sleeper") ? ["sleeper", ...opened] : opened;
+    return (hero || onboarding) && !opened.includes("sleeper") ? ["sleeper", ...opened] : opened;
   });
   // Hero: the Sleeper step is listing leagues to pick from (the card's title and the links step aside).
   const [sleeperPicking, setSleeperPicking] = useState(false);
   // Each step registers what its Back does (one step back inside it); with none, Back returns to the platforms.
   const stepBacks = useRef<Partial<Record<ConnectPlatformKey, (() => void) | null>>>({});
+  // Onboarding: a platform that is mid-way through its own steps (the league list, the ID steps) shows a Back link and hides the tiles.
+  const [innerStep, setInnerStep] = useState<Partial<Record<ConnectPlatformKey, boolean>>>({});
   const stepBackFor = (key: ConnectPlatformKey) => (back: (() => void) | null) => {
     stepBacks.current[key] = back;
     if (hero && key === "sleeper") setSleeperPicking(back !== null);
+    if (onboarding) setInnerStep((current) => (Boolean(current[key]) === (back !== null) ? current : { ...current, [key]: back !== null }));
   };
   const choose = (key: ConnectPlatformKey | null) => {
     if (key) trackConnectPlatform(importProviderOf(key));
@@ -214,6 +221,29 @@ export function SleeperImportForm({
             />
           </HeroCard>
           {sleeperPicking ? null : <HeroLinks onPlatform={(next) => { trackConnectCta("platform_link"); choose(next); }} onSignIn={onSignInClick} />}
+        </div>
+      );
+    }
+    if (onboarding) {
+      const current = platform ?? "sleeper";
+      return (
+        <div key={key} className="flex flex-col gap-3" data-testid="connect-step" hidden={current !== key}>
+          {innerStep[key] ? (
+            <button
+              type="button"
+              onClick={() => stepBacks.current[key]?.()}
+              aria-label={CONNECT_STEP_BACK_LABEL}
+              className="tap-link flex items-center self-start text-sm font-bold"
+              style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
+            >
+              <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;{CONNECT_STEP_BACK_LABEL}
+            </button>
+          ) : null}
+          {key === "sleeper" ? (
+            <SleeperUsernameImport onLeagueChosen={onLeagueChosen} sampleCtaBelow={sampleCtaBelow} onStartSession={onStartSession} onStepBackChange={stepBackFor(key)} submitLabel={submitLabel} />
+          ) : (
+            <EspnImportForm platform={key} onLeagueChosen={onLeagueChosen} onStepBackChange={stepBackFor(key)} onUseSleeper={() => choose("sleeper")} />
+          )}
         </div>
       );
     }
@@ -256,6 +286,37 @@ export function SleeperImportForm({
   };
 
   if (hero) return <div data-testid="connect-hero-form">{visited.map((key) => step(key))}</div>;
+
+  if (onboarding) {
+    const current = platform ?? "sleeper";
+    return (
+      <div className="flex flex-col gap-3" data-testid="connect-onboarding-form">
+        {innerStep[current] ? null : (
+          <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0" aria-label="Platform" data-testid="connect-platform-tiles">
+            {CONNECT_PLATFORMS.map((p) => (
+              <li key={p.key} className="flex">
+                <button
+                  type="button"
+                  onClick={() => choose(p.key)}
+                  aria-pressed={current === p.key}
+                  aria-label={`${p.label}, ${p.hint}`}
+                  className={`connect-tile glass-surface flex w-full flex-col items-center gap-1 px-2 py-2 text-center${current === p.key ? " connect-tile--on" : ""}`}
+                  style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-primary)" }}
+                >
+                  <PlatformBadge platform={p.key} size={32} />
+                  <span className="text-sm font-bold">{p.label}</span>
+                  <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                    {p.hint}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {visited.map((key) => step(key))}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -353,7 +414,10 @@ function SleeperUsernameImport({
   onStartSession,
   onStepBackChange,
   hero = false,
+  submitLabel,
 }: {
+  /** Onboarding: the main button's wording ("Connect Sleeper"). Default: CONNECT_PRIMARY_LABEL. */
+  submitLabel?: string;
   /** The front page's card: the field, help and button come from LandingHeroCard, with the same handlers. */
   hero?: boolean;
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
@@ -759,7 +823,7 @@ function SleeperUsernameImport({
         <Input value={username} onChange={(event) => setUsername(event.target.value)} placeholder={CONNECT_PLACEHOLDER} autoCapitalize="none" autoCorrect="off" {...usernameError.field} />
       </label>
       <Button type="submit" loading={loading}>
-        {CONNECT_PRIMARY_LABEL}
+        {submitLabel ?? CONNECT_PRIMARY_LABEL}
       </Button>
       <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
         {CONNECT_TRUST_LINE}
