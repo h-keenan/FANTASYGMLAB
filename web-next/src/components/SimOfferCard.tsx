@@ -106,7 +106,7 @@ export function SimOfferCard({
   const chips = simOfferChips(item, me, partner);
   // A person's team has no AI persona: only an AI team (or a solo game's team) shows one.
   const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(" \u00b7 ") : null;
-  const line = tradeJoin([simOfferExpiry(item.expires_week, week), meta], " \u00b7 ");
+  const line = tradeJoin([item.draft ? null : simOfferExpiry(item.expires_week, week), meta], " \u00b7 ");
   return (
     <div data-testid="sim-offer-card">
       <TradeCard

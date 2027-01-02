@@ -17,14 +17,20 @@ describe("SimDraftTrade", () => {
     expect(screen.getByTestId("draft-trade-clock")).toHaveTextContent("On the clock: Harbor Hawks");
     expect(screen.getByTestId("draft-trade-clock")).toHaveTextContent("stays out of a deal");
     expect(screen.getByTestId("trades-tab")).toBeTruthy();
-    expect(screen.queryByTestId("draft-trade-turn")).toBeNull();
+    expect(screen.queryByRole("button", { name: DRAFT_TRADE_WORDS.goToPick })).toBeNull();
   });
 
-  it("tells you when your turn comes, says the offer is kept, and takes you to the pick", () => {
+  it("takes you to the pick when your turn comes", () => {
     const go = vi.fn();
     render(<SimDraftTrade ctx={ctx} draft={draft(true)} clockLine="You are on the clock 0:30" onGoToPick={go} />);
-    expect(screen.getByRole("status")).toHaveTextContent(DRAFT_TRADE_WORDS.yourTurn);
+    expect(screen.getByTestId("draft-trade-clock")).toHaveTextContent("You are on the clock 0:30");
     fireEvent.click(screen.getByRole("button", { name: DRAFT_TRADE_WORDS.goToPick }));
     expect(go).toHaveBeenCalled();
+  });
+
+  it("leaves the clock out on a computer, where the clock card is already on the page", () => {
+    render(<SimDraftTrade ctx={ctx} draft={draft(true)} clockLine={null} onGoToPick={vi.fn()} />);
+    expect(screen.getByTestId("draft-trade-clock")).toHaveTextContent("stays out of a deal");
+    expect(screen.queryByRole("button", { name: DRAFT_TRADE_WORDS.goToPick })).toBeNull();
   });
 });

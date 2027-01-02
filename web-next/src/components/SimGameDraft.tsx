@@ -627,7 +627,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const tradeClock = game.daily ? "" : draft.on_the_clock?.is_you ? `You are on the clock ${clockText(secondsLeft)}` : `On the clock: ${draft.on_the_clock?.name ?? "a team"}. You pick in ${draft.picks_until_you} ${draft.picks_until_you === 1 ? "pick" : "picks"}.`;
   const tradePanel = tradeOpen && (tradeSeen || panel === "trade" || wide) ? (
     <div hidden={!wide && panel !== "trade"}>
-      <SimDraftTrade ctx={ctx} draft={draft} clockLine={tradeClock} onGoToPick={() => setPanel("clock")} />
+      <SimDraftTrade ctx={ctx} draft={draft} clockLine={wide ? null : tradeClock} onGoToPick={() => setPanel("clock")} />
     </div>
   ) : null;
 
@@ -641,8 +641,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
         <div className="grid gap-4 items-start" style={{ gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)" }}>
           <section className="flex flex-col gap-2" aria-label="Draft board">
-            <SectionHeading note="Rounds by team. Your column is outlined.">Draft board</SectionHeading>
+            <SectionHeading note="Rounds by team. Your column is outlined." action={tradeOffers ? <a href="#draft-trade" className="inline-flex min-h-[44px] items-center text-sm font-bold" style={{ color: "var(--color-accent)" }}>{tradeOffers === 1 ? "1 trade offer" : `${tradeOffers} trade offers`}</a> : undefined}>Draft board</SectionHeading>
             <SimDraftGrid draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
+            {/* Under the board, not under the long player list: an offer has to be reachable while the clock runs. */}
+            {tradePanel ? <section id="draft-trade" className="flex scroll-mt-20 flex-col gap-2 pt-2" aria-label="Trade"><SectionHeading>Trade</SectionHeading>{tradePanel}</section> : null}
           </section>
           <div className="flex flex-col gap-4">
             <section className="flex flex-col gap-2" aria-label="Best available">
@@ -656,7 +658,6 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
             />
             {/* What the phone's Recap tab has: your roster, then the full pick log with steal / reach and the Auto-picked marker. */}
             {side("recap")}
-            {tradePanel ? <section className="flex flex-col gap-2" aria-label="Trade"><SectionHeading>Trade</SectionHeading>{tradePanel}</section> : null}
           </div>
         </div>
         {banner.queue.length ? <SimPickBanner queue={banner.queue} board={banner.board} onQueue={(queue) => setBanner((b) => ({ ...b, queue }))} /> : null}

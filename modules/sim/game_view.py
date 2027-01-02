@@ -593,7 +593,7 @@ def draft_view(
     }
 
 
-DRAFT_TRADE_RULES = "You can trade later picks, future picks and players already drafted. The pick on the clock stays out of a deal, so it cannot be made twice."
+DRAFT_TRADE_RULES = "Trade later picks, future picks and drafted players. The pick on the clock can't be traded."
 
 
 def draft_trade_block(snap: GameSnapshot, state: GameState, ev: Evaluator) -> dict[str, Any]:

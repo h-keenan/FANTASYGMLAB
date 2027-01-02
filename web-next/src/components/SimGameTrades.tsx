@@ -356,8 +356,8 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
     return (
       <div className="flex flex-col gap-3">
         {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
-        <EmptyState title="No offers right now" subtitle={simAnswersLater(ctx.caps) ? "Offers from AI teams and from other managers show up here. They run out after the week they were made." : "AI managers send at most a few offers a week. They show up here and expire when you advance."} />
-        <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
+        <EmptyState title="No offers right now" subtitle={ctx.game.phase === "draft" ? "Other teams may make you an offer during the draft, or you can send one." : simAnswersLater(ctx.caps) ? "Offers from AI teams and from other managers show up here. They run out after the week they were made." : "AI managers send at most a few offers a week. They show up here and expire when you advance."} />
+        {ctx.game.phase === "draft" ? null : <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />}
       </div>
     );
   }
@@ -392,7 +392,7 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
         />
       </ul>
       {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
-      <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
+      {ctx.game.phase === "draft" ? null : <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />}
     </div>
   );
 }
@@ -827,7 +827,8 @@ export function SimTradesTab({
     setPrevSeed(seed);
     setMode("build");
   }
-  const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1 && ctx.caps.block;
+  // No trade block while a draft is under way: every team is still filling its roster, and the server has no block to read yet.
+  const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1 && ctx.caps.block && ctx.game.phase !== "draft";
   const kit = useLeagueTradeKit(ctx);
   // One roster read feeds the offer chips (your needs, their needs) and the best fits under the inbox.
   const [teamsAttempt, setTeamsAttempt] = useState(0);
