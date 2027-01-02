@@ -39,11 +39,11 @@ _REVIEW_SAID = {"commissioner": "The commissioner can approve or veto every trad
 # The commissioner's live switches. All default ON, and a lobby or league stores one only when it is OFF, so every answer that never changed one is
 # exactly what it was. Unlike the rules above they can change after the start: the log carries each change (``league_switch``, game_state.py) and
 # the new value counts from the next game that runs. ``free_pickups`` exists only in a real NFL league.
-SWITCHES = ("ai_takeover", "best_lineup", "autosub", "free_pickups")
+SWITCHES = ("ai_takeover", "best_lineup", "ai_team_trades", "autosub", "free_pickups")
 REAL_ONLY_SWITCHES = ("free_pickups",)
 NOT_REAL_SWITCHES = ("autosub",)  # a real NFL league never swaps a starter: it has no such switch
 _SWITCH_LABEL = {"ai_takeover": "AI GM takes over for people who are away", "best_lineup": "Best lineup every week",
-                 "autosub": "Autosub", "free_pickups": "Free pickups after waivers"}
+                 "ai_team_trades": "AI GMs trade with each other", "autosub": "Autosub", "free_pickups": "Free pickups after waivers"}
 _SWITCH_DETAIL = {
     "ai_takeover": "On: an AI GM runs a team after its manager misses two weeks in a row, or when the manager leaves. "
                    "It sets the lineup, claims and drops players, moves hurt players to the injured list and can trade with AI teams. "
@@ -52,6 +52,9 @@ _SWITCH_DETAIL = {
                    "a new manager takes it over, or the commissioner hands it to an AI GM.",
     "best_lineup": "On: if a manager sets no lineup for a week, the best available players start (hurt players and players on a bye do not). "
                    "Off: their last lineup stays as it was. A lineup a manager sets for the week always counts.",
+    "ai_team_trades": "On: AI GMs make trades with other AI GMs during the season, before the trade deadline. An AI GM still makes its own waiver claims and keeps its AI GM label either way. "
+                 "Off: AI GMs do not trade with each other. This only covers deals between two AI teams: what an AI GM answers when a manager makes it an offer, "
+                 "and the offers an AI GM makes to managers, do not change. It counts from the next game that runs.",
     "autosub": "On: when a starter does not play his game (hurt, on a bye, inactive), a bench player at the same position who did play takes his spot and his points count. "
                "A manager can pick a backup for any starter, and can turn it off for their own team. A starter who gets hurt during the game keeps his spot and his points. "
                "A league that was already running keeps it off until the commissioner turns it on, and it counts from the next week that runs.",
@@ -61,6 +64,7 @@ _SWITCH_DETAIL = {
 _SWITCH_TEXT = {
     "ai_takeover": {True: "An AI GM runs a team when its manager is away or leaves", False: "Nobody runs a team whose manager is away or gone"},
     "best_lineup": {True: "Best lineup starts every week", False: "A manager's last lineup stays if they set none"},
+    "ai_team_trades": {True: "AI GMs trade with each other", False: "AI GMs do not trade with each other"},
     "autosub": {True: "A bench player takes the spot of a starter who does not play", False: "A starter who does not play scores nothing"},
     "free_pickups": {True: "Free pickups after waivers", False: "Claims only, all week"},
 }
@@ -136,7 +140,7 @@ def stored(row: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-ACTS_BY_ITSELF = ("ai_takeover", "best_lineup")  # the switches that move a person's team without the person: in a real NFL league they start OFF (the commissioner may turn them on)
+ACTS_BY_ITSELF = ("ai_takeover", "best_lineup", "ai_team_trades")  # the switches that move a team without its manager (AI GMs covering it, or trading between themselves): in a real NFL league they start OFF (the commissioner may turn them on)
 
 
 def is_real_row(row: Mapping[str, Any]) -> bool:

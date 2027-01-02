@@ -375,3 +375,123 @@ def test_the_builder_gets_every_team_in_the_rosters_page_shape_from_the_draft_as
     other = next(t for t in assets["teams"] if not t["is_you"])
     body = {"partner": other["team_id"], "give": [me["picks"][1]["id"]], "get": [other["picks"][1]["id"]]}
     assert client.post(f"/v1/sim/games/{gid}/trades/preview", json=body, headers=hdr()).json()["reason"] in ("", "draft_roster")
+
+
+# ---------------------------------------------------------------------------------------- the trade tab of the yearly rookie draft
+
+
+def _rookie_run(monkeypatch, seed, dtrade=1):
+    import tests.test_sim_dynasty as dynasty
+    from modules.sim import game_dynasty as dyn
+
+    plain = dynasty.settings
+    monkeypatch.setattr(dynasty, "settings", lambda **kw: replace(plain(**kw), dtrade_v=dtrade))
+    run = dynasty.Run(seed)
+    run.play_season()
+    run.em.snap = run.snap
+    return dyn, run
+
+
+def test_the_rookie_draft_carries_the_trade_block_only_for_a_game_with_draft_trades_and_only_in_the_draft(monkeypatch):
+    from modules.sim import game_view as view
+    from modules.sim.game_dynasty_view import offseason_view
+
+    dyn, run = _rookie_run(monkeypatch, 3)
+    st = run.state
+    dyn.start_rookie_draft(run.em)
+    dyn.run_ai_rookie_picks(run.em, run.sd)
+    block = offseason_view(run.snap, st)["draft"]["trade"]
+    assert block["open"] is True and block["rules"] == view.ROOKIE_TRADE_RULES and block["locked_pick"] is None
+    assert block["rules"] != view.DRAFT_TRADE_RULES and "can trade the pick on the clock" in block["rules"]
+    assert all(p["id"] in st.pick_owner for p in block["your_picks"])
+    assets = view.draft_assets(run.snap, st)
+    assert assets["locked_pick"] is None and assets["rules"] == view.ROOKIE_TRADE_RULES
+    user_assets = next(t for t in assets["teams"] if t["is_you"])
+    assert user_assets["picks"] and user_assets["players"]
+    dyn.auto_rookie_draft(run.em, run.sd)
+    assert "trade" not in offseason_view(run.snap, st)["draft"]  # the roster check that follows has no draft block
+    # an older save (no draft trades) has no tab
+    dyn2, run2 = _rookie_run(monkeypatch, 3, dtrade=0)
+    dyn2.start_rookie_draft(run2.em)
+    dyn2.run_ai_rookie_picks(run2.em, run2.sd)
+    assert "trade" not in offseason_view(run2.snap, run2.state)["draft"]
+    assert view.draft_trade_rules(run2.state) == view.ROOKIE_TRADE_RULES  # the words follow the phase
+
+
+def test_a_full_rookie_draft_with_trades_keeps_every_roster_legal_through_several_seeds(monkeypatch):
+    from modules.sim import game_actions as actions
+
+    total_trades = total_answered = 0
+    for seed in (3, 5, 8, 13):
+        dyn, run = _rookie_run(monkeypatch, seed)
+        st, user = run.state, run.snap.user_team.tid
+        dyn.start_rookie_draft(run.em)
+        dyn.run_ai_rookie_picks(run.em, run.sd)
+        off = st.offseason
+        trades = answered = 0
+        guard = 0
+        while off["stage"] == "rookie_draft" and guard < 200:
+            guard += 1
+            snap = run.snap
+            run.em.snap = snap
+            for o in [o for o in st.offers if o.get("draft")]:  # an AI offer in the room: accept every second one, decline the rest
+                try:
+                    actions.respond_offer(run.em, TradeDesk(Evaluator(snap, st), run.sd), o["id"], "accept" if answered % 2 == 0 else "decline", make_room=None)
+                except GameError:
+                    pass
+                answered += 1
+            clock = off["order"][off["pick_index"]]
+            later = [p for p in off["order"][off["pick_index"] + 1:] if p in st.pick_owner and st.pick_owner[p] != user]
+            if st.pick_owner.get(clock) == user and later and guard % 2 == 1:  # trade the pick on the clock down for a later one of an AI team
+                partner = st.pick_owner[later[0]]
+                try:
+                    _, done = actions.send_trade(run.em, TradeDesk(Evaluator(snap, st), run.sd), partner, [clock], [later[0]])
+                    trades += 1 if done else 0
+                except GameError:
+                    pass
+            if off["stage"] != "rookie_draft" or off["pick_index"] >= len(off["order"]):
+                break
+            if st.pick_owner.get(off["order"][off["pick_index"]]) == user:
+                n = off["pick_index"]
+                dyn.user_rookie_pick(run.em, dyn.choose_rookie(snap, st, Evaluator(snap, st), user, n, run.sd, human=True), run.sd, auto=True)
+            else:
+                dyn.run_ai_rookie_picks(run.em, run.sd)
+        assert off["stage"] == "cutdown", f"seed {seed}"
+        total_trades += trades
+        total_answered += answered
+        made = {m["pick"]: m["team"] for m in off["picks"]}
+        assert len(made) == len(off["order"]) and not [p for p in off["order"] if p in st.pick_owner]  # every pick was made once and is no longer owned
+        snap = run.snap
+        s = snap.settings
+        seen = [p for t in snap.tids for p in st.rosters[t]]
+        assert len(seen) == len(set(seen))  # nobody is on two rosters
+        assert all(len(st.rosters[t]) <= s.roster_limit for t in snap.tids if t != user)  # the AI teams cut to the limit
+        while len(st.rosters[user]) > s.roster_limit:
+            ev = Evaluator(snap, st)
+            actions.cut_player(run.em, min(st.rosters[user], key=lambda p: (ev.worth(USER_PARAMS, p), p)))
+        assert len(st.rosters[user]) <= s.roster_limit
+        assert st.draft_offers <= dt.MAX_DRAFT_OFFERS
+        rebuilt = fold(run.root, run.em.events)
+        assert rebuilt.digest() == st.digest()
+    assert total_trades + total_answered > 0, "the seeds must really trade in the room"
+
+
+def test_an_ended_offer_is_listed_as_ended_but_is_not_counted_in_the_inbox(monkeypatch):
+    from modules.sim import game_view as view
+
+    dyn, run = _rookie_run(monkeypatch, 3)
+    st = run.state
+    dyn.start_rookie_draft(run.em)
+    dyn.run_ai_rookie_picks(run.em, run.sd)
+    snap = run.snap
+    user, ai = snap.user_team.tid, ai_of(snap)
+    mine = next(p for p in st.offseason["order"][st.offseason["pick_index"] + 1:] if st.pick_owner[p] == user)
+    theirs = next(p for p in st.offseason["order"][st.offseason["pick_index"] + 1:] if st.pick_owner[p] == ai)
+    st.offers = [{"id": "o1", "team": ai, "give": [theirs], "get": [mine], "expires_week": st.week, "message": "x", "draft": True, "kind": "swap"}]
+    assert view.pending_block(snap, st)["inbox"] == 1 and view.inbox_view(snap, st)[0]["draft"]["open"] is True
+    st.pick_owner.pop(mine)  # the pick in the offer is used
+    listed = view.inbox_view(snap, st)
+    assert len(listed) == 1 and listed[0]["draft"]["open"] is False and listed[0]["draft"]["ended"] == "moved"
+    assert view.pending_block(snap, st)["inbox"] == 0 and view.open_offer_count(snap, st) == 0
+    st.offers.append({"id": "o2", "team": ai, "give": [], "get": [], "expires_week": st.week, "message": "season offer"})
+    assert view.pending_block(snap, st)["inbox"] == 1  # an offer that is not a draft offer is always counted

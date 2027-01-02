@@ -19,7 +19,7 @@ from tests.test_real_league_create import T0, full_lobby, get, make_app, post, r
 
 UTC = timezone.utc
 MONDAY_EARLY = datetime(2025, 10, 13, 23, 15, tzinfo=UTC)
-ACTS = ("ai_takeover", "best_lineup")
+ACTS = ("ai_takeover", "best_lineup", "ai_team_trades")
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +40,7 @@ def test_the_default_of_a_switch_depends_on_the_kind_of_league_and_is_asked_in_o
         assert friend_rules.switch_default(friends, key) is True and friend_rules.switches_of(friends)[key] is True
     assert friend_rules.switch_default(real, "free_pickups") is True  # it only lets people add a free agent: it acts for nobody
     assert friend_rules.switch_default(friends, "autosub") is True
-    assert {k: v["default"] for k, v in friend_rules.options(8, real=True)["switches"].items()} == {"ai_takeover": False, "best_lineup": False, "autosub": True, "free_pickups": True}
+    assert {k: v["default"] for k, v in friend_rules.options(8, real=True)["switches"].items()} == {"ai_takeover": False, "best_lineup": False, "ai_team_trades": False, "autosub": True, "free_pickups": True}
     assert all(v["default"] is True for v in friend_rules.options(8)["switches"].values())  # what a friends league's lobby has always offered
     assert "switches" not in {k for k in friend_rules.stored(real)} and not any(k in friend_rules.stored(real) for k in ACTS)  # the default stores nothing
     assert friend_rules.stored({**real, "rules": {"best_lineup": True}})["best_lineup"] is True  # only a switch the commissioner turned on is stored
@@ -57,12 +57,12 @@ def test_a_fresh_real_league_starts_with_nothing_automatic_in_its_log_its_page_a
     assert run_timer(env, T0)[0] == 0
     snap = core.get_snapshot(env.store, lid)
     state = env.store.load_state(lid, snap)
-    assert [switch_on(state, k, snap) for k in (*ACTS, "free_pickups")] == [False, False, True]
-    assert state.switches == {"ai_takeover": False, "best_lineup": False}  # written by the opening itself: the log is the only truth
+    assert [switch_on(state, k, snap) for k in (*ACTS, "free_pickups")] == [False, False, False, True]
+    assert state.switches == {"ai_takeover": False, "best_lineup": False, "ai_team_trades": False}  # written by the opening itself: the log is the only truth
     assert fold(snap, env.store.load_events(lid, 0), GameState(snap)).digest() == state.digest()
     page = env.client.get(f"/v1/sim/leagues/{lid}", headers={"Authorization": "host"}).json()
     shown = _find(page, "switches")
-    assert shown and [shown[k]["current"] for k in (*ACTS, "free_pickups")] == [False, False, True] and [shown[k]["text"] for k in ACTS] == [friend_rules.switch_text(k, False) for k in ACTS]
+    assert shown and [shown[k]["current"] for k in (*ACTS, "free_pickups")] == [False, False, False, True] and [shown[k]["text"] for k in ACTS] == [friend_rules.switch_text(k, False) for k in ACTS]
     rules = " ".join(r["text"] for r in real_league.season_layout(8, 4)["rules"])
     assert "replaced by an AI GM" not in rules and "Nothing is done for you except the draft" in rules
 
@@ -172,3 +172,35 @@ def test_a_lineup_set_by_hand_wins_over_best_lineup_even_when_it_is_on():
     assert core.run_pass(store, clock.now, make_loader(source), real_on=True, real_source=source)["errors"] == []
     kept = {p for _, p in store.load_state(lid, snap).lineups["1"]}
     assert swap[1] in kept
+
+
+def _real_ai_ai_trades(store, lid):
+    return [e for e in store.load_events(lid, 0) if e["type"] == "trade" and (e.get("payload") or {}).get("source") == "ai_ai"]
+
+
+def test_in_a_real_league_the_ai_teams_do_not_trade_each_other_unless_the_commissioner_turns_it_on_and_claims_go_on():
+    store, lid, _, _, _ = replay(weeks=range(1, 9))
+    snap = core.get_snapshot(store, lid)
+    state = store.load_state(lid, snap)
+    assert switch_on(state, "ai_team_trades", snap) is False and state.switches["ai_team_trades"] is False
+    assert _real_ai_ai_trades(store, lid) == []
+    assert [e for e in store.load_events(lid, 0) if e["type"] == "waiver_result" and e["payload"].get("ok")], "AI teams still make their own waiver claims"
+    assert fold(snap, store.load_events(lid, 0), GameState(snap)).digest() == state.digest()
+    store2, lid2, _, _, _ = replay(weeks=range(1, 9), rules={"ai_team_trades": True})
+    state2 = store2.load_state(lid2, core.get_snapshot(store2, lid2))
+    assert "ai_team_trades" not in state2.switches  # on is the log's meaning of an unwritten switch
+    assert _real_ai_ai_trades(store2, lid2), "with the switch on, AI teams trade each other as in a simulated league"
+
+
+def test_only_the_commissioner_changes_the_ai_trade_switch_of_a_real_league():
+    env = make_app()
+    code = full_lobby(env)
+    lid = post(env, code, "start")["real_league"]["league_id"]
+    assert run_timer(env, T0)[0] == 0
+    assert tool(env, "ann", lid, "rules", ai_team_trades=True)["reason"] == "not_host"
+    snap = core.get_snapshot(env.store, lid)
+    assert switch_on(env.store.load_state(lid, snap), "ai_team_trades", snap) is False
+    out = tool(env, "host", lid, "rules", ai_team_trades=True)
+    assert out["ok"] and out["changed"] and out["switches"]["ai_team_trades"] is True
+    state = env.store.load_state(lid, snap)
+    assert switch_on(state, "ai_team_trades", snap) is True and fold(snap, env.store.load_events(lid, 0), GameState(snap)).digest() == state.digest()

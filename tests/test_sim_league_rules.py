@@ -226,7 +226,7 @@ def test_switching_both_ways_mid_season_counts_from_the_next_game_and_replays_th
     play(env, lid, 1)
     assert state_of(env, lid).seats[ann]["missed"] == 1
     out = post(env, "host", lid, "rules", ai_takeover=False)
-    assert out["ok"] and out["changed"] and out["switches"] == {"ai_takeover": False, "best_lineup": True, "autosub": True}
+    assert out["ok"] and out["changed"] and out["switches"] == {"ai_takeover": False, "best_lineup": True, "ai_team_trades": True, "autosub": True}
     assert out["takes_effect"] == {"ai_takeover": "It counts from the next game that runs."}
     assert post(env, "host", lid, "rules", ai_takeover=False)["changed"] is False
     assert log(env, lid)[-1] == "The commissioner turned AI GM takes over for people who are away off. It counts from the next game that runs." and no_dashes(log(env, lid)[-1])
@@ -256,7 +256,7 @@ def test_only_the_commissioner_changes_switches_and_a_real_only_switch_is_refuse
     assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/rules", json={"free_pickups": False}, headers=hdr("host")).status_code == 422
     assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/rules", json={}, headers=hdr("host")).status_code == 422
     friend = home(env, lid)["friend"]
-    assert friend["commissioner"]["tools"]["rules"]["keys"] == ["ai_takeover", "best_lineup", "autosub"]  # autosub is the third switch (real NFL leagues do not have it)
+    assert friend["commissioner"]["tools"]["rules"]["keys"] == ["ai_takeover", "best_lineup", "ai_team_trades", "autosub"]  # AI team trades is the third switch, autosub the fourth (real NFL leagues do not have it)
     assert friend["rules"]["ai_takeover"]["editable"] is True and home(env, lid, "ann")["friend"]["rules"]["ai_takeover"]["editable"] is False
 
 
@@ -267,3 +267,45 @@ def test_an_away_manager_who_returns_takes_the_team_back_in_every_combination():
     assert untouched(state_of(env, lid), ann)
     out = core.run_command(env.store, lid, "ann", {"kind": "check_in", "command_id": "back-0001", "expected_week": 3}, next_due(env, lid) - timedelta(hours=5))
     assert out["ok"] and state_of(env, lid).seats[ann]["mode"] == "human" and not untouched(state_of(env, lid), ann)
+
+
+# ------------------------------------------------------------------ "AI GMs trade with each other" (ai_team_trades)
+
+
+def _ai_ai(env, lid):
+    return [e for e in env.store.load_events(lid, 0) if e["type"] == "trade" and e["payload"].get("source") == "ai_ai"]
+
+
+def test_a_friends_league_has_the_ai_trade_switch_on_only_the_commissioner_changes_it_and_it_stops_the_deals_from_the_next_game():
+    env, _, lid = league()
+    assert home(env, lid)["friend"]["rules"]["ai_team_trades"]["current"] is True and home(env, lid)["friend"]["rules"]["ai_team_trades"]["label"] == "AI GMs trade with each other"
+    assert post(env, "ann", lid, "rules", ai_team_trades=False)["reason"] == "not_host"
+    assert state_of(env, lid).switches == {}
+    play(env, lid, 3)
+    made = len(_ai_ai(env, lid))
+    out = post(env, "host", lid, "rules", ai_team_trades=False)
+    assert out["ok"] and out["changed"] and out["switches"]["ai_team_trades"] is False and out["takes_effect"] == {"ai_team_trades": "It counts from the next game that runs."}
+    line = log(env, lid)[-1]
+    assert line == "The commissioner turned AI GMs trade with each other off. It counts from the next game that runs." and no_dashes(line)
+    play(env, lid, 4)
+    assert len(_ai_ai(env, lid)) == made  # none after the switch
+    state = state_of(env, lid)
+    assert state.switches == {"ai_team_trades": False} and env.store.get(lid)["rules"] == {"ai_team_trades": False}
+    snap = core.get_snapshot(env.store, lid)
+    assert fold(snap, env.store.load_events(lid, 0)).digest() == state.digest()
+    assert post(env, "host", lid, "rules", ai_team_trades=True)["changed"] and state_of(env, lid).switches == {} and env.store.get(lid)["rules"] == {}
+
+
+def test_the_lobby_of_a_friends_league_can_start_with_the_ai_trade_switch_off_and_the_log_says_so_first():
+    env2 = make_app()
+    code = code_of(env2, teams=8, week_hours=24)
+    assert view(env2, code)["lobby"]["rules"]["ai_team_trades"]["current"] is True
+    assert edit(env2, code, ai_team_trades=False)["ok"] and env2.lobby.tables["sim_lobbies"][0]["rules"]["ai_team_trades"] is False
+    for user, team in (("ann", "Ann FC"), ("ben", "Ben FC")):
+        assert join(env2, code, user, team)["ok"]
+    lid2 = start(env2, code)["lobby"]["league_id"]
+    run_pass(env2, env2.clock[0])
+    first = [(e["payload"]["key"], e["payload"]["value"]) for e in env2.store.load_events(lid2, 0) if e["type"] == "league_switch"]
+    assert first == [("ai_team_trades", False)]
+    play(env2, lid2, 4)
+    assert _ai_ai(env2, lid2) == []

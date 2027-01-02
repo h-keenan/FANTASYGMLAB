@@ -43,7 +43,7 @@ from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
 from modules.sim.game_state import apply_swaps as autosub_swaps
 from modules.sim.game_lineup_plan import auto_sets
-from modules.sim.game_state import Emitter, GameState, managed_tids, no_ai_trades, untouchable
+from modules.sim.game_state import Emitter, GameState, managed_tids, no_ai_trades, switch_on, untouchable
 from modules.sim import game_watch as watch
 from modules.sim.game_usage import group_factors
 from modules.sim.game_types import GameError, GameSnapshot, headshot_id, slot_positions
@@ -579,6 +579,8 @@ def _cover_user_holes(em: Emitter, snap: GameSnapshot, state: GameState, seed: i
 
 def _ai_trade_phase(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week: int) -> list[dict[str, Any]]:
     if week > snap.settings.trade_deadline_week or state.status != "in_season":
+        return []
+    if not switch_on(state, "ai_team_trades"):  # the commissioner's "AI GMs trade with each other" is off: no AI team to AI team deal (a deal with a person is not made here)
         return []
     rng = WorldRng(seed)
     n = len(snap.tids)
