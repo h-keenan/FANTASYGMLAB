@@ -65,7 +65,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
           <View style={styles.spacer} />
         )}
         {bell}
-        {/* Under 360pt the team name needs this room; the Players tab opens the same search (web: the same). */}
+        {/* Under 360pt the team name needs this room; the menu and the Players tab open the same search (web: the same). */}
         {narrow && showTeam ? null : (
           <Pressable onPress={onSearch} accessibilityRole="button" accessibilityLabel="Search players in this game" style={styles.icon}>
             <Icon name="search" size="md" color={colors.textSecondary} />
@@ -75,7 +75,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
           <Icon name="more" size="md" color={colors.textSecondary} />
         </Pressable>
       </View>
-      {switcherOpen ? <PlaceSwitcherSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} place={place} /> : null}
+      {switcherOpen ? <PlaceSwitcherSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} place={place} onSearch={onSearch} /> : null}
     </View>
   );
 }

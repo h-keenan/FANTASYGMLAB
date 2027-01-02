@@ -155,7 +155,7 @@ describe("the switcher", () => {
     expect(rows()[1]).toHaveTextContent("Sunday Crew");
     expect(rows()[1]).toHaveTextContent("Friends, week 6");
     expect(rows()[2]).toHaveTextContent("Dynasty · 12 teams");
-    expect(screen.getByRole("link", { name: "Create or join" })).toHaveAttribute("href", "/sim-leagues");
+    expect(screen.getByRole("link", { name: "Start or join a league" })).toHaveAttribute("href", "/sim-leagues");
     expect(screen.queryByRole("tablist", { name: "Value view" })).toBeNull();
   });
 
@@ -421,5 +421,64 @@ describe("the foot and the Pro marker follow the plan", () => {
     const foot = await screen.findByTestId("menu-foot");
     expect(await within(foot).findByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/premium");
     expect(within(screen.getByRole("navigation", { name: "In Corner Booth" })).getByRole("link", { name: "Commissioner, Pro" })).toBeInTheDocument();
+  });
+});
+
+describe("switching back and forth", () => {
+  const header = () => <ShellHeader actions={null} />;
+  const openMenu = () => fireEvent.click(button());
+
+  it("shows only the place you are in, however fast you switch, and after Back", async () => {
+    const view = render(header());
+    const visit = (pathname: string, search = "", params: { leagueId?: string } = {}) => {
+      go(pathname, search, params);
+      view.rerender(header());
+    };
+    visit("/dashboard/L2", "name=Office%20League", { leagueId: "L2" });
+    visit("/sim-leagues/S1");
+    visit("/dashboard/L2", "name=Office%20League", { leagueId: "L2" });
+    visit("/sim-leagues/S1");
+    await waitFor(() => expect(button()).toHaveTextContent("Sunday Crew"));
+    expect(button()).toHaveTextContent("Fantasy Sim");
+    expect(button()).not.toHaveTextContent(/Office League|Corner Booth|Football/);
+    // Back: the address is the real league again.
+    visit("/dashboard/L2", "name=Office%20League", { leagueId: "L2" });
+    expect(button()).toHaveTextContent("Office League");
+    expect(button()).toHaveTextContent("Football");
+    expect(button()).not.toHaveTextContent(/Sunday Crew|Fantasy Sim/);
+  });
+
+  it("a reload opens the menu on the side the address is in", async () => {
+    go("/sim-leagues/S1/lineup");
+    const first = render(header());
+    openMenu();
+    expect(await screen.findByRole("radio", { name: /^Fantasy Sim/ })).toBeChecked();
+    first.unmount();
+    resetSwitcherSources();
+    render(header());
+    openMenu();
+    expect(await screen.findByRole("radio", { name: /^Fantasy Sim/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Football/ })).not.toBeChecked();
+  });
+
+  it("search is in the menu on both sides", async () => {
+    const heard = vi.fn();
+    window.addEventListener("fd:open-search", heard);
+    render(header());
+    openMenu();
+    simSide();
+    fireEvent.click(await screen.findByTestId("menu-search"));
+    expect(heard).toHaveBeenCalledTimes(1);
+    window.removeEventListener("fd:open-search", heard);
+  });
+
+  it("with no Sim leagues yet, the menu says so and leads to hosting or joining", async () => {
+    simReads([], []);
+    render(header());
+    openMenu();
+    simSide();
+    fireEvent.click(await screen.findByText("No Sim leagues yet"));
+    expect(nav.push).toHaveBeenCalledWith("/sim-leagues");
+    expect(screen.queryByText("Create or join")).toBeNull();
   });
 });

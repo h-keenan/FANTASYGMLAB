@@ -144,7 +144,8 @@ function HeaderPageTitle() {
 
 const ICON_BUTTON_STYLE = {
   color: "var(--color-text-secondary)",
-  border: "var(--border-width-default) solid var(--color-border)",
+  // The phone header drops the boxes (globals.css .shell-header): three boxed buttons side by side crowded the league name. Same as the app.
+  border: "var(--border-width-default) solid var(--header-icon-border, var(--color-border))",
   borderRadius: "var(--radius-control)",
   width: "var(--touch-target-min)",
   height: "var(--touch-target-min)",
