@@ -15,8 +15,8 @@ import { waiverBody } from "./simFriendWaivers.ts";
 export type DraftOrderMode = "lot" | "set";
 
 /** The commissioner's on or off switches (modules/sim/friend_rules.py). `free_pickups` is only in a real NFL league, `autosub` only in a simulated one (the server sends the switch only where it applies; a real league never lists it). */
-export type RuleSwitchKey = "ai_takeover" | "best_lineup" | "autosub" | "free_pickups";
-export const RULE_SWITCH_KEYS: RuleSwitchKey[] = ["ai_takeover", "best_lineup", "autosub", "free_pickups"];
+export type RuleSwitchKey = "ai_takeover" | "best_lineup" | "ai_team_trades" | "autosub" | "free_pickups";
+export const RULE_SWITCH_KEYS: RuleSwitchKey[] = ["ai_takeover", "best_lineup", "ai_team_trades", "autosub", "free_pickups"];
 
 /** One switch as the server sends it: its own label and words, so a page never writes them. `editable` and `choices` come only to the commissioner who can change it. */
 export interface RuleSwitch {
@@ -157,6 +157,7 @@ const RULE_ROW_LABEL: Record<string, string> = {
   waiver: "Waivers",
   ai_takeover: "AI cover",
   best_lineup: "Best lineup",
+  ai_team_trades: "AI GM trades",
   free_pickups: "Free pickups",
 };
 
@@ -168,6 +169,7 @@ const RULE_ROW_GLYPH: Record<string, SimGlyphName> = {
   waiver: "waiver",
   ai_takeover: "helmet",
   best_lineup: "bench",
+  ai_team_trades: "trade",
   free_pickups: "trade",
 };
 
@@ -186,6 +188,7 @@ export function ruleShortValue(key: string, current: unknown, text: string): str
       return current === "lot" ? "Drawn by lot" : current === "set" ? "Set by the commissioner" : text;
     case "ai_takeover":
     case "best_lineup":
+    case "ai_team_trades":
     case "free_pickups":
       return typeof current === "boolean" ? (current ? "On" : "Off") : text;
     default:

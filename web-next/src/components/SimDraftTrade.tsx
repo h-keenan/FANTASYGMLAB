@@ -30,7 +30,7 @@ export function SimDraftTrade({ ctx, onClock, rules = DRAFT_TRADE_WORDS.rules, c
         ) : null}
         {rules ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{rules}</p> : null}
       </div>
-      <SimTradesTab ctx={ctx} seed={null} onSeedUsed={() => undefined} />
+      <SimTradesTab drafting ctx={ctx} seed={null} onSeedUsed={() => undefined} />
     </div>
   );
 }

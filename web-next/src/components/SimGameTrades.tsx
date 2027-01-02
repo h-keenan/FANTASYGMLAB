@@ -232,7 +232,7 @@ function TradeLedger({ kit }: { kit: SimLeagueTradeKit }) {
 }
 
 /** AI-proposed offers: accept or decline. They expire when the week advances. */
-function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; kit: SimLeagueTradeKit | null; onOffer: (partner: string, get?: string, give?: string) => void; onCounterOffer: (partner: string, give: string[], get: string[], counterOf: string) => void }) {
+function Inbox({ drafting, ctx, teams, kit, onOffer, onCounterOffer }: { drafting?: boolean; ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; kit: SimLeagueTradeKit | null; onOffer: (partner: string, get?: string, give?: string) => void; onCounterOffer: (partner: string, give: string[], get: string[], counterOf: string) => void }) {
   const { gameId, call } = ctx;
   const [items, setItems] = useState<SimInboxItem[] | null>(null);
   // A shared league also lists your own open offers: each says when its answer comes.
@@ -356,7 +356,7 @@ function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; team
     return (
       <div className="flex flex-col gap-3">
         {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
-        <EmptyState title="No offers right now" subtitle={ctx.game.phase === "draft" ? "Other teams may make you an offer during the draft, or you can send one." : simAnswersLater(ctx.caps) ? "Offers from AI teams and from other managers show up here. They run out after the week they were made." : "AI managers send at most a few offers a week. They show up here and expire when you advance."} />
+        <EmptyState title="No offers right now" subtitle={drafting || ctx.game.phase === "draft" ? "Other teams may make you an offer during the draft, or you can send one." : simAnswersLater(ctx.caps) ? "Offers from AI teams and from other managers show up here. They run out after the week they were made." : "AI managers send at most a few offers a week. They show up here and expire when you advance."} />
         {ctx.game.phase === "draft" ? null : <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />}
       </div>
     );
@@ -811,10 +811,13 @@ export function SimTradesTab({
   ctx,
   seed,
   onSeedUsed,
+  drafting = false,
 }: {
   ctx: SimCtx;
   seed: SimTradeSeed | null;
   onSeedUsed: () => void;
+  /** Shown inside a draft room (the first draft or a yearly rookie draft). */
+  drafting?: boolean;
 }) {
   const [mode, setMode] = useState<"inbox" | "build" | "block">(seed ? "build" : "inbox");
   // The half-built offer lives here, not in the builder, so flipping to Inbox or My block and back keeps it.
@@ -860,7 +863,7 @@ export function SimTradesTab({
       />
       {!ctx.game.can_trade && mode === "inbox" ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{simTradeClosedReason(ctx.game)}</p> : null}
       {mode === "inbox" ? (
-        <Inbox ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode("build"); }} onCounterOffer={(partner, give, get, counterOf) => { setBlockSeed({ partner, fill: { give, get }, counterOf: kit ? counterOf : undefined }); setMode("build"); }} kit={kit} />
+        <Inbox drafting={drafting} ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode("build"); }} onCounterOffer={(partner, give, get, counterOf) => { setBlockSeed({ partner, fill: { give, get }, counterOf: kit ? counterOf : undefined }); setMode("build"); }} kit={kit} />
       ) : mode === "block" ? (
         <SimBlockView ctx={ctx} onMakeOffer={(partner, get) => { setBlockSeed({ partner, get }); setMode("build"); }} />
       ) : (

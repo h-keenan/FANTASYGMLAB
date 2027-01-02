@@ -27,6 +27,7 @@ from modules.sim.game_need import effective as _effective, position_report
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot, slot_positions
 from modules.sim.game_view import (
+    open_offer_count,
     pick_asset,
     _opponent,
     _tx_players,
@@ -626,7 +627,7 @@ def home_view(snap: GameSnapshot, state: GameState, seed: int) -> dict[str, Any]
     suggestions = card("waiver_suggestions", lambda: _waiver_suggestions(snap, state, ev, week, free), [])
     alerts = card("bye_alerts", lambda: bye_alerts(snap, state, ev, free), [])
     window = trade_window(snap, state)
-    inbox = len(state.offers)
+    inbox = open_offer_count(snap, state)
     cuts = max(0, len(state.rosters[user]) - snap.settings.roster_limit)
     owners = state.owner_map()
 
