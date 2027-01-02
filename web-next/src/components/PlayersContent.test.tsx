@@ -20,6 +20,16 @@ function selectWithOption(optionText: string): HTMLElement {
   return match;
 }
 
+/** Taps a position in the one position strip. */
+function pickPosition(label: string) {
+  fireEvent.click(within(screen.getByRole("tablist", { name: "Position" })).getByRole("tab", { name: label }));
+}
+
+/** Sorts with the select above the list. */
+function sortBy(label: string) {
+  fireEvent.change(screen.getByRole("combobox", { name: "Sort players" }), { target: { value: screen.getByRole("option", { name: label }).getAttribute("value") } });
+}
+
 /** Opens the Filters sheet, taps the given chips (radio options) and commits with Apply. */
 function applyFilters(...chips: string[]) {
   fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
@@ -89,7 +99,7 @@ describe("PlayersContent", () => {
     expect(screen.getByText("Alpha Receiver")).toBeInTheDocument();
     expect(screen.getByText("Beta Back")).toBeInTheDocument();
     expect(screen.getByText("Gamma Kicker")).toBeInTheDocument();
-    expect(screen.getByText(/^3 players, sorted by /)).toBeInTheDocument();
+    expect(screen.getByText("3 players")).toBeInTheDocument();
   });
 
   it("filters by search text", () => {
@@ -100,14 +110,14 @@ describe("PlayersContent", () => {
 
     expect(screen.getByText("Beta Back")).toBeInTheDocument();
     expect(screen.queryByText("Alpha Receiver")).not.toBeInTheDocument();
-    expect(screen.getByText(/^1 player, sorted by /)).toBeInTheDocument();
+    expect(screen.getByText("1 player")).toBeInTheDocument();
   });
 
   it("filters by position", () => {
     render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={DATA} />);
 
-    // Position lives in the one Filters sheet (batch H: one control row).
-    applyFilters("K");
+    // Position is the one strip under the controls row.
+    pickPosition("K");
     expect(screen.getByText("Gamma Kicker")).toBeInTheDocument();
     expect(screen.queryByText("Alpha Receiver")).not.toBeInTheDocument();
   });
@@ -155,14 +165,13 @@ describe("PlayersContent", () => {
     // By text: a role query names every button of 130 rows and runs past the time limit on a slow machine.
     const more = () => screen.queryByText(/^Show \d+ more$/)?.closest("button") ?? null;
     render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={{ ...DATA, players: many }} />);
-    expect(screen.getByText(/Showing the top 60 of 130 players/)).toBeInTheDocument();
+    expect(screen.getByText("130 players")).toBeInTheDocument();
     expect(more()).toHaveTextContent("Show 60 more");
     fireEvent.click(more()!);
-    expect(screen.getByText(/Showing the top 120 of 130 players/)).toBeInTheDocument();
     expect(more()).toHaveTextContent("Show 10 more");
     fireEvent.click(more()!);
     expect(more()).toBeNull();
-    expect(screen.getByText(/^130 players, sorted by /)).toBeInTheDocument();
+    expect(screen.getByText("130 players")).toBeInTheDocument();
   });
 
   it("hides the picks module and roster-status facet when no picks or rosters are given", () => {
@@ -279,7 +288,7 @@ describe("PlayersContent", () => {
     it("offers every stat the visible pool carries, and re-sorts the board by raw value when picked", () => {
       render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={WITH_STATS} />);
 
-      applyFilters("Rec Yards");
+      sortBy("Rec Yards");
 
       // Beta has the higher Rec Yards total (1400 vs 600) despite a lower
       // Value score — the stat sort, not the server's default order, wins.
@@ -294,7 +303,7 @@ describe("PlayersContent", () => {
     it("switches to percentile mode and re-sorts/re-displays by the stat's position-group percentile", () => {
       render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={WITH_STATS} />);
 
-      applyFilters("Rec Yards");
+      sortBy("Rec Yards");
       applyFilters("Percentile");
 
       expandRow(0);
@@ -366,8 +375,7 @@ describe("PlayersContent", () => {
           idp={{ ok: true, idp: false, players: [] }}
         />,
       );
-      fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
-      expect(screen.queryByRole("radio", { name: "DL" })).not.toBeInTheDocument();
+      expect(within(screen.getByRole("tablist", { name: "Position" })).queryByRole("tab", { name: "DL" })).not.toBeInTheDocument();
       expect(screen.queryByText("Edge Rusher")).not.toBeInTheDocument();
     });
 
@@ -375,7 +383,7 @@ describe("PlayersContent", () => {
       render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={DATA} idp={IDP} />);
       expect(screen.queryByText("Edge Rusher")).not.toBeInTheDocument();
 
-      applyFilters("DL");
+      pickPosition("DL");
 
       expect(screen.getByText("Edge Rusher")).toBeInTheDocument();
       expect(screen.queryByText("Thumper Backer")).not.toBeInTheDocument();
@@ -389,15 +397,16 @@ describe("PlayersContent", () => {
       expect(screen.queryByRole("link", { name: "Add to Trade" })).not.toBeInTheDocument();
     });
   });
-  it("folds the controls into one row: view select + search + Filters (position and sort live in the sheet)", () => {
+  it("folds the controls into one row: view select + search + Filters (position is the strip below, sort is above the list)", () => {
     const { container } = render(<PlayersContent leagueId="L1" leagueName="Test League" data={DATA} rosters={[{ players: ["p1"] }]} />);
     const row = screen.getByTestId("players-controls");
     expect(within(row).getByRole("button", { name: "Search players" })).toBeInTheDocument(); // collapsed: a 44px icon, never a squeezed field
     expect(within(row).getByRole("button", { name: /^Filters/ })).toBeInTheDocument();
-    // The Players / Prospects view is compact tabs (no select on the page); Sort moved into the sheet.
-    expect(container.querySelectorAll("select")).toHaveLength(0);
+    // The Players / Prospects view is compact tabs; the only select on the page is the sort above the list.
+    expect(container.querySelectorAll("select")).toHaveLength(1);
+    expect(screen.getByRole("tablist", { name: "Position" })).toBeInTheDocument();
     expect(within(row).getByRole("tab", { name: "Prospects" })).toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Sort by" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Sort players" })).toBeInTheDocument();
     expect(container.innerHTML).not.toContain("max-sm:w-full");
   });
 });

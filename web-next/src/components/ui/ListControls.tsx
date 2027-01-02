@@ -33,7 +33,7 @@ export type ListToolbarProps = {
 export function ListToolbar({ search, filters, chipExcludeGroupIds, position, rowEnd, testId = "list-toolbar" }: ListToolbarProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex min-w-0 flex-col gap-2" data-testid={testId}>
+    <div className="flex w-full min-w-0 flex-col gap-2" data-testid={testId}>
       <div className="flex items-center gap-2">
         <ExpandingSearch key={search.focusKey} autoFocus={search.autoFocus} field value={search.value} onChange={search.onChange} label={search.label} placeholder={search.placeholder} testId="list-search" />
         {filters ? <FilterSheet {...filters} round showChips={false} triggerRef={triggerRef} className="shrink-0" /> : null}
