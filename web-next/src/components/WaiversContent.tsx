@@ -238,7 +238,7 @@ function ValueWithRing({ player, big = false }: { player: WaiverPlayer; big?: bo
  * stack under it (why, usage, this add's roster move, confidence, the two explainers) lives in one CompactModule below, so the
  * top of the page is short and gold is gone.
  */
-function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd; addNowHref: string | null }) {
+export function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd; addNowHref: string | null }) {
   const acquisition = acquisitionView(player);
   const { openPlayer } = usePlayerQuickView();
   const contextChips = waiverContextChips(player, waiverReasonChips(player, 6));
@@ -354,7 +354,7 @@ function ReasonPill({ label, kind, tone }: { label: string; kind: ReasonIconKind
  * above the list (SharedDropNote); a row's sheet only names its cut when it differs. One primary action in the sheet:
  * "Add now in Sleeper" for a free agent, otherwise "Player details".
  */
-function RecommendedRow({
+export function RecommendedRow({
   addNowHref,
   player,
   showDivider,

@@ -75,6 +75,7 @@ export const IDENTICAL = [
   "uiPrimitives.ts",
   "designTokens.ts",
   "look.ts",
+  "sampleMatchup.ts",
   "teamBlockColors.ts",
   "topicColors.ts",
   "teamHelmet.ts",

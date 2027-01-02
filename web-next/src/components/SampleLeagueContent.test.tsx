@@ -100,4 +100,44 @@ describe("SampleLeagueContent", () => {
     // 2 players you send + 1 you get, each as a compact player card with an avatar.
     expect(screen.getAllByTestId("player-avatar-slot")).toHaveLength(3);
   });
+
+  it("has six tabs in one row: the old four are still there, plus Waivers and Matchup", () => {
+    render(<SampleLeagueContent />);
+    const names = screen.getAllByRole("tab").map((t) => t.textContent);
+    for (const name of ["Today", "Roster", "Waivers", "Matchup", "Top moves", "Trade"]) expect(names.some((n) => n?.includes(name))).toBe(true);
+    expect(screen.getAllByTestId("sample-tab-bar")).toHaveLength(1);
+  });
+
+  it("Matchup shows the real hero, best swap and lineup rows on made-up players, and taps stay inside the sample", () => {
+    render(<SampleLeagueContent />);
+    // Today's own first load may read the data-age line once; the new tabs must add no request of their own.
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fireEvent.click(screen.getByRole("tab", { name: "Matchup" }));
+    const view = screen.getByTestId("sample-matchup");
+    expect(view.textContent).toContain("62% to win");
+    expect(view.textContent).toContain("Example Eagles");
+    expect(view.textContent).toContain("You lead by 8.7");
+    expect(screen.getByTestId("matchup-swap-gain").textContent).toBe("+4.2");
+    expect(screen.getByTestId("matchup-swap-start").textContent).toContain("Exampleton");
+    expect(screen.getByTestId("matchup-swap-sit").textContent).toContain("Testwell");
+    expect(screen.queryByTestId("sample-blocked")).toBeNull();
+    fireEvent.click(screen.getByTestId("matchup-plan-swap"));
+    expect(screen.getByTestId("sample-blocked").textContent).toContain("Connect your league");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("Waivers shows made-up free agents with a cut each, and the review tap stays inside the sample", () => {
+    render(<SampleLeagueContent />);
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fireEvent.click(screen.getByRole("tab", { name: "Waivers" }));
+    const view = screen.getByTestId("sample-waivers");
+    expect(view.textContent).toContain("Pat Handcuffer");
+    expect(view.textContent).toContain("Reese Wirewell");
+    expect(view.textContent).toContain("Lee Coverwell");
+    expect(view.textContent).toContain("Sam Dummings");
+    expect(screen.getByTestId("top-waiver-target").textContent).toContain("$3\u2013$6");
+    fireEvent.click(screen.getByRole("button", { name: "Review add" }));
+    expect(screen.getByTestId("sample-blocked").textContent).toContain("Connect your league");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });
