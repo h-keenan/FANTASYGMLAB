@@ -68,7 +68,7 @@ export function shellTabs(ctx: ShellContext): BottomTab[] {
     ];
   }
   return [
-    { key: "home", label: "Leagues", glyph: "home", href: HOME_PATH },
+    { key: "home", label: "Leagues", glyph: "leagues", href: HOME_PATH },
     { key: "moves", label: "Moves", glyph: "moves", href: "/moves" },
     { key: "news", label: "News", glyph: "news", href: "/news" },
     { key: "more", label: "More", glyph: "more" },

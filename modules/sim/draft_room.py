@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 MISS_LIMIT = 2  # picks missed in a row that put a person on autopick
+KEPT = "kept"  # autopick the person turned on themselves: it stays on until they turn it off (autopick after missed picks ends when they act)
 AI_PAUSE = 3  # seconds an AI GM (or a person on autopick) waits before its pick
 PAUSE_CAP_S = 6 * 3600  # a pause ends by itself, so a commissioner who vanished cannot strand the draft
 ADD_CHOICES = (30, 60)
@@ -97,6 +98,9 @@ def on_config(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
     room = state.room
     if "seconds" in p:
         room["seconds"] = int(p["seconds"])
+        if room["state"] == "paused":  # the team on the clock gets the new time, whole
+            tid = on_clock(state, snap)
+            room["left"] = span(room, state, tid) if tid is not None else 0
     if "start_at" in p:
         room["start_at"] = int(p["start_at"])
     if "manual" in p:
@@ -123,10 +127,11 @@ def after_pick(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
     room = state.room
     at = int(p.get("at") if p.get("at") is not None else (room["from"] or 0))
     via, tid = str(p.get("via") or "user"), str(p["team"])
-    meta = {"n": int(p["n"]), "via": via, "missed_before": int(room["missed"].get(tid, 0)), "auto_before": bool(room["auto"].get(tid))}
+    meta = {"n": int(p["n"]), "via": via, "missed_before": int(room["missed"].get(tid, 0)), "auto_before": room["auto"].get(tid) or False}
     if via == "user":
         room["missed"].pop(tid, None)
-        room["auto"].pop(tid, None)
+        if room["auto"].get(tid) != KEPT:
+            room["auto"].pop(tid, None)
     elif via == "clock":
         miss = int(room["missed"].get(tid, 0)) + 1
         room["missed"][tid] = miss
@@ -178,7 +183,7 @@ def on_undo(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
     else:
         room["missed"].pop(tid, None)
     if meta["auto_before"]:
-        room["auto"][tid] = True
+        room["auto"][tid] = meta["auto_before"]
     else:
         room["auto"].pop(tid, None)
     room["left"] = span(room, state, tid)
@@ -190,7 +195,7 @@ def on_auto(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
     room = state.room
     tid = str(p["tid"])
     if p["on"]:
-        room["auto"][tid] = True
+        room["auto"][tid] = KEPT if p.get("kept") else True
         if room["state"] == "live" and room["due"] is not None and on_clock(state, snap) == tid:
             room["due"] = min(int(room["due"]), int(p["at"]) + int(room["ai_pause"]))
     else:

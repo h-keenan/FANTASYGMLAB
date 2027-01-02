@@ -282,7 +282,7 @@ def draft_alerts(league: Mapping[str, Any], members: Sequence[Mapping[str, Any]]
         if held is not None and not room["auto"].get(str(tid)) and seat.get("mode") != "autopilot" and not own_pick:
             n = int(state.pick_index)
             out.append(Alert(str(held["user_id"]), f"simalert:clock:{lid}:{n}", "on_clock", "You are on the clock",
-                             f"Pick {n + 1} is yours. You have {int(room['seconds'])} seconds.", lid, iso(now), f"/sim-leagues/{lid}/draft",
+                             f"Pick {n + 1} is yours. You have {draft_config.pick_time(room['seconds'])}.", lid, iso(now), f"/sim-leagues/{lid}/draft",
                              "SimLeagueDraft", {"id": lid}))
     return [a for a in out if not only or a.user_id == only]
 

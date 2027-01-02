@@ -74,7 +74,7 @@ def test_create_with_a_set_time_and_with_automatic_in_the_same_call():
 def test_a_bad_draft_choice_refuses_the_whole_create_and_leaves_no_lobby():
     env = make_app()
     for bad in ({"type": "live", "when": "set"}, {"type": "live", "when": "manual", "start_at": "2027-01-05T00:00:00Z"}, {"type": "live", "when": "never"},
-                {"type": "live", "when": "set", "start_at": "2026-01-01T00:00:00Z"}, {"type": "live", "seconds": 45, "when": "manual"}, {"type": "auto", "when": "manual"}, "live"):
+                {"type": "live", "when": "set", "start_at": "2026-01-01T00:00:00Z"}, {"type": "live", "seconds": 50, "when": "manual"}, {"type": "auto", "when": "manual"}, "live"):
         assert env.client.post("/v1/sim/lobbies", json={"name": "X", "teams": 8, "draft": bad}, headers=hdr("host")).status_code == 422, bad
     assert env.lobby.tables.get("sim_lobbies", []) == []
 
@@ -154,7 +154,7 @@ def test_the_commissioner_changes_type_when_seconds_and_order_in_the_lobby_and_n
     refs = [m["ref"] for m in view(env, code)["lobby"]["members"]]
     assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json={"draft": {"type": "auto"}}, headers=hdr("ann")).json()["reason"] == "not_host"
     out = edit(env, code, draft={"type": "live", "when": "set", "start_local": "2027-01-05 20:00", "seconds": 120})
-    assert out["ok"] and out["changed"][0]["to_text"] == "Live draft, Tuesday, Jan 5 at 8:00 PM ET, 120 seconds a pick", out
+    assert out["ok"] and out["changed"][0]["to_text"] == "Live draft, Tuesday, Jan 5 at 8:00 PM ET, 2 minutes a pick", out
     out = edit(env, code, draft={"when": "manual"}, draft_order={"mode": "set", "order": list(reversed(refs))})
     assert out["ok"] and {c["field"] for c in out["changed"]} == {"draft", "draft_order"}
     assert lobby_rules(env, code)["draft"] == {"type": "live", "start_at": None, "seconds": 120}
@@ -209,7 +209,7 @@ def test_the_order_is_changed_in_the_room_and_everything_is_refused_after_the_fi
     at(env, T0 + timedelta(minutes=2))
     assert get(env, "host", lid, "/poll")["state"] == "live"
     for body in ({"seconds": 60}, {"when": "manual"}, {"when": "set", "start_at": "2027-01-04T20:00:00Z"}, {"draft_order": {"mode": "lot"}}):
-        assert post(env, "host", lid, "settings", **body)["reason"] == "already_started", body
+        assert post(env, "host", lid, "settings", **body)["reason"] == ("pause_for_time" if set(body) == {"seconds"} else "already_started"), body
     assert post(env, "host", lid, "auto-all")["reason"] == "already_started"
 
 

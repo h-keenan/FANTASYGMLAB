@@ -54,7 +54,7 @@ describe("the draft choice", () => {
     expect(screen.getByRole("tablist", { name: "Draft hour" })).toBeTruthy();
     expect(screen.getByRole("tablist", { name: "Draft minute" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("tablist", { name: "Draft day" })).getAllByRole("tab")[1]);
-    fireEvent.click(screen.getAllByRole("tab", { name: "60" })[0]);
+    fireEvent.click(screen.getAllByRole("tab", { name: "60s" })[0]);
     const last = seen[seen.length - 1];
     expect(last.draft.type).toBe("live");
     expect(last.draft.seconds).toBe(60);

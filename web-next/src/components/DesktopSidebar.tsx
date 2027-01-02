@@ -126,15 +126,15 @@ export function DesktopSidebar() {
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent(SAMPLE_SELECT_EVENT, { detail: tab.value }))}
               aria-current={sampleActive === tab.value ? "page" : undefined}
-              className="flex items-center gap-2.5 px-1 py-2 text-left"
-              style={{ background: sampleActive === tab.value ? "var(--color-accent-soft)" : "transparent", boxShadow: sampleActive === tab.value ? "inset 3px 0 0 var(--color-accent)" : undefined }}
+              className="side-link flex items-center gap-2.5 px-1 py-2 text-left"
+              style={{ background: sampleActive === tab.value ? "var(--color-accent-soft)" : undefined, boxShadow: sampleActive === tab.value ? "inset 3px 0 0 var(--color-accent)" : undefined }}
             >
               <span className="text-sm font-bold" style={{ color: sampleActive === tab.value ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}>
                 {tab.label}
               </span>
             </button>
           ))}
-          <Link href={SAMPLE_CONNECT_ROUTE} className="px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>
+          <Link href={SAMPLE_CONNECT_ROUTE} className="side-link px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>
             {SAMPLE_CTA_LABEL}
           </Link>
         </div>
@@ -148,7 +148,7 @@ export function DesktopSidebar() {
           destinations={simMenuDestinations(place, simGroup.items)}
         />
       ) : !session ? (
-        <Link href={SAMPLE_PATH} className="px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>
+        <Link href={SAMPLE_PATH} className="side-link px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>
           {SAMPLE_LEAGUE_NAME}
         </Link>
       ) : (
@@ -213,9 +213,9 @@ function SidebarSection({
               <Link
                 href={destination.path}
                 aria-current={active ? "page" : undefined}
-                className="flex items-center gap-2.5 px-1 py-2"
+                className="side-link flex items-center gap-2.5 px-1 py-2"
                 style={{
-                  background: active ? "var(--color-accent-soft)" : "transparent",
+                  background: active ? "var(--color-accent-soft)" : undefined,
                   boxShadow: active ? "inset 3px 0 0 var(--color-accent)" : undefined,
                 }}
               >
@@ -238,8 +238,8 @@ function SidebarSection({
                     href={item.path}
                     aria-current={subActive ? "page" : undefined}
                     data-testid="sidebar-family-tab"
-                    className="flex items-center py-2 pl-9 pr-1"
-                    style={{ background: subActive ? "var(--color-accent-soft)" : "transparent", boxShadow: subActive ? "inset 3px 0 0 var(--color-accent)" : undefined }}
+                    className="side-link flex items-center py-2 pl-9 pr-1"
+                    style={{ background: subActive ? "var(--color-accent-soft)" : undefined, boxShadow: subActive ? "inset 3px 0 0 var(--color-accent)" : undefined }}
                   >
                     <span className="text-sm font-bold truncate" style={{ color: subActive ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}>{item.label}</span>
                   </Link>
