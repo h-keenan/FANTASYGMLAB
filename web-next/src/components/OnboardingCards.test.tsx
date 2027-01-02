@@ -408,6 +408,15 @@ describe("OnboardingCards", () => {
     expect(window.localStorage.getItem("fgl:onboarding:carousel:device")).toBe("1");
   });
 
+  it("every step opens at its top, not where the last one was scrolled to", () => {
+    const { container } = render(<OnboardingCards onDone={vi.fn()} />);
+    const scroller = () => container.querySelector<HTMLElement>(".onboarding-scroll")!;
+    chooseNew();
+    scroller().scrollTop = 240;
+    next();
+    expect(scroller().scrollTop).toBe(0);
+  });
+
   it("start without a connect card on the page: Connect my league ends the cards so the page's own form is next", () => {
     const onDone = vi.fn();
     render(<OnboardingCards onDone={onDone} />);

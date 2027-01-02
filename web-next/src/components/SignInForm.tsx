@@ -522,11 +522,11 @@ export function SignInForm({
             </>
           ) : null}
           {!isGuest && (ageConfirmed || hasPassedAgeGate()) ? (
-            <Button type="button" variant="secondary" onClick={createAccount}>
+            <Button type="button" variant="secondary" fullWidth onClick={createAccount}>
               {CREATE_ACCOUNT}
             </Button>
           ) : (
-            <AgeGate onConfirmed={createAccount} {...(isGuest ? null : { buttonLabel: CREATE_ACCOUNT, buttonVariant: "secondary" as const })} />
+            <AgeGate onConfirmed={createAccount} {...(isGuest ? null : { buttonLabel: CREATE_ACCOUNT, buttonVariant: "secondary" as const, fullWidth: true })} />
           )}
         </div>
       ) : (

@@ -110,7 +110,7 @@ export interface SimTile {
   percentile: null;
 }
 
-const ROS_CAPTION = "Pts per game · rest of season";
+const ROS_CAPTION = "Pts/game · rest of season";
 
 function pts(n: number | null | undefined): string {
   return typeof n === "number" && Number.isFinite(n) ? (Math.round(n * 10) / 10).toFixed(1) : "—";
