@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 
-import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
-import { EmptyStateGlyph, StateIconRing } from "@/components/EmptyState";
 import { HelpLink } from "@/components/HelpLink";
 import type { SupportContext } from "@/lib/support";
 
 /**
- * The one "couldn't load" layout (mobile twin: components/ErrorState.tsx): a warning icon ring, a bold line that says in
- * plain words what could not be loaded, an optional smaller line with the cause, ONE action button (Try again, or the
- * next step such as reconnecting) and, where a page has it, the "Something wrong? Tell us" link. ErrorState and the
- * route-level crash screen (app/error.tsx) both render this, so every failure reads the same.
+ * The one "didn't load" layout (mobile twin: components/ErrorState.tsx): the same glass card as EmptyState, a bold line that
+ * says in plain words what did not load, an optional quieter line with the cause, ONE action button and, where a page has it,
+ * the "Something wrong? Tell us" link. "Try again" is the quiet outline; a step that is not a retry (sign in again, reconnect,
+ * choose another league) keeps the main button (`actionVariant="primary"`). `compact` is one row for a single failed module on
+ * a page that otherwise loaded: what did not load on the left, a text "Try again" on the right (at least 44px tall, the
+ * sentence may wrap), the cause as a small second line. ErrorState renders this, so every failure reads the same.
  */
 export function ErrorCard({
   title,
@@ -18,6 +18,8 @@ export function ErrorCard({
   extra,
   actionLabel,
   onAction,
+  actionVariant = "secondary",
+  compact = false,
   help,
   testId = "error-state",
 }: {
@@ -27,36 +29,52 @@ export function ErrorCard({
   extra?: ReactNode;
   actionLabel?: string;
   onAction?: () => void;
+  actionVariant?: "primary" | "secondary";
+  compact?: boolean;
   /** Where the Tell us link should say the person was; omit for no link. */
   help?: SupportContext;
   testId?: string;
 }) {
-  return (
-    <AccentCard accent="var(--color-warning)" as="div">
-      <div className="flex items-start gap-3" data-testid={testId}>
-        <StateIconRing accent="var(--color-warning)">
-          <EmptyStateGlyph name="alert" />
-        </StateIconRing>
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <div role="alert" className="flex min-w-0 flex-col gap-1">
-            <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-              {title}
+  if (compact) {
+    return (
+      <div className="glass-surface flex min-h-11 items-center justify-between gap-3 py-1 pl-4 pr-1" data-testid={testId}>
+        <div role="alert" className="flex min-w-0 flex-1 flex-col py-2">
+          <p className="text-body-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+            {title}
+          </p>
+          {body ? (
+            <p className="text-caption" style={{ color: "var(--color-text-secondary)" }}>
+              {body}
             </p>
-            {body ? (
-              <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-                {body}
-              </p>
-            ) : null}
-          </div>
-          {extra}
-          {actionLabel && onAction ? (
-            <Button size="sm" onClick={onAction} className="mt-2">
-              {actionLabel}
-            </Button>
           ) : null}
-          {help ? <HelpLink context={help} className="mt-1" /> : null}
         </div>
+        {actionLabel && onAction ? (
+          <Button size="sm" variant="ghost" onClick={onAction} className="shrink-0 self-center">
+            {actionLabel}
+          </Button>
+        ) : null}
       </div>
-    </AccentCard>
+    );
+  }
+  return (
+    <div className="glass-surface flex flex-col items-start gap-1 px-4 py-5" data-testid={testId}>
+      <div role="alert" className="flex min-w-0 flex-col gap-1">
+        <p className="text-title-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+          {title}
+        </p>
+        {body ? (
+          <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+            {body}
+          </p>
+        ) : null}
+      </div>
+      {extra}
+      {actionLabel && onAction ? (
+        <Button size="sm" variant={actionVariant} onClick={onAction} className="mt-2">
+          {actionLabel}
+        </Button>
+      ) : null}
+      {help ? <HelpLink context={help} className="mt-1" /> : null}
+    </div>
   );
 }

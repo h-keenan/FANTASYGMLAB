@@ -374,7 +374,7 @@ export default function HomeScreen({ navigation, route }: Props) {
 
     if (leaguesResult.status === 'fulfilled') {
       if (leaguesResult.value.error) {
-        setLeaguesError((leaguesResult.value.error as { message?: string }).message ?? 'Could not load your saved leagues.');
+        setLeaguesError((leaguesResult.value.error as { message?: string }).message ?? "Your saved leagues didn't load.");
       } else {
         // Saved leagues come straight from Supabase, not the API client, so
         // they miss authorizedRequest's showcase masking — apply it here.
@@ -385,7 +385,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         setLeagues(maskShowcaseFields(rawLeagues));
       }
     } else {
-      setLeaguesError('Could not load your saved leagues.');
+      setLeaguesError("Your saved leagues didn't load.");
     }
 
     setLoading(false);
@@ -870,10 +870,10 @@ export default function HomeScreen({ navigation, route }: Props) {
             </GlassCard>
 
             {meError ? (
-              <ErrorState compact title="Couldn't load your account" message={meError} onRetry={() => void load()} />
+              <ErrorState compact title="Your account didn't load" message={meError} onRetry={() => void load()} />
             ) : null}
             {leaguesError ? (
-              <ErrorState compact title="Couldn't load your leagues" message={leaguesError} onRetry={() => void load()} />
+              <ErrorState compact title="Your leagues didn't load" message={leaguesError} onRetry={() => void load()} />
             ) : null}
 
             <View style={styles.titleWrap}>
@@ -980,8 +980,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           ) : (
           <>
           <EmptyState
-            icon={leaguesError ? 'cloud-offline-outline' : 'shield-outline'}
-            title={leaguesError ? "Couldn't load your leagues" : 'No leagues yet'}
+            title={leaguesError ? "Your leagues didn't load" : 'No leagues yet'}
             subtitle={
               leaguesError
                 ? 'Pull down to retry.'

@@ -501,7 +501,7 @@ describe("the draft list", () => {
     apiMock.getSimLobbyDraftQueue.mockRejectedValueOnce(new Error("offline"));
     render(<SimLobbyDetail code="K7QX2M" />);
     fireEvent.click(await screen.findByRole("button", { name: "Choose players" }));
-    expect(await screen.findByText("Could not load players. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("Players didn't load.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByText("Your list is empty.")).toBeInTheDocument();
     expect(screen.queryByText(/0 of \d+ on your list/)).toBeNull();

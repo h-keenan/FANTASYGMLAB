@@ -88,7 +88,7 @@ export default function RoundupPanel({
   if (query.isError && !data) {
     body = (
       <ErrorState
-        title="Couldn't load your roundup"
+        title="Your roundup didn't load"
         message={toUserErrorMessage(query.error, 'Failed to load your roundup.')}
         onRetry={() => void query.refetch()}
       />
@@ -103,7 +103,7 @@ export default function RoundupPanel({
     );
   } else if (!data.roundup) {
     const message = roundupReasonMessage(data.reason);
-    body = <EmptyState icon="stats-chart-outline" title={message.title} subtitle={message.subtitle} />;
+    body = <EmptyState title={message.title} subtitle={message.subtitle} />;
   } else {
     body = (
       <RoundupBody
@@ -125,7 +125,7 @@ export default function RoundupPanel({
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}>
         {/* A week that failed to load leaves the last good week on screen, named by its own week, with Retry. */}
         {query.isError && data ? (
-          <RefreshFailedStrip text={heldBack ? `Couldn't load week ${week ?? data.week}. Showing week ${data.week}.` : undefined} onRetry={() => void query.refetch()} testID="roundup-week-failed" />
+          <RefreshFailedStrip text={heldBack ? `Week ${week ?? data.week} didn't load. Showing week ${data.week}.` : undefined} onRetry={() => void query.refetch()} testID="roundup-week-failed" />
         ) : null}
         {body}
       </ScrollView>

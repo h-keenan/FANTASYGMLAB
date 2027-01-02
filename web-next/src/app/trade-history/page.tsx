@@ -77,7 +77,7 @@ export default function TradeHistoryPage() {
         setData(result);
       })
       .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, "Could not load Trade History."));
+        if (!cancelled) setError(toUserErrorMessage(err, "Trade History didn't load."));
       });
 
     // Re-fetch quietly when the "Did this trade happen?" prompt records an
@@ -106,7 +106,7 @@ export default function TradeHistoryPage() {
 
   if (error || !data) {
     return (
-      <ErrorState message={error || "Could not load Trade History."} onRetry={reloadPage} />
+      <ErrorState message={error || "Trade History didn't load."} onRetry={reloadPage} />
     );
   }
 

@@ -67,7 +67,7 @@ export function SocialChats() {
   if (failed) return <ErrorState compact message={SOCIAL_CHATS_ERROR} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!data) return <SkeletonList label="Loading chats" count={3} />;
   const view = socialChatsView(data);
-  if (view === 'off') return <EmptyState icon="chatbubbles-outline" title={SOCIAL_CHATS_OFF} />;
+  if (view === 'off') return <EmptyState title={SOCIAL_CHATS_OFF} />;
   if (view === 'empty') {
     return (
       <Surface testID="social-chats-empty">

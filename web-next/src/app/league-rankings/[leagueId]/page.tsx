@@ -43,7 +43,7 @@ function RankingsLoader({ leagueId, leagueName, lens }: { leagueId: string; leag
     (signal) => api.getTeamRankings(leagueId, lens, signal),
     `${leagueId}|${lens}`,
     0,
-    "Couldn't load League Rankings.",
+    "League Rankings didn't load.",
   );
   // Only powers the "You" highlight: a failed lookup never blocks the page, but it says so and can be retried.
   const mine = useRefreshableLoad<string>(

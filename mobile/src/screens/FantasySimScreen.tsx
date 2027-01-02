@@ -209,7 +209,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <GridBackground />
-        <ErrorState title="Couldn't load your season forecast" message={phase.message} onRetry={refresh} />
+        <ErrorState title="Your season forecast didn't load" message={phase.message} onRetry={refresh} />
       </View>
     );
   }
@@ -231,7 +231,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <GridBackground />
-        <EmptyState icon="flask-outline" title={copy.title} subtitle={copy.subtitle} />
+        <EmptyState title={copy.title} subtitle={copy.subtitle} />
       </View>
     );
   }

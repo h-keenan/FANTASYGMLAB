@@ -79,7 +79,7 @@ export default function LeagueSettingsList({ leagueId, read }: { leagueId: strin
         {load.state.message}
       </AppText>
     ) : (
-      <ErrorState compact title="Couldn't load your league settings" message={load.state.message} onRetry={load.retry} />
+      <ErrorState compact title="Your league settings didn't load" message={load.state.message} onRetry={load.retry} />
     );
   }
   const check = fresh?.leagueId === leagueId ? fresh.check : loadData(load.state);

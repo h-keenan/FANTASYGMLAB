@@ -503,7 +503,7 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
           <ViewSelect label="Recap week" className="w-auto shrink-0" value={String(requestedWeek ?? shownWeek)} options={chips} onChange={(value) => loadWeek(Number(value))} />
         </PageControl>
       ) : null}
-      {failedWeek != null && !loading ? <RefreshFailedStrip onRetry={() => loadWeek(failedWeek)} text={`Couldn't load week ${failedWeek}. Showing week ${shownWeek}.`} testId="recap-week-failed" /> : null}
+      {failedWeek != null && !loading ? <RefreshFailedStrip onRetry={() => loadWeek(failedWeek)} text={`Week ${failedWeek} didn't load. Showing week ${shownWeek}.`} testId="recap-week-failed" /> : null}
       {loading ? <RecapSkeleton /> : <PresenceSwap swapKey={`week-${recap.week}`}>{header}</PresenceSwap>}
       {profile ? <ManagerProfileSheet leagueId={leagueId} leagueName={leagueName} rosterId={profile.rosterId} teamName={profile.teamName} ownerName={identities[profile.rosterId]?.ownerName ?? null} avatarUrl={identities[profile.rosterId]?.avatarUrl ?? null} onClose={() => setProfile(null)} /> : null}
     </div>

@@ -62,7 +62,7 @@ describe("NotificationControls", () => {
     mocks.get.mockResolvedValueOnce({ ok: false });
     render(<NotificationControls />);
     const retry = await screen.findByRole("button", { name: "Try again" });
-    expect(screen.getByRole("alert")).toHaveTextContent(/could not load/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/didn't load/i);
     fireEvent.click(retry);
     expect(await screen.findByText("Quiet hours")).toBeInTheDocument();
   });

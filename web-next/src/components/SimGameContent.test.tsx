@@ -352,7 +352,7 @@ describe("SimGameContent", () => {
   it("an unexpected load failure uses the shared ErrorState with retry", async () => {
     mocked.getSimGameOptions.mockRejectedValue(new Error("Could not reach the server."));
     render(<SimGameContent />);
-    expect(await screen.findByText("Could not load Fantasy Sim.")).toBeInTheDocument();
+    expect(await screen.findByText("Fantasy Sim didn't load.")).toBeInTheDocument();
     mocked.getSimGameOptions.mockResolvedValue(options());
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [] });
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));

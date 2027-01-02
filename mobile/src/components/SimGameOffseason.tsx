@@ -475,9 +475,9 @@ function RookieStage({
           onChange={(key) => setPos(key as SimPos | '')}
         />
         {boardStale ? (
-          <ErrorState compact title="Could not load these rookies" message="Check your connection and try again." onRetry={onRetryBoard} />
+          <ErrorState compact title="These rookies didn't load" message="Check your connection and try again." onRetry={onRetryBoard} />
         ) : d.available.length === 0 ? (
-          <EmptyState icon="people-outline" title="No rookies left that match" subtitle="Try a different position." />
+          <EmptyState title="No rookies left that match" subtitle="Try a different position." />
         ) : (
           <View>
             {d.available.map((player) => (
@@ -610,8 +610,7 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
         ) : null}
         {players.length === 0 && rosterFailed ? (
           <EmptyState
-            icon="people-outline"
-            title="Could not load your roster"
+            title="Your roster didn't load"
             subtitle="Check your connection and try again."
             actionLabel="Try again"
             onPressAction={() => {

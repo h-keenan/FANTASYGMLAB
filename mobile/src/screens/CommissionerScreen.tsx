@@ -143,7 +143,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   if (!ruleReady || query.isLoading) {
     body = <SkeletonList label="league integrity" count={5} />;
   } else if (!data) {
-    body = <ErrorState title="Couldn't load League integrity" message={toUserErrorMessage(query.error, 'Failed to load League integrity.')} onRetry={() => void query.refetch()} />;
+    body = <ErrorState title="League integrity didn't load" message={toUserErrorMessage(query.error, 'Failed to load League integrity.')} onRetry={() => void query.refetch()} />;
   } else if (data.is_premium === false) {
     body = (
       <PremiumLock
@@ -157,7 +157,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   } else if (data.reason) {
     body = (
       <View style={styles.stack}>
-        <EmptyState icon="shield-checkmark-outline" topic="commissioner" title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
+        <EmptyState title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
         <CalendarCard calendar={data.calendar} accent={colors.accent} styles={styles} />
       </View>
     );

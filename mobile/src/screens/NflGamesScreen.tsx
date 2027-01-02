@@ -65,8 +65,8 @@ export default function NflGamesScreen() {
           </View>
           {state.failed.live && live ? <RefreshFailedStrip onRetry={() => void onRefresh()} /> : null}
           {loading ? <DeskSkeleton beginner /> : null}
-          {!loading && state.failed.live && !live ? <EmptyState title="Could not load the games" subtitle="Pull down to try again." topic="games" /> : null}
-          {!loading && !(state.failed.live && !live) && sections.length === 0 ? <EmptyState title={empty.title} subtitle={empty.subtitle} topic="games" /> : null}
+          {!loading && state.failed.live && !live ? <EmptyState title="The games didn't load" subtitle="Pull down to try again." /> : null}
+          {!loading && !(state.failed.live && !live) && sections.length === 0 ? <EmptyState title={empty.title} subtitle={empty.subtitle} /> : null}
         </View>
       }
       renderItem={({ item: section }) => (

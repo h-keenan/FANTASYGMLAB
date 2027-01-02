@@ -365,14 +365,14 @@ export function HistoryTab({
         if (cancelled) return;
         // An answer without its lists is a failed read: it never reaches the page or the saved seasons.
         if (!Array.isArray(response?.seasons) || !Array.isArray(response?.transactions)) {
-          setError("Could not load League History.");
+          setError("League History didn't load.");
           return;
         }
         setCache({ ...cache, [response.selected_league_id]: response });
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(toUserErrorMessage(err, "Could not load League History."));
+        setError(toUserErrorMessage(err, "League History didn't load."));
       });
     return () => {
       cancelled = true;

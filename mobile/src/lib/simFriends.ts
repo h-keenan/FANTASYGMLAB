@@ -132,7 +132,7 @@ export const FRIENDS_LINK_COPIED = "Link copied";
 export const FRIENDS_LINK_SHARE_TEXT = "Add me as a friend on Fantasy Sim";
 export const FRIENDS_EMPTY_TITLE = "No friends yet";
 export const FRIENDS_EMPTY_BODY = "Find a friend by username, or share your link.";
-export const FRIENDS_LOAD_ERROR = "We could not load your friends.";
+export const FRIENDS_LOAD_ERROR = "Your friends didn't load.";
 export const FRIENDS_RETRY = "Try again";
 export const FRIENDS_UNDER_13 = "Friends are for players 13 and older.";
 export const FRIENDS_ACCEPT = "Accept";
@@ -162,7 +162,7 @@ export const INVITE_TITLE = "Invite friends";
 export const INVITE_BUTTON = "Invite friends";
 export const INVITE_SHARE_LINK = "Share a link instead";
 export const INVITE_NONE_BODY = "None of your friends can be invited right now.";
-export const INVITE_LOAD_ERROR = "We could not load your friends.";
+export const INVITE_LOAD_ERROR = "Your friends didn't load.";
 export const INVITE_IN = "In";
 export const INVITE_INVITED = "Invited";
 

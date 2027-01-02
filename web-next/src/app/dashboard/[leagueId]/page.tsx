@@ -231,7 +231,7 @@ function DashboardPageBody() {
         lastKnownShownRef.current = false;
         setLastKnown(null);
         setData(null);
-        setError(toUserErrorMessage(err, "Couldn't load Today. Try again."));
+        setError(toUserErrorMessage(err, "Today didn't load. Try again."));
       });
     return () => {
       cancelled = true;
@@ -263,7 +263,7 @@ function DashboardPageBody() {
   if (error || !data) {
     return (
       <ErrorState
-        message={error || "Couldn't load Today."}
+        message={error || "Today didn't load."}
         onRetry={() => {
           setError(null);
           setTradeIdeasFailed(false);

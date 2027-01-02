@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorCard } from "@/components/ErrorCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -107,14 +108,7 @@ export function PlayerNewsTab({
 
   if (state === "error") {
     return (
-      <div className="flex flex-col gap-2 items-start" data-testid="player-news-error">
-        <p className="pqv-status-text" role="alert">
-          Couldn&apos;t load news right now.
-        </p>
-        <Button size="sm" onClick={retry}>
-          Try again
-        </Button>
-      </div>
+      <ErrorCard compact testId="player-news-error" title="News didn't load" actionLabel="Try again" onAction={retry} />
     );
   }
 
@@ -157,7 +151,7 @@ export function PlayerNewsTab({
 
       {moreError ? (
         <p className="pqv-status-text" role="alert">
-          Couldn&apos;t load more news.
+          More news didn&apos;t load.
         </p>
       ) : null}
       {nextOffset != null ? (

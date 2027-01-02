@@ -33,7 +33,7 @@ export function useSimLeagueTeams(leagueId: string, onResolved: (youRosterId: st
       },
       () => {
         if (cancelled) return;
-        setState({ key: leagueId, value: { status: 'error', message: "We could not load that league's teams. Try again." } });
+        setState({ key: leagueId, value: { status: 'error', message: "That league's teams didn't load. Try again." } });
         onResolved('');
       },
     );

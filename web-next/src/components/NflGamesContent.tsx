@@ -47,7 +47,7 @@ export function NflGamesContent({
       </div>
       {refreshFailed ? <RefreshFailedStrip onRetry={onRefresh} /> : null}
       {sections.length === 0 ? (
-        <EmptyState title={empty.title} subtitle={empty.subtitle} topic="games" />
+        <EmptyState title={empty.title} subtitle={empty.subtitle} />
       ) : (
         sections.map((section) => (
           <section key={section.key} className="flex flex-col gap-2" aria-label={section.title} data-testid={`nfl-games-${section.key}`}>

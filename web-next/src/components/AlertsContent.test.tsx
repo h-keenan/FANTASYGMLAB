@@ -135,7 +135,7 @@ describe("AlertsFeed", () => {
   it("shows the empty state when there are no alerts", () => {
     render(<AlertsFeed leagueId="league-1" leagueName="Dynasty Overlords" data={{ ok: true, reason: "", items: [] }} />);
 
-    expect(screen.getByText("No news on your players right now.")).toBeInTheDocument();
+    expect(screen.getByText("No news on your players")).toBeInTheDocument();
   });
 
   it("shows the not-ready message instead of the feed when reason is set", () => {

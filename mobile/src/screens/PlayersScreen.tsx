@@ -607,7 +607,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
       </View>
       {/* One state at a time: loading, or the failure with its retry, or the list (whose own empty state is only for a real empty result). */}
       {error ? (
-        <ErrorState compact title="Couldn't load players" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
+        <ErrorState compact title="Players didn't load" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
       ) : loading ? (
         <SkeletonList label="players" count={7} />
       ) : (

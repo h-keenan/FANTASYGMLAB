@@ -1,13 +1,14 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import PremiumLock from './PremiumLock';
 import { FREE_LEAGUE_CAP_MESSAGE } from '../lib/freeLeagueCap';
 import Button from './Button';
 import HelpLink from './HelpLink';
-import IconCircle from './IconCircle';
+import GlassCard from './GlassCard';
+import PressableScale from './PressableScale';
+import { classifyErrorMessage as classify } from '../lib/badDayCopy';
 import { useOptionalAuth } from '../context/AuthContext';
 import { navigationRef } from '../navigation/navigationRef';
 import {
@@ -22,29 +23,31 @@ import {
   loginNeededFor,
 } from '../lib/badDayCopy';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { layout, spacing, type ThemeColors, FS } from '../theme';
 
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
+/** The catch-all cause lines ("Check your connection and try again.", "Try again in a moment."): true for a line that adds nothing to a one-row error. */
+function isGenericCause(text: string): boolean {
+  return classify(text) === 'offline' || /^(check your connection and )?try again( in a moment)?\.?$/i.test(text.trim()) || /check your connection/i.test(text);
+}
 
 /**
- * The one "couldn't load" state: warning icon, headline, the human-readable
- * reason, and a Retry button. Mirrors web-next's ErrorState. Screens used to
- * borrow `EmptyState` (no semantic error treatment) or print a bare red
- * line; `EmptyState` stays for true empty lists.
+ * The one "didn't load" state (twin of web-next's ErrorState + ErrorCard): the same glass card as EmptyState, a bold line that
+ * says in plain words what did not load, the reason in a quieter line and ONE button. "Try again" is the quiet outline; a step
+ * that is not a retry (sign in again, reconnect, choose another league) keeps the main button. `compact` is one row for a
+ * single failed module above content that is still on screen: the title on the left, a text "Try again" on the right, the
+ * cause only when it says something.
  */
 export default function ErrorState({
-  title = "Couldn't load this",
+  title = "This didn't load",
   message,
   onRetry,
   retryLabel = 'Try again',
-  icon = 'alert-circle-outline',
   compact = false,
 }: {
   title?: string;
   message?: string | null;
   onRetry?: () => void;
   retryLabel?: string;
-  icon?: IconName;
   /** Inline variant for an error above content that is still on screen. */
   compact?: boolean;
 }) {
@@ -55,25 +58,28 @@ export default function ErrorState({
   if (message === FREE_LEAGUE_CAP_MESSAGE) {
     return <PremiumLock title="Your Free plan includes one league" description={message} feature="free_league_cap" />;
   }
+  const card = (testID: string | undefined, heading: string, line: string | null | undefined, action?: { label: string; onPress: () => void; main: boolean }) => (
+    <GlassCard style={styles.card}>
+      <View accessibilityRole="alert" testID={testID} style={styles.body}>
+        <AppText style={styles.title}>{heading}</AppText>
+        {line ? <AppText style={styles.message}>{line}</AppText> : null}
+        {action ? <Button label={action.label} onPress={action.onPress} variant={action.main ? 'primary' : 'secondary'} size="sm" style={styles.button} /> : null}
+        <HelpLink context={{ topic: 'error_state', detail: message }} style={styles.help} />
+      </View>
+    </GlassCard>
+  );
   // A saved Yahoo / private ESPN league whose login ended: "Try again" cannot fix it, so offer the connect step itself.
   // The connect flow ends by opening the league again, which loads it fresh.
   const loginPlatform = message ? loginNeededFor(message) : null;
   if (loginPlatform) {
     const copy = LOGIN_NEEDED_COPY[loginPlatform];
-    return (
-      <View style={[styles.container, compact && styles.compact]} accessibilityRole="alert" testID={`error-state-login-${loginPlatform}`}>
-        <IconCircle name="lock-closed-outline" color={colors.warning} size={compact ? 40 : 56} iconSize={compact ? 20 : 26} />
-        <AppText style={styles.title}>{copy.title}</AppText>
-        <AppText style={styles.message}>{copy.body}</AppText>
-        <Button
-          label={copy.action}
-          onPress={() => {
-            if (navigationRef.isReady()) navigationRef.navigate('Home', { openAddLeague: true, connectPlatform: loginPlatform });
-          }}
-          style={styles.button}
-        />
-      </View>
-    );
+    return card(`error-state-login-${loginPlatform}`, copy.title, copy.body, {
+      label: copy.action,
+      main: true,
+      onPress: () => {
+        if (navigationRef.isReady()) navigationRef.navigate('Home', { openAddLeague: true, connectPlatform: loginPlatform });
+      },
+    });
   }
   // Bad days with a better next step than "Try again": the session ended (clean re-login) or the league is gone (pick another).
   if ((kind === 'session' || kind === 'league_gone') && !compact) {
@@ -82,38 +88,44 @@ export default function ErrorState({
       if (session) void auth?.signOut();
       else if (navigationRef.isReady()) navigationRef.navigate('Home');
     };
+    return card(session ? 'error-state-session' : 'error-state-league-gone', session ? SESSION_EXPIRED_TITLE : LEAGUE_GONE_TITLE, session ? SESSION_EXPIRED_BODY : LEAGUE_GONE_BODY, {
+      label: session ? SESSION_EXPIRED_ACTION : LEAGUE_GONE_ACTION,
+      main: true,
+      onPress: goBack,
+    });
+  }
+  if (compact) {
+    const cause = message && !isGenericCause(message) ? message : null;
     return (
-      <View style={styles.container} accessibilityRole="alert" testID={session ? 'error-state-session' : 'error-state-league-gone'}>
-        <IconCircle name="lock-closed-outline" color={colors.warning} size={56} iconSize={26} />
-        <AppText style={styles.title}>{session ? SESSION_EXPIRED_TITLE : LEAGUE_GONE_TITLE}</AppText>
-        <AppText style={styles.message}>{session ? SESSION_EXPIRED_BODY : LEAGUE_GONE_BODY}</AppText>
-        <Button label={session ? SESSION_EXPIRED_ACTION : LEAGUE_GONE_ACTION} onPress={goBack} style={styles.button} />
-      </View>
+      <GlassCard style={styles.row} padding="none">
+        <View accessibilityRole="alert" style={styles.rowText}>
+          <AppText style={styles.rowTitle}>{title}</AppText>
+          {cause ? <AppText style={styles.rowCause}>{cause}</AppText> : null}
+        </View>
+        {onRetry ? (
+          <PressableScale onPress={onRetry} accessibilityRole="button" accessibilityLabel={retryLabel} style={styles.rowAction}>
+            <AppText style={styles.rowActionText}>{retryLabel}</AppText>
+          </PressableScale>
+        ) : null}
+      </GlassCard>
     );
   }
-  return (
-    <View style={[styles.container, compact && styles.compact]} accessibilityRole="alert">
-      <IconCircle name={icon} color={colors.warning} size={compact ? 40 : 56} iconSize={compact ? 20 : 26} />
-      <AppText style={styles.title}>{title}</AppText>
-      {message ? <AppText style={styles.message}>{message}</AppText> : null}
-      {onRetry ? <Button label={retryLabel} onPress={onRetry} style={styles.button} /> : null}
-      <HelpLink context={{ topic: 'error_state', detail: message }} />
-    </View>
-  );
+  return card(undefined, title, message, onRetry ? { label: retryLabel, onPress: onRetry, main: false } : undefined);
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    container: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: spacing.xxl,
-      paddingHorizontal: spacing.xl,
-      gap: spacing.xs,
-    },
-    compact: { paddingVertical: spacing.lg },
-    title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', marginTop: spacing.sm },
-    message: { fontSize: FS.bodySm, color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-    button: { marginTop: spacing.md, paddingVertical: spacing.sm },
+    card: { alignSelf: 'stretch', paddingVertical: spacing.lg },
+    body: { minWidth: 0, alignItems: 'flex-start', gap: spacing.xs },
+    title: { fontSize: FS.titleSm, lineHeight: 22, fontWeight: '700', color: colors.textPrimary },
+    message: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
+    button: { marginTop: spacing.sm, alignSelf: 'flex-start' },
+    help: { alignSelf: 'flex-start' },
+    row: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: layout.touchMin, paddingLeft: layout.cardPadding },
+    rowText: { flex: 1, minWidth: 0, paddingVertical: spacing.sm },
+    rowTitle: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: '700', color: colors.textPrimary },
+    rowCause: { fontSize: FS.caption, lineHeight: 16, color: colors.textSecondary },
+    rowAction: { minHeight: layout.touchMin, paddingHorizontal: layout.cardPadding, alignItems: 'center', justifyContent: 'center' },
+    rowActionText: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },
   });
 }

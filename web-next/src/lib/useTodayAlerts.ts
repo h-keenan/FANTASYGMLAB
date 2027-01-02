@@ -47,6 +47,6 @@ export function useTodayAlerts(leagueId: string, userId: string, enabled: boolea
   const notice = data?.reason ? alertsReasonMessage(data.reason) : null;
   const all: AlertItem[] = data && !notice ? overlayPendingAlertReads(userId, leagueId, data.items) : [];
   const items = data && !notice ? all.filter(keepInRosterAlerts) : null;
-  const unavailable = !hasFeed ? notAvailableMessage(leagueId) : failed ? "News could not load. Try again soon." : notice || null;
+  const unavailable = !hasFeed ? notAvailableMessage(leagueId) : failed ? "News didn't load. Try again soon." : notice || null;
   return { data, items, unavailable, userId, reload: load, failed };
 }

@@ -78,7 +78,7 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
           if (!cancelled) setLoad(loadSucceeded(result));
         })
         .catch((err) => {
-          if (!cancelled) setLoad((cur) => loadFailed(cur, toUserErrorMessage(err, 'Could not load the leaderboard.')));
+          if (!cancelled) setLoad((cur) => loadFailed(cur, toUserErrorMessage(err, "The leaderboard didn't load.")));
         });
       return () => {
         cancelled = true;
@@ -91,7 +91,7 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <ErrorState
-          title="Couldn't load the leaderboard"
+          title="The leaderboard didn't load"
           message={load.message}
           onRetry={() => {
             setLoad(LOAD_LOADING);
@@ -123,15 +123,13 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
         />
         {!data.configured ? (
           <EmptyState
-            icon="cloud-offline-outline"
             title="Leaderboard unavailable"
             subtitle="The leaderboard isn't available right now. Check back later."
           />
         ) : entries.length === 0 ? (
           <EmptyState
-            icon="people-outline"
             title="No leaguemates here yet"
-            subtitle="Nobody else in this league has a FantasyDesk account yet. Invite your leaguemates to start a leaderboard."
+            subtitle="Nobody else in this league has a FantasyDesk account yet."
             actionLabel="Invite leaguemates"
             onPressAction={onInvite}
           />

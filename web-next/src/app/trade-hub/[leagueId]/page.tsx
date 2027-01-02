@@ -81,7 +81,7 @@ function TradeHubLoader({ leagueId, leagueName, lens, highlightPlayerId }: { lea
     },
     leagueId,
     lens,
-    (err) => toUserErrorMessage(err, "Couldn't load Trade Hub."),
+    (err) => toUserErrorMessage(err, "Trade Hub didn't load."),
   );
 
   if (load.state.status === "loading") {

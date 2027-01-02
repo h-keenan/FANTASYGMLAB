@@ -143,7 +143,7 @@ function SeasonSimLoader({ leagueId, lens }: { leagueId: string; lens: Valuation
     (signal) => api.getGamesSeasonSim(leagueId, lens, signal),
     `${leagueId}|${lens}`,
     0,
-    "Couldn't load the simulator.",
+    "The simulator didn't load.",
   );
   if (state.status === "error") return <ErrorState message={state.message} onRetry={retry} />;
   if (state.status === "loading") return <Loading label="the simulation" />;
@@ -487,7 +487,7 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
     (signal) => api.getGamesPickem(leagueId, requestedWeek, signal),
     leagueId,
     `${requestedWeek ?? "current"}:${sync}`,
-    "Couldn't load Pick'em.",
+    "Pick'em didn't load.",
   );
   // A pick shows at once on top of the loaded week; the overlay belongs to that one answer and falls away when a newer one lands.
   const [overlay, setOverlay] = useState<{ base: GamesPickemResponse; picks: [string, string][] } | null>(null);

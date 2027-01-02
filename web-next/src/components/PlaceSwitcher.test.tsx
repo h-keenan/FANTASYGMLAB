@@ -198,7 +198,7 @@ describe("the switcher", () => {
     await waitFor(() => expect(rows().map((r) => r.textContent).join("|")).toMatch(/Office League/));
     expect(screen.queryByTestId("league-switcher-error")).toBeNull();
     simSide();
-    expect(await screen.findByTestId("sim-switcher-error")).toHaveTextContent("Couldn't load your Fantasy Sim leagues");
+    expect(await screen.findByTestId("sim-switcher-error")).toHaveTextContent("Your Fantasy Sim leagues didn't load");
     expect(rows().map((r) => r.textContent).join("|")).not.toMatch(/Sunday Crew|Dynasty · 12/);
     expect(rowFor(/Fantasy Sim home/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
@@ -211,7 +211,7 @@ describe("the switcher", () => {
     saved([], { message: "boom" });
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
-    expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent("Couldn't load your leagues");
+    expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent("Your leagues didn't load");
     // Real leagues failing leaves the Fantasy Sim side usable.
     simSide();
     expect(await screen.findByRole("button", { name: /Fantasy Sim home/ })).toBeInTheDocument();

@@ -151,7 +151,6 @@ export function CommunityBody({ header }: { header?: React.ReactNode }) {
               <CommunityTradesFeed trades={feed.trades} reactionEmoji={feed.reaction_emoji} onReact={handleReact} />
             ) : (
               <EmptyState
-                icon="people-circle-outline"
                 title={COMMUNITY_EMPTY_TITLE}
                 subtitle={COMMUNITY_EMPTY_SUBTITLE}
                 actionLabel={lastLeague ? 'Analyze a trade of your own' : undefined}
@@ -166,7 +165,7 @@ export function CommunityBody({ header }: { header?: React.ReactNode }) {
           </>
         ) : null}
         {failed ? (
-          <ErrorState compact title="Couldn't load the feed" onRetry={() => void load(false)} />
+          <ErrorState compact title="The feed didn't load" onRetry={() => void load(false)} />
         ) : shared && shared.available ? (
           <>
             <SectionHeading

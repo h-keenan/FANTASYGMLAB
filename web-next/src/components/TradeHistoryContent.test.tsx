@@ -48,7 +48,7 @@ describe("TradeHistoryContent", () => {
     render(<TradeHistoryContent data={data} />);
     expandAll();
 
-    expect(screen.getByText("No trade history yet. Confirm a trade to see it here.")).toBeInTheDocument();
+    expect(screen.getByText("No trade history yet")).toBeInTheDocument();
   });
 
   it("renders a confirmed trade's partner, date, and send/receive assets", () => {

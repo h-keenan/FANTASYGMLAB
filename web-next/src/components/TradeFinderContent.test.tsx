@@ -457,7 +457,7 @@ describe("TradeFinderContent", () => {
     });
 
     expect(screen.queryByText(/No realistic trades found/)).not.toBeInTheDocument();
-    expect(screen.getByText("The search hit a problem.")).toBeInTheDocument();
+    expect(screen.getByText("The trade search didn't finish")).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     });

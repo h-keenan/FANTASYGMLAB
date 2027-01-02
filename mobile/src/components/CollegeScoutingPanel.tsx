@@ -176,7 +176,7 @@ export default function CollegeScoutingPanel({
       setProspects((prev) => [...prev, ...result.prospects.filter((row) => !prev.some((p) => p.id === row.id))]);
       setTotal(result.total ?? total);
     } catch (err) {
-      if (mine === requestId.current) setError(toUserErrorMessage(err, 'Could not load more prospects.'));
+      if (mine === requestId.current) setError(toUserErrorMessage(err, "More prospects didn't load."));
     } finally {
       if (mine === requestId.current) setLoadingRows(false);
     }
@@ -254,9 +254,8 @@ export default function CollegeScoutingPanel({
       <View style={styles.panel}>
         {controls()}
         <EmptyState
-          icon="school-outline"
-          title={catalogAvailable ? 'No prospects yet' : "College Scouting isn't available right now"}
-          subtitle={catalogAvailable ? "We're still adding prospects." : "The prospect list didn't load. Try again in a few minutes."}
+          title={catalogAvailable ? 'No prospects yet' : "The prospect list didn't load"}
+          subtitle={catalogAvailable ? "We're still adding prospects." : "Try again in a few minutes."}
         />
       </View>
     );
@@ -301,7 +300,7 @@ export default function CollegeScoutingPanel({
         <AppText style={styles.lensNote}>Prospects that fit a position you need or a round you hold are listed first and tagged. Same prospects and grades as Best available.</AppText>
       ) : null}
       {!ownListsOk && !error ? <RefreshFailedStrip text={PROSPECT_OWN_LISTS_DOWN} onRetry={() => void load()} /> : null}
-      {error ? <ErrorState compact title="Couldn't load prospects" message={error} onRetry={() => void load()} /> : null}
+      {error ? <ErrorState compact title="Prospects didn't load" message={error} onRetry={() => void load()} /> : null}
       <ListSummary<ProspectSortKey>
         testID="prospect-showing"
         count={loadingRows && visible.length === 0 ? null : total}
@@ -314,7 +313,7 @@ export default function CollegeScoutingPanel({
       ) : null}
       {visible.length === 0 && !loadingRows && !error && !(filter === 'watchlist' && !ownListsOk) ? (
         filter === 'watchlist' && debouncedSearch === '' && position === 'All' ? (
-          <EmptyState icon="star-outline" title="No prospects followed yet" subtitle="Tap the star on any prospect to follow them here." />
+          <EmptyState title="You don't follow any prospects" subtitle="Follow one and we track them here." actionLabel="See all prospects" actionVariant="secondary" onPressAction={() => setFilter('all')} />
         ) : (
           <ListEmpty
             query={debouncedSearch}

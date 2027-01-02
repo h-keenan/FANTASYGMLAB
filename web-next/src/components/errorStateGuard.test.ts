@@ -11,7 +11,7 @@ const ALLOWED: Record<string, string> = {
   "ErrorState.tsx": "the shared component itself",
 };
 
-const HAND_ROLLED = /<p[^>]*role="alert"[^>]*>[^<]*(Could not load|Couldn't load|Failed to load)/;
+const HAND_ROLLED = /<p[^>]*role="alert"[^>]*>[^<]*(Could not load|Couldn't load|Failed to load|[^<]* didn't load)/;
 
 describe("ErrorState guard", () => {
   it("has no hand-rolled load-failure paragraphs", () => {

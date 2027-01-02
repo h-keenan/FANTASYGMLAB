@@ -142,7 +142,7 @@ export function TradeHistoryContent({
       {data.outcomes.length === 0 ? (
         <>
           <VerdictScorecard />
-          <EmptyState title="No trade history yet. Confirm a trade to see it here.">
+          <EmptyState title="No trade history yet">
             <div className="mt-2">
               <LeagueLinkStep step="trade-analyzer" label="Analyze a trade" pickLabel="Pick a league to analyze a trade" variant="primary" />
             </div>

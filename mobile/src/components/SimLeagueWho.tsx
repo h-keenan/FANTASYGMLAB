@@ -76,7 +76,7 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
         text.trim() || pos !== 'ALL' || onlyBlock ? (
           <ListEmpty query={text} position={onlyBlock ? null : pos} filtersOn={pos !== 'ALL' || onlyBlock ? 1 : 0} onClearSearch={() => setText('')} onClearFilters={() => { setPos('ALL'); setOnlyBlock(false); }} />
         ) : (
-          <EmptyState icon="search-outline" title="No rostered players yet" subtitle="Free agents are on the Players tab." />
+          <EmptyState title="No rostered players yet" subtitle="Free agents are on the Players tab." />
         )
       ) : (
         <View>

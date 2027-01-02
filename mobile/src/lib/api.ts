@@ -5893,7 +5893,7 @@ export const api = {
   getCommunityTrades: () =>
     authorizedFetch<CommunityTradesResponse>('/v1/community/trades').then((r) => {
       // "unavailable" = the feed could not be read safely (the opt-out list or the player directory): Try again, never "no trades yet".
-      if (r && r.ok === false) throw new ApiError(503, "We couldn't load the feed. Try again in a moment.", 'community_unavailable');
+      if (r && r.ok === false) throw new ApiError(503, "The feed didn't load. Try again in a moment.", 'community_unavailable');
       return normalizeCommunityTrades(r) as unknown as CommunityTradesResponse;
     }),
   reactToCommunityTrade: (outcomeId: string, emoji: string, action: 'add' | 'remove') =>

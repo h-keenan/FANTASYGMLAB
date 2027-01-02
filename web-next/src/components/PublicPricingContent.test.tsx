@@ -21,7 +21,7 @@ describe("PublicPricingContent", () => {
     const { container } = render(<PublicPricingContent />);
 
     expect(screen.getByRole("heading", { name: "Make the right call every week" })).toBeInTheDocument();
-    expect(await screen.findByText("Plans could not load. Check your connection and try again.")).toBeInTheDocument();
+    expect(await screen.findByText("Plans didn't load")).toBeInTheDocument();
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     expect(container.textContent).not.toMatch(/\$\d/);
     // The enforced Free vs Pro rows are on the page, not hidden.

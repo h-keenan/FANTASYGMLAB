@@ -62,7 +62,7 @@ export default function PortfolioExposurePanel() {
     return (
       <ErrorState
         compact
-        title="Couldn't load exposure"
+        title="Exposure didn't load"
         message={query.error instanceof SavedLeaguesUnreadableError ? SAVED_LEAGUES_UNAVAILABLE_COPY.message : toUserErrorMessage(query.error, 'Try again in a moment.')}
         onRetry={() => void query.refetch()}
       />

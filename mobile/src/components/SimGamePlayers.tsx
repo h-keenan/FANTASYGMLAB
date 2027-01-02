@@ -197,7 +197,6 @@ export function SimPlayerBrowser({
         <SkeletonCard rows={6} />
       ) : state === 'error' ? (
         <EmptyState
-          icon="cloud-offline-outline"
           title={SIM_LOAD_ERROR.players}
           subtitle="Check your connection and try again."
           actionLabel="Try again"
@@ -219,7 +218,7 @@ export function SimPlayerBrowser({
             }}
           />
         ) : (
-          <EmptyState icon="search-outline" title={emptyTitle} subtitle="Nothing to show yet." />
+          <EmptyState title={emptyTitle} subtitle="Nothing to show yet." />
         )
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
@@ -435,14 +434,14 @@ function SimOutlookSection({ player, detail, seasonLabel, model = true }: { play
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(), []);
   const body = detail.data;
-  if (detail.failed) return <EmptyState icon="alert-circle-outline" title={SIM_LOAD_ERROR.outlook} subtitle="Check your connection and try again." actionLabel={detail.retry ? 'Try again' : undefined} onPressAction={detail.retry} />;
+  if (detail.failed) return <EmptyState title={SIM_LOAD_ERROR.outlook} subtitle="Check your connection and try again." actionLabel={detail.retry ? 'Try again' : undefined} onPressAction={detail.retry} />;
   if (!body) return <SkeletonCard rows={2} />;
   const ros = body.ros ?? null;
   const series = simWeeklySeries(body);
   const band = series.projection;
   const actual = series.weeks;
   const availability = ros ? simAvailabilityLine(ros) : null;
-  if (!(actual.length > 0 || band || ros)) return <EmptyState icon="trending-up-outline" title={model ? 'No outlook yet' : 'No games yet'} subtitle={model ? 'Projections appear once the season starts.' : 'His points by week appear after his games are final.'} />;
+  if (!(actual.length > 0 || band || ros)) return <EmptyState title={model ? 'No outlook yet' : 'No games yet'} subtitle={model ? 'Projections appear once the season starts.' : 'His points by week appear after his games are final.'} />;
   const tiles = simOutlookTiles(ros);
   return (
     <View style={styles.overlay}>

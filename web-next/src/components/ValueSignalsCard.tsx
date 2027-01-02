@@ -47,7 +47,7 @@ export function ValueSignalsCard({ leagueId }: { leagueId: string }) {
     return (
       <ErrorState
         compact
-        message="Could not load buy low and sell high"
+        message="Buy low and sell high didn't load"
         onRetry={() => {
           setFailed(false);
           setAttempt((n) => n + 1);

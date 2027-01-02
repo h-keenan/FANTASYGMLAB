@@ -61,7 +61,7 @@ describe("NFL game page", () => {
   it("offers Try again when the key players fail, and shows them after", async () => {
     vi.mocked(api.getGameKeyPlayers).mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValue(keys as never);
     render(<NflGamePage />);
-    expect(await screen.findByText("We couldn't load the key players for this game.")).toBeInTheDocument();
+    expect(await screen.findByText("The key players for this game didn't load.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByTestId("game-key-player-2")).toBeInTheDocument();
   });

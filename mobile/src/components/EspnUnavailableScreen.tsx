@@ -30,7 +30,6 @@ export default function EspnUnavailableScreen({
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
       <EmptyState
-        icon="construct-outline"
         title={notAvailableMessage(leagueId)}
         subtitle={`${leagueName} is ${importedPlatformLabel(leagueId) === 'ESPN' ? 'an' : 'a'} ${importedPlatformLabel(leagueId) || 'ESPN'} league. This screen needs league data FantasyDesk can only read from Sleeper so far. Today, Matchup, My Team, Trade Analyzer, Players and League Rankings work for it now.`}
         // Only screens the league's platform can open are offered, so a button never lands on this page again.

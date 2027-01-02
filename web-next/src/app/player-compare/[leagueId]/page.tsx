@@ -86,7 +86,7 @@ function PlayerCompareLoader({
     },
     leagueId,
     `${lens}|${playerAId}|${playerBId}`,
-    (err) => toUserErrorMessage(err, "Couldn't load Player Compare."),
+    (err) => toUserErrorMessage(err, "Player Compare didn't load."),
   );
 
   if (load.state.status === "loading") return <LoadingScreen label="Player Compare" layout="detail" wide />;

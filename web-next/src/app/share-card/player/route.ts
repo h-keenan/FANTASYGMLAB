@@ -54,7 +54,7 @@ export async function GET(request: Request): Promise<Response> {
     );
   } catch (error) {
     const status = error instanceof UpstreamError ? error.status : 502;
-    return jsonError(status, error instanceof Error ? error.message : "Could not load this player.");
+    return jsonError(status, error instanceof Error ? error.message : "This player didn't load.");
   }
 
   let player = (rankings.players ?? []).find((candidate) => candidate.player_id === playerId);

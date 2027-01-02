@@ -67,7 +67,7 @@ export function TradeOfferContent({
         if (isCurrent()) setResult(value);
       })
       .catch((err) => {
-        if (isCurrent()) setError(toUserErrorMessage(err, "Could not build an offer."));
+        if (isCurrent()) setError(toUserErrorMessage(err, "The offer didn't build"));
       });
   }, [gate, leagueId, playerId, lens]);
 
@@ -79,7 +79,7 @@ export function TradeOfferContent({
   if (error) {
     return (
       <main className="page-shell page-shell-desk">
-        <EmptyState title="Could not build an offer." subtitle={error} actionLabel="Try again" onAction={load} />
+        <EmptyState title="The offer didn't build" subtitle={error} actionLabel="Try again" onAction={load} />
       </main>
     );
   }
@@ -110,7 +110,7 @@ export function TradeOfferContent({
       </header>
 
       {result.status === "error" ? (
-        <EmptyState title="The search hit a problem." subtitle={result.headline} actionLabel="Try again" onAction={load} />
+        <EmptyState title="The trade search didn't finish" subtitle={result.headline} actionLabel="Try again" onAction={load} />
       ) : result.offers.length === 0 ? (
         <EmptyState
           title="No offer to show"

@@ -52,7 +52,7 @@ function RowSparkline({ playerId, name }: { playerId: string; name: string }) {
       </span>
       {history === undefined && failed ? (
         <span className="flex items-center gap-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
-          Couldn&apos;t load his history.
+          His history didn&apos;t load.
           <button
             type="button"
             className="text-xs font-bold"

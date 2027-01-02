@@ -122,7 +122,7 @@ describe("reading the answer", () => {
   it("reason messages are plain, with the server's words as the fallback", () => {
     assert.equal(gauntletReasonMessage("starting_now"), "The Gauntlet is about to start. Try again in a minute.");
     assert.equal(gauntletReasonMessage("odd", "Written for people."), "Written for people.");
-    assert.equal(gauntletReasonMessage("odd", "Request failed (500)"), "Could not load The Gauntlet. Try again.");
+    assert.equal(gauntletReasonMessage("odd", "Request failed (500)"), "The Gauntlet didn't load. Try again.");
   });
 
   it("reads again at the next moment the stage can change", () => {

@@ -56,10 +56,10 @@ export default function AccountPage() {
   const ready = !authLoading && userId !== null;
   const subject = ready ? userId : "waiting";
   const wait = <T,>(read: () => Promise<T>): Promise<T> => (ready ? read() : new Promise<T>(() => {}));
-  const meLoad = useRefreshableLoad(() => wait(() => api.getMe()), subject, 0, (err) => toUserErrorMessage(err, "Could not load your account."));
-  const communityLoad = useRefreshableLoad(() => wait(() => api.getCommunityPreferences()), subject, 0, "Could not load this setting.");
-  const pushLoad = useRefreshableLoad(() => wait(() => api.getPushPreferences()), subject, 0, "Could not load your notification settings.");
-  const referralLoad = useRefreshableLoad(() => wait(() => api.getMyReferralCode()), subject, 0, (err) => toUserErrorMessage(err, "Could not load your invite link."));
+  const meLoad = useRefreshableLoad(() => wait(() => api.getMe()), subject, 0, (err) => toUserErrorMessage(err, "Your account didn't load."));
+  const communityLoad = useRefreshableLoad(() => wait(() => api.getCommunityPreferences()), subject, 0, "This setting didn't load.");
+  const pushLoad = useRefreshableLoad(() => wait(() => api.getPushPreferences()), subject, 0, "Your notification settings didn't load.");
+  const referralLoad = useRefreshableLoad(() => wait(() => api.getMyReferralCode()), subject, 0, (err) => toUserErrorMessage(err, "Your invite link didn't load."));
 
   // Optimistic overrides on top of what was read; cleared when the read lands again.
   const [communityOverride, setCommunityOverride] = useState<boolean | null>(null);

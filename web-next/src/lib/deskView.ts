@@ -300,7 +300,7 @@ export function eventHeadline(event: DeskEvent): DeskHeadline {
 export function deskHeadline(input: DeskHeadlineInput): DeskHeadline {
   const { glance, moves, live, now } = input;
   if (!glance) {
-    return { kind: 'unavailable', title: 'Your Desk could not load', lead: null, detail: 'Check your connection, then pull down to try again.', flashTeam: null };
+    return { kind: 'unavailable', title: "Your Desk didn't load", lead: null, detail: 'Check your connection, then pull down to try again.', flashTeam: null };
   }
   const leagues = glance.leagues ?? [];
   const isLive = live?.state === 'live' || leagues.some((l) => l.matchup?.status === 'live');
@@ -499,9 +499,9 @@ export function deskAvailability(s: AvailabilityInput): DeskAvailability {
     moves,
     players,
     shared,
-    gamesNote: one(games, 'Live scores are not available right now.', 'Scores could not load. Pull down to try again.'),
-    movesNote: one(moves, 'Moves are not available right now.', 'Moves could not load. Pull down to try again.'),
-    playersNote: one(players, 'Your players are not available right now.', 'Your players could not load. Pull down to try again.'),
+    gamesNote: one(games, 'Live scores are not available right now.', "Scores didn't load. Pull down to try again."),
+    movesNote: one(moves, 'Moves are not available right now.', "Moves didn't load. Pull down to try again."),
+    playersNote: one(players, 'Your players are not available right now.', "Your players didn't load. Pull down to try again."),
   };
 }
 

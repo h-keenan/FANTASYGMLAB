@@ -83,7 +83,7 @@ export default function NewsDigest({
       {chip ? <AppText style={styles.muted} testID="news-headline-chip">{chip}</AppText> : null}
       {digest.rows.length === 0 ? (
         <AppText style={styles.muted} testID="news-roster-empty">
-          {reasonNote ?? (hasRoster ? 'No news on your players for this filter.' : 'No news on your players right now.')}
+          {reasonNote ?? (hasRoster ? 'No news on your players for this filter.' : "No news on your players")}
         </AppText>
       ) : null}
       <NewsFeed view={view} />

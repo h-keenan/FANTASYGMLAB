@@ -31,7 +31,7 @@ describe("RecapWeekView week change", () => {
     // While the answer is on its way the picker already names the week being loaded.
     expect(screen.getByRole("combobox", { name: "Recap week" })).toHaveValue("3");
     fail(new Error("offline"));
-    expect(await screen.findByTestId("recap-week-failed")).toHaveTextContent("Couldn't load week 3. Showing week 5.");
+    expect(await screen.findByTestId("recap-week-failed")).toHaveTextContent("Week 3 didn't load. Showing week 5.");
     expect(screen.getByRole("combobox", { name: "Recap week" })).toHaveValue("5");
     expect(screen.getByText("Week 5 recap")).toBeInTheDocument();
     get.mockResolvedValueOnce(recapFor(3));

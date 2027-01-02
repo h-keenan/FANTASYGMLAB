@@ -27,7 +27,7 @@ describe("SimRealHistory failure states (silent-failures audit)", () => {
     getPlayerCareer.mockRejectedValueOnce(new Error("boom")).mockResolvedValue({ ok: true, seasons: [season] });
     getPlayerWeeklyStats.mockResolvedValue({ ok: true, season: 2025, weeks: [], stats_available: true });
     render(<SimRealHistory playerId="9" asOf={2025} />);
-    expect(await screen.findByText("Could not load past seasons", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText("Past seasons didn't load", {}, { timeout: 5000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByTestId("sim-real-history", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(getPlayerCareer).toHaveBeenCalledTimes(2);

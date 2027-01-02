@@ -423,7 +423,7 @@ describe("PlayerQuickView", () => {
     await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player detail/ })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("tab", { name: "Stats" }));
 
-    expect(screen.queryByText(/Couldn.t load this player/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/This player's detail didn't load/)).not.toBeInTheDocument();
   });
 
   it("a failed quick view still shows the error for a real player but never inside a sim player's own tabs", async () => {
@@ -432,7 +432,7 @@ describe("PlayerQuickView", () => {
 
     const real = render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
     fireEvent.click(await screen.findByRole("tab", { name: "Stats" }));
-    expect(await screen.findByText(/Couldn.t load this player/)).toBeInTheDocument();
+    expect(await screen.findByText(/This player's detail didn't load/)).toBeInTheDocument();
     real.unmount();
 
     window.sessionStorage.clear();
@@ -440,7 +440,7 @@ describe("PlayerQuickView", () => {
     await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("4046", null));
     fireEvent.click(await screen.findByRole("tab", { name: "Stats" }));
     expect(await screen.findByText("sim stats")).toBeInTheDocument();
-    expect(screen.queryByText(/Couldn.t load this player/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/This player's detail didn't load/)).not.toBeInTheDocument();
   });
 
   it("never calls the real endpoints for a sim player whose id is not a Sleeper id", async () => {

@@ -652,7 +652,7 @@ describe("MyTeamContent when the league could not be read", () => {
     const calls: string[] = [];
     const unread: MyTeamResponse = { ok: true, reason: "league_not_found", starters: [], bench: [] };
     render(<MyTeamContent leagueId="yahoo:461.l.12345:2026" leagueName="Y" myTeam={unread} needs={null} teamRanking={null} leagueSize={10} onRetry={() => calls.push("retry")} />);
-    expect(screen.getByText("We couldn't read this Yahoo league just now. Try again.")).toBeInTheDocument();
+    expect(screen.getByText("We couldn't read this Yahoo league just now.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(calls).toEqual(["retry"]);
   });

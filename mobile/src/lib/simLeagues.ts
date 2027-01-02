@@ -361,7 +361,7 @@ export function awayWarning(away: LeagueAway | null | undefined): { title: strin
   };
 }
 export const LEAGUE_NAME_HIDDEN_NOTE = "Other people see your team as Team N for now. A founder is looking at the name.";
-export const LEAGUE_LOAD_ERROR = "Could not load this league. Try again.";
+export const LEAGUE_LOAD_ERROR = "This league didn't load. Try again.";
 export const LEAGUE_REFRESH_ERROR = "Could not refresh. Showing what we had.";
 export const LEAGUE_SEASON_DAYS = 17;
 export const LEAGUE_FA_PAGE_SIZE = 25;

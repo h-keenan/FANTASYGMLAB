@@ -326,7 +326,7 @@ describe("GmPlanContent", () => {
     const quiet: GmPlanResponse = { ok: true, quiet: true, reason: "", focus_areas: [], is_premium: true, upsell: null };
     render(<GmPlanContent leagueName="Dynasty Overlords" data={quiet} />);
 
-    expect(screen.getByText("Not enough to build a GM Plan yet.")).toBeInTheDocument();
+    expect(screen.getByText("No GM Plan yet")).toBeInTheDocument();
   });
 
   it("shows the premium upsell instead of a plan for a Free caller", () => {
@@ -341,7 +341,7 @@ describe("GmPlanContent", () => {
     render(<GmPlanContent leagueName="Dynasty Overlords" data={locked} />);
 
     expect(screen.getByRole("heading", { name: "Your season-arc roadmap" })).toBeInTheDocument();
-    expect(screen.queryByText("Not enough to build a GM Plan yet.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No GM Plan yet")).not.toBeInTheDocument();
     // A real regression this PR fixes: PremiumUpsellCard renders its own
     // <main> by default, and this component already has its own — nesting
     // one inside the other is invalid HTML. `bare` must be passed here.
@@ -513,7 +513,7 @@ describe("GmPlanContent", () => {
           onRetryRankings={retry}
         />,
       );
-      expect(screen.getByTestId("protected-unread")).toHaveTextContent("Couldn't load your protected players");
+      expect(screen.getByTestId("protected-unread")).toHaveTextContent("Your protected players didn't load");
       expect(screen.queryByText(/No protected players yet/)).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
       expect(retry).toHaveBeenCalled();
@@ -575,7 +575,7 @@ describe("GmPlanContent", () => {
         />,
       );
 
-      expect(screen.getByText("No roster players found for this league.")).toBeInTheDocument();
+      expect(screen.getByText("No roster players found")).toBeInTheDocument();
     });
 
     it("omits the section entirely when no myTeam is passed", () => {
@@ -791,7 +791,7 @@ describe("GmPlanContent concept structure", () => {
     };
     render(<GmPlanContent leagueName="L" data={none} {...props} />);
     openStep("trades");
-    expect(screen.getByText("No trade ideas right now.")).toBeInTheDocument();
+    expect(screen.getAllByText("No trade ideas right now").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Open Trade Hub" })).toBeInTheDocument();
   });
 });

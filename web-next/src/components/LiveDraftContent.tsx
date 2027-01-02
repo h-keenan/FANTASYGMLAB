@@ -423,7 +423,7 @@ function RankingsBoard({
         Every undrafted player, reranked for this league and your roster. Tap Compare for the full breakdown.
       </p>
       {visible.length === 0 ? (
-        <EmptyState title="No available players are loaded yet." />
+        <EmptyState title="No players loaded yet" />
       ) : (
         <div className="flex flex-col">
           {visible.map((row) => (
@@ -624,11 +624,11 @@ export function LiveDraftContent({
                         { key: "pos", text: [state.recommendations[0].position, state.recommendations[0].team].filter(Boolean).join(" · ") },
                         state.recommendations.length > 1 ? { key: "alt", text: `${state.recommendations.length - 1} also consider`, tone: "muted" } : null,
                       ]
-                    : [{ key: "none", text: "No recommendations are available yet.", tone: "muted" }]
+                    : [{ key: "none", text: "No recommendations yet", tone: "muted" }]
                 }
               >
                 {state.recommendations.length === 0 ? (
-                  <EmptyState title="No recommendations are available yet." />
+                  <EmptyState title="No recommendations yet" />
                 ) : (
                   <div className="flex flex-col gap-3">
                     <RecommendationCard rec={state.recommendations[0]} primary />
@@ -699,14 +699,14 @@ export function LiveDraftContent({
                         { key: "last", text: `Latest: ${state.pick_rows[state.pick_rows.length - 1].round_pick} ${abbreviatePlayerName(state.pick_rows[state.pick_rows.length - 1].player_name)}` },
                         state.pick_rows.some((row) => row.is_mine) ? { key: "mine", text: `${state.pick_rows.filter((row) => row.is_mine).length} yours`, tone: "accent" } : null,
                       ]
-                    : [{ key: "none", text: "No picks have been logged yet.", tone: "muted" }]
+                    : [{ key: "none", text: "No picks logged yet", tone: "muted" }]
                 }
               >
                 <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
                   Latest pick and your picks are highlighted.
                 </p>
                 {state.pick_rows.length === 0 ? (
-                  <EmptyState title="No picks have been logged yet." subtitle="This board will fill as Sleeper reports selections." />
+                  <EmptyState title="No picks logged yet" subtitle="This board fills as Sleeper reports selections." />
                 ) : (
                   <div className="flex flex-col">
                     {[...state.pick_rows].reverse().map((row) => (

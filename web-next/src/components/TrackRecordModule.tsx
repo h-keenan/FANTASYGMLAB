@@ -73,7 +73,7 @@ export function TrackRecordView({ record }: { record: TrackRecordResponse }) {
 
 export function TrackRecordError({ onRetry }: { onRetry: () => void }) {
   return (
-    <CompactModule id="track-record" title="Your track record" parts={[{ key: "err", text: "Could not load right now", strong: true }]} testId="track-record-error">
+    <CompactModule id="track-record" title="Your track record" parts={[{ key: "err", text: "Didn't load", strong: true }]} testId="track-record-error">
       <RefreshFailedStrip text="Couldn't read your track record." onRetry={onRetry} />
     </CompactModule>
   );

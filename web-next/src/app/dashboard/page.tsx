@@ -47,7 +47,7 @@ export default function DashboardIndexPage() {
   if (failed) {
     return (
       <ErrorState
-        message="We couldn't load your leagues."
+        message="Your leagues didn't load."
         onRetry={() => {
           setFailed(false);
           setAttempt((n) => n + 1);

@@ -243,7 +243,6 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
       <View style={styles.prompt}>
         {sectionRow}
         <EmptyState
-          icon="newspaper-outline"
           title="Pick a league"
           subtitle="Your league's weekly recap, stories and lineup roundup show up here once you open a league."
           actionLabel="Choose a league"
@@ -258,7 +257,6 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
       <View style={styles.prompt}>
         {sectionRow}
         <EmptyState
-          icon="newspaper-outline"
           title={notAvailableMessage(league.leagueId)}
           subtitle={`${league.leagueName} is a ${leaguePlatformName(league.leagueId)} league. The weekly recap, stories and roundup need data FantasyDesk can only read from Sleeper leagues so far.`}
           actionLabel="Choose a league"
@@ -381,7 +379,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
         </View>
       )}
 
-      {error ? <ErrorState compact title="Couldn't load news" message={error} onRetry={() => void load()} /> : null}
+      {error ? <ErrorState compact title="News didn't load" message={error} onRetry={() => void load()} /> : null}
 
       {playerId ? (
         <SectionList {...FOOTER_SCROLL}
@@ -408,9 +406,8 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           ListEmptyComponent={
             !loading && !error ? (
               <EmptyState
-                icon="newspaper-outline"
                 title={feedStatus?.state === 'warming_up' ? 'News is warming up' : 'No news right now'}
-                subtitle={feedStatus?.message || 'Check back later for injury, role, transaction, and off-field updates.'}
+                subtitle={feedStatus?.message || "Injury, role and transaction news shows up here."}
               />
             ) : null
           }
@@ -455,7 +452,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
           refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         >
-          {alertsFailed ? <RefreshFailedStrip text="Couldn't load news on your players." onRetry={() => setAlertsAttempt((n) => n + 1)} testID="news-roster-failed" /> : null}
+          {alertsFailed ? <RefreshFailedStrip text="News on your players didn't load." onRetry={() => setAlertsAttempt((n) => n + 1)} testID="news-roster-failed" /> : null}
           <NewsDigest
             filter={newsFilter}
             alerts={(alerts?.items ?? []).filter((item) => !item.sim_screen)}
@@ -464,9 +461,8 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           />
           {!loading && !error && items.length === 0 && !hasRosterNews ? (
             <EmptyState
-              icon="newspaper-outline"
               title={feedStatus?.state === 'warming_up' ? 'News is warming up' : 'No news right now'}
-              subtitle={feedStatus?.message || 'Check back later for injury, role, transaction, and off-field updates.'}
+              subtitle={feedStatus?.message || "Injury, role and transaction news shows up here."}
             />
           ) : null}
           {!hasRosterNews && lastLeague ? (

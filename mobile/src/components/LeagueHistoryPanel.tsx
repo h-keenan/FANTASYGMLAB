@@ -115,7 +115,7 @@ export default function LeagueHistoryPanel({ leagueId, bottomInset, leading = nu
     queryFn: async () => {
       const response = await api.getLeagueHistory(leagueId, season);
       // An answer without its lists is a failed read, so the page offers a retry instead of drawing it.
-      if (!Array.isArray(response?.seasons) || !Array.isArray(response?.transactions)) throw new Error('Could not load League History.');
+      if (!Array.isArray(response?.seasons) || !Array.isArray(response?.transactions)) throw new Error("League History didn't load.");
       return response;
     },
     enabled: !isRestoring,
@@ -148,7 +148,7 @@ export default function LeagueHistoryPanel({ leagueId, bottomInset, leading = nu
     return (
       <View style={styles.root}>
         {controls}
-        <ErrorState title="Couldn't load league history" message={toUserErrorMessage(query.error, 'Failed to load history.')} onRetry={() => void query.refetch()} />
+        <ErrorState title="League history didn't load" message={toUserErrorMessage(query.error, 'Failed to load history.')} onRetry={() => void query.refetch()} />
       </View>
     );
   }
@@ -165,9 +165,9 @@ export default function LeagueHistoryPanel({ leagueId, bottomInset, leading = nu
       {controls}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: spacing.sm, paddingBottom: bottomInset, paddingTop: spacing.sm }}>
         {data.transactions.length === 0 ? (
-          <EmptyState icon="time-outline" title="No history yet" subtitle={emptyFilterNote('')} />
+          <EmptyState title="No history yet" subtitle={emptyFilterNote('')} />
         ) : shown.length === 0 ? (
-          <EmptyState icon="time-outline" title="Nothing here" subtitle={emptyFilterNote(filter)} />
+          <EmptyState title="Nothing here" subtitle={emptyFilterNote(filter)} />
         ) : (
           shown.map((tx) => <TransactionCard key={tx.transaction_id} tx={tx} leagueId={leagueId} colors={colors} styles={styles} />)
         )}

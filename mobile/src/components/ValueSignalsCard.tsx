@@ -54,7 +54,7 @@ export default function ValueSignalsCard({ leagueId, leagueName }: { leagueId: s
   const data = query.data;
   // A failed load must not make the card silently vanish: say so and offer a retry.
   if (!data && query.isError) {
-    return <ErrorState compact title="Could not load buy low and sell high" onRetry={() => void query.refetch()} />;
+    return <ErrorState compact title="Buy low and sell high didn't load" onRetry={() => void query.refetch()} />;
   }
   if (!data || data.status === 'unavailable') return null;
   const status = signalsStatusMessage(data);

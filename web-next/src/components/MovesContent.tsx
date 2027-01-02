@@ -75,7 +75,7 @@ export function MovesContent({
       {refreshFailed ? <RefreshFailedStrip onRetry={onRefresh} /> : null}
       {saveFailed ? <Note role="alert">That did not save. Try again.</Note> : null}
       {notes.doneUnknown ? <Note>Your checked-off moves could not be loaded, so some may show as open. Try again in a moment.</Note> : null}
-      {notes.empty ? <EmptyState title={notes.empty} topic="today" /> : null}
+      {notes.empty ? <EmptyState title={notes.empty} /> : null}
       {todo.length ? (
         <Surface padding="none">
           {todo.map((m) => (

@@ -26,7 +26,7 @@ export default function PremiumPage() {
     () => (ready ? Promise.all([api.getMe(), api.getBillingPlans()]).then(([me, plans]) => ({ me, plans })) : new Promise(() => {})),
     ready ? "pro" : "waiting",
     0,
-    (err) => toUserErrorMessage(err, "Could not load Pro."),
+    (err) => toUserErrorMessage(err, "Pro didn't load."),
   );
   const loaded = loadData(load.state);
 
@@ -48,7 +48,7 @@ export default function PremiumPage() {
   }
 
   if (load.state.status === "error" || !loaded) {
-    return <ErrorState message={load.state.status === "error" ? load.state.message : "Could not load Pro."} onRetry={load.retry} />;
+    return <ErrorState message={load.state.status === "error" ? load.state.message : "Pro didn't load."} onRetry={load.retry} />;
   }
   const { me, plans } = loaded;
 

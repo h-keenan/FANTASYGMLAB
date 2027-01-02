@@ -149,7 +149,7 @@ export function AlertsBell({
         {!data && !failed ? (
           <SkeletonList label="alerts" count={4} />
         ) : failed ? (
-          <ErrorState bare message="Could not load Alerts." onRetry={load} />
+          <ErrorState bare message="Alerts didn't load." onRetry={load} />
         ) : notice ? (
           <p className="text-sm py-4" style={{ color: "var(--color-text-secondary)" }}>
             {notice}

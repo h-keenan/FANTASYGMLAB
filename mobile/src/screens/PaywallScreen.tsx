@@ -200,7 +200,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         if (!mountedRef.current) return;
         return loadOffering(attempt + 1);
       }
-      setLoadError('Could not load subscription options.');
+      setLoadError("Subscription options didn't load.");
     }
   }, []);
 

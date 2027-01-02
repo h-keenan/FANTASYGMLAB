@@ -112,7 +112,7 @@ describe("ShellHeader", () => {
     saved([], { message: "boom" });
     render(<ShellHeader actions={null} />);
     fireEvent.click(screen.getByTestId("league-identity"));
-    expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent(/Couldn't load your (other )?leagues/);
+    expect(await screen.findByTestId("league-switcher-error")).toHaveTextContent(/Your (other )?leagues didn't load/);
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1)); // each side has its own; only the side showing has its button
     saved([{ league_id: "L1", league_name: "A" }, { league_id: "L2", league_name: "B" }]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));

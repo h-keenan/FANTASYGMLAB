@@ -251,7 +251,7 @@ export function ManagerProfileSheet({
               label: "Overview",
               render: () =>
                 sheetFailed ? (
-                  <RefreshFailedStrip onRetry={retrySheet} text="Couldn't load this team." />
+                  <RefreshFailedStrip onRetry={retrySheet} text="This team didn't load." />
                 ) : !sheet ? (
                   <SkeletonText label="team sheet" lines={4} />
                 ) : (
@@ -278,7 +278,7 @@ export function ManagerProfileSheet({
               label: "Roster",
               render: () =>
                 !sheet ? (
-                  sheetFailed ? <RefreshFailedStrip onRetry={retrySheet} text="Couldn't load this roster." /> : <SkeletonText label="roster" lines={4} />
+                  sheetFailed ? <RefreshFailedStrip onRetry={retrySheet} text="This roster didn't load." /> : <SkeletonText label="roster" lines={4} />
                 ) : roster.length === 0 ? (
                   <Note>No players on this roster yet.</Note>
                 ) : (
@@ -357,7 +357,7 @@ export function ManagerProfileSheet({
               label: "History",
               render: () =>
                 !sheet ? (
-                  sheetFailed ? <RefreshFailedStrip onRetry={retrySheet} text="Couldn't load season history." /> : <SkeletonText label="history" lines={3} />
+                  sheetFailed ? <RefreshFailedStrip onRetry={retrySheet} text="Season history didn't load." /> : <SkeletonText label="history" lines={3} />
                 ) : (sheet.history ?? []).length === 0 ? (
                   <Note>No past seasons in this league yet.</Note>
                 ) : (

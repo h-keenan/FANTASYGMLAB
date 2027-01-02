@@ -43,7 +43,7 @@ export interface CardStylesResponse {
 
 export const CARD_STYLE_TITLE = "Card style";
 export const CARD_STYLE_NOTE = "Looks only";
-export const CARD_STYLE_LOAD_ERROR = "Could not load card styles. Try again.";
+export const CARD_STYLE_LOAD_ERROR = "Card styles didn't load. Try again.";
 export const CARD_STYLE_SAVE_ERROR = "Could not save your card style. Try again.";
 export const CARD_STYLE_CHOSEN = "In use";
 export const CARD_STYLE_LOCKED = "Locked";

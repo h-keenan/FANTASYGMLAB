@@ -292,7 +292,6 @@ export function SimDraftBoard({
         <SkeletonCard rows={6} />
       ) : state === 'error' ? (
         <EmptyState
-          icon="cloud-offline-outline"
           title={SIM_LOAD_ERROR.players}
           subtitle="Check your connection and try again."
           actionLabel="Try again"
@@ -305,7 +304,7 @@ export function SimDraftBoard({
         filter.q.trim() || filter.pos ? (
           <ListEmpty query={filter.q} position={filter.pos} filtersOn={filter.pos ? 1 : 0} onClearSearch={() => setText('')} onClearFilters={() => dispatch({ type: 'pos', value: '' })} />
         ) : (
-          <EmptyState icon="search-outline" title="No players left" subtitle="Everyone has been drafted." />
+          <EmptyState title="No players left" subtitle="Everyone has been drafted." />
         )
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>

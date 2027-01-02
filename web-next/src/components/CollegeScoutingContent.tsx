@@ -117,7 +117,7 @@ export function CollegeScoutingContent({
         setOwnListsOk(result.own_lists_available !== false);
       })
       .catch(() => {
-        if (mine === requestId.current) setListError("Could not load prospects. Check your connection and try again.");
+        if (mine === requestId.current) setListError("Prospects didn't load. Check your connection and try again.");
       })
       .finally(() => {
         if (mine === requestId.current) setLoadingRows(false);
@@ -255,8 +255,8 @@ export function CollegeScoutingContent({
           <EmptyState title="No prospects yet" subtitle="We're still adding prospects." />
         ) : (
           <EmptyState
-            title="College Scouting isn't available right now"
-            subtitle="The prospect list didn't load. Try again in a few minutes."
+            title="The prospect list didn't load"
+            subtitle="Try again in a few minutes."
           />
         )
       ) : (
@@ -302,7 +302,7 @@ export function CollegeScoutingContent({
               ) : null}
               {visible.length === 0 && !loadingRows && !ownListsOk && filter === "watchlist" ? null : visible.length === 0 && !loadingRows ? (
                 filter === "watchlist" && debouncedSearch === "" && position === "All" ? (
-                  <EmptyState title="No prospects followed yet" subtitle="Follow a prospect from All to track them here." />
+                  <EmptyState title="You don't follow any prospects" subtitle="Follow one and we track them here." actionLabel="See all prospects" actionVariant="secondary" onAction={() => setFilter("all")} />
                 ) : (
                   <ListEmpty
                     query={debouncedSearch}

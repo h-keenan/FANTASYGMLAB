@@ -43,7 +43,7 @@ export default function MatchupPage() {
 
   if (error || !matchup) {
     return (
-      <ErrorState message={error || "Could not load this week's matchup."} onRetry={refresh} />
+      <ErrorState message={error || "This week's matchup didn't load."} onRetry={refresh} />
     );
   }
 

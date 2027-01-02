@@ -390,16 +390,16 @@ export function SimLeagueCommissionerView({ id }: { id: string }) {
   if (res.state === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
   if (res.state === 'error' || !res.data) return <LeagueScroll><ErrorState compact message={res.error || COMMISSIONER_LOAD_ERROR} onRetry={res.reload} /></LeagueScroll>;
   if (leagueScreen(res.data) === 'gone') {
-    return <LeagueScroll><EmptyState icon="trophy-outline" title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || 'league_not_found')} /></LeagueScroll>;
+    return <LeagueScroll><EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || 'league_not_found')} /></LeagueScroll>;
   }
   const friend = res.data.friend ?? null;
   const page = commissionerPage(friend);
   const name = (res.data.league as { name?: string } | undefined)?.name ?? '';
   if (page === 'off' || !friend?.commissioner) {
-    return <LeagueScroll><EmptyState icon="trophy-outline" title={COMMISSIONER_NOT_AVAILABLE.title} subtitle={COMMISSIONER_NOT_AVAILABLE.subtitle} /></LeagueScroll>;
+    return <LeagueScroll><EmptyState title={COMMISSIONER_NOT_AVAILABLE.title} subtitle={COMMISSIONER_NOT_AVAILABLE.subtitle} /></LeagueScroll>;
   }
   if (page === 'not_you') {
-    return <LeagueScroll><EmptyState icon="trophy-outline" title={COMMISSIONER_NOT_YOU.title} subtitle={COMMISSIONER_NOT_YOU.subtitle} /></LeagueScroll>;
+    return <LeagueScroll><EmptyState title={COMMISSIONER_NOT_YOU.title} subtitle={COMMISSIONER_NOT_YOU.subtitle} /></LeagueScroll>;
   }
   return (
     <LeagueScroll onRefresh={res.reload}>
@@ -431,8 +431,8 @@ export function SimLobbyCommissionerView({ code, onCode }: { code: string; onCod
   const lobby = useMemo(() => ({ code, onCode }), [code, onCode]);
   if (state.phase === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
   if (state.phase === 'error') return <LeagueScroll><ErrorState compact message={state.message} onRetry={reload} /></LeagueScroll>;
-  if (state.phase === 'gone' || !state.c) return <LeagueScroll><EmptyState icon="trophy-outline" title={COMMISSIONER_NOT_AVAILABLE.title} subtitle={state.message} /></LeagueScroll>;
-  if (!state.c.tools) return <LeagueScroll><EmptyState icon="trophy-outline" title={COMMISSIONER_NOT_YOU.title} subtitle={COMMISSIONER_NOT_YOU.subtitle} /></LeagueScroll>;
+  if (state.phase === 'gone' || !state.c) return <LeagueScroll><EmptyState title={COMMISSIONER_NOT_AVAILABLE.title} subtitle={state.message} /></LeagueScroll>;
+  if (!state.c.tools) return <LeagueScroll><EmptyState title={COMMISSIONER_NOT_YOU.title} subtitle={COMMISSIONER_NOT_YOU.subtitle} /></LeagueScroll>;
   return (
     <LeagueScroll onRefresh={reload}>
       <CommissionerContent id={code} name={state.name} c={state.c} reload={reload} lobby={lobby} />

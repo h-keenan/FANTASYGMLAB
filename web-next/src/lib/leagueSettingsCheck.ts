@@ -199,7 +199,7 @@ export const SETTINGS_COPY = {
   change: "Change",
   footnote: "Changes apply only to your account. Player values and advice update right away.",
   saveFailed: "Could not save your answers. Try again.",
-  loadFailed: "Could not load your league settings. Try again.",
+  loadFailed: "Your league settings didn't load. Try again.",
   tryAgain: "Try again",
   lockedLeague: "This league is read only for now, so its settings cannot be changed here.",
   signedOut: "Sign in to check your league settings.",

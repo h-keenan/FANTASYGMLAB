@@ -29,7 +29,7 @@ export function simDraftBestChips(reads: Record<string, SimBestRead | undefined>
 
 export function simBestChipLabel(chip: SimBestChip): string {
   if (chip.status === 'ready' && chip.player) return `Best available ${chip.pos}: ${chip.player.name}`;
-  if (chip.status === 'failed') return `Could not load the best ${chip.pos}. Tap to try again`;
+  if (chip.status === 'failed') return `The best ${chip.pos} didn't load. Tap to try again`;
   if (chip.status === 'loading') return `Loading the best ${chip.pos}`;
   return `No ${chip.pos} left`;
 }
