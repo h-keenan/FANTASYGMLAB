@@ -41,6 +41,8 @@ import { simGradeOf } from "@/lib/simGrade";
 import { friendLeaguePath } from "@/lib/simFriendLeague";
 import { simErrorText } from "@/lib/simErrorText";
 import {
+  DRAFT_AUTO_EARLY_OFF,
+  DRAFT_AUTO_EARLY_ON,
   DRAFT_AUTO_MISSED,
   DRAFT_AUTO_NOTE,
   DRAFT_GO_TO_LEAGUE,
@@ -240,6 +242,22 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
       }
     },
     [command, id, onRefresh, toast],
+  );
+
+  /** The commissioner's new time per pick, while the draft is paused. */
+  const setPickTime = useCallback(
+    async (seconds: number) => {
+      if (command || seconds === room.draft.seconds) return;
+      try {
+        const out = await api.leagueDraftCommand(id, "settings", { seconds });
+        if (!out.ok) toast.say(draftReasonMessage(out.reason, out.message), "error");
+      } catch (error) {
+        toast.say(simErrorText(error, "Could not change the time per pick. Try again."), "error");
+      } finally {
+        onRefresh(true);
+      }
+    },
+    [command, id, onRefresh, toast, room.draft.seconds],
   );
 
   const toggleQueue = useCallback(
@@ -550,7 +568,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
   ) : null;
   const tools = (
     <>
-      <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} />
+      <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} onPickTime={(s) => void setPickTime(s)} />
       <SimLeagueDraftTeams room={room} />
     </>
   );
@@ -564,10 +582,21 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
           room={room}
           offsetMs={offsetMs}
           now={now}
+          autopick={
+            <Surface testId="draft-autopick-early">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-title-sm font-semibold">Autopick</span>
+                  <Toggle checked={autoOn} disabled={autoBusy} onChange={(on) => void setAuto(on)} label="Autopick" stateLabel={autoOn ? "On" : "Off"} />
+                </div>
+                <p className="m-0 text-sm" style={muted}>{autoOn ? DRAFT_AUTO_EARLY_ON : DRAFT_AUTO_EARLY_OFF}</p>
+              </div>
+            </Surface>
+          }
           commissioner={
             <>
               <RoomDraftCard room={room} leagueId={id} onSaved={() => onRefresh(true)} />
-              <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} />
+              <SimLeagueDraftCommissioner room={room} busy={command} onRun={(key) => void runCommand(key)} missing={missing} onCancelStart={() => setMissing(null)} onPickTime={(s) => void setPickTime(s)} />
             </>
           }
           queue={

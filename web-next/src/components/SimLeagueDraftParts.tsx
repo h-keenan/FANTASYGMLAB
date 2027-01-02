@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/Button";
+import { PillRow } from "@/components/PillRow";
 import { SimSectionTitle } from "@/components/SimGameParts";
 import { AiSeatMark } from "@/components/SimLeagueParts";
 import { GlyphChip, InfoCard } from "@/components/SimSetupParts";
@@ -18,12 +19,17 @@ import {
   DRAFT_AUTO_ALL_PROMPT,
   DRAFT_START_ANYWAY_CONFIRM,
   DRAFT_START_ANYWAY_KEEP,
+  DRAFT_PICK_TIMES,
+  DRAFT_SECONDS_LABEL,
   DRAFT_STARTS_IN,
   DRAFT_WAITING,
   commissionerControls,
   countdownText,
+  draftOrderParts,
   draftStartLocalText,
   draftStartWithoutPrompt,
+  pickTimeShort,
+  pickTimeText,
   secondsToStart,
   teamLabel,
   teamTag,
@@ -84,7 +90,7 @@ export function SimLeagueDraftTeams({ room }: { room: DraftRoom }) {
 }
 
 /** The commissioner's controls, and nobody else's. The server says which of them work right now. `missing` is set when Start now found people who are not in the room: the commissioner is asked, naming them, before the draft starts without them. */
-export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, onCancelStart }: { room: DraftRoom; busy: CommissionerKey | null; onRun: (key: CommissionerKey) => void; missing?: string[] | null; onCancelStart?: () => void }) {
+export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, onCancelStart, onPickTime }: { room: DraftRoom; busy: CommissionerKey | null; onRun: (key: CommissionerKey) => void; missing?: string[] | null; onCancelStart?: () => void; onPickTime?: (seconds: number) => void }) {
   const controls = commissionerControls(room);
   if (controls.length === 0) return null;
   return (
@@ -120,6 +126,12 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, 
             )}
           </div>
         )}
+        {room.state === "paused" && room.commissioner?.can.pick_time && onPickTime ? (
+          <div className="flex flex-col gap-2" data-testid="draft-pick-time">
+            <span className="text-sm font-semibold">{DRAFT_SECONDS_LABEL}</span>
+            <PillRow ariaLabel={DRAFT_SECONDS_LABEL} variant="scroll" options={DRAFT_PICK_TIMES.map((t) => ({ label: pickTimeShort(t), value: String(t) }))} active={String(room.draft.seconds)} onSelect={(value) => onPickTime(Number(value))} />
+          </div>
+        ) : null}
         {controls.some((c) => !c.enabled && c.why) ? (
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-caption" style={muted}>
             {controls.filter((c) => !c.enabled && c.why).map((c) => <li key={c.key}>{c.label}: {c.why}</li>)}
@@ -131,7 +143,7 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, 
 }
 
 /** Before the draft: when it starts (a countdown by the server's clock), the order, who is here, and your queue. */
-export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }: { room: DraftRoom; offsetMs: number; now: number; commissioner: ReactNode; queue: ReactNode }) {
+export function SimLeagueScheduled({ room, offsetMs, now, commissioner, autopick, queue }: { room: DraftRoom; offsetMs: number; now: number; commissioner: ReactNode; autopick?: ReactNode; queue: ReactNode }) {
   const toStart = secondsToStart(room.draft.start_at, offsetMs, now);
   const manual = room.draft.when === "manual";
   const you = room.you?.team_id;
@@ -154,14 +166,13 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
               </div>
               <div className="flex flex-col gap-1">
                 <p className="m-0 text-sm font-semibold" data-testid="draft-when">{room.draft.when_text ?? room.draft.start_text}</p>
-                <p className="m-0 text-sm" style={muted}>{room.draft.start_at ? `${manual ? "By itself, your time" : "Your time"}: ${draftStartLocalText(room.draft.start_at)}. ` : ""}{room.draft.seconds} seconds a pick.</p>
+                <p className="m-0 text-sm" style={muted}>{room.draft.start_at ? `${manual ? "By itself, your time" : "Your time"}: ${draftStartLocalText(room.draft.start_at)}. ` : ""}{pickTimeText(room.draft.seconds)} a pick.</p>
               </div>
             </div>
           </Surface>
+          {autopick}
           {commissioner}
-          <section className="flex flex-col gap-2" aria-label="Draft order">
-            <SimSectionTitle glyph="shuffle" note="Snake order: the order turns around every round.">Draft order</SimSectionTitle>
-            <Surface padding="none">
+          <CompactModule id="league.draft.order" title="Draft order" testId="draft-order-card" tone="muted" persist={false} parts={draftOrderParts(room)}>
               <ol className="m-0 list-none p-0" data-testid="draft-order">
                 {order.map((o) => {
                   const team = byId[o.team_id];
@@ -177,8 +188,8 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
                   );
                 })}
               </ol>
-            </Surface>
-          </section>
+              <p className="m-0 pt-2 text-sm" style={muted}>The order turns around every round.</p>
+          </CompactModule>
         </>
       }
       side={queue}
