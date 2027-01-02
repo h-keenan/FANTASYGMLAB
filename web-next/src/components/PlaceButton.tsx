@@ -68,7 +68,8 @@ export function PlaceButton({
             ) : (
               `${model.detail ?? ""} `
             )}
-            <Icon name="chevron-down" size="sm" />
+            {/* Under 360px the line has no room for the arrow, which dropped onto a row of its own; the tile still opens the menu. */}
+            <span className="max-[359.98px]:hidden"><Icon name="chevron-down" size="sm" /></span>
           </span>
         ) : null}
       </span>
