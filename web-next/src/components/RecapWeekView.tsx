@@ -18,7 +18,8 @@ import { PlayerAccordionRow, usePlayerAccordion } from "@/components/ui/PlayerAc
 import { PlayerLine } from "@/components/ui/PlayerLine";
 import { PresenceSwap } from "@/components/ui/Presence";
 import { StatusHeader } from "@/components/ui/StatusHeader";
-import { TradeAssetCard, TradeCompactCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
+import { tradeSideLabels } from "@/lib/tradeCard";
+import { TradeAssetCard, TradeCard, type TradeCardAsset } from "@/components/ui/TradeCard";
 import { FILTER_ALL, historyDeepLinkLabel } from "@/lib/leagueRecapsPresentation";
 import { buildRecapPage, isMatchupStory, recapFaab, recapMetric, recapScoreline, recapWeekChips, storyInvolves, type RecapSection } from "@/lib/recapPage";
 import { formatMoney } from "@/lib/money";
@@ -187,28 +188,17 @@ function TradeStory({ story, myRosterId, onOpenHistory }: { story: RecapStory; m
   const mineIn = storyInvolves(story, myRosterId);
   if (hasAssets && sides.length === 2) {
     return (
-      <TradeCompactCard
-        title={
-          <span className="break-words">
-            {story.title}
-            {mineIn ? " · you" : ""}
-          </span>
-        }
-        give={sides[0].assets.map((a, i) => tradeAsset(a, `a${i}`))}
-        get={sides[1].assets.map((a, i) => tradeAsset(a, `b${i}`))}
-        giveLabel={`${sides[0].team_name} got`}
-        getLabel={`${sides[1].team_name} got`}
-        meta={[story.editorial_label ?? ""].filter(Boolean)}
-        meter={null}
+      <TradeCard
+        title={`${story.title}${mineIn ? " \u00b7 you" : ""}`}
+        get={sides[0].assets.map((a, i) => tradeAsset(a, `a${i}`))}
+        send={sides[1].assets.map((a, i) => tradeAsset(a, `b${i}`))}
+        labels={tradeSideLabels({ getTeam: sides[0].team_name, sendTeam: sides[1].team_name }, true)}
+        note={story.editorial_label || null}
+        reason={story.summary ? <span style={{ color: "var(--color-text-secondary)" }}>{story.summary}</span> : null}
         testId="recap-trade-card"
       >
-        {story.summary ? (
-          <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {story.summary}
-          </p>
-        ) : null}
         {details}
-      </TradeCompactCard>
+      </TradeCard>
     );
   }
   return (

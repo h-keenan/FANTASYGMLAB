@@ -15,12 +15,12 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "docs/audits/module-status-board.md");
 
-const TEMPLATES_WEB = ["CompactModule", "PlayerAccordionRow", "CompactPlayerCard", "TradeCompactCard", "StatusHeader", "StatStripModule", "LinkModule", "Hero", "RankRow", "StructuredRow", "RecapCard", "StoryCarousel", "Sheet", "SimFold"];
+const TEMPLATES_WEB = ["CompactModule", "PlayerAccordionRow", "CompactPlayerCard", "TradeCard", "StatusHeader", "StatStripModule", "LinkModule", "Hero", "RankRow", "StructuredRow", "RecapCard", "StoryCarousel", "Sheet", "SimFold"];
 const TEMPLATE_RE = new RegExp(`\\b(${TEMPLATES_WEB.join("|")})\\b`);
 const PLAYER_RE = /\bplayer(s|_id|Id)?\b|\.player\b|PlayerRow|roster/i;
 const NAME_RE = /\.name\b|player_name|playerName/;
-const PFP_OK = /PlayerAvatar|PlayerIdentity|PlayerAccordionRow|CompactPlayerCard|TradeAssetRow|PlayerAvatarSlot|PlayerRow|SimPlayerLine|SimPlayerChip|PlayerHeadshot|TradeCompactCard|PickAvatar/;
-const TAP_OK = /PlayerTap|PickTap|openPlayer|usePlayerQuickView|onOpenPlayer|PlayerAccordionRow|CompactPlayerCard|TradeCompactCard|SimPlayerNameTap|PlayerIdentity|PlayerRow|onOpen\b/;
+const PFP_OK = /PlayerAvatar|PlayerIdentity|PlayerAccordionRow|CompactPlayerCard|TradeAssetRow|PlayerAvatarSlot|PlayerRow|SimPlayerLine|SimPlayerChip|PlayerHeadshot|TradeCard|PickAvatar/;
+const TAP_OK = /PlayerTap|PickTap|openPlayer|usePlayerQuickView|onOpenPlayer|PlayerAccordionRow|CompactPlayerCard|TradeCard|SimPlayerNameTap|PlayerIdentity|PlayerRow|onOpen\b/;
 const SKELETON_OK = /Skeleton/;
 const LOADING_BAD = />\s*Loading|'Loading[.…]|"Loading[.…]|ActivityIndicator/;
 const PRESENCE_OK = /Presence|Collapse|MotionIn|PresenceList|PresenceSwap|CompactModule|PlayerAccordionRow|FadeIn|LayoutAnimation|Animated\./;
@@ -63,7 +63,7 @@ function analyse(file, platform) {
   const src = strip(raw);
   const lines = raw.split("\n").length;
   const name = path.basename(file).replace(/\.tsx$/, "");
-  const isTemplateItself = /\/ui\//.test(file) || /^(CompactModule|ModuleTemplates|PlayerAccordionRow|CompactPlayerCard|TradeCompactCard|StatusHeader|RankRow|StructuredRow|RecapCard|StoryCarousel|Sheet|Presence)\b/.test(name);
+  const isTemplateItself = /\/ui\//.test(file) || /^(CompactModule|ModuleTemplates|PlayerAccordionRow|CompactPlayerCard|TradeCard|StatusHeader|RankRow|StructuredRow|RecapCard|StoryCarousel|Sheet|Presence)\b/.test(name);
   const usesTemplate = TEMPLATE_RE.test(src) && !isTemplateItself;
   const isSim = /^Sim|\/Sim/.test(name) || /Sim[A-Z]/.test(name);
   const hasPlayers = PLAYER_RE.test(src) && /name|Name|avatar|Avatar/.test(src);
@@ -120,7 +120,7 @@ md += `\n## Gap totals per column (modules where the rule applies and fails)\n\n
 for (const [k, label] of COLS) md += `| ${label} | ${all.filter((m) => m.platform === "web" && m.cells[k] === "GAP").length} | ${all.filter((m) => m.platform === "app" && m.cells[k] === "GAP").length} |\n`;
 
 const RANKED = [
-  ["1", "Trade builders: MultiTeamTradeContent / MultiTeamTradePanel", "L", "headline feature still off TradeCompactCard, no skeleton/PFP template; ship web + app together"],
+  ["1", "Trade builders: MultiTeamTradeContent / MultiTeamTradePanel", "L", "headline feature still off TradeCard, no skeleton/PFP template; ship web + app together"],
   ["2", "Portfolio: PortfolioContent / PortfolioScreen", "L", "no PFP, tap or skeleton; rank badges and rows hand-rolled"],
   ["3", "LeagueRecapsContent (1111 lines) + app RecapScreen", "L", "biggest file, no module templates; split then move story bodies to RankRow/RecapCard"],
   ["4", "News: NewsContent / NewsScreen", "M", "daily-return surface, no compact modules or skeletons; roster-first feed row"],

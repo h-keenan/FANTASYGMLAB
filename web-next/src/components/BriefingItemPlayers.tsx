@@ -47,16 +47,9 @@ export function BriefingItemPlayers({ item, sourceLabel }: { item: BriefingItem;
   ) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)] gap-2 items-start">
-          <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={item.presentation.trade_package.send} />
-          <div
-            className="hidden sm:flex items-center justify-center text-xs font-bold  self-stretch"
-            style={{ color: "var(--color-accent)" }}
-            aria-hidden="true"
-          >
-            FOR
-          </div>
+        <div className="flex flex-col gap-2">
           <ExchangeSide label="You get" dotColor="var(--color-success)" assets={item.presentation.trade_package.receive} />
+          <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={item.presentation.trade_package.send} />
         </div>
         <IdeaPosture idea={item.presentation} />
       </div>

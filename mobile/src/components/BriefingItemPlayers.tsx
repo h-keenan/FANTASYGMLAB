@@ -36,8 +36,8 @@ export default function BriefingItemPlayers({
   if (hasTradePackage(item) && pkg) {
     return (
       <View style={styles.stack}>
-        <ExchangeSide side="send" assets={pkg.send} />
         <ExchangeSide side="get" assets={pkg.receive} />
+        <ExchangeSide side="send" assets={pkg.send} />
         {item.presentation?.posture ? <IdeaPosture idea={item.presentation} /> : null}
       </View>
     );

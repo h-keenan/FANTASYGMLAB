@@ -80,8 +80,8 @@ export function TradeRow({ item, onViewDetails }: { item: GmPlanTradeItem; onVie
         <View style={s.detail}>
           {(item.send_assets?.length ?? 0) > 0 || (item.receive_assets?.length ?? 0) > 0 ? (
             <>
-              <ExchangeSide side="send" assets={item.send_assets ?? []} />
               <ExchangeSide side="get" assets={item.receive_assets ?? []} />
+              <ExchangeSide side="send" assets={item.send_assets ?? []} />
             </>
           ) : null}
           <View style={s.detailFoot}>

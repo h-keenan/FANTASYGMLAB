@@ -26,7 +26,8 @@ import {
   TradeFinderNoteRow,
   TradeFinderSummary,
 } from "@/components/TradeFinderNoResults";
-import { TradeIdeaCardView } from "@/components/TradeIdeaCard";
+import { tradeIdeaListItem } from "@/components/TradeIdeaCard";
+import { TradeListCard } from "@/components/ui/TradeCard";
 import { TradesTabBar } from "@/components/TradesTabBar";
 import { selectionPrimary } from "@/lib/bottomNav";
 import { usePillState } from "@/lib/useBottomPillContext";
@@ -533,12 +534,13 @@ export function TradeFinderContent({
             ) : (
               <div className="flex flex-col gap-4">
                 <TradeFinderSummary search={noResults.search} />
-                {ideas.map((idea, index) => (
-                  <div key={`${idea.partner_team_name}-${index}`} className="flex flex-col gap-2">
-                    <TradeFinderNoteRow note={idea.finder_note} />
-                    <TradeIdeaCardView idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} cardImage={false} />
-                  </div>
-                ))}
+                <TradeListCard
+                  testId="finder-results-list"
+                  items={ideas.map((idea, index) => {
+                    const item = tradeIdeaListItem(idea, `${idea.partner_team_name}-${index}`, { leagueId, strategy, lens, cardImage: false });
+                    return { ...item, below: <TradeFinderNoteRow note={idea.finder_note} /> };
+                  })}
+                />
                 <TradeFinderClosestSection options={noResults.closest} leagueId={leagueId} lens={lens} strategy={strategy} />
               </div>
             )

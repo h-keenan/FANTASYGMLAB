@@ -79,7 +79,7 @@ import { idpTradePoolPlayers } from '../lib/idpPresentation';
 import { quickAddPlacement } from '../lib/tradeShortcuts';
 import TradePickerSheet from '../components/TradePickerSheet';
 import TradeScale from '../components/TradeScale';
-import type { TradeCardAsset } from '../components/TradeCompactCard';
+import type { TradeCardAsset } from '../components/TradeCard';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { pickToSheetItem, playerToSheetItem } from '../lib/tradeSheetItems';
 import { selectedItems, type SheetItem } from '../lib/tradeSheetPicker';

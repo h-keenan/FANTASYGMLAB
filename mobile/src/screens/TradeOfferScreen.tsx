@@ -12,7 +12,7 @@ import AppText from '../components/AppText';
 import { SkeletonPage } from '../components/Skeleton';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
-import TradeCompactCard, { type TradeCardAsset } from '../components/TradeCompactCard';
+import TradeCard, { type TradeCardAsset } from '../components/TradeCard';
 import GridBackground from '../components/GridBackground';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import PremiumLock from '../components/PremiumLock';
@@ -167,21 +167,20 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
           <>
             <AppText style={styles.headline}>{result.headline}</AppText>
             {result.offers.map((offer) => (
-              <TradeCompactCard
+              <TradeCard
                 key={offer.rank}
                 testID="offer-card"
                 defaultOpen
-                title={
+                partner={
                   <View style={styles.titleRow}>
-                    <AppText style={styles.offerTitle} numberOfLines={2}>
-                      Offer {offer.rank}: {offer.title}
-                    </AppText>
                     <ToneBadge label={`${offer.acceptance.label} to accept`} color={acceptColor(offer.acceptance.label)} />
                   </View>
                 }
-                give={offer.package.send.map(toCardAsset)}
+                title={`Offer ${offer.rank}: ${offer.title}`}
+                send={offer.package.send.map(toCardAsset)}
                 get={offer.package.receive.map(toCardAsset)}
-                netValue={offer.receive_value - offer.send_value}
+                net={offer.receive_value - offer.send_value}
+                actions={<Button label="Open in Trade Analyzer" size="sm" onPress={() => openInAnalyzer(offer)} style={{ flexGrow: 1, flexBasis: 160 }} />}
               >
                 {offer.price_note ? <AppText style={styles.priceNote}>{offer.price_note}</AppText> : null}
                 <GainSplit gains={offerGainLines(offer)} />
@@ -192,8 +191,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
                   </AppText>
                 ))}
                 <AppText style={styles.acceptReason}>{offer.acceptance.reason}</AppText>
-                <Button label="Open in Trade Analyzer" onPress={() => openInAnalyzer(offer)} />
-              </TradeCompactCard>
+              </TradeCard>
             ))}
           </>
         ) : (

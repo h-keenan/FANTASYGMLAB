@@ -74,8 +74,8 @@ export default function CommunityTradesFeed({
           >
             {detail ? <AppText style={styles.detail}>{detail}</AppText> : null}
             {netPct !== null ? <NetEdgeBar netPct={netPct} leftLabel={COMMUNITY_EDGE_LEFT} rightLabel={COMMUNITY_EDGE_RIGHT} /> : null}
-            <ExchangeSide side="send" label={COMMUNITY_SIDE_SENT} assets={toAssets(item.send)} />
             <ExchangeSide side="get" label={COMMUNITY_SIDE_RECEIVED} assets={toAssets(item.receive)} />
+            <ExchangeSide side="send" label={COMMUNITY_SIDE_SENT} assets={toAssets(item.send)} />
           </TradeSummaryRow>
         );
       })}
