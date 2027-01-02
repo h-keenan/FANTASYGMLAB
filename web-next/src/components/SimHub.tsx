@@ -14,6 +14,7 @@ import { CompactModule } from "@/components/ui/CompactModule";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { Icon } from "@/components/ui/Icon";
+import { SkeletonPlayerRow, SkeletonTile } from "@/components/Skeleton";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { Menu } from "@/components/ui/Menu";
 import { Sheet } from "@/components/ui/Sheet";
@@ -120,16 +121,26 @@ export function SimHub({
     </section>
   ) : null;
 
+  // A switch that has not answered keeps its tile's place (after the page's short wait), so the tiles after it do not jump when it lands.
+  const held = (key: HomeTileKey): boolean =>
+    key === "daily" ? home.daily.status === "pending" : key === "ranked" ? home.ranked.status === "pending" : key === "friends" ? home.lobbies.status === "pending" : key === "gauntlet" ? home.gauntlet.status === "pending" : false;
+  const tileKeys: HomeTileKey[] = ["daily", "ranked", "friends", "solo", "gauntlet"];
+  const placed = tileKeys.flatMap((key): { key: HomeTileKey; tile: HomeTile | null }[] => {
+    if (held(key)) return [{ key, tile: null }];
+    const tile = model.tiles.find((t) => t.key === key);
+    return tile ? [{ key, tile }] : [];
+  });
   const tiles = (
     <section className="flex flex-col gap-2" aria-label={HOME_PLAY_TITLE} data-testid="sim-play">
       <SectionHeading>{HOME_PLAY_TITLE}</SectionHeading>
-      <div className={`grid gap-3 ${model.tiles.length === 1 ? "grid-cols-1" : "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2"}`}>
-        {model.tiles.map((t) => (
-          <PlayTile key={t.key} tile={t} disabled={t.key === "solo" && (Boolean(block) || creating)} busy={t.key === "solo" && creating} onPress={() => press(t.key)} />
-        ))}
+      <div className={`grid gap-3 ${placed.length === 1 ? "grid-cols-1" : "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2"}`}>
+        {placed.map(({ key, tile }) =>
+          tile ? <PlayTile key={key} tile={tile} disabled={key === "solo" && (Boolean(block) || creating)} busy={key === "solo" && creating} onPress={() => press(key)} /> : <SkeletonTile key={key} />,
+        )}
       </div>
     </section>
   );
+  const listHeld = home.leagues.status === "pending" || home.myLobbies.status === "pending";
 
   const blockNode = block ? (
     <div className="flex flex-col gap-2">
@@ -148,12 +159,15 @@ export function SimHub({
       >
         {HOME_LIST_TITLE}
       </SectionHeading>
-      {model.rows.length === 0 ? (
+      {model.rows.length === 0 && listHeld ? (
+        <Surface padding="none"><SkeletonPlayerRow tier="card" /></Surface>
+      ) : model.rows.length === 0 ? (
         <EmptyState title="No games yet" subtitle={simHubEmptyHint(presetNames)} />
       ) : (
         <>
           {managing ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Open the menu on a game to delete it.</p> : null}
           <Surface padding="none">
+            {listHeld ? <SkeletonPlayerRow tier="card" /> : null}
             {model.shown.map((row, i) => (
               <div key={row.key} className="relative flex items-stretch" style={i > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}>
                 <div className="min-w-0 flex-1">
@@ -205,7 +219,7 @@ export function SimHub({
       id="sim.hub.about"
       title="What is this"
       label="What is Fantasy Sim"
-      parts={[{ key: "line", text: "Be the GM. Win the season.", strong: true }, { key: "tags", text: "Draft, trade, recaps", tone: "muted" }]}
+      parts={[{ key: "line", text: "Draft a team and play a full season.", strong: true }, { key: "tags", text: "Draft, trade, recaps", tone: "muted" }]}
       defaultOpen={first}
       testId="sim-hub-about"
     >

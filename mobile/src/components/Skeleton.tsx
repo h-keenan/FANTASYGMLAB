@@ -319,6 +319,41 @@ export function SkeletonModule({ lines = 2, style }: { lines?: number; style?: S
   );
 }
 
+/** One Play tile of the Fantasy Sim home (minHeight 112: a glyph well, a name and a line). Also the held place of a tile whose switch has not answered yet. */
+export function SkeletonTile({ wide = false }: { wide?: boolean }) {
+  const { colors } = useThemeMode();
+  return (
+    <View style={{ flexGrow: 1, flexBasis: wide ? '100%' : '45%' }} testID="skeleton-tile">
+      <View style={[glassCard(colors), { minHeight: 112, padding: spacing.md, gap: spacing.xs }]}>
+        <SkeletonAvatar tier="card" size={40} />
+        <SkeletonBlock width="56%" height={16} />
+        <SkeletonBlock width="74%" height={12} />
+      </View>
+    </View>
+  );
+}
+
+/** The Fantasy Sim home while its switches answer: the Play tiles, the list of your games, the explainer. Same blocks as the loaded screen. */
+export function SkeletonSimHome() {
+  const { colors } = useThemeMode();
+  return (
+    <SkeletonRegion label="Fantasy Sim" style={{ gap: spacing.md }}>
+      <SkeletonBlock width="22%" height={14} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+        <SkeletonTile />
+        <SkeletonTile />
+        <SkeletonTile />
+        <SkeletonTile />
+      </View>
+      <SkeletonBlock width="42%" height={14} />
+      <View style={[glassCard(colors), { padding: spacing.sm }]}>
+        <SkeletonPlayerRows count={3} tier="card" />
+      </View>
+      <SkeletonModule />
+    </SkeletonRegion>
+  );
+}
+
 /** A TradeCompactCard silhouette: title, give and get sides of avatar rows, the fairness meter. */
 export function SkeletonTradeCard({ assets = 2 }: { assets?: number }) {
   const { colors } = useThemeMode();

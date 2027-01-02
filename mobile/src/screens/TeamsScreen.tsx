@@ -9,6 +9,8 @@ import PlayoffOddsSection from '../components/PlayoffOddsSection';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { SkeletonPage } from '../components/Skeleton';
+import { useSettleGate } from '../lib/useSettle';
+import { SettleReveal } from '../components/SettleGate';
 import GridBackground from '../components/GridBackground';
 import ManagerProfileModal from '../components/ManagerProfileModal';
 import HoldWhileClosing from '../components/HoldWhileClosing';
@@ -203,6 +205,7 @@ function RankingsPanel({
   const error = teamRankingsQuery.isError && !rankings ? toUserErrorMessage(teamRankingsQuery.error, 'Failed to load teams.') : null;
   // Same "not ready" state as the website (no teams yet, or the engine says why), with the page's own sentence and a Check again button.
   const notReady = rankings != null && rankings.teams.length === 0;
+  const settle = useSettleGate(!loading && !myRosterQuery.isLoading);
 
   // Pull down re-reads the league's teams and standings.
   const [pullRefreshing, setPullRefreshing] = useState(false);
@@ -215,7 +218,8 @@ function RankingsPanel({
     }
   }, [teamProfilesQuery, myRosterQuery, teamRankingsQuery]);
 
-  if (loading) {
+  // The page settles together: your own roster decides whether "Your standing" sits above Top 3, so the screen waits for it (or the short deadline) and shows once.
+  if (loading || !settle.settled) {
     return <SkeletonPage label="your team" layout="list" family="team" />;
   }
 
@@ -228,7 +232,7 @@ function RankingsPanel({
   }
 
   return (
-    <View style={styles.root}>
+    <SettleReveal animate={settle.animate} style={styles.root}>
       <GridBackground />
       <ReSettle changeKey={`${rankingsView}:${(rankings?.teams ?? []).slice(0, 24).map((t) => t.roster_id).join(',')}`}>
       <ScrollView {...FOOTER_SCROLL}
@@ -315,7 +319,7 @@ function RankingsPanel({
           />
         ) : null}
       </HoldWhileClosing>
-    </View>
+    </SettleReveal>
   );
 }
 

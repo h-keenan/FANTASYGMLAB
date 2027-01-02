@@ -88,7 +88,7 @@ export default async function DynastyToolsHub() {
       kicker="Dynasty tools"
       title={TITLE}
       intro="Every page here is built from the same player values FantasyDesk uses inside the app, for a default 12-team PPR dynasty league, and is refreshed once a day."
-      nudge={{ text: "Use these on your own league, not a default one", campaign: "seo_page" }}
+      nudge={{ text: "Run these on your own league", campaign: "seo_page" }}
       jsonLd={[
         webPageLd({ name: TITLE, description: DESCRIPTION, path: HUB_PATH }),
         itemListLd({ name: TITLE, path: HUB_PATH, items: TOOLS.map((t) => ({ name: t.name, path: t.href })) }),

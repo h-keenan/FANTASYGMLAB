@@ -59,7 +59,7 @@ export const BEGINNER_HELP = {
   // add_league_detail_ranks, modules/team_eval.py
   // _score_starter_weighted_roster).
   todayOrientation:
-    "This is Today: your team's briefing for this week. Start with the top card; the round logo button opens Team, Trades, League and More.",
+    "Start with the top card. Team, Trades, League and More are in the menu.",
   dashboardGamePlan:
     "This week lists what needs you first, then the rest at a glance: your lineup, waiver adds, trades, news on your players, next week's byes and your playoff odds.",
   dashboardNothingUrgent:
@@ -133,11 +133,11 @@ export const BEGINNER_HELP = {
   // Matchup, My Team, Playoff Odds and GM Plan (services/mobile_api_service.py
   // get_league_matchup / get_league_playoff_odds, modules/team_stance.py).
   matchupIntro:
-    "This is your head-to-head for the week. Check your win probability and Suggested Moves, then make any lineup change in your league app before kickoff.",
+    "Make any lineup change in your league app before kickoff. We can't change it for you.",
   matchupWinProbability:
     "Win probability is your chance to win this week, based on both lineups' projected points. It isn't a guarantee.",
   myTeamIntro:
-    "My Team shows your roster and how it stacks up. This week: make sure your best players are starting, and look at the bench for players worth trading or dropping.",
+    "Check that your best players are starting, then look at the bench for players to trade or drop.",
   myTeamValueTiers:
     "Value is a player's worth in this league (higher is better). A tier groups players of similar value, from Generational down to Contributor.",
   playoffOddsIntro:

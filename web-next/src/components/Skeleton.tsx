@@ -219,6 +219,51 @@ export function SkeletonModule({ lines = 2, className = "" }: { lines?: number; 
   );
 }
 
+/** One Play tile of the Fantasy Sim home (`min-h-28`: a glyph well, a name and a line). Also the held place of a tile whose switch has not answered yet. */
+export function SkeletonTile() {
+  return (
+    <div className="glass-surface flex min-h-28 flex-col items-start gap-2 p-3" aria-hidden="true" data-testid="skeleton-tile">
+      <SkeletonAvatar tier="card" size={40} />
+      <SkeletonBlock width="56%" height={16} />
+      <SkeletonBlock width="74%" height={12} />
+    </div>
+  );
+}
+
+/** The Fantasy Sim home while its switches answer: the title, the Play tiles, the list of your games, the explainer. Same wrappers as the loaded page. */
+export function SkeletonSimHome() {
+  return (
+    <SkeletonRegion label="Fantasy Sim" className="flex flex-col gap-3">
+      <SkeletonBlock width="44%" height={34} />
+      <DeskColumns
+        sideSize="wide"
+        main={
+          <div className="flex flex-col gap-2">
+            <SkeletonBlock width="22%" height={14} />
+            <div className="grid grid-cols-2 gap-3">
+              <SkeletonTile />
+              <SkeletonTile />
+              <SkeletonTile />
+              <SkeletonTile />
+            </div>
+          </div>
+        }
+        side={
+          <>
+            <div className="flex flex-col gap-2">
+              <SkeletonBlock width="42%" height={14} />
+              <div className="glass-surface p-2">
+                <SkeletonPlayerRows count={3} tier="card" />
+              </div>
+            </div>
+            <SkeletonModule />
+          </>
+        }
+      />
+    </SkeletonRegion>
+  );
+}
+
 /** A TradeCompactCard silhouette: title, a give and a get side of avatar rows, the fairness meter. */
 export function SkeletonTradeCard({ assets = 2 }: { assets?: number }) {
   return (

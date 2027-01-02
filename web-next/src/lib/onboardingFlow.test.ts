@@ -54,7 +54,7 @@ describe("onboardingFlow (shared by web and mobile)", () => {
     // The sports card is plain information while one sport is live. Adding a second live sport needs a real choice there
     // (and a title that says "pick"), so this fails until that is built.
     expect(SPORTS_SHOWN).toHaveLength(1);
-    expect(ONBOARDING_CARDS.sports.body).toBe("Fantasy football, the NFL game.");
+    expect(ONBOARDING_CARDS.sports.body).toBe("We cover NFL fantasy football.");
   });
 
   it("every step has copy, none with an em-dash", () => {

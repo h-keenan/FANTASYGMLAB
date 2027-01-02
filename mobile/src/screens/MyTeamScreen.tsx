@@ -13,6 +13,8 @@ import { shouldRefetchOnFocus } from '../lib/focusRefetch';
 import { STALE_TIME_MS } from '../lib/queryClient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { SettleReveal } from '../components/SettleGate';
+import { useSettleGate } from '../lib/useSettle';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import AnimatedCard from '../components/AnimatedCard';
@@ -199,6 +201,9 @@ export default function MyTeamScreen({ route, navigation }: Props) {
     : null;
 
   const loading = isRestoring || myTeamQuery.isPending;
+  // The page settles together: the supplements (rankings, needs, league settings, keepers) shape the roster block, so the screen waits for them
+  // (or the short deadline) and shows once. A screen opened again from the cache has them already and shows at once (components/SettleGate.tsx).
+  const settle = useSettleGate(!loading && !(teamRankingsQuery.isLoading || needsQuery.isLoading || guillotineQuery.isLoading || keepersQuery.isLoading));
   const error =
     myTeamQuery.isError && !myTeamData
       ? toUserErrorMessage(myTeamQuery.error, 'Failed to load your lineup.')
@@ -237,7 +242,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
     [navigation, leagueId, leagueName],
   );
 
-  if (loading) {
+  if (loading || !settle.settled) {
     return (
       <View style={styles.root}>
         <GridBackground />
@@ -334,7 +339,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const lineupAction = flaggedStarters > 0 ? <Button label="Fix lineup" onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} /> : null;
 
   return (
-    <View style={styles.root}>
+    <SettleReveal animate={settle.animate} style={styles.root}>
       <GridBackground />
       <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshTeam()} />} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
@@ -427,7 +432,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
         </View>
         <ValuesCredit freshness={['values', 'injuries']} />
       </Animated.ScrollView>
-    </View>
+    </SettleReveal>
   );
 }
 

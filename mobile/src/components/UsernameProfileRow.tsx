@@ -7,6 +7,7 @@ import Surface from './GlassCard';
 import { UsernamePopup } from './UsernamePopup';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { useSettleSource } from '../lib/useSettle';
 import { USERNAME_BUTTONS, USERNAME_COPY, nextChangeText, usernameLabel, type UsernameMe } from '../lib/simUsername';
 import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
@@ -19,9 +20,14 @@ export function UsernameProfileRow() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [me, setMe] = useState<UsernameMe | null>(null);
   const [open, setOpen] = useState(false);
+  const [answered, setAnswered] = useState(false);
+  useSettleSource(answered);
   useEffect(() => {
     let live = true;
-    api.getMyUsername().then((m) => live && setMe(m), () => undefined);
+    api.getMyUsername().then(
+      (m) => live && (setMe(m), setAnswered(true)),
+      () => live && setAnswered(true),
+    );
     return () => {
       live = false;
     };

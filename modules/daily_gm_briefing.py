@@ -435,8 +435,7 @@ def compose_daily_gm_briefing(
 
     quiet = not composed
     quiet_reason = (
-        "We'll surface a move here when the current league context produces "
-        "something worth your attention."
+        "Nothing to do right now. New moves show up when something changes."
         if quiet
         else ""
     )

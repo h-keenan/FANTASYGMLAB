@@ -5,6 +5,7 @@ import { useState, type ElementType } from "react";
 import { HeroCard } from "@/components/ui/HeroCard";
 import { Collapse } from "@/components/ui/Presence";
 import { SectionTitle } from "@/components/ui/TitleKit";
+import { SkeletonBlock } from "@/components/Skeleton";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { Tag } from "@/components/ui/Tag";
 import type { TeamRanking } from "@/lib/api";
@@ -55,9 +56,12 @@ function RankBar({ bar }: { bar: RankBarProps }) {
 }
 
 /** The one focal card: where you stand by record and by roster strength, plus how each part of the roster ranks. */
-export function RankingsHero({ teams, myRosterId, playoffTeams, weekLabel, standingsAvailable }: { teams: TeamRanking[]; myRosterId: string; playoffTeams: number | null; weekLabel: string; standingsAvailable: boolean }) {
+/** The hero's height on a phone, held while your team is still being looked up so Top 3 does not slide down when it lands. */
+const HERO_RESERVED_HEIGHT = 284;
+
+export function RankingsHero({ teams, myRosterId, playoffTeams, weekLabel, standingsAvailable, pending = false }: { teams: TeamRanking[]; myRosterId: string; playoffTeams: number | null; weekLabel: string; standingsAvailable: boolean; pending?: boolean }) {
   const me = myRosterId ? teams.find((team) => team.roster_id === myRosterId) : undefined;
-  if (!me) return null;
+  if (!me) return pending ? <SkeletonBlock height={HERO_RESERVED_HEIGHT} radius="var(--radius-panel)" /> : null;
   const view = rankingsHeroView(me, teams.length, { playoffTeams, weekLabel, standingsAvailable });
   return (
     <section id="your-standing" className="scroll-mt-4" aria-label="Your standing" data-testid="your-standing">

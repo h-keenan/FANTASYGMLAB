@@ -42,8 +42,11 @@ const CHIP_COLOR: Record<string, string> = {
 // every route's first-load JS.
 export const PlaceSwitcherSheet = dynamic(() => import("@/components/PlaceSwitcher").then((m) => m.PlaceSwitcherSheet), { ssr: false });
 
-export function ShellHeader({ actions }: { actions: ReactNode }) {
-  const { barVisible } = useShellNav();
+export function ShellHeader({ actions, visible }: { actions: ReactNode; visible?: boolean }) {
+  // The parent already decided the bar shows (AppHeader mounts this only then). Its own copy of the flag is set one commit later, and
+  // rendering nothing for that commit hid the header between the wide row leaving and this one arriving: every page slid up and back.
+  const shellNav = useShellNav();
+  const barVisible = visible ?? shellNav.barVisible;
   const pathname = usePathname();
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();

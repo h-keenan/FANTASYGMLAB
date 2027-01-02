@@ -41,7 +41,7 @@ export const PRO_PAGE_COPY = {
   planTitle: "Choose your plan",
   haveTitle: "What you have",
   subscriberTitle: "You're on Pro",
-  subscriberSubWeb: "Manage your plan, payment method, or cancel anytime.",
+  subscriberSubWeb: "Change or cancel your plan here.",
   subscriberSubApp: "Manage or cancel anytime in your device's subscription settings.",
   manageWeb: "Manage billing",
   manageApp: "Manage subscription",

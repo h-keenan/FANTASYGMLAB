@@ -522,7 +522,7 @@ def _matchup_story(
         if float_or_default(row.get("margin"), 0.0) <= 0:
             return None
         kind = "matchup"
-        title = _pick_template(fingerprint, ("Biggest matchup", "The week's decisive result"))
+        title = _pick_template(fingerprint, ("Biggest matchup", "Game of the week"))
         winner = _text(row.get("winner_name")) or _team_name(
             identities.get(_int(row.get("winner_roster_id"), 0))
         )
@@ -766,9 +766,9 @@ def _trade_lenses(item: Mapping[str, Any]) -> tuple[list[dict[str, str]], str]:
     # Production / trajectory require player-week scoring we do not invent.
     editorial = "Too Early to Tell"
     if has_historical and has_current:
-        editorial = "Current market snapshot"
+        editorial = "Values today"
     elif has_current:
-        editorial = "Current market snapshot"
+        editorial = "Values today"
     return lenses, editorial
 
 
@@ -1096,9 +1096,9 @@ def build_weekly_recap(
         headline = _pick_template(
             fingerprint,
             (
-                f"Week {week}: {lead['primary_team']} sets the tone",
+                f"Week {week}: {lead['primary_team']} leads the way",
                 f"Week {week} briefing",
-                f"League memory: Week {week}",
+                f"Week {week} recap",
             ),
         )
     return {
