@@ -1034,7 +1034,7 @@ def new_game_flags(*, shared: bool = False, real: bool = False, live_draft: bool
     * ``steady_v`` (an AI team answers the same offer from the user the same way all week): solo only, in a shared league people answer each other's offers.
     * ``dtrade_v`` (picks trade in a live draft): a solo game always; a shared league only when its draft is live (``live_draft``).
     * ``seat_reserve_v``: a Friends league only (``seats``), it holds a seat for a person who joins.
-    * Daily does not call this: a day's game is rebuilt from its date for everyone, so its rules may not change under a day already under way."""
+    * Daily counts as shared (everybody plays the same start): the flags are frozen in the day's stored definition, so a day under way never changes."""
 
     if real:
         return {"oneseason_v": ONESEASON_VERSION, **({"seat_reserve_v": 1} if seats else {})}
@@ -1046,6 +1046,7 @@ def new_game_flags(*, shared: bool = False, real: bool = False, live_draft: bool
     if seats:
         flags["seat_reserve_v"] = 1
     return flags
+
 
 __all__ = [
     "new_game_flags",
