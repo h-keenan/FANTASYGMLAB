@@ -85,6 +85,19 @@ export function simAdviceSentence(player: {
   return null;
 }
 
+/**
+ * The depth-chart role as it reads right after the tier on the quiet line, so the line never says the same word twice:
+ * "Starter tier · Job at risk", not "Starter tier · Starter At Risk". Any other pairing keeps the role's own words.
+ */
+export function roleAfterTier(tier: string | null | undefined, role: string | null | undefined): string | null {
+  const text = (role ?? "").trim();
+  if (!text) return null;
+  const tierWords = new Set((tier ?? "").toLowerCase().split(/\s+/).filter(Boolean));
+  if (!text.toLowerCase().split(/\s+/).some((word) => tierWords.has(word))) return text;
+  const short: Record<string, string> = { "starter at risk": "Job at risk", "elite opportunity": "Top opportunity", "buried depth": "Buried" };
+  return short[text.toLowerCase()] ?? text;
+}
+
 /** The quiet line atop the Overview: the first three facts that are real, in order, without repeats. The rest are in the Profile tab. */
 export function overviewFacts(facts: ReadonlyArray<string | null | undefined | false>, show = 3): string[] {
   const seen = new Set<string>();
