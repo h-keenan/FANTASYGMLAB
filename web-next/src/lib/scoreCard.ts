@@ -5,16 +5,17 @@
 // the leader rule, the win-chance clamp and the wording cannot differ from page to page. Pure: no imports, no colours
 // (red is never used for losing; the card paints the leader in primary text and the other side muted).
 
-/** Sizes in px. The score card is 34px scores and 48px crests; a phone narrower than `narrowBelow` gets 28 and 44. */
+/** Sizes in px. `steps` is smallest first: the first step whose `below` is above the screen width wins, so two three-digit scores never touch. */
 export const SCORE_CARD = {
   crest: 48,
-  crestNarrow: 44,
   score: 34,
-  scoreNarrow: 28,
+  steps: [
+    { below: 340, crest: 40, score: 24 },
+    { below: 390, crest: 44, score: 28 },
+  ],
   /** The headline on the Matchup page ("You lead by 8.6"). */
   headline: 22,
   bar: 8,
-  narrowBelow: 360,
   /** The widest the card grows: past this the scores stay near their teams instead of spreading over a wide strip. */
   maxWidth: 640,
 } as const;
@@ -100,7 +101,8 @@ export function scoreCardView(input: ScoreCardInput): ScoreCardView {
 
 /** Crest and score size for a screen width (points or px). */
 export function scoreCardSizes(width: number): { crest: number; score: number } {
-  return width < SCORE_CARD.narrowBelow ? { crest: SCORE_CARD.crestNarrow, score: SCORE_CARD.scoreNarrow } : { crest: SCORE_CARD.crest, score: SCORE_CARD.score };
+  const step = SCORE_CARD.steps.find((s) => width < s.below) ?? SCORE_CARD;
+  return { crest: step.crest, score: step.score };
 }
 
 /** "You lead by 8.6", "You trail by 8.6" or "Even": the Matchup page headline, from the two scores the card shows. Null when a score is missing. */

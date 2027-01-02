@@ -37,9 +37,10 @@ describe("score card facts", () => {
     expect(none.label).not.toMatch(/%/);
   });
 
-  it("sizes: 34px scores and 48px crests, 28 and 44 under 360", () => {
+  it("sizes: 34px scores and 48px crests, 28 and 44 under 390, 24 and 40 under 340", () => {
     expect(scoreCardSizes(390)).toEqual({ crest: 48, score: 34 });
-    expect(scoreCardSizes(320)).toEqual({ crest: 44, score: 28 });
+    expect(scoreCardSizes(360)).toEqual({ crest: 44, score: 28 });
+    expect(scoreCardSizes(320)).toEqual({ crest: 40, score: 24 });
   });
 
   it("the headline says who leads by how much", () => {

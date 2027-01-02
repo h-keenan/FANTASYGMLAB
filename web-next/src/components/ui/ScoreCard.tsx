@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { TickNumber } from "@/components/TickNumber";
 import { Icon } from "@/components/ui/Icon";
-import { useIsNarrow } from "@/components/useIsNarrow";
+import { useScoreCardSizes } from "@/components/useScoreCardSizes";
 import { SCORE_CARD, type ScoreCardView } from "@/lib/scoreCard";
 
 /**
@@ -46,7 +46,7 @@ const MUTED = "var(--color-text-muted)";
 const PRIMARY = "var(--color-text-primary)";
 
 function Half({ side, score, primary, end, crest, testId, scoreTestId }: { side: ScoreCardSide; score: string | null; primary: boolean; end: boolean; crest: number; testId?: string; scoreTestId?: string }) {
-  const crestNode = <span className="shrink-0">{side.crest(crest)}</span>;
+  const crestNode = <span className="flex shrink-0 items-center" style={{ height: crest }}>{side.crest(crest)}</span>;
   const text = (
     <span className={`flex max-w-full min-w-0 flex-col gap-0.5 ${end ? "items-end text-right" : "items-start text-left"}`}>
       <span className="block max-w-full text-body font-semibold [overflow-wrap:break-word] [hyphens:none]" style={{ color: PRIMARY }}>{side.name}</span>
@@ -66,9 +66,9 @@ function Half({ side, score, primary, end, crest, testId, scoreTestId }: { side:
 }
 
 function ScoreNumber({ text, primary, testId }: { text: string; primary: boolean; testId?: string }) {
-  const narrow = useIsNarrow();
+  const { score: size } = useScoreCardSizes();
   return (
-    <span className="whitespace-nowrap font-bold tabular-nums leading-none" style={{ fontSize: narrow ? SCORE_CARD.scoreNarrow : SCORE_CARD.score, letterSpacing: narrow ? "-0.03em" : undefined, color: primary ? PRIMARY : MUTED }} data-testid={testId}>
+    <span className="whitespace-nowrap font-bold tabular-nums leading-none" style={{ fontSize: size, color: primary ? PRIMARY : MUTED }} data-testid={testId}>
       <TickNumber value={Number(text)} />
     </span>
   );
@@ -98,8 +98,7 @@ export function ScoreCard({
   controls?: string;
   ids?: ScoreCardIds;
 }) {
-  const narrow = useIsNarrow();
-  const crest = narrow ? SCORE_CARD.crestNarrow : SCORE_CARD.crest;
+  const { crest } = useScoreCardSizes();
   const hasScores = view.mine != null && view.theirs != null;
   const mineLeads = view.leader === "mine" || view.leader === "even";
   const theirsLeads = view.leader === "theirs" || view.leader === "even";
@@ -126,7 +125,7 @@ export function ScoreCard({
         <span className="text-body font-semibold" style={{ color: PRIMARY }} data-testid={ids.week}>{view.week}</span>
         {view.status ? <span className="min-w-0 text-right text-body-sm" style={{ color: MUTED }} data-testid={ids.status}>{view.status}</span> : null}
       </div>
-      <div className="grid grid-cols-2 gap-x-1.5">
+      <div className="grid grid-cols-2 gap-x-2.5">
         <Half side={mine} score={view.mine} primary={mineLeads} end={false} crest={crest} testId={ids.mine} scoreTestId={ids.score} />
         <Half side={theirs} score={view.theirs} primary={theirsLeads} end crest={crest} testId={ids.theirs} scoreTestId={ids.oppScore} />
       </div>

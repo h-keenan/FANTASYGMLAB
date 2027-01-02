@@ -17,7 +17,7 @@ import { fontWeights, radii, spacing, type ThemeColors, FS } from '../theme';
  * score toward the middle (the leader in primary text, the other side muted, equal scores both primary), the team name under the crest
  * (wraps, never cut) and the record. Then an 8 high bar split at the win chance (accent for you, neutral for them) and a line with
  * "57% to win" and what the scores are ("Projected", "Live", "Final"). No win chance: no bar and no number. Red is never used.
- * 320 wide phones get a 28 score and a 44 crest (`scoreCardSizes`).
+ * Narrow phones get a smaller score and crest (`scoreCardSizes`).
  */
 export interface ScoreCardSide {
   name: string;
@@ -51,7 +51,7 @@ function Half({ side, score, primary, end, crest, size, testID, scoreTestID }: {
       {side.record ? <AppText style={[styles.record, end && styles.alignEnd]}>{side.record}</AppText> : null}
     </View>
   );
-  const crestNode = <View style={styles.crest}>{side.crest(crest)}</View>;
+  const crestNode = <View style={[styles.crest, { height: crest }]}>{side.crest(crest)}</View>;
   return (
     <View style={[styles.half, end && styles.halfEnd]} testID={testID}>
       <View style={[styles.faceRow, end && styles.faceRowEnd]}>
@@ -159,7 +159,7 @@ function createStyles(colors: ThemeColors) {
     halfEnd: { alignItems: 'flex-end' },
     faceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'stretch' },
     faceRowEnd: {},
-    crest: { flexShrink: 0 },
+    crest: { flexShrink: 0, justifyContent: 'center' },
     scoreSlot: { flex: 1, minWidth: 0 },
     score: { fontWeight: fontWeights.bold, fontVariant: ['tabular-nums'] },
     alignEnd: { textAlign: 'right' },

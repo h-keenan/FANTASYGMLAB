@@ -34,9 +34,10 @@ test('builds the card: week, status, both scores, the win line and what the scor
   assert.equal(none.basisLabel, null);
 });
 
-test('sizes: 34 scores and 48 crests, 28 and 44 under 360', () => {
+test('sizes: 34 scores and 48 crests, 28 and 44 under 390, 24 and 40 under 340', () => {
   assert.deepEqual(scoreCardSizes(390), { crest: 48, score: 34 });
-  assert.deepEqual(scoreCardSizes(320), { crest: 44, score: 28 });
+  assert.deepEqual(scoreCardSizes(360), { crest: 44, score: 28 });
+  assert.deepEqual(scoreCardSizes(320), { crest: 40, score: 24 });
 });
 
 test('the headline says who leads by how much', () => {
