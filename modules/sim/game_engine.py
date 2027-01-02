@@ -23,6 +23,7 @@ from modules.sim import game_grades
 from modules.sim.game_awards import week_awards
 from modules.sim.game_actions import ai_manage_reserves, execute_trade
 from modules.sim import game_autosub as autosub
+from modules.sim import game_gameday as gameday
 from modules.sim import game_block as blockmod
 from modules.sim.game_ai import (
     MAX_AI_TRADES_PER_WEEK,
@@ -72,6 +73,8 @@ class ScoringSession:
         self._profiles: dict[str, Any] = {}
         self._maps: dict[str, dict[str, Any]] = {}
         self._shocks: dict[tuple[str, int], dict[str, float]] = {}  # (NFL team, week) -> the team's shock (player-model-9+)
+        self._slot_shocks: dict[tuple[str, int, str, int], dict[str, float]] = {}  # (NFL team, week, pos, rank) -> that slot's shock (player-model-10+)
+        self._ranks: dict[str, int] | None = None  # pid -> 0-based rank by preseason projection among his NFL team's players of his position (player-model-10+)
 
     def _mapping(self, pid: str) -> dict[str, Any]:
         if pid not in self._maps:
@@ -117,11 +120,49 @@ class ScoringSession:
         team = str(self.snap.players[pid].nfl_team or "")
         if not team:
             return m
+        if getattr(self.model, "slot_shock", False):
+            pos, rank = self.snap.players[pid].pos, self._rank(pid)
+            skey = (team, week, pos, rank)
+            shock = self._slot_shocks.get(skey)
+            if shock is None:
+                shock = self._slot_shocks[skey] = self.model.shock(self.seed, team, week, pos, rank)
+            return {**m, **shock} if shock else m
         key = (team, week)
         shock = self._shocks.get(key)
         if shock is None:
             shock = self._shocks[key] = self.model.shock(self.seed, team, week)
         return {**m, **shock}
+
+    def _rank(self, pid: str) -> int:
+        """The player's 0-based rank by preseason projection among his NFL team's players of his position (ties by id): the pass-catcher slot he holds."""
+
+        if self._ranks is None:
+            groups: dict[tuple[str, str], list[str]] = {}
+            for q in self.snap.pids:
+                pl = self.snap.players[q]
+                if pl.nfl_team:
+                    groups.setdefault((str(pl.nfl_team), pl.pos), []).append(q)
+            ranks: dict[str, int] = {}
+            for members in groups.values():
+                members.sort(key=lambda q: (-float(self.snap.players[q].mean or 0.0), q))
+                ranks.update({q: i for i, q in enumerate(members)})
+            self._ranks = ranks
+        return self._ranks.get(pid, 99)
+
+    def game_day(self, pid: str, week: int) -> str:
+        """The public game-day label of the week (status_v; player-model-10+), "" when the model has none."""
+
+        if not getattr(self.model, "game_day", False):
+            return ""
+        return self.model.game_day_label(self.profile(pid), week)
+
+    def truth_out(self, pid: str, week: int) -> bool:
+        """HIDDEN (engine only): does the model keep him out of this game? Never reaches a view, an AI decision or a projection."""
+
+        return bool(getattr(self.model, "game_day", False)) and self.model.truth_out(self.profile(pid), week)
+
+    def run_after(self, pid: str, week: int) -> int:
+        return int(self.model.run_after(self.profile(pid), week))
 
     def expected(self, pid: str, week: int, role: Any) -> float:
         """Hidden expected points for the week under ``role`` (world_v usage cap only; adapter models that give it)."""
@@ -685,6 +726,9 @@ def finish_draft(
     (``closing`` is the event that starts week 1: a league import closes with
     ``league_start`` instead of ``draft_complete``; the fold treats both alike.)"""
 
+    session = session_for(snap, seed)
+    if gameday.enabled(snap, session) and (labels := gameday.open_week(snap, state, session, 1)):  # status_v 1: who is listed for week 1
+        em.emit(1, "engine", "game_day", labels=labels)
     ev = Evaluator(snap, state)
     for tid in snap.tids:
         slots, _ = ev.best_lineup(state.rosters[tid], 1)
@@ -912,7 +956,8 @@ def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
 
 def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev: Evaluator, played: dict[str, PlayerWeek],
                 hurt: list[list], kinds: dict[str, str], auto_filled: list[str], waiver_rows: list[dict[str, Any]], ai_trades: list[dict[str, Any]],
-                extra_payload: Mapping[str, Any] | None = None, swaps: Mapping[str, Sequence[Sequence[Any]]] | None = None) -> dict[str, Any]:
+                extra_payload: Mapping[str, Any] | None = None, swaps: Mapping[str, Sequence[Sequence[Any]]] | None = None,
+                roles: Mapping[str, Sequence[float]] | None = None) -> dict[str, Any]:
     """Everything after the points are known, shared by a nightly sim week and a real NFL week: the games or the bracket, the box score, the
     ``week_scored`` event (``extra_payload`` rides on it), injuries, the playoff seeding, the champion, the recap, awards and ``week_advanced``.
     ``swaps`` is the autosub step's answer, {tid: [[slot, out, in, reason], ...]} for each team it ran for; the default (None) is no swaps, and a real week
@@ -924,6 +969,16 @@ def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev
     kind = "regular" if W <= S.regular_weeks else "playoff"
     rnd = None if kind == "regular" else W - S.regular_weeks
 
+    gd_labels: dict[str, str] = {}
+    if not (extra_payload and "real" in extra_payload):
+        session = session_for(snap, seed)
+        if gameday.enabled(snap, session):  # status_v 1: a listed absence is not announced until the game is played; the injuries are the ones nobody listed
+            announce, gd_labels = gameday.close_week(snap, state, session, W)
+            hurt = [*announce, *[row for row in hurt if snap.players[row[0]].pos == "DEF"]]
+            if S.injury_v:
+                kinds = {pid: draw_injury_type(snap.players[pid].pos, weeks, float(session.rng.stream(W, "ginjtype", snap.index[pid]).random())) for pid, weeks in hurt}
+            else:
+                kinds = {}
     pts = {pid: pw.points for pid, pw in played.items()}
     status_of = {pid: ev.status(pid, W) for pid in snap.pids}
     ros_before = {pid: ev.ros_mean(pid) for pid in state.rosters[user]}
@@ -951,7 +1006,10 @@ def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev
     ]
 
     extra: dict[str, Any] = {}
-    if ev.roles_on and ev.additive:  # the role behind each score, so his level can be read without it
+    if roles is not None:  # status_v 1: the roles the week was really scored under (a late scratch's backup played in his place), read while they were in force
+        if roles:
+            extra["roles"] = {pid: list(ra) for pid, ra in roles.items()}
+    elif ev.roles_on and ev.additive:  # the role behind each score, so his level can be read without it
         roles = {}
         for pid in played:
             scale, add = ev.role_param(pid, W)
@@ -972,6 +1030,8 @@ def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev
         em.emit(W, "engine", "injury", items=hurt, **({"kinds": kinds} if kinds else {}))
         if S.incumbent_v and ev.roles_on and kind == "regular":
             depth += _starter_injuries(ev, hurt, W)
+    if gd_labels and W + 1 <= S.regular_weeks + S.playoff_weeks:  # status_v 1: who is listed for the next game (the public half only)
+        em.emit(W, "engine", "game_day", labels=gd_labels)
     if depth:
         em.emit(W, "engine", "depth_chart", season_no=state.season_no, year=S.start_year + state.season_no - 1, phase="in_season", changes=depth)
 
@@ -1071,6 +1131,9 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
     hurt: list[list] = []
     kinds: dict[str, str] = {}  # injury_v 1+: what each new injury is
     world = bool(S.world_v and ev.roles_on and ev.additive)  # world_v 1+: bench QBs sit, a team's RB/WR/TE group cannot run far past its baseline
+    hidden = gameday.hidden_out(snap, state, session, W) if gameday.enabled(snap, session) else []  # status_v 1: the late scratches; only this step knows
+    if hidden:
+        ev.conceal(hidden)
     cut: dict[str, float] = {}
     if world:
         cut = group_factors(
@@ -1096,8 +1159,17 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
                 hurt.append([pid, weeks_out])
                 if S.injury_v:
                     kinds[pid] = draw_injury_type(snap.players[pid].pos, weeks_out, float(session.rng.stream(W, "ginjtype", snap.index[pid]).random()))
+    roles_real: dict[str, list[float]] | None = None
+    if hidden:  # a late scratch changes who fills in: keep the roles the week was scored under, then put the public view back
+        roles_real = {}
+        if ev.roles_on and ev.additive:
+            for pid in played:
+                scale, add = ev.role_param(pid, W)
+                if abs(scale - 1.0) > 1e-9 or add > 1e-9:
+                    roles_real[pid] = [round(scale, 4), round(add, 4)]
+        ev.conceal(())
     ran = autosub.apply_autosubs(em, snap, state, ev, played)  # autosub: a starter who did not play is replaced by a bench player who did (before anything is scored)
-    return _close_week(em, snap, state, seed, ev, played, hurt, kinds, auto_filled, waiver_rows, ai_trades, swaps=ran if ran else None)
+    return _close_week(em, snap, state, seed, ev, played, hurt, kinds, auto_filled, waiver_rows, ai_trades, swaps=ran if ran else None, roles=roles_real)
 
 
 def advance(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> list[dict[str, Any]]:

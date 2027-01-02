@@ -50,6 +50,11 @@ def slot_assignment(lineup: Sequence[Sequence]) -> Assignment:
     return [(row[0], row[1]) for row in lineup]
 
 
+# status_v 1: how much of a normal game a listed player is expected to give. Questionable: 74 percent of the real 2021-25 Questionable player-weeks were played;
+# Doubtful: none of the real ones were (a small number, not zero, because a manager never counts on it).
+GAME_DAY_AVAILABILITY = {"questionable": 0.74, "doubtful": 0.03}
+
+
 class Evaluator:
     def __init__(self, snapshot: GameSnapshot, state: GameState) -> None:
         self.snap = snapshot
@@ -79,6 +84,29 @@ class Evaluator:
         # manager still stashes the backup QB a trade would call worthless.
         self.line_pricing = False
         self._scales: dict[bool, dict[str, float]] = {}
+        self._hidden: frozenset[str] = frozenset()  # the engine's scoring step only: players the model keeps out of THIS week's game although the game lists them as able to play
+
+    def conceal(self, pids: Iterable[str]) -> None:
+        """Engine only, while the week is scored: count ``pids`` (late scratches nobody knew about before kickoff) as out, so the roles and team caps of that
+        game see who really played. ``conceal(())`` puts the public view back. No view, projection or AI decision runs in between."""
+
+        self._hidden = frozenset(pids)
+        self._roles.clear()
+        self._ros.clear()
+        self._line.clear()
+
+    def game_day(self, pid: str, week: int) -> str:
+        """The public game-day label ("questionable" | "doubtful" | "") he is listed with for the week to be played (status_v). A listing says nothing about
+        whether he plays: that is settled when the week is scored."""
+
+        label = self.state.gameday.get(pid) if self.state.gameday else None
+        return label if label and week == max(self.state.week, 1) else ""
+
+    def availability(self, pid: str, week: int) -> float:
+        """What a lineup decision counts on: 1 for a player nobody doubts, less for a listed one."""
+
+        label = self.game_day(pid, week)
+        return GAME_DAY_AVAILABILITY.get(label, 1.0) if label else 1.0
 
     @property
     def now_scale(self) -> dict[str, float]:
@@ -411,6 +439,8 @@ class Evaluator:
             return True
         if week == self.state.week and pid in self.state.real_out:  # a real league: the public injury list the log carries (Out, Doubtful, reserve)
             return True
+        if self._hidden and pid in self._hidden and week == self.state.week:
+            return True
         weeks = self.state.out.get(pid, 0)
         return weeks > 0 and 0 <= week - max(self.state.week, 1) < weeks
 
@@ -444,7 +474,10 @@ class Evaluator:
         for pid in roster:
             if self.out_in(pid, week) or (bye and self.on_bye(pid, week)):
                 continue
-            out.append((self.week_mean(pid, week) if self.roles_on else self.ros_mean(pid), pid, self.snap.players[pid].pos))
+            mean = self.week_mean(pid, week) if self.roles_on else self.ros_mean(pid)
+            if self.state.gameday:
+                mean *= self.availability(pid, week)
+            out.append((mean, pid, self.snap.players[pid].pos))
         return out
 
     def best_lineup(self, roster: Iterable[str], week: int) -> tuple[list[list], float]:

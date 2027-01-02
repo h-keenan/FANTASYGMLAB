@@ -19,6 +19,7 @@ from dataclasses import replace
 from typing import Any, Mapping, Sequence
 
 from modules.sim.game_moves import last_playoff_loss
+from modules.sim.game_scoring import get_model
 from modules.sim import aging, scouting
 from modules.sim import depth_incumbency
 from modules.sim import season_outcomes as outcomes_mod
@@ -318,6 +319,32 @@ def _equilibrium_plan(base: GameSnapshot, vets: Mapping[str, Mapping[str, Any]],
     return [p for p in slots if p] + ["K"] * deficit["K"]
 
 
+def _fit_opportunity(rows: list[dict[str, Any]], fit: Mapping[str, Sequence[float]], by_pos: Mapping[str, Sequence[Mapping[str, Any]]],
+                     ref12: Mapping[str, float], n: int, s: Any, boosts: Mapping[int, float]) -> None:
+    """player-model-10: scale each rookie's projection by ``fit[pos]`` (class rank within his position 1-6, 7-12, 13+), so a class's year-one points per game by
+    slot match the real 2021-25 rookies (generated running backs ran 2.2 points per game over the real slots 1-6 and 3 over 7-12). The projection, the market
+    it implies and the scouting curve are re-derived from the new level; the draws that made the class are untouched, so it is the same class, priced right."""
+
+    rank: dict[str, int] = {}
+    for pos in fit:
+        members = sorted((r for r in rows if r["pos"] == pos), key=lambda r: (-r["mean"], r["pid"]))
+        rank.update({r["pid"]: i for i, r in enumerate(members)})
+    for j, row in enumerate(rows, 1):
+        pos = row["pos"]
+        if pos not in fit:
+            continue
+        i = rank[row["pid"]]
+        f = float(fit[pos][0 if i < 6 else 1 if i < 12 else 2])
+        if abs(f - 1.0) < 1e-9:
+            continue
+        mean = max(1.5, row["mean"] * f)
+        row["mean"], row["sd"] = mean, max(2.0, mean * 0.5)
+        row["market"] = max(1.0, min(97.0, _market_at(by_pos[pos], mean) * boosts.get(j, 1.0)))
+        if s.rookie_curves and "dev_arch" in row["extra"]:
+            sseed = int(row["extra"]["scout_seed"])
+            row["extra"].update(scouting.rookie_dev_fields(pos, row["age"], scouting.talent_z(mean, ref12[pos]), sseed, j, n, knots_v=3 if s.stable2 else 2 if s.stable else 0))
+
+
 def rookie_class(
     base: GameSnapshot, vets: Mapping[str, Mapping[str, Any]], season: int
 ) -> list[dict[str, Any]]:
@@ -354,6 +381,7 @@ def rookie_class(
             ref12["K"] = by_pos["K"][min(11, len(by_pos["K"]) - 1)]["mean"]
     teams = sorted({r["nfl_team"] for r in vets.values() if r["nfl_team"] not in ("", "FA") and r["pos"] != "DEF"})
     used: set[str] = set()
+    boosts: dict[int, float] = {}
     blocked = ({r.get("name") for r in vets.values()} | {p.name for p in base.players.values()}) if s.names_v else ()
     rows: list[dict[str, Any]] = []
     for j in range(1, n + 1):
@@ -388,6 +416,7 @@ def rookie_class(
                     mean = top * (mean / top) ** 0.5
             boost = 1.05 + 0.25 * math.exp(-(j - 1) / 12.0)  # the dynasty market pays for draft capital and years
         market = max(1.0, min(97.0, _market_at(by_pos[pos], mean) * boost))
+        boosts[j] = boost
         if s.names_v:  # names_v 1+: a pure function of (seed, season, slot), never repeating in the save (see game_names)
             gen.integers(0, 2, size=2)  # burn the two draws the old table lookup made, so the rest of the class (team, age, scouting) is the same world as before
             name = rookie_name(base.seed, season, j, blocked)
@@ -416,6 +445,9 @@ def rookie_class(
             "market": market, "mean": mean, "sd": max(2.0, mean * 0.5), "injury_weeks": 0,
             "extra": extra,
         })
+    fit = getattr(get_model(base.scoring_model), "rookie_fit", None)
+    if fit and s.rookie_v >= 1:  # player-model-10+ (and a dynasty class sized like real ones, rookie_v 1: a save from before it builds the class it always did): year-one opportunity by position and class rank, fitted to the real first-year points per game of 2021-25 rookies
+        _fit_opportunity(rows, fit, by_pos, ref12, n, s, boosts)
     return rows
 
 
@@ -856,6 +888,12 @@ def start_next_season(em: Emitter, seed: int) -> None:
     if depth_log:  # incumbent_v 1+: every starting job that changed hands this offseason, in the story log (see depth_incumbency)
         em.emit(1, "engine", "depth_chart", season_no=state.season_no + 1, year=snap.settings.start_year + state.season_no, phase="offseason", changes=[dict(c) for c in depth_log])
     em.emit(1, "engine", "season_started", season_no=state.season_no + 1, year=snap.settings.start_year + state.season_no)
+    from modules.sim import game_gameday as gameday
+    from modules.sim.game_engine import session_for
+
+    session = session_for(snap, seed)
+    if gameday.enabled(snap, session) and (labels := gameday.open_week(snap, state, session, 1)):  # status_v 1: who is listed for week 1 of the new season
+        em.emit(1, "engine", "game_day", labels=labels)
     generate_offers(em, snap, state, seed, 1)
 
 

@@ -43,7 +43,11 @@ from typing import Any, Mapping
 
 import numpy as np
 
-MODEL_VERSION = "player-model-9"
+MODEL_VERSION = "player-model-10"
+# player-model-10 (frozen predecessor: player_model_v9.py): GAME-DAY STATUS, ROOKIES, BREAKOUTS, RECEIVERS. See the GAME_DAY, SLOT_SHOCK and rookie / breakout notes below and
+# docs/audits/2027-01-sim-realism-package-2.md. v9 showed nobody as Questionable (a hurt player was out or he played), let a class of rookie backs finish top
+# 12 two and a half times as often as real classes, gave players projected 25 to 60 too few top-12 seasons, and moved a team's receivers together (WR1 with WR2 +.23
+# where real receivers do not).
 # player-model-9 (frozen predecessor: player_model_v8.py): TEAMMATES, BACKUPS, KICKERS, INJURIES. See the TEAM_SHOCK, ROLE_SCHEME, kicker and injury notes below and
 # docs/audits/2027-01-sim-realism-package-1.md. v8 drew every player of an NFL team independently (the engine never supplied ``team_shock``), gave a backup
 # running back no lead role when the starter was out, let kickers score zero or 44 points far more often than real ones, and hurt players more often than real.
@@ -87,6 +91,29 @@ PATH_TILT = {"elite": 0.005, "starter": 0.005, "flex": 0.001, "depth": 0.0}
 PATH_CENTER = 8
 PATH_POS_SCALE = {"QB": 0.3, "K": 0.0, "DEF": 0.0}  # quarterbacks rarely change roles (the model's own role_qb), kickers and defenses never do
 SEASON_WEEKS = 17
+# player-model-10: ROOKIES. A generated dynasty class (``game_dynasty.rookie_class``) is rescaled by position and class rank within the position (1-6, 7-12, 13+) so its
+# year-one points per game by slot match the real 2021-25 rookies (RB 9.2 / 4.2 / 2.7, WR 9.9 / 7.2 / 2.9; v9 classes ran RB 11.4 / 7.1 / 4.6, WR 11.5 / 6.3 / 3.2 and put
+# 1.7 running backs a class into the top 12 against 0.6 real). Only the cuts: tight ends (27 real rookies) and the WR 7-12 bucket (30) are within what five classes can
+# say, and raising them would lift the league's talent over ten seasons (tests/test_sim_rookie_v.py), so they are left as they were. Redraft pools carry the real
+# projection of their rookies and need none.
+ROOKIE_SLOT_FIT = {"RB": (0.79, 0.50, 0.44), "WR": (0.86, 1.0, 0.88)}
+# player-model-10: GAME-DAY STATUS. A player who is about to miss a game, and a player who is coming back, are often listed Questionable or Doubtful before
+# kickoff, and whether a Questionable player plays is only settled at kickoff (a late scratch). ``SeasonProfile.game_day`` carries the label of each week
+# (the public status), the availability mask the hidden outcome; nobody but the engine's scoring step ever reads the mask of a future week. Fitted to the real
+# 2021-25 injury reports (nflverse, fantasy-relevant skill players, n = 472 absences): the first missed game of an absence was listed Questionable 29 percent
+# of the time for a one-game absence, 15 percent for two to three games and 3 percent for longer ones (Doubtful 8 / 7 / 1.5 percent; the rest Out or
+# unlisted), a later missed game 6 percent; the first game back was Questionable 30 percent of the time, any other played game 3.7 percent; 531 Questionable
+# player-weeks in all (5.5 percent of the weeks), 73.6 percent of them played, none of the 44 Doubtful ones did. A Questionable player who plays scored 0.90 of his
+# own mean (median 0.83, n = 387). The constants below are the reported shares scaled up to the sim's own count of games missed (it lists every injury
+# absence, the real reports leave about half of the missed games unlisted), then tuned so the Questionable share, its play rate and its scoring match.
+GAME_DAY_Q_FIRST = ((1, 0.34), (3, 0.18), (99, 0.035))      # (absence length up to, P(Questionable) for the first missed game)
+GAME_DAY_D_FIRST = ((1, 0.10), (3, 0.08), (99, 0.02))    # the same for Doubtful
+GAME_DAY_Q_LATER = 0.50     # a later missed game of an absence whose last game was listed Questionable or Doubtful (the chain: a listed absence goes on being listed)
+GAME_DAY_D_LATER = 0.12
+GAME_DAY_Q_RETURN = 0.30    # first game back after an absence
+GAME_DAY_Q_BASE = 0.030     # any other game he plays (x 1.8 for an injury-prone season)
+GAME_DAY_PRONE = 1.8
+Q_PLAY_MULT = 0.89          # a Questionable player who plays scores this share of his normal mean (the first games back keep their own ramp)
 # player-model-6: real-world per-game limits on each stat line component. Counts are hard limits (all-time NFL single-game records, rounded: 7 passing
 # TDs, 6 rushing, 5 receiving; 23 catches); yardage saturates smoothly above a knee toward a cap just under the all-time record (rec 336, rush 296, pass
 # 554), so normal games are untouched and the extreme of a heavy-tailed yards-per-unit draw is squeezed rather than clipped into a spike.
@@ -170,13 +197,44 @@ def draw_environment(rng: np.random.Generator, sd: float = ENV_SD) -> float:
     return float(math.exp(sd * float(rng.standard_normal()) - 0.5 * sd**2))
 
 
-# player-model-9: TEAMMATES MOVE TOGETHER. The engine hands every player of an NFL team the same standard normal each week (``team_shock``, see
-# ``team_week_shock``): the team's passing day. A stat draw reads it through a Gaussian copula per channel: the uniform behind a player's target /
-# attempt count, his yardage and his touchdown count is driven by sqrt(1 - lam^2) x (his own normal) + lam x (the team's normal), so every channel keeps
-# exactly its own marginal distribution (a player's weekly spread and tails do not change) and only the teammates' draws now move together. ``lam`` is
-# (volume, yards, touchdowns) per position, fitted so the weekly residual correlation of a team's QB1 with his WR1 / WR2 / TE1 / RB1 matches the
-# real 2021-25 panel (.30 / .29 / .24 / .09; docs/audits/2027-01-sim-realism-package-1.md). Without a shock (a tool calling the model directly) a player draws as in v8.
-SHOCK_LOAD = {"QB": (1.0, 1.0, 1.0), "RB": (0.40, 0.40, 0.40), "WR": (0.65, 0.65, 0.65), "TE": (0.55, 0.55, 0.55), "K": (0.0, 0.0, 0.0)}
+# player-model-9: TEAMMATES MOVE TOGETHER. A stat draw reads a standard normal per channel (target / attempt count, yardage, touchdown count) through a Gaussian
+# copula: the uniform behind the channel is driven by sqrt(1 - lam^2) x (his own normal) + lam x (a shared normal), so every channel keeps exactly its own
+# marginal distribution (a player's weekly spread and tails do not change) and only the draws that share a normal move together. Without a shock (a tool
+# calling the model directly) a player draws as in v8.
+# player-model-10: WHO SHARES WHICH NORMAL. v9 gave every player of a team the same normal (receivers loaded .65 / .55 / .40 on it), so a team's receivers
+# moved together with each other too (WR1 with WR2 +.23; real receivers: -.03, because a real passing day is the SUM of its receivers' days). Now each pass
+# catcher of a team (WR1, WR2, WR3, TE1, RB1 by preseason projection) owns an independent normal per channel and draws through it with full weight; the
+# quarterback's normal is the unit-variance sum of his receivers' normals (``QB_SLOT_WEIGHT``), so the passing line still moves with each receiver
+# (QB with WR1 / WR2 / TE1 / RB1 as in v9 and the real 2021-25 panel) while receivers do not move with each other. Everybody else (WR4 and deeper, a second
+# tight end or back, kickers) draws on his own. ``SHOCK_LOAD`` is the weight of the shared normal in a player's own channel (1 = all of it).
+SHOCK_LOAD = {"QB": (1.0, 1.0, 1.0), "RB": (1.0, 1.0, 1.0), "WR": (1.0, 1.0, 1.0), "TE": (1.0, 1.0, 1.0), "K": (0.0, 0.0, 0.0)}
+SLOT_NAMES = ("WR1", "WR2", "WR3", "TE1", "RB1")
+# the quarterback's loading on each receiver's normal, normalised to unit variance (so his own weekly spread does not move). One unit of variance is shared out
+# among five slots, so a slot's link is a budget: the raw weights are the v9 fit (.65 / .62 / .52 / .19) moved toward the receivers who carry most of a passing
+# day, and measured so the weekly residual correlations land near the real panel's (QB with WR1 / WR2 / TE1 / RB1 .302 / .285 / .239 / .087; the third receiver gets what is left, WR3 about .06 against a real .25).
+_QB_RAW = {"WR1": 0.61, "WR2": 0.58, "WR3": 0.12, "TE1": 0.49, "RB1": 0.21}
+_QB_NORM = math.sqrt(sum(v * v for v in _QB_RAW.values()))
+QB_SLOT_WEIGHT = {k: v / _QB_NORM for k, v in _QB_RAW.items()}
+_SLOT_OF = {("WR", 0): "WR1", ("WR", 1): "WR2", ("WR", 2): "WR3", ("TE", 0): "TE1", ("RB", 0): "RB1"}
+
+
+def team_week_slot_shocks(seed: Any, team: Any, week: int) -> dict[str, tuple[float, float, float]]:
+    """player-model-10: the team's five pass-catcher slots, each with its own three independent standard normals (volume, yardage, touchdowns) for this week."""
+
+    seq = np.random.SeedSequence(entropy=int(seed), spawn_key=(0x534C4F54, _key(team), int(week)))
+    z = np.random.Generator(np.random.PCG64(seq)).standard_normal((len(SLOT_NAMES), 3))
+    return {name: (float(z[i, 0]), float(z[i, 1]), float(z[i, 2])) for i, name in enumerate(SLOT_NAMES)}
+
+
+def player_shock(seed: Any, team: Any, week: int, pos: str, rank: int) -> tuple[float, float, float] | None:
+    """player-model-10: the shared normals one player draws through this week: a receiver his own slot's, the quarterback the weighted sum of the slots', anybody else none.
+    ``rank`` is his 0-based rank by preseason projection among the players of his position on his NFL team."""
+
+    slots = team_week_slot_shocks(seed, team, week)
+    if pos == "QB":
+        return tuple(sum(QB_SLOT_WEIGHT[k] * slots[k][c] for k in SLOT_NAMES) for c in range(3))  # type: ignore[return-value]
+    name = _SLOT_OF.get((pos, int(rank)))
+    return slots[name] if name else None
 
 
 # --------------------------------------------------------------------------- CALIBRATED constants
@@ -229,6 +287,9 @@ class SeasonParams:
     bust_sd_star: float = 0.60   # player-model-8: share of the bust log-sd a full star drops (0.371 -> 0.148)
     pu_star: float = -0.70       # player-model-8: logit shift of the bust probability for a full star
     k_arch: float = 0.25         # player-model-9: a kicker's breakout / bust / slump / injury-prone chances, as a share of a skill player's (a kicker does not lose a job to a depth chart)
+    pb_rb: float = 1.0          # player-model-10: logit shift of a running back's breakout chance (real 2021-25: 20 percent of backs projected 13th to 60th best finished over 1.5x their projection, v9 11 percent)
+    gain_rb: float = 0.7        # player-model-10: a breakout back's extra points per game are this much larger (jobs open to backs: the lead role a flat lognormal cannot make)
+    b_rb_depth: float = 0.10     # player-model-10: a depth back's solid season sits this much higher at a full log-tier below the reference (real depth backs' mean was 1.06 of projection, v9 0.97)
     k_sigma: float = 1.8         # player-model-9: a kicker's solid-season log-sd multiplier (real 2021-25 kickers: season ppg / projection has sd 0.21 with the weekly noise removed about 0.14)
 
 
@@ -361,6 +422,7 @@ class SeasonProfile:
     rookie: bool
     style: tuple[tuple[str, float], ...]     # persistent per-player style/efficiency factors
     model_version: str = MODEL_VERSION
+    game_day: tuple[str, ...] = ()       # player-model-10: the public game-day status of each of the 17 weeks ("" | "questionable" | "doubtful"); the mask is the outcome
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -370,6 +432,7 @@ class SeasonProfile:
         d["games_available_mask"] = list(self.games_available_mask)
         d["unavailable_reason"] = list(self.unavailable_reason)
         d["form"] = list(self.form)
+        d["game_day"] = list(self.game_day)
         d["slump_window"] = list(self.slump_window) if self.slump_window else None
         return d
 
@@ -388,6 +451,7 @@ class SeasonProfile:
             form=tuple(float(x) for x in raw["form"]), slump_window=(int(sw[0]), int(sw[1])) if sw else None,
             rookie=bool(raw["rookie"]), style=tuple((str(k), float(v)) for k, v in raw["style"]),
             model_version=str(raw.get("model_version", MODEL_VERSION)),
+            game_day=tuple(str(x) for x in (raw.get("game_day") or ())),
         )
 
 
@@ -544,7 +608,8 @@ def season_level(
     young = np.clip((26.0 - age) / 4.0, -1.5, 1.5)
     old = np.clip((age - 27.0) / 4.0, -1.5, 1.5)
     rk = rookie.astype(float)
-    pb = _sigmoid(p.pb0 + p.pb_rook * rk + p.pb_age * young + p.pb_tier * tau - 1.1 * is_qb)
+    is_rb = (pos_idx == 1) & (rookie == 0)  # a rookie back keeps his own first-year terms
+    pb = _sigmoid(p.pb0 + p.pb_rook * rk + p.pb_age * young + p.pb_tier * tau - 1.1 * is_qb + p.pb_rb * is_rb)
     star = (np.clip(tau / p.star_tau, 0.0, 1.0) if p.star_tau > 0.0 else np.zeros_like(tau)) * (1.0 - rk)  # a rookie keeps v7 year-one bust variance (real classes bust about one time in five)
     pu = _sigmoid(p.pu0 + p.pu_rook * rk + p.pu_age * old + p.pu_tier * tau + p.pu_qb * is_qb + p.pu_star * star)
     ps = _sigmoid(p.ps0 + p.ps_tier * np.clip(tau, -1.0, 1.0)) * (1.0 - rk)
@@ -561,11 +626,11 @@ def season_level(
     arch = np.where(cat < cum[2], 3, arch)
     arch = np.where(cat < cum[1], 2, arch)
     arch = np.where(cat < cum[0], 1, arch)
-    b = np.where(is_qb, p.b_solid_qb, np.where(is_k, p.b_solid_k, p.b_solid)) + p.b_tier * np.clip(tau, -1.0, 1.0)
+    b = np.where(is_qb, p.b_solid_qb, np.where(is_k, p.b_solid_k, p.b_solid)) + p.b_tier * np.clip(tau, -1.0, 1.0) + p.b_rb_depth * is_rb * np.clip(-tau, 0.0, 1.0)
     sig_mult = np.where(is_qb, p.qb_sig, np.where(is_te, p.te_sig, np.where(is_k, p.k_sigma, 1.0))) * (1.0 + p.sig_rook * rk)
     sigma = np.minimum((p.sigma0 + p.sigma_tier * np.maximum(0.0, -tau)) * sig_mult + p.sig_rook_add * rk, SIGMA_MAX)
     solid = proj * b * np.exp(sigma * np.clip(u["z1"], -Z_SEASON, Z_SEASON) - 0.5 * sigma**2)
-    gain_scale = np.where(is_qb, p.qb_gain, np.where(is_te, p.te_gain, 1.0)) * np.where(rookie, p.gain_rook, 1.0)
+    gain_scale = np.where(is_qb, p.qb_gain, np.where(is_te, p.te_gain, 1.0)) * np.where(rookie, p.gain_rook, 1.0) * (1.0 + p.gain_rb * is_rb)
     gain = p.gain_mean * gain_scale * np.exp(p.gain_tier * np.clip(tau, -2.0, 1.0)) * u["g"] / p.gain_shape
     breakout = proj * b + gain
     bust_mult = np.where(is_qb, p.qb_bust_mult, p.bust_mult)
@@ -600,7 +665,50 @@ def without_injuries(profile: SeasonProfile) -> SeasonProfile:
     """The same season with no injury weeks or events (bye kept): what a team defense plays (the game's ``cover_v`` 1)."""
 
     reasons = tuple("bye" if r == "bye" else "" for r in profile.unavailable_reason)
-    return replace(profile, injury_events=(), unavailable_reason=reasons, games_available_mask=tuple(r != "bye" for r in reasons))
+    return replace(profile, injury_events=(), unavailable_reason=reasons, games_available_mask=tuple(r != "bye" for r in reasons), game_day=())
+
+
+def _absence_left(mask: list[bool], reason: list[str], i: int) -> int:
+    """Injury games still to miss from week index ``i`` on (a bye inside the run is not a missed game)."""
+
+    n = 0
+    while i < len(mask):
+        if reason[i] != "bye":
+            if mask[i]:
+                break
+            n += 1
+        i += 1
+    return n
+
+
+def game_day_labels(archetype: str, mask: list[bool], reason: list[str], u: np.ndarray) -> tuple[str, ...]:
+    """The public status of each week: a pure function of the season's availability mask and one uniform per week. Hidden: the mask decides who plays."""
+
+    labels = [""] * len(mask)
+    in_run = chain = prev_missed = False
+    for i in range(len(mask)):
+        if reason[i] == "bye":
+            continue
+        if not mask[i]:
+            if not in_run:
+                n = _absence_left(mask, reason, i)
+                pq = next(p for lim, p in GAME_DAY_Q_FIRST if n <= lim)
+                pd = next(p for lim, p in GAME_DAY_D_FIRST if n <= lim)
+                head = True
+            else:
+                pq, pd, head = GAME_DAY_Q_LATER, GAME_DAY_D_LATER, chain
+            if head:
+                x = float(u[i])
+                labels[i] = "questionable" if x < pq else ("doubtful" if x < pq + pd else "")
+                chain = bool(labels[i])
+            in_run, prev_missed = True, True
+        else:
+            in_run = chain = False
+            q = GAME_DAY_Q_RETURN if prev_missed else GAME_DAY_Q_BASE * (GAME_DAY_PRONE if archetype == "injury_prone" else 1.0)
+            if float(u[i]) < q:
+                labels[i] = "questionable"
+            prev_missed = False
+    return tuple(labels)
 
 
 def draw_season_profile(player: Mapping[str, Any], rng: np.random.Generator) -> SeasonProfile:
@@ -703,12 +811,14 @@ def _draw_season_profile(
         slump = (start, start + length - 1)
         for w in range(slump[0], slump[1] + 1):
             form[w - 1] *= 1.0 - ip.slump_depth
+    gd_u = rng.random(SEASON_WEEKS)  # player-model-10: drawn last, so every earlier draw is v9's
     return SeasonProfile(
         player_id=n["pid"], pos=pos, archetype=archetype, tier=tier_label(gpos, proj),
         projection_mean_ppg=round(proj, 3), season_multiplier=round(mult, 4), season_mean_ppg=round(mean_ppg, 3),
         volatility=round(vol, 3), bye_week=bye, games_available_mask=tuple(mask), unavailable_reason=tuple(reason),
         injury_events=tuple(events), role_changes=tuple(changes), form=tuple(round(f, 4) for f in form),
         slump_window=slump, rookie=bool(n["rookie"]), style=tuple((k, round(v, 4)) for k, v in style),
+        game_day=game_day_labels(archetype, mask, reason, gd_u) if gpos != "DEF" and pos != "DEF" else (),
     )
 
 
@@ -848,6 +958,10 @@ def _week_mean(profile: SeasonProfile, week: int, ip: InSeasonParams) -> float:
             # second game back: the game before was the first one back after an injury absence (player-model-9)
             if not profile.games_available_mask[week - 3] and profile.unavailable_reason[week - 3] == "injury":
                 m *= ip.return_ramp2
+    if profile.game_day and profile.game_day[week - 1] == "questionable" and profile.games_available_mask[week - 1]:
+        back = week >= 2 and profile.unavailable_reason[week - 2] == "injury"  # his first game back keeps its own ramp
+        if not back:
+            m *= Q_PLAY_MULT
     m = m * team_scale + team_add
     return soft_ceiling(m, WEEK_CEIL.get(profile.pos))
 
@@ -1174,6 +1288,6 @@ def simulate_season(
 __all__ = [
     "ARCHETYPES", "ENV_SD", "InjuryEvent", "InSeasonParams", "MODEL_VERSION", "RoleChange", "SEASON_WEEKS", "SeasonParams",
     "SeasonProfile", "WeekResult", "apply_depth_coupling", "default_bye_week", "draw_season_profile", "draw_week_points",
-    "draw_environment", "expected_week_points", "normalize_player", "profile_rng", "score_stat_line", "simulate_season",
+    "draw_environment", "game_day_labels", "player_shock", "expected_week_points", "normalize_player", "profile_rng", "score_stat_line", "simulate_season",
     "team_week_shock", "team_week_shocks", "week_rng", "weights_for", "TEAM_ROLES", "ROLE_MODE", "with_role", "with_role_multiplier", "cap_stats", "squeeze_tail", "TAIL_SQUEEZE", "STAT_CAPS", "soft_ceiling", "SEASON_CEIL", "WEEK_CEIL",
 ]

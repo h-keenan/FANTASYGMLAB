@@ -103,8 +103,10 @@ def player_row(
     if proj_note != "healthy":
         projection = 0.0
     kind = state.out_kind.get(pid) if state.out.get(pid) else None  # injury_v 1+: what he is out with ("Hamstring")
+    listed = ev.game_day(pid, w) if state.status in ("in_season", "playoffs") else ""  # status_v 1+: "questionable" | "doubtful" for the week to be played; the outcome is never here
     return {
         **({"injury": kind, "injury_label": out_label(kind, state.out[pid])} if kind else {}),
+        **({"game_day": listed} if listed else {}),
         "id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": p.nfl_team,
         "age": p.age, "adp": p.adp, **game_grades.grade_fields(snap, pid, state.view_no), "projection": round(projection, 1),
         "projection_note": proj_note if proj_note != "healthy" else None, "next_projection": next_projection, "projection_week": w, "ros_mean": round(ev.ros_mean(pid), 1),

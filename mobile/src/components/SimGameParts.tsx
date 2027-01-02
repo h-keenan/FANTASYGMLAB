@@ -31,6 +31,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import {
   simGamePreviewLine,
   simHeadshotId,
+  simGameDayLabel,
   simTrendText,
   simPlayerInitials,
   simBlockTag,
@@ -245,7 +246,7 @@ export function SimPlayerChip({
           <AppText style={styles.subline}>
             {simPlayerSubline(player)}
           </AppText>
-          {player.status === 'out' ? <ToneBadge label="Out" color={colors.danger} size="xs" /> : null}
+          {player.status === 'out' ? <ToneBadge label="Out" color={colors.danger} size="xs" /> : simGameDayLabel(player) ? <ToneBadge label={simGameDayLabel(player)!} color={simGameDayLabel(player) === 'Doubtful' ? colors.danger : colors.warning} size="xs" /> : null}
         </View>
         {extra ? <View style={styles.extra}>{extra}</View> : null}
       </View>
@@ -812,6 +813,7 @@ export function SimMiniPlayer({
   const handler = nonInteractive || inScope ? null : onOpen ?? openSheet;
   const hurt = player.status === 'out';
   const bye = player.status === 'bye';
+  const listed = simGameDayLabel(player);
   const body = (
     <View style={[styles.mini, align === 'right' && styles.miniRight]}>
       <PlayerAvatar playerId={simHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={size} />
@@ -821,6 +823,8 @@ export function SimMiniPlayer({
           <ToneBadge label="Out" color={colors.danger} size="xs" />
         ) : bye ? (
           <ToneBadge label="Bye" color={colors.warning} size="xs" />
+        ) : listed ? (
+          <ToneBadge label={listed} color={listed === 'Doubtful' ? colors.danger : colors.warning} size="xs" />
         ) : (
           <AppText style={[styles.miniSub, align === 'right' && styles.miniNameRight]}>
             {player.team ?? 'FA'}

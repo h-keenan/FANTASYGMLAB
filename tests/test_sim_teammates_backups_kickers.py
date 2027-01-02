@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from modules.sim import game_scoring, player_model as pm, player_model_v8 as v8
+from modules.sim import game_scoring, player_model as pm, player_model_v8 as v8, player_model_v9 as pm9
 from modules.sim import team_roles as tr
 from modules.sim.game_engine import ScoringSession
 from modules.sim.game_setup import build_snapshot
@@ -83,16 +83,18 @@ def _draw(mod, pos, proj, n, shock, seed=3):
         for w in range(1, 15):
             q = dict(pl)
             if shock:
-                q["team_shock"], q["team_shock_yd"], q["team_shock_td"] = pm.team_week_shocks(seed + i, "KC", w)
+                q["team_shock"], q["team_shock_yd"], q["team_shock_td"] = mod.team_week_shocks(seed + i, "KC", w)
             row.append(mod.draw_week_points(q, prof, w, mod.week_rng(seed, pl["player_id"], w), {}).points)
         pts.append(row)
     return np.array(pts)
 
 
 def test_a_shock_moves_teammates_together_without_changing_a_players_own_spread():
+    """The player-model-9 shock (one shared normal per team-week; frozen in player_model_v9). player-model-10 ties receivers through slots: tests/test_sim_package2.py."""
+
     n = 220
-    qb_s, wr_s = _draw(pm, "QB", 20.0, n, True), _draw(pm, "WR", 16.0, n, True)
-    qb_0, wr_0 = _draw(pm, "QB", 20.0, n, False), _draw(pm, "WR", 16.0, n, False)
+    qb_s, wr_s = _draw(pm9, "QB", 20.0, n, True), _draw(pm9, "WR", 16.0, n, True)
+    qb_0, wr_0 = _draw(pm9, "QB", 20.0, n, False), _draw(pm9, "WR", 16.0, n, False)
     # own marginal: mean and spread of one player's weeks stay within a few percent
     for a, b in ((qb_s, qb_0), (wr_s, wr_0)):
         assert abs(a.mean() / b.mean() - 1.0) < 0.04 and abs(a.std() / b.std() - 1.0) < 0.06
@@ -117,10 +119,10 @@ def test_a_shocked_week_still_respects_the_single_game_bounds():
     worst = 0.0
     for i in range(300):
         pl = _player(f"w{i}", "WR", 19.0)
-        prof = _healthy_profile(pm, pl)
+        prof = _healthy_profile(pm9, pl)
         for w in range(1, 15):
             q = {**pl, "team_shock": 2.6, "team_shock_yd": 2.6, "team_shock_td": 2.6}
-            worst = max(worst, pm.draw_week_points(q, prof, w, pm.week_rng(1, pl["player_id"], w), {}).points)
+            worst = max(worst, pm9.draw_week_points(q, prof, w, pm9.week_rng(1, pl["player_id"], w), {}).points)
     assert worst < 62.0  # the real record for a receiver is 55.6 (test_sim_single_game_tail)
 
 
