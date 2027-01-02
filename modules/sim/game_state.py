@@ -803,6 +803,7 @@ def _season_complete(state, snap, week, p):
 def _rookie_draft_started(state, snap, week, p):
     off = state.offseason
     off["stage"] = "rookie_draft"
+    state.draft_offers = 0  # the offer limit is per draft (dtrade_v 1); already 0 in every other game
     off["order"] = list(p["order"])
     off["slots"] = {str(k): int(v) for k, v in p["slots"].items()}
     off["pick_index"] = 0

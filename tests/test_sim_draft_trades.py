@@ -321,3 +321,40 @@ def test_a_dynasty_pick_list_during_a_draft_has_the_movable_picks_and_never_the_
     locked = client.get(f"/v1/sim/games/{gid}/draft/trade-assets", headers=hdr()).json()["locked_pick"]
     assert body["enabled"] is True and body["you"] and locked not in {p["id"] for t in body["teams"] for p in t["picks"]}
     assert all(p["draft"]["movable"] for p in body["you"] if "draft" in p)
+
+
+# ---------------------------------------------------------------------------------------- the yearly rookie draft of a dynasty game
+
+
+def test_a_rookie_draft_starts_a_new_offer_count_and_a_traded_rookie_pick_is_made_by_its_new_owner(monkeypatch):
+    import tests.test_sim_dynasty as dynasty
+    from modules.sim import game_dynasty as dyn
+
+    plain = dynasty.settings
+    monkeypatch.setattr(dynasty, "settings", lambda **kw: replace(plain(**kw), dtrade_v=1))
+    run = dynasty.Run()
+    run.play_season()
+    st, user = run.state, run.root.user_team.tid
+    st.draft_offers = dt.MAX_DRAFT_OFFERS  # the startup draft used the whole limit
+    dyn.start_rookie_draft(run.em)
+    assert st.draft_offers == 0
+
+    dyn.run_ai_rookie_picks(run.em, run.sd)
+    snap, off = run.snap, st.offseason
+    clock = off["order"][off["pick_index"]]
+    assert st.pick_owner[clock] == user and trade_window(snap, st) is None
+    assert draft_slots.refusal(snap, st, clock) == ("pick_on_clock", draft_slots.ON_CLOCK)
+    ai = ai_of(snap)
+    mine = next(p for p in off["order"][off["pick_index"] + 1:] if st.pick_owner[p] == user)
+    theirs = next(p for p in off["order"][off["pick_index"] + 1:] if st.pick_owner[p] == ai)
+    with pytest.raises(GameError) as err:
+        act.preview_trade(TradeDesk(Evaluator(snap, st), run.sd), ai, [clock], [theirs])
+    assert err.value.code == "pick_on_clock"
+    run.em.snap = snap
+    run.em.emit(st.week, "engine", "trade", team_a=user, team_b=ai, give=[mine], get=[theirs], drops=[])
+    assert st.pick_owner[mine] == ai and st.pick_owner[theirs] == user
+
+    dyn.auto_rookie_draft(run.em, run.sd)
+    made = {m["pick"]: m["team"] for m in st.offseason["picks"]}
+    assert st.offseason["stage"] == "cutdown" and len(made) == len(off["order"])
+    assert made[mine] == ai and made[theirs] == user
