@@ -71,6 +71,7 @@ class ScoringSession:
         self.scoring = snap.settings.scoring_settings
         self._profiles: dict[str, Any] = {}
         self._maps: dict[str, dict[str, Any]] = {}
+        self._shocks: dict[tuple[str, int], dict[str, float]] = {}  # (NFL team, week) -> the team's shock (player-model-9+)
 
     def _mapping(self, pid: str) -> dict[str, Any]:
         if pid not in self._maps:
@@ -100,9 +101,27 @@ class ScoringSession:
 
         rng = self.rng.stream(week, "gscore", self.snap.index[pid])
         profile = self.healthy_profile(pid) if no_injury else self.profile(pid)
+        mapping = self._week_mapping(pid, week)
         if role_mult is not None and self.model.team_roles:
-            return self.model.week(self._mapping(pid), profile, week, rng, self.scoring, role_mult=role_mult)
-        return self.model.week(self._mapping(pid), profile, week, rng, self.scoring)
+            return self.model.week(mapping, profile, week, rng, self.scoring, role_mult=role_mult)
+        return self.model.week(mapping, profile, week, rng, self.scoring)
+
+    def _week_mapping(self, pid: str, week: int) -> dict[str, Any]:
+        """The player mapping for one week's draw. player-model-9+: it carries ``team_shock``, the standard normal every player of his NFL team
+        shares that week (same seed, same team, same week: the same number in every mode). Only the scoring draw gets it: the hidden expected
+        points (``expected``), the projections and every AI decision read the plain mapping, so the shock stays a hidden outcome."""
+
+        m = self._mapping(pid)
+        if not getattr(self.model, "team_shock", False):
+            return m
+        team = str(self.snap.players[pid].nfl_team or "")
+        if not team:
+            return m
+        key = (team, week)
+        shock = self._shocks.get(key)
+        if shock is None:
+            shock = self._shocks[key] = self.model.shock(self.seed, team, week)
+        return {**m, **shock}
 
     def expected(self, pid: str, week: int, role: Any) -> float:
         """Hidden expected points for the week under ``role`` (world_v usage cap only; adapter models that give it)."""

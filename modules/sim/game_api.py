@@ -1687,7 +1687,7 @@ def add_preview_route(router: APIRouter, ctx: GameApiCtx) -> None:
             raise HTTPException(status_code=422, detail="ids must name at most 60 players.")
         rows = [p for p in players.values() if (not pos or p.pos == pos) and (not needle or needle in p.name.lower()) and (not wanted or p.pid in wanted)]
         # Team roles (what new games use): one fill-in per injured starter, other backups at their baseline.
-        roles = week_one_roles(players)
+        roles = week_one_roles(players, scheme=default_model().role_scheme)
         shown = {
             pid: round(tr_soft_ceiling(p.mean * (r.mult if (r := roles.get(pid)) else 1.0) + (r.add if r else 0.0), PROJ_CEIL.get(p.pos)), 1)
             for pid, p in players.items()

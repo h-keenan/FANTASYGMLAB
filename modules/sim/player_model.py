@@ -43,7 +43,10 @@ from typing import Any, Mapping
 
 import numpy as np
 
-MODEL_VERSION = "player-model-8"
+MODEL_VERSION = "player-model-9"
+# player-model-9 (frozen predecessor: player_model_v8.py): TEAMMATES, BACKUPS, KICKERS, INJURIES. See the TEAM_SHOCK, ROLE_SCHEME, kicker and injury notes below and
+# docs/audits/2027-01-sim-realism-package-1.md. v8 drew every player of an NFL team independently (the engine never supplied ``team_shock``), gave a backup
+# running back no lead role when the starter was out, let kickers score zero or 44 points far more often than real ones, and hurt players more often than real.
 # player-model-8 (frozen predecessor: player_model_v7.py): the TOP-TIER season low tail. v7 drew a bust season for a star from the same shape it uses for a
 # starter (median 0.76 of the projection, log-sd 0.37, about 17 percent of seasons), so a top-12 projected RB/WR/TE finished under 0.6 of his projection
 # in about one season in eight and the sim's top-12 realized / projected points per game had a 5th percentile of 0.39-0.46 against 0.58-0.70 in the real
@@ -71,6 +74,11 @@ MODEL_VERSION = "player-model-8"
 #   * the weekly game / efficiency / touchdown-luck draws are truncated at ``Z_TRUNC`` standard deviations.
 TEAM_ROLES = True
 ROLE_MODE = "additive"
+# player-model-9: the engine supplies ``team_shock`` (the same standard normal for every player of an NFL team in a given week, see ``team_week_shock``)
+# and resolves team roles by the "lead" scheme (team_roles.py): the next healthy player behind a vacated depth starter inherits his role, one inheritor each.
+# Older models carry neither flag, so their games are unchanged.
+TEAM_SHOCK = True
+ROLE_SCHEME = "lead"
 # player-model-5 (frozen predecessor: player_model_v4.py): the in-season path. A player's expected weekly mean relative to his season
 # mean used to fall from 1.00 in week 1 to about 0.92 by week 13 (role changes are biased down at the top of the pool) while the real
 # panel is flat (``modules/sim/calibration/path_fit.py``). Weekly means are tilted by ``1 + PATH_TILT[tier] x (week - 8)``: centered on
@@ -140,6 +148,16 @@ def team_week_shock(seed: int, team: Any, week: int) -> float:
     return float(np.random.Generator(np.random.PCG64(seq)).standard_normal())
 
 
+def team_week_shocks(seed: Any, team: Any, week: int) -> tuple[float, float, float]:
+    """player-model-9: the team's weekly passing day as three independent standard normals (volume, yardage, touchdowns). The first is exactly
+    ``team_week_shock``. Three, not one, so a player's own channels stay independent of each other (his weekly spread does not grow) while each channel
+    moves with his teammates'."""
+
+    seq = np.random.SeedSequence(entropy=int(seed), spawn_key=(0x5445414D, _key(team), int(week)))
+    z = np.random.Generator(np.random.PCG64(seq)).standard_normal(3)
+    return float(z[0]), float(z[1]), float(z[2])
+
+
 # League-wide scoring environment: some seasons run hot or cold for everybody (the median
 # actual / projected PPG ratio moved 0.80 -> 0.97 across 2021-2025). One lognormal shock per
 # game, shared by all players, supplied through ``player["season_environment"]``.
@@ -152,6 +170,15 @@ def draw_environment(rng: np.random.Generator, sd: float = ENV_SD) -> float:
     return float(math.exp(sd * float(rng.standard_normal()) - 0.5 * sd**2))
 
 
+# player-model-9: TEAMMATES MOVE TOGETHER. The engine hands every player of an NFL team the same standard normal each week (``team_shock``, see
+# ``team_week_shock``): the team's passing day. A stat draw reads it through a Gaussian copula per channel: the uniform behind a player's target /
+# attempt count, his yardage and his touchdown count is driven by sqrt(1 - lam^2) x (his own normal) + lam x (the team's normal), so every channel keeps
+# exactly its own marginal distribution (a player's weekly spread and tails do not change) and only the teammates' draws now move together. ``lam`` is
+# (volume, yards, touchdowns) per position, fitted so the weekly residual correlation of a team's QB1 with his WR1 / WR2 / TE1 / RB1 matches the
+# real 2021-25 panel (.30 / .29 / .24 / .09; docs/audits/2027-01-sim-realism-package-1.md). Without a shock (a tool calling the model directly) a player draws as in v8.
+SHOCK_LOAD = {"QB": (1.0, 1.0, 1.0), "RB": (0.40, 0.40, 0.40), "WR": (0.65, 0.65, 0.65), "TE": (0.55, 0.55, 0.55), "K": (0.0, 0.0, 0.0)}
+
+
 # --------------------------------------------------------------------------- CALIBRATED constants
 # Re-fit with ``python -m modules.sim.calibration.fit`` and paste the output here.
 
@@ -162,7 +189,7 @@ class SeasonParams:
 
     b_solid: float = 1.05        # solid-season mean as a share of the projection (RB/WR/TE)
     b_solid_qb: float = 0.8733     # QBs: the preseason number overshoots more
-    b_solid_k: float = 0.93
+    b_solid_k: float = 1.05      # player-model-9 (v8: 0.93): real 2021-25 kickers ended the season at 0.98 of their projection (sd 0.21), v8 kickers at 0.84 (sd 0.23)
     b_tier: float = 0.0784          # solid-season share moves with log-tier (stars regress differently)
     sigma0: float = 0.0708         # log-sd of a solid season at the reference tier
     sigma_tier: float = 0.6782     # extra log-sd per unit of log-tier below the reference
@@ -201,6 +228,8 @@ class SeasonParams:
     star_tau: float = 0.3        # player-model-8: log-tier (log of proj / reference) at which the star adjustments below are fully on (linear from 0)
     bust_sd_star: float = 0.60   # player-model-8: share of the bust log-sd a full star drops (0.371 -> 0.148)
     pu_star: float = -0.70       # player-model-8: logit shift of the bust probability for a full star
+    k_arch: float = 0.25         # player-model-9: a kicker's breakout / bust / slump / injury-prone chances, as a share of a skill player's (a kicker does not lose a job to a depth chart)
+    k_sigma: float = 1.8         # player-model-9: a kicker's solid-season log-sd multiplier (real 2021-25 kickers: season ppg / projection has sd 0.21 with the weekly noise removed about 0.14)
 
 
 @dataclass(frozen=True)
@@ -216,6 +245,7 @@ class InSeasonParams:
     p_promotion: float = 0.35
     role_star: float = 1.0137               # role-change rate falls by exp(-role_star * max(0, log(proj/ref))): stars keep their jobs
     role_qb: float = 0.1                 # QBs rarely change roles mid-season (rate multiplier; 1-D fit to the real QB season SD)
+    role_k: float = 0.0                  # player-model-9: a kicker never changes role mid-season (v8 gave him skill-player promotions and demotions)
     # Share of an injured starter's PPG that his same-team, same-position backups absorb (QB, RB, WR, TE, K), measured
     # on the real panel as backup uplift in weeks the starter missed over the starter's own PPG (2021-23: RB 0.36 / 0.22
     # for the first / second backup, WR 0.20 / 0.09, TE 0.08-0.13; QB has too few cases, prior only). The values are
@@ -225,16 +255,17 @@ class InSeasonParams:
     demo_mult: tuple[float, float] = (0.45, 0.85)
     vol_sd: float = 0.12                 # log-sd of the per-player volatility trait
     rookie_ramp: float = 0.93            # rookies, weeks 1-4
-    return_ramp: float = 0.91            # first game back from injury
+    return_ramp: float = 0.88            # first game back from injury (player-model-9; v8 0.91)
+    return_ramp2: float = 0.95           # player-model-9: second game back
     onset_game_mean: float = 0.72        # share of a normal game played when hurt
     hazard: float = 0.065                # injury onset hazard per available week (age/pos adjusted)
-    hazard_pos: tuple[float, float, float, float, float] = (1.2, 1.05, 1.0, 0.95, 0.6)
+    hazard_pos: tuple[float, float, float, float, float] = (0.84, 0.89, 0.91, 0.81, 0.38)  # player-model-9 (v8: 1.2, 1.05, 1.0, 0.95, 0.6): missed-game runs per 100 played games QB 6.0 / RB 5.6 / WR 5.7 / TE 5.7 (real 2021-25 adp <= 120), a kicker misses 7 percent of games
     hazard_age: float = 0.30             # relative hazard slope per 5 years of age above 26
     prone_mult: float = 2.0
     rookie_hazard: float = 0.75          # rookies miss fewer games than vets (1.66 vs 2.55 per season in the real data)
     frailty_shape: float = 3.0           # per-player hazard multiplier ~ Gamma(shape, 1/shape): some players are just hurt more
     # P(weeks out = 1..8); the remainder is a long absence (9..17 weeks, often season-ending).
-    out_pmf: tuple[float, ...] = (0.4029, 0.1638, 0.1067, 0.0924, 0.0543, 0.0352, 0.0238, 0.021)
+    out_pmf: tuple[float, ...] = (0.3600, 0.1700, 0.1150, 0.1000, 0.0640, 0.0430, 0.0300, 0.0260)  # player-model-9 (v8: 0.4029, 0.1638, ...): fewer injuries, so a little longer each (games missed and season enders stay at the real rate)
 
 
 SEASON = SeasonParams()
@@ -263,7 +294,7 @@ WEEK = {
     "RB": dict(sg=0.234, vol_cv=0.009, eff=0.139, kappa=1.087, rush_kappa=0.386, td_cv=0.734, cmp_sd=0.207),
     "WR": dict(sg=0.145, vol_cv=0.087, eff=0.132, kappa=1.75, rush_kappa=0.8, td_cv=0.447, cmp_sd=0.13),
     "TE": dict(sg=0.168, vol_cv=0.032, eff=0.194, kappa=2.062, rush_kappa=0.8, td_cv=0.388, cmp_sd=0.15),
-    "K": dict(sg=0.2, vol_cv=0.35, eff=0.1, kappa=1.0, rush_kappa=1.0, td_cv=0.5, cmp_sd=0.1),
+    "K": dict(sg=0.3, vol_cv=0.35, eff=0.1, kappa=1.0, rush_kappa=1.0, td_cv=0.5, cmp_sd=0.1),  # player-model-9: sg 0.2 -> 0.3 (vol_cv is no longer read: the counts are binomial)
 }
 STYLE_SD = {"QB": {"rush": 0.45, "yd": 0.06}, "RB": {"rec": 0.35, "yd": 0.07},
             "WR": {"rec": 0.15, "yd": 0.08}, "TE": {"rec": 0.15, "yd": 0.08}, "K": {}}
@@ -518,7 +549,7 @@ def season_level(
     pu = _sigmoid(p.pu0 + p.pu_rook * rk + p.pu_age * old + p.pu_tier * tau + p.pu_qb * is_qb + p.pu_star * star)
     ps = _sigmoid(p.ps0 + p.ps_tier * np.clip(tau, -1.0, 1.0)) * (1.0 - rk)
     pi = _sigmoid(np.full_like(proj, p.pi0))
-    probs = np.stack([pb, pu, ps, pi])
+    probs = np.stack([pb, pu, ps, pi]) * np.where(is_k, p.k_arch, 1.0)
     # Rescale if the four probabilities ever exceed 1 (never at fitted values).
     total = probs.sum(axis=0)
     probs = probs / np.maximum(total, 1.0)
@@ -531,7 +562,7 @@ def season_level(
     arch = np.where(cat < cum[1], 2, arch)
     arch = np.where(cat < cum[0], 1, arch)
     b = np.where(is_qb, p.b_solid_qb, np.where(is_k, p.b_solid_k, p.b_solid)) + p.b_tier * np.clip(tau, -1.0, 1.0)
-    sig_mult = np.where(is_qb, p.qb_sig, np.where(is_te, p.te_sig, 1.0)) * (1.0 + p.sig_rook * rk)
+    sig_mult = np.where(is_qb, p.qb_sig, np.where(is_te, p.te_sig, np.where(is_k, p.k_sigma, 1.0))) * (1.0 + p.sig_rook * rk)
     sigma = np.minimum((p.sigma0 + p.sigma_tier * np.maximum(0.0, -tau)) * sig_mult + p.sig_rook_add * rk, SIGMA_MAX)
     solid = proj * b * np.exp(sigma * np.clip(u["z1"], -Z_SEASON, Z_SEASON) - 0.5 * sigma**2)
     gain_scale = np.where(is_qb, p.qb_gain, np.where(is_te, p.te_gain, 1.0)) * np.where(rookie, p.gain_rook, 1.0)
@@ -645,6 +676,8 @@ def _draw_season_profile(
     rate = (ip.role_rate + ip.role_rate_deep * deep) * math.exp(-ip.role_star * max(0.0, tau))
     if gpos == "QB":
         rate *= ip.role_qb
+    elif gpos == "K":
+        rate *= ip.role_k
     changes: list[RoleChange] = []
     for _ in range(int(rng.poisson(rate))):
         wk = int(rng.integers(3, 15))
@@ -811,6 +844,10 @@ def _week_mean(profile: SeasonProfile, week: int, ip: InSeasonParams) -> float:
         prev_mask = profile.games_available_mask[week - 2]
         if not prev_mask and profile.unavailable_reason[week - 2] == "injury" and profile.games_available_mask[week - 1]:
             m *= ip.return_ramp
+        elif ip.return_ramp2 != 1.0 and week >= 3 and profile.games_available_mask[week - 2] and profile.games_available_mask[week - 1]:
+            # second game back: the game before was the first one back after an injury absence (player-model-9)
+            if not profile.games_available_mask[week - 3] and profile.unavailable_reason[week - 3] == "injury":
+                m *= ip.return_ramp2
     m = m * team_scale + team_add
     return soft_ceiling(m, WEEK_CEIL.get(profile.pos))
 
@@ -904,25 +941,82 @@ def _mix(rng: np.random.Generator, cv: float) -> float:
     return min(MIX_MAX, float(rng.gamma(1.0 / cv**2, cv**2))) if cv > 0 else 1.0
 
 
+K_FG_N = 10  # player-model-9: most field goals a kicker's team can attempt in a game (binomial trials)
+K_XP_N = 10  # ... and extra points
+
+
+def _phi(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _couple(own: float, z_team: float, lam: float) -> float:
+    """A standard normal that shares ``lam`` of its weight with the team's normal (unit variance whatever ``lam``)."""
+
+    return math.sqrt(1.0 - lam * lam) * own + lam * z_team
+
+
+def _poisson_u(rate: float, u: float) -> int:
+    """Quantile of Poisson(rate) at the uniform ``u``: the same marginal as ``rng.poisson(rate)``, but driven by a number the caller controls."""
+
+    if rate <= 0.0:
+        return 0
+    p = math.exp(-rate)
+    c, k = p, 0
+    while c < u and k < 60:
+        k += 1
+        p *= rate / k
+        c += p
+    return k
+
+
+def _pois(rng: np.random.Generator, rate: float, lam: float, z: float) -> int:
+    if lam <= 0.0:
+        return int(rng.poisson(rate))
+    own = float(np.clip(rng.standard_normal(), -Z_TRUNC, Z_TRUNC))
+    return _poisson_u(rate, _phi(_couple(own, z, lam)))
+
+
+def _nb_c(rng: np.random.Generator, mean: float, cv: float, lam: float, z: float) -> int:
+    """``_nb`` with its Poisson stage driven through the team's normal (the gamma mixing stays the player's own)."""
+
+    if lam <= 0.0 or mean <= 0:
+        return _nb(rng, mean, cv)
+    rate = mean if cv <= 0 else rng.gamma(1.0 / cv**2, mean * cv**2)
+    return _pois(rng, float(rate), lam, z)
+
+
+def _yards_c(rng: np.random.Generator, n: int, ypu: float, kappa: float, eff: float, lam: float, z: float) -> float:
+    """``_units_yards`` through the team's normal: Gamma(shape, scale) by the Wilson-Hilferty normal approximation (shape >= 1 carries the marginal well)."""
+
+    if lam <= 0.0 or n <= 0 or ypu <= 0:
+        return _units_yards(rng, n, ypu, kappa, eff)
+    k = n * kappa
+    own = float(np.clip(rng.standard_normal(), -Z_TRUNC, Z_TRUNC))
+    zz = _couple(own, z, lam)
+    x = 1.0 - 1.0 / (9.0 * k) + zz / (3.0 * math.sqrt(k))
+    return k * (ypu * eff / kappa) * max(x, 0.0) ** 3
+
+
 def _draw_stat_line(
-    pos: str, rho: float, style: Mapping[str, float], vol: float, rng: np.random.Generator, z_team: float | None,
+    pos: str, rho: float, style: Mapping[str, float], vol: float, rng: np.random.Generator, z_team: tuple[float, float, float] | None = None,
 ) -> dict[str, float]:
     wk = WEEK[pos]
     e = _expected_stats(pos, rho, style)
+    lv, ly, lt = SHOCK_LOAD.get(pos, (0.0, 0.0, 0.0)) if z_team is not None else (0.0, 0.0, 0.0)
+    zv, zy, zt = (float(np.clip(x, -Z_TRUNC, Z_TRUNC)) for x in (z_team or (0.0, 0.0, 0.0)))
     sg = wk["sg"] * vol
     own = float(np.clip(rng.standard_normal(), -Z_TRUNC, Z_TRUNC))
-    z = own if z_team is None else math.sqrt(0.85) * own + math.sqrt(0.15) * z_team
-    g = sg * z
+    g = sg * own  # the game factor stays the player's own (the volume normal drives his count draws below, never both)
     se = wk["eff"] * vol
     eff = math.exp(se * float(np.clip(rng.standard_normal(), -Z_TRUNC, Z_TRUNC)) - 0.5 * se**2)
     cvv = wk["vol_cv"] * vol
     if pos == "QB":
-        att = _nb(rng, e["pass_att"] * _gfac(g, 0.35, sg), cvv * 0.7)
+        att = _nb_c(rng, e["pass_att"] * _gfac(g, 0.35, sg), cvv * 0.7, lv, zv)
         p = min(0.9, max(0.35, e["pass_cmp"] / e["pass_att"] * math.exp(wk["cmp_sd"] * float(rng.standard_normal()))))
         cmp_ = int(rng.binomial(att, p)) if att > 0 else 0
-        yd = _units_yards(rng, cmp_, e["pass_yd"] / e["pass_cmp"], wk["kappa"], eff)
+        yd = _yards_c(rng, cmp_, e["pass_yd"] / e["pass_cmp"], wk["kappa"], eff, ly, zy)
         ratio = att / max(e["pass_att"], 1e-9)
-        td = int(rng.poisson(e["pass_td"] * ratio * eff * _mix(rng, wk["td_cv"] * vol)))
+        td = _pois(rng, e["pass_td"] * ratio * eff * _mix(rng, wk["td_cv"] * vol), lt, zt)
         ints = int(rng.poisson(e["pass_int"] * ratio * _mix(rng, 0.4)))
         ra = _nb(rng, e["rush_att"] * _gfac(g, -0.2, sg), cvv)
         ry = _units_yards(rng, ra, e["rush_yd"] / e["rush_att"], wk["rush_kappa"], 1.0 + (eff - 1.0) * 0.6)
@@ -931,8 +1025,10 @@ def _draw_stat_line(
         return {"pass_att": att, "pass_cmp": cmp_, "pass_yd": round(yd), "pass_td": td, "pass_int": ints,
                 "rush_att": ra, "rush_yd": round(ry), "rush_td": rtd, "fum_lost": fl}
     if pos == "K":
-        fg = _nb(rng, e["fgm"] * _gfac(g, 0.3, sg), cvv)
-        xp = _nb(rng, e["xpm"] * _gfac(g, 0.5, sg), cvv)
+        # player-model-9: a kicker's counts are bounded by what a team can attempt (a few field goals, a few extra points a game), so they are
+        # UNDER-dispersed next to a Poisson (v8's negative binomial gave zero-point games twice as often as real kickers have them, and 40-point games).
+        fg = int(rng.binomial(K_FG_N, min(0.95, e["fgm"] * _gfac(g, 0.3, sg) / K_FG_N)))
+        xp = int(rng.binomial(K_XP_N, min(0.95, e["xpm"] * _gfac(g, 0.5, sg) / K_XP_N)))
         return {"fgm": fg, "xpm": xp}
     # RB / WR / TE
     out: dict[str, float] = {}
@@ -942,11 +1038,11 @@ def _draw_stat_line(
         ry = _units_yards(rng, ra, ypc, wk["rush_kappa"], eff)
         rtd = int(rng.poisson(e["rush_td"] * ra / max(e["rush_att"], 1e-9) * eff * _mix(rng, wk["td_cv"] * vol)))
         out.update(rush_att=ra, rush_yd=round(ry), rush_td=rtd)
-    tgt = _nb(rng, e["rec_tgt"] * _gfac(g, 0.8 if pos != "RB" else 0.3, sg), cvv)
+    tgt = _nb_c(rng, e["rec_tgt"] * _gfac(g, 0.8 if pos != "RB" else 0.3, sg), cvv, lv, zv)
     p = min(0.97, max(0.2, e["rec"] / e["rec_tgt"] * math.exp(wk["cmp_sd"] * float(rng.standard_normal()))))
     rec = int(rng.binomial(tgt, p)) if tgt > 0 else 0
-    ry = _units_yards(rng, rec, e["rec_yd"] / e["rec"], wk["kappa"], eff)
-    td = int(rng.poisson(e["rec_td"] * tgt / max(e["rec_tgt"], 1e-9) * eff * _mix(rng, wk["td_cv"] * vol)))
+    ry = _yards_c(rng, rec, e["rec_yd"] / e["rec"], wk["kappa"], eff, ly, zy)
+    td = _pois(rng, e["rec_td"] * tgt / max(e["rec_tgt"], 1e-9) * eff * _mix(rng, wk["td_cv"] * vol), lt, zt)
     fl = int(rng.poisson(e["fum_lost"]))
     out.update(rec_tgt=tgt, rec=rec, rec_yd=round(ry), rec_td=td, fum_lost=fl)
     return out
@@ -1037,7 +1133,10 @@ def _draw_week_points(
     fraction = 1.0
     if event is not None:
         fraction = float(np.clip(rng.beta(3.6, 1.4) * ip.onset_game_mean / 0.72, 0.1, 1.0))
-    z_team = _f(player, "team_shock")
+    z_team = None
+    z0 = _f(player, "team_shock")
+    if z0 is not None:  # player-model-9: (volume, yardage, touchdown) normals; a caller that gives only the first leaves the others at zero weight
+        z_team = (z0, _f(player, "team_shock_yd", default=0.0) or 0.0, _f(player, "team_shock_td", default=0.0) or 0.0)
     style = dict(profile.style)
     if gpos is None:
         # Team defenses and anything else we have no stat template for: a right-skewed points draw.
@@ -1076,5 +1175,5 @@ __all__ = [
     "ARCHETYPES", "ENV_SD", "InjuryEvent", "InSeasonParams", "MODEL_VERSION", "RoleChange", "SEASON_WEEKS", "SeasonParams",
     "SeasonProfile", "WeekResult", "apply_depth_coupling", "default_bye_week", "draw_season_profile", "draw_week_points",
     "draw_environment", "expected_week_points", "normalize_player", "profile_rng", "score_stat_line", "simulate_season",
-    "team_week_shock", "week_rng", "weights_for", "TEAM_ROLES", "ROLE_MODE", "with_role", "with_role_multiplier", "cap_stats", "squeeze_tail", "TAIL_SQUEEZE", "STAT_CAPS", "soft_ceiling", "SEASON_CEIL", "WEEK_CEIL",
+    "team_week_shock", "team_week_shocks", "week_rng", "weights_for", "TEAM_ROLES", "ROLE_MODE", "with_role", "with_role_multiplier", "cap_stats", "squeeze_tail", "TAIL_SQUEEZE", "STAT_CAPS", "soft_ceiling", "SEASON_CEIL", "WEEK_CEIL",
 ]
