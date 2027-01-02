@@ -4807,6 +4807,16 @@ async function lobbyCall<T extends { lobby?: unknown }>(code: string, path: stri
   return (res && "real_league" in res ? { ...res, ...realEnvelope(res) } : res) as T;
 }
 
+/** The draft's trade assets are read by the pick list and the partner list at once: one request serves both while it is in flight. */
+const draftTradeAssetsInflight = new Map<string, Promise<SimGameTypes.SimDraftTradeAssetsResponse>>();
+function sharedDraftTradeAssets(gameId: string, load: () => Promise<SimGameTypes.SimDraftTradeAssetsResponse>): Promise<SimGameTypes.SimDraftTradeAssetsResponse> {
+  const open = draftTradeAssetsInflight.get(gameId);
+  if (open) return open;
+  const next = load().finally(() => draftTradeAssetsInflight.delete(gameId));
+  draftTradeAssetsInflight.set(gameId, next);
+  return next;
+}
+
 export const api = {
   /** Basketball weekly picks (/v1/basketball/*), behind the server's BASKETBALL_ENABLED flag. */
   basketball: createBasketballClient(authorizedRequest),
@@ -5266,6 +5276,7 @@ export const api = {
   getLeagueWrapped: (leagueId: string) => authorizedRequest<{ wrapped?: unknown; reason?: string }>(`/v1/leagues/${encodeURIComponent(leagueId)}/wrapped`),
   // Dynasty mode and IR / taxi squads (game engine 1.2.0).
   getSimPicks: (gameId: string) => authorizedRequest<SimGameTypes.SimPicksResponse>(simDynastyPaths(gameId).picks),
+  getSimDraftTradeAssets: (gameId: string) => sharedDraftTradeAssets(gameId, () => authorizedRequest<SimGameTypes.SimDraftTradeAssetsResponse>(`${simBase(gameId)}/draft/trade-assets`)),
   moveSimPlayer: (gameId: string, body: { player_id: string; to: SimGameTypes.SimReserveMoveTo; make_room?: string; make_room_to?: SimGameTypes.SimMakeRoomTo }) =>
     authorizedRequest<SimGameTypes.SimLineupResponse>(simDynastyPaths(gameId).rosterMove, { method: "POST", jsonBody: body }),
   getSimOffseason: (gameId: string, pos?: string) =>

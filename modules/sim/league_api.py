@@ -405,12 +405,14 @@ def add_league_routes(
                                  "detail": f"{waiting} offer{'s' if waiting != 1 else ''} waiting for you." if waiting else "No offers waiting."})
         return shaped
 
-    def game_seen(league_id: str, user: dict[str, Any], have: Mapping[str, Any] | None = None, also: dict[str, Any] | None = None, *, former_ok: bool = False):
+    def game_seen(league_id: str, user: dict[str, Any], have: Mapping[str, Any] | None = None, also: dict[str, Any] | None = None, *, former_ok: bool = False, drafting_ok: bool = False):
         """``(store, row, members, Seen)`` or the reply to send instead. ``have`` is what a page that already read this league gives (``ctx``,
         ``me``, ``state`` and ``reported``, as ``friend_trades_view.centre`` keeps them) so none of it is read twice. ``also`` is ``{"read": fn}``
         for one more read of a friends league that the same round can carry; its answer is left in ``also["out"]``.
         ``former_ok`` (the game, result, recap and wrapped reads only): somebody who left or was removed reads their own old team once the
-        league has ENDED, read only. While it runs, and for every other read, they are out as before."""
+        league has ENDED, read only. While it runs, and for every other read, they are out as before.
+        ``drafting_ok`` (the game read, the trade inbox and the draft's trade assets): a league whose live draft lets people trade
+        (``dtrade_v``) is read while it is still ``open``, so the draft room can show the same trade panel as a solo draft."""
 
         uid, s = uid_of(user), store()
         if have is not None:
@@ -427,7 +429,7 @@ def add_league_routes(
             return core.reply("league_not_playing")
         if not gview.is_supported(row):
             return core.reply("not_available", message="A league on real NFL players keeps its own pages.")
-        if row["status"] not in ("playing", "complete"):
+        if row["status"] not in ("playing", "complete") and not (drafting_ok and trades.draft_trades(row) and not real_locks.is_real(row)):
             return core.reply("league_not_playing")
         snap = core.get_snapshot(s, league_id)
         if have is not None:
@@ -444,7 +446,7 @@ def add_league_routes(
     @guarded
     def league_game(league_id: str, user: dict[str, Any] = Depends(require_user)):
         also: dict[str, Any] = {"read": lambda: trades.waiting_players(store(), league_id)}
-        got = game_seen(league_id, user, also=also, former_ok=True)
+        got = game_seen(league_id, user, also=also, former_ok=True, drafting_ok=True)
         if isinstance(got, dict):
             return got
         _, row, _, seen = got
@@ -454,6 +456,8 @@ def add_league_routes(
                                   in_trade=also["out"] if private else None)
         if real_locks.is_real(row):
             caps = real_week.real_capabilities(caps, seen.raw)
+        if seen.state.status == "drafting":  # the draft timer is not a game: no "next game", no closing time for moves
+            caps = {**caps, "next_game_at": None, "commands_close_at": None, "closed": False}
         return real_shape(got, "game", game_env(game=gview.game(seen), capabilities=caps))
 
     @router.get("/leagues/{league_id}/game/home")
@@ -579,6 +583,20 @@ def add_league_routes(
         if got[3].state.status == "drafting":
             return game_env(reason="wrong_phase", phase="draft")
         return real_shape(got, "rosters", {**game_env(), **gview.rosters_payload(got[3])})
+
+    @router.get("/leagues/{league_id}/game/draft/trade-assets")
+    @guarded
+    def league_game_draft_trade_assets(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        """What each team could put in a trade right now while the league's draft is on, and every team in the shape of the rosters page,
+        read from this member's seat. Only a league whose draft lets people trade has it."""
+
+        got = game_seen(league_id, user, drafting_ok=True)
+        if isinstance(got, dict):
+            return got
+        seen = got[3]
+        if seen.state.status != "drafting" or not seen.snap.settings.dtrade_v:
+            return game_env(reason="not_available")
+        return {**game_env(), **gview.draft_assets_payload(seen)}
 
     @router.get("/leagues/{league_id}/game/picks")
     @guarded

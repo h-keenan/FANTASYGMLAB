@@ -255,7 +255,7 @@ def offer_alert(store: LeagueStore, league: Mapping[str, Any], snap: Any, member
     give = _list([_asset(snap, p) for p in row.get("give") or []])
     get = _list([_asset(snap, p) for p in row.get("get") or []])
     return Alert(to_user, f"simalert:offer:{row['id']}", "offer", "You got a trade offer", f"{team} offered {give} for your {get}.", lid,
-                 str(row.get("created_at") or iso(datetime.now(timezone.utc))), f"/sim-leagues/{lid}/trades", "SimLeagueTrades", {"id": lid})
+                 str(row.get("created_at") or iso(datetime.now(timezone.utc))), *(("/sim-leagues/%s/draft" % lid, "SimLeagueDraft") if league.get("status") == "open" else (f"/sim-leagues/{lid}/trades", "SimLeagueTrades")), {"id": lid})
 
 
 def draft_alerts(league: Mapping[str, Any], members: Sequence[Mapping[str, Any]], snap: Any, state: Any, now: datetime, *, only: str = "") -> list[Alert]:

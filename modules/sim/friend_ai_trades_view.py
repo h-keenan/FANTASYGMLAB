@@ -139,12 +139,16 @@ def _items(ctx: ft.Ctx, user_id: str, mine: str, seen: gview.Seen, state: Any, n
                     "expires_week": int(r["expires_week"]) - 1, "needs": _needs(ctx, state, mine, [str(p) for p in r["get"]], [str(p) for p in r["give"]])}
             if fair.get("via_block"):
                 item["via_block"] = True
+            if ft.draft_trades(ctx.league):
+                item.update(view.open_draft_offer_fields())
             incoming.append(item)
         else:
             at = fai.answer_at(ctx.league, r) if side == "to" else None
             outgoing.append({"id": str(r["id"]), "type": "trade_offer_out", "to": _who(ctx, names, str(r["to_tid"])), "you_give": players(r["give"]),
                              "you_get": players(r["get"]), "expires_week": int(r["expires_week"]) - 1, "to_ai": side == "to",
                              "answer_by": ft.iso(at) if at else None, "paused": bool(ctx.league.get("paused_at")) and side == "to"})
+            if ft.draft_trades(ctx.league):
+                outgoing[-1].update(view.open_draft_offer_fields())
     return incoming, outgoing
 
 

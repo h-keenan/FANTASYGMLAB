@@ -69,5 +69,11 @@ def pick_market_value_v2(round_no: int, slot_frac: float | None, years_out: int,
     return max(0.0, min(100.0, base * YEAR_DISCOUNT ** max(0, int(years_out))))
 
 
+def slot_label(round_no: int) -> str:
+    """A pick of the draft being run (``dtrade_v``): its year is the game's start year, so it reads as "this draft", not as a season."""
+
+    return f"round {round_no} pick of this draft"
+
+
 def pick_label(season: int, round_no: int) -> str:
     return f"{season} round {round_no} pick"

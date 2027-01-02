@@ -11,6 +11,7 @@ import { SimMyTeamSettings, SimUntouchableToggle } from "@/components/SimMyTeamS
 import { SimBlockToggle, SimFinalView, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
 import { SimLeagueRecapEntry, leagueRecapShown } from "@/components/SimLeagueRecap";
 import { SimLeagueReplaceWithStandings } from "@/components/SimLeagueReplace";
+import { SimDraftTrade } from "@/components/SimDraftTrade";
 import { SimRealCredit, SimRealWeekNote } from "@/components/SimRealWeek";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -46,7 +47,7 @@ import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
  * through lib/simSource.ts to the league's own routes (and commands). What a league cannot do arrives as `caps`, never as a branch in a
  * screen. Mobile twin: mobile/src/components/SimLeagueGame.tsx.
  */
-export type LeagueScreen = "home" | "team" | "players" | "league" | "trades" | "season";
+export type LeagueScreen = "home" | "team" | "players" | "league" | "trades" | "season" | "draft";
 
 /** The route of each solo tab inside a league. Tabs a league does not have land on Home. */
 export function leagueTabPath(id: string, tab: SimTab): string {
@@ -108,9 +109,11 @@ interface HostProps {
   /** The trades screen: a partner and players a link preselected (as "Trade for" does in the solo game), and the call that says they were used. */
   seed?: SimTradeSeed | null;
   onSeedUsed?: () => void;
+  /** The draft room's Trade panel (screen "draft"): whose pick it is, and the words and the way back to the pick the room draws. */
+  draftTrade?: { onClock: boolean; clockLine: string | null; onGoToPick: () => void };
 }
 
-export function SimLeagueScreens({ id, screen, fallback, aside, tradesCard = null, shell = false, seed = null, onSeedUsed }: HostProps) {
+export function SimLeagueScreens({ id, screen, fallback, aside, tradesCard = null, shell = false, seed = null, onSeedUsed, draftTrade }: HostProps) {
   const frame = (node: ReactNode) => (shell ? <main className="page-shell page-shell-desk flex flex-col gap-4">{node}</main> : node);
   const router = useRouter();
   const now = useNow();
@@ -167,7 +170,8 @@ export function SimLeagueScreens({ id, screen, fallback, aside, tradesCard = nul
     onDelta,
   );
 
-  const playing = game !== null && (game.status === "in_season" || game.status === "playoffs");
+  // The draft room reads the same game while the league is still drafting (a new random league whose draft lets people trade).
+  const playing = game !== null && (game.status === "in_season" || game.status === "playoffs" || (screen === "draft" && game.status === "drafting"));
   const claimsId = playing ? gameId : "";
   const [claims, setClaims] = useSimQueuedClaims(useCallback((signal: AbortSignal) => api.getSimGamePlayers(claimsId, SIM_QUEUED_CLAIMS_QUERY, signal), [claimsId]), claimsId, tick);
 
@@ -184,6 +188,19 @@ export function SimLeagueScreens({ id, screen, fallback, aside, tradesCard = nul
   if (phase === "loading" || !game || !ctx) return frame(<SkeletonCard lines={6} />);
   // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
   const over = game.status === "complete" && caps.can_review;
+  if (screen === "draft") {
+    return frame(
+      <SimRowAccordion>
+        <SimOpenersProvider ctx={ctx}>
+          <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
+          {draftTrade ? <SimDraftTrade ctx={ctx} onClock={draftTrade.onClock} clockLine={draftTrade.clockLine} onGoToPick={draftTrade.onGoToPick} /> : null}
+          {sheetPlayer ? <SimPlayerSheet gameId={gameId} startYear={game.settings.start_year} seasonLabel={null} player={sheetPlayer} caps={caps} onClose={() => setSheetPlayer(null)} /> : null}
+          {sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}
+          {sheetTeam ? <SimTeamSheet ctx={ctx} teamId={sheetTeam} onClose={() => setSheetTeam(null)} onTrade={() => setSheetTeam(null)} /> : null}
+        </SimOpenersProvider>
+      </SimRowAccordion>,
+    );
+  }
   // A finished real league keeps its League page: the final standings, never a dead end.
   if (screen === "season" ? !over : screen === "league" && game.status === "complete" && caps.real ? false : !playing) return <>{fallback}</>;
 

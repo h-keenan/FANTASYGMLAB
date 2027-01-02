@@ -6,6 +6,7 @@ export function simDynastyPaths(gameId: string) {
   const base = `/v1/sim/games/${encodeURIComponent(gameId)}`;
   return {
     picks: `${base}/picks`,
+    draftTradeAssets: `${base}/draft/trade-assets`,
     rosterMove: `${base}/roster/move`,
     offseason: (pos?: string) => `${base}/offseason${pos ? `?pos=${encodeURIComponent(pos)}` : ""}`,
     rookieDraftStart: `${base}/offseason/rookie-draft/start`,

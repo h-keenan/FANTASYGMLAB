@@ -53,6 +53,8 @@ class _Names:
 def _pick_label(pick_id: str, start_year: int = 0) -> str:
     parts = pick_id.split(":")
     try:
+        if int(parts[1]) == int(start_year or 0) and not start_year:  # a non-dynasty game's own draft pick (year 0): it has no season to name
+            return f"round {parts[2]} pick of this draft"
         return f"{season_label_for_year(int(parts[1]), start_year)} round {parts[2]} pick"
     except IndexError:
         return "Draft pick"

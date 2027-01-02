@@ -43,8 +43,10 @@ from modules.sim.types import is_pick_id
 
 MIN_HOURS, MAX_HOURS = 1, 8  # an answer comes this long after the offer, unless the next game is nearer (then halfway)
 ANSWER_COMMAND = "ai:answer"
+DRAFT_ANSWER_SECONDS = 5
 SEAT_STEP = 7919  # each person's offers are searched under their own seed, so the same AI teams do not offer the same week to everybody
 ANSWER_TEXT = "The AI team answers within a day, and always before the next game. You will see the answer here."
+DRAFT_ANSWER_TEXT = "The AI team answers in a few seconds. You will see the answer here."
 
 
 # ------------------------------------------------------------------ the clock
@@ -67,6 +69,8 @@ def answer_at(league: Mapping[str, Any], row: Mapping[str, Any]) -> datetime | N
     """When the AI answers this offer, or None while the league is paused (it has no next game then). Never later than halfway from the offer to
     the next game (not counting time the league was paused), so it is always before that game."""
 
+    if ft.draft_trades(league):  # a draft moves by the minute: an AI team answers within seconds (the answer is a fixed function of the offer, so it is the same whenever it is read)
+        return parse_time(row["created_at"]) + timedelta(seconds=DRAFT_ANSWER_SECONDS)
     if league.get("paused_at") or not league.get("next_due_at"):
         return None
     made, due = parse_time(row["created_at"]), parse_time(league["next_due_at"])
@@ -85,7 +89,7 @@ def reply_extras(league: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str,
     """What an offer to an AI team tells the person who made it: that an AI team answers it, and when to look."""
 
     at = answer_at(league, row)
-    return {"to_ai": True, "answer_by": iso(at) if at else None, "paused": bool(league.get("paused_at")), "answer_text": ANSWER_TEXT}
+    return {"to_ai": True, "answer_by": iso(at) if at else None, "paused": bool(league.get("paused_at")), "answer_text": DRAFT_ANSWER_TEXT if ft.draft_trades(league) else ANSWER_TEXT}
 
 
 # --------------------------------------------------------------- views of the table
@@ -178,7 +182,7 @@ def _counter(ctx: ft.Ctx, state: GameState, row: Mapping[str, Any], verdict: Ver
            "give": [str(p) for p in verdict.counter["get"]], "get": [str(p) for p in verdict.counter["give"]], "from_drops": [], "to_drops": [],
            "status": ft.OPEN, "week": state.week, "expires_week": state.week + ft.EXPIRES_AFTER_GAMES, "counter_of": str(row["id"]),
            "created_at": iso(now), "created_command": f"{ft.AI_MARK}counter:{row['id']}"}
-    if not new["give"] or not new["get"] or any(is_pick_id(p) for p in (*new["give"], *new["get"])) or not ft.players_ok(state, new):
+    if not new["give"] or not new["get"] or (not ctx.snap.settings.dtrade_v and any(is_pick_id(p) for p in (*new["give"], *new["get"]))) or not ft.players_ok(state, new):
         return None
     new["fair"] = {**ft.fair_read(ctx.snap, state, new), "note": verdict.counter_note}
     ok, err = ctx.leagues.b.insert(TRADES, new)  # first: a crash after this leaves the old offer open, and the next answer finds the same row
@@ -194,6 +198,9 @@ def _accept(ctx: ft.Ctx, state: GameState, row: dict[str, Any], now: datetime) -
     is the commissioner), the AI's own drops named from the roster as it is now."""
 
     drops = ai_drops(ctx.snap, state, str(row["to_tid"]), row["get"], row["give"])
+    if state.status == "drafting":  # no review during a draft (friend_trades.accept)
+        return ft.apply_row(ctx, row, from_status=ft.OPEN, how="draft" if ctx.rules["trade_review"] == "commissioner" else "none", now=now, actor_tid=None, actor_user=None,
+                            to_drops=drops, command=ANSWER_COMMAND)
     if ctx.rules["trade_review"] == "commissioner" and ctx.host not in (str(row["from_user"] or ""), str(row["to_user"] or "")):
         return ft._agree_for_review(ctx, row, state, drops, ANSWER_COMMAND, now, None)
     how = "commissioner_own" if ctx.rules["trade_review"] == "commissioner" else "none"
@@ -320,4 +327,68 @@ def offers_after_week(store: LeagueStore, league: Mapping[str, Any], now: dateti
     return made
 
 
-__all__ = ["answer", "answer_at", "answer_before_week", "ai_drops", "delay_seconds", "is_due", "offers_after_week", "refuse", "reply_extras", "desk_for", "seat_view"]
+DRAFT_OFFERS_PER_PERSON = 3  # in a whole draft: the same limit as a solo draft (game_draft_trade.MAX_DRAFT_OFFERS)
+
+
+def offers_during_draft(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> int:
+    """While a live draft is on: AI teams may offer a person a deal (the solo draft's own search, ``game_draft_trade.find_offer``, from each person's
+    seat). The chance is per pick and per person, a fraction of the solo chance so it comes to about the same number over a draft; a person has at
+    most one such offer waiting and ``DRAFT_OFFERS_PER_PERSON`` in the whole draft. Never to a seat an AI GM runs, never from a team a person holds,
+    and AI teams do not trade with each other. Idempotent (fixed row ids). Returns the offers written; the caller treats a failure as nothing to do."""
+
+    from modules.sim import game_draft_trade
+
+    if not (ft.draft_trades(league) and league.get("real_season") is None and league.get("variant") == "private" and clock.available(league) and ft.table_ready(store)):
+        return 0
+    ctx = ft.load_ctx(store, league)
+    state = store.load_state(ctx.lid, ctx.snap)
+    if state.status != "drafting" or state.room is None or state.room["state"] != "live":
+        return 0
+    held = set(ctx.by_tid)
+    live = ft.rows_of(store, ctx.lid, statuses=ft.LIVE)
+    locked = ft._others_locked(live, "")
+    every = ft.rows_of(store, ctx.lid)
+    used: set[str] = set()
+    made = 0
+    teams = max(1, len(ctx.snap.tids))
+    for tid in sorted(held, key=lambda t: (len(t), t)):
+        if (state.seats.get(tid) or {}).get("mode") != "human":
+            continue
+        user = str(ctx.by_tid[tid]["user_id"])
+        mine = [r for r in every if str(r.get("to_user") or "") == user and str(r.get("created_command") or "").startswith(f"{ft.AI_MARK}draft:")]
+        if len(mine) >= DRAFT_OFFERS_PER_PERSON or any(r["status"] == ft.OPEN for r in mine):
+            continue
+        snap = seat_view(ctx, state, tid)
+        found = game_draft_trade.find_offer(snap, state, int(league["seed"]) + SEAT_STEP * int(tid), odds=game_draft_trade.OFFER_ODDS / teams, skip=frozenset(held | used))
+        if found is None:
+            continue
+        ai, give, get = found
+        row = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{ctx.lid}:ai-draft-offer:{state.pick_index}:{ai}:{tid}")), "league_id": ctx.lid, "from_tid": ai, "to_tid": tid,
+               "from_user": None, "to_user": user, "give": give, "get": get, "from_drops": [], "to_drops": [], "status": ft.OPEN, "week": state.week,
+               "expires_week": state.week + ft.EXPIRES_AFTER_GAMES, "counter_of": None, "created_at": iso(now), "created_command": f"{ft.AI_MARK}draft:{state.pick_index}"}
+        if (any(x in locked for x in (*give, *get)) or not ft.players_ok(state, row) or state.trades_made[ai] >= AI_SEASON_TRADE_CAP):
+            continue
+        row["fair"] = {**ft.fair_read(ctx.snap, state, row), "note": game_draft_trade.message(snap, state, ai, give, get), "via_block": None}
+        ok, err = store.b.insert(TRADES, row)
+        if ok:
+            made += 1
+            used.add(ai)
+            ft._alert_offer(ctx, row)
+        elif err != CONFLICT:
+            raise SimStoreError(err)
+        else:
+            used.add(ai)
+    return made
+
+
+def draft_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> None:
+    """After a pick of a live draft: answer the offers to AI teams that are due, end what stopped being true, and let an AI team make an offer.
+    Best effort: a pick is never held up by this (the caller swallows a failure)."""
+
+    if not (ft.draft_trades(league) and ft.table_ready(store)):
+        return
+    ft.settle(ft.load_ctx(store, league), now, apply=True)
+    offers_during_draft(store, league, now)
+
+
+__all__ = ["draft_tick", "offers_during_draft", "answer", "answer_at", "answer_before_week", "ai_drops", "delay_seconds", "is_due", "offers_after_week", "refuse", "reply_extras", "desk_for", "seat_view"]

@@ -126,15 +126,18 @@ export function SimAssetLine({ asset, trailing, onOpen }: { asset: SimTradeAsset
   return <SimPlayerLine player={asset} onOpen={onOpen} trailing={trailing} />;
 }
 
-/** The picks of the game (every team's), or null until loaded; null for a redraft game. */
+/** The picks of the game (every team's), or null until loaded; null for a redraft game. During a draft that can be traded in, the picks that can move now (this draft's later picks and any future ones). */
 export function useSimPicks(ctx: Pick<SimCtx, 'gameId' | 'game' | 'tick'>): SimPicksResponse | null {
   const dynasty = ctx.game.settings.mode === 'dynasty';
+  const inDraft = ctx.game.phase === 'draft' && ctx.game.can_trade;
   const [picks, setPicks] = useState<SimPicksResponse | null>(null);
   useEffect(() => {
-    if (!dynasty) return;
+    if (!dynasty && !inDraft) return;
     let cancelled = false;
-    api
-      .getSimPicks(ctx.gameId)
+    const load: Promise<SimPicksResponse> = inDraft
+      ? api.getSimDraftTradeAssets(ctx.gameId).then((body) => ({ ...body, enabled: true, you: body.teams?.find((t) => t.is_you)?.picks ?? [], teams: body.teams?.map((t) => ({ team_id: t.team_id, name: t.name, is_you: t.is_you, picks: t.picks })) }))
+      : api.getSimPicks(ctx.gameId);
+    load
       .then((body) => {
         if (!cancelled && !body.reason) setPicks(body);
       })
@@ -144,8 +147,8 @@ export function useSimPicks(ctx: Pick<SimCtx, 'gameId' | 'game' | 'tick'>): SimP
     return () => {
       cancelled = true;
     };
-  }, [dynasty, ctx.gameId, ctx.tick]);
-  return dynasty ? picks : null;
+  }, [dynasty, inDraft, ctx.gameId, ctx.tick]);
+  return dynasty || inDraft ? picks : null;
 }
 
 /**

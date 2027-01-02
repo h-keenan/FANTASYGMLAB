@@ -249,6 +249,38 @@ export interface SimPickAsset extends Omit<SimGamePlayer, "pos" | "kind" | "squa
   season_label?: string;
   /** Set on GET /picks rows: true when the holder is also the original owner. */
   own?: boolean;
+  /** A pick of the draft being run (dtrade_v 1): its number, and whether it can move now (the pick on the clock and used picks cannot). */
+  draft?: SimDraftPickInfo;
+}
+
+export interface SimDraftPickInfo {
+  pick_number: number;
+  round: number;
+  in_round: number;
+  text: string;
+  picks_away: number;
+  movable: boolean;
+  why_not: string | null;
+}
+
+/** What the draft room needs to show trading (only on a game made with draft trades). */
+export interface SimDraftTradeBlock {
+  open: boolean;
+  rules: string;
+  locked_pick: SimPickAsset | null;
+  your_picks: SimPickAsset[];
+  offers: SimInboxItem[];
+  roster_limit: number;
+  slots: number;
+}
+
+/** What one team could put in a draft trade right now. */
+export interface SimDraftTradeAssetsResponse extends SimGameEnvelope {
+  teams?: { team_id: string; name: string; is_you: boolean; picks: SimPickAsset[]; players: SimGamePlayer[] }[];
+  locked_pick?: string | null;
+  rules?: string;
+  /** Every team in the shape of the rosters page (one read feeds both the picks and the partner list of the builder). */
+  roster_teams?: SimLeagueRosterTeam[];
 }
 
 export type SimPickSlotHint = "early" | "mid" | "late";
@@ -644,6 +676,8 @@ export interface SimDraftState {
   picks_until_you: number;
   order?: { pick_no: number; round: number; team_id: string }[];
   picks?: SimDraftPick[];
+  /** Trading during the draft (a game made with draft trades); absent on every other game. */
+  trade?: SimDraftTradeBlock;
   queue: string[];
   /** The pick clock the server saved for your turn, in seconds on its own clock (null: not your turn, or an older save with no stamp). */
   clock?: SimDraftClock | null;
@@ -1196,6 +1230,8 @@ export interface SimInboxItem {
   /** Shared leagues: a counter to an offer of yours, and what accepting needs of your roster. */
   kind?: "offer" | "counter";
   needs?: { team_id: string; drops_needed: number; over_by: number; must_drop_positions: string[] };
+  /** An offer made during a draft: it ends by itself when a pick in it is used, a player in it moves, or the draft ends. */
+  draft?: { kind: "up" | "down" | "swap"; open: boolean; ended: "pick_used" | "moved" | "on_clock" | null; ended_text: string | null; ends_text: string };
 }
 
 /** One of your own open offers in a shared league, waiting for an answer. */
@@ -3884,7 +3920,9 @@ export function simParsePickId(id: string): { season: number; round: number; ori
 const HINT_WORD: Record<SimPickSlotHint, string> = { early: "early", mid: "mid", late: "late" };
 
 /** "2027 Round 1 (early)": the slot hint is only known for the next draft. */
-export function simPickLabelText(pick: Pick<SimPickAsset, "id"> & Partial<Pick<SimPickAsset, "season" | "round" | "slot_hint" | "season_label">>): string {
+export function simPickLabelText(pick: Pick<SimPickAsset, "id"> & Partial<Pick<SimPickAsset, "draft" | "season" | "round" | "slot_hint" | "season_label">>): string {
+  // A pick of the draft being run is named by its number: "Pick 4.05".
+  if (pick.draft) return `Pick ${pick.draft.text}`;
   const parsed = simParsePickId(pick.id);
   const season = pick.season ?? parsed?.season;
   const round = pick.round ?? parsed?.round;
@@ -3897,7 +3935,9 @@ export function simPickLabelText(pick: Pick<SimPickAsset, "id"> & Partial<Pick<S
  * "2027 Round 1 · Early": the short pick label that never clips at phone width (year, round, and early / mid / late only when
  * the engine knows the slot, which is the next draft). Without a slot hint it is just "2027 Round 1": no position is invented.
  */
-export function simPickShortLabel(pick: Pick<SimPickAsset, "id"> & Partial<Pick<SimPickAsset, "season" | "round" | "slot_hint">>): string {
+export function simPickShortLabel(pick: Pick<SimPickAsset, "id"> & Partial<Pick<SimPickAsset, "draft" | "season" | "round" | "slot_hint">>): string {
+  // A pick of the draft being run is named by its number: "Pick 4.05".
+  if (pick.draft) return `Pick ${pick.draft.text}`;
   const parsed = simParsePickId(pick.id);
   const season = pick.season ?? parsed?.season;
   const round = pick.round ?? parsed?.round;
@@ -3907,7 +3947,9 @@ export function simPickShortLabel(pick: Pick<SimPickAsset, "id"> & Partial<Pick<
 }
 
 /** "2029 R3 (early)": the compact form for a trade-side chip, where the full label gets cut off at phone width. */
-export function simPickChipText(pick: Pick<SimPickAsset, "id"> & Partial<Pick<SimPickAsset, "season" | "round" | "slot_hint" | "season_label">>): string {
+export function simPickChipText(pick: Pick<SimPickAsset, "id"> & Partial<Pick<SimPickAsset, "draft" | "season" | "round" | "slot_hint" | "season_label">>): string {
+  // A pick of the draft being run is named by its number: "Pick 4.05".
+  if (pick.draft) return `Pick ${pick.draft.text}`;
   const parsed = simParsePickId(pick.id);
   const season = pick.season ?? parsed?.season;
   const round = pick.round ?? parsed?.round;

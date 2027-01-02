@@ -49,7 +49,10 @@ def on_clock(state: Any, snap: Any) -> str | None:
         return None
     order = room["order"]
     rnd, k = divmod(n, len(order))
-    return str(order[k] if rnd % 2 == 0 else order[len(order) - 1 - k])
+    orig = str(order[k] if rnd % 2 == 0 else order[len(order) - 1 - k])
+    if snap.settings.dtrade_v:  # the owner of the slot is on the clock (a traded pick), see draft_slots
+        return str(state.pick_owner.get(f"pick:{int(snap.settings.start_year)}:{rnd + 1}:{orig}", orig))
+    return orig
 
 
 def span(room: Mapping[str, Any], state: Any, tid: str) -> int:
@@ -174,8 +177,15 @@ def on_undo(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
 
     room = state.room
     pick = state.picks.pop()
-    state.rosters[pick["team"]].remove(pick["pid"])
+    for roster in state.rosters.values():  # the player may have been traded since: he comes back from wherever he is
+        if pick["pid"] in roster:
+            roster.remove(pick["pid"])
+            break
     state.pick_index = int(pick["n"])
+    if snap.settings.dtrade_v:
+        from modules.sim import draft_slots
+
+        draft_slots.unspend(state, snap, int(pick["n"]), str(pick["team"]))
     meta = room["meta"].pop()
     tid = str(pick["team"])
     if meta["missed_before"]:

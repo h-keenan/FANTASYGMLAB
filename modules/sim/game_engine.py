@@ -314,7 +314,8 @@ def _brief(snap: GameSnapshot, pid: str | None, season: int | None = None) -> di
         return None
     if is_pick_id(pid):
         _, season, rnd, orig = pid.split(":", 3)
-        return {"id": pid, "kind": "pick", "headshot_id": None, "name": f"{season} round {rnd} pick", "pos": "PICK",
+        name = f"round {rnd} pick of this draft" if snap.settings.dtrade_v and int(season) == int(snap.settings.start_year) else f"{season} round {rnd} pick"
+        return {"id": pid, "kind": "pick", "headshot_id": None, "name": name, "pos": "PICK",
                 "team": snap.team(orig).name}
     p = snap.players[pid]
     out = {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": p.nfl_team}
