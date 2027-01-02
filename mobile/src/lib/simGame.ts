@@ -254,7 +254,7 @@ export interface SimPickAsset extends Omit<SimGamePlayer, "pos" | "kind" | "squa
 }
 
 export interface SimDraftPickInfo {
-  overall: number;
+  pick_number: number;
   round: number;
   in_round: number;
   text: string;

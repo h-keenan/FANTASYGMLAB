@@ -225,7 +225,7 @@ def picks_until(snap: GameSnapshot, state: Any, tid: str) -> int | None:
 
 
 def label(snap: GameSnapshot, state: Any, pid: str) -> dict[str, Any] | None:
-    """How a startup slot is shown: ``{"overall", "round", "in_round", "text", "picks_away"}``, or None for any other asset."""
+    """How a startup slot is shown: ``{"pick_number", "round", "in_round", "text", "picks_away"}``, or None for any other asset."""
 
     n = overall_of(snap, state, pid)
     if n is None:
@@ -233,7 +233,7 @@ def label(snap: GameSnapshot, state: Any, pid: str) -> dict[str, Any] | None:
     teams = int(snap.settings.teams)
     rnd, k = divmod(n, teams)
     away = n - state.pick_index
-    return {"overall": n + 1, "round": rnd + 1, "in_round": k + 1, "text": f"{rnd + 1}.{k + 1:02d}", "picks_away": away}
+    return {"pick_number": n + 1, "round": rnd + 1, "in_round": k + 1, "text": f"{rnd + 1}.{k + 1:02d}", "picks_away": away}
 
 
 def picks_sorted(snap: GameSnapshot, state: Any, tid: str) -> list[str]:
