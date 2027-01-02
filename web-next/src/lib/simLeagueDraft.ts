@@ -211,13 +211,15 @@ export const DRAFT_DONE_TITLE = "The draft is over";
 export const DRAFT_AI_LABEL = "AI GM";
 export const DRAFT_AUTO_LABEL = "Autopick";
 export const DRAFT_AUTO_NOTE = "Autopick takes your queue first, then the best player that fits.";
-/** The draft order card's one line: "You pick 4th of 12. Snake order." */
-export function draftOrderSummary(room: Pick<DraftRoom, "order" | "you">): string {
+/** The folded draft order: your spot, then how many of the people are in the room. */
+export function draftOrderParts(room: Pick<DraftRoom, "order" | "you" | "teams">): { key: string; text: string; strong?: boolean }[] {
   const order = room.order ?? [];
   const mine = order.find((o) => o.team_id === room.you?.team_id)?.pick;
-  if (!mine) return "Snake order: the order turns around every round.";
-  const tail = mine % 100 > 10 && mine % 100 < 14 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[mine % 10] ?? "th";
-  return `You pick ${mine}${tail} of ${order.length}. The order turns around every round.`;
+  const people = (room.teams ?? []).filter((t) => !t.is_ai);
+  const out: { key: string; text: string; strong?: boolean }[] = [];
+  if (mine) out.push({ key: "mine", text: `You pick #${mine} of ${order.length}`, strong: true });
+  if (people.length > 1) out.push({ key: "here", text: `${people.filter((t) => t.here).length} of ${people.length} people here` });
+  return out;
 }
 export const DRAFT_AUTO_EARLY_ON = "Autopick is on. Your picks go in right away, so nobody waits for you.";
 export const DRAFT_AUTO_EARLY_OFF = "Can't make it? Turn this on and your picks go in right away, from your queue first.";
@@ -850,7 +852,7 @@ export function commissionerControls(room: Pick<DraftRoom, "commissioner" | "sta
   if (room?.state === "complete") return out;
   if (room?.state === "paused") out.push({ key: "resume", label: "Resume", enabled: c.can.resume });
   else out.push({ key: "pause", label: "Pause", enabled: c.can.pause });
-  out.push({ key: "undo", label: "Take back last pick", enabled: c.can.undo, why: c.can.undo ? undefined : REASONS.pause_first });
+  out.push({ key: "undo", label: "Take back last pick", enabled: c.can.undo, why: c.can.undo ? undefined : room?.state === "paused" ? "There is no pick to take back yet." : REASONS.pause_first });
   out.push({ key: "add30", label: "Add 30 seconds", enabled: c.can.add_time, why: c.can.add_time ? undefined : REASONS.time_already_added });
   out.push({ key: "add60", label: "Add 60 seconds", enabled: c.can.add_time, why: c.can.add_time ? undefined : REASONS.time_already_added });
   return out;

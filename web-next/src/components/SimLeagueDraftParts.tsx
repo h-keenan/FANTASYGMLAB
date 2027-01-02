@@ -25,7 +25,7 @@ import {
   DRAFT_WAITING,
   commissionerControls,
   countdownText,
-  draftOrderSummary,
+  draftOrderParts,
   draftStartLocalText,
   draftStartWithoutPrompt,
   pickTimeShort,
@@ -172,7 +172,7 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, autopick
           </Surface>
           {autopick}
           {commissioner}
-          <InfoCard glyph="shuffle" title="Draft order" summary={draftOrderSummary(room)} testId="draft-order-card">
+          <CompactModule id="league.draft.order" title="Draft order" testId="draft-order-card" tone="muted" persist={false} parts={draftOrderParts(room)}>
               <ol className="m-0 list-none p-0" data-testid="draft-order">
                 {order.map((o) => {
                   const team = byId[o.team_id];
@@ -188,7 +188,8 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, autopick
                   );
                 })}
               </ol>
-          </InfoCard>
+              <p className="m-0 pt-2 text-sm" style={muted}>The order turns around every round.</p>
+          </CompactModule>
         </>
       }
       side={queue}

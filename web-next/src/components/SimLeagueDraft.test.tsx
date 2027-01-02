@@ -155,6 +155,7 @@ describe("the live draft room", () => {
     render(<SimLeagueDraft id="lg1" />);
     expect(await screen.findByRole("heading", { name: /Draft starts in [23] hr/ })).toBeInTheDocument();
     expect(screen.getByText("Saturday, Aug 28 at 8:00 PM ET")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId("draft-order-card")).getAllByRole("button")[0]);
     const order = screen.getByTestId("draft-order");
     expect(order).toHaveTextContent("2. Night Owls (you)");
     expect(order).toHaveTextContent("AI GM");
