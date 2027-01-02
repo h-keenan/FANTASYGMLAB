@@ -70,10 +70,10 @@ export function HeroUsernameForm({
       <label htmlFor={LANDING_USERNAME_ID} className="sr-only">
         {CONNECT_FIELD_LABEL}
       </label>
+      {/* No name on purpose: a submit before the page has loaded would otherwise put the username in the web address. */}
       <Input
         ref={input}
         id={LANDING_USERNAME_ID}
-        name="sleeper-username"
         type="text"
         inputMode="text"
         enterKeyHint="go"
