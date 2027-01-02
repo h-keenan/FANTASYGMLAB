@@ -87,7 +87,7 @@ export function SkeletonAvatar({ tier = "row", size }: { tier?: AvatarTier; size
 /** A PlayerAccordionRow silhouette: avatar, name + meta lines, one trailing number. Same photo size and minimum height as the real row, so a list does not move when it fills in. */
 export function SkeletonPlayerRow({ tier = PLAYER_ROW_TIER, trailing = true, className = "" }: { tier?: AvatarTier; trailing?: boolean; className?: string }) {
   return (
-    <div className={`flex min-w-0 items-center gap-3 ${className}`.trim()} style={{ minHeight: tier === "dense" ? "var(--touch-target-min)" : PLAYER_ROW_MIN_HEIGHT, padding: "0.125rem 0.5rem" }} aria-hidden="true" data-testid="skeleton-player-row">
+    <div className={`flex min-w-0 items-center gap-2.5 ${className}`.trim()} style={{ minHeight: tier === "dense" ? "var(--touch-target-min)" : PLAYER_ROW_MIN_HEIGHT + 4, padding: "0.125rem 0.5rem" }} aria-hidden="true" data-testid="skeleton-player-row">
       <SkeletonAvatar tier={tier} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <SkeletonBlock width="55%" height={14} />
@@ -103,7 +103,7 @@ export function SkeletonPlayerRows({ count = 4, tier = PLAYER_ROW_TIER }: { coun
   return (
     <div className="flex flex-col" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} style={index === 0 ? undefined : { borderTop: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)" }}>
+        <div key={index} style={{ borderBottom: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)" }}>
           <SkeletonPlayerRow tier={tier} />
         </div>
       ))}

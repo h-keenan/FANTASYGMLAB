@@ -135,7 +135,7 @@ export function SkeletonRows({ count = 5, style }: { count?: number; style?: Sty
 
 const rowStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  playerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: PLAYER_ROW_MIN_HEIGHT, paddingVertical: 2 },
+  playerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: PLAYER_ROW_MIN_HEIGHT, paddingVertical: 2 },
   playerRowDense: { minHeight: 44 },
   rowTextGroup: { flex: 1, gap: spacing.xs },
   headerGroup: { gap: spacing.sm },
