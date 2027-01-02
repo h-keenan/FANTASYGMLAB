@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 
 import { LandingCreateLink } from "@/components/LandingCreateLink";
 
-/** Phones only (CSS hides it at desktop width): slides up once the hero button has scrolled out of view. */
+/**
+ * Phones only (CSS hides it at desktop width). The connect card is in the hero, so the bar shows only while that card is OUT of view,
+ * and takes the person back to the username field. While the card is on screen, or the footer links are, the bar is gone (and is not
+ * reachable by keyboard or screen reader either), so it never sits over content or next to the form.
+ */
 export function LandingStickyCta({ targetId, footerSelector = ".lp-footer" }: { targetId: string; footerSelector?: string }) {
   const [heroGone, setHeroGone] = useState(false);
   const [footerIn, setFooterIn] = useState(false);
@@ -25,8 +29,8 @@ export function LandingStickyCta({ targetId, footerSelector = ".lp-footer" }: { 
   }, [footerSelector]);
   const show = heroGone && !footerIn;
   return (
-    <div className={`lv2-sticky${show ? " lv2-sticky--show" : ""}`} data-testid="landing-sticky-cta">
-      <LandingCreateLink testId="landing-sticky-create" />
+    <div className={`lv2-sticky${show ? " lv2-sticky--show" : ""}`} data-testid="landing-sticky-cta" inert={!show}>
+      <LandingCreateLink surface="sticky" testId="landing-sticky-create" />
     </div>
   );
 }

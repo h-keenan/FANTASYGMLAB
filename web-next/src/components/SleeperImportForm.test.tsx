@@ -247,7 +247,7 @@ describe("SleeperImportForm", () => {
     expect(trackFeatureUse).toHaveBeenCalledWith("league_import_started", { dedupe: false, props: { provider: "sleeper" } });
   });
 
-  it("fires sleeper_connected on a successful lookup even with zero eligible leagues (identity resolved)", async () => {
+  it("fires sleeper_connected on a successful lookup even with zero eligible leagues (identity resolved), and logs no_leagues as a failed connect", async () => {
     vi.mocked(api.lookupSleeperLeagues).mockResolvedValue({
       ok: true,
       status: "no_leagues",
@@ -263,7 +263,8 @@ describe("SleeperImportForm", () => {
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(trackFeatureUse).toHaveBeenCalledWith("sleeper_connected");
-    expect(trackFeatureUse).not.toHaveBeenCalledWith("league_import_failed", expect.anything());
+    // 2027-01-01: a name with no leagues is a failed connect with reason no_leagues, as in the app (the web used to log nothing).
+    expect(trackFeatureUse).toHaveBeenCalledWith("league_import_failed", { dedupe: false, props: { provider: "sleeper", reason: "no_leagues" } });
   });
 
   it("does not fire sleeper_connected when the lookup itself fails, and fires league_import_failed with the reason instead", async () => {

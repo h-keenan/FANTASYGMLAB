@@ -45,6 +45,11 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         >
           Try again
         </button>
+
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full page load on purpose: the app's own tree is what broke */}
+        <a href="/" style={{ minHeight: 44, display: "inline-flex", alignItems: "center", color: "#67e8f9", fontWeight: 600, fontSize: 16 }}>
+          Go to the home page
+        </a>
       </body>
     </html>
   );

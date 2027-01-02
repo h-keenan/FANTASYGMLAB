@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
-vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackUse: vi.fn() }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return {

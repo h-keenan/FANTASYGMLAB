@@ -156,6 +156,18 @@ def test_try_link_funnel_by_topic_and_demo_never_engaged():
     assert not am._is_engaged(row("feature_use", D0, anon="x", feature="try_link", action="viewed"))
 
 
+def test_connect_funnel_events_are_never_engagement():
+    # 2027-01-01: where the connect form was used, which platform was picked and how many leagues were found describe the path
+    # to connecting, not use of the product, so they must not make a visitor "active".
+    for action, extra in (
+        ("cta_clicked", {"source_surface": "hero"}),
+        ("platform_selected", {"provider": "espn"}),
+        ("leagues_found", {"result": "2_3"}),
+    ):
+        assert not am._is_engaged(row("feature_use", D0, anon="x", feature="connect_funnel", action=action, **extra))
+    assert am._is_engaged(row("feature_use", D0, anon="x", feature="league_connect", action="completed"))
+
+
 def test_fetch_reports_truncation_at_cap():
     cfg = la.AnalyticsSupabaseConfig(url="https://x.supabase.co", service_role_key="k")
     page = Mock(status_code=200)

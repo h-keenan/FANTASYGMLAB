@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 
 import { ButtonLink } from "@/components/Button";
 import { trackFeatureUse } from "@/lib/analytics";
+import { connectSurfaceOf, trackConnectCta } from "@/lib/connectAnalytics";
 
 /**
  * A ButtonLink that counts the click as `seo_cta_clicked` with a fixed snake_case `source_surface`
@@ -22,6 +23,8 @@ export function TrackedCtaLink({
       {...rest}
       onClick={(event) => {
         trackFeatureUse("seo_cta_clicked", { dedupe: false, props: { source_surface: surface, destination } });
+        // One shared count of every way into the connect form, whatever page it started on (lib/connectAnalytics.ts).
+        if (destination === "connect_league") trackConnectCta(connectSurfaceOf(surface));
         onClick?.(event);
       }}
     />
