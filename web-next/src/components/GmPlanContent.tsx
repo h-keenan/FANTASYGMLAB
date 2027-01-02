@@ -231,16 +231,9 @@ function TradeOpportunityCard({ item, detailsHref }: { item: GmPlanTradeItem; de
       persist={false}
     >
       {hasAssets ? (
-        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)] gap-3 items-start">
-          <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={item.send_assets} />
-          <div
-            className="hidden sm:flex items-center justify-center text-xs font-bold  self-stretch"
-            style={{ color: "var(--color-accent)" }}
-            aria-hidden="true"
-          >
-            FOR
-          </div>
+        <div className="flex flex-col gap-2">
           <ExchangeSide label="You get" dotColor="var(--color-success)" assets={item.receive_assets} />
+          <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={item.send_assets} />
         </div>
       ) : (
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>

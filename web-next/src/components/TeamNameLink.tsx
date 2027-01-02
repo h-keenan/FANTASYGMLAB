@@ -51,10 +51,11 @@ export function TeamNameLink({
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const shown = teamDisplayName(name);
+  const tappable = teamLinkInteractive({ leagueId, rosterId, name }, current) && Boolean(leagueId) && rosterId != null;
   const content = (
     <>
       {showAvatar || avatarOnly ? <TeamAvatar avatarUrl={avatarUrl} name={name} size={avatarSize} ringColor={ringColor} /> : null}
-      {avatarOnly ? null : <span className="min-w-0 break-words">{children ?? shown}</span>}
+      {avatarOnly ? null : <span className={`min-w-0 break-words ${tappable ? "underline decoration-dotted underline-offset-2" : ""}`}>{children ?? shown}</span>}
     </>
   );
   if (!teamLinkInteractive({ leagueId, rosterId, name }, current) || !leagueId || rosterId == null) {
@@ -68,7 +69,7 @@ export function TeamNameLink({
         aria-label={teamOpenLabel(name)}
         aria-haspopup="dialog"
         onClick={() => setSheetOpen(true)}
-        className={`inline-flex items-center gap-2 min-w-0 text-left underline decoration-dotted underline-offset-2 ${className}`}
+        className={`inline-flex items-center gap-2 min-w-0 text-left ${className}`}
         style={{ minHeight: TEAM_TAP_MIN, color: "inherit", font: "inherit" }}
       >
         {content}

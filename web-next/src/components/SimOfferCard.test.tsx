@@ -23,17 +23,18 @@ function renderCard(onCounter = vi.fn()) {
 }
 
 describe("SimOfferCard", () => {
-  it("is compact by default with a short pick label, and the toggle expands the details", () => {
+  it("shows both sides as one trade card, you get first, with the short pick label and no value", () => {
     renderCard();
-    expect(screen.getByTestId("sim-offer-give-line").textContent).toBe("Give 2027 Round 1 · Early");
-    expect(screen.getByTestId("sim-offer-get-line").textContent).toBe("Get J. Chase");
-    expect(screen.queryByTestId("sim-offer-details")).toBeNull();
-    const toggle = screen.getByTestId("sim-offer-toggle");
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByTestId("sim-offer-details")).toBeTruthy();
-    expect(screen.getByTestId("sim-offer-side-give")).toBeTruthy();
+    const sides = screen.getAllByTestId(/^trade-side-you-/);
+    expect(sides.map((n) => n.getAttribute("data-side"))).toEqual(["get", "send"]);
+    expect(screen.getByTestId("trade-side-you-get")).toHaveTextContent("Ja'Marr Chase");
+    expect(screen.getByTestId("trade-side-you-send")).toHaveTextContent("2027 Round 1 \u00b7 Early");
+    // The sim hides trade value: no verdict, no value line, no totals.
+    expect(screen.queryByTestId("trade-card-title")).toBeNull();
+    expect(screen.queryByTestId("trade-card-value")).toBeNull();
+    expect(screen.queryByTestId("trade-side-total")).toBeNull();
+    expect(screen.getByTestId("trade-card-meta")).toHaveTextContent("Expires in 2 weeks");
+    for (const name of ["Accept", "Counter", "Decline"]) expect(screen.getByRole("button", { name })).toBeTruthy();
   });
 
   it("Counter hands the offer to the builder", () => {

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
 import { FairnessMeterRow } from "@/components/ui/FairnessMeterRow";
-import { TradeAssetCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
+import { TradeAssetCard, type TradeCardAsset } from "@/components/ui/TradeCard";
 import { fairnessMeter, type FairnessMeter, type PlayerMode } from "@/lib/playerAnatomy";
 import { tradeScaleCount, tradeScaleMissing, tradeScalePhase } from "@/lib/tradeScale";
 import { PresenceList } from "@/components/ui/Presence";

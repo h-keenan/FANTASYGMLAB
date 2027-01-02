@@ -87,10 +87,6 @@
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
  },
- "mobile/src/components/TradeIdeaCard.tsx": {
-  "max": 1,
-  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
- },
  "mobile/src/components/TradeShareCard.tsx": {
   "max": 1,
   "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
@@ -109,14 +105,6 @@
  },
  "mobile/src/screens/PlayerCompareScreen.tsx": {
   "max": 3,
-  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
- },
- "mobile/src/screens/TradeFinderScreen.tsx": {
-  "max": 1,
-  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
- },
- "mobile/src/screens/TradeOfferScreen.tsx": {
-  "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
  },
  "web-next/src/app/globals.css": {

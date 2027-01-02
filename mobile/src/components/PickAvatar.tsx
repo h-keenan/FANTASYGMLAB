@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { photoPx } from '../lib/playerAnatomy';
 import { pickBadge, type PickBadgeInput } from '../lib/pickBadge';
 import { type ThemeColors } from '../theme';
 
@@ -10,7 +11,9 @@ import { type ThemeColors } from '../theme';
  * THE draft-pick avatar (twin of web-next/src/components/PickAvatar.tsx): a round badge ("R1", pick number small
  * underneath) in the same circular slot a player photo takes. Never an illustration. Every pick render uses it.
  */
-export default function PickAvatar({ size = 36, ...input }: PickBadgeInput & { size?: number }) {
+export default function PickAvatar({ size: designSize = 36, ...input }: PickBadgeInput & { size?: number }) {
+  // The same photo scale PlayerAvatar applies, so a pick is exactly as big as the player photo beside it.
+  const size = photoPx(designSize);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const badge = pickBadge(input);

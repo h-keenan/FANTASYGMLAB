@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProgressFill, PulseChip, RankChip, SuccessCheck } from "@/components/Motion";
-import { TradeCompactCard } from "@/components/ui/TradeCompactCard";
+import { TradeCard } from "@/components/ui/TradeCard";
 import { useFlipList } from "@/lib/useFlipList";
 
 function mockMatchMedia(reduced: boolean) {
@@ -134,9 +134,9 @@ describe("PulseChip and the resolved trade card", () => {
   it("collapses a trade card into the resolved row once answered", () => {
     const give = [{ key: "g", pickLabel: "2027 R1" }];
     const get = [{ key: "r", pickLabel: "2028 R2" }];
-    const { rerender } = render(<TradeCompactCard title="Offer" give={give} get={get} mode="sim" />);
+    const { rerender } = render(<TradeCard title="Offer" send={give} get={get} mode="sim" />);
     expect(screen.queryByTestId("trade-resolved")).toBeNull();
-    rerender(<TradeCompactCard title="Offer" give={give} get={get} mode="sim" resolved={{ kind: "accepted", label: "Trade completed" }} />);
+    rerender(<TradeCard title="Offer" send={give} get={get} mode="sim" resolved={{ kind: "accepted", label: "Trade completed" }} />);
     act(() => {
       vi.advanceTimersByTime(600);
     });

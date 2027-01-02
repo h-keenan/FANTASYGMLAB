@@ -58,8 +58,8 @@ function SharedTradeCard({
         </p>
       ) : null}
       <ExchangePair>
-        <ExchangeSide label="Sent" dotColor="var(--color-text-muted)" assets={toSharedTradeAssets(trade.send)} />
         <ExchangeSide label="Received" dotColor="var(--color-success)" assets={toSharedTradeAssets(trade.receive)} />
+        <ExchangeSide label="Sent" dotColor="var(--color-text-muted)" assets={toSharedTradeAssets(trade.send)} />
       </ExchangePair>
       {!trade.mine && failed ? (
         <p className="text-sm" role="status" style={{ color: "var(--color-text-secondary)" }}>

@@ -8,7 +8,8 @@ import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonCard } from "@/components/Skeleton";
-import { TradeIdeaCardView } from "@/components/TradeIdeaCard";
+import { tradeIdeaListItem } from "@/components/TradeIdeaCard";
+import { TradeListCard } from "@/components/ui/TradeCard";
 import { Icon } from "@/components/ui/Icon";
 
 /** Ideas per request; the app asks for the same page size (mobile TradeHubScreen). */
@@ -16,7 +17,7 @@ const PAGE_SIZE = 3;
 
 /**
  * Trade Hub > All Trades: real trade ideas across every roster in the league, not just yours, three teams at a time with "Load more
- * teams". Same cards as For You (TradeIdeaCardView). Free shows a capped number across the whole tab, then a Pro note.
+ * teams". One list of rows; a tap opens the same trade card as For You (TradeIdeaCardView). Free shows a capped number across the whole tab, then a Pro note.
  * Mobile twin: the All Trades view of mobile/src/screens/TradeHubScreen.tsx.
  */
 export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: string; leagueName?: string; strategy?: string; lens: string }) {
@@ -105,11 +106,10 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
   return (
     <div className="flex flex-col gap-4" data-testid="all-trades">
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Real ideas across every roster in the league, not just yours.</p>
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {ideas.map((idea, index) => (
-          <TradeIdeaCardView key={`${idea.partner_team_name}-${idea.recommendation_id ?? index}`} idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} cardImage={false} />
-        ))}
-      </div>
+      <TradeListCard
+        testId="all-trades-list"
+        items={ideas.map((idea, index) => tradeIdeaListItem(idea, `${idea.partner_team_name}-${idea.recommendation_id ?? index}`, { leagueId, strategy, lens, cardImage: false }))}
+      />
       {loadingMore ? <SkeletonCard lines={4} /> : null}
       {error ? <p className="text-xs" role="status" style={{ color: "var(--color-warning)" }}>{error}</p> : null}
       {hasMore && !loadingMore ? (

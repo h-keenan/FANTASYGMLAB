@@ -42,7 +42,7 @@ import { lineupSigmaLabel } from "@/lib/dataSurface";
 import { ErrorState } from "@/components/ErrorState";
 import { TradePickerSheet } from "@/components/TradePickerSheet";
 import { TradeScale } from "@/components/ui/TradeScale";
-import type { TradeCardAsset } from "@/components/ui/TradeCompactCard";
+import type { TradeCardAsset } from "@/components/ui/TradeCard";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { Select } from "@/components/Input";
 import { selectedItems, type SheetItem } from "@/lib/tradeSheetPicker";

@@ -18,7 +18,8 @@ import { TradeHubFilters } from "@/components/TradeHubFilters";
 import { filterTradeIdeas } from "@/lib/tradeHubFilters";
 import { TradeHubHoldCard } from "@/components/TradeHubHoldCard";
 import { DeadlineCard } from "@/components/DeadlineCard";
-import { TradeIdeaCardView } from "@/components/TradeIdeaCard";
+import { tradeIdeaListItem } from "@/components/TradeIdeaCard";
+import { TradeListCard } from "@/components/ui/TradeCard";
 import { MultiTeamIdeasSection } from "@/components/MultiTeamIdeasSection";
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import { TRADE_HUB_UPGRADE_LABEL, tradeHubGateBody, tradeHubGateTitle } from "@/lib/tradeHubGate";
@@ -230,21 +231,12 @@ export function TradeHubContent({
         moreIdeas.length > 0 ? (
         <section className="desk-wide flex flex-col gap-3" aria-labelledby="more-ideas-heading">
         <SectionTitle id="more-ideas-heading" icon="hub" topic="trades">{TRADE_HUB_COPY.moreIdeas}</SectionTitle>
-        <div className="enter-list grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          {moreIdeas.map((idea, index) => {
-            const highlighted = ideaHighlighted(idea);
-            return (
-              <TradeIdeaCardView
-                key={`${idea.partner_team_name}-${idea.recommendation_id ?? index}`}
-                idea={idea}
-                leagueId={leagueId}
-                strategy={data.team_strategy}
-                lens={lens}
-                highlighted={highlighted}
-              />
-            );
-          })}
-        </div>
+        <TradeListCard
+          testId="more-ideas-list"
+          items={moreIdeas.map((idea, index) =>
+            tradeIdeaListItem(idea, `${idea.partner_team_name}-${idea.recommendation_id ?? index}`, { leagueId, strategy: data.team_strategy, lens, highlighted: ideaHighlighted(idea) }),
+          )}
+        />
         </section>
         ) : null
       )}

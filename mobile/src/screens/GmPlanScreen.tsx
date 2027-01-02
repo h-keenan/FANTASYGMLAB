@@ -967,8 +967,8 @@ function TradeIdeaCard({ item, onViewDetails }: { item: GmPlanTradeItem; onViewD
     >
       {send.length > 0 || receive.length > 0 ? (
         <View style={styles.stack}>
-          <ExchangeSide side="send" assets={send} />
           <ExchangeSide side="get" assets={receive} />
+          <ExchangeSide side="send" assets={send} />
         </View>
       ) : (
         <AppText style={styles.caption}>

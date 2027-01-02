@@ -10,7 +10,7 @@ import { toUserErrorMessage } from "@/lib/errorMessages";
 
 import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
-import { TradeCompactCard } from "@/components/ui/TradeCompactCard";
+import { TradeCard } from "@/components/ui/TradeCard";
 import { tradeCardAsset } from "@/components/TradeIdeaCard";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PageTitle } from "@/components/PageTitle";
@@ -139,20 +139,25 @@ export function OfferCard({ offer, leagueId, leagueName }: { offer: TradeTargetO
   const give = offer.package.send.map((a, i) => tradeCardAsset(a, i));
   const get = offer.package.receive.map((a, i) => tradeCardAsset(a, i));
   return (
-    <TradeCompactCard
+    <TradeCard
       testId="offer-card"
       defaultOpen
-      title={
-        <span className="flex items-center justify-between gap-2">
-          <span className="min-w-0 text-sm font-bold">
-            Offer {offer.rank}: {offer.title}
-          </span>
-          <ToneBadge label={`${offer.acceptance.label} to accept`} color={ACCEPT_COLOR[offer.acceptance.label]} title={offer.acceptance.reason} />
-        </span>
-      }
-      give={give}
+      partner={<ToneBadge label={`${offer.acceptance.label} to accept`} color={ACCEPT_COLOR[offer.acceptance.label]} title={offer.acceptance.reason} />}
+      title={`Offer ${offer.rank}: ${offer.title}`}
+      send={give}
       get={get}
-      netValue={offer.receive_value - offer.send_value}
+      net={offer.receive_value - offer.send_value}
+      actions={
+        <ButtonLink
+          href={offerAnalyzerHref(leagueId, leagueName, offer)}
+          variant="primary"
+          size="sm"
+          fullWidth
+          onClick={() => trackFeatureUse("trade_offer_opened_in_analyzer", { leagueId, dedupe: false })}
+        >
+          Open in Trade Analyzer
+        </ButtonLink>
+      }
     >
       {offer.price_note ? (
         <p className="text-sm font-semibold" data-testid="offer-price-note">
@@ -168,14 +173,6 @@ export function OfferCard({ offer, leagueId, leagueName }: { offer: TradeTargetO
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         {offer.acceptance.reason}
       </p>
-      <ButtonLink
-        href={offerAnalyzerHref(leagueId, leagueName, offer)}
-        variant="primary"
-        fullWidth
-        onClick={() => trackFeatureUse("trade_offer_opened_in_analyzer", { leagueId, dedupe: false })}
-      >
-        Open in Trade Analyzer
-      </ButtonLink>
-    </TradeCompactCard>
+    </TradeCard>
   );
 }

@@ -148,7 +148,7 @@ describe("LiveDraftTradeEvaluator", () => {
     expect(screen.getByText("+4,800")).toBeInTheDocument();
     expect(screen.getByText("Star Wideout")).toBeInTheDocument();
     // Each side's total sits on its label row.
-    const totals = [...document.querySelectorAll("span.ml-auto.font-black")].map((el) => el.textContent);
+    const totals = [...screen.getAllByTestId("exchange-side-total")].map((el) => el.textContent);
     expect(totals).toEqual(["1,200", "6,000"]);
   });
 

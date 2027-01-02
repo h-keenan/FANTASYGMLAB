@@ -24,7 +24,8 @@ import PageControlRow, { ViewTabs, WeekSelect } from './PageControlRow';
 import { SkeletonModule, SkeletonPage, SkeletonRegion, SkeletonStatusHeader } from './Skeleton';
 import StatusHeader from './StatusHeader';
 import TeamAvatar from './TeamAvatar';
-import TradeCompactCard, { TradeAssetCard, type TradeCardAsset } from './TradeCompactCard';
+import { tradeSideLabels } from '../lib/tradeCard';
+import TradeCard, { TradeAssetCard, type TradeCardAsset } from './TradeCard';
 import { api, type RecapStory, type RecapTradeAsset, type WeeklyRecap } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { markRecapOpened } from '../lib/recapSeen';
@@ -447,19 +448,17 @@ function TradeStory({ story, myRosterId, onOpenTrades }: { story: RecapStory; my
   const title = `${story.title}${storyInvolves(story, myRosterId) ? ' · you' : ''}`;
   if (hasAssets && sides.length === 2) {
     return (
-      <TradeCompactCard
+      <TradeCard
         title={title}
-        give={sides[0].assets.map((a, i) => tradeAsset(a, `a${i}`))}
-        get={sides[1].assets.map((a, i) => tradeAsset(a, `b${i}`))}
-        giveLabel={`${sides[0].team_name} got`}
-        getLabel={`${sides[1].team_name} got`}
-        meta={[story.editorial_label ?? ''].filter(Boolean)}
-        meter={null}
+        get={sides[0].assets.map((a, i) => tradeAsset(a, `a${i}`))}
+        send={sides[1].assets.map((a, i) => tradeAsset(a, `b${i}`))}
+        labels={tradeSideLabels({ getTeam: sides[0].team_name, sendTeam: sides[1].team_name }, true)}
+        note={story.editorial_label || null}
+        reason={story.summary ? <AppText style={styles.summary}>{story.summary}</AppText> : null}
         testID="recap-trade-card"
       >
-        {story.summary ? <AppText style={styles.summary}>{story.summary}</AppText> : null}
         {details}
-      </TradeCompactCard>
+      </TradeCard>
     );
   }
   return (
