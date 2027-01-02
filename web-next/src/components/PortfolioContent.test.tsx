@@ -173,7 +173,9 @@ describe("PortfolioContent", () => {
       />,
     );
 
-    expect(screen.getByText("7-3 · Roster Power T-7")).toBeInTheDocument();
+    // The subtitle is a fact line (one span per fact, so a dot never ends a line), so match the row's text content instead of one text node.
+    const sub = screen.getAllByText((_, el) => el?.classList.contains("kit-row-subtitle") === true && /^7-3 · Roster Power T-7$/.test((el.textContent ?? "").replace(/\u00a0/g, " ")));
+    expect(sub.length).toBeGreaterThan(0);
   });
 
   it("renders a compact player card for a signal that names a player, not just text", () => {

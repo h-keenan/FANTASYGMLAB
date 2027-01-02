@@ -10,7 +10,7 @@ import type { MetaPart } from "@/lib/playerMetaFit";
 import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
 import { canOpenPlayer, playerOpenLabel } from "@/lib/playerTap";
 import { PRIMITIVE_TEST_IDS } from "@/lib/uiPrimitives";
-import { glueFacts } from "@/lib/textGlue";
+import { Facts } from "@/components/ui/Facts";
 
 import "./ui.css";
 
@@ -97,7 +97,7 @@ export function ListRow({
       ) : null}
       <span className="kit-row-main">
         <span className="kit-row-title">{title}{titleExtra ? <span className="kit-row-title-extra">{titleExtra}</span> : null}</span>
-        {metaParts && metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : subtitle ? <span className="kit-row-subtitle">{glueFacts(subtitle)}</span> : null}
+        {metaParts && metaParts.length > 0 ? <PlayerMetaLine parts={metaParts} /> : subtitle ? <span className="kit-row-subtitle"><Facts text={subtitle} /></span> : null}
         {statusNote ? <span className="kit-row-subtitle" style={{ color: statusNote.tone === "danger" ? "var(--color-danger)" : statusNote.tone === "warning" ? "var(--color-warning)" : "var(--color-text-muted)" }} data-testid="row-status-note">{statusNote.text}</span> : null}
       </span>
       {trailing || value ? (

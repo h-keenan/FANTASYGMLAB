@@ -45,14 +45,14 @@ export function SwingPlayers({ swing, onOpenPlayer, bare = false }: { swing: Mat
           <span className={`${bare ? "" : "pt-2 "}text-caption font-extrabold `} style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Swing players
           </span>
-          <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
+          <ul className="swing-list m-0 grid list-none gap-2 p-0">
             {swing.map((p) => {
               const body = (
                 <>
                   <PlayerAvatar playerId={p.playerId} tier={p.tier} size={36} name={p.name} position={p.position} team={p.team} />
                   <span className="flex min-w-0 flex-col text-left">
                     <span className="flex flex-wrap items-center gap-x-1">
-                      <span className="min-w-0 break-words text-sm font-bold">{playerSurname(p.name) || p.name}</span>
+                      <span className="min-w-0 text-sm font-bold [overflow-wrap:break-word]">{playerSurname(p.name) || p.name}</span>
                       {p.position ? <PositionBadge position={p.position} /> : null}
                     </span>
                     <span className="text-xs font-bold" style={{ color: p.side === "mine" ? "var(--color-accent)" : "var(--color-text-secondary)" }}>
@@ -109,7 +109,7 @@ function LeftRow({ p }: { p: PlayerLeft }) {
       <PlayerAvatar playerId={p.playerId ?? ""} tier={p.tier} size={32} name={p.name} position={p.position} team={p.team} />
       <span className="flex min-w-0 flex-1 flex-col text-left">
         <span className="flex min-w-0 items-center gap-1">
-          <span className="min-w-0 break-words text-sm font-bold">{playerSurname(p.name) || p.name}</span>
+          <span className="min-w-0 text-sm font-bold [overflow-wrap:break-word]">{playerSurname(p.name) || p.name}</span>
           {p.position ? <PositionBadge position={p.position} /> : null}
         </span>
         <span className="truncate text-xs" style={{ color: live ? "var(--color-success)" : "var(--color-text-muted)" }}>
@@ -213,7 +213,7 @@ function SectionRow({ id, title, icon, tone, summary, value, valueTone, children
     <div className="flex flex-col" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid={`matchup-section-${id}`}>
       <button
         type="button"
-        className="flex w-full items-center gap-3 text-left"
+        className="flex w-full flex-wrap items-center gap-3 text-left"
         style={{ color: "inherit", minHeight: EXPAND_ROW_MIN_HEIGHT }}
         aria-expanded={open}
         aria-controls={`matchup-section-body-${id}`}
