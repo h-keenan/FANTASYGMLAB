@@ -142,11 +142,16 @@ export const HOW_SAMPLE = {
   spots: ["QB", "RB", "WR", "TE"],
 } as const;
 
-/** "Where do you want to start?": a made-up week, so the choice below it has a picture. */
+/** "Where do you want to start?": one made-up piece of advice, so the choice below it shows what a league gets you. */
 export const START_SAMPLE = {
-  week: "Week 10 \u00b7 Sample",
-  yours: { name: "Your team", note: "Win chance 62%", points: "121.4" },
-  rival: { name: "Rivals", points: "117.9" },
+  label: "Sample advice",
+  question: "Who should I start at WR?",
+  answer: "Start Cole Hart",
+  players: [
+    { name: "Cole Hart", position: "WR", team: "DET", points: "15.6", status: "Start", pick: true },
+    { name: "Tate Brennan", position: "WR", team: "SEA", points: "8.2", status: "Bench", pick: false },
+  ],
+  reason: "He is projected for 7.4 more points this week.",
 } as const;
 
 /** One consistent label everywhere. Card 0 keeps its own "Decide later" meaning in the funnel but reads "Skip". */

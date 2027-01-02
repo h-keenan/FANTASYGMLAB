@@ -1827,11 +1827,14 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ob-sample-lines li { display: flex; justify-content: space-between; gap: var(--space-md); min-height: 2.75rem; align-items: center; font-size: var(--text-body-lg); color: var(--color-text-primary); border-bottom: var(--border-width-default) solid var(--color-border); }
 .ob-sample-lines li:last-child { border-bottom: 0; }
 .ob-sample-plus { font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; color: var(--color-success); }
-.ob-sample-total, .ob-sample-vs { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.ob-sample-advice { padding-block: var(--space-lg); }
+.ob-sample-advice > .ob-sample-meta { margin: 0; }
+.ob-sample-answer { margin: 2px 0 var(--space-xs); font-size: var(--text-title); font-weight: var(--font-weight-bold); line-height: 1.2; color: var(--color-text-primary); }
+.ob-sample-reason { margin: var(--space-xs) 0 0; font-size: var(--text-body); color: var(--color-text-primary); }
+.ob-sample-total { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
 .ob-sample-total { padding: var(--space-md); border-radius: var(--radius-lg); background: var(--color-surface-secondary, rgba(255, 255, 255, 0.06)); color: var(--color-text-primary); font-size: var(--text-body); }
 .ob-sample-total-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ob-sample-big { font-size: var(--text-headline); font-weight: var(--font-weight-bold); line-height: 1; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
-.ob-sample-big--quiet { color: var(--color-text-secondary); }
 .ob-sample-spots { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); font-size: var(--text-body-sm); color: var(--color-text-secondary); }
 
 /* Onboarding steps (OnboardingCards): plain lists with separators, no card per item. */

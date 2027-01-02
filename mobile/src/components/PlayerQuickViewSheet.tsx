@@ -135,7 +135,7 @@ export interface SimPqvSections {
   /** The sim's own depth order at his position (undefined = still loading, null = not on a chart), drawn by the shared DepthChartSection. */
   depthChart?: DepthChartData | null;
   /** The numbers shown in place of Value, next game and Projected (the sim: this week, rest of season, ADP; the sim never shows the model's value). */
-  heroTiles?: { label: string; value: string; note: string }[];
+  heroTiles?: { label: string; value: string; note: string; caption?: string }[];
   /** Real-NFL record cut to the as-of season (career + game log), shown first in the Stats tab. */
   stats?: React.ReactNode;
   /** A Profile tab of the world's own (college prospect: recruiting, hometown). */
@@ -422,7 +422,7 @@ export default function PlayerQuickViewSheet({
   const spokenNumber = (label: string, value: string, sub: string | null) => `${label}: ${value === '—' ? 'none yet' : value}${sub ? `, ${sub}` : ''}`;
   let numbers: QuickTopNumber[];
   if (sim?.heroTiles && sim.heroTiles.length > 0) {
-    numbers = sim.heroTiles.map((t) => ({ key: t.label, testID: 'pqv-sim-tile', value: t.value, label: t.label, spoken: spokenNumber(t.label, t.value, t.note || null) }));
+    numbers = sim.heroTiles.map((t) => ({ key: t.label, testID: 'pqv-sim-tile', value: t.value, label: t.caption ?? t.label, stack: t.caption != null, spoken: spokenNumber(t.label, t.value, t.note || null) }));
   } else {
     const weeks = showNextGame ? (scheduleQuery.data?.weeks ?? null) : null;
     const next = nextGameNumber(weeks, byeWeek);
@@ -454,6 +454,8 @@ export default function PlayerQuickViewSheet({
   const rookie = rookieBadge(bio);
   const leagueNote = onWaivers ? 'Free agent in your league' : null;
   const overview = overviewLine([
+    // The injury chip takes the age's place beside the team, so the age opens this line instead.
+    chip && age != null ? `Age ${age}` : null,
     scoped.tier ? `${sentenceCase(scoped.tier)} tier` : null,
     scoped.opportunityLabel,
     ...headerTags.map((tag) => (tag.key === 'owner' && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
@@ -461,7 +463,7 @@ export default function PlayerQuickViewSheet({
     byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null,
     leagueNote,
     ranks,
-  ]);
+  ], chip && age != null ? 4 : 3);
   const overviewNotes = [
     ...(mismatch ? [mismatch] : []),
     ...(usageCaption ? [usageCaption] : []),
@@ -715,7 +717,7 @@ export default function PlayerQuickViewSheet({
               tier={scoped.tier}
               loadingIdentity={loading}
               teamLogo={sim?.headerMeta?.logo ?? null}
-              nameAccessory={chip ? <InjuryChip chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} /> : null}
+              nameAccessory={chip ? <InjuryChip compact chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} /> : null}
               belowIdentity={injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} /> : null}
               ring={isSim ? (sim?.heroGrade ?? null) : undefined}
               overallRating={overallRating}

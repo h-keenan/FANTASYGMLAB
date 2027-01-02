@@ -398,13 +398,23 @@ describe("OnboardingCards", () => {
     next(); // how -> plans
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
     expect(heading()).toBe(ONBOARDING_CARDS.start.title);
-    expect(screen.getByTestId("onboarding-start-sample")).toHaveTextContent("121.4");
+    expect(screen.getByTestId("onboarding-start-sample")).toHaveTextContent("Start Cole Hart");
+    expect(screen.getByTestId("onboarding-start-sample")).toHaveTextContent("7.4 more points");
     const cta = screen.getByTestId("onboarding-start-practice");
     expect(cta).toHaveTextContent("Start a practice season");
     expect(cta).toHaveAttribute("href", "/gm-game?quickstart=1");
     fireEvent.click(cta);
     expect(calls().find((c) => c.action === "practice_started")).toMatchObject({ step: "start" });
     expect(window.localStorage.getItem("fgl:onboarding:carousel:device")).toBe("1");
+  });
+
+  it("every step opens at its top, not where the last one was scrolled to", () => {
+    render(<OnboardingCards onDone={vi.fn()} />);
+    const scroller = () => document.querySelector<HTMLElement>(".onboarding-scroll")!;
+    chooseNew();
+    scroller().scrollTop = 240;
+    next();
+    expect(scroller().scrollTop).toBe(0);
   });
 
   it("start without a connect card on the page: Connect my league ends the cards so the page's own form is next", () => {
