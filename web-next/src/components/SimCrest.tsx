@@ -14,7 +14,7 @@ export function SimCrest({ name, size = 28, label = false, letter }: { name: str
   const art = useMemo(() => simCrestArt(spec), [spec]);
   return (
     <svg
-      style={{ width: `calc(${size}px * var(--sim-scale, 1))`, height: `calc(${size}px * var(--sim-scale, 1))` }}
+      style={{ width: size, height: size }}
       viewBox={art.viewBox}
       role={label ? "img" : undefined}
       aria-label={label ? simCrestLabel(name) : undefined}
