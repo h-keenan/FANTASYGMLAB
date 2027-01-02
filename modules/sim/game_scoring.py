@@ -35,7 +35,8 @@ _MODEL_MODULES = {
     "player-model-5": "modules.sim.player_model_v5",  # frozen copy: + flat in-season path (PATH_TILT)
     "player-model-6": "modules.sim.player_model_v6",  # frozen copy: + bounded single-game tail (STAT_CAPS, TAIL_SQUEEZE)
     "player-model-7": "modules.sim.player_model_v7",  # frozen copy: + rookie year-1 outcome variance, steady-state injuries
-    "player-model-8": "modules.sim.player_model",  # + shallower, rarer busts for top-tier players (the season low tail)
+    "player-model-8": "modules.sim.player_model_v8",  # frozen copy: + shallower, rarer busts for top-tier players (the season low tail)
+    "player-model-9": "modules.sim.player_model",  # + teammates move together, backups inherit the lead role, real kickers, real injury rates
 }
 
 
@@ -68,6 +69,10 @@ class ScoringModel:
     team_roles = False
     # "mult": the engine passes a float multiplier (player-model-3); "additive": a (scale, points) pair (player-model-4+).
     role_mode = "mult"
+    # player-model-9+: how team roles are resolved ("" = the depth-slot scheme of player-model-3 to 8, "lead" = the next healthy player inherits a
+    # vacated starter's role) and whether the engine hands each player his NFL team's weekly ``team_shock`` (teammates move together).
+    role_scheme = ""
+    team_shock = False
 
     def week(
         self, player: Mapping[str, Any], profile: Any, week: int, rng: Any, scoring: Mapping[str, float],
@@ -156,6 +161,8 @@ class PlayerModelAdapter(ScoringModel):
         self.model_id = f"player_model-{getattr(module, 'MODEL_VERSION', '1')}"
         self.team_roles = bool(getattr(module, "TEAM_ROLES", False))
         self.role_mode = str(getattr(module, "ROLE_MODE", "mult"))
+        self.role_scheme = str(getattr(module, "ROLE_SCHEME", ""))
+        self.team_shock = bool(getattr(module, "TEAM_SHOCK", False))
 
     def profile(self, player, rng):
         return self._m.draw_season_profile(player, rng)
@@ -180,6 +187,12 @@ class PlayerModelAdapter(ScoringModel):
             else:
                 profile = self._m.with_role_multiplier(profile, week, role_mult)
         return float(self._m.expected_week_points(player, profile, week))
+
+    def shock(self, seed: int, team: str, week: int) -> dict[str, float]:
+        """The model's own team shocks (player-model-9+): per (seed, NFL team, week) the same numbers for every player of the team."""
+
+        v, y, t = self._m.team_week_shocks(seed, team, week)
+        return {"team_shock": v, "team_shock_yd": y, "team_shock_td": t}
 
     def healthy_profile(self, profile):
         fn = getattr(self._m, "without_injuries", None)
@@ -259,10 +272,17 @@ def team_roles_mode(model_id: str | None) -> str:
     return str(getattr(m, "role_mode", "mult")) if getattr(m, "team_roles", False) else ""
 
 
+def team_roles_scheme(model_id: str | None) -> str:
+    """"" (the depth-slot scheme of player-model-3 to 8) or "lead" (player-model-9: the next healthy player inherits the vacated role)."""
+
+    m = resolve_model(model_id)[0]
+    return str(getattr(m, "role_scheme", "")) if getattr(m, "team_roles", False) else ""
+
+
 def get_model(model_id: str | None) -> ScoringModel:
     """The model a saved game was created with (see ``resolve_model`` for the unknown-id note)."""
 
     return resolve_model(model_id)[0]
 
 
-__all__ = ["resolve_model", "PlayerWeek", "ScoringModel", "FallbackModel", "PlayerModelAdapter", "default_model", "get_model", "team_roles_enabled", "team_roles_mode", "FALLBACK_ID"]
+__all__ = ["resolve_model", "PlayerWeek", "ScoringModel", "FallbackModel", "PlayerModelAdapter", "default_model", "get_model", "team_roles_enabled", "team_roles_mode", "team_roles_scheme", "FALLBACK_ID"]

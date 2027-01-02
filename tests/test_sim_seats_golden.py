@@ -2,8 +2,18 @@
 
 from __future__ import annotations
 
+import pytest
+
+from modules.sim import game_scoring
 from modules.sim.game_state import GameState, fold
 from tests.test_sim_game_engine import season
+
+V8_ID = "player_model-player-model-8"  # the digests were taken before player-model-9 existed: a fresh game now gets model 9, so these games keep the model they were pinned on
+
+
+@pytest.fixture(autouse=True)
+def _on_player_model_8(monkeypatch):
+    monkeypatch.setattr(game_scoring, "default_model", lambda: game_scoring.get_model(V8_ID))
 
 PINNED = {
     (11, ()): ("3d00eab7e4f1289e811aa7ee7b6f1948578fc24ff37a0c148860d705fea773e1", 585),

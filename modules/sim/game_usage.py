@@ -52,7 +52,7 @@ def group_factors(
         healthy = [m.pid for m in ordered if available(m.pid)]
         if len(healthy) < 2:
             continue
-        base_roles = tr.resolve_group_additive(ordered, available, pre)
+        base_roles = tr.resolve_group_additive(ordered, available, pre, book.scheme)
         base = 0.0
         for pid in healthy:
             r = base_roles[pid]

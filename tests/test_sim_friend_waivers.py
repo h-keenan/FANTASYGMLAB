@@ -367,7 +367,7 @@ def test_ai_gms_bid_from_their_own_claims_and_their_own_money_spread_over_the_se
         assert min(state.wire["budget"].values()) >= 0
         early = sum(p["paid"] for w, t, _, ok, _, p in results(env, lid) if ok and t not in humans and "paid" in p and w <= 3)
         assert early <= 8 * 100 * 0.35  # nobody spends most of the season's money in the first weeks
-        runs.append(json.dumps(sorted((w, t, a, ok, r, p.get("bid")) for w, t, a, ok, r, p in results(env, lid)), sort_keys=True))
+        runs.append(json.dumps(sorted(((w, t, a, ok, r, p.get("bid")) for w, t, a, ok, r, p in results(env, lid)), key=repr), sort_keys=True))  # repr: a team may drop and re-sign the same player in a week, so rows can tie on the first fields (None vs a bid)
     assert runs[0] == runs[1]
 
 
