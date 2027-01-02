@@ -1,9 +1,13 @@
 "use client";
 
 // weekly-chart-ok: a radar of sub-ratings, not a weekly-points chart
+import { useState } from "react";
 import { PolarAngleAxis, PolarGrid, Radar, RadarChart, ResponsiveContainer } from "recharts";
 
 import { SUB_RATING_DISPLAY } from "@/lib/playerQuickViewPresentation";
+
+/** As big as the box allows: the words sit beside the shape, and the longest one needs about 84px on each side. */
+const radiusFor = (width: number) => Math.round(Math.max(50, Math.min(76, width / 2 - 84)));
 
 type RadarRatings = Partial<Record<(typeof SUB_RATING_DISPLAY)[number]["key"], number | null>>;
 
@@ -24,9 +28,8 @@ type RadarRatings = Partial<Record<(typeof SUB_RATING_DISPLAY)[number]["key"], n
  * chip row stays the fallback for a player without a full Model read on
  * every factor — same split the Python source makes.
  */
-const RADIUS = 58;
-
 export function ModelRadarChart({ model }: { model: RadarRatings }) {
+  const [radius, setRadius] = useState(radiusFor(288));
   const data = SUB_RATING_DISPLAY.map(({ key, abbr, label }) => ({ abbr, label, value: model[key] }));
   if (data.some((point) => point.value == null)) return null;
 
@@ -40,8 +43,8 @@ export function ModelRadarChart({ model }: { model: RadarRatings }) {
     if (!point || !Number.isFinite(x) || !Number.isFinite(y)) return <g />;
     const dx = x - cx;
     const anchor = Math.abs(dx) < 6 ? "middle" : dx > 0 ? "start" : "end";
-    const top = y < cy - RADIUS * 0.8;
-    const bottom = y > cy + RADIUS * 0.3;
+    const top = y < cy - radius * 0.8;
+    const bottom = y > cy + radius * 0.3;
     const labelY = top ? y - 16 : bottom ? y + 6 : y - 4;
     return (
       <text x={x} textAnchor={anchor} fontWeight={700}>
@@ -52,10 +55,10 @@ export function ModelRadarChart({ model }: { model: RadarRatings }) {
   };
 
   return (
-    <div style={{ width: "100%", maxWidth: "20rem", height: 240, margin: "0 auto", display: "block" }} aria-hidden="true">
-      <ResponsiveContainer>
-        <RadarChart data={data} outerRadius={RADIUS} cx="50%" cy="50%">
-          <PolarGrid stroke="var(--color-border)" polarRadius={[RADIUS / 2, RADIUS]} />
+    <div style={{ width: "100%", maxWidth: "20rem", height: 250, margin: "0 auto", display: "block" }} aria-hidden="true">
+      <ResponsiveContainer onResize={(width) => setRadius(radiusFor(width))}>
+        <RadarChart data={data} outerRadius={radius} cx="50%" cy="50%">
+          <PolarGrid stroke="var(--color-border)" polarRadius={[radius / 2, radius]} />
           <PolarAngleAxis dataKey="label" tick={renderTick} />
           <Radar
             dataKey="value"
