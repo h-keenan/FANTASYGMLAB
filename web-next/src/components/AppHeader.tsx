@@ -223,15 +223,19 @@ export function AppHeader() {
       <PlaceTracker />
     </Suspense>
     {barVisible ? (
-      <Suspense fallback={null}>
-        <ShellHeader actions={<HeaderIconActions />} />
+      // The wide header is already hidden on phones at this point, so an empty fallback would let the page jump up and back down.
+      <Suspense fallback={<div className="shell-header md:hidden" data-testid="shell-header-holding" aria-hidden="true" />}>
+        <ShellHeader actions={<HeaderIconActions />} visible />
       </Suspense>
     ) : null}
     <header
+      // `data-own-chrome`: a page with its own phone header hides this row on phones; with a saved sign-in (globals.css) it is hidden from the first paint, not once the session answers.
+      data-own-chrome={pathOwnsPhoneChrome(pathname) ? "true" : undefined}
       className={`flex flex-col px-2 py-0.5 relative${ownChrome || barVisible ? " max-md:hidden" : ""}`}
       style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-1">
+      {/* Signed in, a phone shows this row only until the phone header takes over: one line of the same height, so nothing below it moves. */}
+      <div className={`wide-header-row flex items-center justify-between gap-x-1 max-md:min-h-12 ${session ? "max-md:flex-nowrap md:flex-wrap" : "flex-wrap"}`}>
       <div className="flex items-center min-w-0">
         <Suspense fallback={null}>
           <WideHeaderBack />

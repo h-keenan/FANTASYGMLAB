@@ -447,6 +447,18 @@ const pages: StoryPage[] = [
   Matchup: efficiency ring, position-coloured chips (`positionColorVar`), top starters with OVR. Injuries: ONE marker per player (the OUT chip; the trailing text is
   only the duration). Season: champion crowned, your finish, awards the standings can back up. All variant logic is pure and tested in `lib/simRecapStory.ts`. Meant for the season recap, draft recap and offseason
   review next; those are not built yet.
+## Page settles together
+
+A page shows ONE skeleton of its own shape until every source that draws the top of it has answered, then everything appears at once with one fade. Modules never arrive one at a time and push each other around (measured layout shift on a phone before: Account .65, Fantasy Sim home .35 to .41, League Rankings .29, Draft .16, Your leagues .25; now under .05 on every page at 390 and 1440).
+
+- **The piece**: web `components/SettleGate.tsx` (`SettleGate`, `SettleSlot`) over `lib/settle.ts` + `lib/useSettle.ts` (byte-identical twins with the app); app `components/SettleGate.tsx` (`SettleGate`, `SettleReveal`, `SettleSlot`). `skeleton` is the page's own silhouette from `Skeleton.tsx` (it carries the one screen-reader status); `children` are mounted behind it (display none, no remount on reveal) so they fetch and report.
+- **Sources**: `ownAnswered` for the reads the page owns; a module that fetches for itself calls `useSettleSource(answered)` (data, empty and failed all count as answered; a failed module keeps its own Try again). Screens whose reads are all hooks (React Query in the app) call `useSettleGate(answered)` and wrap the result in `SettleReveal`.
+- **Deadline**: `SETTLE_DEADLINE_MS` = 2000. Between the 1.5 s "slow" and 2.5 s "broken" lines: a normal connection answers every source inside it, and one slow source never holds a page that is otherwise ready. What is still out keeps a reserved slot (`SettleSlot`, or a held tile / hero of the right height) so nothing under it moves when it lands.
+- **Presence decided before the reveal**: a module that turns out empty is decided before the page shows, so it cannot collapse something already on screen. A thing only found out last (a league that failed to load) sits below the list.
+- **Motion**: one `.content-reveal` fade (180 ms, opacity only; app: `MOTION_MS.fast`), none under reduced motion, none when the page was ready before the first paint. Going back to a page: the web request layer already serves the four league tabs stale-while-revalidate (`lib/requestCache.ts`) and the app's persisted React Query cache has the last content at once, so a revisit is ready at the first render and shows without a skeleton or fade. Nothing new is stored.
+- **First frame**: a browser with a saved sign-in carries `<html data-session-hint>` (boot script, `lib/sessionHint.ts`), so the side-menu room, the phone header height, the bottom-bar tab handover and a page-owned header are right from the first paint instead of changing when the session answers.
+- **Guard**: `scripts/check_settled_pages.mjs` (run by both `npm test`s) fails when a settled page loses its gate, a waited-for module stops reporting, or the rules are re-implemented outside `lib/settle.ts`. Add a page to its `SETTLED` list when it gets a gate.
+
 ## Motion
 
 One motion vocabulary for web and app (coridian_: "I do like the animations, more of that wherever it's fitting"):

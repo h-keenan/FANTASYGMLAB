@@ -124,7 +124,7 @@ describe("OnboardingCards", () => {
     expect(within(screen.getByRole("list", { name: "Sports" })).getByText("Football")).toBeInTheDocument();
 
     expect(screen.queryByText(/coming soon|more sports/i)).toBeNull();
-    expect(screen.getByText("Fantasy football, the NFL game.")).toBeInTheDocument();
+    expect(screen.getByText("We cover NFL fantasy football.")).toBeInTheDocument();
     expect(screen.queryByText("Basketball")).toBeNull();
     expect(screen.queryByText("Baseball")).toBeNull();
     expect(screen.queryByText("Hockey")).toBeNull();

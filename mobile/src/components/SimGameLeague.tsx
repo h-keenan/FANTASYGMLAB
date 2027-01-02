@@ -185,7 +185,7 @@ function Scoreboard({ game, schedule, names }: { game: SimCtx['game']; schedule:
         <Button size="sm" variant="secondary" label="Next" disabled={week >= schedule.length} onPress={() => setWeek((w) => w + 1)} />
       </View>
       {!entry || entry.games.length === 0 ? (
-        <EmptyState icon="calendar-outline" title="No games" subtitle="Nothing is scheduled this week." />
+        <EmptyState icon="calendar-outline" title="No games this week" />
       ) : (
         // The cards rise in a capped stagger; changing the week remounts them (key) so the scores count up again.
         entry.games.map((g: SimRecapScore, i) => (

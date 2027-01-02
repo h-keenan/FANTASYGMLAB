@@ -96,6 +96,8 @@ import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { UsernameProfileRow } from '../components/UsernameProfileRow';
+import SettleGate from '../components/SettleGate';
+import { SkeletonModule, SkeletonRegion } from '../components/Skeleton';
 import { FriendsProfileRow } from '../components/friends/FriendsEntry';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
@@ -131,7 +133,7 @@ const EXPERIENCE_OPTIONS: Array<{ value: ExperienceLevel; label: string; descrip
 
 const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; description: string }> = [
   { value: 'top_priority', label: 'Top Priority moves', description: 'The single most urgent recommendation for your roster' },
-  { value: 'watch', label: 'Watch items', description: 'Worth knowing, not urgent' },
+  { value: 'watch', label: 'Watch items', description: 'Less important updates' },
   { value: 'recap', label: 'Weekly recaps', description: 'When a new League Recap is ready' },
   { value: 'injury', label: 'Injury updates', description: 'A status change on your own roster (Questionable, Out, etc.)' },
   { value: 'team_situation', label: 'Team Situation reminder', description: 'A one-time nudge to set rebuilding, competing, or balanced' },
@@ -140,7 +142,7 @@ const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; descript
   { value: 'trade_deadline', label: 'Trade deadline', description: 'Two weeks out, one week out, and the deadline week itself' },
   { value: 'waiver_reminder', label: 'Waiver reminders', description: 'The day before waivers process, and when a free agent you can add right now would help your lineup. Only when you have a clear need' },
   { value: 'weekly_roundup', label: 'Weekly roundup', description: 'Tuesday after games: what you left on the bench and whether you could have known' },
-  { value: 'sim_week_ready', label: 'Fantasy Sim and basketball alerts', description: 'Off by default: when your Fantasy Sim week has been waiting for you, plus basketball pick alerts' },
+  { value: 'sim_week_ready', label: 'Fantasy Sim and basketball alerts', description: 'A Fantasy Sim week waiting for you, and basketball picks. Off by default.' },
 ];
 
 /** League settings (moved here from My Team): the league-type override for the league My Team linked from. */
@@ -225,6 +227,9 @@ export default function MoreScreen({ navigation, route }: Props) {
   // from the same /v1/me the web card reads. Failure just hides the values.
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
   const [meAttempt, setMeAttempt] = useState(0);
+  // Each read below says when it has answered (data or failure), so the screen can show once instead of one row at a time (components/SettleGate.tsx).
+  const [meAnswered, setMeAnswered] = useState(false);
+  const [savedAnswered, setSavedAnswered] = useState(false);
   useEffect(() => {
     if (isGuest) return;
     let cancelled = false;
@@ -233,7 +238,10 @@ export default function MoreScreen({ navigation, route }: Props) {
       .then((res) => {
         if (!cancelled) setMe(res.user);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setMeAnswered(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -301,6 +309,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     )
       .then(({ data, error }) => {
         if (cancelled) return;
+        setSavedAnswered(true);
         if (error || !data) {
           setSavedLeaguesFailed(true);
           return;
@@ -309,7 +318,9 @@ export default function MoreScreen({ navigation, route }: Props) {
         setSavedLeagues(maskShowcaseFields(data as typeof savedLeagues));
       })
       .catch(() => {
-        if (!cancelled) setSavedLeaguesFailed(true);
+        if (cancelled) return;
+        setSavedAnswered(true);
+        setSavedLeaguesFailed(true);
       });
     return () => {
       cancelled = true;
@@ -645,6 +656,17 @@ export default function MoreScreen({ navigation, route }: Props) {
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}
       >
+        <SettleGate
+          ownAnswered={(isGuest || meAnswered) && (isGuest || communityOptedOut !== null || communityReadFailed) && (isGuest || pushCategories !== null || pushReadFailed) && savedAnswered}
+          skeleton={
+            <SkeletonRegion label="Account" style={{ gap: spacing.md }}>
+              <SkeletonModule />
+              <SkeletonModule />
+              <SkeletonModule />
+              <SkeletonModule />
+            </SkeletonRegion>
+          }
+        >
         {isGuest ? null : (
           <>
           <View style={styles.profileCard}>
@@ -875,7 +897,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             icon="phone-portrait-outline"
             iconColor={colors.accent}
             label="Haptics"
-            description="Taps and snaps you can feel. Never on live scores."
+            description="Small vibrations when you tap. Off for live scores."
             showDivider
             right={<Toggle value={effects.haptics} onValueChange={(v) => { effectsPrefs.set({ haptics: v }) }} label="Haptics" />}
           />
@@ -1163,6 +1185,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             <ConfirmInPlace variant="row" mode="tap-again" buttonVariant="ghost" label="Sign out" onConfirm={() => signOut()} />
           </Surface>
         )}
+        </SettleGate>
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 

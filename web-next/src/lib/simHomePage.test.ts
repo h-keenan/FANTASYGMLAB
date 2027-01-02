@@ -82,7 +82,7 @@ it("the Gauntlet tile is only there while its season is open", () => {
 
 it("the Daily tile says what to do", () => {
   const line = (d: unknown) => simHomeModel([], { ...off, daily: on(d as never) }, false).tiles[0]!.line;
-  assert.equal(line(dailyNotStarted), "New one today");
+  assert.equal(line(dailyNotStarted), "Play today's");
   assert.equal(line(dailyPlaying), "Keep playing");
   assert.equal(line(dailyFinished), "See the board");
 });

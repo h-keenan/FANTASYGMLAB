@@ -23,6 +23,8 @@ import EmptyState from '../components/EmptyState';
 import IconRow from '../components/IconRow';
 import ToneBadge from '../components/ToneBadge';
 import { SkeletonPage } from '../components/Skeleton';
+import { useSettleGate } from '../lib/useSettle';
+import { SettleReveal } from '../components/SettleGate';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
 import GridBackground from '../components/GridBackground';
 import SegmentedTabBar from '../components/SegmentedTabBar';
@@ -124,6 +126,9 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const [hasData, setHasData] = useState(false);
   // The Live room tab is decided by a best-effort discovery read; the strip waits for it (placeholder of the same height) so it never changes width after painting.
   const [discoveryDone, setDiscoveryDone] = useState(false);
+  // The picks + roster read and the needs read have answered (data or failure): the screen waits for them with the rest (components/SettleGate.tsx).
+  const [picksDone, setPicksDone] = useState(false);
+  const [needsDone, setNeedsDone] = useState(false);
   const [picks, setPicks] = useState<DraftPickAsset[]>([]);
   const [myRosterId, setMyRosterId] = useState('');
   const [pickScope, setPickScope] = useState<PickScope>('mine');
@@ -180,6 +185,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
         );
         void Promise.all([picksRead, rosterRead]).then(([picksResult, rosterResult]) => {
           if (cancelled) return;
+          setPicksDone(true);
           setPicksFailed(picksResult.failed);
           setRosterFailed(rosterResult.failed);
           if (picksResult.picks) setPicks(picksResult.picks);
@@ -204,7 +210,10 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           .then((r) => {
             if (!cancelled && r?.position_groups) setNeedPositions(needPositionsFrom(r.position_groups));
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            if (!cancelled) setNeedsDone(true);
+          });
       })();
       return () => {
         cancelled = true;
@@ -220,6 +229,8 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   hasDataRef.current = hasData;
 
   const pickReads = { picksFailed, rosterFailed, myRosterId };
+  // The screen settles together: the posture cards, the pick values, your roster, the live-room check and your needs all land, then it shows once.
+  const settle = useSettleGate(!loading && (error !== null || (discoveryDone && picksDone && needsDone)));
   const visiblePicks = useMemo(() => {
     const scoped = scopePicks(picks, pickScope, myRosterId);
     return [...scoped].sort(
@@ -241,7 +252,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     return owners.size >= 2 ? owners.size : null;
   }, [picks]);
 
-  if (loading) {
+  if (loading || !settle.settled) {
     return <SkeletonPage label="Draft" layout="list" topInset={headerHeight} />;
   }
 
@@ -258,7 +269,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const notReady = draftCenterNotReady({ reason, is_premium: locked ? false : undefined });
 
   return (
-    <View style={styles.root}>
+    <SettleReveal animate={settle.animate} style={styles.root}>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}>
@@ -426,7 +437,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
         {tab === 'live' && !locked ? <LiveDraftRoom leagueId={leagueId} leagueName={leagueName} /> : null}
         <ValuesCredit />
       </ScrollView>
-    </View>
+    </SettleReveal>
   );
 }
 

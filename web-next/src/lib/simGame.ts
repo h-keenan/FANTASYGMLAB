@@ -1678,7 +1678,7 @@ export function simGameUnavailableCopy(cause: "off" | "storage" | "busy" | "plan
   if (cause === "plan") {
     return {
       title: "We couldn't verify your plan",
-      subtitle: "This is a temporary hiccup, not a change to your plan. Your game is safe. Try again in a moment.",
+      subtitle: "Your game is safe and your plan hasn't changed. Try again in a moment.",
     };
   }
   if (cause === "busy") {
