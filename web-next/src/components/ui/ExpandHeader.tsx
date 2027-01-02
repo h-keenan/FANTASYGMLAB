@@ -1,3 +1,4 @@
+import { Facts } from "@/components/ui/Facts";
 import type { ReactNode } from "react";
 
 import { TabGlyph } from "@/components/TabGlyph";
@@ -124,7 +125,7 @@ export function ExpandHeaderFace({
         </span>
         {summary ? (
           <span className={`${wrapSummary ? "break-words" : "truncate"} text-body-sm leading-snug`} style={{ color: "var(--color-text-secondary)" }} data-testid="compact-summary">
-            {summary}
+            {typeof summary === "string" ? <Facts text={summary} /> : summary}
           </span>
         ) : null}
       </span>

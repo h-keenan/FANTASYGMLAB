@@ -22,8 +22,8 @@ import { FS, spacing, type ThemeColors } from '../theme';
 export default function PlaceButton({ place, onOpen, compact = false, sport }: { place: Place; onOpen: () => void; compact?: boolean; sport?: string | null }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  // Under 360pt a long league name takes two lines (web: `narrow-clamp-2`), not one line cut short; the accessible name is the whole name.
-  const narrow = useWindowDimensions().width < 360;
+  // Under 400pt a long league name takes two lines (web: `narrow-clamp-2`), not one line cut short; the accessible name is the whole name.
+  const narrow = useWindowDimensions().width < 400;
   const leagueId = place.kind === 'league' ? place.leagueId : '';
   const { lens } = useValuationLens(leagueId);
   const { sources } = useSwitcherSources(place.kind === 'simLeague');
