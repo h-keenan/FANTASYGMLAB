@@ -115,3 +115,9 @@ export function badgeLook(a: { rarity: string; tone: string; unlocked: boolean }
   if (a.rarity === "rare") return { tone: "rare", fill: BADGE_RARE_FILL, ink: BADGE_RARE_INK };
   return { tone: "neutral", fill: null, ink: null };
 }
+
+/** The theme colour name of the rarity word beside a badge: it follows the badge's own fill (gold, teal, or neutral), so the two never disagree. */
+export function badgeTagToken(a: { rarity: string; tone: string; unlocked: boolean }): "premium" | "accent" | "text-secondary" | "text-muted" {
+  const { tone } = badgeLook(a);
+  return tone === "epic" ? "premium" : tone === "rare" ? "accent" : tone === "locked" ? "text-muted" : "text-secondary";
+}

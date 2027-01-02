@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { BADGE_EPIC_FILL, BADGE_EPIC_INK, BADGE_FALLBACK, BADGE_RARE_FILL, BADGE_RARE_INK, BADGE_SYMBOLS, badgeLook, badgeStreakNumber, badgeSymbol } from "./simBadge";
+import { BADGE_EPIC_FILL, BADGE_EPIC_INK, BADGE_FALLBACK, BADGE_RARE_FILL, BADGE_RARE_INK, BADGE_SYMBOLS, badgeLook, badgeStreakNumber, badgeSymbol, badgeTagToken } from "./simBadge";
 
 const lum = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
@@ -90,5 +90,13 @@ describe("fill by rarity", () => {
   });
   it("twin parity: the app copy is the same file", () => {
     expect(readFileSync(path.resolve(__dirname, "../../../mobile/src/lib/simBadge.ts"), "utf8")).toBe(readFileSync(path.resolve(__dirname, "simBadge.ts"), "utf8"));
+  });
+});
+
+describe("the rarity word", () => {
+  it("takes its colour from the badge beside it", () => {
+    const tag = (rarity: string, tone = "good", unlocked = true) => badgeTagToken({ rarity, tone, unlocked });
+    expect([tag("epic"), tag("rare"), tag("common")]).toEqual(["premium", "accent", "text-secondary"]);
+    expect([tag("rare", "bad"), tag("common", "bad"), tag("epic", "good", false)]).toEqual(["text-secondary", "text-secondary", "text-muted"]);
   });
 });

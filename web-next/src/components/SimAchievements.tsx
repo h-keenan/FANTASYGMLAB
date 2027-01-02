@@ -7,7 +7,6 @@ import { SimFold, SimPlayerNameTap } from "@/components/SimGameParts";
 import { ToneBadge } from "@/components/ToneBadge";
 import { TrophyIcon } from "@/components/TrophyIcon";
 import {
-  simAchievementColor,
   simAchievementDate,
   simAchievementGroups,
   simAchievementLine,
@@ -19,7 +18,7 @@ import {
   type SimTrophyRow,
 } from "@/lib/simAchievements";
 import { Collapse } from "@/components/ui/Presence";
-import { BADGE_GRID, BADGE_STROKE, badgeLook, badgeSymbol } from "@/lib/simBadge";
+import { BADGE_GRID, BADGE_STROKE, badgeLook, badgeSymbol, badgeTagToken } from "@/lib/simBadge";
 import { ProgressFill } from "@/components/Motion";
 
 /**
@@ -58,7 +57,7 @@ export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 
 /** One badge row: tap to open its detail (what it is, when, how far along). */
 function Row({ a }: { a: SimAchievement }) {
   const [open, setOpen] = useState(false);
-  const color = simAchievementColor(a);
+  const color = `var(--color-${badgeTagToken(a)})`;
   const date = simAchievementDate(a);
   const pct = simAchievementProgressPct(a.progress);
   return (
@@ -79,7 +78,7 @@ function Row({ a }: { a: SimAchievement }) {
             {a.unlocked ? date : a.progress ? a.progress.text : "Locked"}
           </span>
         </span>
-        <ToneBadge label={simAchievementRarityLabel(a.rarity)} color={a.unlocked ? color : "var(--color-text-muted)"} size="xs" />
+        <ToneBadge label={simAchievementRarityLabel(a.rarity)} color={color} size="xs" />
       </button>
       {!a.unlocked && a.progress ? (
         <div className="mb-1 ml-12 h-1 overflow-hidden" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${a.name} progress`}>
