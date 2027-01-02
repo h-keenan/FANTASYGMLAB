@@ -1,7 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
-  Image,
   Linking,
   ScrollView,
   StyleSheet,
@@ -51,12 +50,10 @@ import {
   HOW_POINTS,
   NO_LEAGUE_PRACTICE_LABEL,
   PLAY_LABEL,
-  LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
   NFL_TEAMS,
   ONBOARDING_CARDS,
-  ONBOARDING_VISUALS,
   PRE_LEVEL_STEPS,
   PRACTICE_APP_URL,
   PRACTICE_POINTS,
@@ -75,7 +72,6 @@ import {
   stepsForPath,
   type FeatureKey,
   type OnboardingPath,
-  type LandingVisualKey,
   type OnboardingStepKey,
 } from '../lib/onboardingFlow';
 import { GUIDE_APP_ROUTE, GUIDE_CARD_CTA } from '../lib/firstLeagueGuide';
@@ -99,20 +95,6 @@ import { exampleForTeam } from '../lib/beginnerLessons';
 import { useFriendLeaguesOn } from '../components/friends/useFriendLeaguesOn';
 import { FRIEND_CREATE_APP_URL, MODE_BODY, MODE_TITLE } from '../lib/friendLeagues';
 
-// Same drawn illustrations as the web cards (web-next/public/landing); the key and alt text come from lib/onboardingFlow.ts.
-const LANDING_VISUALS: Record<LandingVisualKey, number> = {
-  today: require('../../assets/landing/today.webp'),
-  matchup: require('../../assets/landing/matchup.webp'),
-  trade: require('../../assets/landing/trade.webp'),
-  waivers: require('../../assets/landing/waivers.webp'),
-  odds: require('../../assets/landing/odds.webp'),
-  simdraft: require('../../assets/landing/simdraft.webp'),
-  simhome: require('../../assets/landing/simhome.webp'),
-  simtrades: require('../../assets/landing/simtrades.webp'),
-  simscores: require('../../assets/landing/simscores.webp'),
-  simcomplete: require('../../assets/landing/simcomplete.webp'),
-};
-
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
 
 // The replay tour (More > "Replay the tour") is one swipeable slide per feature: a one-line benefit over a live
@@ -124,8 +106,8 @@ const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: 'football', bas
 // The first-run flow is NOT this list: it is the swipeable cards defined in lib/onboardingFlow.ts, byte-identical on
 // web (scripts/check_lib_twins.mjs fails when they differ).
 const FEATURES = [
-  { key: 'gameplan', title: 'Today', benefit: 'One clear top priority every time you open the app.' },
-  { key: 'tradehub', title: 'Trade Hub', benefit: 'Trade ideas your league partners would actually accept.' },
+  { key: 'gameplan', title: 'Today', benefit: 'The first thing to do, every time you open the app.' },
+  { key: 'tradehub', title: 'Trade Hub', benefit: 'Trade ideas the other manager is likely to accept.' },
   { key: 'matchup', title: 'Matchup', benefit: 'Win odds for your week, before kickoff.' },
   { key: 'planner', title: 'Lineup Planner', benefit: 'See what a swap does to your win odds.' },
   { key: 'pqv', title: 'Player Quick View', benefit: 'Value, usage, and fit for any player in one tap.' },
@@ -462,16 +444,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           {card.title}
         </AppText>
         <AppText style={styles.body}>{k === 'roles' ? rolesBody(team) : card.body}</AppText>
-        {ONBOARDING_VISUALS[k] ? (
-          <View style={styles.visualFrame}>
-            <Image
-              source={LANDING_VISUALS[ONBOARDING_VISUALS[k] as LandingVisualKey]}
-              style={styles.phoneImage}
-              resizeMode="cover"
-              accessibilityLabel={LANDING_VISUAL_ALT[ONBOARDING_VISUALS[k] as LandingVisualKey]}
-            />
-          </View>
-        ) : null}
       </>
     );
     switch (k) {
@@ -821,17 +793,6 @@ function createStyles(colors: ThemeColors) {
       lineHeight: 24,
     },
     cards: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.md },
-    visualFrame: {
-      marginTop: spacing.md,
-      width: 150,
-      aspectRatio: 390 / 800,
-      borderWidth: 3,
-      borderColor: colors.borderStrong,
-      borderRadius: radii.lg,
-      backgroundColor: colors.background,
-      overflow: 'hidden',
-    },
-    phoneImage: { width: '100%', height: '100%' },
     rowTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
     rowBody: { fontSize: FS.bodySm, lineHeight: 21, color: colors.textSecondary, marginTop: spacing.xs },
     pickCard: { padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },

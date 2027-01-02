@@ -77,14 +77,14 @@ describe("/try/[topic]", () => {
     await renderTopic("start-sit");
     expect(screen.getAllByText(/Real Alpha/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Taylor Exampleton/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Example decision using this week's real players/)).toBeInTheDocument();
+    expect(screen.getByText(/Example with this week's real players/)).toBeInTheDocument();
     expect(screen.queryByText(/made-up players/)).not.toBeInTheDocument();
     expect(screen.getByTestId("try-matchup-note")).toHaveTextContent("allow 38.0 PPR");
     document.body.innerHTML = "";
     await renderTopic("waivers");
     expect(screen.getAllByText(/Wire Echo/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Reese Wirewell/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Example decision using this week's real players/)).toBeInTheDocument();
+    expect(screen.getByText(/Example with this week's real players/)).toBeInTheDocument();
   });
 
   it("falls back to the labelled made-up sample league when a section has no real data", async () => {

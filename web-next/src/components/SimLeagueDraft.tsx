@@ -456,7 +456,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
           </ul>
         ) : null}
         {draft.your_roster.length === 0 ? (
-          <EmptyState title="No picks yet" subtitle="Your drafted players show up here." />
+          <EmptyState title="No picks yet" subtitle="Tap a player to draft them." />
         ) : (
           draft.your_roster.map((player) => <SimPlayerLine key={player.id} player={player} onOpen={(p) => setSheet(p as RoomRowPlayer)} />)
         )}

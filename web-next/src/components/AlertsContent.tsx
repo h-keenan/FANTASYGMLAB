@@ -332,7 +332,7 @@ export function AlertsFeed({
       ) : null}
 
       {groups.length === 0 ? (
-        <EmptyState title="All quiet. No relevant news for your roster right now." />
+        <EmptyState title="No news on your players right now." />
       ) : (
         <div className="flex flex-col gap-5">
           {groups.map((group, index) => {

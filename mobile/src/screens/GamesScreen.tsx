@@ -446,7 +446,6 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
       <EmptyState
         icon="game-controller-outline"
         title="Pick'em is not open yet"
-        subtitle="Check back soon."
         actionLabel="Back to Home"
         onPressAction={() => navigation.navigate('Home')}
       />

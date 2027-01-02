@@ -73,18 +73,18 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   welcome: {
     eyebrow: "Welcome",
     title: "Know who to start every Sunday.",
-    body: "FantasyDesk reads your league and gives you the lineup, trade and waiver moves that help your team.",
+    body: "FantasyDesk reads your league and tells you who to start, who to pick up and which trades to make.",
   },
   sports: {
     eyebrow: "Your sports",
     // Football is the only live sport, so this card is information, not a choice (see the guard in onboardingFlow.test).
-    title: "Football is ready",
-    body: "Fantasy football, the NFL game.",
+    title: "Football",
+    body: "We cover NFL fantasy football.",
   },
   level: {
     eyebrow: "About you",
     title: "How much do you know about fantasy?",
-    body: "No wrong answer. This only changes how much we explain.",
+    body: "This only changes how much we explain.",
   },
   team: {
     eyebrow: "Your team",
@@ -93,13 +93,13 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   },
   roles: {
     eyebrow: "Meet your players",
-    title: "Every team has the same roles",
-    body: "Here are the positions you will pick.",
+    title: "The positions",
+    body: "You pick players at these spots.",
   },
   how: {
     eyebrow: "How fantasy works",
     title: "How fantasy works",
-    body: "Three ideas are all you need to start.",
+    body: "Pick players, score points, beat your friends.",
   },
   practice: {
     eyebrow: "Practice season",
@@ -109,7 +109,7 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   plans: {
     eyebrow: "Plans",
     title: "Pick your plan",
-    body: "Free keeps working. Pro removes the limits.",
+    body: "You can stay on Free. Pro removes the limits.",
   },
   connect: {
     eyebrow: "Connect",
@@ -153,38 +153,6 @@ export const PRACTICE_POINTS: readonly { title: string; body: string }[] = [
   { title: "Draft with help", body: "We suggest picks and explain them." },
   { title: "Play week by week", body: "See what a real season feels like." },
 ];
-
-/**
- * Card visuals. Same drawn illustrations on web (public/landing/<key>.webp) and the app (assets/landing/<key>.webp), so
- * cards cannot drift. They are honest drawings of each screen (no real names or numbers), labeled as illustrations.
- */
-export type LandingVisualKey =
-  | "today"
-  | "matchup"
-  | "trade"
-  | "waivers"
-  | "odds"
-  | "simdraft"
-  | "simhome"
-  | "simtrades"
-  | "simscores"
-  | "simcomplete";
-
-export const LANDING_VISUAL_ALT: Record<LandingVisualKey, string> = {
-  today: "Illustration of the Today screen: a top priority and the next moves",
-  matchup: "Illustration of the matchup screen: both lineups and win chance",
-  trade: "Illustration of the trade grader: what you give, what you get and a verdict",
-  waivers: "Illustration of the waiver board: free agents ranked by fit",
-  odds: "Illustration of playoff odds from simulated seasons",
-  simdraft: "Illustration of a practice season draft with the best player left",
-  simhome: "Illustration of a practice season week at a glance",
-  simtrades: "Illustration of trade offers in a practice season",
-  simscores: "Illustration of weekly results in a practice season",
-  simcomplete: "Illustration of a season in review with a final grade",
-};
-
-/** Which illustration each card shows (cards not listed have none). The drawn phone screens are the retired look, so no step uses one now. */
-export const ONBOARDING_VISUALS: Partial<Record<OnboardingStepKey, LandingVisualKey>> = {};
 
 /** One consistent label everywhere. Card 0 keeps its own "Decide later" meaning in the funnel but reads "Skip". */
 export const SKIP_LABEL = "Skip";
@@ -277,7 +245,7 @@ export function continueWithTeamLabel(code: string | null | undefined): string {
 
 export function rolesBody(code: string | null | undefined): string {
   const team = findTeam(code);
-  return team ? `Here are the positions you will pick, shown for the ${team.name}.` : ONBOARDING_CARDS.roles.body;
+  return team ? `You pick players at these spots, shown for the ${team.name}.` : ONBOARDING_CARDS.roles.body;
 }
 
 /**
