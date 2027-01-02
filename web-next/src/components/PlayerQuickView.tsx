@@ -14,12 +14,12 @@ import { InfoMark } from "@/components/ui/InfoMark";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { playerQuickViewHelpLines } from "@/lib/beginnerScreenHelp";
 import { PlayerQuickTop, type QuickTopNumber } from "@/components/PlayerQuickTop";
-import { PlayerQuickOverviewHead, PlayerQuickUsageRow } from "@/components/PlayerQuickOverviewHead";
+import { PlayerQuickDetails, PlayerQuickOverviewHead, PlayerQuickUsageRow } from "@/components/PlayerQuickOverviewHead";
 import { PlayerUsageBlock } from "@/components/PlayerUsageBlock";
 import { SeasonStatsRows } from "@/components/SeasonStatsRows";
 import { HeadlineTiles } from "@/components/StatRows";
 import { headlineRows } from "@/lib/statRowsPresentation";
-import { nextGameNumber, overviewLine, projectedNumber, quickAdvice, valueLabelWithRank } from "@/lib/playerQuickTop";
+import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, valueLabelWithRank } from "@/lib/playerQuickTop";
 import { formatScore } from "@/lib/leagueRankingsPresentation";
 import { PlayerValueHistory } from "@/components/PlayerValueHistory";
 import { PlayerTrendsPanel } from "@/components/PlayerTrendsPanel";
@@ -488,23 +488,26 @@ export function PlayerQuickView({
   }
   const numbersLoading = !isSim && remote && (loading || !scheduleDone);
   const advice = quickAdvice(sim ? sim.advice : model?.decision_fit_narrative);
-  // Overview's quiet line: tier, role, owner, other tags, rookie, bye, where he sits in the league, his ranks. "+N" opens the chip row.
+  // Overview's quiet line: tier, role, owner, other tags, rookie, bye, where he sits in the league, his ranks. The rest is under Profile.
   const rookie = rookieBadge(bio);
   const rankLine = isSim ? "" : heroRankLine({ position: identity.position || resolved?.position, overallRank: identity.overall_rank, positionRank: identity.position_rank });
   const leagueNote = leagueStatusNote(leagueActions);
   const shownAge = identity.age ?? resolved?.age ?? null;
-  const lineFacts = [
-    // The injury chip takes the age's place beside the team, so the age opens this line instead.
-    chip && shownAge != null ? `Age ${shownAge}` : null,
-    identity.tier ? `${sentenceCase(identity.tier)} tier` : null,
+  const byeText = byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null;
+  const tierText = identity.tier ? `${sentenceCase(identity.tier)} tier` : null;
+  const overview = overviewFacts([
+    resolved?.on_bye_this_week ? byeText : null, // a bye this week comes first; any other bye waits its turn
+    tierText,
     identity.opportunity_label,
     ...(identity.tags ?? []).map((tag) => (tag.key === "owner" && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
     rookie ? rookie.label : null,
-    byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null,
+    byeText,
     leagueNote,
     rankLine,
-  ];
-  const overview = overviewLine(lineFacts, chip && shownAge != null ? 4 : 3);
+  ]);
+  // Under Profile: the facts that have no badge of their own (the injury chip takes the age's place beside the team, so the age is here).
+  const details = overviewFacts([tierText, chip && shownAge != null ? `Age ${shownAge}` : null, byeText, leagueNote, rankLine], Infinity);
+  const hasDetails = details.length > 0 || Boolean(identity.opportunity_label || identity.tags?.length || rookie || (injury.label && !chip));
   const overviewNotes = [
     ...(tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label) ? [tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label)!] : []),
     ...(opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null) ? [opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null)!] : []),
@@ -616,7 +619,6 @@ export function PlayerQuickView({
             numbersLoading={numbersLoading}
             advice={advice}
             adviceLoading={loading && !isSim}
-            snap={snap}
           >
             {actionsRow}
           </PlayerQuickTop>
@@ -634,18 +636,7 @@ export function PlayerQuickView({
                   label: "Overview",
                   render: () => (
                     <>
-                      <PlayerQuickOverviewHead
-                        line={overview}
-                        chips={signalChips}
-                        notes={overviewNotes}
-                        help={
-                          <InfoMark
-                            beginnerOnly
-                            label={isSim ? "Overall and Tier" : "Value, Overall and Tier"}
-                            lines={playerQuickViewHelpLines(helpCopy, { value: identity.score != null && !isSim, overall: overallRating != null, tier: Boolean(identity.tier) })}
-                          />
-                        }
-                      />
+                      <PlayerQuickOverviewHead facts={overview} notes={overviewNotes} />
                       {sim?.overview ?? null}
                       {isSim && realWorld.showDepthChart && sim?.depthChart !== undefined ? <DepthChartSection chart={sim.depthChart} idPrefix="simpqv" /> : null}
                       <div className="pqv-body">
@@ -709,13 +700,26 @@ export function PlayerQuickView({
                       },
                     ]
                   : []),
-                ...(remote || sim?.profile
+                ...(remote || sim?.profile || hasDetails
                   ? [
                       {
                         key: "profile",
                         label: "Profile",
                         render: () => (
                           <div className="pqv-body">
+                            {hasDetails ? (
+                              <PlayerQuickDetails
+                                facts={details}
+                                chips={signalChips}
+                                help={
+                                  <InfoMark
+                                    beginnerOnly
+                                    label={isSim ? "Overall and Tier" : "Value, Overall and Tier"}
+                                    lines={playerQuickViewHelpLines(helpCopy, { value: identity.score != null && !isSim, overall: overallRating != null, tier: Boolean(identity.tier) })}
+                                  />
+                                }
+                              />
+                            ) : null}
                             {sim?.profile ?? null}
                             {!remote ? null : bodyGate ?? (
                               <>

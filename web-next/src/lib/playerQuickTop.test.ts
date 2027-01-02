@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adviceDisplay, nextGameNumber, overviewLine, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop";
+import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop";
 
 const week = (over: Partial<QuickWeek> = {}): QuickWeek => ({ week: 10, opponent: "SEA", is_home: true, played: false, bye: false, opponent_defense_tier: "weak", projection: { status: "ok", point_estimate: 17.44 }, ...over });
 
@@ -38,16 +38,6 @@ describe("the advice sentence", () => {
     expect(quickAdvice(null)).toBeNull();
     expect(quickAdvice(undefined)).toBeNull();
   });
-  it("is one line with a fade at half height and whole when pulled up (the tab bar must stay on a 667 high phone)", () => {
-    const s = "A useful starter at RB2 while his hamstring is checked; check his status before kickoff.";
-    expect(adviceDisplay("peek", s)).toEqual({ lines: 1, fade: true });
-    expect(adviceDisplay("full", s)).toEqual({ lines: "all", fade: false });
-  });
-  it("shows no sentence when there is none", () => {
-    expect(adviceDisplay("peek", null)).toBeNull();
-    expect(adviceDisplay("full", "  ")).toBeNull();
-    expect(adviceDisplay("full", undefined)).toBeNull();
-  });
   it("builds the Fantasy Sim sentence only from what the answer holds", () => {
     expect(simAdviceSentence({ status: "healthy", projection: 20.84 })).toBe("Healthy and projected for 20.8 this week.");
     expect(simAdviceSentence({ status: "out", out_weeks: 3, projection: 0 })).toBe("Out for 3 weeks, so he scores nothing until he is back.");
@@ -65,12 +55,12 @@ describe("the advice sentence", () => {
 });
 
 describe("the quiet line", () => {
-  it("shows three facts and counts the rest", () => {
-    expect(overviewLine(["Elite tier", "Workhorse", "On Lakeside Dynasty", "Rising", "Rookie"])).toEqual({ parts: ["Elite tier", "Workhorse", "On Lakeside Dynasty"], more: 2 });
+  it("shows the first three facts", () => {
+    expect(overviewFacts(["Elite tier", "Workhorse", "On Lakeside Dynasty", "Rising", "Rookie"])).toEqual(["Elite tier", "Workhorse", "On Lakeside Dynasty"]);
   });
   it("drops blanks and repeats", () => {
-    expect(overviewLine([null, "Elite tier", " ", "elite tier", false, undefined])).toEqual({ parts: ["Elite tier"], more: 0 });
-    expect(overviewLine([])).toEqual({ parts: [], more: 0 });
+    expect(overviewFacts([null, "Elite tier", " ", "elite tier", false, undefined])).toEqual(["Elite tier"]);
+    expect(overviewFacts([])).toEqual([]);
   });
 });
 

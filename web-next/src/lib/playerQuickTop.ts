@@ -61,15 +61,6 @@ export function quickAdvice(narrative: string | null | undefined): string | null
   return text ? text : null;
 }
 
-/**
- * How much of the advice sentence shows. At half height the tab bar must stay on screen on the smallest phone, so the
- * sentence is ONE line with a fade at its end (a short sentence simply has nothing to fade); pulled up it shows whole.
- */
-export function adviceDisplay(snap: QuickSnap, sentence: string | null | undefined): { lines: 1 | "all"; fade: boolean } | null {
-  if (!sentence || !sentence.trim()) return null;
-  return snap === "peek" ? { lines: 1, fade: true } : { lines: "all", fade: false };
-}
-
 /** The Fantasy Sim's sentence, from the fields already in its answer. Null when it has nothing real to say. */
 export function simAdviceSentence(player: {
   status?: "healthy" | "out" | "bye" | string | null;
@@ -94,24 +85,18 @@ export function simAdviceSentence(player: {
   return null;
 }
 
-export interface OverviewLine {
-  /** The first few facts, in order, for the quiet line. */
-  parts: string[];
-  /** How many more there are: the "+N" button (0 = none). */
-  more: number;
-}
-
-/** The quiet line atop the Overview: tier, opportunity, owner, other tags, rookie. Three show; "+N" opens the rest. */
-export function overviewLine(facts: ReadonlyArray<string | null | undefined | false>, show = 3): OverviewLine {
+/** The quiet line atop the Overview: the first three facts that are real, in order, without repeats. The rest are in the Profile tab. */
+export function overviewFacts(facts: ReadonlyArray<string | null | undefined | false>, show = 3): string[] {
   const seen = new Set<string>();
-  const all = facts.flatMap((f) => {
-    const text = typeof f === "string" ? f.trim() : "";
-    const key = text.toLowerCase();
-    if (!text || seen.has(key)) return [];
-    seen.add(key);
-    return [text];
-  });
-  return { parts: all.slice(0, show), more: Math.max(0, all.length - show) };
+  return facts
+    .flatMap((f) => {
+      const text = typeof f === "string" ? f.trim() : "";
+      const key = text.toLowerCase();
+      if (!text || seen.has(key)) return [];
+      seen.add(key);
+      return [text];
+    })
+    .slice(0, show);
 }
 
 /**

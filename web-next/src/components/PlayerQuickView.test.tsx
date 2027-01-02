@@ -462,10 +462,10 @@ describe("PlayerQuickView", () => {
         onClose={vi.fn()}
       />,
     );
-    // Quiet line first; "+N" opens the chip row, where the owner is the labelled cue.
+    // Quiet line first; the labelled owner tag is with the rest of his tags under Profile.
     expect(await screen.findByTestId("pqv-ov-line")).toHaveTextContent("Your team");
     expect(screen.queryByTestId("pqv-signal-row")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /more details/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "Profile" }));
     expect(await screen.findByTestId("pqv-owner-tag")).toHaveTextContent("Your team");
     expect(screen.queryByLabelText("Your player")).not.toBeInTheDocument();
   });
@@ -779,17 +779,15 @@ describe("PlayerQuickView", () => {
   });
 
   describe("the top (design A)", () => {
-    it("opens at half height with the sentence on one faded line, the server sentence only once it is known, and pulls up to the whole sentence", async () => {
+    it("opens at half height with the whole server sentence, and pulls up", async () => {
       vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
       vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
       render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
       const advice = await screen.findByTestId("pqv-advice");
       expect(advice).toHaveTextContent("Market value (92nd percentile at WR) is the biggest driver of this valuation.");
-      expect(advice).toHaveAttribute("data-lines", "1");
       expect(document.querySelector(".pqv-modal")).toHaveAttribute("data-snap", "peek");
       fireEvent.click(screen.getByRole("button", { name: /Expand player sheet|Shrink player sheet/ }));
       expect(document.querySelector(".pqv-modal")).toHaveAttribute("data-snap", "full");
-      expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-lines", "all");
     });
 
     it("writes no sentence when the server has none, and keeps the three numbers in place while data loads", async () => {

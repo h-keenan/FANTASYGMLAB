@@ -1,7 +1,6 @@
 import React, { useMemo, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import AppText from './AppText';
 import CircularProgressRing from './CircularProgressRing';
@@ -10,10 +9,9 @@ import PlayerAvatar from './PlayerAvatar';
 import SkeletonBlock from './Skeleton';
 import TapForWhy, { type TapForWhyProps } from './TapForWhy';
 import TeamHelmet from './TeamHelmet';
-import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { AVATAR_BASE_SIZE } from '../lib/playerAnatomy';
-import { adviceDisplay, quickLabelParts, type QuickSnap } from '../lib/playerQuickTop';
+import { quickLabelParts } from '../lib/playerQuickTop';
 import { heroInitials } from '../lib/playerQuickViewPresentation';
 import { FS, fontWeights, layout, positionColor, radii, spacing, type ThemeColors } from '../theme';
 
@@ -35,7 +33,7 @@ export interface QuickTopNumber {
 /**
  * The top of the Player Quick View (design A, 2026-12-31; twin of web PlayerQuickTop): photo, full name (two lines at most), "WR · helmet DET · 24",
  * the injury chip and the rating ring; then the three numbers, ONE advice sentence and the action row (`children`). The tabs follow at once, so
- * at half height on the smallest phone the name, ring, numbers and tab bar are all on screen (the sentence is one faded line there).
+ * at half height on the smallest phone the name, ring, numbers and tab bar are all on screen (the sentence always shows whole).
  *
  * Every part keeps its place when data is missing (a dash in the same tile). The ring is the one rating ring; in the Fantasy Sim `ring` is the
  * letter-grade ring.
@@ -59,7 +57,6 @@ export default function PlayerQuickTop({
   numbers,
   advice,
   adviceLoading = false,
-  snap,
   teamLogo = null,
   reserveRight,
   children,
@@ -85,7 +82,6 @@ export default function PlayerQuickTop({
   numbers: QuickTopNumber[];
   advice: string | null;
   adviceLoading?: boolean;
-  snap: QuickSnap;
   teamLogo?: string | null;
   /** Room kept free at the top right for the sheet's help mark and close button (they sit on the row above the identity row). */
   reserveRight?: number;
@@ -93,7 +89,6 @@ export default function PlayerQuickTop({
 }) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const display = adviceDisplay(snap, advice);
   const narrow = useWindowDimensions().width < 360;
   return (
     <View style={styles.shell} testID="pqv-top">
@@ -165,12 +160,11 @@ export default function PlayerQuickTop({
         })}
       </View>
 
-      {display ? (
+      {advice ? (
         <View testID="pqv-advice" accessible accessibilityLabel={advice ?? undefined}>
-          <AppText style={styles.advice} numberOfLines={display.lines === 1 ? 1 : undefined}>
+          <AppText style={styles.advice}>
             {advice}
           </AppText>
-          {display.fade ? <LinearGradient pointerEvents="none" colors={[withAlpha(colors.surface, 0), colors.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fade} /> : null}
         </View>
       ) : adviceLoading ? (
         <View style={styles.adviceSkeleton}>
@@ -204,7 +198,6 @@ function createStyles(colors: ThemeColors) {
     chip: { marginLeft: spacing.xs },
     fill: { flex: 1 },
     advice: { fontSize: FS.body, lineHeight: 21, color: colors.textPrimary },
-    fade: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 40 },
     adviceSkeleton: { minHeight: 21, justifyContent: 'center' },
   });
 }
