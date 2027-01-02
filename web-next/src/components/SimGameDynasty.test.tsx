@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SimGameContent } from "./SimGameContent";
@@ -269,6 +269,35 @@ describe("offseason", () => {
     fireEvent.click(screen.getByRole("button", { name: "Draft Rook Rookie" }));
     await waitFor(() => expect(mocked.pickSimRookie).toHaveBeenCalledWith("g1", "n1"));
     expect(await screen.findByTestId("roster-check")).toHaveTextContent("Cut 2 players");
+  });
+
+  it("rookie draft: a game made with draft trades gets the same Trade tab as the first draft, an older save gets none", async () => {
+    const plain = off({ stage: "rookie_draft" });
+    plain.draft = { ...plain.draft, on_clock: row(4, true), your_turn: true, pick_index: 3 };
+    await openOffseason(plain);
+    expect(screen.queryByRole("tablist", { name: "Rookie draft panels" })).toBeNull();
+    expect(screen.queryByTestId("draft-trade-panel")).toBeNull();
+    cleanup();
+    const withTrades = off({ stage: "rookie_draft" });
+    withTrades.draft = {
+      ...withTrades.draft, on_clock: row(4, true), your_turn: true, pick_index: 3,
+      trade: { open: true, rules: "Trade picks, future picks and players. You can trade the pick on the clock too: its new owner picks at once.", locked_pick: null, your_picks: [], roster_limit: 16, slots: 5, offers: [{ id: "o1", draft: { kind: "swap", open: true, ended: null, ended_text: null, ends_text: "x" } }, { id: "o2", draft: { kind: "swap", open: false, ended: "moved", ended_text: "ended", ends_text: "x" } }] as never },
+    };
+    mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [], pending: undefined } as never);
+    mocked.getSimLeagueRosters.mockResolvedValue({ ok: true, reason: "", teams: [] } as never);
+    mocked.getSimPicks.mockResolvedValue({ ok: true, reason: "", picks: null } as never);
+    await openOffseason(withTrades);
+    const tabs = within(screen.getByRole("tablist", { name: "Rookie draft panels" }));
+    expect(tabs.getByRole("tab", { name: "Draft" })).toBeInTheDocument();
+    expect(tabs.getByRole("tab", { name: "Trade 1" })).toBeInTheDocument(); // the ended offer is not counted
+    expect(screen.queryByTestId("draft-trade-panel")).toBeNull(); // mounted once opened
+    fireEvent.click(tabs.getByRole("tab", { name: "Trade 1" }));
+    const panel = await screen.findByTestId("draft-trade-panel");
+    expect(panel).toHaveTextContent("You can trade the pick on the clock too");
+    expect(panel).toHaveTextContent("You are on the clock");
+    expect(screen.getByTestId("rookie-board-panel")).not.toBeVisible();
+    fireEvent.click(within(panel).getByRole("button", { name: "Go to my pick" }));
+    expect(screen.getByTestId("rookie-board-panel")).toBeVisible();
   });
 
   it("roster check: Start season is blocked until the cuts are made", async () => {

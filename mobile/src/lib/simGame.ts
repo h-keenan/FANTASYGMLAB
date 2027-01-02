@@ -3842,6 +3842,8 @@ export interface SimOffseason {
     your_turn: boolean;
     available: SimGamePlayer[];
     available_count: number;
+    /** Trading in the rookie draft (a game made with draft trades, the same block as the first draft's); absent on an older save. */
+    trade?: SimDraftTradeBlock;
   };
   roster: SimOffseasonRoster;
   can_trade: boolean;

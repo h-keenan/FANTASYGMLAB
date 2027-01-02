@@ -15,7 +15,7 @@ from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot
 from modules.sim.season_label import season_label
-from modules.sim.game_view import pick_asset, player_row, reserve_block
+from modules.sim.game_view import draft_trade_block, pick_asset, player_row, reserve_block
 
 
 def picks_view(snap: GameSnapshot, state: GameState) -> dict[str, Any]:
@@ -95,6 +95,7 @@ def offseason_view(snap: GameSnapshot, state: GameState, *, pos: str = "", limit
             "round_count": S.rookie_rounds, "total": len(order), "pick_index": idx, "order": order,
             "on_clock": clock, "your_turn": bool(clock and clock["is_yours"]),
             "available": [player_row(snap, state, ev, p, owners) for p in avail[:limit]], "available_count": len(avail),
+            **({"trade": draft_trade_block(snap, state, ev)} if S.dtrade_v and stage == "rookie_draft" else {}),  # the same block as a first draft's (dtrade_v 1 only)
         },
         "roster": {"size": len(state.rosters[user]), "limit": S.roster_limit, "cuts_needed": over, "limit_blocks": not S.soft_limit,
                    **reserve_block(snap, state, ev, user, owners, 1)},

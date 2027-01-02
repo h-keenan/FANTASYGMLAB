@@ -31,7 +31,7 @@ export function SimDraftTrade({ ctx, onClock, rules = DRAFT_TRADE_WORDS.rules, c
         {rules ? <AppText style={common.muted}>{rules}</AppText> : null}
         {clockLine && onClock ? <Button size="sm" label={DRAFT_TRADE_WORDS.goToPick} onPress={onGoToPick} /> : null}
       </View>
-      <SimTradesTab ctx={ctx} seed={null} onSeedUsed={() => undefined} />
+      <SimTradesTab drafting ctx={ctx} seed={null} onSeedUsed={() => undefined} />
     </View>
   );
 }
