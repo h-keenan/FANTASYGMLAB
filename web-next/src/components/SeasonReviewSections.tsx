@@ -7,6 +7,7 @@ import { AccentCard } from "@/components/AccentCard";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
+import { ReviewGlyphIcon } from "@/components/SimReviewGlyph";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
@@ -25,6 +26,7 @@ import type {
   ReviewPlayer,
   ReviewSection,
   ReviewStat,
+  ReviewSwap,
   ReviewTallyGroup,
   ReviewTone,
 } from "@/lib/simReview";
@@ -79,8 +81,28 @@ function PlayerLine({ player, showRole }: { player: ReviewPlayer; showRole: bool
   );
 }
 
+/** One missed swap: who sat on top, who started under him, and what it cost on the right. */
+function SwapRow({ swap }: { swap: ReviewSwap }) {
+  const line = (player: ReviewPlayer | null, label: string, pts: string, muted: boolean) => (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="w-14 shrink-0 text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>{label}</span>
+      {player ? <SimPlayerChip player={player} size={28} className="min-w-0 flex-1" /> : <span className="min-w-0 flex-1 text-sm">Empty spot</span>}
+      <span className="shrink-0 text-sm font-bold tabular-nums" style={{ color: muted ? "var(--color-text-muted)" : "var(--color-text-primary)" }}>{pts}</span>
+    </div>
+  );
+  return (
+    <li className="flex flex-col gap-1 py-2" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="review-swap">
+      {line(swap.in, "Sat", swap.inPts, false)}
+      {line(swap.out, "Started", swap.outPts, true)}
+      <p className="text-right text-xs font-bold tabular-nums" style={{ color: "var(--color-warning)" }}>{swap.gain} pts missed</p>
+    </li>
+  );
+}
+
 export function ReviewCardView({ card }: { card: ReviewCard }) {
   const color = simToneColor(card.tone);
+  const swaps = card.swaps ?? [];
+  const hidden = card.players.length - 4;
   return (
     <AccentCard accent={color} compact as="div" data-testid="review-card">
       <div className="flex flex-wrap items-start gap-2">
@@ -90,13 +112,19 @@ export function ReviewCardView({ card }: { card: ReviewCard }) {
           <p className="text-sm font-bold break-words">{card.headline}</p>
         </div>
         <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
-          {card.delta ? <ReviewDeltaText text={card.delta.text} tone={card.delta.tone} /> : null}
+          {card.delta && !swaps.length ? <ReviewDeltaText text={card.delta.text} tone={card.delta.tone} /> : null}
           {card.chip ? <ToneBadge label={card.chip.label} color={simToneColor(card.chip.tone)} size="xs" /> : null}
         </div>
       </div>
-      {card.players.length > 0 ? (
+      {swaps.length > 0 ? (
+        <div>
+          <ul>{swaps.map((s) => <SwapRow key={s.in.id} swap={s} />)}</ul>
+          {card.swapsMore ? <p className="text-xs font-semibold" style={{ color: "var(--color-text-secondary)" }}>{card.swapsMore}</p> : null}
+        </div>
+      ) : card.players.length > 0 ? (
         <div className="flex flex-col gap-1 py-1">
           {card.players.slice(0, 4).map((p, i) => <PlayerLine key={`${p.id}-${i}`} player={p} showRole={card.players.length > 1} />)}
+          {hidden > 0 ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>and {hidden} more</p> : null}
         </div>
       ) : null}
       {card.detail ? <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{card.detail}</p> : null}
@@ -302,12 +330,8 @@ export function SeasonReviewSections({
             id={`review.${section.id}`}
             testId={`review-section-${section.id}`}
             defaultOpen={!closed.includes(section.id)}
-            title={
-              <span className="inline-flex items-center gap-2">
-                <ReviewGlyphChip glyph={section.glyph} tone="accent" size={22} />
-                {section.title}
-              </span>
-            }
+            title={section.title}
+            iconNode={<ReviewGlyphIcon glyph={section.glyph} size={18} />}
             label={section.title}
             parts={reviewSectionParts(section)}
           >

@@ -23,7 +23,7 @@ export function OverlayRuntime() {
     return () => history.current?.dispose();
   }, []);
 
-  // One scroll lock for every pop-up (lib/scrollLock.ts: body pinned with position: fixed, exact scroll restored).
+  // One scroll lock for every pop-up (lib/scrollLock.ts: the page stays exactly where it is).
   useEffect(() => {
     if (size === 0) return;
     lockScroll();

@@ -56,6 +56,7 @@ import type { DirectionCheckinAction, DirectionCheckinResponse } from "./directi
 import type { MultiTeamTradeResponse, MultiTransfer } from "./multiTeamTrade";
 import type { MultiTeamIdeasResponse } from "./multiTeamIdeas";
 import { isServerBusyError, parseRetryAfterSeconds, withServerBusyRetry } from "./busyRetry";
+import { wasHiddenSince } from "./pageHidden";
 import { earlyOrFetch, takeEarlyFetch } from "./earlyFetch";
 import { usableCheck, type SettingsCheck, type SettingValue } from "./leagueSettingsCheck";
 import { clearRequestCache, coalesceRead, hasTabSnapshot, isCacheablePath, isTabPath } from "./requestCache";
@@ -67,6 +68,8 @@ import type { UsernameCheck, UsernameMe, UsernameSuggestions } from "@/lib/simUs
  * session (supabase-js's autoRefreshToken keeps it valid) and attaches it
  * as a Bearer header. No session, no request.
  */
+const TIMED_OUT = "timed_out";
+
 export class ApiError extends Error {
   status: number;
   /** Stable machine code from the server when present (e.g. "account_required"). */
@@ -113,10 +116,17 @@ async function performRequest<T>(
 ): Promise<T> {
   // Server load shedding (503 server_busy + Retry-After): idempotent reads
   // wait the hinted time and retry a couple of times before surfacing.
+  let startedAt = Date.now();
+  const once = () => {
+    startedAt = Date.now();
+    return performRequestOnce<T>(path, init, accessToken, userId);
+  };
   try {
-    return await withServerBusyRetry(() => performRequestOnce<T>(path, init, accessToken, userId), {
+    return await withServerBusyRetry(once, {
       canRetry: (init?.method ?? "GET") === "GET" || init?.idempotent === true,
       signal: init?.signal,
+      // No answer at all. A time-out counts only when the page was in the background meanwhile: the phone had paused it.
+      isDropped: (error) => error instanceof ApiError && error.status === 0 && (error.code !== TIMED_OUT || wasHiddenSince(startedAt)),
     });
   } catch (error) {
     // Busy responses are not reported per attempt (see performRequestOnce);
@@ -162,7 +172,7 @@ async function performRequestOnce<T>(
   } catch (error) {
     reportApiFailure(0);
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new ApiError(0, "The request timed out. Check your connection and try again.");
+      throw new ApiError(0, "The request timed out. Check your connection and try again.", TIMED_OUT);
     }
     recordServerOutcome(false);
     throw new ApiError(0, OFFLINE_ERROR_MESSAGE);

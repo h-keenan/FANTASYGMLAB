@@ -31,6 +31,18 @@ export interface ReviewPlayer {
   status?: "out" | null;
 }
 
+/** A swap that should have been made: who sat, who started instead (null = an empty spot), each with his points that week. */
+export interface ReviewSwap {
+  in: ReviewPlayer;
+  inPts: string;
+  out: ReviewPlayer | null;
+  outPts: string;
+  gain: string;
+}
+
+/** A card shows this many swaps; the rest are added up in one line, so the card still sums to its headline. */
+export const REVIEW_SWAPS_SHOWN = 3;
+
 export interface ReviewDelta {
   text: string;
   tone: ReviewTone;
@@ -49,6 +61,9 @@ export interface ReviewCard {
   label: string;
   headline: string;
   players: ReviewPlayer[];
+  swaps?: ReviewSwap[];
+  /** "2 more swaps: +6.1 pts" when there are more than the card shows. */
+  swapsMore?: string | null;
   delta?: ReviewDelta | null;
   detail?: string;
   chip?: ReviewChip | null;
@@ -260,6 +275,20 @@ export function reviewAwardTally(raw: unknown): ReviewSection | null {
 // ---------------------------------------------------------------------------
 // Decisions that mattered
 
+function reviewSwaps(raw: unknown): { swaps: ReviewSwap[]; more: string | null } {
+  const all = arr(raw).flatMap((s) => {
+    const into = reviewPlayer(s.in);
+    const inPts = num(obj(s.in)?.pts);
+    const gain = num(s.gain);
+    if (!into || inPts == null || gain == null) return [];
+    const out = reviewPlayer(s.out);
+    return [{ gainNum: gain, in: into, inPts: inPts.toFixed(1), out, outPts: (num(obj(s.out)?.pts) ?? 0).toFixed(1), gain: `+${gain.toFixed(1)}` }];
+  });
+  const rest = all.slice(REVIEW_SWAPS_SHOWN);
+  const more = rest.length ? `${rest.length} more ${rest.length === 1 ? "swap" : "swaps"}: +${rest.reduce((t, s) => t + s.gainNum, 0).toFixed(1)} pts` : null;
+  return { swaps: all.slice(0, REVIEW_SWAPS_SHOWN).map((s) => ({ in: s.in, inPts: s.inPts, out: s.out, outPts: s.outPts, gain: s.gain })), more };
+}
+
 /** A decision from the backend (`decisions_that_mattered`) as a card. */
 export function reviewDecisionCard(raw: unknown, index: number): ReviewCard | null {
   const d = obj(raw);
@@ -281,6 +310,7 @@ export function reviewDecisionCard(raw: unknown, index: number): ReviewCard | nu
     delta = parts.length ? { text: parts.join(" · "), tone: reviewToneForSign(value ?? wins, 0.1) } : null;
   }
   const tone: ReviewTone = kind === "lineup" ? "warning" : value == null ? "accent" : value >= 0.25 ? "success" : value <= -0.25 ? "warning" : "muted";
+  const swapped = reviewSwaps(d.swaps);
   const outcomeRaw = str(impact?.playoff_result_with);
   const outcomeLabel: Record<string, string> = {
     champion: "Won the title", runner_up: "Runner-up", semifinal: "Semifinals", missed: "Missed playoffs",
@@ -294,6 +324,8 @@ export function reviewDecisionCard(raw: unknown, index: number): ReviewCard | nu
     label: kind === "lineup" ? "Lineup" : kind === "waiver" ? "Waiver" : kind === "trade" ? "Trade" : kind.replace(/_/g, " "),
     headline: str(d.title),
     players: players(d.players),
+    swaps: swapped.swaps,
+    swapsMore: swapped.more,
     delta,
     detail: str(d.detail),
     chip: kind !== "lineup" && outcome ? { label: outcome, tone: outcomeRaw === "champion" ? "success" : outcomeRaw === "missed" ? "muted" : "accent" } : null,

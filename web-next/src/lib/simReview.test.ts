@@ -95,3 +95,16 @@ describe("weekly award tally", () => {
     expect(buildSimReviewSections({ review: {} })).toEqual([]);
   });
 });
+
+describe("missed swaps on a lineup decision", () => {
+  const who = (id: string, pts: number) => ({ id, name: id, pos: "WR", team: "KC", pts });
+  const swap = (n: number, gain: number) => ({ in: who(`in${n}`, 10 + gain), out: n === 2 ? null : who(`out${n}`, 10), gain });
+  it("shows three swaps with both scores and adds the rest up, so the card sums to its headline", () => {
+    const card = reviewDecisionCard({ kind: "lineup", title: "Week 5: 21.0 points sat on your bench", players: [], swaps: [swap(1, 9), swap(2, 6), swap(3, 3), swap(4, 2), swap(5, 1)] }, 0);
+    expect(card?.swaps?.map((s) => [s.in.name, s.inPts, s.out?.name ?? null, s.outPts, s.gain])).toEqual([["in1", "19.0", "out1", "10.0", "+9.0"], ["in2", "16.0", null, "0.0", "+6.0"], ["in3", "13.0", "out3", "10.0", "+3.0"]]);
+    expect(card?.swapsMore).toBe("2 more swaps: +3.0 pts");
+  });
+  it("an older answer without swaps still draws", () => {
+    expect(reviewDecisionCard({ kind: "lineup", title: "t" }, 0)).toMatchObject({ swaps: [], swapsMore: null });
+  });
+});
