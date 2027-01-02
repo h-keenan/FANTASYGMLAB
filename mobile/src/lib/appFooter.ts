@@ -57,7 +57,7 @@ export function footerLeagueOf(params: object | null | undefined): FooterLeague 
 export function footerTabs(inLeague: boolean = true): BottomTab[] {
   if (!inLeague) {
     return [
-      { key: 'home', label: 'Leagues', glyph: 'home' },
+      { key: 'home', label: 'Leagues', glyph: 'leagues' },
       { key: 'moves', label: 'Moves', glyph: 'moves' },
       { key: 'news', label: 'News', glyph: 'news' },
       { key: 'more', label: 'More', glyph: 'more' },

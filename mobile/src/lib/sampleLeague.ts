@@ -29,7 +29,7 @@ export const AUTH_PROMISE_LINE = "Fantasy football advice for your exact roster.
 
 export type SampleTab = "dashboard" | "roster" | "game_plan" | "trade";
 export const SAMPLE_TABS: { value: SampleTab; label: string; glyph: TabIconName }[] = [
-  { value: "dashboard", label: "Today", glyph: "dashboard" },
+  { value: "dashboard", label: "Today", glyph: "home" },
   { value: "roster", label: "Roster", glyph: "roster" },
   { value: "game_plan", label: "Top moves", glyph: "today" },
   { value: "trade", label: "Trade", glyph: "trades" },

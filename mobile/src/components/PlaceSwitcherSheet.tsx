@@ -175,11 +175,11 @@ function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
   const acrossGrid = acrossCells('app').map((c) => {
     switch (c.key) {
       case 'moves':
-        return cellView(c, 'swap-horizontal-outline', colors.accent, () => to('Moves'));
+        return cellView(c, 'list-outline', colors.accent, () => to('Moves'), false, 'moves');
       case 'news':
         return cellView(c, ICON_BY_PAGE.news as IconName, pageColor('news'), () => to('News', leagueParams ? newsRouteParams(leagueParams) : undefined), currentRoute === 'News');
       case 'nfl-games':
-        return cellView(c, 'american-football-outline', colors.accent, () => to('NflGames'), currentRoute === 'NflGames');
+        return cellView(c, 'american-football-outline', colors.accent, () => to('NflGames'), currentRoute === 'NflGames', 'nflGames');
       case 'standing':
         return cellView(c, 'stats-chart-outline', colors.accent, () => to('Home'));
       case 'community':

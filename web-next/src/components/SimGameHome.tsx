@@ -21,10 +21,15 @@ import {
   SimStandingsCard,
   SimWaiverCard,
 } from "@/components/SimGameHomeCards";
-import { SimMiniPlayer, SimSectionTitle, SimTeamLink, SimToneBadge, simToneColor, useSimWide, type SimCtx } from "@/components/SimGameParts";
+import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { PlayerName } from "@/components/PlayerName";
+import { VersusRow, type VersusSide } from "@/components/ui/VersusRow";
+import { VERSUS_AVATAR, type VersusLead } from "@/lib/versusRow";
+import { SimSectionTitle, SimToneBadge, simToneColor, useSimWide, type SimCtx } from "@/components/SimGameParts";
 import { SimSeasonArcBody } from "@/components/SimArcParts";
 import { BridgeCard } from "@/components/BridgeCard";
-import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from "@/components/SimHomeParts";
+import { SimArcCard, SimCrestTap, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimNameTap, SimThisWeekCard } from "@/components/SimHomeParts";
+import { SimScoreCrest } from "@/components/SimTeamIdentity";
 import { Sheet } from "@/components/ui/Sheet";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { simShowsProjections } from "@/lib/simSource";
@@ -47,6 +52,7 @@ import {
   simChecklistTone,
   simProjText,
   simFmtRecord,
+  simHeadshotId,
   simRowEdge,
   simSlotLabels,
   simTeamNameMap,
@@ -311,7 +317,8 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
       </AccentCard>
     );
   }
-  const prob = matchup.win_prob ?? 0.5;
+  // A missing win chance stays missing (no bar, no percentage), never a made-up 50%.
+  const prob = matchup.win_prob ?? null;
   // A missing projection stays missing (shown as a dash), never a made-up 0.0.
   const youProj = matchup.you_projection ?? null;
   const oppProj = matchup.opp_projection ?? null;
@@ -320,7 +327,7 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
   return <MatchupBody ctx={ctx} matchup={matchup} onTab={onTab} prob={prob} youProj={youProj} oppProj={oppProj} labels={labels} flagged={flagged} />;
 }
 
-function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flagged }: { ctx: SimCtx; matchup: SimHomeMatchup; onTab: (tab: SimTab) => void; prob: number; youProj: number | null; oppProj: number | null; labels: string[]; flagged: number }) {
+function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flagged }: { ctx: SimCtx; matchup: SimHomeMatchup; onTab: (tab: SimTab) => void; prob: number | null; youProj: number | null; oppProj: number | null; labels: string[]; flagged: number }) {
   const opp = matchup.opponent!;
   const [showLineups, setShowLineups] = useState<boolean | null>(null);
   const lineupsOpen = showLineups ?? true;
@@ -338,6 +345,15 @@ function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flag
   return (
     <MatchupHeroCard
       model={cardModel}
+      sides={{
+        mine: { name: "You", record: matchup.you_record ? simFmtRecord(matchup.you_record) : null, crest: (size) => <SimScoreCrest name={ctx.game.you?.name ?? "Your team"} size={size} /> },
+        theirs: {
+          name: opp.name,
+          record: opp.record ? simFmtRecord(opp.record) : null,
+          crest: (size) => <SimCrestTap teamId={opp.team_id} name={opp.name} size={size} />,
+          wrapName: (content) => <SimNameTap teamId={opp.team_id} name={opp.name} end>{content}</SimNameTap>,
+        },
+      }}
       bare
       testId="sim-matchup-hero"
       onOpenPlayer={(p) => {
@@ -346,29 +362,28 @@ function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flag
       }}
       action={<Button fullWidth onClick={() => onTab("team")}>Set lineup</Button>}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="sim-matchup-records">
-        <SimTeamLink teamId={opp.team_id} name={opp.name} size="row" />
-        <span>{[matchup.you_record ? `You ${simFmtRecord(matchup.you_record)}` : null, opp.record ? `They ${simFmtRecord(opp.record)}` : null, opp.persona.label].filter(Boolean).join(" · ")}</span>
-      </div>
+      {opp.persona.label ? <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="sim-matchup-records">{opp.persona.label}</p> : null}
 
       <Button variant="ghost" aria-expanded={lineupsOpen} aria-controls="sim-matchup-lineups" onClick={() => setShowLineups(!lineupsOpen)}>
         {lineupsOpen ? "Hide lineups" : `Show lineups (${matchup.rows.length} slots${flagged > 0 ? `, ${flagged} out or on bye` : ""})`}
       </Button>
       {lineupsOpen ? (
         <div id="sim-matchup-lineups" className="flex flex-col gap-2">
-          <ol className="flex flex-col" aria-label="Lineups head to head">
+          <ol className="m-0 flex list-none flex-col p-0" aria-label="Lineups head to head">
             {matchup.rows.map((row, index) => {
               const edge = simRowEdge(row);
+              const projections = simShowsProjections(ctx.caps);
               return (
-                <li
+                <VersusRow
                   key={`${row.slot}-${index}`}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 py-1.5"
-                  style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}
-                >
-                  <Side player={row.you} win={edge === "you"} lose={edge === "opp"} align="left" ctx={ctx} />
-                  <span className="flex w-11 justify-center"><PositionBadge position={row.slot} label={labels[index]} /></span>
-                  <Side player={row.opp} win={edge === "opp"} lose={edge === "you"} align="right" ctx={ctx} hidden={row.opp_hidden === true} />
-                </li>
+                  slot={labels[index]}
+                  first={index === 0}
+                  centerLabel={`${labels[index]} slot`}
+                  position={<PositionBadge position={row.slot} label={labels[index]} />}
+                  close={projections && edge === "even" && row.you != null && row.opp != null}
+                  mine={simVersusSide(row.you, edge === "you" ? "win" : edge === "opp" ? "lose" : "even", false, ctx)}
+                  theirs={simVersusSide(row.opp, edge === "opp" ? "win" : edge === "you" ? "lose" : "even", true, ctx, row.opp_hidden === true)}
+                />
               );
             })}
           </ol>
@@ -379,22 +394,25 @@ function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flag
   );
 }
 
-function Side({ player, win, lose, align, ctx, hidden = false }: { player: SimGamePlayer | null; win: boolean; lose: boolean; align: "left" | "right"; ctx: SimCtx; hidden?: boolean }) {
-  const tint = win ? "var(--color-success)" : lose ? "var(--color-text-muted)" : "var(--color-text-secondary)";
-  const end = align === "right";
+/** One side of a Fantasy Sim matchup row as the shared VersusRow draws it: face, projection (or points), name, status. */
+function simVersusSide(player: SimGamePlayer | null, lead: VersusLead, end: boolean, ctx: SimCtx, hidden = false): VersusSide | null {
   if (!player) {
-    return <span className={`text-xs ${end ? "text-right" : ""}`} style={{ color: "var(--color-text-muted)" }}>{hidden ? "Shows at kickoff" : "Empty"}</span>;
+    return { avatar: null, score: null, lead, name: null, empty: <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{hidden ? "Shows at kickoff" : "Empty"}</span> };
   }
-  // Projection on its own line above the name so the name keeps the full cell width (two lines allowed).
-  return (
-    <div
-      className={`flex min-w-0 flex-col gap-0.5 px-1.5 py-1 ${end ? "items-end" : "items-start"}`}
-      style={{ borderRadius: "var(--radius-card, 12px)", background: win ? "color-mix(in srgb, var(--color-success) 9%, transparent)" : undefined }}
-    >
-      <span className="text-sm font-extrabold tabular-nums leading-none" style={{ color: player.status === "healthy" ? tint : "var(--color-text-muted)" }}>{simShowsProjections(ctx.caps) ? simProjText(player) : simSidePoints(player)}</span>
-      <div className="w-full min-w-0"><SimMiniPlayer player={player} align={align} onOpen={ctx.openPlayer} size={24} wrap /></div>
-    </div>
-  );
+  const unavailable = player.status === "out" || player.status === "bye";
+  return {
+    avatar: <PlayerAvatar playerId={simHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={VERSUS_AVATAR} />,
+    score: simShowsProjections(ctx.caps) ? simProjText(player) : simSidePoints(player),
+    lead: unavailable ? "lose" : lead,
+    name: <PlayerName name={player.name} className="text-label" style={{ textDecoration: player.status === "out" ? "line-through" : undefined }} />,
+    small: player.status === "out" ? <SimToneBadge label="Out" tone="danger" /> : player.status === "bye" ? <SimToneBadge label="Bye" tone="warning" /> : <span className="break-words">{player.team ?? "FA"}</span>,
+    wrap: (content, cls) => (
+      <button type="button" className={`${cls} ${end ? "" : "text-left"}`} style={{ color: "inherit" }} onClick={() => ctx.openPlayer(player)}>
+        {content}
+        <span className="sr-only">{`${player.name}. Open player details`}</span>
+      </button>
+    ),
+  };
 }
 
 /** One tappable line for dynasty / IR games (season, picks, IR and taxi use); nothing in redraft. */

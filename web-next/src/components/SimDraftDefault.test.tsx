@@ -158,7 +158,7 @@ describe("the waiting room's draft card", () => {
     expect(within(sheet).getByRole("tab", { name: "When I start it" })).toHaveAttribute("aria-selected", "true");
     expect(within(sheet).getByRole("tablist", { name: "Draft order" })).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: "Save draft" })).toBeDisabled();  // nothing changed
-    fireEvent.click(within(within(sheet).getByRole("tablist", { name: "Time per pick" })).getByRole("tab", { name: "60" }));
+    fireEvent.click(within(within(sheet).getByRole("tablist", { name: "Time per pick" })).getByRole("tab", { name: "60s" }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(apiMock.editSimLobbySettings).toHaveBeenCalledWith("K7QX2M", { draft: { type: "live", when: "manual", seconds: 60 } }));
     await waitFor(() => expect(screen.queryByTestId("draft-sheet")).toBeNull());

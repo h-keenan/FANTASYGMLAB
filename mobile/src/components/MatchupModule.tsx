@@ -5,6 +5,9 @@ import AccentCard from './AccentCard';
 import AppText from './AppText';
 import PlayerAvatar from './PlayerAvatar';
 import PositionBadge from './PositionBadge';
+import TeamAvatar from './TeamAvatar';
+import ScoreCard, { ScoreHeadline, type ScoreCardSide } from './ScoreCard';
+import { leadHeadline } from '../lib/scoreCard';
 import { PlayerTap } from './PlayerOpenContext';
 import { Collapse } from './Presence';
 import ToneBadge from './ToneBadge';
@@ -179,7 +182,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
   return (
     <View testID="matchup-live-sections">
       {model.win ? (
-        <SectionRow id="odds" title="Win odds" icon="odds" tone="accent" summary={model.win.word} value={`${model.win.pct}%`} valueTone={model.win.tone === 'danger' ? 'warning' : model.win.tone}>
+        <SectionRow id="odds" title="Win odds" icon="odds" tone="accent" summary={model.win.word}>
           <AppText style={styles.detail}>
             {sections.live ? 'Updates as the games play: points so far plus what each player has left, on the real game clock.' : "Based on this week's projections."}
           </AppText>
@@ -248,14 +251,18 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
 
 export function MatchupHeroCard({
   model,
+  sides: sidesProp,
   onOpenPlayer,
   action,
   liveSections,
   testID = 'matchup-hero',
   bare = false,
+  headline = false,
   children,
 }: {
   model: MatchupCardModel;
+  /** Both crests and names as tap targets (the team sheet); built by the screen (matchupScoreSides, SimCrestTap). */
+  sides?: { mine: ScoreCardSide; theirs: ScoreCardSide };
   /** Avatar tap: opens the player peek. */
   onOpenPlayer?: (player: MatchupSwingPlayer) => void;
   /** The one primary action ("Open lineup"). */
@@ -265,38 +272,31 @@ export function MatchupHeroCard({
   testID?: string;
   /** Render the body without its own card, for placing inside a CompactModule (no card inside a card). */
   bare?: boolean;
+  /** The Matchup screen: "You lead by 8.6" as the title above the score card. */
+  headline?: boolean;
   children?: ReactNode;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const winTone = model.win ? toneColor(model.win.tone, colors) : colors.accent;
+  const plain = (name: string): ScoreCardSide => ({ name, crest: (size) => <TeamAvatar avatarId={null} name={name} size={size} /> });
+  const sides = sidesProp ?? { mine: plain(model.mine.name), theirs: plain(model.opponent.name) };
   const wrap = (inner: ReactNode) => (bare ? <>{inner}</> : <AccentCard accent={colors.accent}>{inner}</AccentCard>);
+  const lead = headline && model.card.mine != null && model.card.theirs != null ? leadHeadline(Number(model.card.mine), Number(model.card.theirs)) : null;
+  const detail = [model.basis === 'projected' ? 'Projected points' : null, model.detail].filter(Boolean).join(' · ');
   return wrap(
     <>
       <View testID={testID} style={styles.stack}>
-        <View style={styles.kickerRow}>
-          <AppText style={styles.kicker} testID="matchup-kicker">{model.kicker}</AppText>
-          {model.win && !liveSections ? <ToneBadge label={model.win.label} color={winTone} /> : null}
-        </View>
-        <View style={styles.scores} accessible accessibilityLabel={`${model.mine.name} ${model.mine.score}, ${model.opponent.name} ${model.opponent.score}`}>
-          <View style={styles.side}>
-            <AppText style={styles.score} testID="matchup-my-score">{model.mine.score}</AppText>
-            <AppText style={styles.name}>{model.mine.name}</AppText>
-          </View>
-          <AppText style={styles.vs}>vs</AppText>
-          <View style={[styles.side, styles.sideEnd]}>
-            <AppText style={[styles.score, { color: colors.textSecondary }]} testID="matchup-opp-score">{model.opponent.score}</AppText>
-            <AppText style={styles.name}>{model.opponent.name}</AppText>
-          </View>
-        </View>
-        {model.bar != null ? (
-          <View style={styles.barTrack} accessible accessibilityRole="image" accessibilityLabel={`Win chance ${model.bar}%`}>
-            <View style={[styles.barFill, { width: `${model.bar}%` }]} />
-          </View>
-        ) : null}
-        {!liveSections && (model.detail || model.basis === 'projected') ? (
+        {lead ? <ScoreHeadline title={lead} testID="matchup-headline" /> : null}
+        <ScoreCard
+          view={model.card}
+          mine={sides.mine}
+          theirs={sides.theirs}
+          emptyText="Not projected yet"
+          testIDs={{ root: 'matchup-score-card', mine: 'matchup-side-mine', theirs: 'matchup-side-opponent', score: 'matchup-my-score', oppScore: 'matchup-opp-score', bar: 'matchup-win-bar', win: 'matchup-win-chip', week: 'matchup-kicker', status: 'matchup-state' }}
+        />
+        {!liveSections && detail ? (
           <AppText style={styles.detail} testID="matchup-detail">
-            {[model.basis === 'projected' ? 'Projected points' : null, model.detail].filter(Boolean).join(' · ')}
+            {detail}
           </AppText>
         ) : null}
         <SwingPlayers swing={model.swing} onOpenPlayer={onOpenPlayer} />
@@ -328,16 +328,9 @@ export function MatchupTicker({ model, week, onPress, testID = 'matchup-ticker' 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.sm },
-    kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.accent },
     scores: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     side: { flex: 1, minWidth: 0 },
     sideEnd: { alignItems: 'flex-end' },
-    score: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
-    name: { fontSize: FS.bodySm, color: colors.textSecondary },
-    vs: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary, paddingBottom: 6 },
-    barTrack: { height: 8, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.glassInset, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
-    barFill: { height: '100%', backgroundColor: colors.success },
     detail: { fontSize: FS.label, color: colors.textTertiary },
     swing: { gap: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
     swingTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary, paddingTop: spacing.xs },

@@ -1,6 +1,6 @@
 import { SimAchievementsModule } from './SimAchievements';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
 import HoldWhileClosing from './HoldWhileClosing';
@@ -13,7 +13,12 @@ import { SimMoreNote } from './SimMoreNote';
 import { MatchupHeroCard } from './MatchupModule';
 import { simMatchupCardModel } from '../lib/matchupModules';
 import { SimSeasonArcBody } from './SimArcParts';
-import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from './SimHomeParts';
+import { SimArcCard, SimCrestTap, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimNameTap, SimThisWeekCard } from './SimHomeParts';
+import { SimScoreCrest } from './SimTeamIdentity';
+import VersusRow, { type VersusSide } from './VersusRow';
+import PlayerAvatar from './PlayerAvatar';
+import PlayerName from './PlayerName';
+import { VERSUS_AVATAR, type VersusLead } from '../lib/versusRow';
 import { simShowsProjections } from '../lib/simSource';
 import { simSidePoints } from '../lib/simReal';
 import { simArcModel, simChecklistChipLabel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from '../lib/simHomeView';
@@ -33,7 +38,7 @@ import {
   SimClaimBusyContext,
   SimWaiverCard,
 } from './SimGameHomeCards';
-import { SimMiniPlayer, SimSectionTitle, SimSheet, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { SimSectionTitle, SimSheet, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { ClaimSheet } from './SimGameTeam';
 import { SimRealismBanner } from './SimRealism';
 import { useSimAutoSet } from './useSimAutoSet';
@@ -47,6 +52,7 @@ import {
   simChecklistTone,
   simProjText,
   simFmtRecord,
+  simHeadshotId,
   simRowEdge,
   simTeamNameMap,
   type SimLeagueResponse,
@@ -279,9 +285,10 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
       </AccentCard>
     );
   }
-  const prob = matchup.win_prob ?? 0.5;
-  const youProj = matchup.you_projection ?? 0;
-  const oppProj = matchup.opp_projection ?? 0;
+  // A missing win chance or projection stays missing (no bar, no score), never a made-up 50% or 0.0.
+  const prob = matchup.win_prob ?? null;
+  const youProj = matchup.you_projection ?? null;
+  const oppProj = matchup.opp_projection ?? null;
   const labels = simSlotLabels(matchup.rows);
   const flagged = (matchup.you_flagged ?? 0) + (matchup.opp_flagged ?? 0);
   const lineupsOpen = showLineups;
@@ -299,6 +306,15 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
   return (
     <MatchupHeroCard
       model={cardModel}
+      sides={{
+        mine: { name: 'You', record: matchup.you_record ? simFmtRecord(matchup.you_record) : null, crest: (size) => <SimScoreCrest name={ctx.game.you?.name ?? 'Your team'} size={size} /> },
+        theirs: {
+          name: opp.name,
+          record: opp.record ? simFmtRecord(opp.record) : null,
+          crest: (size) => <SimCrestTap teamId={opp.team_id} name={opp.name} size={size} />,
+          wrapName: (content) => <SimNameTap teamId={opp.team_id} name={opp.name}>{content}</SimNameTap>,
+        },
+      }}
       bare
       testID="sim-matchup-hero"
       onOpenPlayer={(p) => {
@@ -307,12 +323,7 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
       }}
       action={<Button label="Set lineup" onPress={() => onTab('team')} />}
     >
-      <View testID="sim-matchup-records" style={{ gap: 2 }}>
-        <SimTeamLink teamId={opp.team_id} name={opp.name} size="row" />
-        <AppText style={common.muted}>
-          {[matchup.you_record ? `You ${simFmtRecord(matchup.you_record)}` : null, opp.record ? `They ${simFmtRecord(opp.record)}` : null, opp.persona.label].filter(Boolean).join(' · ')}
-        </AppText>
-      </View>
+      {opp.persona.label ? <AppText style={common.muted} testID="sim-matchup-records">{opp.persona.label}</AppText> : null}
 
       <Button
         label={lineupsOpen ? 'Hide lineups' : `Show lineups (${matchup.rows.length} slots${flagged > 0 ? `, ${flagged} out or on bye` : ''})`}
@@ -326,14 +337,17 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
       <View accessibilityLabel="Lineups head to head">
           {matchup.rows.map((row, index) => {
             const edge = simRowEdge(row);
+            const projections = simShowsProjections(ctx.caps);
             return (
-              <View key={`${row.slot}-${index}`} style={styles.slotRow}>
-                <Side player={row.you} win={edge === 'you'} lose={edge === 'opp'} align="left" ctx={ctx} />
-                <View style={styles.slotMid}>
-                  <PositionBadge position={row.slot} label={labels[index]} />
-                </View>
-                <Side player={row.opp} win={edge === 'opp'} lose={edge === 'you'} align="right" ctx={ctx} hidden={row.opp_hidden === true} />
-              </View>
+              <VersusRow
+                key={`${row.slot}-${index}`}
+                first={index === 0}
+                centerLabel={`${labels[index]} slot`}
+                position={<PositionBadge position={row.slot} label={labels[index]} />}
+                close={projections && edge === 'even' && row.you != null && row.opp != null}
+                mine={simVersusSide(row.you, edge === 'you' ? 'win' : edge === 'opp' ? 'lose' : 'even', ctx)}
+                theirs={simVersusSide(row.opp, edge === 'opp' ? 'win' : edge === 'you' ? 'lose' : 'even', ctx, row.opp_hidden === true)}
+              />
             );
           })}
         </View>
@@ -344,25 +358,29 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
   );
 }
 
-function Side({ player, win, lose, align, ctx, hidden = false }: { player: SimGamePlayer | null; win: boolean; lose: boolean; align: 'left' | 'right'; ctx: SimCtx; hidden?: boolean }) {
+function SimEmptySide({ hidden }: { hidden: boolean }) {
   const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const tint = win ? colors.success : lose ? colors.textTertiary : colors.textSecondary;
-  const end = align === 'right';
+  return <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{hidden ? 'Shows at kickoff' : 'Empty'}</AppText>;
+}
+
+/** One side of a Fantasy Sim matchup row as the shared VersusRow draws it: face, projection (or points), name, status. */
+function simVersusSide(player: SimGamePlayer | null, lead: VersusLead, ctx: SimCtx, hidden = false): VersusSide | null {
   if (!player) {
-    return (
-      <View style={[styles.side, end && styles.sideRight]}>
-        <AppText style={styles.empty}>{hidden ? 'Shows at kickoff' : 'Empty'}</AppText>
-      </View>
-    );
+    return { avatar: null, score: null, lead, name: null, empty: <SimEmptySide hidden={hidden} /> };
   }
-  // Projection above the name so the name keeps the whole cell width (two lines allowed).
-  return (
-    <View style={[styles.side, end && styles.sideRight, win && { backgroundColor: colors.successMuted }]}>
-      <AppText style={[styles.sideProj, { color: player.status === 'healthy' ? tint : colors.textTertiary }]}>{simShowsProjections(ctx.caps) ? simProjText(player) : simSidePoints(player)}</AppText>
-      <SimMiniPlayer player={player} align={align} onOpen={ctx.openPlayer} size={24} wrap />
-    </View>
-  );
+  const unavailable = player.status === 'out' || player.status === 'bye';
+  return {
+    avatar: <PlayerAvatar playerId={simHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={VERSUS_AVATAR} />,
+    score: simShowsProjections(ctx.caps) ? simProjText(player) : simSidePoints(player),
+    lead: unavailable ? 'lose' : lead,
+    name: <PlayerName name={player.name} />,
+    small: player.status === 'out' ? <SimToneBadge label="Out" tone="danger" /> : player.status === 'bye' ? <SimToneBadge label="Bye" tone="warning" /> : <AppText style={{ fontSize: FS.caption }}>{player.team ?? 'FA'}</AppText>,
+    wrap: (content) => (
+      <Pressable onPress={() => ctx.openPlayer(player)} accessibilityRole="button" accessibilityLabel={`${player.name}. Open player details`}>
+        {content}
+      </Pressable>
+    ),
+  };
 }
 
 /** One tappable line for dynasty / IR games (season, picks, IR and taxi use); nothing in redraft. */

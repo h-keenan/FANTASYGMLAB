@@ -21,6 +21,7 @@ export default function TeamNameLink({
   name,
   avatarId,
   showAvatar = false,
+  avatarOnly = false,
   avatarSize = 24,
   avatarStyle,
   vertical = false,
@@ -39,6 +40,8 @@ export default function TeamNameLink({
   name?: string | null;
   avatarId?: string | null;
   showAvatar?: boolean;
+  /** Only the avatar is drawn (a crest with its name printed elsewhere); the tap target keeps its label. */
+  avatarOnly?: boolean;
   avatarSize?: number;
   avatarStyle?: StyleProp<ViewStyle>;
   /** Stack the avatar above the name and centre both (a scoreboard side). */
@@ -60,8 +63,8 @@ export default function TeamNameLink({
   const shown = teamDisplayName(name);
   const content = (
     <View style={[styles.row, vertical && styles.vertical, style]}>
-      {showAvatar ? <TeamAvatar avatarId={avatarId} name={name} size={avatarSize} style={avatarStyle} /> : null}
-      <View style={styles.text}>{children ?? <AppText style={textStyle} numberOfLines={numberOfLines}>{shown}</AppText>}</View>
+      {showAvatar || avatarOnly ? <TeamAvatar avatarId={avatarId} name={name} size={avatarSize} style={avatarStyle} /> : null}
+      {avatarOnly ? null : <View style={styles.text}>{children ?? <AppText style={textStyle} numberOfLines={numberOfLines}>{shown}</AppText>}</View>}
     </View>
   );
   if (!teamLinkInteractive({ leagueId, rosterId, name }, current) || !leagueId || rosterId == null) return fill ? <View style={styles.targetFill}>{content}</View> : content;

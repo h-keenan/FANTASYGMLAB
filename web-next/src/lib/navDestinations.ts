@@ -159,8 +159,8 @@ export function useNavDestinations(
     },
     // The two pages the phone app has that are about every league or the whole NFL, not one league: the ranked Moves list and the
     // week's games. Plain rows (no tabs), so the menu stays one row per page.
-    { label: "Moves", path: "/moves", subtitle: "Your best moves across every league", glyph: "gmPlan", color: topicVar("today") },
-    { label: "NFL games", path: "/nfl-games", subtitle: "This week's scores and key players", glyph: "games", color: topicVar("games") },
+    { label: "Moves", path: "/moves", subtitle: "Your best moves across every league", glyph: "moves", color: topicVar("today") },
+    { label: "NFL games", path: "/nfl-games", subtitle: "This week's scores and key players", glyph: "nflGames", color: topicVar("games") },
     ...navPagesIn("general").map(build),
   ];
 

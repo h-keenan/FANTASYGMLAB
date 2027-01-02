@@ -79,7 +79,9 @@ export const TAB_ICONS = {
   injury: "medkit-outline",
   taxi: "bus-outline",
   settings: "settings-outline",
-  moves: "flash-outline",
+  // One icon, one meaning: Moves is a checklist, NFL games a scoreboard, Your leagues a stack (`leagues`), Today the house (`home`).
+  moves: "custom-checklist",
+  nflGames: "custom-scoreboard",
   plan: "flag-outline",
   alerts: "notifications-outline",
   money: "cash-outline",
@@ -111,6 +113,11 @@ export const CUSTOM_TAB_GLYPHS: Record<string, CustomGlyphElement[]> = {
     { tag: "rect", attrs: { x: 64, y: 96, width: 384, height: 352, rx: 48 } },
     { tag: "path", attrs: { d: "M64 208h384M160 48v80M352 48v80" } },
     { tag: "path", attrs: { d: "M224 272l96 56-96 56z" } },
+  ],
+  // Checklist: three ticked lines. Moves, the ranked list of what to do.
+  "custom-checklist": [
+    { tag: "path", attrs: { d: "M216 128h232M216 256h232M216 384h232" } },
+    { tag: "path", attrs: { d: "M64 128l32 32 56-64M64 256l32 32 56-64M64 384l32 32 56-64" } },
   ],
   // Scoreboard: a framed board with two score blocks and a divider, on two posts. Replaces the football glyph that read as a soccer ball.
   "custom-scoreboard": [

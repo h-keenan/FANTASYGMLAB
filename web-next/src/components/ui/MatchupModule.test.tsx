@@ -17,8 +17,9 @@ describe("MatchupModule", () => {
   it("hero: score, win chip, bar, detail and swing players with avatars that open the peek", () => {
     const onOpen = vi.fn();
     render(<MatchupHeroCard model={model} onOpenPlayer={onOpen} action={<button>Open lineup</button>} />);
-    expect(screen.getByTestId("matchup-kicker")).toHaveTextContent("Week 7 · Live");
-    expect(screen.getByTestId("matchup-win-chip")).toHaveTextContent("71% win");
+    expect(screen.getByTestId("matchup-kicker")).toHaveTextContent("Week 7");
+    expect(screen.getByTestId("matchup-state")).toHaveTextContent("Live");
+    expect(screen.getByTestId("matchup-win-chip")).toHaveTextContent("71% to win");
     expect(screen.getByTestId("matchup-my-score")).toHaveTextContent("112.4");
     expect(screen.getByRole("img", { name: "Win chance 71%" })).toBeInTheDocument();
     expect(screen.getByTestId("matchup-detail")).toHaveTextContent("Proj final 131.2 - 124.0 · 3 players left");

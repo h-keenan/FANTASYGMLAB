@@ -10,6 +10,7 @@ import {
   DRAFT_CHOICE_LABEL,
   DRAFT_CHOICE_LIVE_NOTE,
   DRAFT_SECONDS_LABEL,
+  pickTimeShort,
   DRAFT_START_LABEL,
   DRAFT_WHEN_LABEL,
   DRAFT_WHEN_MANUAL,
@@ -97,7 +98,7 @@ export function DraftChoiceField({ options, choice, onChange, error, liveOnly = 
             ) : null}
             <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold">{DRAFT_SECONDS_LABEL}</span>
-              <PillRow ariaLabel={DRAFT_SECONDS_LABEL} variant="fill" options={options.seconds.map((s) => ({ label: String(s.id), value: String(s.id) }))} active={String(choice.seconds)} onSelect={(value) => onChange({ ...choice, seconds: Number(value) })} />
+              <PillRow ariaLabel={DRAFT_SECONDS_LABEL} variant="scroll" options={options.seconds.map((s) => ({ label: pickTimeShort(Number(s.id)), value: String(s.id) }))} active={String(choice.seconds)} onSelect={(value) => onChange({ ...choice, seconds: Number(value) })} />
             </div>
           </>
         ) : null}
