@@ -239,7 +239,7 @@ function DashboardPageBody() {
   }, [authLoading, signedIn, userId, leagueId, lens, router, retryToken, armBelowFold, settleBelowFold, mayAskSettings]);
 
   if (authLoading && !data) {
-    return <LoadingScreen label="Today" layout="dashboard" />;
+    return <LoadingScreen label="Today" layout="dashboard" app />;
   }
 
   if ((!data && !error) || !lensReady || (!settingsSettled && !error && !lastKnown)) {

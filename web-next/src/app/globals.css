@@ -4911,6 +4911,18 @@ main > header:has(> h1.sr-only:only-child) {
 
 /* The page shell: the one <main> for app pages. Replaces per-page copies of
    "flex-1 flex flex-col gap-N px-4 py-N max-w-3xl w-full mx-auto". */
+/* Until the session has been read, a browser that holds a saved sign-in (data-session-hint, components/BootScripts.tsx) already leaves room for the
+   side menu, so the page does not slide 15rem right when the session answers. React's own classes take over the moment it has (data-auth-ready). */
+@media (min-width: 768px) {
+  html[data-session-hint] .app-shell:not([data-auth-ready]) { padding-left: 15rem; }
+}
+/* The wide header row is what a phone shows for the moment before the phone header takes over. A browser that holds a saved sign-in will get that header, so the
+   stand-in is its exact height (one 3rem line, clipped) and a league name with its second line never makes it taller and then shorter. */
+@media (max-width: 767px) {
+  html[data-session-hint] .page-family-strip { display: none; }
+  html[data-session-hint] header[data-own-chrome="true"] { display: none; }
+  html[data-session-hint] .wide-header-row { flex-wrap: nowrap; height: 3rem; overflow: hidden; }
+}
 .page-shell {
   flex: 1 1 0%;
   display: flex;
