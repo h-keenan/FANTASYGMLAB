@@ -409,8 +409,8 @@ describe("OnboardingCards", () => {
   });
 
   it("every step opens at its top, not where the last one was scrolled to", () => {
-    const { container } = render(<OnboardingCards onDone={vi.fn()} />);
-    const scroller = () => container.querySelector<HTMLElement>(".onboarding-scroll")!;
+    render(<OnboardingCards onDone={vi.fn()} />);
+    const scroller = () => document.querySelector<HTMLElement>(".onboarding-scroll")!;
     chooseNew();
     scroller().scrollTop = 240;
     next();
