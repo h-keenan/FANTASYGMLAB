@@ -11,6 +11,7 @@ import { AccountContent } from "@/components/AccountContent";
 import { LeagueSettingsList, settingsCheckAbsent, useLeagueSettingsCheck } from "@/components/LeagueSettingsList";
 import { LANDING_SIGNIN_PATH } from "@/lib/landingEntry";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { SettleGate } from "@/components/SettleGate";
 import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRouter } from "@/lib/useAppRouter";
@@ -164,7 +165,10 @@ export default function AccountPage() {
   }
 
   const meData = loadData(meLoad.state);
+  // The page settles together: the four reads the top of the page draws from, plus the username, Social and saved-leagues rows (they report through useSettleSource).
+  const reads = [meLoad, communityLoad, pushLoad, referralLoad];
   return (
+    <SettleGate ownAnswered={reads.every((read) => read.state.status !== "loading")} skeleton={<LoadingScreen label="account" layout="detail" wide />}>
     <AccountContent
       guest={isGuest}
       onGuestLeave={handleGuestLeave}
@@ -188,5 +192,6 @@ export default function AccountPage() {
       onSignOut={handleSignOut}
       leagueSettings={leagueParam ? <LeagueSettingsSection leagueId={leagueParam.id} leagueName={leagueParam.name} /> : undefined}
     />
+    </SettleGate>
   );
 }

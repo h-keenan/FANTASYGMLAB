@@ -96,6 +96,8 @@ import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { UsernameProfileRow } from '../components/UsernameProfileRow';
+import SettleGate from '../components/SettleGate';
+import { SkeletonModule, SkeletonRegion } from '../components/Skeleton';
 import { FriendsProfileRow } from '../components/friends/FriendsEntry';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
@@ -225,6 +227,9 @@ export default function MoreScreen({ navigation, route }: Props) {
   // from the same /v1/me the web card reads. Failure just hides the values.
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
   const [meAttempt, setMeAttempt] = useState(0);
+  // Each read below says when it has answered (data or failure), so the screen can show once instead of one row at a time (components/SettleGate.tsx).
+  const [meAnswered, setMeAnswered] = useState(false);
+  const [savedAnswered, setSavedAnswered] = useState(false);
   useEffect(() => {
     if (isGuest) return;
     let cancelled = false;
@@ -233,7 +238,10 @@ export default function MoreScreen({ navigation, route }: Props) {
       .then((res) => {
         if (!cancelled) setMe(res.user);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setMeAnswered(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -301,6 +309,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     )
       .then(({ data, error }) => {
         if (cancelled) return;
+        setSavedAnswered(true);
         if (error || !data) {
           setSavedLeaguesFailed(true);
           return;
@@ -309,7 +318,9 @@ export default function MoreScreen({ navigation, route }: Props) {
         setSavedLeagues(maskShowcaseFields(data as typeof savedLeagues));
       })
       .catch(() => {
-        if (!cancelled) setSavedLeaguesFailed(true);
+        if (cancelled) return;
+        setSavedAnswered(true);
+        setSavedLeaguesFailed(true);
       });
     return () => {
       cancelled = true;
@@ -645,6 +656,17 @@ export default function MoreScreen({ navigation, route }: Props) {
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}
       >
+        <SettleGate
+          ownAnswered={(isGuest || meAnswered) && (isGuest || communityOptedOut !== null || communityReadFailed) && (isGuest || pushCategories !== null || pushReadFailed) && savedAnswered}
+          skeleton={
+            <SkeletonRegion label="Account" style={{ gap: spacing.md }}>
+              <SkeletonModule />
+              <SkeletonModule />
+              <SkeletonModule />
+              <SkeletonModule />
+            </SkeletonRegion>
+          }
+        >
         {isGuest ? null : (
           <>
           <View style={styles.profileCard}>
@@ -1163,6 +1185,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             <ConfirmInPlace variant="row" mode="tap-again" buttonVariant="ghost" label="Sign out" onConfirm={() => signOut()} />
           </Surface>
         )}
+        </SettleGate>
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 

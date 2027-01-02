@@ -40,6 +40,7 @@ export const ALLOWED = {
   "web-next/src/context/ExperienceLevelContext.tsx": "purged: experience-level answer given before sign-in, flushed to the account after it (fgl:pending-experience-level)",
   "web-next/src/lib/lastLeagueHint.ts": "purged: last league opened, read by the early-fetch script and landing redirect (fgl.lastLeague.v1)",
   "web-next/src/lib/earlyFetch.ts": "purged: inline script reads the lens map",
+  "web-next/src/lib/sessionHint.ts": "device: inline script only asks whether a saved sign-in key exists (never reads it) and the remembered shell choice",
   // ---- keyed already, kept
   "web-next/src/components/StartHereCard.tsx": "keyed: fd:start-here:v1:<user>",
   "mobile/src/components/StartHereCard.tsx": "keyed: fd:start-here:v1:<user>",
