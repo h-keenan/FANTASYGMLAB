@@ -43,7 +43,14 @@ from typing import Any, Mapping
 
 import numpy as np
 
-MODEL_VERSION = "player-model-10"
+MODEL_VERSION = "player-model-11"
+# player-model-11 (frozen predecessor: player_model_v10.py): THE PASSING DAY AND THE BACKS. See docs/audits/2027-01-sim-realism-package-3.md. v10 tied the
+# quarterback to each receiver through one normal per pass-catcher slot, but a player's points answered to those normals only through his counts (the Poisson stage),
+# so the five links shared one unit of variance that was too small: the third receiver got what was left (QB with WR3 +.05, real +.25). Now the normal also drives the whole
+# touchdown count (its mixing included), the catch count (completions, receptions: a binomial quantile), the game script and the efficiency of the day, so a slot's points answer
+# about 20 percent more to it and all five links fit (``_QB_RAW``: each from its real link). Running backs below the top 24 of the projections hold a job that opens and closes
+# (a starter hurt, benched or traded): their role changes are as frequent and as large as a deep back's (``rb_deep_from`` / ``rb_deep_to``), and the back behind a hurt lead back
+# inherits a little more of his work (``team_roles.LEAD2_ABSORB``). Real backs projected 25th to 60th ended above 1.5 times their projection .20 of the time (164 seasons), v10 .137.
 # player-model-10 (frozen predecessor: player_model_v9.py): GAME-DAY STATUS, ROOKIES, BREAKOUTS, RECEIVERS. See the GAME_DAY, SLOT_SHOCK and rookie / breakout notes below and
 # docs/audits/2027-01-sim-realism-package-2.md. v9 showed nobody as Questionable (a hurt player was out or he played), let a class of rookie backs finish top
 # 12 two and a half times as often as real classes, gave players projected 25 to 60 too few top-12 seasons, and moved a team's receivers together (WR1 with WR2 +.23
@@ -82,7 +89,7 @@ ROLE_MODE = "additive"
 # and resolves team roles by the "lead" scheme (team_roles.py): the next healthy player behind a vacated depth starter inherits his role, one inheritor each.
 # Older models carry neither flag, so their games are unchanged.
 TEAM_SHOCK = True
-ROLE_SCHEME = "lead"
+ROLE_SCHEME = "lead2"  # player-model-11: "lead" with the running back's share raised (team_roles.LEAD2_ABSORB)
 # player-model-5 (frozen predecessor: player_model_v4.py): the in-season path. A player's expected weekly mean relative to his season
 # mean used to fall from 1.00 in week 1 to about 0.92 by week 13 (role changes are biased down at the top of the pool) while the real
 # panel is flat (``modules/sim/calibration/path_fit.py``). Weekly means are tilted by ``1 + PATH_TILT[tier] x (week - 8)``: centered on
@@ -210,29 +217,34 @@ def draw_environment(rng: np.random.Generator, sd: float = ENV_SD) -> float:
 SHOCK_LOAD = {"QB": (1.0, 1.0, 1.0), "RB": (1.0, 1.0, 1.0), "WR": (1.0, 1.0, 1.0), "TE": (1.0, 1.0, 1.0), "K": (0.0, 0.0, 0.0)}
 SLOT_NAMES = ("WR1", "WR2", "WR3", "TE1", "RB1")
 # the quarterback's loading on each receiver's normal, normalised to unit variance (so his own weekly spread does not move). One unit of variance is shared out
-# among five slots, so a slot's link is a budget: the raw weights are the v9 fit (.65 / .62 / .52 / .19) moved toward the receivers who carry most of a passing
-# day, and measured so the weekly residual correlations land near the real panel's (QB with WR1 / WR2 / TE1 / RB1 .302 / .285 / .239 / .087; the third receiver gets what is left, WR3 about .06 against a real .25).
-_QB_RAW = {"WR1": 0.61, "WR2": 0.58, "WR3": 0.12, "TE1": 0.49, "RB1": 0.21}
+# among five slots, so a slot's link is a budget. player-model-11: fitted so the weekly residual correlations of full games land on the real 2021-25 panel's: QB with
+# WR1 / WR2 / WR3 / TE1 / RB1 .302 / .285 / .231 / .239 / .087 (mean over the 118 to 132 team-seasons with 8 or more games; pooled over weeks .354 / .315 / .254 / .284 / .078).
+# A slot's link is its weight times how far its points follow a normal shared completely with the quarterback (measured so: WR1 .61, WR3 .54, TE1 .52, RB1 .30), less about a tenth
+# that injuries, roles and usage caps take in a full game. The squares of the weights sum to one, so all five fit at once (v10 weights .61 / .58 / .12 / .49 / .21 left the third receiver out).
+_QB_RAW = {"WR1": 0.56, "WR2": 0.54, "WR3": 0.52, "TE1": 0.47, "RB1": 0.30}
 _QB_NORM = math.sqrt(sum(v * v for v in _QB_RAW.values()))
 QB_SLOT_WEIGHT = {k: v / _QB_NORM for k, v in _QB_RAW.items()}
 _SLOT_OF = {("WR", 0): "WR1", ("WR", 1): "WR2", ("WR", 2): "WR3", ("TE", 0): "TE1", ("RB", 0): "RB1"}
 
 
-def team_week_slot_shocks(seed: Any, team: Any, week: int) -> dict[str, tuple[float, float, float]]:
-    """player-model-10: the team's five pass-catcher slots, each with its own three independent standard normals (volume, yardage, touchdowns) for this week."""
+N_CHANNELS = 6  # player-model-11: volume (the count draw), yardage, touchdowns, game script (the mean shift of the count), efficiency (yards and touchdown rate per unit) and catches (completions and receptions out of the attempts)
+
+
+def team_week_slot_shocks(seed: Any, team: Any, week: int) -> dict[str, tuple[float, ...]]:
+    """player-model-11: the team's five pass-catcher slots, each with its own six independent standard normals (``N_CHANNELS``) for this week."""
 
     seq = np.random.SeedSequence(entropy=int(seed), spawn_key=(0x534C4F54, _key(team), int(week)))
-    z = np.random.Generator(np.random.PCG64(seq)).standard_normal((len(SLOT_NAMES), 3))
-    return {name: (float(z[i, 0]), float(z[i, 1]), float(z[i, 2])) for i, name in enumerate(SLOT_NAMES)}
+    z = np.random.Generator(np.random.PCG64(seq)).standard_normal((len(SLOT_NAMES), N_CHANNELS))
+    return {name: tuple(float(x) for x in z[i]) for i, name in enumerate(SLOT_NAMES)}
 
 
-def player_shock(seed: Any, team: Any, week: int, pos: str, rank: int) -> tuple[float, float, float] | None:
+def player_shock(seed: Any, team: Any, week: int, pos: str, rank: int) -> tuple[float, ...] | None:
     """player-model-10: the shared normals one player draws through this week: a receiver his own slot's, the quarterback the weighted sum of the slots', anybody else none.
     ``rank`` is his 0-based rank by preseason projection among the players of his position on his NFL team."""
 
     slots = team_week_slot_shocks(seed, team, week)
     if pos == "QB":
-        return tuple(sum(QB_SLOT_WEIGHT[k] * slots[k][c] for k in SLOT_NAMES) for c in range(3))  # type: ignore[return-value]
+        return tuple(sum(QB_SLOT_WEIGHT[k] * slots[k][c] for k in SLOT_NAMES) for c in range(N_CHANNELS))
     name = _SLOT_OF.get((pos, int(rank)))
     return slots[name] if name else None
 
@@ -289,7 +301,9 @@ class SeasonParams:
     k_arch: float = 0.25         # player-model-9: a kicker's breakout / bust / slump / injury-prone chances, as a share of a skill player's (a kicker does not lose a job to a depth chart)
     pb_rb: float = 1.0          # player-model-10: logit shift of a running back's breakout chance (real 2021-25: 20 percent of backs projected 13th to 60th best finished over 1.5x their projection, v9 11 percent)
     gain_rb: float = 0.7        # player-model-10: a breakout back's extra points per game are this much larger (jobs open to backs: the lead role a flat lognormal cannot make)
-    b_rb_depth: float = 0.10     # player-model-10: a depth back's solid season sits this much higher at a full log-tier below the reference (real depth backs' mean was 1.06 of projection, v9 0.97)
+    b_rb_depth: float = 0.05     # player-model-10: a depth back's solid season sits this much higher at a full log-tier below the reference (real depth backs' mean was 1.06 of projection, v9 0.97). player-model-11: halved (v10 0.10), the job changes of the backs below the top 24 now carry the other half (real backs projected 37th to 48th: 1.05 of projection, v10 1.03, 1.12 with both)
+    rb_deep_from: float = 0.15   # player-model-11: log-tier (log of projection / 11) where the extra back spread starts (12.8 points per game, about the 24th back of the real projections)
+    rb_deep_to: float = -0.35    # ... and where it is full (7.7 points per game, about the 48th back)
     k_sigma: float = 1.8         # player-model-9: a kicker's solid-season log-sd multiplier (real 2021-25 kickers: season ppg / projection has sd 0.21 with the weekly noise removed about 0.14)
 
 
@@ -781,6 +795,10 @@ def _draw_season_profile(
     # (a starter ahead of them gets hurt or benched); stars mostly lose touches or share them.
     tau = math.log(max(proj, 0.3) / REF_PPG[gpos])
     deep = max(0.0, min(1.0, -tau / 1.2))
+    if gpos == "RB" and not n["rookie"]:
+        # player-model-11: a back below the top 24 of the projections holds a job that opens and closes like a depth player's (a starter hurt, benched or traded),
+        # not like a reference-tier starter's: his role changes are as frequent and as large as a deep back's from the tier where the extra spread starts
+        deep = max(deep, max(0.0, min(1.0, (sp.rb_deep_from - tau) / (sp.rb_deep_from - sp.rb_deep_to))))
     rate = (ip.role_rate + ip.role_rate_deep * deep) * math.exp(-ip.role_star * max(0.0, tau))
     if gpos == "QB":
         rate *= ip.role_qb
@@ -1063,6 +1081,13 @@ def _phi(x: float) -> float:
     return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
 
 
+def _zclip(x: float) -> float:
+    """``float(np.clip(x, -Z_TRUNC, Z_TRUNC))`` for one number, the same value without numpy's per-call cost (player-model-11: the weekly draw clips a dozen normals)."""
+
+    x = float(x)
+    return -Z_TRUNC if x < -Z_TRUNC else (Z_TRUNC if x > Z_TRUNC else x)
+
+
 def _couple(own: float, z_team: float, lam: float) -> float:
     """A standard normal that shares ``lam`` of its weight with the team's normal (unit variance whatever ``lam``)."""
 
@@ -1086,8 +1111,55 @@ def _poisson_u(rate: float, u: float) -> int:
 def _pois(rng: np.random.Generator, rate: float, lam: float, z: float) -> int:
     if lam <= 0.0:
         return int(rng.poisson(rate))
-    own = float(np.clip(rng.standard_normal(), -Z_TRUNC, Z_TRUNC))
+    own = _zclip(rng.standard_normal())
     return _poisson_u(rate, _phi(_couple(own, z, lam)))
+
+
+def _nb_quantile(mean: float, cv: float, u: float) -> int:
+    """Quantile of the negative binomial with the given mean and cv (the Poisson whose rate is a mean-one gamma of cv) at the uniform ``u``. The same marginal as
+    ``rng.poisson(mean x _mix(rng, cv))`` (below the mixing cap), but driven by a number the caller controls."""
+
+    if mean <= 0.0:
+        return 0
+    if cv < 0.05:
+        return _poisson_u(mean, u)
+    r = 1.0 / (cv * cv)
+    p = math.exp(r * math.log(r / (r + mean)))
+    c, k = p, 0
+    while c < u and k < 60:
+        p *= (k + r) / (k + 1.0) * mean / (r + mean)
+        k += 1
+        c += p
+    return k
+
+
+def _count_c(rng: np.random.Generator, mean: float, cv: float, lam: float, z: float) -> int:
+    """player-model-11: a count with its whole extra-Poisson mixing driven through the team's normal (v10 drove only the Poisson stage through it and kept the
+    mixing the player's own, which left a touchdown count about half own noise)."""
+
+    if lam <= 0.0 or mean <= 0.0:
+        return int(rng.poisson(mean * _mix(rng, cv))) if mean > 0.0 else 0
+    own = _zclip(rng.standard_normal())
+    return _nb_quantile(mean, cv, _phi(_couple(own, z, lam)))
+
+
+def _binomial_c(rng: np.random.Generator, n: int, p: float, lam: float, z: float | None) -> int:
+    """player-model-11: ``rng.binomial(n, p)`` driven through the team's catch normal (quantile at the uniform), so completions and receptions move with the passing day."""
+
+    if n <= 0:
+        return 0
+    if lam <= 0.0 or z is None:
+        return int(rng.binomial(n, p))
+    own = _zclip(rng.standard_normal())
+    u = _phi(_couple(own, _zclip(z), lam))
+    q = 1.0 - p
+    pm = q**n
+    c, k = pm, 0
+    while c < u and k < n:
+        pm *= (n - k) / (k + 1.0) * p / q
+        k += 1
+        c += pm
+    return k
 
 
 def _nb_c(rng: np.random.Generator, mean: float, cv: float, lam: float, z: float) -> int:
@@ -1105,7 +1177,7 @@ def _yards_c(rng: np.random.Generator, n: int, ypu: float, kappa: float, eff: fl
     if lam <= 0.0 or n <= 0 or ypu <= 0:
         return _units_yards(rng, n, ypu, kappa, eff)
     k = n * kappa
-    own = float(np.clip(rng.standard_normal(), -Z_TRUNC, Z_TRUNC))
+    own = _zclip(rng.standard_normal())
     zz = _couple(own, z, lam)
     x = 1.0 - 1.0 / (9.0 * k) + zz / (3.0 * math.sqrt(k))
     return k * (ypu * eff / kappa) * max(x, 0.0) ** 3
@@ -1117,20 +1189,28 @@ def _draw_stat_line(
     wk = WEEK[pos]
     e = _expected_stats(pos, rho, style)
     lv, ly, lt = SHOCK_LOAD.get(pos, (0.0, 0.0, 0.0)) if z_team is not None else (0.0, 0.0, 0.0)
-    zv, zy, zt = (float(np.clip(x, -Z_TRUNC, Z_TRUNC)) for x in (z_team or (0.0, 0.0, 0.0)))
+    zv, zy, zt = (_zclip(x) for x in (z_team or (0.0, 0.0, 0.0))[:3])
+    zg = z_team[3] if z_team is not None and len(z_team) > 3 else None
+    ze = z_team[4] if z_team is not None and len(z_team) > 4 else None
+    zc = z_team[5] if z_team is not None and len(z_team) > 5 else None
     sg = wk["sg"] * vol
-    own = float(np.clip(rng.standard_normal(), -Z_TRUNC, Z_TRUNC))
-    g = sg * own  # the game factor stays the player's own (the volume normal drives his count draws below, never both)
+    own = _zclip(rng.standard_normal())
+    if zg is not None and lv > 0.0:
+        own = _zclip(zg)  # player-model-11: the game script is the team's too (a pass-catcher slot's own normal)
+    g = sg * own  # the volume normal drives his count draws below, the script normal the mean of that count
     se = wk["eff"] * vol
-    eff = math.exp(se * float(np.clip(rng.standard_normal(), -Z_TRUNC, Z_TRUNC)) - 0.5 * se**2)
+    own_e = _zclip(rng.standard_normal())
+    if ze is not None and ly > 0.0:
+        own_e = _zclip(ze)  # ... and so is his efficiency on the day
+    eff = math.exp(se * own_e - 0.5 * se**2)
     cvv = wk["vol_cv"] * vol
     if pos == "QB":
         att = _nb_c(rng, e["pass_att"] * _gfac(g, 0.35, sg), cvv * 0.7, lv, zv)
         p = min(0.9, max(0.35, e["pass_cmp"] / e["pass_att"] * math.exp(wk["cmp_sd"] * float(rng.standard_normal()))))
-        cmp_ = int(rng.binomial(att, p)) if att > 0 else 0
+        cmp_ = _binomial_c(rng, att, p, lv, zc)
         yd = _yards_c(rng, cmp_, e["pass_yd"] / e["pass_cmp"], wk["kappa"], eff, ly, zy)
         ratio = att / max(e["pass_att"], 1e-9)
-        td = _pois(rng, e["pass_td"] * ratio * eff * _mix(rng, wk["td_cv"] * vol), lt, zt)
+        td = _count_c(rng, e["pass_td"] * ratio * eff, wk["td_cv"] * vol, lt, zt)
         ints = int(rng.poisson(e["pass_int"] * ratio * _mix(rng, 0.4)))
         ra = _nb(rng, e["rush_att"] * _gfac(g, -0.2, sg), cvv)
         ry = _units_yards(rng, ra, e["rush_yd"] / e["rush_att"], wk["rush_kappa"], 1.0 + (eff - 1.0) * 0.6)
@@ -1154,9 +1234,9 @@ def _draw_stat_line(
         out.update(rush_att=ra, rush_yd=round(ry), rush_td=rtd)
     tgt = _nb_c(rng, e["rec_tgt"] * _gfac(g, 0.8 if pos != "RB" else 0.3, sg), cvv, lv, zv)
     p = min(0.97, max(0.2, e["rec"] / e["rec_tgt"] * math.exp(wk["cmp_sd"] * float(rng.standard_normal()))))
-    rec = int(rng.binomial(tgt, p)) if tgt > 0 else 0
+    rec = _binomial_c(rng, tgt, p, lv, zc)
     ry = _yards_c(rng, rec, e["rec_yd"] / e["rec"], wk["kappa"], eff, ly, zy)
-    td = _pois(rng, e["rec_td"] * tgt / max(e["rec_tgt"], 1e-9) * eff * _mix(rng, wk["td_cv"] * vol), lt, zt)
+    td = _count_c(rng, e["rec_td"] * tgt / max(e["rec_tgt"], 1e-9) * eff, wk["td_cv"] * vol, lt, zt)
     fl = int(rng.poisson(e["fum_lost"]))
     out.update(rec_tgt=tgt, rec=rec, rec_yd=round(ry), rec_td=td, fum_lost=fl)
     return out
@@ -1249,8 +1329,9 @@ def _draw_week_points(
         fraction = float(np.clip(rng.beta(3.6, 1.4) * ip.onset_game_mean / 0.72, 0.1, 1.0))
     z_team = None
     z0 = _f(player, "team_shock")
-    if z0 is not None:  # player-model-9: (volume, yardage, touchdown) normals; a caller that gives only the first leaves the others at zero weight
-        z_team = (z0, _f(player, "team_shock_yd", default=0.0) or 0.0, _f(player, "team_shock_td", default=0.0) or 0.0)
+    if z0 is not None:  # (volume, yardage, touchdown, script, efficiency, catches) normals; a caller that gives only the first leaves the others on his own draws
+        zg, ze, zc = _f(player, "team_shock_g"), _f(player, "team_shock_eff"), _f(player, "team_shock_cmp")
+        z_team = (z0, _f(player, "team_shock_yd", default=0.0) or 0.0, _f(player, "team_shock_td", default=0.0) or 0.0, zg, ze, zc)
     style = dict(profile.style)
     if gpos is None:
         # Team defenses and anything else we have no stat template for: a right-skewed points draw.

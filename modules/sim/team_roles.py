@@ -42,6 +42,11 @@ FIRST_BACKUP_SHARE = 0.8
 # The "lead" scheme (player-model-9). Share of the vacated starter's level the ONE inheritor gets as added points (QB: on top of BACKUP_QB_SHARE x his own).
 LEAD_ABSORB = {"QB": 0.75, "RB": 0.40, "WR": 0.30, "TE": 0.35}
 LEAD_FIRST_SHARE = 1.0
+# player-model-11 ("lead2"): the same scheme with the running back's share raised. Real 2021-25 panel: the back behind a lead back who missed the game scored 12.3 points
+# against 6.8 when the lead back played (x1.81; receivers 1.35, tight ends 1.9); the "lead" scheme gave 11.0 against 6.5 (x1.69), so the inheritor's share moves up until the
+# ratio matches. Receivers, tight ends and quarterbacks already match, so they keep the "lead" values.
+LEAD2_ABSORB = {**LEAD_ABSORB, "RB": 0.48}
+LEAD_SCHEMES = ("lead", "lead2")
 # ... and the committee share: the next healthy player behind the inheritor gets this share of the INHERITOR's added points (no role, no label: he
 # simply sees more of the work), so he never passes the inheritor. QB has none (one quarterback plays).
 LEAD_SECOND = {"QB": 0.0, "RB": 0.8, "WR": 0.6, "TE": 0.8}
@@ -143,7 +148,7 @@ def resolve_group(ordered: Sequence[Member], available: Callable[[str], bool], s
     for m in starters:
         out[m.pid] = Role("starter") if available(m.pid) else Role("out")
     inheritors: dict[str, Member] = {}
-    if scheme == "lead":
+    if scheme in LEAD_SCHEMES:
         inheritors = lead_inheritors(ordered, available)
         for m in starters:
             if m.pid in inheritors:
@@ -192,13 +197,13 @@ def resolve_group_additive(
         vac = level(r.covering)
         own = level(m.pid)
         scale = BACKUP_QB_SHARE if pos == "QB" else 1.0
-        if scheme == "lead":
-            share = LEAD_ABSORB[pos] * LEAD_FIRST_SHARE
+        if scheme in LEAD_SCHEMES:
+            share = (LEAD2_ABSORB if scheme == "lead2" else LEAD_ABSORB)[pos] * LEAD_FIRST_SHARE
         else:
             share = ABSORB[pos] * (1.0 if pos == "QB" else FIRST_BACKUP_SHARE)
         add = max(0.0, min(share * vac, vac - scale * own))
         out[m.pid] = Role("fill_in", scale, r.covering, round(add, 4))
-    if scheme == "lead" and LEAD_SECOND.get(pos, 0.0) > 0.0:
+    if scheme in LEAD_SCHEMES and LEAD_SECOND.get(pos, 0.0) > 0.0:
         fills = {p: r for p, r in out.items() if r.kind == "fill_in"}
         by_pid = {m.pid: m for m in ordered}
         for pid, vac_m in lead_secondaries(ordered, available, {p: by_pid[r.covering] for p, r in fills.items()}).items():
@@ -215,7 +220,7 @@ class RoleBook:
     """Depth order of every (team, position) group of a player pool, built once per snapshot."""
 
     def __init__(self, players: Mapping[str, object], scheme: str = "") -> None:
-        self.scheme = scheme  # "" (player-model-3 to 8) or "lead" (player-model-9)
+        self.scheme = scheme  # "" (player-model-3 to 8), "lead" (player-model-9, 10) or "lead2" (player-model-11)
         groups: dict[tuple[str, str], list[Member]] = {}
         for pid, p in players.items():
             pos = getattr(p, "pos", "")
