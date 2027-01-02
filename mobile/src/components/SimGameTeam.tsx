@@ -99,7 +99,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     tabs: [],
     activeKey: '',
     onSelect: () => {},
-    primary: { key: 'auto-set', label: 'Auto-set', glyph: 'recommended', disabled: !lineup || lineup.locked, busy: saving, onPress: () => void auto() },
+    primary: { key: 'auto-set', label: 'Auto-set', glyph: 'moves', disabled: !lineup || lineup.locked, busy: saving, onPress: () => void auto() },
   });
 
   // The last lineup the server confirmed: a failed save goes back to it, never to an earlier change that also failed.

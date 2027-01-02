@@ -88,7 +88,7 @@ export function simAchievementColor(a: Pick<SimAchievement, "rarity" | "tone" | 
 }
 
 /** The SimGlyph a server icon key draws (the app has one glyph set; every key maps to one of its names). */
-export function simAchievementGlyph(icon: string): "trophy" | "hot" | "cold" | "spark" | "team" | "matchup" | "alert" | "standings" | "trade" | "waiver" | "check" | "bye" {
+export function simAchievementGlyph(icon: string): "trophy" | "hot" | "cold" | "team" | "matchup" | "alert" | "standings" | "trade" | "waiver" | "check" | "bye" {
   switch (icon) {
     case "trophy":
     case "crown":
@@ -100,7 +100,7 @@ export function simAchievementGlyph(icon: string): "trophy" | "hot" | "cold" | "
     case "bolt":
     case "rocket":
     case "star":
-      return "spark";
+      return "trophy";
     case "shield":
       return "team";
     case "target":

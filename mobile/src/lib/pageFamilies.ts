@@ -45,7 +45,7 @@ export const PAGE_TAB_FAMILIES: readonly PageTabFamily[] = [
   { key: "team", label: "Team section", shellTab: "team", tabs: [
     { key: "roster", label: "Roster", glyph: "roster", segment: "my-team" },
     { key: "players", label: "Players", glyph: "players", segment: "players" },
-    { key: "waivers", label: "Waivers", glyph: "recommended", segment: "waivers" },
+    { key: "waivers", label: "Waivers", glyph: "addDrop", segment: "waivers" },
     { key: "matchup", label: "Matchup", glyph: "scores", segment: "matchup" },
   ] },
   { key: "league", label: "League section", shellTab: "league", tabs: [

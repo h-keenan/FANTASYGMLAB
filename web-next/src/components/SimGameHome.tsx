@@ -452,7 +452,7 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
         </div>
         {onAuto ? (
           <Button variant="secondary" size="sm" loading={autoBusy} disabled={optimal} onClick={onAuto} data-testid="auto-lineup">
-            <SimGlyph name={optimal ? "check" : "spark"} size={16} />
+            <SimGlyph name={optimal ? "check" : "checklist"} size={16} />
             <span className="ml-2">{optimal ? "Lineup is optimal" : "Auto-set best lineup"}</span>
           </Button>
         ) : null}

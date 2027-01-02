@@ -115,8 +115,7 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
       {hasMore && !loadingMore ? (
         freeGated ? (
           <div
-            className="p-4 flex flex-col gap-2 premium-glow-card"
-            style={{ background: "var(--color-action-soft)", border: "var(--border-width-default) solid var(--color-premium)" }}
+            className="glass-surface p-4 flex flex-col gap-2"
             data-testid="all-trades-gate"
           >
             <p className="text-sm font-bold">More teams to browse</p>

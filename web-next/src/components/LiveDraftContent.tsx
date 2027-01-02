@@ -612,7 +612,7 @@ export function LiveDraftContent({
 
               <CompactModule
                 id="live-draft.recs"
-                icon="recommended"
+                icon="players"
                 topic="players"
                 title="Who should I draft next?"
                 persist={false}

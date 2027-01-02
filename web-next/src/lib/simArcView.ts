@@ -229,7 +229,7 @@ const AWARD_TITLE: Record<SimWeekAward["key"], string> = {
   upset: "Biggest upset",
   hard_luck: "Hard-luck award",
 };
-const AWARD_GLYPH: Record<SimWeekAward["key"], SimGlyphName> = { player_of_week: "spark", best_manager: "check", upset: "hot", hard_luck: "alert" };
+const AWARD_GLYPH: Record<SimWeekAward["key"], SimGlyphName> = { player_of_week: "trophy", best_manager: "check", upset: "hot", hard_luck: "alert" };
 const AWARD_ORDER: SimWeekAward["key"][] = ["player_of_week", "best_manager", "upset", "hard_luck"];
 
 export function simAwardRows(awards: readonly SimWeekAward[] | null | undefined, youId: string | null | undefined): SimAwardRow[] {

@@ -30,7 +30,7 @@ export function SimMyTeamSettings({ id, week, settings, closed, aiTrades, onChan
 
   return (
     <div id="my-team-settings" data-testid="my-team-settings">
-      <InfoCard glyph="robot" title={MY_SETTINGS_TITLE} summary={mySettingsSummary(settings, pending, aiTrades)} summaryTestId="my-team-settings-summary">
+      <InfoCard glyph="helmet" title={MY_SETTINGS_TITLE} summary={mySettingsSummary(settings, pending, aiTrades)} summaryTestId="my-team-settings-summary">
         <SetupToggleGroup>
           {rows.map((row, i) => (
             <SetupToggleRow

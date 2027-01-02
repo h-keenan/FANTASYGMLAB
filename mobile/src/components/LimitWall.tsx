@@ -54,7 +54,7 @@ export default function LimitWall({ wall, feature }: { wall: LimitWallModel; fea
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: { borderWidth: 1, borderColor: colors.premium },
+    card: {},
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     title: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     body: { fontSize: FS.label, color: colors.textPrimary, lineHeight: 18 },

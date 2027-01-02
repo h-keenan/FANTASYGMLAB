@@ -104,12 +104,6 @@ export function SimGlyph({ name, size = 16 }: { name: SimGlyphName; size?: numbe
           <path d="M8 2L14.5 13.5h-13zM8 6.5v3.2M8 11.7v.1" />
         </svg>
       );
-    case "spark":
-      return (
-        <svg {...common}>
-          <path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5 6.4 9.1 2 7.5l4.4-1.6z" />
-        </svg>
-      );
     case "trophy":
       return (
         <svg {...common}>
@@ -142,10 +136,11 @@ export function SimGlyph({ name, size = 16 }: { name: SimGlyphName; size?: numbe
           <path d="M2 4.5h2.5c3 0 4 7 7 7H14M2 11.5h2.5c1 0 1.8-.8 2.4-1.8M9.1 6.3c.6-.9 1.4-1.8 2.4-1.8H14M12 2.5l2 2-2 2M12 9.5l2 2-2 2" />
         </svg>
       );
-    case "robot":
+    case "helmet":
+      // Football helmet, side view facing right: shell, facemask bars and the ear hole.
       return (
         <svg {...common}>
-          <path d="M3 5.5h10v7H3zM8 5.5V3M7 2.5h2M1.5 8.5H3M13 8.5h1.5M6 9v.1M10 9v.1" />
+          <path d="M2.5 12.5V8.3A5.5 5.3 0 0 1 8 3a5.5 5.3 0 0 1 5.5 5.3v1.2h-4V12H5.2A2.7 2.7 0 0 1 2.5 9.8M9.5 9.5v3.5M13.5 9.5V13M9.5 11.3h4M9.5 13h4M5.5 8v.1" />
         </svg>
       );
     case "shield":

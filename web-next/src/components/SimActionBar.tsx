@@ -137,7 +137,7 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
           </Button>
         ) : null}
         <Button className="max-md:hidden" variant="secondary" size="sm" loading={auto.busy} disabled={auto.optimal || paywalled} onClick={auto.run} aria-label={auto.optimal ? "Lineup is optimal" : "Auto-set best lineup"}>
-          <SimGlyph name={auto.optimal ? "check" : "spark"} size={16} />
+          <SimGlyph name={auto.optimal ? "check" : "checklist"} size={16} />
           <span className="ml-1.5">{auto.optimal ? "Optimal" : "Auto-set"}</span>
         </Button>
         {paywalled ? (

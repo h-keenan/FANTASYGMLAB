@@ -30,7 +30,7 @@ export type SimSetupCardId = "start" | "difficulty" | "format" | "league" | "ext
 
 /** Icon (existing SimGlyph names), title and the static one-line job of each card. */
 export const SIM_SETUP_CARDS: Record<SimSetupCardId, { title: string; glyph: SimGlyphName; hint: string }> = {
-  start: { title: "Start", glyph: "spark", hint: "A new league by default, and your team name." },
+  start: { title: "Start", glyph: "checklist", hint: "A new league by default, and your team name." },
   difficulty: { title: "Difficulty", glyph: "hot", hint: "How sharp the AI managers are." },
   format: { title: "Format", glyph: "checklist", hint: "Redraft or dynasty, and how long you play." },
   league: { title: "League", glyph: "league", hint: "Size, scoring, lineup and tiebreaker." },

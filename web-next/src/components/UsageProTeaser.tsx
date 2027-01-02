@@ -17,7 +17,7 @@ export function UsageProTeaser({ gate, feature = "advanced_usage" }: { gate: Usa
   }, [feature]);
   return (
     <div data-testid="usage-pro-teaser" className="mt-3">
-    <AccentCard accent="var(--color-premium)" as="div" className="premium-glow-card">
+    <AccentCard accent="var(--color-premium)" as="div">
       <p className="text-sm font-bold">{gate.upsell.title}</p>
       <ul className="text-xs flex flex-col gap-0.5 list-disc pl-4" style={{ color: "var(--color-text-secondary)" }}>
         {gate.unlocks.map((item) => (

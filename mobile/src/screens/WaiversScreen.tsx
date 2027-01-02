@@ -106,7 +106,7 @@ const BEST_AVAILABLE_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K'];
 
 type WaiverTab = 'recommended' | 'explore' | 'watchlist';
 const TAB_OPTIONS: Array<{ key: WaiverTab; label: string; glyph: TabIconName }> = [
-  { key: 'recommended', label: WAIVER_TAB_LABELS.recommended, glyph: 'recommended' },
+  { key: 'recommended', label: WAIVER_TAB_LABELS.recommended, glyph: 'players' },
   { key: 'explore', label: 'Explore', glyph: 'explore' },
   { key: 'watchlist', label: 'Watchlist', glyph: 'watchlist' },
 ];

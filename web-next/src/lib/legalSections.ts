@@ -38,7 +38,7 @@ const SECTION_ICON_RULES: readonly (readonly [RegExp, TabIconName])[] = [
   [/how data is used/, "insights"],
   [/availability/, "alerts"],
   [/user-generated/, "feed"],
-  [/advice|informational|responsibility/, "suggested"],
+  [/advice|informational|responsibility/, "info"],
   [/using the app/, "today"],
   [/related terms|about/, "info"],
 ];

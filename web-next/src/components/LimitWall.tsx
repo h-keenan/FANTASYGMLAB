@@ -20,7 +20,7 @@ export function LimitWall({ wall, feature }: { wall: LimitWallModel; feature: st
   }, [feature]);
   return (
     <div data-limit-wall={wall.reason}>
-    <AccentCard accent="var(--color-premium)" as="div" className="premium-glow-card">
+    <AccentCard accent="var(--color-premium)" as="div">
       <h2 role="alert" className="text-base font-bold m-0">
         {wall.title}
       </h2>

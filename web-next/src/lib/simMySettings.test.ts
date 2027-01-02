@@ -11,7 +11,7 @@ describe("my team settings rows", () => {
     const rows = mySettingsRows(ALL);
     expect(rows.map((r) => r.key)).toEqual(["ai_cover", "ai_trades", "best_lineup"]);
     expect(rows.every((r) => r.checked && !r.disabled)).toBe(true);
-    expect(rows.map((r) => r.glyph)).toEqual(["robot", "shuffle", "bench"]);
+    expect(rows.map((r) => r.glyph)).toEqual(["helmet", "shuffle", "bench"]);
   });
 
   it("leaves AI trades out of a league where AI teams never trade", () => {
