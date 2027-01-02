@@ -10,7 +10,7 @@ import CircularProgressRing from './CircularProgressRing';
  * (web-next/src/components/OvrGauge.tsx -> ValueRing): a circular gauge whose
  * arc fills `rating`% and whose arc + number take the shared red -> gold ->
  * green tint (`overallRatingColor`, web `overallRatingTint`). Diameters match
- * the web ring sizes (xs 1.65rem, sm 2.5rem, md 3.25rem, lg 4.5rem at 16px).
+ * the web ring sizes (xs 2.25rem, sm 2.5rem, md 3.25rem, lg 4.5rem at 16px).
  * `rating` null renders nothing (no fabricated rating) unless `reserveSpace`
  * keeps the footprint so a column stays aligned, as the web does.
  */
@@ -18,10 +18,10 @@ export type OvrGaugeSize = 'xs' | 'sm' | 'md' | 'lg';
 
 // diameter, stroke (web punched-out inset), font px (web .value-ring-value)
 export const OVR_GAUGE_SPEC: Record<OvrGaugeSize, { diameter: number; stroke: number; font: number }> = {
-  xs: { diameter: 26, stroke: 3.5, font: 9 },
-  sm: { diameter: 40, stroke: 4.8, font: 12 },
-  md: { diameter: 52, stroke: 4.8, font: 16 },
-  lg: { diameter: 72, stroke: 7.2, font: 20 },
+  xs: { diameter: 36, stroke: 3, font: 15 },
+  sm: { diameter: 40, stroke: 3, font: 16 },
+  md: { diameter: 52, stroke: 4, font: 20 },
+  lg: { diameter: 72, stroke: 6, font: 28 },
 };
 
 export default function OvrGauge({

@@ -232,21 +232,27 @@ export function PositionStrength({
   );
 }
 
-/** One thin stacked bar and its one-line reading: where the team's value sits (starters, bench, IR, taxi). */
+/** One stacked bar (a distinct token color per group, 3px gaps) and a legend: where the team's value sits (starters, bench, IR, taxi). */
 export function ValueSplit({ split }: { split: { segments: { key: string; label: string; percent: number }[]; color: (key: string) => string; line: string } }) {
   return (
-    <div className="flex flex-col gap-1 px-1" data-testid="value-split">
-      <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
+    <div className="flex flex-col gap-2 px-1" data-testid="value-split">
+      <span className="text-body-lg font-bold" style={{ color: "var(--color-text-primary)" }}>
         Where your value sits
       </span>
-      <div className="flex h-2 w-full overflow-hidden" style={{ borderRadius: 999 }} role="img" aria-label={split.line}>
-        {split.segments.map((s) => (
-          <span key={s.key} style={{ width: `${s.percent}%`, background: split.color(s.key) }} />
+      <div className="flex w-full overflow-hidden" style={{ height: 10, gap: 3, borderRadius: 999 }} role="img" aria-label={split.line}>
+        {split.segments.filter((s) => s.percent > 0).map((s) => (
+          <span key={s.key} style={{ width: `${s.percent}%`, background: split.color(s.key), minWidth: 3 }} />
         ))}
       </div>
-      <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-        {split.line}
-      </span>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" style={{ color: "var(--color-text-secondary)", listStyle: "none", margin: 0, padding: 0 }} aria-hidden="true">
+        {split.segments.map((s) => (
+          <li key={s.key} className="flex items-center gap-1.5">
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: split.color(s.key), flex: "0 0 auto" }} />
+            <span>{s.label}</span>
+            <strong className="tabular-nums" style={{ color: "var(--color-text-primary)" }}>{s.percent}%</strong>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -82,9 +82,9 @@ export interface RosterTab {
 }
 
 export const COMPOSITION_COLOR: Record<string, string> = {
-  starters: "var(--color-information)",
-  roster: "var(--color-information)",
-  bench: "var(--color-accent)",
+  starters: "var(--color-accent)",
+  roster: "var(--color-accent)",
+  bench: "color-mix(in srgb, var(--color-accent) 50%, transparent)",
   ir: "var(--color-warning)",
-  taxi: "var(--color-warning)",
+  taxi: "var(--color-text-muted)",
 };

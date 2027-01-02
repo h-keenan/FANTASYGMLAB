@@ -430,7 +430,8 @@ describe("MyTeamContent", () => {
 
     const split = screen.getByTestId("value-split");
     expect(split).toHaveTextContent("Where your value sits");
-    expect(split).toHaveTextContent("Starters 50% · Bench 25% · IR 25%");
+    // The plain line became a legend (color square, label, bold percent); the bar keeps the full line as its accessible label.
+    expect(split).toHaveTextContent("Starters50%Bench25%IR25%");
     expect(within(split).getByRole("img", { name: "Starters 50% · Bench 25% · IR 25%" })).toBeInTheDocument();
     expect(screen.queryByTestId("roster-group-taxi")).not.toBeInTheDocument();
     expect(screen.queryByText(/placeholder/i)).not.toBeInTheDocument();

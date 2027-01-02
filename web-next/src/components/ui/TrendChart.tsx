@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
-  areaPath,
   bandPathFor,
   chartPlaceholder,
   chartSummary,
@@ -68,6 +67,8 @@ export interface TrendChartProps {
   pointColor?: (point: ChartPoint, ctx: { peak: ChartPoint | null; low: ChartPoint | null }) => string | undefined;
   /** Annotations pinned to a real x / y on the plot (a data reset): a hollow amber ring and a short label, never a spike. */
   markers?: readonly { x: number; y: number; label: string }[];
+  /** Big number above the full chart ("25.0" + "points in Week 8", optional "Average 16.6" at the right). Pass it only where the card does not already show that number. */
+  headline?: { value: string; caption: string; aside?: string } | null;
   testId?: string;
 }
 
@@ -91,11 +92,10 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
 }
 
 export function TrendChart(props: TrendChartProps) {
-  const { points, band = null, name, unit = "", xNoun = "week", formatX = (x) => String(x), formatY = DEFAULT_FORMAT, variant = "full", includeZero = false, yPad = 0, clamp = null, yDomain = null, yTickCount = 4, xMax = null, invertY = false, smooth = true, emptyText, pointColor, testId, markers = [], lineColor = "var(--color-accent)" } = props;
+  const { points, band = null, name, unit = "", xNoun = "week", formatX = (x) => String(x), formatY = DEFAULT_FORMAT, variant = "full", includeZero = false, yPad = 0, clamp = null, yDomain = null, yTickCount = 2, xMax = null, invertY = false, smooth = true, emptyText, pointColor, testId, markers = [], lineColor = "var(--color-accent)", headline = null } = props;
   const compact = variant === "compact";
   const height = props.height ?? (compact ? 44 : 160);
   const pad = compact ? COMPACT_PAD : FULL_PAD;
-  const gradientId = useId().replace(/:/g, "");
   const [ref, width] = useWidth();
   // The selection belongs to one `points` array: new data drops it (no effect needed).
   const [pick, setPick] = useState<{ points: readonly ChartInputPoint[]; key: string | null }>({ points, key: null });
@@ -155,15 +155,18 @@ export function TrendChart(props: TrendChartProps) {
   return (
     <div className="flex flex-col gap-1" data-testid={testId ?? "trend-chart"} data-status={series.status}>
       <p className="sr-only">{summary}</p>
+      {headline && !compact ? (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3" data-testid="trend-headline">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <span className="text-title font-extrabold tabular-nums" style={{ color: "var(--color-text-primary)" }}>{headline.value}</span>
+            <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{headline.caption}</span>
+          </p>
+          {headline.aside ? <span className="text-xs tabular-nums" style={{ color: "var(--color-text-muted)" }}>{headline.aside}</span> : null}
+        </div>
+      ) : null}
       <div ref={ref} className="trend-chart" style={{ height }}>
         {scales ? (
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={summary}>
-            <defs>
-              <linearGradient id={`tc-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={lineColor} stopOpacity={0.35} />
-                <stop offset="100%" stopColor={lineColor} stopOpacity={0} />
-              </linearGradient>
-            </defs>
             {compact ? null : (
               <>
                 {series.yTicks.map((t) => (
@@ -172,7 +175,7 @@ export function TrendChart(props: TrendChartProps) {
                     <text x={scales.plot.left - 6} y={scales.y(t) + 3} textAnchor="end" fontSize={10} fill="var(--color-text-muted)">{formatTick(t)}</text>
                   </g>
                 ))}
-                {series.xTicks.map((t) => (
+                {(sparse ? series.xTicks : [series.xDomain[0], series.xDomain[1]]).map((t) => (
                   <text key={t} x={scales.x(t)} y={height - 6} textAnchor={t === series.xDomain[0] && !sparse ? "start" : t === series.xDomain[1] && !sparse ? "end" : "middle"} fontSize={10} fill="var(--color-text-muted)">{formatX(t)}</text>
                 ))}
               </>
@@ -184,11 +187,6 @@ export function TrendChart(props: TrendChartProps) {
             {series.bridges.map((b) => (
               <path key={`b${b.from.x}`} d={`M ${scales.x(b.from.x)} ${scales.y(b.from.y)} L ${scales.x(b.to.x)} ${scales.y(b.to.y)}`} fill="none" stroke="var(--color-text-muted)" strokeOpacity={0.75} strokeWidth={1.5} strokeDasharray="3 4" strokeLinecap="round" data-testid="trend-bridge" />
             ))}
-            {compact
-              ? null
-              : series.segments
-                  .filter((s) => s.length > 1)
-                  .map((s) => <path key={`a${s[0].x}`} d={areaPath(s.map((p) => ({ x: scales.x(p.x), y: scales.y(p.y) })), scales.plot.bottom, smooth)} fill={`url(#tc-${gradientId})`} />)}
             {series.segments
               .filter((s) => s.length > 1)
               .map((s) => (
@@ -203,10 +201,10 @@ export function TrendChart(props: TrendChartProps) {
             )}
             {series.played.map((p, i) => {
               const isLast = i === series.played.length - 1;
-              if (compact && !isLast) return null;
               const custom = pointColor?.(p, { peak, low });
-              const isPeak = peak && p.x === peak.x && series.played.length > 3;
-              return <circle key={`d${p.x}`} cx={scales.x(p.x)} cy={scales.y(p.y)} r={sparse ? 5 : isPeak || compact ? 4.5 : 3} fill={custom ?? (isPeak ? "var(--color-accent-strong)" : "var(--color-accent)")} stroke="var(--color-surface-secondary)" strokeWidth={1} />;
+              // Only the last point, plus peak / low where a caller colors them (sparse charts mark every point).
+              if (!sparse && !isLast && !custom) return null;
+              return <circle key={`d${p.x}`} cx={scales.x(p.x)} cy={scales.y(p.y)} r={sparse || isLast ? 4.5 : 3.5} fill={custom ?? lineColor} stroke="var(--color-surface-secondary)" strokeWidth={1} />;
             })}
             {sparse && !compact
               ? series.played.map((p) => (
