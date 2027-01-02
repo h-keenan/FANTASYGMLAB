@@ -346,7 +346,8 @@ describe("ESPN import in the Connect League flow", () => {
     expect(within(card).getByText("This league is private")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: /try a sample league/i })).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Use Sleeper instead" })).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1); // the form's own button, in place of Continue
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     // The existing technical steps are all still there, collapsed.
     const steps = within(card).getByTestId("private-league-steps");
     expect(steps).not.toHaveAttribute("open");

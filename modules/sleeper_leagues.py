@@ -24,9 +24,9 @@ _last_rate_limited = False
 LOOKUP_BUDGET_SECONDS = 8.0
 _USER_TIMEOUT_SECONDS = 5.0
 _SEASON_TIMEOUT_SECONDS = 8.0
-# Bounded pool (at most one season per worker; a lookup asks 2 or 3 seasons). Threads are never left running past their
+# Bounded pool (one season per worker; a lookup asks 2 or 3 seasons, so about 4 people at the same moment before anyone queues). Threads are never left running past their
 # own request timeout, which is clipped to the time left in the budget.
-_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=6, thread_name_prefix="sleeper-lookup")
+_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=12, thread_name_prefix="sleeper-lookup")
 
 # Successful answers only, kept briefly: username -> user id (changes almost never) and (user id, season) -> league list.
 # A failure, an unreadable body or an empty list caused by a failure is never stored.
@@ -240,7 +240,7 @@ def lookup_user_leagues(username: str, season: Optional[int] = None) -> LeagueLo
     futures = []
     for yr in seasons_to_try:
         ctx = contextvars.copy_context()
-        futures.append(ctx.run(_POOL.submit, _fetch_season_leagues, user_id, yr, deadline))
+        futures.append(_POOL.submit(ctx.run, _fetch_season_leagues, user_id, yr, deadline))
     concurrent.futures.wait(futures, timeout=max(0.0, deadline - time.monotonic()))
 
     for yr, future in zip(seasons_to_try, futures):

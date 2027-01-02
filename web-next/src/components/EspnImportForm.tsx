@@ -19,7 +19,7 @@ import { PillRow } from "@/components/PillRow";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { CONNECT_ADD_LABEL, CONNECT_CONTINUE_LABEL, IMPORT_STEP_ORDER, importStepProgress, importStepTitle, type ImportStepKey } from "@/lib/connectFlow";
 import { PrivateLeagueHelp } from "@/components/PrivateLeagueHelp";
-import { isPrivateLeagueFailure } from "@/lib/privateLeagueHelp";
+import { PRIVATE_LEAGUE_TRY_AGAIN, isPrivateLeagueFailure } from "@/lib/privateLeagueHelp";
 import { EspnLoginPanel, EspnLoginStatus } from "@/components/EspnLoginPanel";
 import { YahooConnectStep } from "@/components/YahooConnectStep";
 import { yahooNeedsConnect, yahooReasonMessage } from "@/lib/yahooConnect";
@@ -612,8 +612,8 @@ export function EspnImportForm({
         />
       ) : null}
       {isPrivate && !canConnect ? (
-        <PrivateLeagueHelp onUseSleeper={onUseSleeper} onTryAgain={() => void handleSubmit()} tryAgainDisabled={status === "loading"}>
-          {message ? <p className="m-0">{message}</p> : null}
+        <PrivateLeagueHelp onUseSleeper={onUseSleeper}>
+          {message && platform !== "espn" ? <p className="m-0">{message}</p> : null}
           {platform === "espn" ? (
             <ol className="m-0 flex list-decimal flex-col gap-1 pl-5" data-testid="espn-private-help">
               {ESPN_PRIVATE_HELP_STEPS.map((step) => (
@@ -629,8 +629,9 @@ export function EspnImportForm({
           {message}
         </p>
       ) : null}
-      <Button type="submit" disabled={status === "loading"}>
-        {status === "loading" ? `Loading league from ${copy.label}…` : CONNECT_CONTINUE_LABEL}
+      {/* Under the private-league card this is the one way to ask again, so it steps back from the card's own main button. */}
+      <Button type="submit" variant={isPrivate ? "secondary" : "primary"} disabled={status === "loading"}>
+        {status === "loading" ? `Loading league from ${copy.label}…` : isPrivate ? PRIVATE_LEAGUE_TRY_AGAIN : CONNECT_CONTINUE_LABEL}
       </Button>
     </form>
   );

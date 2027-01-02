@@ -32,7 +32,7 @@ import {
 import { yahooNeedsConnect, yahooReasonMessage } from '../lib/yahooConnect';
 import { trackImport, trackUse } from '../lib/analytics';
 import PrivateLeagueHelp from './PrivateLeagueHelp';
-import { isPrivateLeagueFailure } from '../lib/privateLeagueHelp';
+import { PRIVATE_LEAGUE_TRY_AGAIN, isPrivateLeagueFailure } from '../lib/privateLeagueHelp';
 import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions, IMPORT_SEASON_AUTO } from '../lib/leaguePlatform';
 
 export type ImportPlatform = 'espn' | 'fleaflicker' | 'mfl' | 'yahoo';
@@ -494,8 +494,8 @@ export default function EspnLeagueImport({
         />
       ) : null}
       {isPrivate && !canConnect ? (
-        <PrivateLeagueHelp onTrySample={onTrySample} onUseSleeper={onUseSleeper} onTryAgain={() => void findLeague()} tryAgainDisabled={busy}>
-          {message ? <AppText style={styles.featureText}>{message}</AppText> : null}
+        <PrivateLeagueHelp onTrySample={onTrySample} onUseSleeper={onUseSleeper}>
+          {message && platform !== 'espn' ? <AppText style={styles.featureText}>{message}</AppText> : null}
           {platform === 'espn' ? (
             <View testID="espn-private-help">
               {ESPN_PRIVATE_HELP_STEPS.map((step, index) => (
@@ -509,7 +509,7 @@ export default function EspnLeagueImport({
       ) : message ? (
         <AppText style={styles.error}>{message}</AppText>
       ) : null}
-      <Button label={CONNECT_CONTINUE_LABEL} loading={busy} onPress={() => void findLeague()} />
+      <Button label={isPrivate ? PRIVATE_LEAGUE_TRY_AGAIN : CONNECT_CONTINUE_LABEL} variant={isPrivate ? 'secondary' : 'primary'} loading={busy} onPress={() => void findLeague()} />
     </View>
   );
 }

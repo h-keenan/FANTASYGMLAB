@@ -9,7 +9,6 @@ import {
   PRIVATE_LEAGUE_BODY,
   PRIVATE_LEAGUE_STEPS_LABEL,
   PRIVATE_LEAGUE_TITLE,
-  PRIVATE_LEAGUE_TRY_AGAIN,
   PRIVATE_LEAGUE_USE_SLEEPER,
 } from "@/lib/privateLeagueHelp";
 
@@ -20,14 +19,10 @@ import {
  */
 export function PrivateLeagueHelp({
   onUseSleeper,
-  onTryAgain,
-  tryAgainDisabled = false,
   stepsOpen = false,
   children,
 }: {
   onUseSleeper?: () => void;
-  onTryAgain?: () => void;
-  tryAgainDisabled?: boolean;
   /** Open the steps at once (a saved login that was refused needs its form in view). */
   stepsOpen?: boolean;
   /** The existing technical steps or login form, kept whole. */
@@ -44,11 +39,6 @@ export function PrivateLeagueHelp({
           {onUseSleeper ? (
             <Button variant="secondary" fullWidth onClick={onUseSleeper} data-testid="use-sleeper-instead">
               {PRIVATE_LEAGUE_USE_SLEEPER}
-            </Button>
-          ) : null}
-          {onTryAgain ? (
-            <Button variant="ghost" size="sm" onClick={onTryAgain} disabled={tryAgainDisabled} className="self-start">
-              {PRIVATE_LEAGUE_TRY_AGAIN}
             </Button>
           ) : null}
           {children ? (
