@@ -304,6 +304,15 @@ def _restore_private_player_stats_cache(_private_player_stats_cache):
 
 
 @pytest.fixture(autouse=True)
+def _reset_sleeper_lookup_cache():
+    """The username lookup keeps successful answers briefly; every test starts with none."""
+    from modules import sleeper_leagues
+
+    sleeper_leagues.reset_lookup_cache_for_tests()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _freeze_real_data_file_versions(request, monkeypatch):
     """Keep SWR cache-key fingerprints stable for files that live in the shared repo data/ dir.
 

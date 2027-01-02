@@ -499,3 +499,144 @@ def test_save_league_reports_provider_unavailable_not_league_not_found(monkeypat
     assert sleeper.diagnose_league_failure("LSAVE").reason == "provider_unavailable"
     monkeypatch.setenv(provider_errors.TYPED_ERRORS_FLAG, "0")
     assert sleeper.diagnose_league_failure("LSAVE") is None
+
+
+# ---------------------------------------------------------------- parallel seasons, one time budget, brief cache
+
+
+def _timed_router(user, by_year, delays=None, calls=None):
+    """Like _router, but each season answer takes `delays[year]` seconds (a hung upstream sleeps past the budget)."""
+    delays = delays or {}
+
+    def fake(url, timeout=0):
+        if calls is not None:
+            calls.append((url, timeout))
+        if "/leagues/nfl/" in url:
+            yr = int(url.rsplit("/", 1)[1])
+            time.sleep(min(delays.get(yr, 0), timeout))
+            if delays.get(yr, 0) > timeout:
+                raise requests.Timeout("slow")
+            out = by_year[yr]
+        else:
+            out = user
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+    return fake
+
+
+def _three_seasons(monkeypatch):
+    monkeypatch.setattr(sleeper_leagues.season_clock, "sleeper_lookup_seasons", lambda: [YEAR + 1, YEAR, YEAR - 1])
+
+
+def test_seasons_are_asked_in_parallel_and_merged_in_season_order(monkeypatch):
+    _three_seasons(monkeypatch)
+    user = resp(200, {"user_id": "u1"})
+    by_year = {
+        YEAR + 1: resp(200, [{"league_id": "N1"}]),
+        YEAR: resp(200, [{"league_id": "C1"}, {"league_id": "C2"}]),
+        YEAR - 1: resp(200, [{"league_id": "C2"}, {"league_id": "P1"}]),
+    }
+    # Slower for the newest season, so finishing order differs from season order.
+    delays = {YEAR + 1: 0.3, YEAR: 0.2, YEAR - 1: 0.1}
+    started = time.monotonic()
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_timed_router(user, by_year, delays)):
+        result = sleeper_leagues.lookup_user_leagues("someone")
+    elapsed = time.monotonic() - started
+    assert [(lg["league_id"], lg["season"]) for lg in result.leagues] == [
+        ("N1", YEAR + 1),
+        ("C1", YEAR),
+        ("C2", YEAR),
+        ("P1", YEAR - 1),
+    ]
+    assert (result.status, result.partial) == ("ok", False)
+    assert elapsed < 0.55  # one after another would be 0.6 s
+
+
+def test_one_failing_season_keeps_the_others_and_flags_partial(monkeypatch):
+    _three_seasons(monkeypatch)
+    user = resp(200, {"user_id": "u1"})
+    by_year = {YEAR + 1: resp(503), YEAR: resp(200, [{"league_id": "C1"}]), YEAR - 1: resp(200, [])}
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_timed_router(user, by_year)):
+        result = sleeper_leagues.lookup_user_leagues("someone")
+    assert result.status == "ok" and result.partial is True
+    assert [lg["league_id"] for lg in result.leagues] == ["C1"]
+
+
+def test_a_season_that_hangs_past_the_budget_is_partial_and_the_lookup_returns_in_time(monkeypatch):
+    _three_seasons(monkeypatch)
+    monkeypatch.setattr(sleeper_leagues, "LOOKUP_BUDGET_SECONDS", 0.4)
+    user = resp(200, {"user_id": "u1"})
+    by_year = {YEAR + 1: resp(200, []), YEAR: resp(200, [{"league_id": "C1"}]), YEAR - 1: resp(200, [])}
+    started = time.monotonic()
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_timed_router(user, by_year, {YEAR + 1: 5})):
+        result = sleeper_leagues.lookup_user_leagues("someone")
+    assert time.monotonic() - started < 1.0
+    assert result.status == "ok" and result.partial is True
+    assert [lg["league_id"] for lg in result.leagues] == ["C1"]
+
+
+def test_every_season_hanging_is_unavailable_within_the_budget(monkeypatch):
+    _three_seasons(monkeypatch)
+    monkeypatch.setattr(sleeper_leagues, "LOOKUP_BUDGET_SECONDS", 0.3)
+    user = resp(200, {"user_id": "u1"})
+    by_year = {y: resp(200, []) for y in (YEAR + 1, YEAR, YEAR - 1)}
+    delays = {y: 5 for y in by_year}
+    started = time.monotonic()
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_timed_router(user, by_year, delays)):
+        result = sleeper_leagues.lookup_user_leagues("someone")
+    assert time.monotonic() - started < 0.9
+    assert (result.status, result.leagues) == ("unavailable", [])
+
+
+def test_slow_user_lookup_spends_the_same_budget_and_request_timeouts_are_clipped(monkeypatch):
+    _three_seasons(monkeypatch)
+    monkeypatch.setattr(sleeper_leagues, "LOOKUP_BUDGET_SECONDS", 1.0)
+    calls = []
+    user = resp(200, {"user_id": "u1"})
+    by_year = {y: resp(200, [{"league_id": f"L{y}"}]) for y in (YEAR + 1, YEAR, YEAR - 1)}
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_timed_router(user, by_year, calls=calls)):
+        sleeper_leagues.lookup_user_leagues("someone")
+    assert all(timeout <= 1.0 for _url, timeout in calls)
+    assert len(calls) == 4  # one user lookup + one call per season: same upstream count as before
+
+
+def test_failures_are_never_cached(monkeypatch):
+    user_fail = resp(503)
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_router(user_fail, {})) as get:
+        first = sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
+        second = sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
+    assert (first.status, second.status) == ("unavailable", "unavailable")
+    assert get.call_count == 2 * len(sleeper_leagues._username_candidates("someone"))
+
+    sleeper_leagues.reset_lookup_cache_for_tests()
+    user = resp(200, {"user_id": "u1"})
+    leagues = [{"league_id": "L1"}]
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_router(user, {YEAR: resp(503), YEAR - 1: resp(200, [])})):
+        failed = sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
+    assert failed.status == "unavailable"
+    # The user id was a success and is reused; the failed season (and the empty one) are asked again and now answer.
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_router(user, {YEAR: resp(200, leagues), YEAR - 1: resp(200, [])})) as get:
+        again = sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
+    assert [lg["league_id"] for lg in again.leagues] == ["L1"]
+    assert get.call_count == 2  # user id cached; both seasons asked
+
+
+def test_successful_lookup_is_reused_briefly(monkeypatch):
+    user = resp(200, {"user_id": "u1"})
+    by_year = {YEAR: resp(200, [{"league_id": "L1"}]), YEAR - 1: resp(200, [])}
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_router(user, by_year)) as get:
+        one = sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
+        two = sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
+    assert [lg["league_id"] for lg in one.leagues] == [lg["league_id"] for lg in two.leagues] == ["L1"]
+    assert get.call_count == 4  # user + both seasons once; the second lookup asks only for the empty season again
+
+
+def test_linking_right_after_a_lookup_reuses_the_resolved_user_id():
+    user = resp(200, {"user_id": "u1"})
+    by_year = {YEAR: resp(200, [{"league_id": "L1"}]), YEAR - 1: resp(200, [])}
+    with patch("modules.sleeper_leagues.requests.get", side_effect=_router(user, by_year)):
+        sleeper_leagues.lookup_user_leagues("someone", season=YEAR)
+    with patch("modules.sleeper.requests.get", side_effect=AssertionError("no second user lookup")):
+        assert sleeper_leagues.resolve_sleeper_user_id("someone") == "u1"

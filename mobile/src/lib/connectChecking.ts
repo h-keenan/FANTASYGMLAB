@@ -7,7 +7,7 @@
  */
 export const CONNECT_CHECKING_LABEL = "Checking Sleeper…";
 export const CONNECT_CHECKING_SLOW_LABEL = "This is taking longer than usual. Please wait.";
-export const CONNECT_CHECKING_SLOW_MS = 6000;
+export const CONNECT_CHECKING_SLOW_MS = 3000;
 
 /** The lines to show after `elapsedMs` of waiting; none when nothing is being looked up. */
 export function connectCheckingLines(checking: boolean, elapsedMs: number): string[] {

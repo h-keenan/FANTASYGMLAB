@@ -57,7 +57,8 @@ def _asked_years(day, freeze):
         sleeper_leagues.requests, "get", side_effect=fake_get
     ), mock.patch.object(sleeper_leagues.sleeper_budget, "record_call"):
         sleeper_leagues.lookup_user_leagues("someone")
-    return [int(u.rsplit("/", 1)[1]) for u in urls]
+    # The seasons are asked at the same time, so arrival order is not fixed: compare which seasons were asked, newest first.
+    return sorted((int(u.rsplit("/", 1)[1]) for u in urls), reverse=True)
 
 
 def test_league_lookup_does_not_jump_a_season_on_january_first(freeze):
@@ -74,7 +75,7 @@ def test_explicit_season_is_respected(freeze):
         sleeper_leagues.requests, "get", return_value=mock.Mock(status_code=200, json=lambda: [])
     ) as get, mock.patch.object(sleeper_leagues.sleeper_budget, "record_call"):
         sleeper_leagues.lookup_user_leagues("someone", season=2024)
-    assert [c.args[0].rsplit("/", 1)[1] for c in get.call_args_list] == ["2024", "2023"]
+    assert sorted(c.args[0].rsplit("/", 1)[1] for c in get.call_args_list) == ["2023", "2024"]
 
 
 def _capital():
