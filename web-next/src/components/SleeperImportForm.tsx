@@ -1,7 +1,7 @@
 "use client";
 
 import { HelpLink } from "@/components/HelpLink";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { api, type SaveLeagueResponse, type SleeperLeagueSummary } from "@/lib/api";
 import { LEAGUE_CAP_UPSELL, isSaveFailure, saveFailureMessage } from "@/lib/leagueSave";
@@ -11,7 +11,11 @@ import { useLeagueSlots } from "@/lib/useLeagueSlots";
 import { needsReplace, pickHint, pickLimit, replaceFailedMessage, togglePick } from "@/lib/leagueSlots";
 import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
-import { trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
+import { importProviderOf, trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
+import { trackConnectCta, trackConnectPlatform, trackLeaguesFound } from "@/lib/connectAnalytics";
+import { HeroCard, HeroLinks, HeroUsernameForm } from "@/components/LandingHeroCard";
+import { CONNECT_CHECKING_SLOW_MS, connectCheckingLines } from "@/lib/connectChecking";
+import { readLandingDraft } from "@/lib/landingHeroField";
 import { redeemWaitingReferral } from "@/lib/referralRedeemWeb";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { describeSleeperConnectError, isConnectivityFailure, type SleeperConnectError } from "@/lib/sleeperConnectErrors";
@@ -141,6 +145,8 @@ export function SleeperImportForm({
   onStartSession,
   accountSlot,
   initialPlatform = null,
+  variant = "tiles",
+  onSignInClick,
 }: {
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
   /** The caller already renders its own "Try a sample league" button under this
@@ -152,7 +158,16 @@ export function SleeperImportForm({
   accountSlot?: ReactNode;
   /** Open straight on this platform's step (a saved Yahoo / ESPN league whose login ended sends people here). */
   initialPlatform?: ConnectPlatformKey | null;
+  /**
+   * "tiles" (default): five platform tiles, each opening its step (Add a league, the tour's connect card).
+   * "hero" (the front page, 2027-01-01): the Sleeper username field is the card itself; the other platforms are links under it
+   * that open their own step in the same place, with Back returning to the field. The same Sleeper step, handlers and errors.
+   */
+  variant?: "tiles" | "hero";
+  /** Hero only: the "Sign in or create an account" link (the front page opens its Log in pop-up). */
+  onSignInClick?: () => void;
 }) {
+  const hero = variant === "hero";
   // Back from Yahoo's sign-in (the API callback redirects to /connect-league?yahoo=connected|error): reopen the Yahoo step.
   // This form is only rendered client-side behind the session gate, so reading the URL here cannot mismatch hydration.
   const [platform, setPlatform] = useState<ConnectPlatformKey | null>(() =>
@@ -162,13 +177,21 @@ export function SleeperImportForm({
   const [accountOpen, setAccountOpen] = useState(false);
   // A platform's step stays mounted (hidden) once opened, and so do the tiles: Back and switching platforms never throw away a
   // typed username, league id, preview or the open account form.
-  const [visited, setVisited] = useState<ConnectPlatformKey[]>(() => (platform ? [platform] : []));
+  const [visited, setVisited] = useState<ConnectPlatformKey[]>(() => {
+    const opened = platform ? [platform] : [];
+    // The hero's Sleeper field is always mounted (hidden behind another platform's step), so a typed name survives a detour.
+    return hero && !opened.includes("sleeper") ? ["sleeper", ...opened] : opened;
+  });
+  // Hero: the Sleeper step is listing leagues to pick from (the card's title and the links step aside).
+  const [sleeperPicking, setSleeperPicking] = useState(false);
   // Each step registers what its Back does (one step back inside it); with none, Back returns to the platforms.
   const stepBacks = useRef<Partial<Record<ConnectPlatformKey, (() => void) | null>>>({});
   const stepBackFor = (key: ConnectPlatformKey) => (back: (() => void) | null) => {
     stepBacks.current[key] = back;
+    if (hero && key === "sleeper") setSleeperPicking(back !== null);
   };
   const choose = (key: ConnectPlatformKey | null) => {
+    if (key) trackConnectPlatform(importProviderOf(key));
     setPlatform(key);
     setHelpOpen(false);
     if (key) setVisited((current) => (current.includes(key) ? current : [...current, key]));
@@ -177,8 +200,25 @@ export function SleeperImportForm({
   const step = (key: ConnectPlatformKey) => {
     const label = connectPlatformLabel(key);
     const active = platform === key;
+    if (hero && key === "sleeper") {
+      // The hero's own card: no Back/badge header. The field is the page's answer; the other platforms are links under it.
+      return (
+        <div key={key} data-landing-connect="" hidden={platform !== null} data-testid="connect-step">
+          <HeroCard title={sleeperPicking ? null : undefined}>
+            <SleeperUsernameImport
+              hero
+              onLeagueChosen={onLeagueChosen}
+              sampleCtaBelow={sampleCtaBelow}
+              onStartSession={onStartSession}
+              onStepBackChange={stepBackFor(key)}
+            />
+          </HeroCard>
+          {sleeperPicking ? null : <HeroLinks onPlatform={(next) => { trackConnectCta("platform_link"); choose(next); }} onSignIn={onSignInClick} />}
+        </div>
+      );
+    }
     return (
-      <div key={key} className="flex flex-col gap-3" data-testid="connect-step" hidden={!active}>
+      <div key={key} className={`flex flex-col gap-3${hero ? " lv4-card onboarding-glass" : ""}`} data-testid="connect-step" hidden={!active}>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -214,6 +254,8 @@ export function SleeperImportForm({
       </div>
     );
   };
+
+  if (hero) return <div data-testid="connect-hero-form">{visited.map((key) => step(key))}</div>;
 
   return (
     <>
@@ -291,12 +333,29 @@ function NotSavedList({ failed }: { failed: SaveOutcome[] }) {
   );
 }
 
+/** The lines shown while a lookup runs: at once, and a second one once it is slow (lib/connectChecking.ts, shared with the app). */
+function useCheckingLines(checking: boolean): string[] {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!checking) return;
+    const timer = window.setTimeout(() => setSlow(true), CONNECT_CHECKING_SLOW_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [checking]);
+  return connectCheckingLines(checking, slow ? CONNECT_CHECKING_SLOW_MS : 0);
+}
+
 function SleeperUsernameImport({
   onLeagueChosen,
   sampleCtaBelow,
   onStartSession,
   onStepBackChange,
+  hero = false,
 }: {
+  /** The front page's card: the field, help and button come from LandingHeroCard, with the same handlers. */
+  hero?: boolean;
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
   sampleCtaBelow: boolean;
   onStartSession?: () => void;
@@ -308,9 +367,11 @@ function SleeperUsernameImport({
   const { slots, reload: reloadSlots } = useLeagueSlots();
   const [swapping, setSwapping] = useState(false);
   const [swapError, setSwapError] = useState<string | null>(null);
-  const [username, setUsername] = useState("");
+  // Hero: whatever was typed before this form was ready (lib/landingHeroField.ts).
+  const [username, setUsername] = useState(() => (hero ? readLandingDraft().value : ""));
   const [status, setStatus] = useState<"idle" | "loading" | "saving" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
+  const checkingLines = useCheckingLines(status === "loading");
   // Structured error from lib/sleeperConnectErrors (the single copy source):
   // user_not_found / no_leagues / network each get their own guidance, plus
   // the sample-league and "no Sleeper account yet" paths (onboarding audit,
@@ -323,20 +384,19 @@ function SleeperUsernameImport({
   // The last lookup answered for only one of the two seasons: offer "Check again" beside the note.
   const [partial, setPartial] = useState(false);
   const picking = leagues.length > 0;
+  // From the list of found leagues back to the username (what was typed stays).
+  const backToUsername = () => {
+    setLeagues([]);
+    setSelected([]);
+    setPartial(false);
+    setMessage(null);
+    setStatus("idle");
+  };
   useLayoutEffect(() => {
     if (!onStepBackChange) return;
-    onStepBackChange(
-      picking
-        ? () => {
-            setLeagues([]);
-            setSelected([]);
-            setPartial(false);
-            setMessage(null);
-            setStatus("idle");
-          }
-        : null,
-    );
+    onStepBackChange(picking ? backToUsername : null);
     return () => onStepBackChange(null);
+    // backToUsername only calls state setters, which never change.
   }, [picking, onStepBackChange]);
   // Set once a save reports the server is warming the league's first-load
   // data; shows real progress until it is ready, then continues.
@@ -387,6 +447,7 @@ function SleeperUsernameImport({
     // lookup attempt (once per session) regardless of outcome -- this is
     // the "attempted a Sleeper connect" signal, not "succeeded".
     trackImportStarted("sleeper");
+    if (hero) trackConnectCta("hero");
 
     try {
       if (!session) {
@@ -402,6 +463,7 @@ function SleeperUsernameImport({
 
       const result = await api.lookupSleeperLeagues(clean);
       if (result.ok) {
+        trackLeaguesFound(result.leagues.length);
         // Mirrors app.py: the username itself resolved on Sleeper's side
         // (even a zero-leagues account counts here, same as lookup.status
         // "ok" or "no_leagues" there) -- this is identity resolution, not
@@ -417,9 +479,8 @@ function SleeperUsernameImport({
             serverMessage: result.message,
           }),
         );
-        if (!result.ok) {
-          trackImportFailed("sleeper", result.status || "unavailable");
-        }
+        // A name that resolved but has no leagues is a failed connect too, as in the app (2027-01-01: the web did not log it).
+        trackImportFailed("sleeper", result.ok ? "no_leagues" : result.status || "unavailable");
         return;
       }
 
@@ -602,6 +663,11 @@ function SleeperUsernameImport({
     const pickedName = swapNeeded ? (leagues.find((l) => l.league_id === selected[0])?.name ?? null) : null;
     return (
       <div className="flex flex-col gap-3 motion-in" data-motion="in" data-testid="league-picker">
+        {hero ? (
+          <button type="button" onClick={backToUsername} className="tap-link flex items-center self-start text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}>
+            <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;{CONNECT_STEP_BACK_LABEL}
+          </button>
+        ) : null}
         <h2 style={{ font: "var(--font-card-title)" }}>
           Found {leagues.length} leagues for {username.trim()}
         </h2>
@@ -646,6 +712,46 @@ function SleeperUsernameImport({
   }
 
   const loading = status === "loading";
+  const errorBlock =
+    connectError && connectError.kind === "network" ? (
+      <ErrorState bare message={connectError.message} onRetry={() => void handleSubmit()} />
+    ) : connectError ? (
+      <div {...usernameError.error} className="flex flex-col gap-2 text-xs">
+        <EmptyState title={connectError.message} subtitle={connectError.hint || undefined} icon={undefined} accent="var(--color-warning)" />
+        {connectError.offerSleeperSignup ? (
+          <p className="m-0" style={{ color: "var(--color-text-secondary)" }}>
+            Don&apos;t have a Sleeper account?{" "}
+            <a href="https://sleeper.com" target="_blank" rel="noreferrer" className="font-bold underline" style={{ color: "var(--color-accent)" }}>
+              Create a free one at sleeper.com
+            </a>
+            , join or start a league, then come back here.
+          </p>
+        ) : null}
+        {connectError.offerSample && !sampleCtaBelow ? <SampleLeagueButton surface="connect_error" /> : null}
+        <HelpLink context={{ topic: "connect_error", platform: "sleeper", detail: connectError.message }} />
+      </div>
+    ) : message ? (
+      <div {...usernameError.error} className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-warning)" }}>
+        <p className="m-0">{message}</p>
+      </div>
+    ) : null;
+
+  if (hero) {
+    return (
+      <HeroUsernameForm
+        value={username}
+        onChange={setUsername}
+        onSubmit={handleSubmit}
+        loading={loading}
+        invalid={Boolean(usernameError.field["aria-invalid"])}
+        describedBy={usernameError.field["aria-describedby"]}
+        status={checkingLines}
+      >
+        {errorBlock}
+      </HeroUsernameForm>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-sm">
@@ -658,34 +764,20 @@ function SleeperUsernameImport({
       <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
         {CONNECT_TRUST_LINE}
       </p>
+      <div role="status" aria-live="polite" className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="connect-status">
+        {checkingLines.map((line) => (
+          <p key={line} className="m-0">
+            {line}
+          </p>
+        ))}
+      </div>
       {loading ? (
-        // Skeleton identity: the list that is about to appear, not a "Loading..." line.
+        // Skeleton identity: the list that is about to appear.
         <div aria-busy="true" data-testid="connect-skeleton">
           <SkeletonRows count={2} />
         </div>
       ) : null}
-      {connectError && connectError.kind === "network" ? (
-        <ErrorState bare message={connectError.message} onRetry={() => void handleSubmit()} />
-      ) : connectError ? (
-        <div {...usernameError.error} className="flex flex-col gap-2 text-xs">
-          <EmptyState title={connectError.message} subtitle={connectError.hint || undefined} icon={undefined} accent="var(--color-warning)" />
-          {connectError.offerSleeperSignup ? (
-            <p className="m-0" style={{ color: "var(--color-text-secondary)" }}>
-              Don&apos;t have a Sleeper account?{" "}
-              <a href="https://sleeper.com" target="_blank" rel="noreferrer" className="font-bold underline" style={{ color: "var(--color-accent)" }}>
-                Create a free one at sleeper.com
-              </a>
-              , join or start a league, then come back here.
-            </p>
-          ) : null}
-          {connectError.offerSample && !sampleCtaBelow ? <SampleLeagueButton surface="connect_error" /> : null}
-          <HelpLink context={{ topic: "connect_error", platform: "sleeper", detail: connectError.message }} />
-        </div>
-      ) : message ? (
-        <div {...usernameError.error} className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-warning)" }}>
-          <p className="m-0">{message}</p>
-        </div>
-      ) : null}
+      {errorBlock}
     </form>
   );
 }

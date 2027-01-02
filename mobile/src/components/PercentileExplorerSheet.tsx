@@ -1,3 +1,4 @@
+import ExpandingSearch from './ExpandingSearch';
 import { haptic } from '../lib/haptic';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
@@ -6,7 +7,6 @@ import PressableScale from './PressableScale';
 import AppText from './AppText';
 import PlayerName from './PlayerName';
 import EmptyState from './EmptyState';
-import Input from './Input';
 import PlayerAvatar from './PlayerAvatar';
 import SegmentedTabBar from './SegmentedTabBar';
 import { Sheet } from './Sheet';
@@ -466,15 +466,7 @@ export default function PercentileExplorerSheet({
                     )
                       ) : tab.key === 'find' ? (
                   <View style={styles.section}>
-                    <Input
-                      value={query}
-                      onChangeText={setQuery}
-                      placeholder={pool === 'all' ? 'Search any player to add' : `Search ${positionLabel || 'position'} players to add`}
-                      accessibilityLabel="Search players to add to the chart"
-                      autoCorrect={false}
-                      autoCapitalize="none"
-                      returnKeyType="search"
-                    />
+                    <ExpandingSearch field value={query} onChange={setQuery} label="Search players to add to the chart" />
                     {query.trim().length >= 2 ? (
                       results.length > 0 ? (
                         <View style={styles.list}>

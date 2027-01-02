@@ -32,8 +32,10 @@ import { ExpandingSearch } from "@/components/ui/ExpandingSearch";
 import { PageControlsRow } from "@/components/ui/PageControls";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { picksSummaryParts } from "@/lib/playersModules";
-import { FilterSheet } from "@/components/ui/FilterSheet";
-import { singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from "@/lib/filterSheet";
+import { FilterChips, FilterSheet } from "@/components/ui/FilterSheet";
+import { ListEmpty, ShowMoreButton } from "@/components/ui/ListControls";
+import { listCountLabel } from "@/lib/listControls";
+import { activeFilterCount, clearFilters, singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from "@/lib/filterSheet";
 import { groupPicksBySeason, visibleDraftPicks } from "@/lib/draftCenterPresentation";
 import { gamePlanTileHref } from "@/lib/gamePlanPresentation";
 import { waiverInjuryDisplay } from "@/lib/waiversPresentation";
@@ -237,6 +239,7 @@ export function PlayersContent({
   const tab: PlayersTab = selectedTab === "prospects" && showProspectsTab ? "prospects" : "players";
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const filtersRef = useRef<HTMLButtonElement>(null);
   const [position, setPosition] = useState("ALL");
   const [ageFilter, setAgeFilter] = useState<PlayersAgeFilter>("ALL");
   const [statusFilter, setStatusFilter] = useState<PlayersStatusFilter>("ALL");
@@ -332,6 +335,18 @@ export function PlayersContent({
     () => valuesFromSingles(filterGroups, { position, age: ageFilter, status: statusFilter, health: availabilityFilter, roster: rosterFilter, sort: activeSortOption.key, sortMode }),
     [filterGroups, position, ageFilter, statusFilter, availabilityFilter, rosterFilter, activeSortOption.key, sortMode],
   );
+  // Sorting does not narrow the list, so it is not a "filter on" for the nothing-found copy.
+  const filtersOn = activeFilterCount(filterGroups.slice(0, 5), filterValues);
+  const applyFilters = (next: FilterValues) => {
+    setPosition(singleValue(filterGroups[0], next));
+    setAgeFilter(singleValue(filterGroups[1], next) as PlayersAgeFilter);
+    setStatusFilter(singleValue(filterGroups[2], next) as PlayersStatusFilter);
+    setAvailabilityFilter(singleValue(filterGroups[3], next) as PlayersAvailabilityFilter);
+    setRosterFilter(singleValue(filterGroups[4], next) as PlayersRosterFilter);
+    // Madden-style stat sort (Revision 20): Value/OVR always, plus the position-relevant raw stats of the current pool.
+    setSortKey(singleValue(filterGroups[5], next));
+    setSortMode(singleValue(filterGroups[6], next) as PlayersSortMode);
+  };
   // How many players a draft selection would show, so Apply can say "Show 24 results".
   const filterResultCount = (draft: FilterValues) => {
     const draftPosition = singleValue(filterGroups[0], draft);
@@ -378,25 +393,19 @@ export function PlayersContent({
           <>
             <ExpandingSearch value={search} onChange={setSearch} open={searchOpen} onOpenChange={setSearchOpen} label="Search players" placeholder="Search players" />
             {searchOpen ? null : <FilterSheet
+              round
+              showChips={false}
+              triggerRef={filtersRef}
               groups={filterGroups}
               values={filterValues}
               resultCount={filterResultCount}
-              showChips={false}
               testId="players-filters"
-              onApply={(next) => {
-                setPosition(singleValue(filterGroups[0], next));
-                setAgeFilter(singleValue(filterGroups[1], next) as PlayersAgeFilter);
-                setStatusFilter(singleValue(filterGroups[2], next) as PlayersStatusFilter);
-                setAvailabilityFilter(singleValue(filterGroups[3], next) as PlayersAvailabilityFilter);
-                setRosterFilter(singleValue(filterGroups[4], next) as PlayersRosterFilter);
-                // Madden-style stat sort (Revision 20): Value/OVR always, plus the position-relevant raw stats of the current pool.
-                setSortKey(singleValue(filterGroups[5], next));
-                setSortMode(singleValue(filterGroups[6], next) as PlayersSortMode);
-              }}
+              onApply={applyFilters}
             />}
           </>
         ) : null}
       </PageControlsRow>
+      {tab === "players" ? <FilterChips groups={filterGroups} values={filterValues} onApply={applyFilters} fallbackFocus={filtersRef} /> : null}
 
       {tab === "prospects" ? (
         <ProspectsTab leagueId={leagueId} lens={lens} />
@@ -409,18 +418,12 @@ export function PlayersContent({
               Couldn&apos;t search every player. Check your connection and try again.
             </p>
           ) : visible.length === 0 ? (
-            <EmptyState
-              title="No players match"
-              subtitle="Try a different search or filter."
-              actionLabel="Clear filters"
-              onAction={() => {
-                setSearch("");
-                setPosition("ALL");
-                setAgeFilter("ALL");
-                setStatusFilter("ALL");
-                setAvailabilityFilter("ALL");
-                setRosterFilter("ALL");
-              }}
+            <ListEmpty
+              query={search}
+              position={position}
+              filtersOn={filtersOn}
+              onClearSearch={() => setSearch("")}
+              onClearFilters={() => applyFilters(clearFilters())}
             />
           ) : (
             <div ref={listRef} className="desk-grid desk-tight flex flex-col">
@@ -445,21 +448,12 @@ export function PlayersContent({
               {idpMethodNote(idp)}
             </p>
           ) : null}
-          {filtered.length > visible.length ? (
-            <div className="flex flex-col items-start gap-2">
-              <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                Showing the top {visible.length} of {filtered.length} matching players, sorted by {activeSortOption.label}
-                {activeSortOption.supportsPercentile && sortMode === "percentile" ? " percentile" : ""}.
-              </p>
-              <Button variant="secondary" size="sm" onClick={() => setGrown({ key: listKey, limit: rowLimit + PREVIEW_ROWS })}>
-                Show more
-              </Button>
-            </div>
-          ) : (
-            <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-              {filtered.length} matching player{filtered.length === 1 ? "" : "s"}.
-            </p>
-          )}
+          <ShowMoreButton pageSize={PREVIEW_ROWS} remaining={filtered.length - visible.length} onShowMore={() => setGrown({ key: listKey, limit: rowLimit + PREVIEW_ROWS })} />
+          <p className="text-sm" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
+            {filtered.length > visible.length ? `Showing the top ${visible.length} of ` : ""}
+            {listCountLabel(filtered.length, position)}, sorted by {activeSortOption.label}
+            {activeSortOption.supportsPercentile && sortMode === "percentile" ? " percentile" : ""}.
+          </p>
       </>
       )}
       {picks.length > 0 ? (

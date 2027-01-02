@@ -31,8 +31,8 @@ import { Icon } from "@/components/ui/Icon";
  */
 
 const GREEN = "var(--color-success)";
-const BAR_GREEN = `linear-gradient(90deg, color-mix(in srgb, ${GREEN} 60%, transparent), ${GREEN})`;
-const BAR_NEUTRAL = "linear-gradient(90deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent), color-mix(in srgb, var(--color-text-secondary) 70%, transparent))";
+const BAR_GREEN = GREEN;
+const BAR_NEUTRAL = "color-mix(in srgb, var(--color-text-secondary) 70%, transparent)";
 
 type RankBarProps = Pick<RankBarView, "label" | "rankText" | "fill" | "tone"> & { key: string; /** A quiet phrase after the label ("through week 9"). */ note?: string };
 

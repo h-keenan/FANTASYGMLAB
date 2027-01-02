@@ -89,7 +89,7 @@ describe("PlayersContent", () => {
     expect(screen.getByText("Alpha Receiver")).toBeInTheDocument();
     expect(screen.getByText("Beta Back")).toBeInTheDocument();
     expect(screen.getByText("Gamma Kicker")).toBeInTheDocument();
-    expect(screen.getByText("3 matching players.")).toBeInTheDocument();
+    expect(screen.getByText(/^3 players, sorted by /)).toBeInTheDocument();
   });
 
   it("filters by search text", () => {
@@ -100,7 +100,7 @@ describe("PlayersContent", () => {
 
     expect(screen.getByText("Beta Back")).toBeInTheDocument();
     expect(screen.queryByText("Alpha Receiver")).not.toBeInTheDocument();
-    expect(screen.getByText("1 matching player.")).toBeInTheDocument();
+    expect(screen.getByText(/^1 player, sorted by /)).toBeInTheDocument();
   });
 
   it("filters by position", () => {
@@ -129,7 +129,7 @@ describe("PlayersContent", () => {
       fireEvent.click(screen.getByRole("button", { name: "Search players" }));
       fireEvent.change(screen.getByLabelText("Search players"), { target: { value: "nonexistent" } });
       expect(screen.getByText("Searching...")).toBeInTheDocument();
-      expect(screen.queryByText("No players match")).not.toBeInTheDocument();
+      expect(screen.queryByText(/^No players named/)).not.toBeInTheDocument();
     });
 
     it("says the search failed instead of claiming nothing matches", async () => {
@@ -138,7 +138,7 @@ describe("PlayersContent", () => {
       fireEvent.click(screen.getByRole("button", { name: "Search players" }));
       fireEvent.change(screen.getByLabelText("Search players"), { target: { value: "nonexistent" } });
       expect(await screen.findByText(/Couldn't search every player/, undefined, { timeout: 2000 })).toBeInTheDocument();
-      expect(screen.queryByText("No players match")).not.toBeInTheDocument();
+      expect(screen.queryByText(/^No players named/)).not.toBeInTheDocument();
     });
 
     it("shows the empty-filter message once the search answered with nothing", async () => {
@@ -146,21 +146,23 @@ describe("PlayersContent", () => {
       render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={DATA} />);
       fireEvent.click(screen.getByRole("button", { name: "Search players" }));
       fireEvent.change(screen.getByLabelText("Search players"), { target: { value: "nonexistent" } });
-      expect(await screen.findByText("No players match", undefined, { timeout: 2000 })).toBeInTheDocument();
+      expect(await screen.findByText("No players named \u201cnonexistent\u201d", undefined, { timeout: 2000 })).toBeInTheDocument();
     });
   });
 
   it("reaches players past the first 60 with Show more", () => {
     const many = Array.from({ length: 130 }, (_, i) => player({ player_id: `m${i}`, name: `Player ${i}`, overall_rank: i + 1, score: 5000 - i }));
     // By text: a role query names every button of 130 rows and runs past the time limit on a slow machine.
-    const more = () => screen.queryByText("Show more")?.closest("button") ?? null;
+    const more = () => screen.queryByText(/^Show \d+ more$/)?.closest("button") ?? null;
     render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={{ ...DATA, players: many }} />);
-    expect(screen.getByText(/Showing the top 60 of 130/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing the top 60 of 130 players/)).toBeInTheDocument();
+    expect(more()).toHaveTextContent("Show 60 more");
     fireEvent.click(more()!);
-    expect(screen.getByText(/Showing the top 120 of 130/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing the top 120 of 130 players/)).toBeInTheDocument();
+    expect(more()).toHaveTextContent("Show 10 more");
     fireEvent.click(more()!);
     expect(more()).toBeNull();
-    expect(screen.getByText("130 matching players.")).toBeInTheDocument();
+    expect(screen.getByText(/^130 players, sorted by /)).toBeInTheDocument();
   });
 
   it("hides the picks module and roster-status facet when no picks or rosters are given", () => {

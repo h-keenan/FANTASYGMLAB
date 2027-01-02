@@ -62,10 +62,25 @@ describe("TradePickerSheet", () => {
     expect(within(dialog).getAllByRole("listitem", { hidden: true }).filter((li) => li.classList.contains("tps-row"))).toHaveLength(3);
     fireEvent.click(within(panel).getByRole("button", { name: "Apply" }));
     expect(within(dialog).queryByRole("group", { name: "Filters" })).not.toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Filters (2)" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Filters, 2 on" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Add Cy Rookie" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Add Ann Runner" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Add Bo Catcher" })).not.toBeInTheDocument();
+  });
+
+  it("shows the filters that are on as chips under the search: one tap removes one and applies at once, Clear removes them all", () => {
+    const { dialog } = open();
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Filters/ }));
+    const panel = within(dialog).getByRole("group", { name: "Filters" });
+    fireEvent.click(within(panel).getByRole("button", { name: "WR" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Rookie" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Apply" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove Condition filter: Rookie" }));
+    expect(within(dialog).getByRole("button", { name: "Filters, 1 on" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Remove Position filter: WR" })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Clear" }));
+    expect(within(dialog).getByRole("button", { name: "Filters" })).toHaveFocus();
+    expect(within(dialog).queryByTestId("filter-chips")).not.toBeInTheDocument();
   });
 
   it("Escape closes the filter panel first, then the sheet", () => {
@@ -96,8 +111,8 @@ describe("TradePickerSheet", () => {
     expect(within(dialog).getByText("2027 picks")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Add 2027 Round 1" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: /^Filters/ })).not.toBeInTheDocument();
-    fireEvent.change(within(dialog).getByRole("searchbox"), { target: { value: "zzz" } });
-    expect(within(dialog).getByText("No matching picks.")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Search picks" }), { target: { value: "zzz" } });
+    expect(within(dialog).getByText("No picks named \u201czzz\u201d")).toBeInTheDocument();
   });
 
   it("stops at the max and says so", () => {
@@ -140,14 +155,14 @@ describe("TradeSideSummary", () => {
     const { dialog } = open({ searching: true });
     fireEvent.change(within(dialog).getByLabelText("Search players"), { target: { value: "zzz" } });
     expect(within(dialog).getByRole("status", { name: /players/i })).toBeInTheDocument();
-    expect(within(dialog).queryByText("No matching players.")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/^No players named/)).not.toBeInTheDocument();
   });
 
   it("says the search failed instead of claiming nothing matches", () => {
     const { dialog } = open({ searchFailed: true });
     fireEvent.change(within(dialog).getByLabelText("Search players"), { target: { value: "zzz" } });
     expect(within(dialog).getByText(/Couldn't search every player/)).toBeInTheDocument();
-    expect(within(dialog).queryByText("No matching players.")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/^No players named/)).not.toBeInTheDocument();
   });
 
   it("offers Try again on a failed search and asks the caller to read it once more", () => {

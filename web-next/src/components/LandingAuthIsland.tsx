@@ -8,8 +8,9 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 
 import { useAuth } from "@/context/AuthContext";
 import { ErrorState } from "@/components/ErrorState";
-import { OnboardingShell } from "@/components/OnboardingShell";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
+import { HeroConnectPlaceholder } from "@/components/LandingHeroCard";
+import { OnboardingShell } from "@/components/OnboardingShell";
 import { Sheet } from "@/components/ui/Sheet";
 import { trackFeatureUse, trackUse } from "@/lib/analytics";
 import { setLandingPending, setLandingSignedIn } from "@/lib/landingPending";
@@ -31,7 +32,7 @@ import { maskSavedLeagueRows } from "@/lib/privacy";
 import { LANDING_FRONT_DOOR } from "@/lib/landingFrontDoor";
 import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { landingEntryFromHash } from "@/lib/landingEntry";
-import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
+import { focusLandingField } from "@/lib/landingHeroField";
 import { useRouter } from "@/lib/useAppRouter";
 
 /**
@@ -71,8 +72,10 @@ const loadOnboardingCards = loadWithRetry(() => import("@/components/OnboardingC
 const loadSleeperForm = loadWithRetry(() => import("@/components/SleeperImportForm"));
 const loadSignInForm = loadWithRetry(() => import("@/components/SignInForm"));
 const slot = () => <LandingAuthSlotPlaceholder />;
+// The hero form waits on the same card the server drew, so the page does not change shape when it arrives.
+const heroSlot = () => <HeroConnectPlaceholder />;
 const OnboardingCards = dynamic(() => openChunk(loadOnboardingCards).then((m) => m.OnboardingCards), { ssr: false, loading: slot });
-const SleeperImportForm = dynamic(() => openChunk(loadSleeperForm).then((m) => m.SleeperImportForm), { ssr: false, loading: slot });
+const SleeperImportForm = dynamic(() => openChunk(loadSleeperForm).then((m) => m.SleeperImportForm), { ssr: false, loading: heroSlot });
 const SignInForm = dynamic(() => openChunk(loadSignInForm).then((m) => m.SignInForm), { ssr: false, loading: slot });
 
 export function LandingAuthSlotPlaceholder() {
@@ -156,8 +159,10 @@ export function LandingAuthIsland() {
   // check (or no session at all) reveals the page.
   useLayoutEffect(() => {
     if (loading) return;
-    setLandingPending(checkingSavedLeagues || (!!session && savedLeaguesCheck.current !== "resolved"));
-  }, [loading, session, checkingSavedLeagues]);
+    // A guest connect in progress (guestFlow) is not a returning user about to be redirected: its form, errors and league list
+    // must stay on screen while the lookup runs. Without this the page flipped to the loader the moment the guest session began.
+    setLandingPending(checkingSavedLeagues || (!!session && !guestFlow && savedLeaguesCheck.current !== "resolved"));
+  }, [loading, session, checkingSavedLeagues, guestFlow]);
 
   // A returning user (page refresh with a still-valid persisted Supabase
   // session) should land straight in their league, not be asked to sign in
@@ -333,23 +338,21 @@ export function LandingAuthIsland() {
     router.push(destination);
   };
 
-  // Funnel: the connect step was shown (connect rate = connect step_viewed ->
-  // league_import_completed -> first_league_view).
+  // Funnel: the connect step was shown (connect rate = connect step_viewed -> league_import_completed -> first_league_view).
   const stage = firstRunStage({ signedIn: accountReady, introSeen: carouselSeen, leagueCount: 0 });
-  // Signed out (or in the middle of the guest connect): the landing IS the one-field connect form. The intro quiz is not
-  // a gate any more (LandingCtas shows it after the visitor picks a path).
+  // Signed out (or in the middle of the guest connect): the landing IS the one-field connect form, in the hero from the first
+  // paint. The welcome tour is not a gate: "Practice for free" keeps its path, and a signed-in person with no league still gets
+  // the tour below.
   const showHero = LANDING_FRONT_DOOR === "connect" && (!session || guestFlow);
   const connectViewed = stage === "connect" || showHero;
-  // The signed-out connect form sits below the fold now, so "connect step viewed" means it was seen: it scrolled into
-  // view, or the visitor chose Connect (LANDING_CONNECT_EVENT). Signed-in accounts keep the original rule.
+  // "Saw the form". 2027-01-01 CHANGE OF MEANING: until then the signed-out form sat collapsed at the bottom of the page and
+  // this counted only visitors who asked for it (tapped Connect, or scrolled to it). The form is now in the hero, so the same
+  // event counts visitors whose screen showed it, which is nearly everyone who stays for a moment. Numbers from before that date
+  // and after are not comparable, so the event now also carries item_kind=hero_form (docs/analytics-coverage-2026-10.md).
   const [connectSeen, setConnectSeen] = useState(false);
-  // The connect flow is collapsed under the hero (one screen: headline, platform buttons, New to fantasy, one connect
-  // line) and opens only when asked: "Connect it", "Mac & Windows", or a #get-started deep link.
-  const [connectAsked, setConnectOpen] = useState(false);
   const hashEntry = useSyncExternalStore(subscribeHash, readLandingEntry, () => "");
   const hashAsked = hashEntry === "connect";
-  const connectOpen = connectAsked || hashAsked;
-  // Log in is a pop-up over the page (header button or a #sign-in link), separate from the connect section.
+  // Log in is a pop-up over the page (header button or a #sign-in link), separate from the connect card.
   const [signInAsked, setSignInRequested] = useState(false);
   // Back from Apple, Google or an email link that did not finish: the pop-up opens by itself, because the form says why.
   const [noticeClosed, setNoticeClosed] = useState(false);
@@ -359,15 +362,12 @@ export function LandingAuthIsland() {
     setNoticeClosed(true);
     clearSignInHash();
   };
-  // A #get-started deep link scrolls to the form once, when it first renders.
-  const hashScrolled = useRef(false);
-  const scrollOnOpen = useRef(false);
   const heroRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!showHero) return;
+    // The sticky button (and any other "connect" link on the page): back to the field, cursor in it.
     const open = () => {
-      scrollOnOpen.current = true;
-      setConnectOpen(true);
+      focusLandingField();
       setConnectSeen(true);
     };
     const openSignIn = () => setSignInRequested(true);
@@ -377,33 +377,42 @@ export function LandingAuthIsland() {
       window.removeEventListener(LANDING_CONNECT_EVENT, open);
       window.removeEventListener(LANDING_SIGNIN_EVENT, openSignIn);
     };
+  }, [showHero]);
+  // A #get-started link from a public page or the header: the form is already at the top; put the cursor in it. Once per arrival.
+  const hashFocused = useRef(false);
+  useEffect(() => {
+    if (!showHero || loading || checkingSavedLeagues) return;
+    if (!hashAsked) {
+      hashFocused.current = false;
+      return;
+    }
+    if (hashFocused.current) return;
+    hashFocused.current = true;
+    focusLandingField();
+  }, [showHero, loading, checkingSavedLeagues, hashAsked]);
+  useEffect(() => {
+    if (!showHero || loading || checkingSavedLeagues) return;
+    const node = heroRef.current;
+    if (!node) return;
+    if (typeof IntersectionObserver === "undefined") {
+      // No way to tell what is on screen (very old browsers): the form is in the hero, count it as seen.
+      const timer = window.setTimeout(() => setConnectSeen(true), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setConnectSeen(true);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
   }, [showHero, loading, checkingSavedLeagues]);
   useEffect(() => {
-    if (!showHero || !connectOpen) return;
-    const node = heroRef.current;
-    if (hashAsked && !hashScrolled.current) {
-      hashScrolled.current = true;
-      scrollOnOpen.current = true;
-    }
-    if (node && scrollOnOpen.current) {
-      scrollOnOpen.current = false;
-      node.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" });
-    }
-    let observer: IntersectionObserver | null = null;
-    if (node && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver((entries) => {
-        if (entries.some((e) => e.isIntersecting)) setConnectSeen(true);
-      });
-      observer.observe(node);
-    } else if (node) {
-      setConnectSeen(true);
-    }
-    return () => observer?.disconnect();
-  }, [showHero, connectOpen, hashAsked, loading, checkingSavedLeagues]);
-  useEffect(() => {
-    if (showHero ? connectSeen : connectViewed) trackOnboardingStepViewed("connect", funnelStepIndex("connect"));
+    if (showHero ? connectSeen : connectViewed) trackOnboardingStepViewed("connect", funnelStepIndex("connect"), showHero ? { item_kind: "hero_form" } : undefined);
   }, [showHero, connectSeen, connectViewed]);
 
+  // Signed-out, auth still resolving: the same card the server drew (nothing moves when the real form takes over).
+  if (loading && LANDING_FRONT_DOOR === "connect") {
+    return <HeroConnectPlaceholder />;
+  }
   if (loading || checkingSavedLeagues) {
     return <LandingAuthSlotPlaceholder />;
   }
@@ -448,35 +457,21 @@ export function LandingAuthIsland() {
       </Sheet>
     ) : null;
 
-  if (showHero && !connectOpen) return logInSheet;
-
   if (showHero) {
     return (
       <>
-      {logInSheet}
-      <div ref={heroRef} className="onboarding-connect flex flex-col gap-3" data-testid="connect-hero">
-        <header className="flex flex-col gap-1">
-          {/* h2: the landing's one h1 is the hero headline above. */}
-          <h2 className="onboarding-headline onboarding-headline--sm">Connect your league</h2>
-          <p className="onboarding-body">Pick where your league lives. We read your real roster and build your first Today briefing. No account needed to start.</p>
-        </header>
-        <ConnectModeTabs>
-        <SleeperImportForm
-          onLeagueChosen={handleLeagueChosen}
-          onStartSession={() => {
-            setGuestFlow(true);
-          }}
-          accountSlot={
-            <SignInForm
-              onSignedIn={() => {
-                setGuestFlow(false);
-                setAccountReady(true);
-              }}
-            />
-          }
-        />
-        </ConnectModeTabs>
-      </div>
+        {logInSheet}
+        {/* The landing's one h1 is the hero headline above; the card's title is an h2. */}
+        <div ref={heroRef} data-testid="connect-hero">
+          <SleeperImportForm
+            variant="hero"
+            onLeagueChosen={handleLeagueChosen}
+            onStartSession={() => {
+              setGuestFlow(true);
+            }}
+            onSignInClick={() => setSignInRequested(true)}
+          />
+        </div>
       </>
     );
   }

@@ -27,6 +27,8 @@ export const ALLOW = [
   { file: "web-next/src/components/TradeFinderContent.tsx", why: "'Find Realistic Trades' button busy label" },
   { file: "mobile/src/screens/TradeFinderScreen.tsx", why: "search action busy title" },
   { file: "mobile/src/lib/dashboardLayout.ts", why: "pill/status string for the trade-ideas chip (twin of web)" },
+  { file: "web-next/src/lib/connectChecking.ts", why: "the username lookup's status line, beside the busy button, announced politely (2027-01-01: the lookup can take 30 s and used to say nothing)" },
+  { file: "mobile/src/lib/connectChecking.ts", why: "twin of the web's lookup status line" },
 ];
 const SPINNER_ALLOW = [
   { file: "mobile/src/components/Button.tsx", why: "button busy state" },

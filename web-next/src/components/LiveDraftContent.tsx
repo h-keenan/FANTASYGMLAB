@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { ValueStat } from "@/components/ValueStat";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { ListSummary, ShowMoreButton } from "@/components/ui/ListControls";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { AdpDetailLine, AdpFaceSignals } from "@/components/ui/AdpSignals";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
@@ -84,6 +85,9 @@ import { Icon } from "@/components/ui/Icon";
  * AUTO DRAFT in a Sleeper draft room: read-only. We cannot submit a pick to Sleeper, so this only SHOWS who auto draft
  * would take (never "picked"), in the chosen mode. The pick itself is made in Sleeper.
  */
+/** Rows of the available-player rankings drawn first, and added by each "Show 60 more". */
+const LIVE_RANK_PAGE = 60;
+
 function AutoDraftPreview({ state }: { state: LiveDraftStateResponse }) {
   const [mode, setMode] = useState<AutoDraftMode>(AUTO_DRAFT_DEFAULT_MODE);
   const pick = livePreviewPick(state.recommendations, state.rankings, mode);
@@ -388,7 +392,8 @@ function RankingsBoard({
   const [filter, setFilter] = useState<LiveDraftRankFilter>("Overall");
   const options = useMemo(() => liveDraftRankFilterOptions(rows), [rows]);
   const filtered = useMemo(() => filterLiveDraftRankings(rows, filter), [rows, filter]);
-  const visible = filtered.slice(0, 60);
+  const [limit, setLimit] = useState(LIVE_RANK_PAGE);
+  const visible = filtered.slice(0, limit);
 
   return (
     <CompactModule
@@ -403,20 +408,17 @@ function RankingsBoard({
         { key: "f", text: `${filter} view`, tone: "muted" },
       ]}
     >
-      <div className="flex items-center justify-end gap-3">
-        {/* view-select-ok: Overall + 5+ position filters; pre-existing, candidate for chips */}
-        <select aria-label="Position filter"
-          value={options.includes(filter) ? filter : "Overall"}
-          onChange={(event) => setFilter(event.target.value as LiveDraftRankFilter)}
-          className="filter-select px-3 py-2 text-sm"
-        >
-          {options.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      </div>
+      <PillRow
+        variant="scroll"
+        ariaLabel="Position filter"
+        options={options.map((option) => ({ label: option === "Overall" ? "All" : option, value: option }))}
+        active={options.includes(filter) ? filter : "Overall"}
+        onSelect={(value) => {
+          setFilter(value as LiveDraftRankFilter);
+          setLimit(LIVE_RANK_PAGE);
+        }}
+      />
+      <ListSummary<string> count={filtered.length} position={filter === "Overall" ? null : filter} />
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         Every undrafted player, reranked for this league and your roster. Tap Compare for the full breakdown.
       </p>
@@ -435,11 +437,7 @@ function RankingsBoard({
           Est. SF is modeled, not real ADP. {estNote}
         </p>
       ) : null}
-      {filtered.length > visible.length ? (
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-          Showing the top {visible.length} of {filtered.length} ranked players.
-        </p>
-      ) : null}
+      <ShowMoreButton pageSize={LIVE_RANK_PAGE} remaining={filtered.length - visible.length} onShowMore={() => setLimit((n) => n + LIVE_RANK_PAGE)} />
     </CompactModule>
   );
 }

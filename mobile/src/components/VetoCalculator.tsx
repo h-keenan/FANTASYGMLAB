@@ -1,3 +1,4 @@
+import ExpandingSearch from './ExpandingSearch';
 import TeamNameLink from './TeamNameLink';
 import React, { useEffect, useMemo, useState } from 'react';
 import RefreshFailedStrip from './RefreshFailedStrip';
@@ -13,7 +14,6 @@ import DashboardStatRow from './DashboardStatRow';
 import DraftPickAssetRow from './DraftPickAssetRow';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
-import Input from './Input';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import PremiumLock from './PremiumLock';
 import SectionHeading from './SectionHeading';
@@ -390,7 +390,7 @@ function VetoBuilder({ leagueId, lens, pool, styles }: { leagueId: string; lens:
             onChange={setAssetType}
           />
           <AppText style={styles.muted}>Tap an asset to add it. Tap a selected one to remove it.</AppText>
-          <Input value={search} onChangeText={setSearch} placeholder={assetType === 'picks' ? 'Search picks' : 'Search players'} autoCorrect={false} />
+          <ExpandingSearch field value={search} onChange={setSearch} label={assetType === 'picks' ? 'Search picks' : 'Search players'} placeholder={assetType === 'picks' ? 'Search picks' : 'Search players'} />
           <View>
             {assetType === 'picks'
               ? pickResults.length

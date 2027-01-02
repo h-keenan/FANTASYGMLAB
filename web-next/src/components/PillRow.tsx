@@ -208,7 +208,7 @@ export function PillRow({
         aria-label={ariaLabel}
         onKeyDown={onKeyDown}
         onScroll={measure}
-        className={`relative flex min-w-0 overflow-x-auto ${mode === "fill" ? "w-full" : ""}${glass ? " pill-row-glass-scroller" : ""}`}
+        className={`relative flex min-w-0 overflow-x-auto ${mode === "fill" || mode === "scroll" ? "w-full" : ""}${glass ? " pill-row-glass-scroller" : ""}`}
         style={{
           gap: track ? "var(--space-xs)" : "var(--segmented-gap)",
           scrollbarWidth: "none",

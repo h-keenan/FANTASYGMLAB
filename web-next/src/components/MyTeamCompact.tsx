@@ -116,7 +116,7 @@ export function RoomStrength({ bars }: { bars: RoomBar[] }) {
               <div className="flex items-center gap-3">
                 <span className={`w-8 shrink-0 text-body-sm font-bold ${cls ?? ""}`}>{bar.position}</span>
                 <span className="relative h-2 flex-1" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="img" aria-label={`${bar.position} room strength ${bar.value}`}>
-                  <span className="room-bar-fill block h-full" style={{ width: `${Math.round(bar.fill * 100)}%`, borderRadius: "var(--radius-pill)", background: `linear-gradient(90deg, color-mix(in srgb, ${color} 55%, transparent), ${color})`, animationDelay: `${i * 60}ms` }} />
+                  <span className="room-bar-fill block h-full" style={{ width: `${Math.round(bar.fill * 100)}%`, borderRadius: "var(--radius-pill)", background: color, animationDelay: `${i * 60}ms` }} />
                   {bar.median !== null ? <span className="absolute top-[-3px] h-[14px] w-[2px]" data-testid={`room-median-${bar.position}`} style={{ left: `${Math.round(Math.min(1, Math.max(0, bar.median / 100)) * 100)}%`, background: "var(--color-text-secondary)" }} /> : null}
                 </span>
                 <span className="w-9 shrink-0 text-right text-title font-bold tabular-nums" style={{ color: "var(--color-text-primary)" }}>{bar.value}</span>

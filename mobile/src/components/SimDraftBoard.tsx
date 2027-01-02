@@ -6,8 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import EmptyState from './EmptyState';
-import Input from './Input';
-import SegmentedTabBar from './SegmentedTabBar';
+import { ListEmpty, ListSummary, ListToolbar, ShowMoreButton } from './ListControls';
 import { SkeletonCard } from './Skeleton';
 import { SimPlayerLine, createSimStyles, useSimDebounced } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -15,7 +14,7 @@ import { api } from '../lib/api';
 import { PLAYER_SEARCH_DEBOUNCE_MS } from '../lib/leaguePlayerSearch';
 import type { PlayerListTag } from '../lib/playerListRow';
 import type { BadgeKind } from '../lib/playerBadges';
-import { SIM_DRAFT_SORTS, simCycleSort, simSuppressedBadges } from '../lib/simDraft';
+import { SIM_DRAFT_SORTS, simSuppressedBadges } from '../lib/simDraft';
 import { SIM_WINDOW_STEP, simWindow } from '../lib/simLayout';
 import {
   SIM_PAGE_SIZE,
@@ -284,42 +283,11 @@ export function SimDraftBoard({
 
   return (
     <View style={common.stack}>
-      <View>
-        <Ionicons name="search-outline" size={18} color={colors.textTertiary} style={styles.searchIcon} />
-        <Input
-          value={text}
-          onChangeText={setText}
-          placeholder="Search players or NFL teams"
-          accessibilityLabel="Search players"
-          returnKeyType="search"
-          autoCorrect={false}
-          autoCapitalize="none"
-          clearButtonMode="while-editing"
-          style={styles.searchInput}
-        />
-      </View>
-      {/* One compact row: position filter and a one-tap sort cycle together (not a strip each). */}
-      <View style={styles.filterRow} testID="draft-filters">
-        <View style={styles.filterGrow}>
-          <SegmentedTabBar<string>
-            scrollable
-            options={[{ key: '', label: 'All' }, ...positions.map((p) => ({ key: p.value as string, label: p.label }))]}
-            active={filter.pos}
-            onChange={(key) => dispatch({ type: 'pos', value: key as SimPosFilter | '' })}
-          />
-        </View>
-        {showSort ? (
-        <PressableScale
-          onPress={() => dispatch({ type: 'sort', value: simCycleSort(filter.sort) })}
-          accessibilityRole="button"
-          accessibilityLabel={`Sort players, now ${SIM_DRAFT_SORTS.find((o) => o.value === filter.sort)?.label ?? 'ADP'}. Tap to change`}
-          style={styles.sortButton}
-        >
-          <AppText style={styles.sortText}>{SIM_DRAFT_SORTS.find((o) => o.value === filter.sort)?.label ?? 'ADP'}</AppText>
-          <Ionicons name="swap-vertical" size={14} color={colors.textSecondary} />
-        </PressableScale>
-        ) : null}
-      </View>
+      <ListToolbar
+        search={{ value: text, onChange: setText, label: 'Search players or NFL teams' }}
+        position={{ options: [{ label: 'All', value: '' }, ...positions.map((p) => ({ label: p.label, value: p.value as string }))], active: filter.pos, onChange: (key) => dispatch({ type: 'pos', value: key as SimPosFilter | '' }) }}
+        testID="draft-filters"
+      />
       {state === 'loading' && items.length === 0 ? (
         <SkeletonCard rows={6} />
       ) : state === 'error' ? (
@@ -334,31 +302,35 @@ export function SimDraftBoard({
           }}
         />
       ) : items.length === 0 ? (
-        <EmptyState icon="search-outline" title="No players left that match" subtitle="Try a different search or filter." />
+        filter.q.trim() || filter.pos ? (
+          <ListEmpty query={filter.q} position={filter.pos} filtersOn={filter.pos ? 1 : 0} onClearSearch={() => setText('')} onClearFilters={() => dispatch({ type: 'pos', value: '' })} />
+        ) : (
+          <EmptyState icon="search-outline" title="No players left" subtitle="Everyone has been drafted." />
+        )
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
           {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
-          <AppText style={common.muted} accessibilityLiveRegion="polite" announce={false}>
-            {total} player{total === 1 ? '' : 's'} left
-          </AppText>
+          <ListSummary<SimPlayerSort>
+            count={total}
+            position={filter.pos}
+            sort={showSort ? { value: filter.sort, options: SIM_DRAFT_SORTS, onChange: (value) => dispatch({ type: 'sort', value }), label: 'Sort players' } : undefined}
+          />
           <AppText style={styles.scaleNote}>Grade is the scouts' read of a player against the position: a letter, not an exact number.</AppText>
           {rows.shown.map((player) => (
             <SimDraftRow key={player.id} player={player} suppressBadges={suppressed} onOpen={onOpen} week={week} drafted={draftedIds?.includes(player.id)} actions={actions ? actions(player) : null} chipsExtra={chipsExtra ? chipsExtra(player) : undefined} />
           ))}
           {rows.remaining > 0 || Math.ceil(items.length / SIM_PAGE_SIZE) < simPageCount(total, SIM_PAGE_SIZE) ? (
-            <PressableScale
-              disabled={pageBusy}
-              onPress={() => {
+            <ShowMoreButton
+              pageSize={SIM_WINDOW_STEP}
+              remaining={Math.max(0, total - Math.min(visible, items.length))}
+              busy={pageBusy}
+              onShowMore={() => {
                 const step = simShowMoreStep({ loaded: items.length, remaining: rows.remaining, page: filter.page, total, busy: pageBusy });
                 if (step.page !== null) dispatch({ type: 'page', value: step.page });
                 if (step.retry) setPageRetry((n) => n + 1);
                 if (step.reveal) setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP });
               }}
-              accessibilityRole="button"
-              style={styles.showMore}
-            >
-              <AppText style={styles.showMoreText}>{pageBusy ? 'Loading' : `Show more (${Math.max(0, total - Math.min(visible, items.length))} left)`}</AppText>
-            </PressableScale>
+            />
           ) : null}
         </View>
       )}
@@ -374,14 +346,6 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       backgroundColor: colors.glassInset,
     },
-    filterRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    filterGrow: { flex: 1, minWidth: 0 },
-    sortButton: { minHeight: 44, minWidth: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.glassInset },
-    sortText: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
     scaleNote: { fontSize: FS.caption, color: colors.textTertiary, paddingBottom: 2 },
-    showMore: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-    showMoreText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
-    searchIcon: { position: 'absolute', left: 12, top: 13, zIndex: 1 },
-    searchInput: { paddingLeft: 38 },
   });
 }

@@ -2849,7 +2849,8 @@ a {
 }
 .fd-landing-dark .onboarding-field {
   inset: 0 0 0 -480px;
-  opacity: var(--field-opacity);
+  /* Words sit straight on this background (no card under them), so the lines run at under half strength here. */
+  opacity: calc(var(--field-opacity) * 0.4);
   background:
     repeating-linear-gradient(112deg, var(--field-line) 0px, var(--field-line) 3px, transparent 3px, transparent 96px),
     repeating-linear-gradient(112deg, var(--field-line-fine) 0px, var(--field-line-fine) 1.5px, transparent 1.5px, transparent 24px);
@@ -2861,6 +2862,7 @@ a {
   left: 0;
   width: 34%;
   height: 140%;
+  opacity: 0.4;
   pointer-events: none;
   background: linear-gradient(
     90deg,
@@ -3187,7 +3189,7 @@ a {
 /* Step flow top row: round Back, a thin progress bar, a plain Skip (StepProgress.tsx). */
 .onboarding-topbar--steps { gap: var(--space-md); }
 .step-progress { flex: 1 1 auto; height: var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); overflow: hidden; }
-.step-progress__fill { display: block; width: 100%; height: 100%; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--btn-main-from), var(--btn-main-to)); transform-origin: left center; transition: transform var(--motion-base) var(--ease-out); }
+.step-progress__fill { display: block; width: 100%; height: 100%; border-radius: var(--radius-pill); background: var(--color-accent); transform-origin: left center; transition: transform var(--motion-base) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .step-progress__fill { transition: none; } }
 /* A plain Skip (accent text, no pill), 44 tall, present on every step. */
 .onboarding-skip {
@@ -3210,11 +3212,6 @@ a {
 }
 /* Zach, 2026-10-18: the real FD mark (public/brand-mark-white.png) replaces
    the earlier placeholder gradient-square "FD" text box here. */
-.onboarding-mark {
-  width: 3.5rem;
-  height: 3.5rem;
-  object-fit: contain;
-}
 .onboarding-headline {
   margin: 0;
   font-size: var(--text-display);
@@ -3547,13 +3544,9 @@ a {
   background: var(--color-accent-soft) !important;
 }
 
-/* "Signal" onboarding refresh (2026-10-26): a slow cyan -> violet aurora
-   (--color-accent-strong / --color-diagnostic) behind the existing field
-   texture, glow on the mark, active progress segment and primary button, a
-   gradient on the key headline word, and a staggered rise on each step's
-   children. Scoped to .onboarding-shell so the landing page and app
-   background (which share .onboarding-field) are untouched. Mobile twin:
-   mobile/src/screens/OnboardingScreen.tsx (same hues and rhythm). */
+/* Onboarding steps: a staggered rise on each step's children and a quieter field behind the words. Scoped to .onboarding-shell so the
+   landing page and app background (which share .onboarding-field) are untouched. The aurora, gradient words and mark glow are gone
+   (2027-01-02). */
 @keyframes onboarding-aurora-drift {
   0% { transform: translate3d(-4%, -2%, 0) scale(1); }
   50% { transform: translate3d(4%, 3%, 0) scale(1.08); }
@@ -3562,18 +3555,6 @@ a {
 @keyframes onboarding-rise {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
   to { opacity: 1; transform: none; }
-}
-.onboarding-aurora {
-  position: absolute;
-  inset: -20% -10% auto -10%;
-  height: 80%;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(48% 55% at 28% 30%, color-mix(in srgb, var(--color-accent-strong) 38%, transparent), transparent 70%),
-    radial-gradient(46% 52% at 74% 22%, color-mix(in srgb, var(--color-diagnostic) 42%, transparent), transparent 70%);
-  filter: blur(36px);
-  animation: onboarding-aurora-drift 18s ease-in-out infinite;
 }
 .onboarding-shell .onboarding-field {
   opacity: 0.22;
@@ -3589,13 +3570,6 @@ a {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.onboarding-gradient {
-  background: linear-gradient(100deg, var(--color-accent) 0%, var(--color-accent-strong) 40%, var(--color-diagnostic) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
 /* The halo belongs to a LIVE primary button only. It used to hang on the last child, which is the disabled-reason wrapper span
    (never :disabled), so a disabled Continue glowed cyan. */
 .onboarding-footer > button:last-child:not(:disabled),
@@ -3603,26 +3577,15 @@ a {
 .onboarding-footer > :last-child > button:not(:disabled) {
   box-shadow: 0 0 24px color-mix(in srgb, var(--color-accent-strong) 45%, transparent);
 }
-.onboarding-slide > *,
-.onboarding-hero > * {
+.onboarding-slide > * {
   animation: onboarding-rise var(--motion-slow) var(--ease-out) both;
 }
-.onboarding-slide > :nth-child(2),
-.onboarding-hero > :nth-child(2) { animation-delay: 70ms; }
-.onboarding-slide > :nth-child(3),
-.onboarding-hero > :nth-child(3) { animation-delay: 140ms; }
-.onboarding-slide > :nth-child(4),
-.onboarding-hero > :nth-child(4) { animation-delay: 210ms; }
+.onboarding-slide > :nth-child(2) { animation-delay: 70ms; }
+.onboarding-slide > :nth-child(3) { animation-delay: 140ms; }
+.onboarding-slide > :nth-child(4) { animation-delay: 210ms; }
 .onboarding-slide > :nth-child(n + 5) { animation-delay: 280ms; }
-.onboarding-cards > * {
-  animation: onboarding-rise var(--motion-slow) var(--ease-out) both;
-}
-.onboarding-cards > :nth-child(2) { animation-delay: 90ms; }
 @media (prefers-reduced-motion: reduce) {
-  .onboarding-aurora,
-  .onboarding-slide > *,
-  .onboarding-hero > *,
-  .onboarding-cards > * {
+  .onboarding-slide > * {
     animation: none;
   }
 }
@@ -4290,13 +4253,7 @@ select optgroup {
 }
 
 /* Product-first hero (liquid glass, see docs/ui-patterns.md): headline, the real trade card, two paths, a free line, a
-   3-step strip. The brand mark lives in the site header only. Cyan -> indigo key phrase (--color-diagnostic), no red. */
-.lp-h1-accent {
-  background: linear-gradient(90deg, var(--color-accent), var(--color-diagnostic, #818cf8));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+   3-step strip. The brand mark lives in the site header only. */
 .lp-trade {
   display: flex;
   flex-direction: column;
@@ -4817,13 +4774,11 @@ main > header:has(> h1.sr-only:only-child) {
 
 /* Fantasy Sim desktop scaling. The game was tuned for phones; at laptop and
    desktop widths avatars/crests read as thumbnails and type as fine print.
-   --sim-scale grows PlayerAvatar/SimCrest photos; zoom lifts type and row
-   heights together. Phones (< 1024px) are untouched. */
-@media (min-width: 1024px) {
-  .sim-root { --sim-scale: 1.3; }
-}
+   Zoom lifts type, photos and row heights together. Photos used to grow a second time
+   (--sim-scale 1.3 / 1.45) while their columns did not, so they covered the names
+   beside them; the shared photo scale (lib/playerAnatomy) already sizes them. */
 @media (min-width: 1440px) {
-  .sim-root { --sim-scale: 1.45; zoom: 1.14; }
+  .sim-root { zoom: 1.14; }
 }
 /* Recap "Back to your team": a glass bar so it never reads as text overlapping the cards behind it. */
 @media (min-width: 768px) {
@@ -5194,21 +5149,6 @@ main > header:has(> h1.sr-only:only-child) {
   flex-direction: column;
   gap: var(--space-sm);
   padding: 0 var(--space-md) var(--space-sm);
-}
-.tps-filter-button {
-  flex-shrink: 0;
-  min-height: var(--control-min-height);
-  padding: 0 var(--space-md);
-  font-size: var(--text-label);
-  font-weight: 800;
-  border-radius: var(--radius-control);
-  border: var(--border-width-default) solid var(--color-border-strong);
-  color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--color-surface-raised) 45%, transparent);
-}
-.tps-filter-button[aria-expanded="true"] {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
 }
 .tps-body {
   position: relative;
@@ -6384,6 +6324,335 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   }
   .lv3-card {
     padding: 22px;
+  }
+}
+
+/* Front page v4 (2027-01-01, components/LandingHeroCard.tsx + LandingSections.tsx): the Sleeper username field is the hero itself.
+   Same glass panels and tokens as the rest of the landing. On this page only: no colour blobs behind it, no glow under the buttons
+   (the shared Button look is untouched), and the streaks of the animated background are kept faint so no line runs hard through text. */
+.lv4-home::before {
+  content: none;
+}
+.lv4-home {
+  --field-opacity: 0.32;
+}
+.lv4-home .btn-primary {
+  --btn-shadow: inset 0 1px 0 var(--btn-main-edge);
+}
+.lv4-home .lp.lv2 {
+  max-width: 60rem;
+}
+.lv4-hero {
+  align-items: start;
+}
+.lv4-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+.lv4-connect {
+  width: 100%;
+  max-width: 28rem;
+  min-width: 0;
+  scroll-margin-top: var(--space-lg);
+}
+.lv4-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+  padding: var(--space-lg);
+}
+.lv4-title {
+  margin: 0;
+  font-size: var(--text-title-sm);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+.lv4-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.lv4-input {
+  width: 100%;
+  font-size: var(--text-body-lg);
+}
+.lv4-help,
+.lv4-free,
+.lv4-note,
+.lv4-fine,
+.lv4-sub {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+.lv4-help {
+  margin-top: calc(var(--space-xs) * -1);
+}
+.lv4-free {
+  text-align: center;
+  color: var(--color-text-muted);
+}
+.lv4-status {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+.lv4-status:empty {
+  display: none;
+}
+.lv4-status p {
+  margin: 0;
+}
+.lv4-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+  text-align: center;
+}
+.lv4-other {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--color-text-primary);
+}
+.lv4-note {
+  color: var(--color-text-muted);
+}
+.lv4-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+.lv4-link:hover {
+  text-decoration: underline;
+}
+.lv4-account {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-text-secondary);
+}
+.lv4-week,
+.lv4-trade,
+.lv4-friends {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.lv4-week {
+  max-width: 28rem;
+  width: 100%;
+}
+.lv4-h2 {
+  font-size: clamp(1.5rem, 6.4vw, 2rem);
+}
+.lv4-verdict {
+  font-size: var(--text-body);
+}
+.lv4-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+  margin-top: var(--space-sm);
+  padding: var(--space-lg);
+  border-radius: 20px;
+}
+.lv4-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.lv4-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.lv4-row b,
+.lv4-row div > span {
+  display: block;
+}
+.lv4-row b {
+  font-size: var(--text-body-lg);
+  line-height: 1.25;
+}
+.lv4-row b.lv4-lead {
+  font-size: var(--text-title-sm);
+}
+.lv4-row div > span {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+.lv4-row--rule {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border);
+}
+.lv4-why {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+.lv4-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.lv4-side-label {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+.lv4-rule {
+  border-top: 1px solid var(--color-border);
+}
+.lv4-pick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 1.9rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+.lv4-example-tag {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+.lv4-fine {
+  color: var(--color-text-muted);
+}
+.lv4-wide-button {
+  align-self: flex-start;
+}
+.lv4-new {
+  margin: var(--space-xl) 0 0;
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.lv4-new b {
+  color: var(--color-text-primary);
+}
+.lv4-play {
+  min-width: 0;
+}
+.lv4-plans-cta {
+  align-items: flex-start;
+}
+[data-landing-signed-in] .lv4-hero {
+  display: block;
+}
+[data-landing-signed-in] .lv4-connect {
+  max-width: none;
+}
+@media (max-width: 899px) {
+  .lv4-wide-button {
+    align-self: stretch;
+  }
+}
+@media (min-width: 900px) {
+  .lv4-hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--space-3xl);
+    padding-top: var(--space-3xl);
+  }
+  .lv4-week {
+    justify-self: end;
+    padding-top: var(--space-xl);
+  }
+  .lv4-home .lv2-flow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3xl);
+    align-items: start;
+  }
+  .lv4-home .lv2-flow > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The not-found and error pages (components/StatusPage.tsx): the stadium picture under a dark wash, the landing's streaks on top, the
+   text left aligned and kept readable. */
+.status-page {
+  min-height: 70dvh;
+  justify-content: center;
+  padding: var(--space-3xl) var(--space-lg);
+  background:
+    linear-gradient(color-mix(in srgb, var(--color-bg) 78%, transparent), color-mix(in srgb, var(--color-bg) 88%, transparent)),
+    url("/landing/stadium-bg.jpg") center / cover no-repeat,
+    var(--color-bg);
+  --field-opacity: 0.3;
+}
+.status-page::before {
+  content: none;
+}
+.status-page-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+}
+.status-page-code {
+  margin: 0;
+  font-size: clamp(4.5rem, 24vw, 7.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+.status-page-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+}
+.status-page-line {
+  margin: 0;
+  font-size: var(--text-body-lg);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.status-page-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-md);
+  width: 100%;
+  margin-top: var(--space-lg);
+}
+.status-page-ref {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+@media (min-width: 640px) {
+  .status-page-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: auto;
   }
 }
 

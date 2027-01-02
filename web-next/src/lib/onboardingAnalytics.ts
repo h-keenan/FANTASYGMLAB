@@ -20,10 +20,10 @@ export function trackOnboarding(
   trackUse("onboarding", action, { props: { ...(props || {}) } });
 }
 
-export function trackOnboardingStepViewed(step: string, stepIndex: number): void {
+export function trackOnboardingStepViewed(step: string, stepIndex: number, extra?: { item_kind?: string }): void {
   if (viewedSteps.has(step)) return;
   viewedSteps.add(step);
-  trackOnboarding("step_viewed", { step, step_index: stepIndex });
+  trackUse("onboarding", "step_viewed", { props: { step, step_index: stepIndex, ...(extra || {}) } });
 }
 
 /** Experience picker value -> the funnel's new|expert split. Both

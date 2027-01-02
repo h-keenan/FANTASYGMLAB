@@ -35,5 +35,5 @@ export const OG_IMAGE = {
   url: "https://app.fantasygmlab.com/og-image.png",
   width: 1200,
   height: 630,
-  alt: "FantasyDesk: the trade your leaguemate would actually accept",
+  alt: "FantasyDesk: see if your trade is fair before you send it",
 };

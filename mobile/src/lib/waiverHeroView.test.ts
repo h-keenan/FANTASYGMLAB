@@ -35,7 +35,7 @@ describe('waiver row copy', () => {
     for (const text of [...Object.values(WAIVER_ROW_COPY), waiverRowSub({ position: 'WR', team: 'CIN' })]) assert.ok(!text.includes('\u2014'));
   });
   it('labels the Any position chip and names the sheet', () => {
-    assert.equal(waiverPositionChipLabel('ALL'), 'Any');
+    assert.equal(waiverPositionChipLabel('ALL'), 'All');
     assert.equal(waiverPositionChipLabel('TE'), 'TE');
     assert.equal(waiverSheetTitle('  '), 'Player');
   });
@@ -55,9 +55,10 @@ describe('Waivers screen structure (static)', () => {
     assert.equal((footer.match(/<Button /g) ?? []).length, 2);
     assert.match(footer, /variant=\{addNow \? 'ghost' : 'primary'\}/);
   });
-  it('filters with the shared Chip row and keeps the search and view toggle', () => {
-    assert.match(screen, /<Chip key=\{pos\}/);
-    assert.match(screen, /waiver-position-chips/);
+  it('filters with the shared list toolbar (search, one position control) and keeps the view toggle', () => {
+    assert.match(screen, /<ListToolbar/);
+    assert.match(screen, /Search free agents/);
+    assert.match(screen, /waiverPositionChipLabel\(pos\)/);
     assert.match(screen, /<ViewModeToggle/);
   });
   it('has no raw Pressable disclosure on the board', () => {

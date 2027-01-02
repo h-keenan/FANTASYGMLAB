@@ -4,7 +4,8 @@ import { useEffect } from "react";
 
 import { trackClientError } from "@/lib/analytics";
 import { reportError } from "@/lib/errorReporter";
-import { ErrorCard } from "@/components/ErrorCard";
+import { Button, ButtonLink } from "@/components/Button";
+import { StatusPage } from "@/components/StatusPage";
 
 /**
  * Launch-readiness pass, 2026-10-18: without this, an uncaught render
@@ -24,26 +25,23 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     reportError(error, { source: "app/error.tsx", digest: error.digest });
   }, [error]);
 
-  // The same card as every other failure (ErrorCard), on the page's own animated background (no solid slab of its own).
+  // The shared status layout (components/StatusPage.tsx), on the page's own animated background: the title, Try again and a way home.
   return (
-    <main className="flex flex-1 flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto">
-      <ErrorCard
-        testId="app-error"
-        title="Something went wrong"
-        body="This page didn't load. Your data is safe. If it keeps happening, reload the page."
-        extra={
-          error?.digest ? (
-            // Raw error.message can leak internals; the digest is an opaque id
-            // support can match to server logs.
-            <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="app-error-digest">
-              Reference: {error.digest}
-            </p>
-          ) : null
-        }
-        actionLabel="Try again"
-        onAction={reset}
-        help={{ topic: "error_state", detail: error?.digest ?? null }}
-      />
-    </main>
+    <StatusPage
+      testId="app-error"
+      title="Something went wrong"
+      body="This page didn't load. Your data is safe. If it keeps happening, reload the page."
+    >
+      <Button onClick={reset}>Try again</Button>
+      <ButtonLink href="/" variant="secondary">
+        Go to the home page
+      </ButtonLink>
+      {error?.digest ? (
+        // Raw error.message can leak internals; the digest is an opaque id support can match to server logs.
+        <p className="status-page-ref" data-testid="app-error-digest">
+          Reference: {error.digest}
+        </p>
+      ) : null}
+    </StatusPage>
   );
 }
