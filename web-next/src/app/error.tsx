@@ -4,7 +4,6 @@ import { useEffect } from "react";
 
 import { trackClientError } from "@/lib/analytics";
 import { reportError } from "@/lib/errorReporter";
-import { BRAND_NAME } from "@/lib/brand";
 import { ErrorCard } from "@/components/ErrorCard";
 
 /**
@@ -31,7 +30,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       <ErrorCard
         testId="app-error"
         title="Something went wrong"
-        body={`${BRAND_NAME} hit an unexpected problem. It's been logged and your data is safe. Try again, and if it keeps happening, reload the page.`}
+        body="This page didn't load. Your data is safe. If it keeps happening, reload the page."
         extra={
           error?.digest ? (
             // Raw error.message can leak internals; the digest is an opaque id

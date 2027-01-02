@@ -10211,7 +10211,7 @@ def test_gm_plan_combines_declared_stance_real_week_and_real_signals(monkeypatch
 
     trade_area = focus_by_key["trade_opportunities"]
     assert trade_area["status"] == "signal_found"
-    assert "youth" in trade_area["framing"].lower()
+    assert "younger" in trade_area["framing"].lower()
     assert trade_area["items"][0]["partner_team_name"] == "Team Two"
     assert trade_area["items"][0]["trade_confidence_label"] == "Strong"
 

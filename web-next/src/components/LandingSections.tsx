@@ -90,7 +90,7 @@ export function LandingAnswers() {
   return (
     <section aria-labelledby="lv3-answers-h" className="lv2-sec">
       <h2 id="lv3-answers-h" className="lv2-h2">
-        Answers, not just numbers.
+        Every answer comes with a reason.
       </h2>
       <div className="lv3-three">
         <div className="onboarding-glass lv3-card">
@@ -106,7 +106,6 @@ export function LandingAnswers() {
             </div>
           </div>
           <em className="lv3-good">You win this one</em>
-          <p>With the reason, for your roster.</p>
         </div>
         <div className="onboarding-glass lv3-card">
           <h3 className="lv3-eyebrow">Who should I pick up?</h3>
@@ -118,12 +117,11 @@ export function LandingAnswers() {
             </div>
             <em className="lv3-good">Best fit</em>
           </div>
-          <p>Ranked by what your team needs. For Sleeper leagues today.</p>
+          <p>Ranked by what your team needs. Sleeper only for now.</p>
         </div>
         <div className="onboarding-glass lv3-card">
           <h3 className="lv3-eyebrow">Where do I stand?</h3>
           <Meter label="Playoff chance" percent={playoffChance} />
-          <p>Your rank, your weak spots and what to do next.</p>
         </div>
       </div>
     </section>
@@ -159,7 +157,7 @@ export function LandingPlans() {
   return (
     <section aria-labelledby="lv2-terms-h" className="lv2-sec">
       <h2 id="lv2-terms-h" className="lv2-h2">
-        Free to start.
+        What's free and what's Pro
       </h2>
       <div className="onboarding-glass lv2-cmp">
         <table>

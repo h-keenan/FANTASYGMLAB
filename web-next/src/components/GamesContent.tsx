@@ -511,7 +511,6 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
     return (
       <EmptyState
         title="Pick'em is not open yet"
-        subtitle="Check back soon."
         actionLabel="Back to Today"
         onAction={() => router.push("/")}
       />

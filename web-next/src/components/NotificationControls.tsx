@@ -150,7 +150,7 @@ export function NotificationControls() {
       <div className="flex flex-col gap-2">
         <span className="text-sm font-semibold">Quiet hours</span>
         <div className="flex flex-col" style={{ border: BORDER }}>
-          <Row title="Pause notifications" description="Held, not lost: anything still relevant arrives after quiet hours end">
+          <Row title="Pause notifications" description="Alerts wait, and still-current ones arrive after quiet hours">
             <Toggle
               checked={prefs.quiet_hours_enabled}
               stateLabel={prefs.quiet_hours_enabled ? "On" : "Off"}

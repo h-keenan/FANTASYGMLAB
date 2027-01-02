@@ -85,7 +85,7 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
       <PillRow ariaLabel="Feed filter" variant="scroll" options={SIM_FEED_FILTERS.map((f) => ({ label: f.label, value: f.value }))} active={filter} onSelect={(v) => setFilter(v as SimFeedFilter)} />
       {showHero && featured ? <UpsetHero item={featured} names={names} onOpen={openStory} /> : null}
       {items.length === 0 ? (
-        <EmptyState title="Quiet so far" subtitle="Trades, waiver moves, upsets and streaks show up here once the season gets going." />
+        <EmptyState title="No league news yet" subtitle="It starts after the first week is played." />
       ) : shown.length === 0 && !showHero ? (
         <EmptyState title="Nothing here yet" subtitle="No stories of this kind so far this season." />
       ) : (
