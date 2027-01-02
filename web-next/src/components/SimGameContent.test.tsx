@@ -138,7 +138,7 @@ describe("SimGameContent", () => {
     expect(screen.getByRole("tab", { name: "Home" })).toHaveAttribute("aria-selected", "true");
     // The identity hero leads (crest, name, record, streak, rank, playoff chip), then this week's game card.
     const hero = screen.getByTestId("sim-identity-hero");
-    expect(within(hero).getByTestId("sim-crest")).toBeInTheDocument();
+    expect(within(hero).getByTestId("crest-team")).toBeInTheDocument();
     expect(within(hero).getByText("My Team")).toBeInTheDocument();
     expect(within(hero).getByTestId("sim-hero-record")).toHaveTextContent("2-1");
     expect(within(hero).getByTestId("sim-hero-streak")).toHaveAttribute("data-delta", "down");

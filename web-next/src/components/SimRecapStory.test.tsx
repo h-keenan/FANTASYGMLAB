@@ -93,7 +93,7 @@ describe("SimWeekRecapStory", () => {
   it("result page: sim team logos (never initials circles), names uncut, and no blank Grade chip when a player has no grade", () => {
     const noGrade = { ...recap, your_game: { ...recap.your_game!, starters: [{ slot: "QB", player: { ...player("q", "Quinn Moore", "QB"), grade: null }, pts: 25, flag: null }] } } as unknown as SimWeekRecap;
     render(<SimWeekRecapStory recap={noGrade} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={() => {}} onFixLineup={() => {}} />);
-    expect(screen.getAllByTestId("sim-crest").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByTestId("crest-team").length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByTestId("sim-team-identity").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("Grade")).not.toBeInTheDocument();
   });

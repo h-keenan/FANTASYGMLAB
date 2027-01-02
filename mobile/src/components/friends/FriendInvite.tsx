@@ -5,7 +5,7 @@ import AppText from '../AppText';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import Input from '../Input';
-import LeagueCrest from '../LeagueCrest';
+import Crest from '../Crest';
 import { Surface } from '../kit';
 import { useAuth } from '../../context/AuthContext';
 import { useThemeMode } from '../../context/ThemeModeContext';
@@ -192,14 +192,14 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
   return (
     <FriendScroll>
       <View style={styles.center}>
-        <LeagueCrest leagueId={code} name={preview.host_first_name || 'A'} size={56} />
+        <Crest kind="person" name={preview.host_first_name || 'A'} seed={`${code}-host`} size={56} />
         <AppText style={[styles.pageTitle, { textAlign: 'center' }]} accessibilityRole="header" testID="invite-title">{previewTitle(preview)}</AppText>
         <AppText style={[styles.body, { textAlign: 'center' }]}>{PREVIEW_BODY}</AppText>
       </View>
       <Surface open>
         <View style={styles.stack}>
           <View style={[styles.wrap, { alignItems: 'center' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <LeagueCrest leagueId={`${code}-host`} name={host} size={36} />
+            <Crest kind="person" name={host} seed={`${code}-host`} size={36} />
             {Array.from({ length: Math.min(3, Math.max(0, (preview.seats_filled ?? 1) - 1)) }, (_, i) => (
               <View key={i} style={[styles.plus, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
             ))}

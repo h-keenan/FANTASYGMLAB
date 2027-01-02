@@ -4,13 +4,11 @@ import { useState, type CSSProperties } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { SimFold, SimPlayerNameTap } from "@/components/SimGameParts";
-import { SimGlyph } from "@/components/SimGlyph";
 import { ToneBadge } from "@/components/ToneBadge";
 import { TrophyIcon } from "@/components/TrophyIcon";
 import {
   simAchievementColor,
   simAchievementDate,
-  simAchievementGlyph,
   simAchievementGroups,
   simAchievementLine,
   simAchievementProgressPct,
@@ -21,25 +19,38 @@ import {
   type SimTrophyRow,
 } from "@/lib/simAchievements";
 import { Collapse } from "@/components/ui/Presence";
-import { simStreakNumber } from "@/lib/simMoments";
+import { BADGE_GRID, BADGE_STROKE, badgeLook, badgeSymbol } from "@/lib/simBadge";
 import { ProgressFill } from "@/components/Motion";
 
-/** The round badge: a rarity-coloured ring around the glyph (muted and dashed while locked). Decorative; the row carries the name. */
-export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, "icon" | "rarity" | "tone" | "unlocked"> & Partial<Pick<SimAchievement, "key" | "detail" | "tier" | "progress">>; size?: number }) {
-  const streak = simStreakNumber(a);
-  const color = simAchievementColor(a);
+/**
+ * The round badge: one symbol per achievement key (lib/simBadge.ts), filled by rarity (epic gold, rare teal, common and every bad badge
+ * neutral, never red or green); locked is the same symbol in a muted outline. Decorative; the row carries the name and the rarity word.
+ */
+export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, "rarity" | "tone" | "unlocked"> & Partial<Pick<SimAchievement, "key" | "detail" | "tier" | "progress">>; size?: number }) {
+  const look = badgeLook(a);
+  const sym = badgeSymbol(a);
+  const locked = look.tone === "locked";
+  const ink = look.ink ?? (locked ? "var(--color-text-muted)" : "var(--color-text-secondary)");
   const style: CSSProperties = {
     width: size,
     height: size,
     borderRadius: "var(--radius-pill)",
-    color,
-    background: a.unlocked ? `color-mix(in srgb, ${color} 14%, transparent)` : "transparent",
-    boxShadow: `inset 0 0 0 2px color-mix(in srgb, ${color} ${a.unlocked ? 70 : 35}%, transparent)`,
-    opacity: a.unlocked ? 1 : 0.8,
+    color: ink,
+    background: look.fill ?? (locked ? "transparent" : "color-mix(in srgb, var(--color-text-muted) 20%, transparent)"),
+    boxShadow: locked ? "inset 0 0 0 2px var(--color-text-muted)" : undefined,
   };
+  const inner = Math.round(size * 0.58);
   return (
-    <span className="inline-flex shrink-0 items-center justify-center" style={style} aria-hidden="true" data-testid="achievement-badge" data-rarity={a.rarity} data-unlocked={a.unlocked ? "true" : "false"}>
-      {streak !== null ? <span className="font-extrabold tabular-nums" style={{ fontSize: Math.round(size * 0.46) }} data-testid="streak-number">{streak}</span> : <SimGlyph name={simAchievementGlyph(a.icon)} size={Math.round(size * 0.5)} />}
+    <span className="inline-flex shrink-0 items-center justify-center" style={style} aria-hidden="true" data-testid="achievement-badge" data-rarity={a.rarity} data-tone={look.tone} data-unlocked={a.unlocked ? "true" : "false"}>
+      {sym.kind === "number" ? (
+        <span className="font-extrabold tabular-nums" style={{ fontSize: Math.round(size * (sym.text.length > 1 ? 0.4 : 0.46)) }} data-testid="streak-number">{sym.text}</span>
+      ) : (
+        <svg width={inner} height={inner} viewBox={`0 0 ${BADGE_GRID} ${BADGE_GRID}`} fill="none" stroke="currentColor" strokeWidth={BADGE_STROKE} strokeLinecap="round" strokeLinejoin="round" focusable="false" data-testid="badge-symbol">
+          {sym.paths.map((p, i) => (
+            <path key={i} d={p.d} fill={p.mode === "fill" || p.mode === "both" ? "currentColor" : "none"} stroke={p.mode === "fill" ? "none" : "currentColor"} strokeWidth={p.w ?? BADGE_STROKE} />
+          ))}
+        </svg>
+      )}
     </span>
   );
 }

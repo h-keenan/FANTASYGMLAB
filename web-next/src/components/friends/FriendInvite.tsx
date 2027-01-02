@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { Input } from "@/components/Input";
-import { LeagueCrest } from "@/components/LeagueCrest";
+import { Crest } from "@/components/Crest";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
 import { Surface } from "@/components/ui/kit";
@@ -126,14 +126,14 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
   return (
     <main className="page-shell flex flex-col gap-4">
       <div className="flex flex-col items-center gap-3 text-center">
-        <LeagueCrest leagueId={`${code}-host`} name={host} size={56} />
+        <Crest kind="person" name={host} seed={`${code}-host`} size={56} />
         <h1 className="text-2xl font-extrabold" data-testid="invite-title">{previewTitle(preview)}</h1>
         <p className="text-sm" style={muted}>{PREVIEW_BODY}</p>
       </div>
       <Surface>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2" aria-hidden="true">
-            <LeagueCrest leagueId={`${code}-host`} name={host} size={36} />
+            <Crest kind="person" name={host} seed={`${code}-host`} size={36} />
             {Array.from({ length: Math.min(3, Math.max(0, (preview.seats_filled ?? 1) - 1)) }, (_, i) => (
               <span key={i} className="inline-flex h-9 w-9 rounded-full" style={{ background: "color-mix(in srgb, var(--color-text-primary) 14%, transparent)", border: "1px solid var(--color-border)" }} />
             ))}

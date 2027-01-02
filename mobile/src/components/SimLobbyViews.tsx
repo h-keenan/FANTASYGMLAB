@@ -14,6 +14,7 @@ import GridBackground from './GridBackground';
 import Input from './Input';
 import JoinWithCode from './JoinWithCode';
 import LeagueCrest from './LeagueCrest';
+import { SimTeamLogo } from './SimTeamIdentity';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import { InviteFriendsSheet } from './friends/InviteFriendsSheet';
 import { useFriendsCount } from './friends/useFriends';
@@ -638,7 +639,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         {shown.map((m, i) => (
           <ListRow
             key={`${i}-${m.team_name}`}
-            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
+            avatar={<SimTeamLogo name={m.team_name} size="card" />}
             title={m.team_name}
             subtitle={friendLobby ? (m.is_you ? 'You' : undefined) : m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}
             trailing={m.is_host ? <Tag label={FRIEND_COMMISSIONER} tone="accent" /> : undefined}

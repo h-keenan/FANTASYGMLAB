@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   simAchievementColor,
   simAchievementDate,
-  simAchievementGlyph,
   simAchievementGroups,
   simAchievementProgressPct,
   simAchievementsParts,
@@ -32,12 +31,6 @@ describe("colours", () => {
     expect(simAchievementColor(ach({ rarity: "common" }))).toBe("var(--color-success)");
     expect(simAchievementColor(ach({ rarity: "epic", unlocked: false }))).toBe("var(--color-text-muted)");
     for (const rarity of ["common", "rare"] as const) expect(simAchievementColor(ach({ rarity }))).not.toBe("var(--color-premium)");
-  });
-  it("maps every server icon to a glyph", () => {
-    for (const icon of ["trophy", "crown", "flame", "snow", "bolt", "shield", "target", "heart", "rocket", "fall", "star", "swap", "wand", "check", "calendar", "unknown"]) {
-      expect(typeof simAchievementGlyph(icon)).toBe("string");
-    }
-    expect(simAchievementGlyph("crown")).toBe("trophy");
   });
 });
 

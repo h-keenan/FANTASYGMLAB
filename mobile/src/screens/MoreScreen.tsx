@@ -34,7 +34,7 @@ import { ListRow, Surface } from '../components/kit';
 import ErrorState from '../components/ErrorState';
 import IconCircle from '../components/IconCircle';
 import LeagueCrest from '../components/LeagueCrest';
-import TeamAvatar from '../components/TeamAvatar';
+import Crest from '../components/Crest';
 import { basketballData } from '../lib/basketball';
 import { BB_COPY } from '../lib/basketballView';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
@@ -670,7 +670,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         {isGuest ? null : (
           <>
           <View style={styles.profileCard}>
-            <TeamAvatar avatarId={null} name={profileName} size={56} />
+            <Crest kind="person" name={profileName} size={56} />
             <View style={styles.profileText}>
               <AppText style={styles.profileName}>{profileName}</AppText>
               {me?.sleeper_username && (me.email || session?.user?.email) ? (

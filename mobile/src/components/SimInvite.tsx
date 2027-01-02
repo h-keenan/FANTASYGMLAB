@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Button from './Button';
 import { Icon } from './Icon';
-import LeagueCrest from './LeagueCrest';
+import { SimTeamLogo } from './SimTeamIdentity';
 import PositionBadge from './PositionBadge';
 import { SkeletonBlock, SkeletonRegion } from './Skeleton';
 import { Surface } from './kit';
@@ -130,11 +130,11 @@ export function InviteFeatures() {
 function Seats({ code, invite, styles, colors }: { code: string; invite: SimInviteData; styles: ReturnType<typeof createStyles>; colors: ThemeColors }) {
   return (
     <View style={styles.seats} accessible accessibilityLabel={`${invite.seats_filled ?? 0} of ${invite.teams ?? 0} seats taken`}>
-      {inviteSeats(invite).map((s, i) =>
+      {inviteSeats(invite).map((s) =>
         s.open ? (
           <View key={s.key} style={styles.openSeat}><Icon name="plus" size="sm" color={colors.textTertiary} /></View>
         ) : (
-          <LeagueCrest key={s.key} leagueId={`${code}-${i}`} name={s.name ?? '?'} size={SEAT} />
+          <SimTeamLogo key={s.key} name={s.name ?? '?'} size="card" />
         ),
       )}
     </View>

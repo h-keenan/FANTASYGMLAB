@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SIM_CELEBRATIONS_KEY, simCelebrationsParse, simCelebrationsSerialize, simBoardRows, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerPush, simBannerRemainingMs, simBannerSwipedUp, simMomentShortName, simPickBoardNote, simPickMomentGrade, simStreakNumber, simWeekStamp, simNoticePush, simNoticeAnnouncement, simNoticeStore } from "./simMoments";
+import { SIM_CELEBRATIONS_KEY, simCelebrationsParse, simCelebrationsSerialize, simBoardRows, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerPush, simBannerRemainingMs, simBannerSwipedUp, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, simNoticePush, simNoticeAnnouncement, simNoticeStore } from "./simMoments";
 
 const starter = (name: string, pts: number) => ({ player: { name }, pts, flag: null });
 
@@ -42,10 +42,7 @@ describe("Sim moments lib", () => {
     expect(simWeekStamp({ your_game: null })).toBeNull();
   });
 
-  it("a streak badge shows its count; no other badge does", () => {
-    expect(simStreakNumber({ key: "win_streak", detail: "5 wins in a row (through week 7)." })).toBe(5);
-    expect(simStreakNumber({ key: "loss_streak", detail: "8 losses in a row.", tier: 8 })).toBe(8);
-    expect(simStreakNumber({ key: "closest_win", detail: "Won by just 0.4" })).toBeNull();
+  it("shortens a player name", () => {
     expect(simMomentShortName("Marvin Harrison Jr.")).toBe("M. Harrison Jr.");
   });
 });

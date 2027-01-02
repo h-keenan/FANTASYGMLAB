@@ -2,21 +2,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { simCrestArt, simCrestLetter, simCrestSpec } from './simCrest.ts';
+import { CREST_INK, CREST_PALETTE, crestArt, crestColor, crestInitials } from './simCrest.ts';
 import { simChecklistProgress, simMarginLine, simRowEdge, simStandingsWindow, simStrengthNeedLine, simTrendText, simWinChanceLabel } from './simGame.ts';
 
-test('a team name always gets the same crest, and different teams differ', () => {
-  assert.deepEqual(simCrestSpec('Gridiron Ghosts'), simCrestSpec('  gridiron ghosts '));
-  const names = ['Gridiron Ghosts', 'Night Owls', 'Blitz Brigade', 'The Hail Marys', 'Dynasty Dogs', 'Red Zone Rebels', 'Waiver Wolves', 'Sunday Scaries', 'Fourth And Long', 'Pick Six', 'Trade Bait', 'Bye Week Bandits'];
-  assert.ok(new Set(names.map((n) => JSON.stringify(simCrestSpec(n)))).size >= 11);
+const lum = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].reduce((acc, v, i) => {
+    const c = v / 255;
+    return acc + (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i];
+  }, 0);
+};
+
+test('a key always gets the same crest colour, pinned like the web test so the platforms cannot drift', () => {
+  assert.equal(crestColor('Gridiron Ghosts'), crestColor('  gridiron ghosts '));
+  assert.deepEqual(['Granite Lake Otters', 'Work League', 'copperkid', '12345'].map(crestColor), ['#6a3fa0', '#0d6175', '#9a5b13', '#2f6b2f']);
 });
 
-test('the crest letter skips filler words and the art is a 64 box', () => {
-  assert.equal(simCrestLetter('The Hail Marys'), 'H');
-  assert.equal(simCrestLetter(''), '?');
-  const art = simCrestArt(simCrestSpec('Night Owls'));
-  assert.equal(art.viewBox, '0 0 64 64');
-  assert.ok(art.outline.startsWith('M'));
+test('every palette colour holds white initials at 4.5:1', () => {
+  for (const hex of CREST_PALETTE) assert.ok((lum(CREST_INK) + 0.05) / (lum(hex) + 0.05) >= 4.5, hex);
+});
+
+test('shape per kind, initials rules and the 64 box', () => {
+  const [team, league, person] = (['team', 'league', 'person'] as const).map((k) => crestArt(k, 'k', 'Granite Lake Otters', 40));
+  assert.equal(new Set([team.outline, league.outline, person.outline]).size, 3);
+  assert.equal(team.viewBox, '0 0 64 64');
+  assert.equal(team.text, 'GL');
+  assert.equal(person.text, 'G');
+  assert.equal(crestInitials('team', 'Granite Lake Otters', 20), 'G');
+  assert.equal(crestInitials('league', 'Work League'), 'WO');
+  assert.equal(crestInitials('team', ''), '?');
 });
 
 test('home dashboard helpers', () => {

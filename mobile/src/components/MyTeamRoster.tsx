@@ -6,7 +6,7 @@ import { IconTile } from './ExpandHeader';
 import GlassCard from './GlassCard';
 import HeroCard from './HeroCard';
 import InjuryChip from './InjuryChip';
-import LeagueCrest from './LeagueCrest';
+import TeamAvatar from './TeamAvatar';
 import PhotoRow from './PhotoRow';
 import PressableScale from './PressableScale';
 import { Collapse } from './Presence';
@@ -51,7 +51,8 @@ export function TeamHero({
       testID="team-hero"
       kicker={view.kicker ?? undefined}
       title={view.title}
-      leading={<LeagueCrest leagueId={leagueId} name={ranking?.team_name || leagueName} avatarUrl={ranking?.avatar_url} size={48} />}
+      // team-tap-exempt: the user's own team hero card, there is no other team sheet to open
+      leading={<TeamAvatar avatarId={ranking?.avatar_url} name={ranking?.team_name || leagueName} size={48} />}
       tag={view.tag ?? undefined}
       stats={view.tiles.map((t) => ({ value: t.value, label: t.label }))}
       primaryLabel={primary?.label}
