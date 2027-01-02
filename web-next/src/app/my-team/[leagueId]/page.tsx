@@ -13,6 +13,7 @@ import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
 import { MyTeamContent } from "@/components/MyTeamContent";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ErrorState } from "@/components/ErrorState";
+import { SettleGate } from "@/components/SettleGate";
 import { SkeletonModule, SkeletonRegion, SkeletonStatusHeader } from "@/components/Skeleton";
 import { PageTitle } from "@/components/PageTitle";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
@@ -21,7 +22,7 @@ import { useRouter } from "@/lib/useAppRouter";
 /** Reserves the final page's block heights so the content doesn't jump. */
 function MyTeamSkeleton({ leagueName }: { leagueName: string }) {
   return (
-    <main className="page-shell" aria-busy="true">
+    <main className="page-shell page-shell-app" aria-busy="true">
       <header className="flex flex-col gap-1">
         <PageTitle page="My Team" leagueName={leagueName} />
       </header>
@@ -99,6 +100,8 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
     "Couldn't load league rankings.",
   );
   const [keepers, setKeepers] = useState<KeepersResponse | null>(null);
+  // The keeper read has answered (data, failed, or this league has none): part of what the page waits for before it shows.
+  const [keepersAnswered, setKeepersAnswered] = useState(!leagueServes(leagueId, "/keepers"));
   const [keeperPenaltyError, setKeeperPenaltyError] = useState<string | null>(null);
   useEffect(() => {
     if (!leagueServes(leagueId, "/keepers")) return; // an imported league has no keeper settings to read
@@ -110,6 +113,9 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
       })
       .catch(() => {
         /* best-effort: keeper tags/candidates just don't render */
+      })
+      .finally(() => {
+        if (!cancelled) setKeepersAnswered(true);
       });
     return () => {
       cancelled = true;
@@ -140,7 +146,9 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
     if (rankingsLoad.state.status === "error") rankingsLoad.retry();
   };
 
+  // The needs, the league rankings and the keeper numbers shape the roster block, so the page waits for them (or the short deadline) and shows once.
   return (
+    <SettleGate ownAnswered={needsLoad.state.status !== "loading" && rankingsLoad.state.status !== "loading" && keepersAnswered} skeleton={<MyTeamSkeleton leagueName={leagueName} />}>
     <MyTeamContent
       leagueId={leagueId}
       leagueName={leagueName}
@@ -172,5 +180,6 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
       }}
       highlightPlayerId={highlightPlayerId}
     />
+    </SettleGate>
   );
 }
