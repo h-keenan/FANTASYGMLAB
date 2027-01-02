@@ -28,6 +28,12 @@ export function badgeSymbolPx(size: number): number {
   return Math.round(size * 0.64);
 }
 
+/** The font size of a number badge ("5", "2x", "W5", "W12"): smaller as the text gets longer so three characters still sit inside the circle at 28px. */
+export function badgeNumberPx(size: number, text: string): number {
+  const f = text.length <= 1 ? 0.46 : text.length === 2 ? 0.4 : text.length === 3 ? 0.33 : 0.28;
+  return Math.max(10, Math.round(size * f));
+}
+
 /** The stroke in grid units for a symbol drawn at `px`: never thinner than 1.7 device pixels, so lines stay crisp at 28px and 36px. */
 export function badgeStrokeWidth(px: number): number {
   return Math.max(BADGE_STROKE, Math.round(((1.7 * BADGE_GRID) / Math.max(1, px)) * 100) / 100);

@@ -18,7 +18,7 @@ import {
   type SimTrophyRow,
 } from "@/lib/simAchievements";
 import { Collapse } from "@/components/ui/Presence";
-import { BADGE_GRID, badgeLook, badgeStrokeWidth, badgeSymbolPx, badgeSymbol, badgeTagToken } from "@/lib/simBadge";
+import { BADGE_GRID, badgeLook, badgeNumberPx, badgeStrokeWidth, badgeSymbolPx, badgeSymbol, badgeTagToken } from "@/lib/simBadge";
 import { ProgressFill } from "@/components/Motion";
 
 /**
@@ -43,7 +43,7 @@ export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 
   return (
     <span className="inline-flex shrink-0 items-center justify-center" style={style} aria-hidden="true" data-testid="achievement-badge" data-rarity={a.rarity} data-tone={look.tone} data-unlocked={a.unlocked ? "true" : "false"}>
       {sym.kind === "number" ? (
-        <span className="font-extrabold tabular-nums" style={{ fontSize: Math.round(size * (sym.text.length > 1 ? 0.4 : 0.46)) }} data-testid="streak-number">{sym.text}</span>
+        <span className="font-extrabold tabular-nums" style={{ fontSize: badgeNumberPx(size, sym.text) }} data-testid="streak-number">{sym.text}</span>
       ) : (
         <svg width={inner} height={inner} viewBox={`0 0 ${BADGE_GRID} ${BADGE_GRID}`} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" focusable="false" data-testid="badge-symbol">
           {sym.paths.map((p, i) => (

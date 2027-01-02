@@ -15,7 +15,7 @@ const lum = (hex: string) => {
 
 test('a key always gets the same crest colour, pinned like the web test so the platforms cannot drift', () => {
   assert.equal(crestColor('Gridiron Ghosts'), crestColor('  gridiron ghosts '));
-  assert.deepEqual(['Granite Lake Otters', 'Work League', 'copperkid', '12345'].map(crestColor), ['#876a56', '#3b3c0f', '#612b35', '#3976b5']);
+  assert.deepEqual(['Granite Lake Otters', 'Work League', 'copperkid', '12345'].map(crestColor), ['#876a56', '#3b3c0f', '#963c00', '#3976b5']);
 });
 
 test('every palette colour holds white initials at 4.5:1', () => {

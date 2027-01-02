@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { BADGE_EPIC_FILL, BADGE_EPIC_INK, BADGE_FALLBACK, BADGE_RARE_FILL, BADGE_RARE_INK, BADGE_SYMBOLS, badgeLook, badgeStreakNumber, badgeStrokeWidth, badgeSymbolPx, badgeSymbol, badgeTagToken } from "./simBadge";
+import { BADGE_EPIC_FILL, BADGE_EPIC_INK, BADGE_FALLBACK, BADGE_RARE_FILL, BADGE_RARE_INK, BADGE_SYMBOLS, badgeLook, badgeStreakNumber, badgeNumberPx, badgeStrokeWidth, badgeSymbolPx, badgeSymbol, badgeTagToken } from "./simBadge";
 
 const lum = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
@@ -116,6 +116,14 @@ describe("badges read at list size", () => {
       const sym = BADGE_SYMBOLS[key];
       expect(sym.kind).toBe("art");
       if (sym.kind === "art") for (const p of sym.paths) expect(p.w ?? 1.9).toBeGreaterThanOrEqual(1.9);
+    }
+  });
+  it("a three-character streak (W10, L12) is set smaller so it sits inside the circle at 28 and 36px", () => {
+    for (const size of [28, 36]) {
+      const widest = (t: string) => badgeNumberPx(size, t) * 0.62 * t.length; // ~0.62em per bold digit or letter
+      expect(badgeNumberPx(size, "W10")).toBeLessThan(badgeNumberPx(size, "W5"));
+      expect(widest("W12")).toBeLessThanOrEqual(size * 0.78);
+      expect(widest("W5")).toBeLessThanOrEqual(size * 0.78);
     }
   });
 });

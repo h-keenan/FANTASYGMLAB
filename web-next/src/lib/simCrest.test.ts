@@ -39,7 +39,7 @@ describe("crest colour", () => {
     const app = readFileSync(path.resolve(__dirname, "../../../mobile/src/lib/simCrest.ts"), "utf8");
     expect(app).toBe(here);
     // Pinned in mobile/src/lib/simCrest.test.ts too: a change to the hash or palette fails both platforms' tests.
-    expect(["Granite Lake Otters", "Work League", "copperkid", "12345"].map(crestColor)).toEqual(["#876a56", "#3b3c0f", "#612b35", "#3976b5"]);
+    expect(["Granite Lake Otters", "Work League", "copperkid", "12345"].map(crestColor)).toEqual(["#876a56", "#3b3c0f", "#963c00", "#3976b5"]);
     expect([1, 2, 3, 12, 13, 25].map((n) => crestSlotLook(n))).toEqual([
       { fill: "#2a3a53", mark: "none" },
       { fill: "#3b3c0f", mark: "none" },

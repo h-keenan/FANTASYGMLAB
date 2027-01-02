@@ -35,7 +35,7 @@ export const CREST_PALETTE: readonly string[] = [
   "#527c2f",
   "#3834cc",
   "#586ad3",
-  "#612b35",
+  "#963c00",
 ];
 
 export const CREST_INK = "#ffffff";
