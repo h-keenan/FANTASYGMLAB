@@ -171,9 +171,12 @@ export default function HomeScreen({ navigation, route }: Props) {
   const { session, signOut, isGuest } = useAuth();
   const dialog = useDialog();
   const { showcaseMode } = useShowcaseMode();
-  const { consumeFirstLeagueTeamStanceRouting, consumeAddLeagueAfterOnboarding } = useOnboarding();
+  const { consumeFirstLeagueTeamStanceRouting, consumeAddLeagueAfterOnboarding, consumeAddLeagueHandoff } = useOnboarding();
   // "Connect my league" on the last first-run step lands here with the Add League sheet to open (read once, on mount).
   const [addLeagueFromOnboarding, setAddLeagueFromOnboarding] = useState(() => consumeAddLeagueAfterOnboarding());
+  // The platform tile (and Sleeper username) picked on the connect step: the sheet opens on it and looks the leagues up once.
+  const onboardingHandoff = useRef(addLeagueFromOnboarding ? consumeAddLeagueHandoff() : null);
+  const autoFindPending = useRef(false);
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
   const [leagues, setLeagues] = useState<SavedLeague[] | null>(null);
   // Archived leagues (saved_leagues.archived_at set): hidden from every list but still counted toward the plan cap.
@@ -740,12 +743,24 @@ export default function HomeScreen({ navigation, route }: Props) {
     navigation.setParams({ openAddLeague: undefined, connectPlatform: undefined });
     setAddLeagueFromOnboarding(false);
     // Reconnecting a saved league is not adding one, so the Free league cap does not apply (the server re-checks on save).
-    const connectPlatform = route.params?.connectPlatform;
-    setAddQuery(me?.sleeper_username ?? '');
+    const handoff = onboardingHandoff.current;
+    onboardingHandoff.current = null;
+    const connectPlatform = route.params?.connectPlatform ?? handoff?.platform;
+    const typed = handoff?.platform === 'sleeper' ? handoff.username?.trim() : '';
+    setAddQuery(typed || (me?.sleeper_username ?? ''));
+    autoFindPending.current = Boolean(typed);
     setAddOpen(true);
     if (connectPlatform) choosePlatform(connectPlatform);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot per param
   }, [openAddLeague, leagues]);
+
+  // Onboarding typed a Sleeper username: look the leagues up once the sheet is open with it, so it is not asked for twice.
+  useEffect(() => {
+    if (!autoFindPending.current || !addOpen || addPlatform !== 'sleeper' || !addQuery.trim()) return;
+    autoFindPending.current = false;
+    void findLeagues();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once per handoff
+  }, [addOpen, addPlatform, addQuery]);
 
   useEffect(() => {
     if (openAddLeague || focusStanding) autoNavigated.current = true;

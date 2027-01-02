@@ -15,7 +15,7 @@ export type LeaguePlatformKey = ConnectPlatformKey;
  * the name and a one-word hint. Tapping a tile hands the platform to the screen, which then shows only that platform's step.
  * Mirrors web-next's tile grid in SleeperImportForm.
  */
-export default function PlatformPicker({ onChange }: { onChange: (platform: LeaguePlatformKey) => void }) {
+export default function PlatformPicker({ onChange, selected }: { onChange: (platform: LeaguePlatformKey) => void; selected?: LeaguePlatformKey }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
@@ -23,9 +23,10 @@ export default function PlatformPicker({ onChange }: { onChange: (platform: Leag
       {CONNECT_PLATFORMS.map((option) => (
         <PressableScale
           key={option.key}
-          style={styles.tile}
+          style={[styles.tile, selected === option.key && styles.tileOn]}
           onPress={() => onChange(option.key)}
           accessibilityRole="button"
+          accessibilityState={selected === undefined ? undefined : { selected: selected === option.key }}
           accessibilityLabel={`${option.label}, ${option.hint}`}
           testID={`platform-tile-${option.key}`}
         >
@@ -53,6 +54,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
+    tileOn: { borderColor: colors.accent, borderWidth: 1.5 },
     title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     hint: { fontSize: FS.label, color: colors.textTertiary },
   });

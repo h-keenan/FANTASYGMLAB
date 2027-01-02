@@ -9,6 +9,8 @@ import { PlayerQuickView, StatGroup, type SimPqvSections } from "@/components/Pl
 import { ProspectReportForm, type ReportDraft, type ReportFlash } from "@/components/ProspectReportForm";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { ToneBadge } from "@/components/ToneBadge";
+import { ValueRing } from "@/components/ValueRing";
+import { overallRatingTint } from "@/lib/playerPresentation";
 import { WeeklyPointsPanel } from "@/components/WeeklyPointsChartLazy";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { api, type CollegeProspect } from "@/lib/api";
@@ -134,10 +136,9 @@ export function ProspectSheet({
         />
       ),
       heroGrade: (
-        <div className="pqv-stat-tile" data-testid="prospect-projected-tile">
-          <span className={`pqv-stat-tile-value${rating ? "" : " pqv-stat-tile-value--empty"}`} style={rating ? { color: "var(--color-accent)" } : undefined}>{rating ? rating.value : "N/A"}</span>
-          <span className="pqv-stat-tile-caption">Projected score</span>
-          {rating ? <ToneBadge label="Projected" color="var(--color-information)" size="xs" /> : <span className="pqv-stat-tile-note">{PROJECTED_EMPTY_REASON}</span>}
+        <div className="pqv-grade-ring" data-testid="prospect-projected-tile" title={rating ? "Projected score" : PROJECTED_EMPTY_REASON}>
+          <ValueRing percent={rating ? Math.max(0, Math.min(99, Math.round(rating.value))) : null} tint={rating ? overallRatingTint(rating.value) : undefined} display={rating ? String(rating.value) : "—"} ariaLabel={rating ? `Projected score ${rating.value}` : "Projected score, none yet"} size="md" />
+          <span className="sr-only">{rating ? "Projected score, projected" : `Projected score N/A. ${PROJECTED_EMPTY_REASON}`}</span>
         </div>
       ),
       heroTiles: [lastTile, { label: "Class", value: classShort(classYear) ?? "N/A", note: prospect.draft_year ? `Eligible ${prospect.draft_year}` : "" }],

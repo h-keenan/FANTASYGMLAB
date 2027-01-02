@@ -18,10 +18,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AgeGate from '../components/AgeGate';
 import { SkeletonText } from '../components/Skeleton';
-import BrandMark from '../components/BrandMark';
 import ContentSections, { type ContentSection } from '../components/ContentSections';
 import GridBackground from '../components/GridBackground';
-import ScoreboardHero from '../components/ScoreboardHero';
+import { WelcomeSample } from '../components/OnboardingSamples';
+import Svg, { Path } from 'react-native-svg';
 import legalContent from '../data/legalContent.json';
 import { legalPagesFor, type LegalContentFile } from '../lib/legalPages';
 import { useAuth } from '../context/AuthContext';
@@ -29,7 +29,7 @@ import { hasPassedAgeGate } from '../lib/ageGate';
 import { isAppleAuthAvailable, signInWithApple } from '../lib/appleAuth';
 import { trackUse } from '../lib/analytics';
 import { SESSION_ENDED_NOTICE } from '../lib/sessionEnded';
-import { AUTH_PROMISE_LINE, SAMPLE_TRY_LABEL } from '../lib/sampleLeague';
+import { SAMPLE_TRY_LABEL } from '../lib/sampleLeague';
 import { HAVE_ACCOUNT_LABEL, ONBOARDING_CARDS, WELCOME_CTA } from '../lib/onboardingFlow';
 import { continueWithEmail, PASSWORD_HINT } from '../lib/emailSignIn';
 import { useGoogleSignIn } from '../lib/useGoogleSignIn';
@@ -62,6 +62,34 @@ function TextLink({ label, onPress, block = false, accent = false }: { label: st
       >
         {label}
       </AppText>
+    </PressableScale>
+  );
+}
+
+const LOGIN_SUBTITLE = 'New here? The same steps create your free account.';
+
+/** Google's own "Continue with Google" button: its dark theme button on a dark page, its light one on a light page, with the four-colour G. */
+function GoogleButton({ onPress, disabled, loading }: { onPress: () => void; disabled?: boolean; loading?: boolean }) {
+  const { isDark } = useThemeMode();
+  const bg = isDark ? '#131314' : '#ffffff';
+  const ink = isDark ? '#e3e3e3' : '#1f1f1f';
+  const border = isDark ? '#8e918f' : '#747775';
+  return (
+    <PressableScale
+      onPress={onPress}
+      disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel="Continue with Google"
+      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
+      style={{ alignSelf: 'stretch', height: 48, borderRadius: radii.pill, borderWidth: 1, borderColor: border, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, opacity: disabled ? 0.5 : 1 }}
+    >
+      <Svg width={18} height={18} viewBox="0 0 48 48">
+        <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+        <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+        <Path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+        <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+      </Svg>
+      <AppText style={{ fontSize: FS.body, fontWeight: '600', color: ink }}>Continue with Google</AppText>
     </PressableScale>
   );
 }
@@ -259,13 +287,16 @@ export default function LoginScreen() {
     const card = ONBOARDING_CARDS.welcome;
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]} testID="login-welcome">
-        <ScoreboardHero />
-        <View style={[styles.welcomeCopy]}>
-          <AppText style={styles.welcomeTitle} accessibilityRole="header">
-            {card.title}
-          </AppText>
-          <AppText style={styles.welcomeBody}>{card.body}</AppText>
-        </View>
+        <GridBackground />
+        <ScrollView contentContainerStyle={[styles.welcomeScroll, { paddingTop: insets.top + spacing.xl }]} showsVerticalScrollIndicator={false}>
+          <WelcomeSample />
+          <View style={styles.welcomeCopy}>
+            <AppText style={styles.welcomeTitle} accessibilityRole="header">
+              {card.title}
+            </AppText>
+            <AppText style={styles.welcomeBody}>{card.body}</AppText>
+          </View>
+        </ScrollView>
         <View style={[styles.welcomeFooter, { paddingBottom: insets.bottom + spacing.lg }]}>
           <Button
             label={WELCOME_CTA}
@@ -294,17 +325,16 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
-        <BrandMark width={112} style={styles.brandMark} />
-        <AppText style={styles.title}>FantasyDesk</AppText>
-        <AppText style={styles.subtitle}>
+        <AppText style={styles.title} accessibilityRole="header">
           {resetMode
             ? 'Reset your password'
             : step === 'email'
-              ? AUTH_PROMISE_LINE
+              ? 'Log in'
               : step === 'check-email'
                 ? 'Check your email'
-                : 'Create your account or sign in'}
+                : 'Enter your password'}
         </AppText>
+        {step === 'email' && !resetMode ? <AppText style={styles.subtitle}>{LOGIN_SUBTITLE}</AppText> : <View style={styles.titleGap} />}
 
         {shownError ? <AppText style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">{shownError}</AppText> : null}
         {notice || sessionEnded ? <AppText style={styles.notice} accessibilityLiveRegion="polite">{notice ?? SESSION_ENDED_NOTICE}</AppText> : null}
@@ -342,27 +372,25 @@ export default function LoginScreen() {
                 buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
                 // Apple's own rule: a white button on a dark page, a black one on a light page (white on white was invisible).
                 buttonStyle={isDark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                cornerRadius={radii.sm}
+                cornerRadius={24}
                 style={styles.appleButton}
                 onPress={onApplePress}
               />
             ) : null}
             {google.available ? (
-              <Button
-                label="Continue with Google"
+              <GoogleButton
                 onPress={() => {
                   setError(null);
                   void google.signIn();
                 }}
                 disabled={!google.ready}
                 loading={google.submitting}
-                style={styles.socialButton}
               />
             ) : null}
             {appleAvailable || google.available ? (
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <AppText style={styles.dividerText}>or use email</AppText>
+                <AppText style={styles.dividerText}>or</AppText>
                 <View style={styles.dividerLine} />
               </View>
             ) : null}
@@ -383,7 +411,7 @@ export default function LoginScreen() {
               value={email}
               onChangeText={setEmail}
             />
-            <Button label="Continue" variant="secondary" onPress={() => setStep('password')} disabled={!email.trim()} disabledReason={!email.trim() ? 'Enter your email to continue' : undefined} style={styles.button} />
+            <Button label="Continue" onPress={() => setStep('password')} disabled={!email.trim()} disabledReason={!email.trim() ? 'Enter your email to continue' : undefined} style={styles.button} />
             {/* A way to look around above the fold: no account wall before any value (first-time-user audit F2). */}
             <TextLink label={SAMPLE_TRY_LABEL} onPress={() => navigation.navigate('SampleLeague')} />
             <TextLink label={JOIN_LEAGUE_COPY.signedOut} onPress={() => setCodeOpen(true)} />
@@ -406,8 +434,12 @@ export default function LoginScreen() {
           </>
         ) : (
           <>
-            <TextLink block label={`\u2190 ${email.trim()}`} onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
-            <AppText style={styles.hint}>{PASSWORD_HINT}</AppText>
+            <View style={styles.emailRow}>
+              <View style={styles.emailChip}>
+                <AppText numberOfLines={1} ellipsizeMode="middle" style={styles.emailChipText}>{email.trim()}</AppText>
+              </View>
+              <TextLink label="Change" accent onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
+            </View>
             <AppText style={styles.fieldLabel}>Password</AppText>
             <PasswordInput
               style={styles.input}
@@ -419,8 +451,10 @@ export default function LoginScreen() {
               value={password}
               onChangeText={setPassword}
             />
+            <AppText style={styles.hint}>{PASSWORD_HINT}</AppText>
             <Button label="Continue" onPress={submit} disabled={!email.trim() || !password} disabledReason={!email.trim() ? 'Enter your email to continue' : !password ? 'Enter your password to continue' : undefined} loading={submitting} style={styles.button} />
             <TextLink
+              accent
               label="Forgot password?"
               onPress={() => {
                 setResetMode(true);
@@ -451,10 +485,6 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,
   },
-  brandMark: {
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
   title: {
     ...typography.title,
     lineHeight: 40,
@@ -474,7 +504,10 @@ function createStyles(colors: ThemeColors) {
     height: 48,
     marginBottom: spacing.sm,
   },
-  socialButton: { alignSelf: 'stretch' },
+  titleGap: { height: spacing.lg },
+  emailRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  emailChip: { flexShrink: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.border, backgroundColor: colors.glassInset },
+  emailChipText: { fontSize: FS.body, color: colors.textPrimary },
   dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.md },
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   dividerText: { color: colors.textTertiary, fontSize: FS.label, marginHorizontal: spacing.sm },
@@ -482,7 +515,9 @@ function createStyles(colors: ThemeColors) {
   hint: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.md },
   checkEmailBody: { fontSize: FS.bodyLg, color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.md },
   fieldLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary, marginBottom: spacing.xs },
-  welcomeCopy: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.sm },
+  // Sits low, right above the buttons, the way the picture was drawn; the field behind shows above it.
+  welcomeScroll: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: spacing.xl, paddingBottom: spacing.lg },
+  welcomeCopy: { gap: spacing.sm, marginTop: spacing.lg },
   welcomeTitle: { fontSize: FS.display, lineHeight: 40, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary },
   welcomeBody: { fontSize: FS.bodyLg, lineHeight: 24, color: colors.textSecondary },
   welcomeFooter: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg },

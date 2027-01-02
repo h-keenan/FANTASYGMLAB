@@ -7,8 +7,16 @@ import { test } from 'node:test';
 const ROOT = join(import.meta.dirname, '..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
-test('the Connect button finishes through completeOnboardingToAddLeague', () => {
-  assert.match(read('screens/OnboardingScreen.tsx'), /label=\{CONNECT_CTA\} onPress=\{\(\) => finish\(completeOnboardingToAddLeague\)\}/);
+test('the Connect <platform> button finishes through completeOnboardingToAddLeague, handing over the picked platform', () => {
+  const screen = read('screens/OnboardingScreen.tsx');
+  assert.match(screen, /finish\(\(\) =>\s*completeOnboardingToAddLeague\(\{ platform: connectPlatform,/);
+  assert.match(screen, /<Button label=\{`Connect \$\{connectPlatformLabel\(connectPlatform\)\}`\} onPress=\{connectPicked\} \/>/);
+});
+
+test('Home reads the handoff once and looks the Sleeper username up without asking twice', () => {
+  const home = read('screens/HomeScreen.tsx');
+  assert.match(home, /consumeAddLeagueHandoff\(\)/);
+  assert.match(home, /autoFindPending\.current = Boolean\(typed\)/);
 });
 
 test('Home consumes the one-shot and opens the sheet through the same path as the openAddLeague param', () => {

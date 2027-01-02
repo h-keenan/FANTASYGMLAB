@@ -17,7 +17,7 @@ import { type UsageProfile,
 import { Button, ButtonLink } from "@/components/ui/kit";
 import { AwardsStrip, BioGrid, StatGroup, SubRatingRow } from "@/components/PlayerQuickView";
 import { PillRow } from "@/components/PillRow";
-import { DecisionFitCard } from "@/components/PlayerHeroHeader";
+import { DecisionFitCard } from "@/components/DecisionFitCard";
 import { PlayerHeroPanel } from "@/components/player/PlayerHeroPanel";
 import { PlayerSectionRows } from "@/components/player/PlayerSectionRows";
 import { PlayerStatTiles } from "@/components/player/PlayerStatTiles";

@@ -590,7 +590,7 @@ function scoreboardFacts(matchup: MatchupResponse) {
  */
 const EMPTY_FEED: ReturnType<typeof liveFeedStore.events> = [];
 
-function MatchupHero({
+export function MatchupHero({
   matchup,
   mine,
   opponent,
@@ -607,7 +607,8 @@ function MatchupHero({
   mine: MatchupSide;
   opponent: MatchupSide;
   onOpenPlayer: (player: MatchupSwingPlayer) => void;
-  onOpenLineup: () => void;
+  /** Absent in the sample league, which has no lineup page to open. */
+  onOpenLineup?: () => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -650,7 +651,7 @@ function MatchupHero({
     : undefined;
   return (
     <>
-      <MatchupHeroCard model={model} sides={leagueId ? matchupScoreSides(mine, opponent, leagueId, leagueName ?? '') : undefined} headline liveSections={liveSections} onOpenPlayer={onOpenPlayer} action={<Button label="Open lineup" onPress={onOpenLineup} />} testID="matchup-hero" />
+      <MatchupHeroCard model={model} sides={leagueId ? matchupScoreSides(mine, opponent, leagueId, leagueName ?? '') : undefined} headline liveSections={liveSections} onOpenPlayer={onOpenPlayer} action={onOpenLineup ? <Button label="Open lineup" onPress={onOpenLineup} /> : undefined} testID="matchup-hero" />
       {myPct == null ? (
         <AppText style={styles.oddsUnavailable}>{winProbabilityUnavailableMessage(matchup)}</AppText>
       ) : imputedCaveat(matchup.win_probability) ? (
@@ -809,7 +810,7 @@ function Insights({ matchup, platform }: { matchup: MatchupResponse; platform: s
   );
 }
 
-function LineupComparison({
+export function LineupComparison({
   matchup,
   view,
   onViewChange,
@@ -822,8 +823,9 @@ function LineupComparison({
   view: LineupView;
   onViewChange: (view: LineupView) => void;
   onPressPlayer: (player: LineupPlayer) => void;
-  leagueId: string;
-  planner: ReturnType<typeof useLineupPlanner>;
+  /** Absent in the sample league (no league, so no planner). */
+  leagueId?: string;
+  planner?: ReturnType<typeof useLineupPlanner>;
   ageSeconds?: number | null;
 }) {
   const { colors } = useThemeMode();
@@ -833,8 +835,8 @@ function LineupComparison({
   const opponent = matchup.opponent!;
   const bestBall = matchup.best_ball === true;
   const actual = view === 'actual';
-  const plan = planner.plan;
-  const canPlan = !bestBall && plannerBase(matchup, view) != null;
+  const plan = planner?.plan ?? null;
+  const canPlan = Boolean(planner && leagueId) && !bestBall && plannerBase(matchup, view) != null;
   const rows = useMemo(() => (plan
     ? lineupComparisonRows(
         plan.starters ?? [],
@@ -890,11 +892,11 @@ function LineupComparison({
           error={plan.error ?? null}
           baselinePct={plan.baselinePct ?? null}
           currentPct={winPercent(plan.result?.win_probability)}
-          leagueId={leagueId}
-          onEdit={() => planner.start(view)}
-          onReset={planner.resetToSuggested}
-          onDone={planner.exit}
-          onRetry={planner.retry}
+          leagueId={leagueId!}
+          onEdit={() => planner!.start(view)}
+          onReset={planner!.resetToSuggested}
+          onDone={planner!.exit}
+          onRetry={planner!.retry}
         />
       ) : bestBall ? null : (
         <View style={styles.lineupControls}>
@@ -906,7 +908,7 @@ function LineupComparison({
             onChange={(label) => onViewChange(LINEUP_VIEW_OPTIONS.find((o) => o.label === label)!.value)}
             testID="matchup-lineup-view"
           />
-          {canPlan ? <Button label="Plan lineup" variant="secondary" size="sm" onPress={() => planner.start(view)} /> : null}
+          {canPlan ? <Button label="Plan lineup" variant="secondary" size="sm" onPress={() => planner!.start(view)} /> : null}
         </View>
       )}
       {rows.length === 0 ? (
@@ -928,7 +930,7 @@ function LineupComparison({
                         ? rows.slice(0, slot.index).filter((r) => r.slot === slot.slot && r.mine === 'empty').length
                         : 0;
                     const editIndex = slotIndexFor(plan.slots, slot.row.mine, slot.slot, emptyOrdinal);
-                    return editIndex >= 0 ? () => void planner.openSlot(editIndex) : undefined;
+                    return editIndex >= 0 ? () => void planner!.openSlot(editIndex) : undefined;
                   }
                 : undefined
             }

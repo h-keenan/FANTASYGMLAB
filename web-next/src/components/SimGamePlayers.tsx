@@ -22,8 +22,10 @@ import { api } from "@/lib/api";
 import { SIM_WINDOW_STEP, simWindow } from "@/lib/simLayout";
 import { simSuppressedBadges } from "@/lib/simDraft";
 import { simShowsGrades, simShowsProjections, type SimCaps } from "@/lib/simSource";
+import { QuickFactCard, type QuickFact } from "@/components/QuickFactCard";
 import { realHeroTiles } from "@/lib/simReal";
 import { simWeeklySeries, simAvailabilityLine, simHeaderTags, simHeroGrade, simHeroTiles, simOutlookTiles, simProfileRead, simRosLine } from "@/lib/simPlayerSheet";
+import { simAdviceSentence } from "@/lib/playerQuickTop";
 import { PLAYER_SEARCH_DEBOUNCE_MS } from "@/lib/leaguePlayerSearch";
 import {
   SIM_PAGE_SIZE,
@@ -40,8 +42,6 @@ import {
   simInjuryStatus,
   simIfStartsHint,
   simPlayerTags,
-  simOwnerLabel,
-  simOwnerTone,
   simRoleBadge,
   simPageCount,
   simShowMoreStep,
@@ -325,11 +325,13 @@ function useSimPlayerDetail(gameId: string, playerId: string): SimPlayerDetailSt
 export function simPqvSections(gameId: string, player: SimGamePlayer, detail: SimPlayerDetailState, actions?: ReactNode, seasonLabel?: string | null, real?: { playerId: string; asOf: number }, caps?: Pick<SimCaps, "projections" | "grades" | "real">): SimPqvSections {
   const model = caps ? simShowsProjections(caps) : true;
   return {
-    overview: <SimOverviewSection player={player} detail={detail} actions={actions} seasonLabel={seasonLabel} model={model} />,
+    overview: <SimOverviewSection player={player} detail={detail} seasonLabel={seasonLabel} model={model} />,
     noMarket: caps?.real === true,
+    advice: model ? simAdviceSentence(player) : null,
+    actions,
     heroGrade: caps && !simShowsGrades(caps) ? undefined : <GradeTile grade={simHeroGrade(player)} />,
     outlook: <SimOutlookSection player={player} detail={detail} seasonLabel={seasonLabel} model={model} />,
-    heroTiles: model ? simHeroTiles(player) : realHeroTiles(player),
+    heroTiles: model ? simHeroTiles(player, detail.data?.ros ?? null) : realHeroTiles(player),
     scouting: detail.data?.scouting ? <SimScoutingSections profile={detail.data.scouting} /> : undefined,
     history: <SimPlayerHistory gameId={gameId} playerId={player.id} />,
     depthChart: detail.data ? (detail.data.depth_chart ?? null) : detail.failed ? null : undefined,
@@ -342,17 +344,15 @@ export function simPqvSections(gameId: string, player: SimGamePlayer, detail: Si
   };
 }
 
-function SimOverviewSection({ player, detail, actions, seasonLabel, model = true }: { player: SimGamePlayer; detail: SimPlayerDetailState; actions?: ReactNode; seasonLabel?: string | null; /** False in a real league: no scouting read from the model's age curve. */ model?: boolean }) {
+function SimOverviewSection({ player, detail, seasonLabel, model = true }: { player: SimGamePlayer; detail: SimPlayerDetailState; seasonLabel?: string | null; /** False in a real league: no scouting read from the model's age curve. */ model?: boolean }) {
   const body = detail.data;
   const status = simPlayerStatusLabel(player);
   const ros = body?.ros ?? null;
-  const tiles = [
-    // "This week", ADP and the grade live in the sheet header (hero tiles + grade tile); not repeated or left empty here.
-    ros
-      ? { label: "Rest of season", value: `${simFmtPts(ros.mean)} ppg`, note: `${simFmtPts(ros.floor)}-${simFmtPts(ros.ceiling)}`, percentile: null }
-      : null,
-    { label: seasonLabel || "This season", value: simFmtPts(player.season_points ?? 0), note: `${player.games ?? 0} games${player.ppg != null ? ` · ${simFmtPts(player.ppg)} ppg` : ""}`, percentile: null },
-  ].filter((t): t is { label: string; value: string; note: string; percentile: null } => t != null);
+  const facts: QuickFact[] = [
+    // "This week", rest of season, ADP and the grade live in the sheet header (numbers row + grade ring); not repeated here. A real league has no projection, so its rest-of-season row stays.
+    ...(ros && !model ? [{ label: "Rest of season", value: `${simFmtPts(ros.mean)} ppg`, note: `${simFmtPts(ros.floor)}-${simFmtPts(ros.ceiling)}` }] : []),
+    { label: seasonLabel || "This season", value: `${simFmtPts(player.season_points ?? 0)} pts`, note: `${player.games ?? 0} games${player.ppg != null ? ` · ${simFmtPts(player.ppg)} ppg` : ""}` },
+  ];
 
   return (
     <div className="flex flex-col gap-3 pt-2" data-testid="sim-player-overlay">
@@ -361,15 +361,13 @@ function SimOverviewSection({ player, detail, actions, seasonLabel, model = true
           <h3>In this game</h3>
           <span className="flex items-center gap-1 mb-2">
             {status ? <SimToneBadge label={status.label} tone={status.tone} /> : null}
-            {player.owner ? <SimToneBadge label={simOwnerLabel(player.owner)} tone={simOwnerTone(player.owner)} /> : null}
             {simRoleBadge(player) ? <SimToneBadge label={simRoleBadge(player)!.label} tone={simRoleBadge(player)!.tone} /> : null}
           </span>
         </div>
-        <StatGroup title="In this game" items={tiles} hideTitle />
+        <QuickFactCard facts={facts} testId="sim-in-game-facts" />
         {simIfStartsHint(player) ? (
           <span className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="sim-if-starts">{simIfStartsHint(player)}</span>
         ) : null}
-        {actions ? <div className="flex flex-wrap gap-2 pt-2">{actions}</div> : null}
       </section>
       {(body?.player?.attributes ?? []).length > 0 ? (
         <section className="pqv-stat-season" data-testid="sim-attributes">
@@ -416,7 +414,7 @@ function SimProfileSection({ player }: { player: SimGamePlayer }) {
           {read.chips.map((c) => <SimToneBadge key={c.key} label={c.label} tone="muted" />)}
         </span>
       </div>
-      <StatGroup title="Scouting read" items={read.tiles} hideTitle />
+      <QuickFactCard facts={read.tiles.map((t) => ({ label: t.label, value: t.value, note: t.note || undefined }))} testId="sim-profile-facts" />
       <ul className="flex flex-col gap-1.5 pt-2">
         {read.lines.map((line) => (
           <li key={line} className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{line}</li>

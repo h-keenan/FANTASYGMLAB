@@ -9,8 +9,10 @@ import {
   ADVANCED_STEPS,
   BEGINNER_STEPS,
   PRE_LEVEL_STEPS,
-  SPORT_CHOICES,
-  SPORTS_SHOWN,
+  HOW_SAMPLE,
+  WELCOME_SAMPLE,
+  progressFor,
+  resumeStepAlias,
   LEVEL_CHOICES,
   NFL_TEAMS,
   ONBOARDING_CARDS,
@@ -34,9 +36,28 @@ describe("onboardingFlow (shared by web and mobile)", () => {
     expect(stepsForPath("advanced")).toEqual(ADVANCED_STEPS);
   });
 
-  it("beginners get the teaching cards and practice season, advanced users skip them; both end plans then connect", () => {
-    expect(BEGINNER_STEPS).toEqual(["welcome", "level", "sports", "team", "roles", "how", "practice", "plans", "connect"]);
-    expect(ADVANCED_STEPS).toEqual(["welcome", "level", "team", "plans", "connect"]);
+  it("beginners pick a team, see one game become points, see plans, then choose where to start; advanced users go plans then connect", () => {
+    expect(BEGINNER_STEPS).toEqual(["welcome", "level", "team", "how", "plans", "start", "connect"]);
+    expect(ADVANCED_STEPS).toEqual(["welcome", "level", "plans", "connect"]);
+    // Plans stay in sign-up right before the last step.
+    expect(BEGINNER_STEPS.indexOf("plans")).toBe(BEGINNER_STEPS.indexOf("start") - 1);
+    expect(ADVANCED_STEPS.indexOf("plans")).toBe(ADVANCED_STEPS.length - 2);
+  });
+
+  it("connect is a sub-step of start for a beginner (not counted) and the last step for an advanced person", () => {
+    expect(progressFor("beginner", BEGINNER_STEPS, BEGINNER_STEPS.indexOf("start"))).toEqual({ value: 6, total: 6 });
+    expect(progressFor("beginner", BEGINNER_STEPS, BEGINNER_STEPS.indexOf("connect"))).toEqual({ value: 6, total: 6 });
+    expect(progressFor("advanced", ADVANCED_STEPS, ADVANCED_STEPS.indexOf("connect"))).toEqual({ value: 4, total: 4 });
+    expect(progressFor(null, ["welcome", "level"], 1)).toEqual({ value: 2, total: null });
+  });
+
+  it("a saved step from an older build maps onto the step that replaced it", () => {
+    expect(resumeStepAlias("beginner", "sports")).toBe("team");
+    expect(resumeStepAlias("beginner", "roles")).toBe("how");
+    expect(resumeStepAlias("beginner", "practice")).toBe("start");
+    expect(resumeStepAlias("advanced", "team")).toBe("plans");
+    expect(resumeStepAlias("beginner", "team")).toBe("team");
+    expect(resumeStepAlias("beginner", "plans")).toBe("plans");
   });
 
   it("maps the level answer onto EXISTING experience levels only (Beginner keeps the new_to_fantasy path)", () => {
@@ -47,14 +68,13 @@ describe("onboardingFlow (shared by web and mobile)", () => {
     expect(LEVEL_CHOICES.map((c) => c.title)).toEqual(["Beginner", "Advanced"]);
   });
 
-  it("only Football is live, and only live sports are shown", () => {
-    expect(SPORT_CHOICES.filter((c) => c.live).map((c) => c.key)).toEqual(["football"]);
-    expect(SPORT_CHOICES.length).toBeGreaterThan(1);
-    expect(SPORTS_SHOWN.map((c) => c.key)).toEqual(["football"]);
-    // The sports card is plain information while one sport is live. Adding a second live sport needs a real choice there
-    // (and a title that says "pick"), so this fails until that is built.
-    expect(SPORTS_SHOWN).toHaveLength(1);
-    expect(ONBOARDING_CARDS.sports.body).toBe("We cover NFL fantasy football.");
+  it("the samples are made up: the three invented players, labelled, and the points add up", () => {
+    expect(WELCOME_SAMPLE.map((p) => p.name)).toEqual(["Cole Hart", "Miles Dorsey", "Tate Brennan"]);
+    expect(HOW_SAMPLE.name).toBe("Cole Hart");
+    const sum = HOW_SAMPLE.lines.reduce((n, l) => n + Number(l.points), 0);
+    expect(sum.toFixed(1)).toBe(HOW_SAMPLE.total);
+    expect(WELCOME_SAMPLE[0].points).toBe(HOW_SAMPLE.total);
+    expect(JSON.stringify([WELCOME_SAMPLE, HOW_SAMPLE])).not.toContain("—");
   });
 
   it("every step has copy, none with an em-dash", () => {
@@ -103,6 +123,6 @@ describe("anchor line and replay samples", () => {
   });
 
   it("every level choice carries an icon key", () => {
-    for (const choice of LEVEL_CHOICES) expect(["sprout", "people"]).toContain(choice.icon);
+    for (const choice of LEVEL_CHOICES) expect(["sprout", "bars"]).toContain(choice.icon);
   });
 });

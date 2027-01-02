@@ -8,6 +8,7 @@ import { AgeGate } from "./AgeGate";
 import { hasPassedAgeGate, setPassedAgeGate } from "@/lib/ageGateStorage";
 import { Button } from "@/components/Button";
 import { Input, PasswordInput } from "@/components/Input";
+import { OAuthButton } from "@/components/OAuthButton";
 import { SESSION_ENDED_NOTICE } from "@/lib/sessionEnded";
 import { AUTH_OFFLINE_MESSAGE, continueWithEmail, plainAuthError, NO_MATCH_MESSAGE, PASSWORD_HINT, PASSWORD_MIN_LENGTH, WRONG_PASSWORD_MESSAGE } from "@/lib/emailSignIn";
 
@@ -66,13 +67,27 @@ import { AUTH_OFFLINE_MESSAGE, continueWithEmail, plainAuthError, NO_MATCH_MESSA
  * original complaint) because there's nothing to choose at all, and it
  * resolves automatically either way (Zach's ask).
  */
+/** What the screen is called, one title per screen. `description` is the one line under it. */
+export interface SignInHeading {
+  title: string;
+  description?: string;
+}
+const AGE_HEADING: SignInHeading = { title: "One quick check", description: "Only for new accounts. Asked before anything is created." };
+const AGE_HEADING_OAUTH: SignInHeading = { title: "One quick check", description: "Asked before you continue." };
+
 export function SignInForm({
   onSignedIn,
   embedded = false,
+  onHeading,
 }: {
   onSignedIn: () => void;
   /** Inside a pop-up that already has a frame and a title: no second card and no second heading. */
   embedded?: boolean;
+  /**
+   * Embedded only: the pop-up owns the one title, so the form tells it what the screen is called (null on the first screen, where the pop-up's
+   * own "Log in" stands). Without it an embedded form draws no heading at all.
+   */
+  onHeading?: (heading: SignInHeading | null) => void;
 }) {
   const { signIn, signUp, signInWithOAuth, upgradeGuestWithEmail, isGuest, callbackNotice, resetPassword, sessionEnded } = useAuth();
   // Guest (anonymous) sessions are upgraded in place so the user id and saved
@@ -263,12 +278,47 @@ export function SignInForm({
     await runEmailSignIn(false);
   };
 
+  const ageAsked = needsAgeGate && !ageConfirmed && !hasPassedAgeGate();
+  const heading: SignInHeading | null = resetMode
+    ? { title: "Reset your password", description: "We'll email you a reset link." }
+    : step === "check-email"
+      ? { title: "Check your email" }
+      : step === "email"
+        ? oauthAgePending
+          ? AGE_HEADING_OAUTH
+          : null
+        : ageAsked
+          ? AGE_HEADING
+          : { title: "Enter your password" };
+  const headingTitle = heading?.title ?? null;
+  const headingDescription = heading?.description;
+  useEffect(() => {
+    if (!embedded) return;
+    onHeading?.(headingTitle ? { title: headingTitle, description: headingDescription } : null);
+  }, [embedded, onHeading, headingTitle, headingDescription]);
+  // Standalone (its own card): the form names its own screen. Embedded: the pop-up does.
+  const ownHeading = !embedded && (heading ?? { title: "Get started" });
+  const headingBlock = ownHeading ? (
+    <div className="flex flex-col gap-1">
+      <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
+        {ownHeading.title}
+      </h2>
+      {ownHeading.description ? (
+        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          {ownHeading.description}
+        </p>
+      ) : null}
+    </div>
+  ) : null;
+
   if (step === "check-email") {
     return (
       <div className="glass-surface flex flex-col gap-3 p-6 text-center items-center">
-        <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
-          Check your email
-        </h2>
+        {ownHeading ? (
+          <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
+            {ownHeading.title}
+          </h2>
+        ) : null}
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
           Confirmation link sent to <strong style={{ color: "var(--color-text-primary)" }}>{email}</strong>.
           {isGuest ? " Confirm it to finish; everything as a guest stays with it." : " Confirm it, then sign in."}
@@ -292,7 +342,8 @@ export function SignInForm({
   if (step === "email" && oauthAgePending) {
     const provider = oauthAgePending;
     return (
-      <div className="glass-surface flex flex-col gap-3 p-4">
+      <div className={embedded ? "flex flex-col gap-3" : "glass-surface flex flex-col gap-3 p-4"}>
+        {headingBlock}
         <AgeGate
           onConfirmed={() => {
             setAgeConfirmed(true);
@@ -315,23 +366,19 @@ export function SignInForm({
 
   if (step === "email") {
     const oauthButton = (provider: "google" | "apple", name: string) => (
-      <Button
-        type="button"
-        fullWidth
+      <OAuthButton
+        provider={provider}
+        busy={oauthBusy === provider}
         aria-label={oauthBusy === provider ? undefined : `Continue with ${name}`}
         onClick={() => handleOAuth(provider)}
         disabled={oauthBusy !== null}
       >
         {oauthBusy === provider ? `Redirecting to ${name}…` : `Continue with ${name}`}
-      </Button>
+      </OAuthButton>
     );
     return (
       <div className={embedded ? "flex flex-col gap-3" : "glass-surface flex flex-col gap-3 p-4"}>
-        {embedded ? null : (
-          <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
-            Get started
-          </h2>
-        )}
+        {headingBlock}
         <div className="flex flex-col gap-2">
           {oauthButton("apple", "Apple")}
           {oauthButton("google", "Google")}
@@ -340,7 +387,7 @@ export function SignInForm({
         <div className="flex items-center gap-3">
           <div className="flex-1" style={{ height: "1px", background: "var(--color-border)" }} />
           <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-            or use email
+            or
           </span>
           <div className="flex-1" style={{ height: "1px", background: "var(--color-border)" }} />
         </div>
@@ -352,6 +399,7 @@ export function SignInForm({
               type="email"
               required
               autoComplete="email"
+              placeholder="you@example.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               {...fieldError.field}
@@ -367,7 +415,7 @@ export function SignInForm({
               {error}
             </p>
           ) : null}
-          <Button type="submit" variant="secondary" fullWidth>
+          <Button type="submit" fullWidth>
             Continue
           </Button>
         </form>
@@ -377,25 +425,27 @@ export function SignInForm({
 
   return (
     <div className={embedded ? "flex flex-col gap-4" : "glass-surface flex flex-col gap-4 p-6"}>
-      <button
-        type="button"
-        onClick={() => {
-          setStep("email");
-          setNeedsAgeGate(false);
-          setError(null);
-        }}
-        className="self-start text-xs inline-flex items-center min-h-[var(--touch-target-min)] max-w-full truncate"
-        style={{ color: "var(--color-text-secondary)" }}
-      >
-        ← {email}
-      </button>
-
-      <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
-        {resetMode ? "Reset your password" : "Create your account or sign in"}
-      </h2>
-      <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {resetMode ? "We'll email you a reset link." : PASSWORD_HINT}
-      </p>
+      {headingBlock}
+      {ageAsked ? null : (
+      <div className="signin-email">
+        <span className="signin-email-chip" title={email}>
+          {email}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setStep("email");
+            setNeedsAgeGate(false);
+            setResetMode(false);
+            setResetSent(false);
+            setError(null);
+          }}
+          className="signin-link"
+        >
+          Change
+        </button>
+      </div>
+      )}
 
       {resetMode ? (
         <form onSubmit={handleResetPassword} className="flex flex-col gap-3">
@@ -431,17 +481,17 @@ export function SignInForm({
             Back to sign in
           </button>
         </form>
-      ) : needsAgeGate && !ageConfirmed && !hasPassedAgeGate() ? (
+      ) : ageAsked ? (
         <div className="flex flex-col gap-3">
           {/* The sign-in just failed and the server does not say why, so name both reasons before asking anything. */}
           {!isGuest ? (
             <>
-              <p role="alert" className="text-sm" style={{ color: "var(--color-text-primary)" }}>
+              <p role="alert" className="signin-notice">
                 {NO_MATCH_MESSAGE}
               </p>
-              <Button variant="secondary" fullWidth onClick={() => setNeedsAgeGate(false)}>
+              <button type="button" className="signin-link self-start" onClick={() => setNeedsAgeGate(false)}>
                 Try my password again
-              </Button>
+              </button>
               <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
                 New here? Create your account
               </p>
@@ -472,6 +522,11 @@ export function SignInForm({
               {...fieldError.field}
             />
           </label>
+          {!isGuest ? (
+            <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+              {PASSWORD_HINT}
+            </p>
+          ) : null}
 
           {notice ? (
             <p role="status" className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
@@ -494,8 +549,7 @@ export function SignInForm({
                 setError(null);
                 setNotice(null);
               }}
-              className="tap-link self-start text-xs"
-              style={{ color: "var(--color-text-secondary)" }}
+              className="signin-link self-center"
             >
               Forgot password?
             </button>

@@ -34,9 +34,11 @@ describe("review sections never collapse to an empty header", () => {
 
 describe("sim player sheet presentation", () => {
   const p = { projection: 20, next_projection: 21, projection_note: null, status: "healthy" as const, out_weeks: 0, floor: 10, ceiling: 31, adp: 12 };
-  it("hero tiles replace Value and Usage with this week and ADP, never a value", () => {
-    const tiles = simHeroTiles(p);
-    expect(tiles.map((t) => t.label)).toEqual(["This week", "ADP"]);
+  it("hero tiles replace Value and Usage with this week, rest of season and ADP, never a value", () => {
+    const tiles = simHeroTiles(p, { mean: 18.2, floor: 9, ceiling: 30 });
+    expect(tiles.map((t) => t.label)).toEqual(["This week", "Rest of season", "ADP"]);
+    expect(tiles[1]).toMatchObject({ value: "18.2", note: "9.0-30.0 per game" });
+    expect(simHeroTiles(p)[1].value).toBe("—");
     expect(tiles.some((t) => /value/i.test(`${t.label} ${t.note}`))).toBe(false);
     expect(tiles[0].value).toBe("20.0");
     expect(simHeroTiles({ ...p, status: "out", out_weeks: 3, projection: 0 })[0]).toMatchObject({ value: "Out", note: "3 weeks" });

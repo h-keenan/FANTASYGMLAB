@@ -7,23 +7,20 @@ import { createPortal } from "react-dom";
 import { Button, ButtonLink } from "@/components/Button";
 import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { OnboardingPlans } from "@/components/OnboardingPlans";
+import { HowSample, StartSample, WelcomeSample } from "@/components/OnboardingSamples";
 import { ModeChoice } from "@/components/friends/ModeChoice";
 import { useFriendLeaguesOn } from "@/components/friends/useFriendLeaguesOn";
 import { MODE_BODY, MODE_TITLE } from "@/lib/friendLeagues";
-import { exampleForTeam } from "@/lib/beginnerLessons";
-import { PhotoCard } from "@/components/ui/PhotoCard";
 import { GlyphWell } from "@/components/friends/FriendGlyph";
-import type { FriendGlyphName } from "@/lib/friendGlyphs";
-import { ConnectModeTabs } from "@/components/ConnectModeTabs";
-import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
-import { PhotoRow } from "@/components/ui/PhotoRow";
-import { usePortalRoot } from "@/components/OnboardingShell";
+import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
+import { OnboardingField, usePortalRoot } from "@/components/OnboardingShell";
 import { RoundButton } from "@/components/ui/RoundButton";
 import { StepProgress } from "@/components/ui/StepProgress";
 import { FloatingFooter } from "@/components/ui/FloatingFooter";
 import { PLAIN_COPY } from "@/lib/experienceCopy";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
-import { TeamHelmet } from "@/components/ui/TeamHelmet";
+import { TeamPicker } from "@/components/TeamPicker";
+import { Icon } from "@/components/ui/Icon";
 import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
 import { trackFeatureUse } from "@/lib/analytics";
 import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
@@ -32,27 +29,22 @@ import { DEVICE_PROGRESS_ID, clearOnboardingResume, markOnboardingStepCompleted,
 import { parseResume, resumeIndex, serializeResume } from "@/lib/onboardingResume";
 import {
   BACK_LABEL,
+  CONNECT_CTA,
   FINISH_LABEL,
-  HOW_POINTS,
   LEVEL_CHOICES,
   NEXT_LABEL,
-  NO_LEAGUE_PRACTICE_LABEL,
-  NFL_TEAMS,
   ONBOARDING_CARDS,
   PRE_LEVEL_STEPS,
-  PLAY_LABEL,
-  PRACTICE_POINTS,
   PRACTICE_WEB_PATH,
-  ROLES,
   SKIP_LABEL,
-  SPORTS_SHOWN,
+  START_PRACTICE_LABEL,
   WELCOME_CTA,
   HAVE_ACCOUNT_LABEL,
   bucketForPath,
   continueWithTeamLabel,
-  findTeam,
   levelForPath,
-  rolesBody,
+  progressFor,
+  resumeStepAlias,
   stepAnchor,
   stepIndexFor,
   stepsForPath,
@@ -63,27 +55,13 @@ import { useRadioGroup } from "@/lib/useRadioGroup";
 import { useAnnounceChange } from "@/lib/useAnnounceChange";
 
 const SWIPE_THRESHOLD_PX = 50;
-const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: "football", basketball: "basketball", baseball: "baseball", hockey: "hockey" };
-
-/** One row of a plain onboarding list: optional lead (position tag), title, one line of body, optional trailing text. */
-function ListItem({ lead, title, body }: { lead?: string; title: string; body: string }) {
-  return (
-    <li className="ob-row">
-      {lead ? <span className="ob-row-lead">{lead}</span> : null}
-      <span className="ob-row-text">
-        <span className="ob-row-title">{title}</span>
-        <span className="ob-row-body">{body}</span>
-      </span>
-    </li>
-  );
-}
 
 /**
- * Swipeable-card signup onboarding. One question, then either the teaching cards (new to fantasy: pick a team, roles,
- * how it works, practice season, real league) or the connect card (plays in a league). Steps and copy come from
- * lib/onboardingFlow.ts, byte-identical on mobile. The first card is a large visual with a floating Skip, a headline, a line,
- * "Get started" and, when `onSignIn` is given, a plain "I already have an account" link. Every later card has a plain Skip
- * in the top bar, so nothing is ever a trap. Portaled to <body> like the old carousel.
+ * Swipeable-card signup onboarding. One question, then either the beginner cards (pick a team, how one game becomes points,
+ * plans, where to start) or the advanced cards (plans, connect). Steps and copy come from lib/onboardingFlow.ts,
+ * byte-identical on mobile. The first card is a sample lineup, a headline, a line, "Get started" and, when `onSignIn` is
+ * given, a plain "I already have an account" link. Every card has a plain Skip in the top bar, so nothing is ever a trap.
+ * Portaled to <body> like the old carousel.
  *
  * `connectSlot` is the real connect form (the landing island owns its league-chosen handler). Without it the page behind the
  * cards has the form, so the cards end there: no last card that only points at it.
@@ -100,8 +78,9 @@ export function OnboardingCards({
   const portalRoot = usePortalRoot();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
   // Closed half-way and back: start at the card they left, with the level they answered (never asked twice). Read once, here:
-  // these cards render only after the page is interactive, never in the static HTML.
-  const [resumed] = useState(() => parseResume(readOnboardingResume(DEVICE_PROGRESS_ID), stepsForPath));
+  // these cards render only after the page is interactive, never in the static HTML. A card an older build saved that no
+  // longer exists lands on the one that took its place (resumeStepAlias).
+  const [resumed] = useState(() => parseResume(readOnboardingResume(DEVICE_PROGRESS_ID), stepsForPath, resumeStepAlias));
   const [path, setPath] = useState<OnboardingPath | null>(resumed?.path ?? null);
   const levelRadios = useRadioGroup(LEVEL_CHOICES.findIndex((c) => c.path === path));
   const cardsFor = (p: OnboardingPath | null) => (connectSlot ? stepsForPath(p) : stepsForPath(p).filter((s) => s !== "connect"));
@@ -115,16 +94,17 @@ export function OnboardingCards({
   const steps = cardsFor(path);
   const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
   const isLast = step >= steps.length - 1;
+  const progress = progressFor(path, steps, Math.min(step, steps.length - 1));
   // Friends leagues: only when the Fantasy Sim lobbies answer that they are on (the read the Sim home uses). Anything else (off, slow, failed, signed
-  // out) leaves the practice card exactly as it was. The how to play step keeps what it first showed: an answer that arrives later never swaps the
+  // out) leaves the start card exactly as it was. The start step keeps what it first showed: an answer that arrives later never swaps the
   // card under the person (the read starts on the first step, so a normal answer is long in by then).
   const friends = useFriendLeaguesOn(key !== "welcome");
   const friendsOn = friends.status === "on";
   const [modeAtEntry, setModeAtEntry] = useState<{ key: OnboardingStepKey; on: boolean }>({ key, on: friendsOn });
   if (modeAtEntry.key !== key) setModeAtEntry({ key, on: friendsOn });
-  const modeCard = key === "practice" && (modeAtEntry.key === key ? modeAtEntry.on : friendsOn);
+  const modeCard = key === "start" && (modeAtEntry.key === key ? modeAtEntry.on : friendsOn);
   // Moving to another card changes the heading but focus stays on the button: say which card it is (the first card is not announced).
-  useAnnounceChange(`Step ${Math.min(step, steps.length - 1) + 1} of ${steps.length}: ${modeCard ? MODE_TITLE : ONBOARDING_CARDS[key].title}`);
+  useAnnounceChange(`${stepAnchor(progress.value - 1, progress.total)}: ${modeCard ? MODE_TITLE : ONBOARDING_CARDS[key].title}`);
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
@@ -184,12 +164,15 @@ export function OnboardingCards({
   };
 
   const startPractice = () => {
-    trackOnboarding("practice_started", { step: "practice", step_index: stepIndexFor(path, "practice") });
+    trackOnboarding("practice_started", { step: key, step_index: stepIndexFor(path, key) });
     noteSimStartSource("onboarding_practice");
     // The link leaves the page, so mark the intro seen here; it must not replay on return.
     markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
     clearOnboardingResume(DEVICE_PROGRESS_ID);
   };
+
+  // Connect my league: the connect card when this page has one, otherwise the page's own connect form is next, so the cards are done.
+  const haveLeague = () => (steps.includes("connect") ? go(steps.indexOf("connect")) : finish());
 
   const onTouchEnd = (clientX: number, clientY: number) => {
     const start = touchStartX.current;
@@ -222,8 +205,9 @@ export function OnboardingCards({
       role="region"
       aria-label="Welcome tour"
     >
+      <OnboardingField />
       <div
-        className={`onboarding-content${welcome ? " onboarding-content--hero" : ""}`}
+        className="onboarding-content"
         onTouchStart={(e) => {
           touchStartX.current = e.touches[0]?.clientX ?? null;
           touchStartY.current = e.touches[0]?.clientY ?? null;
@@ -231,64 +215,27 @@ export function OnboardingCards({
         onTouchEnd={(e) => onTouchEnd(e.changedTouches[0]?.clientX ?? 0, e.changedTouches[0]?.clientY ?? 0)}
       >
         {welcome ? (
-          // Skip is on the first card too: a visitor who came to connect is never made to read the tour. It floats over the visual.
+          // Skip is on the first card too: a visitor who came to connect is never made to read the tour.
           <div className="onboarding-topbar onboarding-topbar--welcome">
             <button type="button" onClick={skip} className="onboarding-skip">
               {SKIP_LABEL}
             </button>
           </div>
         ) : (
-          <>
-            <div className="onboarding-topbar onboarding-topbar--steps">
-              <RoundButton icon="chevron-left" label={BACK_LABEL} onClick={() => go(step - 1)} />
-              <StepProgress label={stepAnchor(step, path ? steps.length : null)} value={step + 1} total={path ? steps.length : null} />
-              <button type="button" onClick={skip} className="onboarding-skip">
-                {SKIP_LABEL}
-              </button>
-            </div>
-          </>
+          <div className="onboarding-topbar onboarding-topbar--steps">
+            <RoundButton icon="chevron-left" label={BACK_LABEL} onClick={() => go(step - 1)} />
+            <StepProgress label={stepAnchor(progress.value - 1, progress.total)} value={progress.value} total={progress.total} />
+            <button type="button" onClick={skip} className="onboarding-skip">
+              {SKIP_LABEL}
+            </button>
+          </div>
         )}
 
         <div className="onboarding-scroll">
-          {welcome ? (
-            <div key={key} className="onboarding-welcome" data-step={key}>
-              <ScoreboardHero />
-              <div className="onboarding-welcome-copy">
-                <h1 className="onboarding-headline">{card.title}</h1>
-                <p className="onboarding-body">{card.body}</p>
-              </div>
-            </div>
-          ) : (
           <div key={key} className={`onboarding-section onboarding-slide onboarding-slide--${direction}`} data-step={key}>
+            {welcome ? <WelcomeSample /> : null}
             <h1 className="onboarding-headline onboarding-headline--sm">{card.title}</h1>
-            <p className="onboarding-body">{key === "roles" ? rolesBody(team) : card.body}</p>
-
-            {key === "sports" && friendsOn ? (
-              <ul className="ob-choices" aria-label="Sports" data-testid="onboarding-sports-cards">
-                {SPORTS_SHOWN.map((sport) => (
-                  <li key={sport.key} className="ob-choice" data-selected="true">
-                    <GlyphWell name={SPORT_GLYPH[sport.key] ?? "football"} tone="accent" />
-                    <span className="ob-row-text">
-                      <span className="ob-row-title">{sport.title}</span>
-                      {sport.body ? <span className="ob-row-body">{sport.body}</span> : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {key === "sports" && !friendsOn ? (
-              <ul className="ob-list" aria-label="Sports">
-                {SPORTS_SHOWN.map((sport) => (
-                  <li key={sport.key} className="ob-row">
-                    <span className="ob-row-text">
-                      <span className="ob-row-title">{sport.title}</span>
-                      {sport.body ? <span className="ob-row-body">{sport.body}</span> : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            {card.body ? <p className="onboarding-body">{card.body}</p> : null}
 
             {key === "plans" ? (
               <OnboardingPlans
@@ -301,125 +248,59 @@ export function OnboardingCards({
             ) : null}
 
             {key === "level" ? (
-              <div className="ob-list" {...levelRadios.group} aria-label={card.title}>
-                {LEVEL_CHOICES.map((choice, choiceIndex) => (
-                  <button
-                    key={choice.path}
-                    type="button"
-                    {...levelRadios.item(choiceIndex)}
-                    onClick={() => pickPath(choice.path)}
-                    className="ob-row"
-                  >
-                    <span className="ob-row-text">
-                      <span className="ob-row-title">{choice.title}</span>
-                      <span className="ob-row-body">{choice.body}</span>
-                    </span>
-                    <span className="ob-radio" data-on={path === choice.path ? "true" : "false"} aria-hidden="true" />
-                  </button>
-                ))}
+              <div className="ob-choices" {...levelRadios.group} aria-label={card.title}>
+                {LEVEL_CHOICES.map((choice, choiceIndex) => {
+                  const selected = path === choice.path;
+                  return (
+                    <button
+                      key={choice.path}
+                      type="button"
+                      {...levelRadios.item(choiceIndex)}
+                      onClick={() => pickPath(choice.path)}
+                      className="ob-choice"
+                      data-selected={selected ? "true" : "false"}
+                    >
+                      <GlyphWell name={choice.icon} tone={selected ? "accent" : undefined} />
+                      <span className="ob-row-text">
+                        <span className="ob-row-title">{choice.title}</span>
+                        <span className="ob-row-body">{choice.body}</span>
+                      </span>
+                      {selected ? (
+                        <span className="ob-choice-tick" aria-hidden="true">
+                          <Icon name="check" size="sm" />
+                        </span>
+                      ) : (
+                        <span className="ob-radio" data-on="false" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             ) : null}
 
             {key === "team" ? (
-              <>
-                <div className="onboarding-team-grid" role="group" aria-label="NFL teams">
-                  {NFL_TEAMS.map((t) => (
-                    <button
-                      key={t.code}
-                      type="button"
-                      aria-label={t.name}
-                      aria-pressed={team === t.code}
-                      onClick={() => pickTeam(t.code)}
-                      className={`onboarding-team${team === t.code ? " onboarding-team--selected" : ""}`}
-                    >
-                      <TeamHelmet team={t.code} size={38} />
-                      <span>{t.code}</span>
-                    </button>
-                  ))}
-                </div>
-                {friendsOn && findTeam(team) && exampleForTeam(team) ? (
-                  <div data-testid="onboarding-team-example">
-                    <PhotoCard
-                      tall
-                      player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, team: exampleForTeam(team)!.team, position: exampleForTeam(team)!.pos }}
-                      title={findTeam(team)!.name}
-                      sub={`Examples start with ${exampleForTeam(team)!.name}`}
-                      detail={`${exampleForTeam(team)!.pos} for the ${findTeam(team)!.name}`}
-                    />
-                  </div>
-                ) : findTeam(team) ? (
-                  <div className="ob-list" data-testid="onboarding-team-confirm">
-                    <PhotoRow last leading={<TeamHelmet team={findTeam(team)!.code} size={38} />} title={findTeam(team)!.name} sub="Your starting team" />
-                  </div>
-                ) : null}
-              </>
+              <TeamPicker value={team} onPick={pickTeam} />
             ) : null}
 
-            {key === "roles" ? (
-              <ul className="ob-list">
-                {ROLES.map((r) => (
-                  <ListItem key={r.tag} lead={r.tag} title={r.title} body={r.body} />
-                ))}
-              </ul>
-            ) : null}
+            {key === "how" ? <HowSample team={team} /> : null}
 
-            {key === "how" ? (
-              <>
-                <ul className="ob-list" data-testid="onboarding-how">
-                  {HOW_POINTS.map((p) => (
-                    <ListItem key={p.title} title={p.title} body={p.body} />
-                  ))}
-                </ul>
-                <ButtonLink href={PRACTICE_WEB_PATH} variant="secondary" fullWidth onClick={startPractice} data-testid="onboarding-how-practice">
-                  {NO_LEAGUE_PRACTICE_LABEL}
-                </ButtonLink>
-              </>
-            ) : null}
+            {key === "start" && !modeCard ? <StartSample /> : null}
 
             {modeCard ? (
               <ModeChoice
                 onLeave={() => markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel")}
                 onPractice={startPractice}
-                // Without a connect card the page's own connect form comes next, so the cards are done.
-                onHaveLeague={() => (steps.includes("connect") ? go(steps.indexOf("connect")) : finish())}
+                onHaveLeague={haveLeague}
               />
-            ) : null}
-
-            {key === "practice" && !modeCard ? (
-              <>
-                <ul className="ob-list" data-testid="onboarding-game-card">
-                  {PRACTICE_POINTS.map((p) => (
-                    <ListItem key={p.title} title={p.title} body={p.body} />
-                  ))}
-                </ul>
-                <ButtonLink href={PRACTICE_WEB_PATH} variant="primary" fullWidth onClick={startPractice} data-testid="onboarding-practice-cta">
-                  {PLAY_LABEL}
-                </ButtonLink>
-              </>
             ) : null}
 
             {connectCard ? (
               <div className="onboarding-connect">
-                <ConnectModeTabs>
-                  {connectSlot}
-                </ConnectModeTabs>
-                <ButtonLink
-                  href={PRACTICE_WEB_PATH}
-                  variant="secondary"
-                  fullWidth
-                  onClick={startPractice}
-                  data-testid="onboarding-connect-practice"
-                  className="onboarding-no-league"
-                >
-                  {NO_LEAGUE_PRACTICE_LABEL}
-                </ButtonLink>
-                <ButtonLink href={GUIDE_WEB_PATH} variant="ghost" fullWidth data-testid="onboarding-guide-link">
-                  {GUIDE_CARD_CTA}
-                </ButtonLink>
+                {connectSlot}
+                <SampleLeagueButton surface="connect_step" variant="ghost" />
               </div>
             ) : null}
           </div>
-          )}
         </div>
 
         {welcome ? (
@@ -433,6 +314,20 @@ export function OnboardingCards({
               </button>
             ) : null}
           </div>
+        ) : key === "start" && !modeCard ? (
+          <FloatingFooter>
+            <div className="onboarding-start-actions">
+              <Button onClick={haveLeague} fullWidth data-testid="onboarding-start-connect">
+                {CONNECT_CTA}
+              </Button>
+              <ButtonLink href={PRACTICE_WEB_PATH} variant="secondary" fullWidth onClick={startPractice} data-testid="onboarding-start-practice">
+                {START_PRACTICE_LABEL}
+              </ButtonLink>
+              <ButtonLink href={GUIDE_WEB_PATH} variant="ghost" fullWidth data-testid="onboarding-guide-link">
+                {GUIDE_CARD_CTA}
+              </ButtonLink>
+            </div>
+          </FloatingFooter>
         ) : connectCard || key === "plans" || modeCard ? null : (
           <FloatingFooter>
             <Button onClick={next} fullWidth disabled={key === "level" && !path} disabledReason={key === "level" && !path ? PLAIN_COPY.onboardingPickOne : undefined}>

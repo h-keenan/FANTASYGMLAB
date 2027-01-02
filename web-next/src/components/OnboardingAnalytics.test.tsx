@@ -30,7 +30,7 @@ describe("onboarding funnel analytics", () => {
     fireEvent.click(screen.getByRole("radio", { name: /advanced/i }));
     cont();
     const viewed = calls().filter((c) => c.action === "step_viewed");
-    expect(viewed.map((c) => c.step)).toEqual(["welcome", "level", "team"]);
+    expect(viewed.map((c) => c.step)).toEqual(["welcome", "level", "plans"]);
     expect(viewed.map((c) => c.step_index)).toEqual([0, 1, 2]);
   });
 
