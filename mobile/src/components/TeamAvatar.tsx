@@ -12,6 +12,8 @@ interface TeamAvatarProps {
   avatarId: string | null | undefined;
   /** Name for the team shield shown when there is no (or a broken) avatar. */
   name?: string | null;
+  /** The team's fixed seat in its league (Sleeper roster_id): picks the shield's colour so no two teams in a league match. */
+  seat?: string | number | null;
   size?: number;
   style?: StyleProp<ViewStyle>;
 }
@@ -25,14 +27,14 @@ interface TeamAvatarProps {
  * row, so `expo-image`'s disk cache (persists across app restarts, unlike
  * RN's own `Image`) avoids re-fetching the same avatar every time.
  */
-export default function TeamAvatar({ avatarId, name, size = 36, style }: TeamAvatarProps) {
+export default function TeamAvatar({ avatarId, name, seat, size = 36, style }: TeamAvatarProps) {
   const { reduced } = useMotion();
   const [failed, setFailed] = useState(false);
   const dimension = { width: size, height: size, borderRadius: size / 2 };
 
   // Never an empty circle: a team with no picture (or a broken one) gets the team shield; a nameless team a shield with "?".
   if (!avatarId || failed) {
-    const crest = <Crest kind="team" name={name} size={size} />;
+    const crest = <Crest kind="team" name={name} seat={seat} size={size} />;
     return style ? <View style={style}>{crest}</View> : crest;
   }
 

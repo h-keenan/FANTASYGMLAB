@@ -16,6 +16,7 @@ import CompactPlayerCard from './CompactPlayerCard';
 import { SimDraftIconButton, SimDraftRow } from './SimDraftBoard';
 import { SimRosterStrip } from './SimRosterStrip';
 import { SimRookieOverview } from './SimDraftOverview';
+import { SimDraftTrade } from './SimDraftTrade';
 import { SkeletonCard, SkeletonList } from './Skeleton';
 import { SimDynastyStrip } from './SimGameDynasty';
 import { SimCollapse, SimGeneratedChip, SimGeneratedNoticeSheet, SimPickLine, SimRookieNoticeGate, useSimPicks } from './SimGameDynastyParts';
@@ -25,6 +26,7 @@ import { SimReserveGroups, useSimRosterMoves } from './SimGameReserves';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { simRookieSummaryParts, simSuppressedBadges } from '../lib/simDraft';
+import { simRookieTradeTabs } from '../lib/simRookieTrade';
 import {
   offseasonAgingParts,
   offseasonLogParts,
@@ -431,8 +433,29 @@ function RookieStage({
       cancelled = true;
     };
   }, [ctx.gameId, teamId, made.length]);
+  // The same Trade panel as the first draft's (a game made with draft trades). It stays mounted once opened, so a half-built offer survives a trip back to the board.
+  const tabs = simRookieTradeTabs(d.trade);
+  const [panel, setPanel] = useState<'draft' | 'trade'>('draft');
+  const [tradeSeen, setTradeSeen] = useState(false);
+  const onTrade = Boolean(tabs) && panel === 'trade';
   return (
     <>
+      {tabs ? (
+        <SegmentedTabBar<'draft' | 'trade'>
+          options={tabs.map((t) => ({ key: t.key, label: t.label, ...(t.key === 'trade' ? { glyph: 'trades' as const } : {}) }))}
+          active={onTrade ? 'trade' : 'draft'}
+          onChange={(key) => {
+            setPanel(key);
+            if (key === 'trade') setTradeSeen(true);
+          }}
+        />
+      ) : null}
+      {tabs && (tradeSeen || onTrade) ? (
+        <View style={onTrade ? undefined : { display: 'none' }} testID="rookie-trade-panel">
+          <SimDraftTrade ctx={ctx} onClock={d.your_turn} rules={d.trade?.rules} clockLine={simRookieClockLine(d)} onGoToPick={() => setPanel('draft')} />
+        </View>
+      ) : null}
+      <View style={[common.stack, onTrade ? { display: 'none' } : undefined]} testID="rookie-board-panel">
       {classChip ? <SimRookieNoticeGate gameId={ctx.gameId} /> : null}
       <HoldWhileClosing>{notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}</HoldWhileClosing>
       <AppText style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} accessibilityLiveRegion="polite" announce={false} testID="rookie-clock">{simRookieClockLine(d)}</AppText>
@@ -506,11 +529,12 @@ function RookieStage({
                 <AppText style={[common.small, common.grow]}>
                   #{row.n} {row.made?.name} ({row.made?.pos})
                 </AppText>
-                {row.is_yours || !row.team_name ? <AppText style={[common.muted, { color: colors.accent }]}>You</AppText> : <SimTeamIdentity name={row.team_name} size='inline' bold={false} fontSize={12} />}
+                {row.is_yours || !row.team_name ? <AppText style={[common.muted, { color: colors.accent }]}>You</AppText> : <SimTeamIdentity name={row.team_name} seat={row.team_id} size='inline' bold={false} fontSize={12} />}
               </View>
             ))
         )}
       </SimCollapse>
+      </View>
     </>
   );
 }

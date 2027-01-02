@@ -8,13 +8,13 @@ import { SIM_TEAM_SIZES, simTeamNameFit, type SimTeamSize } from "@/lib/simTeamI
  * sheet 72). The ONLY place a sim component may mount SimCrest (guarded by lib/simTeamIdentityRule.test.ts); use it when the name is
  * printed by the surrounding layout. `label` makes the logo its own accessible image.
  */
-export function SimTeamLogo({ name, size = "row", label = false }: { name: string; size?: SimTeamSize; label?: boolean }) {
-  return <SimCrest name={name} size={SIM_TEAM_SIZES[size]} label={label} />;
+export function SimTeamLogo({ name, seat, size = "row", label = false }: { name: string; seat?: string | number | null; size?: SimTeamSize; label?: boolean }) {
+  return <SimCrest name={name} seat={seat} size={SIM_TEAM_SIZES[size]} label={label} />;
 }
 
 /** The crest at the score card's own pixel size (48, or 44 on a narrow phone): the score card fixes that size, not the slot table. */
-export function SimScoreCrest({ name, size }: { name: string; size: number }) {
-  return <SimCrest name={name} size={size} />;
+export function SimScoreCrest({ name, seat, size }: { name: string; seat?: string | number | null; size: number }) {
+  return <SimCrest name={name} seat={seat} size={size} />;
 }
 
 /**
@@ -24,6 +24,7 @@ export function SimScoreCrest({ name, size }: { name: string; size: number }) {
  */
 export function SimTeamIdentity({
   name,
+  seat,
   size = "row",
   stacked = false,
   isYou = false,
@@ -35,6 +36,8 @@ export function SimTeamIdentity({
   nameStyle,
 }: {
   name: string;
+  /** The team's fixed seat in its league (its Sim team id): picks the shield colour so no two teams match. */
+  seat?: string | number | null;
   size?: SimTeamSize;
   stacked?: boolean;
   isYou?: boolean;
@@ -49,7 +52,7 @@ export function SimTeamIdentity({
   const layout = stacked ? "flex-col justify-center text-center gap-1" : "items-center gap-2";
   return (
     <span className={`inline-flex min-w-0 ${layout} ${className}`} data-testid="sim-team-identity">
-      <SimTeamLogo name={name} size={size} />
+      <SimTeamLogo name={name} seat={seat} size={size} />
       {hideName ? null : (
         <span
           className={`min-w-0 break-words text-sm ${bold ? "font-bold" : "font-medium"} ${nameClassName}`}

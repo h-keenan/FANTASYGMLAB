@@ -475,7 +475,7 @@ def pending_block(snap: GameSnapshot, state: GameState, ev: Evaluator | None = N
     user_roster = state.rosters[user]
     live = state.status in ("in_season", "playoffs")
     return {
-        "claims": len(state.claims), "inbox": len(state.offers),
+        "claims": len(state.claims), "inbox": open_offer_count(snap, state),
         "lineup_warnings": len(game_autosub.open_warnings(snap, state, ev, user, max(state.week, 1))) if live else 0,
         "roster_size": len(user_roster), "roster_limit": snap.settings.roster_limit,
         "cuts_needed": max(0, len(user_roster) - snap.settings.roster_limit),
@@ -596,6 +596,13 @@ def draft_view(
 
 
 DRAFT_TRADE_RULES = "Trade later picks, future picks and drafted players. The pick on the clock can't be traded."
+ROOKIE_TRADE_RULES = "Trade picks, future picks and players. You can trade the pick on the clock too: its new owner picks at once."
+
+
+def draft_trade_rules(state: GameState) -> str:
+    """The words above a draft's trade panel: the first draft locks the pick on the clock, a yearly rookie draft does not."""
+
+    return ROOKIE_TRADE_RULES if draft_slots.phase(state) == "rookie" else DRAFT_TRADE_RULES
 
 
 def draft_trade_block(snap: GameSnapshot, state: GameState, ev: Evaluator) -> dict[str, Any]:
@@ -606,7 +613,7 @@ def draft_trade_block(snap: GameSnapshot, state: GameState, ev: Evaluator) -> di
     mine = sorted(draft_slots.picks_sorted(snap, state, user), key=lambda p: (draft_slots.overall_of(snap, state, p) is None, draft_slots.overall_of(snap, state, p) or 0, p))
     owners = state.owner_map()
     return {
-        "open": trade_window(snap, state) is None, "rules": DRAFT_TRADE_RULES,
+        "open": trade_window(snap, state) is None, "rules": draft_trade_rules(state),
         "locked_pick": pick_asset(snap, state, ev, locked) if locked and locked in state.pick_owner else None,
         "your_picks": [pick_asset(snap, state, ev, p) for p in mine],
         "offers": inbox_view(snap, state), "roster_limit": snap.settings.roster_limit, "slots": len(snap.settings.slots),
@@ -623,7 +630,7 @@ def draft_assets(snap: GameSnapshot, state: GameState) -> dict[str, Any]:
         picks = [p for p in draft_slots.picks_sorted(snap, state, t.tid) if draft_slots.movable(snap, state, p)]
         out.append({"team_id": t.tid, "name": t.name, "is_you": t.is_user, "picks": [pick_asset(snap, state, ev, p) for p in picks],
                     "players": [player_row(snap, state, ev, p, owners) for p in sorted(state.rosters[t.tid], key=lambda p: (-ev.ros_mean(p), p))]})
-    return {"teams": out, "locked_pick": draft_slots.on_clock_pick(snap, state), "rules": DRAFT_TRADE_RULES}
+    return {"teams": out, "locked_pick": draft_slots.on_clock_pick(snap, state), "rules": draft_trade_rules(state)}
 
 
 def pick_row(snap: GameSnapshot, state: GameState, ev: Evaluator, owners: Mapping[str, str], p: Mapping[str, Any]) -> dict[str, Any]:
@@ -769,6 +776,13 @@ def _draft_offer_fields(snap: GameSnapshot, state: GameState, o: Mapping[str, An
                       "ends_text": ends}}
 
 
+def open_offer_count(snap: GameSnapshot, state: GameState) -> int:
+    """The offers waiting for an answer: the number on the inbox badge. An offer made during a draft that can no longer be applied (a pick in it
+    was used, a player moved) is still listed in the inbox, marked as ended, but it is not counted: a friends league's inbox counts the same way."""
+
+    return sum(1 for o in state.offers if not o.get("draft") or _draft_offer_fields(snap, state, o)["draft"]["open"])
+
+
 def inbox_view(snap: GameSnapshot, state: GameState) -> list[dict[str, Any]]:
     ev = Evaluator(snap, state)
     owners = state.owner_map()
@@ -806,6 +820,6 @@ def players_for(snap: GameSnapshot, state: GameState, pids: Sequence[str]) -> li
 
 __all__ = [
     "preview_block", "paywalled", "player_row", "players_page", "player_detail", "lineup_view", "game_view",
-    "draft_view", "draft_assets", "draft_trade_block", "league_view", "game_delta", "pending_block", "pick_asset", "reserve_block", "dynasty_block", "team_roster", "inbox_view", "pending_claims", "players_for", "pick_row",
+    "draft_view", "draft_assets", "draft_trade_block", "draft_trade_rules", "open_offer_count", "league_view", "game_delta", "pending_block", "pick_asset", "reserve_block", "dynasty_block", "team_roster", "inbox_view", "pending_claims", "players_for", "pick_row",
     "SORTS", "PAGE_MAX", "rank_teams",
 ]

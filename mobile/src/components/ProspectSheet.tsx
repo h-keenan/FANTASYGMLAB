@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import AppText from './AppText';
 import Button from './Button';
+import CircularProgressRing from './CircularProgressRing';
 import EmptyState from './EmptyState';
 import MetricCard from './MetricCard';
 import MeterRow, { confidenceLevelFor } from './ConfidenceMeter';
@@ -46,6 +47,7 @@ import {
   type ProspectProjectedRating,
   type ProspectTile,
 } from '../lib/prospectProfile';
+import { overallRatingColor } from '../lib/percentile';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
@@ -330,13 +332,9 @@ export default function ProspectSheet({
   const sections: SimPqvSections = {
     overview,
     heroGrade: (
-      <MetricCard
-        label="Projected score"
-        value={rating ? String(rating.value) : 'N/A'}
-        valueColor={rating ? colors.accent : undefined}
-        note={rating ? 'Projected' : PROJECTED_EMPTY_REASON}
-        centered
-      />
+      <View accessible accessibilityRole="image" accessibilityLabel={rating ? `Projected score ${rating.value}` : `Projected score N/A. ${PROJECTED_EMPTY_REASON}`} testID="prospect-projected-tile">
+        <CircularProgressRing percent={rating ? Math.max(0, Math.min(99, Math.round(rating.value))) : 0} size={52} strokeWidth={4} color={rating ? overallRatingColor(rating.value, colors) : undefined} valueLabel={rating ? String(rating.value) : '—'} valueFontScale={20 / 52} />
+      </View>
     ),
     heroTiles: [lastSeasonHeroTile(prospect.position, prospect.last_season ?? (profile?.seasons?.[0] ? { ...profile.seasons[0] } : null)) ?? { label: 'Last season', value: 'N/A', note: 'No stats yet' }, { label: 'Class', value: classShort(classYear) ?? 'N/A', note: prospect.draft_year ? `Eligible ${prospect.draft_year}` : '' }],
     headerMeta: { line: metaBits.join(' · ') || `${prospect.draft_year ?? ''} class`, logo: profile?.bio?.school_logo_url ?? prospect.school_logo_url ?? null },

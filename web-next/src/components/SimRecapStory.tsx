@@ -51,6 +51,7 @@ import {
   type SimRecapPageKey,
 } from "@/lib/simRecapStory";
 import { recapSubLines } from "@/lib/simAutosub";
+import { crestSeatByName } from "@/lib/simCrest";
 
 const KICKER: Record<SimRecapPageKey, string> = {
   result: "Result",
@@ -132,7 +133,7 @@ function StandingsRow({ row, onOpenTeam }: { row: SimStandingsRow; onOpenTeam: (
       <span className="ui-recap-standing-rank">{row.rank}</span>
       {/* The Bubble badge wraps under a long name instead of overlapping it. */}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
-        <SimTeamIdentity name={row.name} size="row" isYou={row.isYou} bold={row.isYou} className="max-w-full" />
+        <SimTeamIdentity name={row.name} seat={row.teamId} size="row" isYou={row.isYou} bold={row.isYou} className="max-w-full" />
         {row.status === "bubble" ? <SimToneBadge label="Bubble" tone="warning" /> : null}
       </span>
       <span className="ui-recap-standing-rec">{row.record}<small>{simFmtPts(row.pf)} PF</small></span>
@@ -280,7 +281,7 @@ export function SimWeekRecapStory({
               <>
                 <div className="ui-recap-versus" aria-label={`${youName} ${simFmtPts(result.yours)}, ${result.opponent} ${simFmtPts(result.theirs)}`}>
                   <div className="ui-recap-team">
-                    <SimTeamIdentity name={youName} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
+                    <SimTeamIdentity name={youName} seat={facts.youId} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
                   </div>
                   <div className="ui-recap-score" data-testid="recap-score">
                     <CountUp value={result.yours} className="ui-recap-score-num" style={{ color: "var(--color-text-primary)" }} />
@@ -288,7 +289,7 @@ export function SimWeekRecapStory({
                     <CountUp value={result.theirs} className="ui-recap-score-num" style={{ color: "var(--color-text-secondary)" }} />
                   </div>
                   <div className="ui-recap-team">
-                    <SimTeamIdentity name={result.opponent} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
+                    <SimTeamIdentity name={result.opponent} seat={crestSeatByName(facts.names, result.opponent)} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
                   </div>
                 </div>
                 <div className="ui-recap-chips">
@@ -316,7 +317,7 @@ export function SimWeekRecapStory({
             <p className="ui-recap-headline" style={{ color: "var(--color-premium)" }} data-testid="recap-awards-headline">{`Week ${recap.week} awards`}</p>
           </HeroZone>
           <SimAwardsList awards={recap.awards ?? []} youId={facts.youId} onOpenPlayer={ctx.openPlayer} />
-          {arcForRivalry ? <SimRivalryCard arc={arcForRivalry} youName={youName} /> : null}
+          {arcForRivalry ? <SimRivalryCard arc={arcForRivalry} youName={youName} youId={facts.youId} /> : null}
         </Page>
       );
     }
@@ -428,7 +429,7 @@ export function SimWeekRecapStory({
         <Page tone="success">
           <HeroZone>
             <Hero value={h.hero?.value ? <CountUp value={Number(h.hero.value)} /> : ""} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color="var(--color-success)" />
-            {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" /> : null}
+            {h.hero?.who ? <SimTeamLogo name={h.hero.who} seat={crestSeatByName(facts.names, h.hero.who)} size="card" /> : null}
           </HeroZone>
           <RecapCard
             model={recapCardModel({
@@ -484,7 +485,7 @@ export function SimWeekRecapStory({
             <span className="ui-recap-trophy enter-pop"><TrophyIcon size={72} color="var(--color-premium)" /></span>
             <p className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.youChampion ? "Your finish" : "Champion"}</p>
             <p className="ui-recap-headline" data-testid="season-headline">{m.youChampion ? "Champions" : m.championName ?? "Season complete"}</p>
-            {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} size="card" label /> : null}
+            {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} seat={crestSeatByName(facts.names, m.championName)} size="card" label /> : null}
             <p className="ui-recap-sub">{m.youChampion ? `${youName} won it all.` : `You finished ${m.finish}.`}</p>
           </HeroZone>
           <RecapCard model={recapCardModel({ kicker: "Season complete", rows: recapRowsFromItems(m.items) })} />
@@ -496,7 +497,7 @@ export function SimWeekRecapStory({
       return (
         <Page>
           <HeroZone>
-            {n.opponent ? <SimTeamLogo name={n.opponent} size="hero" /> : null}
+            {n.opponent ? <SimTeamLogo name={n.opponent} seat={crestSeatByName(facts.names, n.opponent)} size="hero" /> : null}
             <Hero value={n.opponent ?? `Week ${n.week ?? ""}`} caption={n.week != null ? `Week ${n.week}${n.opponent ? " opponent" : ""}` : undefined} />
             {n.yours != null && n.theirs != null ? (
               <p className="text-lg font-bold tabular-nums">

@@ -625,7 +625,6 @@ export default function GmGameScreen({ navigation, route }: Props) {
             {game.can_trade && simTradeSeedFor(player, game.settings) ? (
               <Button
                 size="sm"
-                variant="secondary"
                 label="Add to trade"
                 onPress={() => {
                   const seed = simTradeSeedFor(player, game.settings);

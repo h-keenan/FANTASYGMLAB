@@ -216,7 +216,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
     <Sheet open={visible} onClose={onClose} title={nameShown || 'Team'} testID="manager-profile-sheet">
             <TeamSheetFrame
               id="manager-profile"
-              logo={<TeamAvatar avatarId={sheet?.team?.avatar_url || avatarId} name={owner || nameShown} size={48} />}
+              logo={<TeamAvatar avatarId={sheet?.team?.avatar_url || avatarId} name={nameShown} seat={rosterId} size={48} />}
               name={nameShown}
               nameTestId="team-sheet-name"
               tag={tag}

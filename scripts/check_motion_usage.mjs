@@ -20,8 +20,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** `file:needle` pairs: a layout-property transition that already exists and is deliberate (or not yet migrated). Shrink only. */
 export const LAYOUT_TRANSITION_ALLOW = [
-  { file: "web-next/src/app/globals.css", needle: ".pqv-avatar-glow", why: "PQV header collapses on sheet snap (layout is the point)" },
-  { file: "web-next/src/app/globals.css", needle: ".pqv-peek-fold", why: "PQV peek fold collapse" },
   { file: "web-next/src/app/globals.css", needle: ".pqv-modal {", why: "PQV sheet height snap" },
   { file: "web-next/src/app/globals.css", needle: "transition: left 200ms ease, bottom 200ms ease", why: "percentile explorer markers reposition on data change" },
   { file: "web-next/src/app/globals.css", needle: "transition: transform 180ms ease, width 180ms ease", why: "PillRow underline (legacy copy; owned by the PillRow work)" },

@@ -1084,7 +1084,7 @@ def untouched(state: GameState, tid: str, *, league_only: bool = False) -> bool:
 
 
 SEAT_CHOICES = ("ai_cover", "ai_trades", "best_lineup", "autosub")  # a person's own choices for their seat, all on unless the log says off
-SEAT_CHOICE_LEAGUE_SWITCH = {"ai_cover": "ai_takeover", "best_lineup": "best_lineup", "autosub": "autosub"}  # the commissioner's switch for everyone that a choice sits under
+SEAT_CHOICE_LEAGUE_SWITCH = {"ai_cover": "ai_takeover", "ai_trades": "ai_team_trades", "best_lineup": "best_lineup", "autosub": "autosub"}  # the commissioner's switch for everyone that a choice sits under
 
 
 def seat_settings(state, tid: str, snap: Any = None, *, autosub: bool = False) -> dict[str, Any]:

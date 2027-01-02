@@ -376,7 +376,7 @@ function TeamRow({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const body = (
     <>
-      <TeamAvatar avatarId={avatarId} name={name} size={36} style={gold ? { borderWidth: 2, borderColor: colors.premium } : undefined} />
+      <TeamAvatar avatarId={avatarId} name={name} seat={rosterId} size={36} style={gold ? { borderWidth: 2, borderColor: colors.premium } : undefined} />
       <View style={styles.teamMain}>
         <View style={styles.teamNameLine}>
           <AppText style={[styles.teamName, muted && styles.teamNameMuted]}>{name}</AppText>

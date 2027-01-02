@@ -261,7 +261,7 @@ function TallyGroup({ group }: { group: ReviewTallyGroup }) {
             key={`${r.id}-${i}`}
             avatar={r.player
               ? <PlayerAvatarSlot player={{ id: r.player.id, headshotId: r.player.headshot_id, name: r.player.name, position: r.player.pos, team: r.player.team }} tier="row" />
-              : <SimTeamLogo name={r.name} size="row" />}
+              : <SimTeamLogo name={r.name} seat={r.team_id} size="row" />}
             player={r.player ? { id: r.player.id, headshotId: r.player.headshot_id, name: r.player.name, position: r.player.pos, team: r.player.team } : undefined}
             title={r.isYou ? `${r.name} (you)` : r.name}
             subtitle={r.sub}

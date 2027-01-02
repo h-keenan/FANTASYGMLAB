@@ -27,7 +27,7 @@ test('every achievement key the server can send has its own symbol', () => {
 
 test('numbers where the number is the point; an unknown key is a plain trophy', () => {
   assert.deepEqual(badgeSymbol({ key: 'back_to_back' }), { kind: 'number', text: '2×' });
-  assert.deepEqual(badgeSymbol({ key: 'win_streak', detail: '8 wins in a row (through week 9).' }), { kind: 'number', text: '8' });
+  assert.deepEqual(badgeSymbol({ key: 'win_streak', detail: '8 wins in a row (through week 9).' }), { kind: 'number', text: 'W8' });
   assert.equal(badgeSymbol({ key: 'brand_new_badge' }), BADGE_FALLBACK);
   assert.equal(badgeSymbol(null), BADGE_FALLBACK);
 });

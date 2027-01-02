@@ -656,4 +656,25 @@ describe("SleeperImportForm", () => {
     expect(await screen.findByTestId("connect-skeleton")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/loading/i);
   });
+
+  describe("onboarding variant", () => {
+    it("opens on Sleeper with the five platform tiles, the username field and one main button naming the platform", () => {
+      render(<SleeperImportForm variant="onboarding" submitLabel="Connect Sleeper" onLeagueChosen={vi.fn()} />);
+      const tiles = within(screen.getByTestId("connect-platform-tiles")).getAllByRole("button");
+      expect(tiles).toHaveLength(5);
+      expect(screen.getByRole("button", { name: /^sleeper/i })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("textbox", { name: /sleeper username/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Connect Sleeper" })).toBeInTheDocument();
+    });
+
+    it("picking another platform shows that platform's own step and keeps the typed Sleeper name", () => {
+      render(<SleeperImportForm variant="onboarding" submitLabel="Connect Sleeper" onLeagueChosen={vi.fn()} />);
+      fireEvent.change(screen.getByRole("textbox", { name: /sleeper username/i }), { target: { value: "gm_fan" } });
+      fireEvent.click(screen.getByRole("button", { name: /^espn/i }));
+      expect(screen.getByRole("button", { name: /^espn/i })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: /^sleeper/i })).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(screen.getByRole("button", { name: /^sleeper/i }));
+      expect(screen.getByRole("textbox", { name: /sleeper username/i })).toHaveValue("gm_fan");
+    });
+  });
 });

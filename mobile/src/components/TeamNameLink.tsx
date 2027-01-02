@@ -63,7 +63,7 @@ export default function TeamNameLink({
   const shown = teamDisplayName(name);
   const content = (
     <View style={[styles.row, vertical && styles.vertical, style]}>
-      {showAvatar || avatarOnly ? <TeamAvatar avatarId={avatarId} name={name} size={avatarSize} style={avatarStyle} /> : null}
+      {showAvatar || avatarOnly ? <TeamAvatar avatarId={avatarId} name={name} seat={rosterId} size={avatarSize} style={avatarStyle} /> : null}
       {avatarOnly ? null : <View style={styles.text}>{children ?? <AppText style={textStyle} numberOfLines={numberOfLines}>{shown}</AppText>}</View>}
     </View>
   );

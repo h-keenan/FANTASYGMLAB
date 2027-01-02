@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  draftOrderStart, moveRef, refName, ruleLines, rulesBody, seatJoinBody, seatReasonMessage, seatStart, switchList, switchesBody, visitorSeatStage,
+  draftOrderStart, friendRuleRows, moveRef, refName, ruleLines, ruleShortValue, rulesBody, seatJoinBody, seatReasonMessage, seatStart, switchList, switchesBody, visitorSeatStage,
 } from './simFriendRules.ts';
 import {
   LOBBY_RULES, LOBBY_RULES_AS_HOST, LOBBY_RULES_AS_MEMBER, LOBBY_STARTED_NO_OPEN_SEATS, LOBBY_STARTED_ONE_OPEN_SEAT, LOBBY_STARTED_OPEN_SEATS, LOBBY_STARTED_REMOVED,
@@ -109,4 +109,17 @@ test('only a changed autosub switch is sent', () => {
   const rules: LobbyRules = { ...hostRules, autosub: autosubSwitch(true) };
   assert.deepEqual(switchesBody(rules, { autosub: false }), { autosub: false });
   assert.deepEqual(switchesBody(rules, { autosub: true }), {});
+});
+
+test('the AI team trades switch sits after best lineup and is a short row', () => {
+  const sw = (current: boolean) => ({ label: 'Trades between AI GMs', current, text: current ? 'AI GMs can make deals with each other' : 'AI GMs do not trade with each other', editable: true });
+  const rules: LobbyRules = { ...hostRules, best_lineup: { ...sw(true), label: 'Best lineup every week' }, ai_team_trades: sw(false), autosub: { ...sw(true), label: 'Autosub' } };
+  assert.deepEqual(switchList(rules).map((s) => s.key), ['best_lineup', 'ai_team_trades', 'autosub']);
+  assert.deepEqual(ruleLines(rules, LOBBY_RULES_AS_HOST.members).filter((l) => l.key === 'ai_team_trades'), [{ key: 'ai_team_trades', label: 'Trades between AI GMs', text: 'AI GMs do not trade with each other' }]);
+  const rows = friendRuleRows(rules, LOBBY_RULES_AS_HOST.members).filter((r) => r.key === 'ai_team_trades');
+  assert.deepEqual(rows.map((r) => [r.label, r.value, r.glyph, r.detail]), [['AI GM trades', 'Off', 'trade', 'AI GMs do not trade with each other']]);
+  assert.equal(ruleShortValue('ai_team_trades', true, 'x'), 'On');
+  assert.deepEqual(switchesBody(rules, { ai_team_trades: true }), { ai_team_trades: true });
+  assert.deepEqual(switchesBody(rules, { ai_team_trades: false }), {});
+  assert.equal(switchList(hostRules).some((s) => s.key === 'ai_team_trades'), false);
 });

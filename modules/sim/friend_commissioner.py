@@ -188,7 +188,7 @@ def rename(leagues: LeagueStore, lobby_backend: Any, league_id: str, user_id: st
 
 
 WHEN = {"ai_takeover": "It counts from the next game that runs.", "best_lineup": "It counts from the next game that runs.",
-        "autosub": "It counts from the next week that runs. Weeks already played stay as they were.",
+        "ai_team_trades": "It counts from the next game that runs.", "autosub": "It counts from the next week that runs. Weeks already played stay as they were.",
         "free_pickups": "It counts right away."}
 
 

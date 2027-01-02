@@ -93,7 +93,7 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
                     aria-label={`Owned by ${team.name}${team.is_you ? " (you)" : ""}. Open team`}
                     onClick={() => ctx.openTeam(team.team_id)}
                   >
-                    <SimTeamLogo name={team.name} size="row" />
+                    <SimTeamLogo name={team.name} seat={team.team_id} size="row" />
                   </button>
                 }
               />

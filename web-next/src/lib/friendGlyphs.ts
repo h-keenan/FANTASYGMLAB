@@ -4,7 +4,7 @@
  * stays as it is. Every shape is path data only (circles are written as two arcs) so web (inline svg) and the app (react-native-svg)
  * draw exactly the same thing. Byte-identical lib twin (scripts/check_lib_twins.mjs).
  */
-export const FRIEND_GLYPH_NAMES = ["football", "basketball", "baseball", "hockey", "people", "ticket", "practice", "link", "shield", "calendar", "trophy", "bolt", "flag"] as const;
+export const FRIEND_GLYPH_NAMES = ["football", "basketball", "baseball", "hockey", "people", "ticket", "practice", "link", "shield", "calendar", "trophy", "bolt", "flag", "sprout", "bars"] as const;
 export type FriendGlyphName = (typeof FRIEND_GLYPH_NAMES)[number];
 
 /** A circle as path data, so every glyph is a list of plain paths. */
@@ -25,5 +25,7 @@ export const FRIEND_GLYPHS: Record<FriendGlyphName, string[]> = {
   trophy: ["M8 4h8v5.5a4 4 0 01-8 0z", "M8 6H5v1.5A3 3 0 008 10.5M16 6h3v1.5a3 3 0 01-3 3", "M12 13.5V17M8.5 20h7M10 17h4"],
   bolt: ["M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6z"],
   flag: ["M6 3.5V21", "M6 4.5h11.5l-2.5 3.8 2.5 3.7H6"],
+  sprout: ["M12 21v-8", "M12 13c0-3.3-2.4-5.5-6-5.5 0 3.6 2.4 5.5 6 5.5z", "M12 15c0-2.8 2-4.7 5.5-4.7 0 3.2-2 4.7-5.5 4.7z"],
+  bars: ["M6 20v-6M12 20V6M18 20v-10"],
   shield: ["M12 3l7 3v5.5c0 4.3-3 7.8-7 9.5-4-1.7-7-5.2-7-9.5V6z", "M9 12l2.2 2.2L15.2 10"],
 };

@@ -30,7 +30,7 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "season_days": int(row.get("season_days") or SEASON_DAYS), "cadence_hours": int(row["cadence_hours"]),
         "people": len(members), "ai_seats": max(0, teams - len(members)), "seats_open": max(0, teams - len(members)),
         "opens_at": row.get("opens_at"), "starts_at": row.get("starts_at"), "game_time_utc": _game_time(row),
-        "is_member": mine is not None, "team_name": mine["team_name"] if mine else None,
+        "is_member": mine is not None, "team_name": mine["team_name"] if mine else None, "team_id": str(mine["tid"]) if mine and mine.get("tid") else None,
         "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
         **_friend_summary(row), **_twist_part(row), **league_final.finish(row, members, user_id),

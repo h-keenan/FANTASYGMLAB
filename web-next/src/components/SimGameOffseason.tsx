@@ -11,12 +11,14 @@ import { OffseasonGlyph } from "@/components/OffseasonGlyph";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { PillRow } from "@/components/PillRow";
+import { SimDraftTrade } from "@/components/SimDraftTrade";
 import { SimDraftRow } from "@/components/SimDraftBoard";
 import { SimRosterStrip } from "@/components/SimRosterStrip";
 import { SimRookieOverview } from "@/components/SimDraftOverview";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { simRookieSummaryParts, simSuppressedBadges } from "@/lib/simDraft";
+import { simRookieTradeTabs } from "@/lib/simRookieTrade";
 import {
   offseasonAgingParts,
   offseasonLogParts,
@@ -424,8 +426,31 @@ function RookieStage({
       cancelled = true;
     };
   }, [ctx.gameId, teamId, made.length]);
+  // The same Trade panel as the first draft's (a game made with draft trades). It stays mounted once opened, so a half-built offer survives a trip back to the board.
+  const tabs = simRookieTradeTabs(d.trade);
+  const [panel, setPanel] = useState<"draft" | "trade">("draft");
+  const [tradeSeen, setTradeSeen] = useState(false);
+  const onTrade = Boolean(tabs) && panel === "trade";
   return (
     <>
+      {tabs ? (
+        <PillRow
+          ariaLabel="Rookie draft panels"
+          variant="fill"
+          options={tabs.map((t) => ({ label: t.label, value: t.key, ...(t.key === "trade" ? { glyph: "trades" as const } : {}) }))}
+          active={onTrade ? "trade" : "draft"}
+          onSelect={(value) => {
+            setPanel(value as "draft" | "trade");
+            if (value === "trade") setTradeSeen(true);
+          }}
+        />
+      ) : null}
+      {tabs && (tradeSeen || onTrade) ? (
+        <div hidden={!onTrade} data-testid="rookie-trade-panel">
+          <SimDraftTrade ctx={ctx} onClock={d.your_turn} rules={d.trade?.rules} clockLine={simRookieClockLine(d)} onGoToPick={() => setPanel("draft")} />
+        </div>
+      ) : null}
+      <div hidden={onTrade} className="flex flex-col gap-2" data-testid="rookie-board-panel">
       {classChip ? <SimRookieNoticeGate gameId={ctx.gameId} /> : null}
       {notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}
       <p className="sr-only" role="status" data-testid="rookie-clock">{simRookieClockLine(d)}</p>
@@ -509,12 +534,13 @@ function RookieStage({
                 <span className="min-w-0">
                   <span className="font-bold tabular-nums">#{row.n}</span> {row.made ? <SimPlayerNameTap player={row.made}>{row.made.name}</SimPlayerNameTap> : null} <span style={{ color: "var(--color-text-muted)" }}>({row.made?.pos})</span>
                 </span>
-                <span className="shrink-0" style={{ color: row.is_yours ? "var(--color-accent)" : "var(--color-text-muted)" }}>{row.is_yours || !row.team_name ? "You" : <SimTeamIdentity name={row.team_name} size="inline" bold={false} nameClassName="text-xs" />}</span>
+                <span className="shrink-0" style={{ color: row.is_yours ? "var(--color-accent)" : "var(--color-text-muted)" }}>{row.is_yours || !row.team_name ? "You" : <SimTeamIdentity name={row.team_name} seat={row.team_id} size="inline" bold={false} nameClassName="text-xs" />}</span>
               </li>
             ))}
           </ol>
         )}
       </SimCollapse>
+      </div>
     </>
   );
 }

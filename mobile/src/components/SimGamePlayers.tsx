@@ -5,6 +5,7 @@ import AppText from './AppText';
 import EmptyState from './EmptyState';
 import { GradeBar, GradeTile } from './LetterGrade';
 import MetricCard from './MetricCard';
+import QuickFactCard from './QuickFactCard';
 import { simAsOfSeason } from '../lib/simAsOf';
 import PlayerQuickViewSheet, { Section as PqvSection, type SimPqvSections } from './PlayerQuickViewSheet';
 import { SimPlayerHistory } from './SimPlayerHistory';
@@ -27,6 +28,7 @@ import { simSuppressedBadges } from '../lib/simDraft';
 import { simShowsGrades, simShowsProjections, type SimCaps } from '../lib/simSource';
 import { realHeroTiles } from '../lib/simReal';
 import { simWeeklySeries, simAvailabilityLine, simHeaderTags, simHeroGrade, simHeroTiles, simOutlookTiles, simProfileRead, simRosLine } from '../lib/simPlayerSheet';
+import { simAdviceSentence } from '../lib/playerQuickTop';
 import { PLAYER_SEARCH_DEBOUNCE_MS } from '../lib/leaguePlayerSearch';
 import {
   SIM_PAGE_SIZE,
@@ -43,8 +45,6 @@ import {
   simInjuryStatus,
   simIfStartsHint,
   simPlayerTags,
-  simOwnerLabel,
-  simOwnerTone,
   simRoleBadge,
   simPageCount,
   simShowMoreStep,
@@ -326,11 +326,13 @@ function useSimPlayerDetail(gameId: string, playerId: string): SimPlayerDetailSt
 export function simPqvSections(gameId: string, player: SimGamePlayer, detail: SimPlayerDetailState, actions?: ReactNode, seasonLabel?: string | null, real?: { playerId: string; asOf: number }, caps?: Pick<SimCaps, 'projections' | 'grades' | 'real'>): SimPqvSections {
   const model = caps ? simShowsProjections(caps) : true;
   return {
-    overview: <SimOverviewSection player={player} detail={detail} actions={actions} seasonLabel={seasonLabel} model={model} />,
+    overview: <SimOverviewSection player={player} detail={detail} seasonLabel={seasonLabel} model={model} />,
     noMarket: caps?.real === true,
+    advice: model ? simAdviceSentence(player) : null,
+    actions,
     heroGrade: caps && !simShowsGrades(caps) ? undefined : <GradeTile grade={simHeroGrade(player)} />,
     outlook: <SimOutlookSection player={player} detail={detail} seasonLabel={seasonLabel} model={model} />,
-    heroTiles: model ? simHeroTiles(player) : realHeroTiles(player),
+    heroTiles: model ? simHeroTiles(player, detail.data?.ros ?? null) : realHeroTiles(player),
     scouting: detail.data?.scouting ? <SimScoutingSections profile={detail.data.scouting} /> : undefined,
     history: <SimPlayerHistory gameId={gameId} playerId={player.id} />,
     depthChart: detail.data ? (detail.data.depth_chart ?? null) : detail.failed ? null : undefined,
@@ -343,7 +345,7 @@ export function simPqvSections(gameId: string, player: SimGamePlayer, detail: Si
   };
 }
 
-function SimOverviewSection({ player, detail, actions, seasonLabel, model = true }: { player: SimGamePlayer; detail: SimPlayerDetailState; actions?: ReactNode; seasonLabel?: string | null; /** False in a real league: no scouting read from the model's age curve. */ model?: boolean }) {
+function SimOverviewSection({ player, detail, seasonLabel, model = true }: { player: SimGamePlayer; detail: SimPlayerDetailState; seasonLabel?: string | null; /** False in a real league: no scouting read from the model's age curve. */ model?: boolean }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(), []);
@@ -357,21 +359,18 @@ function SimOverviewSection({ player, detail, actions, seasonLabel, model = true
         right={
           <View style={common.wrapRow}>
             {status ? <SimToneBadge label={status.label} tone={status.tone} /> : null}
-            {player.owner ? <SimToneBadge label={simOwnerLabel(player.owner)} tone={simOwnerTone(player.owner)} /> : null}
             {simRoleBadge(player) ? <SimToneBadge label={simRoleBadge(player)!.label} tone={simRoleBadge(player)!.tone} /> : null}
           </View>
         }
       >
-        <View style={styles.tileGrid}>
-          {ros ? <MetricCard label="Rest of season" value={`${simFmtPts(ros.mean)} ppg`} note={`${simFmtPts(ros.floor)}-${simFmtPts(ros.ceiling)}`} /> : null}
-          <MetricCard
-            label={seasonLabel || "This season"}
-            value={simFmtPts(player.season_points ?? 0)}
-            note={`${player.games ?? 0} games${player.ppg != null ? ` · ${simFmtPts(player.ppg)} ppg` : ''}`}
-          />
-        </View>
+        <QuickFactCard
+          testID="sim-in-game-facts"
+          facts={[
+            ...(ros && !model ? [{ label: 'Rest of season', value: `${simFmtPts(ros.mean)} ppg`, note: `${simFmtPts(ros.floor)}-${simFmtPts(ros.ceiling)}` }] : []),
+            { label: seasonLabel || 'This season', value: `${simFmtPts(player.season_points ?? 0)} pts`, note: `${player.games ?? 0} games${player.ppg != null ? ` · ${simFmtPts(player.ppg)} ppg` : ''}` },
+          ]}
+        />
         {simIfStartsHint(player) ? <AppText style={common.muted} testID="sim-if-starts">{simIfStartsHint(player)}</AppText> : null}
-        {actions ? <View style={common.wrapRow}>{actions}</View> : null}
       </PqvSection>
       {(body?.player?.attributes ?? []).length > 0 ? (
         <PqvSection title="Attributes">
@@ -419,9 +418,7 @@ function SimProfileSection({ player }: { player: SimGamePlayer }) {
           </View>
         }
       >
-        <View style={styles.tileGrid}>
-          {read.tiles.map((t) => <MetricCard key={t.label} label={t.label} value={t.value} note={t.note} />)}
-        </View>
+        <QuickFactCard testID="sim-profile-facts" facts={read.tiles.map((t) => ({ label: t.label, value: t.value, note: t.note || undefined }))} />
         <View style={common.stack}>
           {read.lines.map((line) => <AppText key={line} style={common.body}>{line}</AppText>)}
         </View>

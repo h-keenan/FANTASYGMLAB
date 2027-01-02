@@ -19,22 +19,21 @@ import { OnboardingCards } from "@/components/OnboardingCards";
 import { resetOnboardingAnalytics } from "@/lib/onboardingAnalytics";
 
 const next = () => fireEvent.click(screen.getByRole("button", { name: /^(get started|continue|next|finish)/i }));
-/** Walks the steps the way a person does: the lobby read starts on the first step and has time to answer (or not) before the how to play step. */
+/** Walks the steps the way a person does: the lobby read starts on the first step and has time to answer (or not) before the start step. */
 async function walkToPractice() {
   next();
   await waitFor(() => expect(getSimLobbyOptions).toHaveBeenCalled());
   await act(async () => undefined);
   fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
   next();
-  next(); // sports
   next(); // team
-  next(); // roles
   next(); // how
+  fireEvent.click(screen.getByRole("button", { name: "Continue with Free" })); // plans
 }
 
 const LOBBY_ON = { ok: true, reason: "", free_season_used: false, can_create: true, week_hours: [], default_week_hours: 48, team_counts: [8], default_teams: 8, name_max: 30, team_name_max: 30 };
 
-describe("onboarding how to play step", () => {
+describe("onboarding start step", () => {
   beforeEach(() => {
     getSimLobbyOptions.mockReset();
     push.mockReset();
@@ -42,45 +41,45 @@ describe("onboarding how to play step", () => {
     window.localStorage.clear();
   });
 
-  it("is the unchanged practice card while the lobbies are off (the server answers 404 or an unavailable reason)", async () => {
+  it("is the unchanged start card while the lobbies are off (the server answers 404 or an unavailable reason)", async () => {
     getSimLobbyOptions.mockResolvedValue({ ok: false, reason: "sim_storage_unavailable" });
     render(<OnboardingCards onDone={vi.fn()} />);
     await walkToPractice();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try a practice season");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Where do you want to start?");
     await waitFor(() => expect(getSimLobbyOptions).toHaveBeenCalled());
-    expect(screen.getByTestId("onboarding-practice-cta")).toBeInTheDocument();
+    expect(screen.getByTestId("onboarding-start-practice")).toBeInTheDocument();
     expect(screen.queryByTestId("onboarding-mode")).toBeNull();
   });
 
-  it("is the practice card when the read fails (offline, a server error)", async () => {
+  it("is the start card when the read fails (offline, a server error)", async () => {
     getSimLobbyOptions.mockRejectedValue(new Error("offline"));
     render(<OnboardingCards onDone={vi.fn()} />);
     await walkToPractice();
     await waitFor(() => expect(getSimLobbyOptions).toHaveBeenCalled());
-    expect(screen.getByTestId("onboarding-practice-cta")).toBeInTheDocument();
+    expect(screen.getByTestId("onboarding-start-practice")).toBeInTheDocument();
     expect(screen.queryByTestId("onboarding-mode")).toBeNull();
   });
 
-  it("is the practice card for a signed out visitor (the lobby read answers 401)", async () => {
+  it("is the start card for a signed out visitor (the lobby read answers 401)", async () => {
     getSimLobbyOptions.mockRejectedValue(Object.assign(new Error("Not signed in."), { status: 401 }));
     render(<OnboardingCards onDone={vi.fn()} />);
     await walkToPractice();
     await waitFor(() => expect(getSimLobbyOptions).toHaveBeenCalled());
-    expect(screen.getByTestId("onboarding-practice-cta")).toBeInTheDocument();
+    expect(screen.getByTestId("onboarding-start-practice")).toBeInTheDocument();
     expect(screen.queryByTestId("onboarding-mode")).toBeNull();
   });
 
-  it("does not swap the practice card for the choice when a slow answer arrives while the person is on it", async () => {
+  it("does not swap the start card for the choice when a slow answer arrives while the person is on it", async () => {
     let answer: (value: unknown) => void = () => undefined;
     getSimLobbyOptions.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     render(<OnboardingCards onDone={vi.fn()} />);
     await walkToPractice();
-    expect(screen.getByTestId("onboarding-practice-cta")).toBeInTheDocument();
+    expect(screen.getByTestId("onboarding-start-practice")).toBeInTheDocument();
     await act(async () => {
       answer(LOBBY_ON);
     });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try a practice season");
-    expect(screen.getByTestId("onboarding-practice-cta")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Where do you want to start?");
+    expect(screen.getByTestId("onboarding-start-practice")).toBeInTheDocument();
     expect(screen.queryByTestId("onboarding-mode")).toBeNull();
   });
 
@@ -125,26 +124,23 @@ describe("onboarding how to play step", () => {
     expect(push).toHaveBeenCalledWith("/join/K7M2QX");
   });
 
-  it("draws the sport step as glass cards with the stadium look only when the lobbies are on", async () => {
+  it("draws the stadium look only when the lobbies are on", async () => {
     getSimLobbyOptions.mockResolvedValue(LOBBY_ON);
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
     fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
     next();
-    expect(await screen.findByTestId("onboarding-sports-cards")).toBeInTheDocument();
-    expect(document.querySelector(".onboarding-shell--friends")).not.toBeNull();
+    await waitFor(() => expect(document.querySelector(".onboarding-shell--friends")).not.toBeNull());
     expect(screen.queryByText(/coming soon/i)).toBeNull();
   });
 
-  it("keeps the flat sport list and look while off", async () => {
+  it("keeps the plain look while off", async () => {
     getSimLobbyOptions.mockResolvedValue({ ok: false, reason: "sim_storage_unavailable" });
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
     await waitFor(() => expect(getSimLobbyOptions).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
     next();
-    expect(screen.queryByTestId("onboarding-sports-cards")).toBeNull();
     expect(document.querySelector(".onboarding-shell--friends")).toBeNull();
-    expect(screen.getByRole("list", { name: "Sports" })).toBeInTheDocument();
   });
 });

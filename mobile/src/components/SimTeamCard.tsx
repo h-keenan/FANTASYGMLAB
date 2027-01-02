@@ -51,7 +51,7 @@ export default function SimTeamCard({
     <AccentCard accent={accent} compact>
       <View style={common.rowBetween}>
         <View style={[common.row, common.grow]}>
-          <SimTeamLogo name={team.name} size='row' />
+          <SimTeamLogo name={team.name} seat={team.team_id} size='row' />
           <View style={common.grow}>
             <AppText style={common.bodyStrong}>
               {team.name}

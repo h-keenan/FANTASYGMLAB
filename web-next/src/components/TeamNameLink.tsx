@@ -54,7 +54,7 @@ export function TeamNameLink({
   const tappable = teamLinkInteractive({ leagueId, rosterId, name }, current) && Boolean(leagueId) && rosterId != null;
   const content = (
     <>
-      {showAvatar || avatarOnly ? <TeamAvatar avatarUrl={avatarUrl} name={name} size={avatarSize} ringColor={ringColor} /> : null}
+      {showAvatar || avatarOnly ? <TeamAvatar avatarUrl={avatarUrl} name={name} seat={rosterId} size={avatarSize} ringColor={ringColor} /> : null}
       {avatarOnly ? null : <span className={`min-w-0 break-words ${tappable ? "underline decoration-dotted underline-offset-2" : ""}`}>{children ?? shown}</span>}
     </>
   );

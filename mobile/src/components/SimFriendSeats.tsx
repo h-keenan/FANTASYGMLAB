@@ -45,7 +45,7 @@ export function FriendOpenSeats({ stage, seats, busy, onTake }: { stage: Visitor
           {seats.map((s, i) => (
             <ListRow
               key={s.team_id}
-              avatar={<SimTeamLogo name={s.team_name} size="row" />}
+              avatar={<SimTeamLogo name={s.team_name} seat={s.team_id} size="row" />}
               title={s.team_name}
               trailing={picked === s.team_id ? <Tag label="Picked" tone="accent" /> : undefined}
               chevron={false}
