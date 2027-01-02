@@ -113,10 +113,11 @@ function pts(n: number | null | undefined): string {
 }
 
 /**
- * The two hero tiles a sim player gets in place of the real app's Value and Usage tiles (the sim never shows the model's
- * value and has no real usage feed): what he projects for his next game and where the market (ADP) has him.
+ * The three numbers under a sim player's name in place of the real app's Value, next game and Projected (the sim never shows
+ * the model's value and has no real usage feed): what he projects for his next game, for the rest of the season (a dash
+ * until that answer arrives, so the row keeps its place) and where the market (ADP) has him.
  */
-export function simHeroTiles(player: Pick<SimGamePlayer, "projection" | "next_projection" | "projection_note" | "status" | "out_weeks" | "floor" | "ceiling" | "adp">): SimTile[] {
+export function simHeroTiles(player: Pick<SimGamePlayer, "projection" | "next_projection" | "projection_note" | "status" | "out_weeks" | "floor" | "ceiling" | "adp">, ros?: Pick<SimRosSummary, "mean" | "floor" | "ceiling"> | null): SimTile[] {
   const out = player.projection_note === "out" || player.status === "out";
   const bye = player.projection_note === "bye" || (!out && player.status === "bye");
   const week: SimTile = out
@@ -130,7 +131,10 @@ export function simHeroTiles(player: Pick<SimGamePlayer, "projection" | "next_pr
     note: player.adp == null ? "No ADP" : "Market pick",
     percentile: null,
   };
-  return [week, adp];
+  const rest: SimTile = ros
+    ? { label: "Rest of season", value: `${pts(ros.mean)} ppg`, note: `${pts(ros.floor)}-${pts(ros.ceiling)}`, percentile: null }
+    : { label: "Rest of season", value: "—", note: "", percentile: null };
+  return [week, rest, adp];
 }
 
 /** Rest-of-season tiles for the Outlook tab: per game, range, games left and availability. */

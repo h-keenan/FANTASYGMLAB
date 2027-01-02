@@ -1,0 +1,166 @@
+import type { CSSProperties, ReactNode } from "react";
+
+import { OvrGauge } from "@/components/OvrGauge";
+import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { SkeletonBlock } from "@/components/Skeleton";
+import { SnapshotTile } from "@/components/SnapshotTile";
+import { ValueRing } from "@/components/ValueRing";
+import { TapForWhy, type TapForWhyProps } from "@/components/ui/TapForWhy";
+import { TeamHelmet } from "@/components/ui/TeamHelmet";
+import { AVATAR_BASE_SIZE } from "@/lib/playerAnatomy";
+import { positionColorVar } from "@/lib/playerPresentation";
+import { adviceDisplay, type QuickSnap } from "@/lib/playerQuickTop";
+import { heroInitials } from "@/lib/playerQuickViewPresentation";
+
+/** One of the three numbers under the name. `value` is "—" when the answer has none, so the row keeps its place while data loads. */
+export interface QuickTopNumber {
+  key: string;
+  value: string;
+  /** The small line under the figure ("Value · #6", "Wk 10 · soft"). */
+  label: string;
+  /** A third line (the Fantasy Sim's range), when there is one. */
+  note?: string;
+  testId?: string;
+  /** What a screen reader hears for the tile, e.g. "Next game: vs SEA, Wk 10, soft". */
+  spoken: string;
+  /** Tapping the figure explains it (the registry copy, plus the chart) */
+  why?: Pick<TapForWhyProps, "metric" | "chart" | "extra" | "title" | "testId">;
+}
+
+/**
+ * The top of the Player Quick View (design A, 2026-12-31): photo, full name (two lines at most), "WR · helmet DET · 24", the injury chip
+ * and the rating ring; then the three numbers, ONE advice sentence and the action row (`children`). The tabs follow at once, so at half
+ * height on the smallest phone the name, ring, numbers and tab bar are all on screen (the sentence is one faded line there).
+ *
+ * Every part degrades on its own and keeps its place: no value, no schedule or no rating shows a dash in the same tile, never a
+ * shorter row. The ring is the one rating ring (number in the primary text colour); in the Fantasy Sim `ring` is the letter-grade ring.
+ */
+export function PlayerQuickTop({
+  playerId,
+  avatarId,
+  name,
+  nameId,
+  contextLabel,
+  position,
+  team,
+  ageText,
+  byeText = null,
+  tier,
+  nameAccessory,
+  belowIdentity,
+  ring,
+  overallRating,
+  ovrChart,
+  loadingIdentity = false,
+  numbers,
+  numbersLoading = false,
+  advice,
+  adviceLoading = false,
+  snap,
+  teamLogo = null,
+  children,
+}: {
+  playerId: string;
+  /** Photo id when it differs from playerId; null = no photo exists (initials). */
+  avatarId?: string | null;
+  name: string;
+  nameId: string;
+  contextLabel?: string | null;
+  position?: string | null;
+  team?: string | null;
+  /** "24" (or a prospect's "Class of 2027 · 6'4"): the age part of the meta line. */
+  ageText: string | null;
+  /** "Bye 9" or "Bye 8 (this week)": the last part of the meta line (null when unknown or not his world). */
+  byeText?: string | null;
+  tier?: string | null;
+  /** Beside the meta line (the injury chip). */
+  nameAccessory?: ReactNode;
+  /** Directly under the identity row (the injury panel). */
+  belowIdentity?: ReactNode;
+  /** Replaces the rating ring (the Fantasy Sim's grade ring, a prospect's projected ring); null = no ring at all. Undefined = the player score ring. */
+  ring?: ReactNode;
+  overallRating: number | null;
+  /** Shown in the tap-the-ring popover (the model radar). */
+  ovrChart?: ReactNode;
+  loadingIdentity?: boolean;
+  numbers: QuickTopNumber[];
+  numbersLoading?: boolean;
+  advice: string | null;
+  /** The sentence arrives with the detail: one line's room is kept until it does (no jump). */
+  adviceLoading?: boolean;
+  snap: QuickSnap;
+  /** College prospect: the school's logo instead of a helmet. */
+  teamLogo?: string | null;
+  children?: ReactNode;
+}) {
+  const posVar = position ? positionColorVar(position) : null;
+  const display = adviceDisplay(snap, advice);
+  return (
+    <div className="pqv-hero-shell" data-testid="pqv-top">
+      <div className="pqv-topbar">{contextLabel ? <span className="pqv-source-label">{contextLabel}</span> : null}</div>
+      <header className="pqv-ident">
+        <span className="pqv-avatar-glow">
+          <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} tier={tier} size={AVATAR_BASE_SIZE.sheet} name={name} fallbackLabel={heroInitials(name)} eager />
+        </span>
+        <div className="pqv-ident-copy">
+          <h2 id={nameId} className="pqv-name">
+            {name}
+          </h2>
+          <p className="pqv-meta-line" data-testid="pqv-meta-line">
+            {position ? (
+              <span className="pqv-meta-pos" style={posVar ? ({ color: `var(${posVar})` } as CSSProperties) : undefined}>
+                {position}
+              </span>
+            ) : null}
+            <span className="pqv-meta-team">
+              {teamLogo ? <img src={teamLogo} alt="" width={16} height={16} style={{ width: 16, height: 16, objectFit: "contain", maxWidth: "none" }} data-testid="pqv-team-logo" /> : <TeamHelmet team={team} size={18} />}
+              <span>{team || (loadingIdentity ? "—" : "FA")}</span>
+            </span>
+            {ageText ? <span className="pqv-meta-age">{ageText}</span> : null}
+            {byeText ? <span data-testid="pqv-bye-pill">{byeText}</span> : null}
+          </p>
+          {nameAccessory ? <div className="pqv-ident-chip">{nameAccessory}</div> : null}
+        </div>
+        <div className="pqv-ring">
+          {ring !== undefined
+            ? ring
+            : (overallRating != null ? (
+              <TapForWhy metric="ovr" variant="chip" spoken={`Player score ${overallRating}`} chart={ovrChart} testId="pqv-ovr-why">
+                <OvrGauge rating={overallRating} size="md" />
+              </TapForWhy>
+            ) : (
+              <ValueRing percent={null} display="—" ariaLabel="Player score, none yet" size="md" />
+            ))}
+        </div>
+      </header>
+      {belowIdentity}
+
+      <div className="pqv-numbers" aria-busy={numbersLoading || undefined} data-testid="pqv-numbers" style={{ gridTemplateColumns: `repeat(${Math.max(1, numbers.length)}, minmax(0, 1fr))` }}>
+        {numbers.map((n) => {
+          const tile = <SnapshotTile compact label={n.label} value={n.value} note={n.note} />;
+          return n.why ? (
+            <TapForWhy key={n.key} metric={n.why.metric} variant="tile" className="pqv-number" spoken={n.spoken} chart={n.why.chart} extra={n.why.extra} title={n.why.title} testId={n.why.testId}>
+              {tile}
+            </TapForWhy>
+          ) : (
+            <div key={n.key} className="pqv-number" role="group" aria-label={n.spoken} data-testid={n.testId ?? `pqv-number-${n.key}`}>
+              {tile}
+            </div>
+          );
+        })}
+      </div>
+
+      {display ? (
+        <p className="pqv-advice" data-lines={display.lines} data-fade={display.fade || undefined} data-testid="pqv-advice">
+          {advice}
+        </p>
+      ) : adviceLoading ? (
+        <div className="pqv-advice-skeleton" aria-hidden="true">
+          <SkeletonBlock width="80%" height="0.8rem" />
+        </div>
+      ) : null}
+
+      {children}
+    </div>
+  );
+}

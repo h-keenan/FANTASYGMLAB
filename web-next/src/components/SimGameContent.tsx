@@ -692,8 +692,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
               <>
                 {game.can_trade && !stackedUnder && simTradeSeedFor(sheetPlayer, game.settings) ? (
                 <Button
-                  size="sm"
-                  variant="secondary"
+                  variant="primary"
                   aria-label={`Add ${sheetPlayer.name} to trade`}
                   onClick={() => {
                     const seed = simTradeSeedFor(sheetPlayer, game.settings);

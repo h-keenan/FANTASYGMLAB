@@ -1960,72 +1960,113 @@ a {
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
-.pqv-hero {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-md);
-  row-gap: var(--space-sm);
-  align-items: start;
-}
-.pqv-hero-avatar-col {
-  grid-row: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-sm);
-}
 .pqv-avatar-glow {
   display: inline-flex;
   border-radius: 50%;
   /* Blur only: a 0-blur spread ring here drew a hard edge around the glow. */
   box-shadow: 0 0 26px color-mix(in srgb, var(--color-accent) 28%, transparent);
 }
-/* Archetype (tier) pill: rounded, with an icon, bordered in the tier's own
-   prestige color — same color the avatar ring already uses. */
-.pqv-archetype-pill {
-  display: inline-flex;
+/* Design A, the top of the quick view: photo, full name (two lines at most), position / helmet / age, the injury chip and the rating ring
+   in one row under the X row; then the three numbers, one sentence and the action row. The container query keeps a long name on two lines
+   down to a 320 wide phone. */
+.pqv-ident {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--space-md);
   align-items: center;
-  gap: var(--space-xs);
-  max-width: 8.5rem;
-  padding: var(--space-xs) var(--space-md);
-  border-radius: var(--radius-pill);
-  border: var(--border-width-default) solid var(--archetype-color, var(--color-border-strong));
-  background: color-mix(in srgb, var(--color-surface-raised) 40%, transparent);
-  color: var(--color-text-primary);
-  font-size: var(--text-label);
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.pqv-archetype-glyph {
-  flex-shrink: 0;
-  color: var(--archetype-color, var(--color-text-muted));
-}
-.pqv-hero-copy {
-  grid-column: 2;
+.pqv-ident-copy {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  align-items: flex-start;
+  gap: var(--space-xs);
   min-width: 0;
 }
-/* Larger and bolder than before; a long name wraps to two lines rather
-   than truncating. */
 .pqv-name {
   margin: 0;
-  font-size: clamp(1.2rem, 7cqi, 2.1rem);
+  font-size: clamp(var(--text-body-lg), 5.6cqi, var(--text-title));
   font-weight: 800;
-  line-height: 1.08;
+  line-height: 1.15;
   letter-spacing: var(--letter-spacing-tight);
   color: var(--color-text-primary);
   overflow-wrap: break-word;
+  max-width: 100%;
 }
-.pqv-meta {
+.pqv-meta-line {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-xs) var(--space-sm);
+  align-items: center;
+  gap: 0 var(--space-xs);
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-secondary);
 }
+.pqv-meta-line > span + span::before {
+  content: "\00b7";
+  margin-right: var(--space-xs);
+  color: var(--color-text-muted);
+}
+.pqv-meta-pos { font-weight: 700; }
+.pqv-meta-team { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.pqv-ident-chip { max-width: 100%; }
+.pqv-ring { display: grid; place-items: center; min-width: 0; }
+.pqv-ring:empty { display: none; }
+.pqv-grade-ring { display: inline-grid; place-items: center; min-width: var(--touch-target-min); min-height: var(--touch-target-min); padding: 0; border: 0; background: none; cursor: pointer; }
+/* The three numbers: equal cells; each is the shared SnapshotTile (number first, small line under). A cell that explains itself is a button. */
+.pqv-numbers {
+  display: grid;
+  gap: var(--space-sm);
+}
+.pqv-number { min-width: 0; display: block; text-align: left; }
+.pqv-number > .nested-tile { height: 100%; }
+/* One sentence. At half height it is a single line with a fade at its end, so the tab bar stays on screen on the smallest phone; pulled up it wraps whole. */
+.pqv-advice {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.4;
+  color: var(--color-text-primary);
+}
+.pqv-advice[data-lines="1"] {
+  white-space: nowrap;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}
+.pqv-advice-skeleton { display: flex; align-items: center; min-height: 1.4em; }
+.pqv-action-row { flex-wrap: nowrap; }
+.pqv-action-row > a { white-space: nowrap; }
+/* Overview: the quiet line, its "+N", the usage row. */
+.pqv-ov-head { display: flex; flex-direction: column; gap: var(--space-xs); }
+.pqv-ov-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); margin: 0; font-size: var(--text-label); color: var(--color-text-secondary); }
+.pqv-ov-more {
+  position: relative;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: var(--text-label);
+  font-weight: 700;
+  cursor: pointer;
+}
+.pqv-ov-more::after { content: ""; position: absolute; inset: -0.75rem -0.5rem; }
+.pqv-row-label { font-size: var(--text-label); font-weight: 700; color: var(--color-text-muted); letter-spacing: var(--letter-spacing-badge); }
+.pqv-usage-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  text-align: left;
+  width: 100%;
+}
+.pqv-usage-text { font-size: var(--text-body); color: var(--color-text-primary); }
+.pqv-usage-text--positive { color: var(--color-success); }
+.pqv-usage-text--warning { color: var(--color-warning); }
+.pqv-usage-text--neutral { color: var(--color-text-secondary); }
+.pqv-usage-conf { color: var(--color-text-muted); }
 .pqv-meta-pill {
   display: inline-flex;
   align-items: center;
@@ -2040,13 +2081,6 @@ a {
 .pqv-meta-pill > span[aria-hidden="true"] {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-}
-.pqv-fold--tiles { grid-column: 1 / -1; }
-.pqv-peek-summary { display: none; margin: 0; font-size: var(--text-label); font-weight: 700; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.pqv-stat-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
 }
 .pqv-stat-tile {
   display: flex;
@@ -2086,65 +2120,9 @@ a {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
 }
-.pqv-stat-tile-divider {
-  align-self: stretch;
-  height: 1px;
-  margin: 2px var(--space-xs);
-  background: var(--color-border);
-}
-.pqv-stat-tile-confidence {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  font-size: var(--text-caption);
-  font-weight: 700;
-  line-height: 1.15;
-}
 /* Usage tile tones follow the trend's real direction and severity
    (lib/playerQuickViewPresentation.ts usageTrendTone): semantic success /
    warning tokens, neutral for a mild decline (never red). */
-.pqv-stat-tile--positive {
-  border-color: color-mix(in srgb, var(--color-success) 55%, transparent);
-  background: var(--color-success-soft);
-}
-.pqv-stat-tile--positive .pqv-stat-tile-trend,
-.pqv-stat-tile--positive .pqv-stat-tile-confidence {
-  color: var(--color-success);
-}
-.pqv-stat-tile--warning {
-  border-color: color-mix(in srgb, var(--color-warning) 55%, transparent);
-  background: var(--color-warning-soft);
-}
-.pqv-stat-tile--warning .pqv-stat-tile-trend,
-.pqv-stat-tile--warning .pqv-stat-tile-confidence {
-  color: var(--color-warning);
-}
-.pqv-stat-tile--neutral .pqv-stat-tile-trend,
-.pqv-stat-tile--neutral .pqv-stat-tile-confidence {
-  color: var(--color-text-secondary);
-}
-.pqv-stat-tile--positive .pqv-stat-tile-divider {
-  background: color-mix(in srgb, var(--color-success) 35%, transparent);
-}
-.pqv-stat-tile--warning .pqv-stat-tile-divider {
-  background: color-mix(in srgb, var(--color-warning) 35%, transparent);
-}
-.pqv-hero-footnote {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-.pqv-rookie-line {
-  margin: var(--space-sm) 0 0;
-  font-size: var(--text-caption);
-  color: var(--color-text-muted);
-}
-.pqv-rank-line {
-  margin: 0;
-  font-size: var(--text-caption);
-  color: var(--color-text-muted);
-}
 /* The three tiles always take the full width under the avatar and name: beside the
    avatar they left an empty column under it. */
 .pqv-signal-row {
@@ -2550,32 +2528,8 @@ a {
     max-height: var(--pqv-peek-h, calc(88dvh - var(--kb-inset, 0px)));
     min-height: 0;
   }
-  /* Compact header at peek (coridian_ "PQV glitch", 2026-11-14): 56px avatar, name + meta + a one-line summary of the three
-     tiles, signals; the pill row follows at once. The big avatar, the tiles and the explainers belong to the full snap.
-     Everything animates between the two (height / size / opacity), nothing jumps. */
-  /* The wrapper is the ONLY node that changes size (width and height together, so it is a circle at every frame); the headshot
-     / initials circle inside simply fills it. Never scale the child: a transformed 112px child in a 56px flex item got squeezed
-     into a narrow oval with a ghost ring behind it (coridian_, "still glitched pqv", 2026-11-14). */
-  .pqv-modal .pqv-avatar-glow { flex: none; width: 96px; height: 96px; aspect-ratio: 1 / 1; transition: width 240ms var(--ease-out, ease-out), height 240ms var(--ease-out, ease-out), box-shadow 240ms var(--ease-out, ease-out); }
-  .pqv-modal .pqv-avatar-glow > *, .pqv-modal .pqv-avatar-glow > .prestige-glow > * { box-sizing: border-box; flex: none; width: 100% !important; height: 100% !important; aspect-ratio: 1 / 1; min-width: 0; object-fit: cover; transition: border-width 240ms var(--ease-out, ease-out); }
-  .pqv-modal .pqv-peek-fold { max-height: 14rem; opacity: 1; transition: max-height 240ms var(--ease-out, ease-out), opacity 180ms linear, margin 240ms var(--ease-out, ease-out); }
-  .pqv-modal .pqv-hero { transition: row-gap 240ms var(--ease-out, ease-out); }
-  .pqv-modal[data-snap="peek"] .pqv-avatar-glow { width: 56px; height: 56px; box-shadow: 0 0 13px color-mix(in srgb, var(--color-accent) 28%, transparent); }
-  .pqv-modal[data-snap="peek"] .pqv-avatar-glow > *, .pqv-modal[data-snap="peek"] .pqv-avatar-glow > .prestige-glow > * { border-width: 3px !important; }
-  .pqv-modal[data-snap="peek"] .pqv-peek-fold { max-height: 0; opacity: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; pointer-events: none; }
-  .pqv-modal[data-snap="peek"] .pqv-hero { row-gap: 0; }
-  .pqv-modal[data-snap="peek"] .pqv-peek-summary { display: block; animation: pqv-peek-in 240ms var(--ease-out, ease-out) both; }
-  .pqv-modal[data-snap="peek"] .pqv-name { font-size: var(--text-title); -webkit-line-clamp: 2; }
-  .pqv-modal[data-snap="peek"] .pqv-hero-copy { gap: var(--space-xs); }
-  .pqv-modal[data-snap="peek"] .pqv-hero-shell { gap: 0; }
-  .pqv-modal[data-snap="peek"] .pqv-scroll { gap: var(--space-sm); }
-  .pqv-modal[data-snap="peek"] .pqv-signal-row { flex-wrap: nowrap; overflow: hidden; margin-top: 0; }
-  .pqv-modal[data-snap="peek"] .pqv-scroll > .pqv-peek-fold { margin-top: calc(-1 * var(--space-sm)); }
-  @keyframes pqv-peek-in { from { opacity: 0; } to { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) {
-    .pqv-modal .pqv-avatar-glow, .pqv-modal .pqv-avatar-glow > *, .pqv-modal .pqv-avatar-glow > .prestige-glow > *, .pqv-modal .pqv-peek-fold, .pqv-modal .pqv-hero { transition: none; }
-    .pqv-modal[data-snap="peek"] .pqv-peek-summary { animation: none; }
-  }
+  /* The top is the same compact size at peek and at full (nothing folds away), so switching never moves it; only the advice sentence changes (PlayerQuickTop). */
+  .pqv-modal .pqv-avatar-glow { flex: none; box-shadow: 0 0 13px color-mix(in srgb, var(--color-accent) 28%, transparent); }
   @media (prefers-reduced-motion: no-preference) {
     .pqv-modal { transition: max-height 240ms var(--ease-out, ease-out), height 240ms var(--ease-out, ease-out); }
   }

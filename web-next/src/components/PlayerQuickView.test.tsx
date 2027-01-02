@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlayerQuickView } from "./PlayerQuickView";
@@ -220,8 +220,11 @@ describe("PlayerQuickView", () => {
 
     await waitFor(() => expect(api.getPlayerQuickView).toHaveBeenCalledWith("p1", "L1"));
     const tiles = await screen.findByTestId("headline-tiles");
-    await waitFor(() => expect(tiles).toHaveTextContent("@ LV"));
-    expect(tiles).toHaveTextContent("Week 18");
+    // The next game moved to the numbers row at the top; the Overview's headline tiles no longer repeat it.
+    const numbers = screen.getByTestId("pqv-numbers");
+    await waitFor(() => expect(numbers).toHaveTextContent("@ LV"));
+    expect(numbers).toHaveTextContent("Wk 18");
+    expect(tiles).not.toHaveTextContent("@ LV");
     expect(tiles).toHaveTextContent("League PPG15.2");
     expect(tiles).not.toHaveTextContent("18.7");
     const headline = await screen.findByText("Sample headline");
@@ -251,14 +254,6 @@ describe("PlayerQuickView", () => {
     fireEvent.keyDown(screen.getByRole("dialog", { name: "What OVR means" }), { key: "Escape" });
     // The body is split into tabs: Overview (decision fit, above), Stats, Outlook and Profile (awards, bio).
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(screen.getByRole("tab", { name: "Profile" }));
-    expect(screen.getByText(/Top-3 WR/)).toBeInTheDocument();
-    expect(screen.getByText("Ohio State")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Stats" }));
-    expect(screen.getByText("Targets")).toBeInTheDocument();
-    expect(screen.getByText("140")).toBeInTheDocument();
-    expect(screen.getByText("88th")).toBeInTheDocument();
-
     // coridian_, 2026-10-18: "Starter and usage still need to be color
     // coordinated" — the tier chip matches the avatar's own prestige-ring
     // color (same resolvePlayerTier source), and the usage chip carries
@@ -267,11 +262,19 @@ describe("PlayerQuickView", () => {
     // Header redesign (owner concept, 2026-10-21): the tier is a rounded
     // archetype pill bordered in that same prestige color, and usage is a
     // stat tile toned by the trend's direction.
-    const tierChip = screen.getByText("starter").closest(".pqv-archetype-pill") as HTMLElement;
-    expect(tierChip.style.getPropertyValue("--archetype-color")).toBe("var(--color-tier-starter)");
+    // Design A (2026-12-31): the tier is one word in the quiet line atop the Overview (the avatar ring keeps the tier colour).
+    expect(screen.getByTestId("pqv-ov-line")).toHaveTextContent("Starter tier");
     const usageTile = screen.getByTestId("pqv-usage-tile");
     expect(usageTile).toHaveAttribute("data-tone", "positive");
     expect(usageTile).toHaveTextContent("12%");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Profile" }));
+    expect(screen.getByText(/Top-3 WR/)).toBeInTheDocument();
+    expect(screen.getByText("Ohio State")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Stats" }));
+    expect(screen.getByText("Targets")).toBeInTheDocument();
+    expect(screen.getByText("140")).toBeInTheDocument();
+    expect(screen.getByText("88th")).toBeInTheDocument();
 
     // coridian_, 2026-10-20 ("too much space") and 2026-11-02 ("didn't look
     // great"): each stat is a compact row (label + value on one line, a thin
@@ -453,7 +456,16 @@ describe("PlayerQuickView", () => {
   it("shows the owner as the labelled Owner cue, never as a lone star badge on its own row", async () => {
     vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
     vi.mocked(api.getPlayerAwards).mockResolvedValue({ ok: true, awards: [], reason: "" });
-    render(<PlayerQuickView identity={identity({ tags: [{ key: "owner", label: "Your team", tone: "accent" }] })} onClose={vi.fn()} />);
+    render(
+      <PlayerQuickView
+        identity={identity({ tags: [{ key: "owner", label: "Your team", tone: "accent" }, { key: "rising", label: "Rising", tone: "success" }, { key: "block", label: "On the block", tone: "warning" }] })}
+        onClose={vi.fn()}
+      />,
+    );
+    // Quiet line first; "+N" opens the chip row, where the owner is the labelled cue.
+    expect(await screen.findByTestId("pqv-ov-line")).toHaveTextContent("Your team");
+    expect(screen.queryByTestId("pqv-signal-row")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /more details/ }));
     expect(await screen.findByTestId("pqv-owner-tag")).toHaveTextContent("Your team");
     expect(screen.queryByLabelText("Your player")).not.toBeInTheDocument();
   });
@@ -478,7 +490,7 @@ describe("PlayerQuickView", () => {
   // link from this condensed modal to the full Player Profile page (mobile's
   // Stats/Trends/Schedule/Career/Model tabs), gated the same way the
   // Compare link already is (both need a league context to deep-link into).
-  it("renders the Full page and Compare pills only when leagueId is provided", async () => {
+  it("renders Compare and the Full page menu item only when leagueId is provided", async () => {
     vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
     vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
 
@@ -490,8 +502,9 @@ describe("PlayerQuickView", () => {
     rerender(
       <PlayerQuickView identity={identity({ leagueId: "league-1", leagueName: "My League" })} onClose={vi.fn()} />,
     );
-    expect(screen.getByRole("link", { name: "Full page" })).toHaveAttribute("href", "/players/league-1/p1?name=My%20League");
     expect(screen.getByRole("link", { name: "Compare" })).toHaveAttribute("href", "/player-compare/league-1?a=p1&name=My%20League");
+    fireEvent.click(screen.getByRole("button", { name: /More actions/ }));
+    expect(screen.getByRole("menuitem", { name: "Full page" })).toHaveAttribute("href", "/players/league-1/p1?name=My%20League");
   });
 
   // coridian_, 2026-11-13: "inside of Fantasy Sim there should not be real news in there whatsoever."
@@ -745,7 +758,7 @@ describe("PlayerQuickView", () => {
       const { unmount } = render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
       await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player detail/ })).not.toBeInTheDocument());
       expect(screen.getByTestId("pqv-news-skeleton")).toBeInTheDocument();
-      expect(screen.getByText("Decision Fit")).toBeInTheDocument();
+      expect(screen.getByTestId("pqv-advice")).toBeInTheDocument(); // the one sentence (was the Decision Fit card)
       unmount();
 
       vi.mocked(api.getPlayerNews).mockRejectedValue(new Error("boom"));
@@ -761,6 +774,72 @@ describe("PlayerQuickView", () => {
       render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
       await screen.findByText("No recent news");
       expect(screen.queryByTestId("injury-chip")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("the top (design A)", () => {
+    it("opens at half height with the sentence on one faded line, the server sentence only once it is known, and pulls up to the whole sentence", async () => {
+      vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
+      vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+      render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
+      const advice = await screen.findByTestId("pqv-advice");
+      expect(advice).toHaveTextContent("Market value (92nd percentile at WR) is the biggest driver of this valuation.");
+      expect(advice).toHaveAttribute("data-lines", "1");
+      expect(document.querySelector(".pqv-modal")).toHaveAttribute("data-snap", "peek");
+      fireEvent.click(screen.getByRole("button", { name: /Expand player sheet|Shrink player sheet/ }));
+      expect(document.querySelector(".pqv-modal")).toHaveAttribute("data-snap", "full");
+      expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-lines", "all");
+    });
+
+    it("writes no sentence when the server has none, and keeps the three numbers in place while data loads", async () => {
+      const model = { ...quickView().model!, decision_fit_narrative: "" };
+      vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView({ model }));
+      vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+      vi.mocked(api.getPlayerSchedule).mockReturnValue(new Promise(() => {}));
+      render(<PlayerQuickView identity={identity({ leagueId: "L1", leagueName: "Sample League" })} onClose={vi.fn()} />);
+      expect(screen.getByTestId("pqv-numbers")).toHaveAttribute("aria-busy", "true");
+      expect(within(screen.getByTestId("pqv-numbers")).getAllByText(/./).length).toBeGreaterThan(0);
+      await waitFor(() => expect(screen.queryByRole("status", { name: /Loading player detail/ })).not.toBeInTheDocument());
+      expect(screen.queryByTestId("pqv-advice")).toBeNull();
+      expect(screen.getByTestId("pqv-numbers")).toHaveTextContent("Value · #12");
+    });
+
+    it("shows Value, the next game with its defense tier and the projection from the schedule", async () => {
+      vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
+      vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+      vi.mocked(api.getPlayerSchedule).mockResolvedValue({
+        ok: true,
+        team: "SF",
+        weeks: [{ week: 10, opponent: "SEA", is_home: true, played: false, bye: false, opponent_defense_tier: "weak", projection: { status: "ok", point_estimate: 17.44, low: 9, high: 25, confidence: "medium", opponent: "SEA" } }],
+      } as never);
+      render(<PlayerQuickView identity={identity({ leagueId: "L1", leagueName: "Sample League" })} onClose={vi.fn()} />);
+      const numbers = screen.getByTestId("pqv-numbers");
+      await waitFor(() => expect(numbers).toHaveTextContent("vs SEA"));
+      expect(numbers).toHaveTextContent("Wk 10 · soft");
+      expect(numbers).toHaveTextContent("17.4");
+      expect(numbers).toHaveTextContent("1,500");
+    });
+
+    it("has one action row and no pinned footer: the main action, Compare and the menu", async () => {
+      vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
+      vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+      render(<PlayerQuickView identity={identity({ leagueId: "L1", leagueName: "Sample League" })} onClose={vi.fn()} />);
+      await screen.findByTestId("pqv-actions");
+      expect(document.querySelector("[data-floating-footer]")).toBeNull();
+      expect(screen.getAllByRole("link", { name: "Compare" })).toHaveLength(1);
+    });
+
+    it("moves the usage trend, the mismatch and depth-chart notes and the quiet line into the Overview", async () => {
+      vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView({ model: { ...quickView().model!, depth_chart_note: "Moved up 1 spot on the depth chart since last week." } }));
+      vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+      render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
+      const head = await screen.findByTestId("pqv-ov-head");
+      expect(head).toHaveTextContent("Starter tier");
+      expect(head).toHaveTextContent("Lead Receiver");
+      expect(head).toHaveTextContent("Moved up 1 spot on the depth chart since last week.");
+      expect(await screen.findByTestId("pqv-usage-tile")).toHaveTextContent("Up 12%");
+      const tab = screen.getByRole("tabpanel");
+      expect(tab).toContainElement(head);
     });
   });
 });

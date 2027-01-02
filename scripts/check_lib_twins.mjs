@@ -71,6 +71,7 @@ export const IDENTICAL = [
   "verdictScorecard.ts",
   "overallRatingBands.ts",
   "playerHeroView.ts",
+  "playerQuickTop.ts",
   "uiPrimitives.ts",
   "designTokens.ts",
   "look.ts",

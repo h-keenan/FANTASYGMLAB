@@ -4,6 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useState } from "react";
 
 import { Sheet } from "@/components/ui/Sheet";
+import { ValueRing } from "@/components/ValueRing";
 import {
   simAttributeText,
   simGradeAria,
@@ -138,14 +139,16 @@ export function GradeLegendButton() {
   );
 }
 
-/** The quick view hero's grade tile: the big grade, tappable to open the legend (44px target). */
+/**
+ * The quick view's grade ring (the Fantasy Sim's overall): the one rating ring, its arc filled by how high the grade sits and tinted by the
+ * grade ramp, the letter in the primary text colour. Tappable to open the legend (44px target).
+ */
 export function GradeTile({ grade }: { grade: SimGradeInput | null | undefined }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="pqv-stat-tile" aria-label={`${simGradeAria(grade)}. What the grades mean`} data-testid="hero-grade" style={{ minHeight: "var(--touch-target-min)" }}>
-        <LetterGrade grade={grade} size="lg" testId="hero-letter-grade" />
-        <span className="pqv-stat-tile-caption">Grade</span>
+      <button type="button" onClick={() => setOpen(true)} className="pqv-grade-ring" aria-label={`${simGradeAria(grade)}. What the grades mean`} data-testid="hero-grade" data-grade={grade?.grade ?? undefined}>
+        <ValueRing percent={grade?.grade ? simGradeFill(grade.grade) : null} tint={grade?.grade ? TONE_COLOR[simGradeTone(grade.grade)] : undefined} display={simGradeText(grade)} ariaLabel={simGradeAria(grade)} size="md" />
       </button>
       <GradeLegendSheet open={open} onClose={() => setOpen(false)} />
     </>
