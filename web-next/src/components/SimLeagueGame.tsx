@@ -35,8 +35,8 @@ import {
 } from "@/lib/simGame";
 import type { SimTab } from "@/lib/simGameFlow";
 import { tradeLinkFrom, tradesPathWith } from "@/lib/simFriendTrades";
-import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel, playsLabel } from "@/lib/simLeagues";
-import { MY_SETTINGS_AWAY_NO_AI, MY_SETTINGS_LINK, hasMySettings, seatAwayLine } from "@/lib/simMySettings";
+import { LEAGUE_HELD_SHORT, LEAGUE_TAKE_BACK, awayTakenShortText, awayWarning, commandsClosed, gameTimeLabel, playsLabel } from "@/lib/simLeagues";
+import { MY_SETTINGS_LINK, hasMySettings, seatAwayLine } from "@/lib/simMySettings";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from "@/lib/simSource";
 import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
@@ -83,13 +83,28 @@ function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: numbe
   const mine = hasMySettings(caps.my_settings) ? caps.my_settings : null;
   // This person switched the AI off for their own team, so nobody runs it: say that, not that an AI GM does.
   const heldByChoice = mine != null && !mine.ai_cover.on && !mine.ai_cover.by_commissioner;
+  const back = async () => { const out = await cmd.run({ kind: "check_in" }, week); if (out && out.kind !== "retry") onBack(); };
+  const disabledReason = caps.closed ? "Moves are closed until game time passes." : undefined;
+  if (taken) {
+    // Already taken: one short line and a quiet way back, so the page's own content (an offer, the lineup) stays on screen.
+    return (
+      <Surface variant="primary">
+        <div className="flex flex-col gap-1" data-testid="ai-seat">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-sm" role="status">{heldByChoice ? LEAGUE_HELD_SHORT : awayTakenShortText(caps.away)}</p>
+            <Button variant="secondary" size="sm" loading={cmd.busy} disabled={caps.closed} disabledReason={disabledReason} onClick={back}>{LEAGUE_TAKE_BACK}</Button>
+          </div>
+          {mine ? <ButtonLink href={`${leagueTabPath(id, "team")}#my-team-settings`} variant="ghost" size="sm" data-testid="ai-seat-settings">{MY_SETTINGS_LINK}</ButtonLink> : null}
+        </div>
+      </Surface>
+    );
+  }
   return (
     <Surface variant="primary">
-      <div className="flex flex-col gap-2" data-testid={taken ? "ai-seat" : "away-warning"}>
+      <div className="flex flex-col gap-2" data-testid="away-warning">
         {warn ? <p className="text-base font-semibold">{warn.title}</p> : null}
-        <p className="text-sm" role="status">{warn ? warn.line : heldByChoice ? MY_SETTINGS_AWAY_NO_AI : awayTakenText(caps.away)}</p>
-        <Button fullWidth loading={cmd.busy} disabled={caps.closed} disabledReason={caps.closed ? "Moves are closed until game time passes." : undefined} onClick={async () => { const out = await cmd.run({ kind: "check_in" }, week); if (out && out.kind !== "retry") onBack(); }}>{warn ? warn.button : LEAGUE_TAKE_BACK}</Button>
-        {mine ? <ButtonLink href={`${leagueTabPath(id, "team")}#my-team-settings`} variant="ghost" size="sm" data-testid="ai-seat-settings">{MY_SETTINGS_LINK}</ButtonLink> : null}
+        <p className="text-sm" role="status">{warn?.line}</p>
+        <Button fullWidth loading={cmd.busy} disabled={caps.closed} disabledReason={disabledReason} onClick={back}>{warn?.button}</Button>
       </div>
     </Surface>
   );

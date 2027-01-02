@@ -30,8 +30,9 @@ export function formatPoints(points: number | null | undefined): string | null {
   return points.toFixed(1);
 }
 
-export function keyPlayerRow(p: GameKeyPlayer, yoursIds: ReadonlySet<string>): KeyPlayerRow {
-  const sub = [p.position, p.team].filter(Boolean).join(', ');
+export function keyPlayerRow(p: GameKeyPlayer, yoursIds: ReadonlySet<string>, yourLeagues?: ReadonlyMap<string, readonly string[]>): KeyPlayerRow {
+  // One of yours carries its league names here, so the game page lists him once (the "Your players" part leaves him out).
+  const sub = [p.position, p.team, ...(yoursIds.has(p.player_id) ? (yourLeagues?.get(p.player_id) ?? []) : [])].filter(Boolean).join(', ');
   const points = formatPoints(p.points);
   const name = p.position === 'DEF' ? p.name : shortPlayerName(p.name);
   const yours = yoursIds.has(p.player_id);
@@ -63,8 +64,10 @@ export function keyPlayersPlan(input: {
   pending: boolean;
   error: unknown;
   yoursIds: ReadonlySet<string>;
+  /** League names per player of yours (added to his row's line). */
+  yourLeagues?: ReadonlyMap<string, readonly string[]>;
 }): KeyPlayersPlan {
-  const { data, pending, error, yoursIds } = input;
+  const { data, pending, error, yoursIds, yourLeagues } = input;
   if (data === undefined) {
     if (pending) return { kind: 'loading' };
     if (errorStatus(error) === 404) return { kind: 'hidden' };
@@ -75,10 +78,10 @@ export function keyPlayersPlan(input: {
   const live = LIVE.has(data.state ?? '');
   const final = data.state === 'final';
   if (data.mode === 'watch' && data.players.length) {
-    return { kind: 'list', title: WATCH_TITLE, caption: 'Well-known players on each team. Stats show once the game starts.', rows: data.players.map((p) => keyPlayerRow(p, yoursIds)), refreshFailed };
+    return { kind: 'list', title: WATCH_TITLE, caption: 'Well-known players on each team. Stats show once the game starts.', rows: data.players.map((p) => keyPlayerRow(p, yoursIds, yourLeagues)), refreshFailed };
   }
   if (data.mode === 'performers' && data.players.length && (live || final)) {
-    return { kind: 'list', title: KEY_PLAYERS_TITLE, caption: final ? 'Final numbers for this game, both teams.' : 'Best of both teams so far, by fantasy points. Updates as the game moves.', rows: data.players.map((p) => keyPlayerRow(p, yoursIds)), refreshFailed };
+    return { kind: 'list', title: KEY_PLAYERS_TITLE, caption: final ? 'Final numbers for this game, both teams.' : 'Best of both teams so far, by fantasy points. Updates as the game moves.', rows: data.players.map((p) => keyPlayerRow(p, yoursIds, yourLeagues)), refreshFailed };
   }
   if (data.reason === 'stats_unavailable') {
     return { kind: 'note', title: KEY_PLAYERS_TITLE, text: live ? 'Live stats are not available right now. We will show them as soon as they are.' : 'Stats for this game are not available.' };
@@ -94,4 +97,16 @@ export function keyPlayersPollMs(data: GameKeyPlayers | undefined): number | fal
   if (!data || !LIVE.has(data.state ?? '')) return false;
   const hint = typeof data.poll_hint_seconds === 'number' && data.poll_hint_seconds > 0 ? data.poll_hint_seconds : 30;
   return Math.max(15, hint) * 1000;
+}
+
+/** Your players in this game that the key-players list does not already show (a player sits in one list, marked "Yours" where he is a key player). */
+export function startersBesideKey<T extends { player_id: string }>(starters: readonly T[], plan: KeyPlayersPlan): T[] {
+  if (plan.kind !== 'list') return [...starters];
+  const shown = new Set(plan.rows.map((r) => r.id));
+  return starters.filter((s) => !shown.has(s.player_id));
+}
+
+/** League names per player id, from the feed's starters. */
+export function startersLeagues(starters: ReadonlyArray<{ player_id: string; leagues?: ReadonlyArray<{ league_name: string }> }>): Map<string, string[]> {
+  return new Map(starters.map((s) => [s.player_id, (s.leagues ?? []).map((l) => l.league_name)] as [string, string[]]));
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { shortPlayerName } from "@/lib/playerNameDisplay";
+import { joinSubParts } from "@/lib/uiPrimitives";
 import { AdpCredit, AdpInline } from "@/components/AdpInline";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { Icon } from "@/components/ui/Icon";
@@ -59,7 +60,7 @@ export function RookieAdpBoard({ board, onOpenProspects }: { board: RookieAdpBoa
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="font-bold min-w-0">
                 #{row.our_rank} {shortPlayerName(row.name)}
-                <span className="text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>{` ${row.position} · ${row.team || "FA"}`}</span>
+                <span className="text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>{` ${joinSubParts([row.position, row.team || "FA"])}`}</span>
               </span>
               <span className="text-xs shrink-0" style={{ color: "var(--color-text-secondary)" }}>
                 {row.adp != null ? (

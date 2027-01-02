@@ -83,8 +83,15 @@ export function SocialChats() {
             avatar={<LeagueCrest leagueId={c.league_id} name={c.name} size={40} />}
             title={c.name}
             subtitle={chatRowLine(c, data.terms_needed)}
-            trailing={unread ? <Tag label={unread} tone="accent" count /> : time ? <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{time}</span> : undefined}
-            chevron={!unread && !time}
+            trailing={
+              unread || time ? (
+                <span className="flex flex-col items-end gap-1" data-testid="chat-trailing">
+                  {time ? <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{time}</span> : null}
+                  {unread ? <Tag label={unread} tone="accent" count /> : null}
+                </span>
+              ) : undefined
+            }
+            chevron={false}
             href={chatPath(c.league_id)}
             ariaLabel={chatRowLabel(c, data.terms_needed)}
           />

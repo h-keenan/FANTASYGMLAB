@@ -123,7 +123,7 @@ export function SimMiniBoard({ rows, from, to }: { rows: SimMiniCell[][]; from: 
     <div className="flex flex-col gap-1" data-testid="mini-board" role="img" aria-label={`Mini draft board, rounds ${from} to ${to}`}>
       {rows.map((row, i) => (
         <div key={from + i} className="flex items-center gap-1">
-          <span className="shrink-0 text-caption font-extrabold tabular-nums" style={{ width: 22, color: "var(--color-text-muted)" }}>R{from + i}</span>
+          <span className="shrink-0 whitespace-nowrap text-caption font-extrabold tabular-nums" style={{ minWidth: 30, color: "var(--color-text-muted)" }}>R{from + i}</span>
           <div className="grid min-w-0 flex-1 gap-[3px]" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
             {row.map((cell) => {
               const colorVar = cell.pos ? positionColorVar(cell.pos) : undefined;

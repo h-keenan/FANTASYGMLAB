@@ -128,8 +128,8 @@ function MoveRow({ move, now, onToggle }: { move: DeskMove; now: number; onToggl
           aria-checked={done}
           aria-label={`${move.headline}, ${move.league_name}`}
           onClick={onToggle}
-          className="flex shrink-0 items-center justify-center"
-          style={{ width: 52, minHeight: "var(--touch-target-min)", background: "transparent", border: 0, cursor: "pointer" }}
+          className="move-check flex shrink-0 items-center justify-center"
+          style={{ minHeight: "var(--touch-target-min)", background: "transparent", border: 0, cursor: "pointer" }}
           data-testid={`move-check-${move.id}`}
         >
           <span

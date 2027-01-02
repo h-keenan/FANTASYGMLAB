@@ -232,7 +232,7 @@ function FeedMark({ item, names, size }: { item: SimFeedItem; names: Record<stri
 export function SimFeedRow({ item, names, onOpen, last = false, showWeek = false }: { item: SimFeedItem; names: Record<string, string>; onOpen?: (item: SimFeedItem) => void; last?: boolean; showWeek?: boolean }) {
   const v = simFeedRowView(item, showWeek);
   return (
-    <li style={last ? undefined : { borderBottom: "var(--border-width-default) solid var(--color-border)" }} data-testid="sim-feed-row" data-kind={item.kind}>
+    <li className="narrow-stack" style={last ? undefined : { borderBottom: "var(--border-width-default) solid var(--color-border)" }} data-testid="sim-feed-row" data-kind={item.kind}>
       <ListRow
         avatar={<FeedMark item={item} names={names} size={40} />}
         title={v.title}

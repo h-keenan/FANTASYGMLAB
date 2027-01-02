@@ -43,11 +43,13 @@ describe("NFL game page", () => {
     render(<NflGamePage />);
     expect(await screen.findByTestId("game-score-card")).toHaveTextContent("17 - 24");
     expect(screen.getByTestId("game-score-card")).toHaveTextContent("Q4 2:11");
-    expect(screen.getByTestId("game-your-player-1")).toHaveTextContent("Dynasty Dudes");
     expect(await screen.findByTestId("game-key-player-2")).toHaveTextContent("12/20, 150 yds");
+    // A player of yours who is also a key player shows once: in Key players, marked Yours, with his league.
+    expect(screen.queryByTestId("game-your-player-1")).not.toBeInTheDocument();
     expect(screen.getByTestId("game-key-player-1")).toHaveTextContent("Yours");
+    expect(screen.getByTestId("game-key-player-1")).toHaveTextContent("Dynasty Dudes");
     expect(screen.getByTestId("game-key-player-1")).toHaveTextContent("21.4");
-    expect(screen.getAllByTestId("player-avatar-slot").length).toBe(3);
+    expect(screen.getAllByTestId("player-avatar-slot").length).toBe(2);
     expect(api.getGameKeyPlayers).toHaveBeenCalledWith("2026_17_NE_BUF", expect.anything());
   });
 

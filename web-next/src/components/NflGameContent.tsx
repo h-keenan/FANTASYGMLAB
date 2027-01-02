@@ -9,7 +9,7 @@ import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { SectionTitle } from "@/components/ui/TitleKit";
 import { TeamHelmet } from "@/components/ui/TeamHelmet";
-import type { KeyPlayersPlan } from "@/lib/gameKeyPlayers";
+import { startersBesideKey, type KeyPlayersPlan } from "@/lib/gameKeyPlayers";
 import type { DeskGameStarter } from "@/lib/deskTypes";
 import { NFL_GAMES_PATH, nflTeamName } from "@/lib/nflGames";
 import { shortPlayerName } from "@/lib/playerNameDisplay";
@@ -47,6 +47,9 @@ export function NflGameContent({
   const away = nflTeamName(header.away);
   const home = nflTeamName(header.home);
   const scored = header.awayScore != null && header.homeScore != null;
+  // A player of yours who is also a key player shows once, in Key players, marked "Yours"; this part lists only the rest.
+  const others = starters ? startersBesideKey(starters, plan) : undefined;
+  const allInKey = Boolean(starters?.length) && others?.length === 0;
   return (
     <main className="page-shell page-shell-app" data-testid="nfl-game-page">
       <PageTitle page={`${away} at ${home}`} hideHeading />
@@ -70,12 +73,12 @@ export function NflGameContent({
           <TeamSide code={header.home} name={home} />
         </h1>
       </Surface>
-      {starters === undefined ? null : (
+      {others === undefined || allInKey ? null : (
         <section className="flex flex-col gap-2" data-testid="game-your-players">
           <SectionTitle>Your players</SectionTitle>
-          {starters.length ? (
+          {others.length ? (
             <Surface padding="none">
-              {starters.map((s) => {
+              {others.map((s) => {
                 const ref = { id: s.player_id, name: s.name, position: s.position ?? null, team: s.team ?? null };
                 return (
                   <ListRow
