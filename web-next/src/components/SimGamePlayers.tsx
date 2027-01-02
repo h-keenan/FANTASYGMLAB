@@ -37,6 +37,7 @@ import {
   simFilterReducer,
   simFmtPts,
   simHeadshotId,
+  simInjuryStatus,
   simIfStartsHint,
   simPlayerTags,
   simOwnerLabel,
@@ -273,7 +274,7 @@ export function SimPlayerSheet({ gameId, player, onClose, actions, startYear, se
     position: player.pos,
     team: player.team ?? null,
     age: player.age ?? null,
-    injury_status: live.status === "out" ? "Out" : null,
+    injury_status: simInjuryStatus(live),
     sourceLabel: caps?.real ? "Real NFL league" : "Fantasy Sim",
     // The header carries the same tags the list row showed (the one injury chip, owner / Free agent, role, block).
     tags: simHeaderTags(live),

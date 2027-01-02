@@ -39,7 +39,7 @@ from modules.sim.game_setup import build_snapshot, pick_round
 from modules.sim import game_autosub
 from modules.sim.game_state import SEAT_CHOICES, SEAT_CHOICE_LEAGUE_SWITCH, Emitter, GameState, marks_of, seat_pref, seat_settings, switch_on, untouchable
 from modules.sim.game_store import GameConflict
-from modules.sim.game_types import GameError, GameSettings, GameSnapshot, ONESEASON_VERSION
+from modules.sim.game_types import GameError, GameSettings, GameSnapshot, new_game_flags
 from modules.sim.league_store import EPOCH, GONE, LeagueStore, iso, parse_time
 from modules.sim.names import clean_name
 from modules.sim.store import SimStoreError
@@ -193,7 +193,7 @@ def ensure_weekly_league(store: LeagueStore, now: datetime) -> dict[str, Any] | 
         "ranked": True, "status": "open", "cadence_hours": CADENCE_HOURS, "teams": TEAMS, "season_days": SEASON_DAYS,
         "opens_at": iso(opens), "starts_at": iso(starts), "next_due_at": iso(starts), "locked_until": EPOCH,
         "tick_no": 0, "current_week": 0, "seed": secrets.randbits(62), "created_at": iso(now),
-        "settings": {"oneseason_v": ONESEASON_VERSION},  # a NEW ranked league's AI drafts ignore age; rows made before replay as they did
+        "settings": new_game_flags(shared=True),  # a NEW ranked league's AI drafts ignore age; rows made before replay as they did
     }
     rules = twists.row_rules(opens)  # None with SIM_TWISTS_ENABLED off and in a Classic season: the row is then exactly what it always was
     if rules is not None and store.has_rules_column():  # a failed write below raises and the next pass tries again: never a league without the twist the others got

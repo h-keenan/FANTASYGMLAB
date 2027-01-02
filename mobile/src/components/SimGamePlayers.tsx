@@ -40,6 +40,7 @@ import {
   simFilterReducer,
   simFmtPts,
   simHeadshotId,
+  simInjuryStatus,
   simIfStartsHint,
   simPlayerTags,
   simOwnerLabel,
@@ -274,7 +275,7 @@ export function SimPlayerSheet({ gameId, player, onClose, actions, startYear, se
     player: {
       ...stubPlayer({ player_id: real ?? player.id, name: player.name, position: player.pos, team: player.team ?? null }),
       age: player.age ?? null,
-      injury_status: live.status === 'out' ? 'Out' : null,
+      injury_status: simInjuryStatus(live),
       // No numeric rating anywhere in the sim: the hero shows the letter grade tile (simSections.heroGrade), never a score ring,
       // a Value tile or an overall / position rank.
     },

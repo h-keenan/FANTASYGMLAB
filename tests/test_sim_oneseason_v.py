@@ -130,4 +130,4 @@ def test_the_flag_is_written_for_new_leagues_and_never_shown_to_hosts():
     assert "oneseason_v" not in fs.HOST_KEYS and "oneseason_v" not in fs.stored({"settings": {"oneseason_v": 1}})
     store = LeagueStore(InMemoryLeagueBackend())
     row = core.ensure_weekly_league(store, datetime(2027, 1, 4, tzinfo=timezone.utc))
-    assert row and row["settings"] == {"oneseason_v": 1}
+    assert row and row["settings"] == {"oneseason_v": 1, "autosub_v": 1, "status_v": 1, "credit_v": 1}  # the one list of rules every new shared league starts with (game_types.new_game_flags)

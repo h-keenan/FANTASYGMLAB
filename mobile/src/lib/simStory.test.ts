@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { compactSummaryText } from './compactModule.ts';
 import { injuryCoverageNote, injuryHistoryRows, injurySummaryParts, type InjuryRecordData } from './playerDepthInjury.ts';
 import { pqvRealWorld } from './pqvContext.ts';
-import { simOutLine, simPlayerStatusLabel, type SimStoryEntry } from './simGame.ts';
+import { simGameDayLabel, simInjuryStatus, simOutLine, simPlayerStatusLabel, type SimStoryEntry } from './simGame.ts';
 import { simStoryGroups, simStorySummaryParts, simStoryToneKey, simStoryWhen } from './simStory.ts';
 
 const line = (e: Partial<SimStoryEntry> & Pick<SimStoryEntry, 'kind' | 'season' | 'week' | 'text'>): SimStoryEntry => ({ year: 2026 + e.season - 1, season_label: `S${e.season} ${2026 + e.season - 1}`, tone: 'neutral', ...e });
@@ -44,6 +44,18 @@ test('injury_v names the injury with the weeks out and falls back to the old tex
   assert.equal(simOutLine({ out_weeks: 0 }), 'Out');
   assert.deepEqual(simPlayerStatusLabel({ status: 'out', out_weeks: 9, bye_week: null, injury: 'Torn ACL' }), { label: 'Torn ACL · out 9 wks', tone: 'danger' });
   assert.deepEqual(simPlayerStatusLabel({ status: 'out', out_weeks: 9, bye_week: null }), { label: 'Out 9w', tone: 'danger' });
+});
+
+test('status_v: a listed player reads Questionable (yellow) or Doubtful (red) and nothing says whether he plays', () => {
+  const base = { status: 'healthy' as const, out_weeks: 0, bye_week: null };
+  assert.deepEqual(simPlayerStatusLabel({ ...base, game_day: 'questionable' }), { label: 'Questionable', tone: 'warning' });
+  assert.deepEqual(simPlayerStatusLabel({ ...base, game_day: 'doubtful' }), { label: 'Doubtful', tone: 'danger' });
+  assert.equal(simPlayerStatusLabel({ ...base, game_day: null }), null);
+  assert.equal(simPlayerStatusLabel({ status: 'out', out_weeks: 2, bye_week: null, game_day: 'questionable' })?.tone, 'danger');
+  assert.equal(simGameDayLabel({ status: 'bye', game_day: 'questionable' }), null);
+  assert.equal(simInjuryStatus({ status: 'healthy', game_day: 'questionable' }), 'Questionable');
+  assert.equal(simInjuryStatus({ status: 'out' }), 'Out');
+  assert.equal(simInjuryStatus({}), null);
 });
 
 test('the shared injury section reads a sim record: season labels, own coverage note', () => {

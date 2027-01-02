@@ -41,7 +41,7 @@ def test_a_short_dynasty_does_not_drift_against_season_1(table):
 def test_stability_v_4_is_gated_and_a_v3_save_builds_the_pool_it_always_did():
     """The pools of a save made while stability_v 3 was current are byte-for-byte what origin/main built before stability_v 4 existed."""
 
-    assert [_digest(_root(3, 1, stability_v=3), n) for n in (2, 5, 12)] == ["9bf56ac402fabca5", "e5387d1d7ddbe65e", "1edd2ee579459e81"]
+    assert [_digest(_root(3, 1, model="player_model-player-model-9", stability_v=3), n) for n in (2, 5, 12)] == ["9bf56ac402fabca5", "e5387d1d7ddbe65e", "1edd2ee579459e81"]
     new, old = _root(3, 1, stability_v=4), _root(3, 1, stability_v=3)
     assert _digest(new, 1) == _digest(old, 1)  # season 1 is the real pool
     assert _digest(new, 2) != _digest(old, 2)  # the market (and the quarterback class) follow the new rules from the first offseason

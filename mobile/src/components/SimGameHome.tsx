@@ -53,6 +53,7 @@ import {
   simProjText,
   simFmtRecord,
   simHeadshotId,
+  simGameDayLabel,
   simRowEdge,
   simTeamNameMap,
   type SimLeagueResponse,
@@ -374,7 +375,7 @@ function simVersusSide(player: SimGamePlayer | null, lead: VersusLead, ctx: SimC
     score: simShowsProjections(ctx.caps) ? simProjText(player) : simSidePoints(player),
     lead: unavailable ? 'lose' : lead,
     name: <PlayerName name={player.name} />,
-    small: player.status === 'out' ? <SimToneBadge label="Out" tone="danger" /> : player.status === 'bye' ? <SimToneBadge label="Bye" tone="warning" /> : <AppText style={{ fontSize: FS.caption }}>{player.team ?? 'FA'}</AppText>,
+    small: player.status === 'out' ? <SimToneBadge label="Out" tone="danger" /> : player.status === 'bye' ? <SimToneBadge label="Bye" tone="warning" /> : simGameDayLabel(player) ? <SimToneBadge label={simGameDayLabel(player)!} tone={simGameDayLabel(player) === 'Doubtful' ? 'danger' : 'warning'} /> : <AppText style={{ fontSize: FS.caption }}>{player.team ?? 'FA'}</AppText>,
     wrap: (content) => (
       <Pressable onPress={() => ctx.openPlayer(player)} accessibilityRole="button" accessibilityLabel={`${player.name}. Open player details`}>
         {content}
