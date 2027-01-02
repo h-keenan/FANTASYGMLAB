@@ -6,7 +6,7 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { SimBirthFields } from "@/components/SimBirthFields";
 import { useLongPress } from "@/components/SimChatHooks";
-import { SimTeamLogo } from "@/components/SimTeamIdentity";
+import { SimPersonLogo, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
@@ -511,7 +511,7 @@ export function ChatBlockedSheet({ open, onClose, onChange }: { open: boolean; o
             {rows.map((r) => (
               <ListRow
                 key={r.id}
-                avatar={<SimTeamLogo name={r.name} size="row" />}
+                avatar={<SimPersonLogo name={r.name} username={r.username} size="row" />}
                 title={r.name}
                 subtitle={blockedLine(r).handle ?? undefined}
                 trailing={<Button type="button" variant="secondary" size="sm" onClick={() => void unblock(r)} aria-label={`${CHAT_UNBLOCK} ${r.name}`}>{CHAT_UNBLOCK}</Button>}

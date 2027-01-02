@@ -51,7 +51,8 @@ describe("sim teams always render through the team identity template", () => {
       const hits = list
         .filter((f) => {
           const src = strip(readFileSync(f, "utf8"));
-          return NAME_IN_JSX.test(src) && !/<SimTeam(?:Link|Logo|Identity)\b/.test(src) && !(path.basename(f) in TEXT_ONLY);
+          // SimPersonLogo is the same template for a person (a leaderboard row): a circle coloured from the username.
+          return NAME_IN_JSX.test(src) && !/<(?:SimTeam(?:Link|Logo|Identity)|SimPersonLogo)\b/.test(src) && !(path.basename(f) in TEXT_ONLY);
         })
         .map((f) => path.basename(f));
       expect(hits).toEqual([]);

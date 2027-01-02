@@ -100,9 +100,9 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
           <p>{state.confirm}</p>
           {onTab ? (
             <p className="mt-1 flex justify-center gap-3 md:justify-start">
-              <button type="button" className="tap-link underline" onClick={() => { setConfirming(false); onTab("team"); }}>Fill from bench</button>
-              <button type="button" className="tap-link underline" onClick={() => { setConfirming(false); onTab("players"); }}>Free agents</button>
-              <button type="button" className="tap-link underline" onClick={() => setConfirming(false)}>Cancel</button>
+              <Button variant="ghost" size="sm" flush onClick={() => { setConfirming(false); onTab("team"); }}>Fill from bench</Button>
+              <Button variant="ghost" size="sm" flush onClick={() => { setConfirming(false); onTab("players"); }}>Free agents</Button>
+              <Button variant="ghost" size="sm" flush onClick={() => setConfirming(false)}>Cancel</Button>
             </p>
           ) : null}
         </div>

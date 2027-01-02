@@ -13,7 +13,7 @@ import SectionHeading from './SectionHeading';
 import SegmentedControl from './SegmentedControl';
 import { Sheet } from './Sheet';
 import { SkeletonCard } from './Skeleton';
-import { SimTeamLogo } from './SimTeamIdentity';
+import { SimPersonLogo } from './SimTeamIdentity';
 import Surface from './GlassCard';
 import { LeagueScroll, NotOpen, ReportReasonChips, ReportWhat, useLeagueStyles } from './SimLeagueChrome';
 import { useLeagueLoad, useNow } from './SimLeagueHooks';
@@ -251,7 +251,7 @@ function BoardRow({ entry, onOpen }: { entry: BoardEntry; onOpen: (publicId: str
   const byUsername = headedByUsername(entry.team_name, entry.username); // nobody named this team: the username says who it is
   return (
     <ListRow
-      avatar={<CardRing card={entry.card}><SimTeamLogo name={byUsername ? entry.username! : entry.team_name} size="row" /></CardRing>}
+      avatar={<CardRing card={entry.card}><SimPersonLogo name={byUsername ? entry.username! : entry.team_name} username={entry.username} size="row" /></CardRing>}
       title={`${entry.place}. ${byUsername ? usernameLabel(entry.username) : entry.team_name}`}
       subtitle={byUsername ? entrySubtitle(entry) : subtitleWith(entry.username, entrySubtitle(entry))}
       trailing={
@@ -459,7 +459,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
       <StyledCard card={card}>
         <View style={styles.stack} testID="profile-card">
           <View style={styles.row}>
-            <SimTeamLogo name={headedByUsername(profile.team_name, profile.username) ? profile.username! : profile.team_name} size="hero" />
+            <SimPersonLogo name={headedByUsername(profile.team_name, profile.username) ? profile.username! : profile.team_name} username={profile.username} size="hero" />
             <View style={styles.flex}>
               {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
               <AppText style={styles.cardTitle}>{headedByUsername(profile.team_name, profile.username) ? usernameLabel(profile.username) : profile.team_name}</AppText>
@@ -502,7 +502,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
         </Surface>
       )}
       {profile.badges.length > BADGE_PREVIEW ? <Button label={expanded ? 'Show fewer' : `Show all ${profile.badges.length}`} size="sm" variant="ghost" onPress={() => setExpanded((v) => !v)} /> : null}
-      {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} onWorn={(worn) => setPicked({ from: profile, card: worn })} /> : null}
+      {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} username={profile.username} onWorn={(worn) => setPicked({ from: profile, card: worn })} /> : null}
       <ReportProfileSheet publicId={profile.public_id} username={profile.username && profile.username !== 'Player' ? profile.username : undefined} open={reporting} onClose={() => setReporting(false)} onSent={reload} />
     </>
   );

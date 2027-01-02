@@ -113,7 +113,7 @@ export default function SimHub({
       <Surface variant="primary" padding="none">
         {model.turn.map((item) => (
           <View key={item.key} style={styles.turnRow}>
-            <SimTeamLogo name={item.title} size="row" />
+            <SimTeamLogo name={item.crest.name} seat={item.crest.seat} size="row" />
             <View style={styles.grow}>
               <AppText style={styles.rowName} numberOfLines={1}>{item.title}</AppText>
               <AppText style={styles.muted}>{item.line}</AppText>
@@ -178,7 +178,7 @@ export default function SimHub({
             {model.shown.map((row, i) => {
               const content = (
                 <ListRow
-                  avatar={<SimTeamLogo name={row.crest} size="card" />}
+                  avatar={<SimTeamLogo name={row.crest} seat={row.crestSeat} size="card" />}
                   title={row.title}
                   subtitle={row.line}
                   trailing={row.won ? <View style={styles.wonTrailing}><FriendGlyph name="trophy" size={18} color={colors.accent} /><Tag label={homeTagLabel(row.tag)} tone="neutral" /></View> : <Tag label={homeTagLabel(row.tag)} tone="neutral" />}

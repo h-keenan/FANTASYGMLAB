@@ -8,6 +8,11 @@ import { useMotion } from '../lib/useMotion';
 
 const SLEEPER_AVATAR_BASE = 'https://sleepercdn.com/avatars/thumbs';
 
+/** The picture address of a Sleeper avatar id (a full address is kept as it is). */
+export function teamAvatarUri(avatarId: string): string {
+  return avatarId.startsWith('http') ? avatarId : `${SLEEPER_AVATAR_BASE}/${avatarId}`;
+}
+
 interface TeamAvatarProps {
   avatarId: string | null | undefined;
   /** Name for the team shield shown when there is no (or a broken) avatar. */
@@ -38,7 +43,7 @@ export default function TeamAvatar({ avatarId, name, seat, size = 36, style }: T
     return style ? <View style={style}>{crest}</View> : crest;
   }
 
-  const uri = avatarId.startsWith('http') ? avatarId : `${SLEEPER_AVATAR_BASE}/${avatarId}`;
+  const uri = teamAvatarUri(avatarId);
 
   return (
     <Image

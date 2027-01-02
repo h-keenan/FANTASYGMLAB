@@ -405,7 +405,7 @@ export function SimLeagueChat({ id }: { id: string }) {
         <Icon name="chevron-left" size="md" />
       </Link>
       <h1 className="sim-chat-title">
-        {league?.name ? <SimTeamLogo name={league.name} size="row" /> : null}
+        {league?.name ? <SimTeamLogo name={info?.team_name || league.name} seat={infoKnown ? info?.team_id : null} size="row" /> : null}
         <span className="min-w-0 break-words">{league?.name || CHAT_TITLE}</span>
         {league?.name ? <span className="sim-chat-sr">{CHAT_TITLE}</span> : null}
       </h1>

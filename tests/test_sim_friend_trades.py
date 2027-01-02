@@ -144,6 +144,12 @@ def assert_clean(*answers):
 # ===================================================================== rules in the lobby
 
 
+def _rules(env, lid):
+    """The league's stored rules without its crest slots (modules/sim/crest_slots.py): a friends league now carries its slots beside its rules."""
+
+    return {k: v for k, v in (env.store.get(lid)["rules"] or {}).items() if k != "crest"}
+
+
 def test_the_lobby_offers_a_trade_deadline_and_a_review_and_the_league_keeps_them_locked():
     env = tapp()
     code = code_of(env)
@@ -171,7 +177,7 @@ def test_the_lobby_offers_a_trade_deadline_and_a_review_and_the_league_keeps_the
 
 def test_a_league_that_never_set_the_trade_rules_plays_the_engine_deadline_and_no_review():
     env, code, lid = league()
-    assert env.store.get(lid)["rules"] is None
+    assert _rules(env, lid) == {}  # changed with the crest slots: the league stores only its slots, no trade rule
     rules = friend_rules.stored(env.store.get(lid))
     assert rules["trade_deadline"] == 10 and rules["trade_review"] == "none"
     assert centre(env, "ann", lid)["rules"]["deadline"]["text"] == "After week 10"

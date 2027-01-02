@@ -113,7 +113,10 @@ def test_playoff_field_and_draft_order_are_set_in_the_lobby_and_fixed_at_the_dra
     run_pass(env, T0)
     snap = core.get_snapshot(env.store, lid)
     assert snap.settings.playoff_teams == 6 and env.store.get(lid)["season_days"] == snap.settings.total_weeks == 17
-    assert [tid_of(env, lid, u) for u in ("ben", "host", "ann")] == ["1", "2", "3"]  # the order the commissioner set: first pick first
+    # Changed with the crest slots: a team id is now the person's crest slot (host 1, ann 2, ben 3: the order they joined), so the colour they had in
+    # the lobby is the one they keep. What the commissioner set is the DRAFT position, which is the team's draft_slot: first pick first.
+    assert [tid_of(env, lid, u) for u in ("ben", "host", "ann")] == ["3", "1", "2"]
+    assert [snap.team(tid_of(env, lid, u)).draft_slot for u in ("ben", "host", "ann")] == [1, 2, 3]
     assert edit(env, code, playoff_teams=4)["reason"] == "lobby_started"
     rules = home(env, lid)["friend"]["rules"]
     assert rules["playoff_teams"] == {"current": 6, "text": "6 teams", "locked": True} and rules["draft_order"]["locked"] is True
@@ -130,16 +133,20 @@ def test_a_draft_order_left_by_lot_is_the_same_as_before_and_a_late_joiner_goes_
     join(env, code, "ben", "Ben FC")  # joined after the order was set: not on the list
     lid = start(env, code)["lobby"]["league_id"]
     run_pass(env, T0)
-    assert [tid_of(env, lid, u) for u in ("ann", "host", "ben")] == ["1", "2", "3"]
+    # Changed with the crest slots (see the test above): team ids are the join-order slots, the set order is the draft slot.
+    snap = core.get_snapshot(env.store, lid)
+    assert [tid_of(env, lid, u) for u in ("ann", "host", "ben")] == ["2", "1", "3"]
+    assert [snap.team(tid_of(env, lid, u)).draft_slot for u in ("ann", "host", "ben")] == [1, 2, 3]
     env2 = make_app()
     code2 = code_of(env2, teams=8)
     join(env2, code2, "ann", "Ann FC")
     join(env2, code2, "ben", "Ben FC")
     assert edit(env2, code2, draft_order={"mode": "lot"})["changed"] == []
-    assert "rules" not in env2.lobby.tables["sim_lobbies"][0]  # nothing is stored for a lobby that never set a rule
+    # Changed with the crest slots: a lobby that never set a rule stores only its crest slots, nothing of the rules themselves.
+    assert set(env2.lobby.tables["sim_lobbies"][0]["rules"]) == {"crest"}
     lid2 = start(env2, code2)["lobby"]["league_id"]
     run_pass(env2, T0)
-    assert env2.store.get(lid2)["rules"] is None
+    assert set(env2.store.get(lid2)["rules"]) == {"crest"}  # changed with the crest slots: the league carries only its slots, so its rules are the defaults
 
 
 def test_changing_the_team_count_keeps_a_playoff_field_that_still_fits_and_resets_one_that_does_not():
@@ -559,7 +566,7 @@ def test_a_new_person_joins_an_open_seat_with_the_code_and_takes_the_team_over_a
     assert post(env, "host", lid, f"teams/{ann}/open")["ok"] and post(env, "host", lid, f"teams/{ann}/open")["changed"] is False
     assert log(env, lid)[-1] == "The commissioner opened Ann FC for a new manager."
     peek = env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("cal")).json()["lobby"]
-    assert peek["seats_open"] == 1 and peek["open_seats"] == [{"team_id": ann, "team_name": "Ann FC"}] and peek["is_member"] is False and peek["league_id"] is None
+    assert peek["seats_open"] == 1 and peek["open_seats"] == [{"team_id": ann, "crest_slot": int(ann), "team_name": "Ann FC"}] and peek["is_member"] is False and peek["league_id"] is None
     out = env.client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": "Whatever"}, headers=hdr("cal")).json()
     assert out["ok"] and out["lobby"]["is_member"] and out["lobby"]["league_id"] == lid and out["lobby"]["seats_open"] == 0
     after = state_of(env, lid)

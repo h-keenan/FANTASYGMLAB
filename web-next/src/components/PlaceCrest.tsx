@@ -8,7 +8,7 @@ import type { SwitcherCrest } from "@/lib/placeSwitcher";
 /** The picture for a place: a league crest, a Sim crest, or the overview / Fantasy Sim glyph in a soft circle. */
 export function PlaceCrest({ crest, name, size = 36 }: { crest: SwitcherCrest; name: string; size?: number }) {
   if (crest.kind === "league") return <LeagueCrest leagueId={crest.seed} name={name} size={size} />;
-  if (crest.kind === "sim") return <SimTeamLogo name={crest.seed} size="row" />;
+  if (crest.kind === "sim") return <SimTeamLogo name={crest.seed} seat={crest.seat} size="row" />;
   return (
     <span
       aria-hidden="true"

@@ -865,6 +865,8 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
               leagueId={leagueId}
               leagueName={leagueName}
               partnerTeamName={otherTeams.find((t) => t.rosterId === selectedTeamId)?.ownerName ?? ''}
+              partnerRosterId={selectedTeamId === ALL_TEAMS_ID ? null : selectedTeamId}
+              myRosterId={myRosterId || null}
               onBuildCounter={applyCounterAction}
             />
             {rosterOverflow ? <RosterOverflowNote overflow={rosterOverflow} /> : null}
@@ -1026,6 +1028,8 @@ function VerdictCard({
   leagueId,
   leagueName,
   partnerTeamName,
+  partnerRosterId,
+  myRosterId,
   onBuildCounter,
 }: {
   verdict: TradeVerdict;
@@ -1036,6 +1040,9 @@ function VerdictCard({
   leagueId: string;
   leagueName: string;
   partnerTeamName: string;
+  /** The two teams' roster ids (their fixed seats), for the crest colour on the share card. */
+  partnerRosterId: string | null;
+  myRosterId: string | null;
   onBuildCounter: () => void;
 }) {
   const { colors } = useThemeMode();
@@ -1186,6 +1193,8 @@ function VerdictCard({
         leagueId={leagueId}
         leagueName={leagueName}
         partnerTeamName={partnerTeamName}
+        partnerRosterId={partnerRosterId}
+        myRosterId={myRosterId}
         verdict={verdict}
         sendPicks={sendPicks}
         receivePicks={receivePicks}

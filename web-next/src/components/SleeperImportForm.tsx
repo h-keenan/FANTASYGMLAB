@@ -29,7 +29,7 @@ import { Input } from "@/components/Input";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonRows } from "@/components/Skeleton";
-import { TeamAvatar } from "@/components/TeamAvatar";
+import { LeagueCrest } from "@/components/LeagueCrest";
 import {
   CONNECT_ACCOUNT_LABEL,
   CONNECT_FIELD_LABEL,
@@ -111,7 +111,7 @@ function SeasonLeagueGroup({ group, limit, selected, onToggle }: { group: { seas
               borderLeft: on ? "var(--border-width-semantic) solid var(--color-accent)" : undefined,
             }}
           >
-            <TeamAvatar avatarUrl={league.avatar_url} name={league.name} size={36} />
+            <LeagueCrest leagueId={league.league_id} name={league.name} avatarUrl={league.avatar_url} size={36} />
             <span className="min-w-0 flex-1">
               <span className="block font-bold">{league.name}</span>
               <span className="block text-xs" style={{ color: "var(--color-text-muted)" }}>
@@ -728,9 +728,9 @@ function SleeperUsernameImport({
     return (
       <div className="flex flex-col gap-3 motion-in" data-motion="in" data-testid="league-picker">
         {hero ? (
-          <button type="button" onClick={backToUsername} className="tap-link flex items-center self-start text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}>
-            <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;{CONNECT_STEP_BACK_LABEL}
-          </button>
+          <Button variant="ghost" size="sm" flush onClick={backToUsername}>
+            <Icon name="chevron-left" size="sm" /> {CONNECT_STEP_BACK_LABEL}
+          </Button>
         ) : null}
         <h2 style={{ font: "var(--font-card-title)" }}>
           Found {leagues.length} leagues for {username.trim()}

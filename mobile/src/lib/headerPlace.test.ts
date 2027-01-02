@@ -204,7 +204,8 @@ it("the sport row shows only with more than one sport, and filters real leagues 
 });
 
 it("the Sim league's name and kind come from the list read, and the reads are two list calls", async () => {
-  assert.deepEqual(simLeagueInfo(sources(), "S1"), { name: "Sim S1", kind: "friends" });
+  // Changed with the one-colour crest: the answer also carries your team in that league (its name and seat) for the crest; this fixture has no team name or id yet.
+  assert.deepEqual(simLeagueInfo(sources(), "S1"), { name: "Sim S1", kind: "friends", crest: { name: "Sim S1", seat: null } });
   assert.equal(simLeagueInfo(sources(), "nope"), null);
   assert.equal(simLeagueInfo(EMPTY_SWITCHER_SOURCES, "S1"), null);
   const calls: string[] = [];

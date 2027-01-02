@@ -109,7 +109,7 @@ export function SimHub({
       <Surface variant="primary" padding="none">
         {model.turn.map((item) => (
           <div key={item.key} className="flex min-h-14 items-center gap-3 px-3 py-2">
-            <SimTeamLogo name={item.title} size="row" />
+            <SimTeamLogo name={item.crest.name} seat={item.crest.seat} size="row" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-bold">{item.title}</span>
               <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{item.line}</span>
@@ -155,7 +155,7 @@ export function SimHub({
   const list = (
     <section id="sim-saved-games" className="flex flex-col gap-2" aria-label={HOME_LIST_TITLE} data-testid="sim-list">
       <SectionHeading
-        action={model.hasMore ? <button type="button" className="min-h-11 px-1 text-sm font-bold" style={{ color: "var(--color-accent)" }} onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>{expanded ? HOME_SEE_LESS : HOME_SEE_ALL}</button> : undefined}
+        action={model.hasMore ? <Button variant="ghost" size="sm" flush onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>{expanded ? HOME_SEE_LESS : HOME_SEE_ALL}</Button> : undefined}
       >
         {HOME_LIST_TITLE}
       </SectionHeading>
@@ -172,7 +172,7 @@ export function SimHub({
               <div key={row.key} className="relative flex items-stretch" style={i > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}>
                 <div className="min-w-0 flex-1">
                   <ListRow
-                    avatar={<SimTeamLogo name={row.crest} size="card" />}
+                    avatar={<SimTeamLogo name={row.crest} seat={row.crestSeat} size="card" />}
                     title={row.title}
                     subtitle={row.line}
                     trailing={row.won ? <span className="inline-flex items-center gap-2"><span style={{ color: "var(--color-accent)" }}><FriendGlyph name="trophy" size={18} /></span><Tag label={homeTagLabel(row.tag)} tone="neutral" /></span> : <Tag label={homeTagLabel(row.tag)} tone="neutral" />}

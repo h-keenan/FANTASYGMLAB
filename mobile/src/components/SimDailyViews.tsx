@@ -12,7 +12,7 @@ import SectionHeading from './SectionHeading';
 import SegmentedControl from './SegmentedControl';
 import { Sheet } from './Sheet';
 import { SkeletonCard } from './Skeleton';
-import { SimTeamLogo } from './SimTeamIdentity';
+import { SimPersonLogo } from './SimTeamIdentity';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { LeagueScroll, ReportReasonChips, useLeagueStyles } from './SimLeagueChrome';
@@ -282,7 +282,7 @@ function DailyRow({ row, onOpen }: { row: DailyBoardRow; onOpen: (publicId: stri
   const id = row.public_id;
   return (
     <ListRow
-      avatar={<SimTeamLogo name={row.username ?? dailyRowName(row)} size="row" />}
+      avatar={<SimPersonLogo name={row.username ?? dailyRowName(row)} username={row.username} size="row" />}
       title={`${row.place}. ${dailyRowName(row)}`}
       subtitle={dailyRowSubtitle(row)}
       trailing={<AppText style={styles.strong}>{pointsScoredText(row.points)}</AppText>}
@@ -348,7 +348,7 @@ function DailyReportSheet({ rows, open, onClose, onSent }: { rows: DailyBoardRow
       ) : !row ? (
         <Surface padding="none">
           {rows.filter(canReportDailyRow).map((r) => (
-            <ListRow key={r.public_id} avatar={<SimTeamLogo name={r.username ?? ''} size="row" />} title={dailyRowName(r)} onPress={() => setRow(r)} />
+            <ListRow key={r.public_id} avatar={<SimPersonLogo name={r.username ?? ''} username={r.username} size="row" />} title={dailyRowName(r)} onPress={() => setRow(r)} />
           ))}
         </Surface>
       ) : (

@@ -37,7 +37,7 @@ from modules.sim import game_block as blockmod
 from modules.sim import game_history as hist
 from modules.sim import game_story as story
 from modules.sim import game_simto as simto
-from modules.sim import age_check, friend_commissioner, friend_league, lobby
+from modules.sim import age_check, crest_slots, friend_commissioner, friend_league, lobby
 from modules.sim.league_store import GONE
 from modules.sim import friend_settings
 from modules.sim import game_funnel_events as funnel_events
@@ -1913,6 +1913,8 @@ def add_lobby_routes(
         if hosting_left(s, uid, pro) <= 0:
             return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         row = s.create(uid, name=name, visibility=visibility, week_hours=hours, teams=teams, team_name=team_name, settings=host_settings, rules=start_rules)
+        if friend_on():
+            crest_slots.settle(s, str(row["id"]))  # the commissioner's own crest slot is decided now and kept
         if lost_race(s, str(row["id"]), uid, pro):  # two creates at once both passed the count: the later one gives way
             s.delete_lobby(str(row["id"]))
             return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
@@ -2023,6 +2025,8 @@ def add_lobby_routes(
             s.set_member_name(lid, uid, team_name)
             after = s.members([lid])[lid]
         after = lobby.seated(after, int(row["teams"]))
+        if friend_on():
+            crest_slots.settle(s, lid)  # this person's crest slot is decided now and kept: nobody joining or leaving later moves it
         if league_backend_factory is not None:
             from modules.sim import league_alerts  # SIM_ALERTS_ENABLED: tell the commissioner (after the write, never raises)
 

@@ -40,12 +40,10 @@ export const RAW_ALLOWLIST = {
   "mobile/src/components/MatchupModule.tsx": CREST,
   "web-next/src/components/ui/MatchupModule.tsx": CREST,
   "mobile/src/screens/DashboardScreen.tsx": ROW,
-  "mobile/src/screens/HomeScreen.tsx": OWN,
   "web-next/src/components/EspnImportForm.tsx": OWN,
   "web-next/src/components/GmPlanSteps.tsx": ROW,
   "web-next/src/components/LeagueRankingsContent.tsx": ROW,
   "web-next/src/components/RecapWeekView.tsx": ROW,
-  "web-next/src/components/SleeperImportForm.tsx": OWN,
   "web-next/src/components/SeasonWrappedDeck.tsx": STORY,
   "mobile/src/components/SeasonWrappedDeck.tsx": STORY,
 };

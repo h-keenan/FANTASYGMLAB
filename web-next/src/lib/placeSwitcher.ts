@@ -7,7 +7,7 @@
 import { SWITCHER_SEARCH_FROM } from "./appHeader.ts";
 import { leagueInSport, simInSport, sportRowFor, type SportRowOption } from "./headerContext.model.ts";
 import { ALL_LEAGUES_TITLE, SIM_HOME_TITLE, placeKey, type Place } from "./headerPlace.ts";
-import { EMPTY_SOURCES, homeRows, homeTurn, readSource, type HomeSources, type SourceState } from "./simHomePage.ts";
+import { EMPTY_SOURCES, homeRows, homeTurn, leagueCrest, readSource, type HomeSources, type SourceState } from "./simHomePage.ts";
 import type { SimGameLite } from "./simGame.ts";
 import { leaguesUnavailable, type LeagueSummary } from "./simLeagues.ts";
 
@@ -33,7 +33,8 @@ export function switcherStandingLine(s: SwitcherStanding | null | undefined): st
   return [s.record, s.place].filter(Boolean).join(", ") || null;
 }
 
-export type SwitcherCrest = { kind: "league" | "sim" | "all" | "simHome"; seed: string };
+/** `seat` is a Sim team's fixed seat (its team id or lobby crest slot): with it the crest has the colour of that team everywhere; `seed` is then the team's name (the letters). */
+export type SwitcherCrest = { kind: "league" | "sim" | "all" | "simHome"; seed: string; seat?: string | number | null };
 
 export interface SwitcherRow {
   key: string;
@@ -109,10 +110,10 @@ function homeSourcesOf(s: SwitcherSources): HomeSources {
 }
 
 /** The shared Sim league with this id, as far as the read has answered (its name and kind for the header button). */
-export function simLeagueInfo(s: SwitcherSources, id: string): { name: string; kind: "friends" | "ranked" | "real" } | null {
+export function simLeagueInfo(s: SwitcherSources, id: string): { name: string; kind: "friends" | "ranked" | "real"; crest: { name: string; seat: string | number | null } } | null {
   if (s.leagues.status !== "on") return null;
   const l = s.leagues.data.find((x) => x.id === id);
-  return l ? { name: l.name, kind: l.real ? "real" : l.kind === "friends" ? "friends" : "ranked" } : null;
+  return l ? { name: l.name, kind: l.real ? "real" : l.kind === "friends" ? "friends" : "ranked", crest: leagueCrest(l) } : null;
 }
 
 // ----------------------------------------------------------------------------------------------------------------------------- the list
@@ -181,12 +182,12 @@ export function buildSwitcher(input: SwitcherInput): SwitcherModel {
             place: { kind: "simLeague", id: r.target.id, section: "home" },
             title: r.title,
             line: `${r.tag === "FRIENDS" ? "Friends" : "Ranked"}, ${lowerFirst(r.line)}`,
-            crest: { kind: "sim", seed: r.crest },
+            crest: { kind: "sim", seed: r.crest, seat: r.crestSeat },
             dot: needs.has(`league:${r.target.id}`),
           }),
         );
       } else if (r.target.type === "game" && r.game && r.game.status !== "complete") {
-        sim.push(row({ key: r.key, place: { kind: "solo", gameId: r.target.id }, title: r.title, line: r.line, crest: { kind: "sim", seed: r.crest }, dot: needs.has(`game:${r.target.id}`) }));
+        sim.push(row({ key: r.key, place: { kind: "solo", gameId: r.target.id }, title: r.title, line: r.line, crest: { kind: "sim", seed: r.crest, seat: r.crestSeat }, dot: needs.has(`game:${r.target.id}`) }));
       }
     }
   }

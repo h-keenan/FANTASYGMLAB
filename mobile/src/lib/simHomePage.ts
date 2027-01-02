@@ -44,6 +44,14 @@ export interface HomeTurnItem {
   line: string;
   button: string;
   target: HomeTarget;
+  /** Your team in this league or game: the name and fixed seat its crest is drawn from, so the colour matches every other page. */
+  crest: HomeCrest;
+}
+
+/** A crest for a row that stands for your team: the name for the letters and the seat (team id or crest slot) for the colour. Seat null = not known yet. */
+export interface HomeCrest {
+  name: string;
+  seat: string | number | null;
 }
 
 export interface HomeRow {
@@ -51,8 +59,10 @@ export interface HomeRow {
   tag: HomeTag;
   title: string;
   line: string;
-  /** What the crest is drawn from (a solo game carries its seed in the name so two games differ). */
+  /** What the crest is drawn from: your team in it (a solo game carries its seed in the name so two games differ). */
   crest: string;
+  /** Your team's seat in it (team id, or the lobby's crest slot before the start): the crest's colour. Null when it is not known (a ranked league that has not started). */
+  crestSeat: string | number | null;
   target: HomeTarget;
   /** A finished league you won: the row shows the trophy glyph. */
   won?: boolean;
@@ -123,11 +133,24 @@ function leagueRow(l: LeagueSummary): HomeRow {
   else if (l.status === "complete") line = leagueFinishLine(l.finish) || "Finished";
   else if (l.status === "cancelled") line = "Closed";
   else line = l.week_label || (friends ? `Week ${l.day}` : `Day ${l.day}`);
-  return { key: `league:${l.id}`, tag: friends ? "FRIENDS" : "RANKED", title: l.name, line, crest: l.name, target: { type: "league", id: l.id }, ...(l.status === "complete" && l.finish?.won ? { won: true } : {}) };
+  const mine = leagueCrest(l);
+  return { key: `league:${l.id}`, tag: friends ? "FRIENDS" : "RANKED", title: l.name, line, crest: mine.name, crestSeat: mine.seat, target: { type: "league", id: l.id }, ...(l.status === "complete" && l.finish?.won ? { won: true } : {}) };
+}
+
+/** Your team in a league, for the crest of any row that stands for the league: its name and team id. A hidden or unknown name falls back to the league's. */
+export function leagueCrest(l: Pick<LeagueSummary, "name" | "team_name" | "team_id" | "crest_slot" | "name_hidden">): HomeCrest {
+  return { name: l.team_name && !l.name_hidden ? l.team_name : l.name, seat: l.team_id ?? l.crest_slot ?? null };
+}
+
+/** Your team in a friend lobby: your own team name and your crest slot, the same one the lobby page, the invite and the season draw. */
+export function lobbyCrest(l: Pick<SimLobby, "name" | "members" | "crest_slot">): HomeCrest {
+  const me = l.members.find((m) => m.is_you);
+  return { name: me?.team_name || l.name, seat: l.crest_slot ?? me?.crest_slot ?? me?.team_id ?? null };
 }
 
 function lobbyRow(l: SimLobby): HomeRow {
-  return { key: `lobby:${l.code}`, tag: "FRIENDS", title: l.name, line: `${l.seats_filled} of ${l.teams} seats taken`, crest: l.name, target: { type: "lobby", code: l.code } };
+  const mine = lobbyCrest(l);
+  return { key: `lobby:${l.code}`, tag: "FRIENDS", title: l.name, line: `${l.seats_filled} of ${l.teams} seats taken`, crest: mine.name, crestSeat: mine.seat, target: { type: "lobby", code: l.code } };
 }
 
 /** "Redraft · 12 teams": the same name the saved-game rows have always had (lib/simHubPresets.ts simHubGameName). */
@@ -136,7 +159,7 @@ function gameName(g: Pick<SimGameLite, "settings">): string {
 }
 
 function gameRow(g: SimGameLite): HomeRow {
-  return { key: `game:${g.id}`, tag: "SOLO", title: gameName(g), line: simGameLiteLine(g), crest: `${gameName(g)} ${g.seed}`, target: { type: "game", id: g.id }, game: g };
+  return { key: `game:${g.id}`, tag: "SOLO", title: gameName(g), line: simGameLiteLine(g), crest: `${gameName(g)} ${g.seed}`, crestSeat: g.settings.user_slot ?? null, target: { type: "game", id: g.id }, game: g };
 }
 
 /**
@@ -157,16 +180,16 @@ export function homeRows(games: SimGameLite[], s: HomeSources): HomeRow[] {
 export function homeTurn(games: SimGameLite[], s: HomeSources): HomeTurnItem[] {
   const out: HomeTurnItem[] = [];
   for (const g of games) {
-    if (g.status === "drafting") out.push({ key: `pick:${g.id}`, title: gameName(g), line: "Your pick is waiting", button: "Draft", target: { type: "game", id: g.id } });
+    if (g.status === "drafting") out.push({ key: `pick:${g.id}`, title: gameName(g), line: "Your pick is waiting", button: "Draft", target: { type: "game", id: g.id }, crest: { name: gameName(g), seat: g.settings.user_slot ?? null } });
   }
   if (s.leagues.status === "on") {
     for (const l of s.leagues.data) {
       const n = s.offers[l.id] ?? 0;
       const warn = l.is_member ? awayWarning(s.away[l.id]?.away) : null;
-      if (warn) out.push({ key: `away:${l.id}`, title: l.name, line: `${warn.title}. ${warn.short}.`, button: warn.button, target: { type: "here", id: l.id, week: s.away[l.id].week } });
-      if (l.is_member && n > 0) out.push({ key: `trade:${l.id}`, title: l.name, line: n === 1 ? "1 trade offer for you" : `${n} trade offers for you`, button: "Review", target: { type: "trades", id: l.id } });
+      if (warn) out.push({ key: `away:${l.id}`, title: l.name, line: `${warn.title}. ${warn.short}.`, button: warn.button, target: { type: "here", id: l.id, week: s.away[l.id].week }, crest: leagueCrest(l) });
+      if (l.is_member && n > 0) out.push({ key: `trade:${l.id}`, title: l.name, line: n === 1 ? "1 trade offer for you" : `${n} trade offers for you`, button: "Review", target: { type: "trades", id: l.id }, crest: leagueCrest(l) });
       const gaps = s.gaps[l.id] ?? 0;
-      if (l.is_member && gaps > 0) out.push({ key: `lineup:${l.id}`, title: l.name, line: gaps === 1 ? "1 starting spot needs a player" : `${gaps} starting spots need a player`, button: "Set lineup", target: { type: "lineup", id: l.id } });
+      if (l.is_member && gaps > 0) out.push({ key: `lineup:${l.id}`, title: l.name, line: gaps === 1 ? "1 starting spot needs a player" : `${gaps} starting spots need a player`, button: "Set lineup", target: { type: "lineup", id: l.id }, crest: leagueCrest(l) });
     }
   }
   return out.slice(0, HOME_TURN_MAX);

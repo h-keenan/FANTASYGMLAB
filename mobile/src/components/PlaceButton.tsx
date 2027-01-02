@@ -31,7 +31,7 @@ export default function PlaceButton({ place, onOpen, compact = false, sport }: {
   const sim = place.kind === 'simLeague' ? simLeagueInfo(sources, place.id) : null;
   const hasLens = place.kind !== 'league' || (headerSportEntry(sport || 'football')?.hasLens ?? true);
   const lensLabel = hasLens ? LENS_LABELS.find((o) => o.value === lens)?.label ?? 'Dynasty' : null;
-  const model = placeButton(place, { lensLabel, sport: sport || null, simName: sim?.name ?? null, simKind: sim?.kind ?? null });
+  const model = placeButton(place, { lensLabel, sport: sport || null, simName: sim?.name ?? null, simKind: sim?.kind ?? null, simCrest: sim?.crest ?? null });
   const productColor = useProductColor(model.product);
   const button = { onPress: onOpen, accessibilityRole: 'button', accessibilityLabel: model.ariaLabel, accessibilityHint: 'Opens your leagues and Fantasy Sim', testID: 'header-place-button' } as const;
   if (compact) {

@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
 from modules.sim import game_actions as act
-from modules.sim import friend_rules
+from modules.sim import crest_slots, friend_rules
 from modules.sim import game_draft as draft
 from modules.sim import league_final
 from modules.sim import league_twists as twists
@@ -295,6 +295,30 @@ def seat_order(league: Mapping[str, Any], members: list[dict[str, Any]]) -> list
     return sorted(seated, key=lambda m: (place.get(friend_rules.member_ref(str(league["id"]), str(m["user_id"])), len(place)), lot(m)))
 
 
+def member_tids(league: Mapping[str, Any], members: list[dict[str, Any]]) -> list[str]:
+    """The team id of each seated person, in the order ``seat_order`` gave. A friends league that was born with crest slots (modules/sim/crest_slots.py)
+    numbers a person's team by their slot, so the colour they had in the lobby is the one they keep; every other league deals team ids in order,
+    as it always did (a league already running has its ids in the log and never asks)."""
+
+    slots = crest_slots.league_slots(league, members) if league.get("variant") == "private" else None
+    if slots is None:
+        return [str(i + 1) for i in range(len(members))]
+    return [str(slots[str(m["user_id"])]) for m in members]
+
+
+def seat_teams(snap: GameSnapshot, members: list[dict[str, Any]], tids: list[str]) -> GameSnapshot:
+    """Put each person's name on their team and deal the draft slots: the people take the first slots in seat order (the lot), the AI teams the rest."""
+
+    by_tid = {t.tid: t for t in snap.teams}
+    teams = dict(by_tid)
+    for m, tid in zip(members, tids):
+        teams[tid] = dataclasses.replace(teams[tid], name=str(m["team_name"])[:TEAM_NAME_MAX], owner="Manager")
+    slot = {tid: i + 1 for i, tid in enumerate(tids)}
+    rest = sorted((t for t in by_tid if t not in slot), key=int)
+    slot.update({tid: len(tids) + 1 + i for i, tid in enumerate(rest)})
+    return dataclasses.replace(snap, teams=tuple(dataclasses.replace(teams[t.tid], draft_slot=slot[t.tid]) for t in snap.teams))
+
+
 def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], pool_loader: PoolLoader) -> GameSnapshot:
     """The frozen players, schedule and teams: the people in sign-up order, then the AI GMs."""
 
@@ -304,7 +328,7 @@ def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], po
         return real_week.real_league_snapshot(league, members, pool_loader)
     # A friend league carries its host's choices on the row; a ranked league has none and plays the defaults, as it always did.
     # A ranked league also carries the season twist frozen into its row when it was created (league_twists), whatever the list says today.
-    settings = GameSettings.parse({**(league.get("settings") or {}), **twists.settings_of(league), "teams": int(league["teams"]), "user_slot": 1,
+    settings = GameSettings.parse({**(league.get("settings") or {}), **twists.settings_of(league), "teams": int(league["teams"]), "user_slot": int(member_tids(league, members)[0]),
                                    "auto_lineup": False})
     if league.get("variant") == "private" and (league.get("rules") or {}).get("playoff_teams"):  # the commissioner's playoff field, fixed before the draft
         settings = dataclasses.replace(settings, playoff_teams=friend_rules.stored(league)["playoff_teams"])
@@ -314,10 +338,7 @@ def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], po
     pool = pool_loader(settings)
     snap = build_snapshot(pool.rows, pool.bye_weeks, settings, int(league["seed"]), user_team_name=str(members[0]["team_name"]),
                           scoring_model=default_model().model_id, notes=pool.notes)
-    teams = list(snap.teams)
-    for i, m in enumerate(members):
-        teams[i] = dataclasses.replace(teams[i], name=str(m["team_name"])[:TEAM_NAME_MAX], owner="Manager")
-    return dataclasses.replace(snap, teams=tuple(teams))
+    return seat_teams(snap, members, member_tids(league, members))
 
 
 def open_season(snap: GameSnapshot, members: list[dict[str, Any]], seed: int, league: Mapping[str, Any] | None = None):
@@ -327,8 +348,7 @@ def open_season(snap: GameSnapshot, members: list[dict[str, Any]], seed: int, le
     state = GameState(snap)
     em = Emitter(state, snap)
     queues: dict[str, list[str]] = {}
-    for i, m in enumerate(members):
-        tid = str(i + 1)
+    for tid, m in zip(member_tids(league or {}, members), members):
         em.emit(0, "engine", "seat_join", tid=tid)
         queues[tid] = [str(p) for p in (m.get("draft_queue") or [])]
     friend_rules.emit_switches(em, league)  # the commissioner's switches that are off (none for a league that kept the defaults)
@@ -386,8 +406,8 @@ def start_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, p
         store.put_snapshot(lid, league_snapshot(league, members, pool_loader))
     snap = get_snapshot(store, lid)  # the stored one, always: a rerun after a crash must draft from the players it froze, not today's
     _, events = open_season(snap, members, int(league["seed"]), league)
-    for i, m in enumerate(members):
-        store.set_member(lid, str(m["user_id"]), {"tid": str(i + 1)})
+    for tid, m in zip(member_tids(league, members), members):
+        store.set_member(lid, str(m["user_id"]), {"tid": tid})
     try:
         store.append_events(lid, events)
     except GameConflict:  # another runner wrote the same opening between our check and our write

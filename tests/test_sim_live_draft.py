@@ -567,7 +567,7 @@ def test_a_live_draft_without_a_start_time_cannot_start_and_an_auto_draft_is_unc
     lid = out["lobby"]["league_id"]
     got = core.run_pass(env.store, T0, loader, open_weekly=False)
     assert got["started"] == [{"league": lid, "result": "started"}]
-    assert env.store.get(lid)["rules"] is None
+    assert set(env.store.get(lid)["rules"]) == {"crest"}  # changed with the crest slots: only the slots are stored, never a draft rule
     assert get(env, "host", lid)["reason"] == "draft_not_available"
 
 

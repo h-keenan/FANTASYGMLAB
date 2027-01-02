@@ -41,7 +41,7 @@ export function PlaceButton({
   const sim = place.kind === "simLeague" ? simLeagueInfo(sources, place.id) : null;
   const hasLens = place.kind !== "league" || (headerSportEntry(sport || "football")?.hasLens ?? true);
   const lensLabel = hasLens ? VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.label ?? "Dynasty" : null;
-  const model = placeButton(place, { lensLabel, teams, sport: sport || null, simName: sim?.name ?? null, simKind: sim?.kind ?? null });
+  const model = placeButton(place, { lensLabel, teams, sport: sport || null, simName: sim?.name ?? null, simKind: sim?.kind ?? null, simCrest: sim?.crest ?? null });
   const crest = <ProductTile product={model.product} />;
   if (compact) {
     return (

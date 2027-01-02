@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 from modules.sim import game_grades, game_wire
 from modules.sim import friend_clock, league_final, league_twists
+from modules.sim.crest_slots import league_slots
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import AUTOPILOT_AFTER, GameState, ai_runs, best_lineup_for, seat_pref, switch_on
 from modules.sim.game_types import GameSnapshot, headshot_id
@@ -33,8 +34,19 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "is_member": mine is not None, "team_name": mine["team_name"] if mine else None, "team_id": str(mine["tid"]) if mine and mine.get("tid") else None,
         "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
+        **_early_slot(row, members, mine),
         **_friend_summary(row), **_twist_part(row), **league_final.finish(row, members, user_id),
     }
+
+
+def _early_slot(row: Mapping[str, Any], members: list[Mapping[str, Any]], mine: Mapping[str, Any] | None) -> dict[str, Any]:
+    """A friends league that was made but has not dealt its seats yet (no team id): your crest slot, which is the team id you are about to get
+    (modules/sim/crest_slots.py), so its row draws the colour the team will keep. Absent once there is a team id and for any other league."""
+
+    if mine is None or mine.get("tid") or row.get("variant") != "private":
+        return {}
+    slot = (league_slots(row, list(members)) or {}).get(str(mine["user_id"]))
+    return {"crest_slot": slot} if slot else {}
 
 
 def _gaps_part(row: Mapping[str, Any], snap: GameSnapshot, state: GameState, tid: str | None, seat: Mapping[str, Any] | None) -> dict[str, Any]:
