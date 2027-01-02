@@ -17,6 +17,8 @@ export interface SimLobbyMember {
   /** Before the start: an opaque id the commissioner's draft order uses. After the start: this person's team. */
   ref?: string;
   team_id?: string | null;
+  /** This team's crest slot (1 is the first): decided when the person joined and kept through the lobby, the start and the season, where it is the team id. Absent on an older server. */
+  crest_slot?: number | null;
 }
 
 export interface SimLobby {
@@ -32,6 +34,8 @@ export interface SimLobby {
   is_host: boolean;
   is_member: boolean;
   members: SimLobbyMember[];
+  /** Your own crest slot in this lobby (null when you are not in it): a row that stands for your team draws its colour from it. */
+  crest_slot?: number | null;
   created_at?: string | null;
   started: boolean;
   started_at?: string | null;

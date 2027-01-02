@@ -12,7 +12,7 @@ import { ReportReasonChips, ReportWhat, muted } from "@/components/SimLeaguePart
 import { useLeagueLoad, useNow } from "@/components/SimLeagueHooks";
 import { GradeRing, MoveChip, RankBar, RankShield } from "@/components/SimRankParts";
 import { CardNameTag, CardRing, CardSkin, CardStylePicker } from "@/components/SimCardStyles";
-import { SimTeamLogo } from "@/components/SimTeamIdentity";
+import { SimPersonLogo } from "@/components/SimTeamIdentity";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { Icon } from "@/components/ui/Icon";
 import { LetterGrade } from "@/components/ui/LetterGrade";
@@ -269,7 +269,7 @@ function BoardRow({ entry, onOpen }: { entry: BoardEntry; onOpen: (e: BoardEntry
   const byUsername = headedByUsername(entry.team_name, entry.username); // nobody named this team: the username says who it is
   return (
     <ListRow
-      avatar={<CardRing card={entry.card}><SimTeamLogo name={byUsername ? entry.username! : entry.team_name} size="row" /></CardRing>}
+      avatar={<CardRing card={entry.card}><SimPersonLogo name={byUsername ? entry.username! : entry.team_name} username={entry.username} size="row" /></CardRing>}
       title={`${entry.place}. ${byUsername ? usernameLabel(entry.username) : entry.team_name}`}
       subtitle={byUsername ? entrySubtitle(entry) : subtitleWith(entry.username, entrySubtitle(entry))}
       trailing={
@@ -470,7 +470,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
             {hasAccent(card) ? <CardSkin look={cardLook(card!.id)} radius="var(--radius-panel)" /> : null}
             <div className="relative flex flex-col gap-4" data-testid="profile-card" data-card-style={card?.id}>
               <div className="flex items-center gap-3">
-                <SimTeamLogo name={headedByUsername(profile.team_name, profile.username) ? profile.username! : profile.team_name} size="hero" />
+                <SimPersonLogo name={headedByUsername(profile.team_name, profile.username) ? profile.username! : profile.team_name} username={profile.username} size="hero" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
                   <h2 className="text-lg font-extrabold">{headedByUsername(profile.team_name, profile.username) ? usernameLabel(profile.username) : profile.team_name}</h2>
@@ -519,7 +519,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
           {profile.badges.length > BADGE_PREVIEW ? (
             <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${profile.badges.length}`}</Button>
           ) : null}
-          {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} onWorn={(worn) => setPicked({ from: profile, card: worn })} /> : null}
+          {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} username={profile.username} onWorn={(worn) => setPicked({ from: profile, card: worn })} /> : null}
         </>
       }
     />

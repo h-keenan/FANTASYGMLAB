@@ -69,6 +69,9 @@ export interface ChatLeagueInfo {
   name?: string;
   status?: string;
   commissioner?: boolean;
+  /** Your own team in this league (its id is its fixed seat): the header crest is this team's, the same colour as on every other page. Absent from an older server. */
+  team_id?: string;
+  team_name?: string;
 }
 
 /** On success `message` is the stored message; on a refusal it is the plain sentence for the reason. */

@@ -26,6 +26,9 @@ interface Props {
   leagueName: string;
   partnerTeamName?: string;
   partnerTeamAvatarUrl?: string | null;
+  /** Roster ids of the two teams (their fixed seats), so the card's avatars have the colour they have everywhere else. */
+  myRosterId?: string | null;
+  partnerRosterId?: string | null;
   verdict: TradeVerdict;
   /** The server's reason the deal fits the other team (partner_fit_reason). */
   partnerReason?: string | null;
@@ -50,6 +53,8 @@ export default function TradeSharePreviewModal({
   leagueName,
   partnerTeamName,
   partnerTeamAvatarUrl,
+  myRosterId,
+  partnerRosterId,
   verdict,
   partnerReason,
   sendPicks = [],
@@ -172,6 +177,8 @@ export default function TradeSharePreviewModal({
                 receivePlayers={receivePlayers}
                 partnerTeamName={partnerTeamName}
                 partnerTeamAvatarUrl={partnerTeamAvatarUrl}
+                myRosterId={myRosterId}
+                partnerRosterId={partnerRosterId}
                 onReadyChange={(ready) => {
                   imagesReadyRef.current = ready;
                 }}

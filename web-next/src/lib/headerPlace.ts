@@ -94,6 +94,8 @@ export interface PlaceButtonInfo {
   /** A shared Sim league's name and kind, when the Sim reads have answered. */
   simName?: string | null;
   simKind?: "friends" | "ranked" | "real" | null;
+  /** Your team in that league (its name and team id): the header crest is your team's, the same as on every other page. */
+  simCrest?: { name: string; seat: string | number | null } | null;
 }
 
 export interface PlaceButtonModel {
@@ -101,7 +103,7 @@ export interface PlaceButtonModel {
   /** The short line under the title, or null for none. */
   line: string | null;
   /** What the crest is drawn from: a league crest, a Sim crest, or the overview / Sim glyph. */
-  crest: { kind: "league" | "sim" | "all" | "simHome"; seed: string };
+  crest: { kind: "league" | "sim" | "all" | "simHome"; seed: string; seat?: string | number | null };
   ariaLabel: string;
 }
 
@@ -131,7 +133,7 @@ export function placeButton(place: Place, info: PlaceButtonInfo = {}): PlaceButt
     case "simLeague":
       title = info.simName || "Sim league";
       line = info.simKind === "real" ? "Real NFL league" : info.simKind === "friends" ? "Fantasy Sim, friends" : info.simKind === "ranked" ? "Fantasy Sim, ranked" : SIM_TITLE;
-      crest = { kind: "sim", seed: info.simName || place.id };
+      crest = info.simCrest ? { kind: "sim", seed: info.simCrest.name, seat: info.simCrest.seat } : { kind: "sim", seed: info.simName || place.id };
       break;
     case "solo":
       title = SIM_TITLE;

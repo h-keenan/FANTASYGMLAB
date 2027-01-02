@@ -21,7 +21,7 @@ import { PersonCardSheet } from './friends/PersonCardSheet';
 import { SimBirthFields } from './SimBirthFields';
 import { useChatStore } from './SimChatHooks';
 import { useNow } from './SimLeagueHooks';
-import { SimTeamLogo } from './SimTeamIdentity';
+import { SimPersonLogo, SimTeamLogo } from './SimTeamIdentity';
 import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -416,6 +416,8 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
 
   // The page's own header: the league's crest and name, and the chat menu. Its default title stays "League chat" until the league has loaded.
   const leagueName = league?.name;
+  const crestName = (infoKnown && info?.team_name) || leagueName || '';  // your own team in this league: the same crest, colour and all, as on every other page
+  const crestSeat = infoKnown ? info?.team_id : null;
   const ready = phase === 'ready';
   const items = useRef(menuItems);
   items.current = menuItems;
@@ -424,14 +426,14 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
       headerTitle: leagueName
         ? () => (
             <View style={styles.top} accessible accessibilityRole="header" accessibilityLabel={`${leagueName}, ${CHAT_TITLE}`}>
-              <SimTeamLogo name={leagueName} size="row" />
+              <SimTeamLogo name={crestName} seat={crestSeat} size="row" />
               <AppText style={styles.topName} numberOfLines={1} maxFontSizeMultiplier={1.3}>{leagueName}</AppText>
             </View>
           )
         : undefined,
       headerRight: () => (ready ? <ChatMenu items={items.current} /> : null),
     });
-  }, [navigation, leagueName, ready, styles]);
+  }, [navigation, leagueName, crestName, crestSeat, ready, styles]);
   const frame = (children: React.ReactNode, padded = true) => (
     <View style={styles.root}>
       <GridBackground />
@@ -898,7 +900,7 @@ function BlockedSheet({ open, onClose, onChange }: { open: boolean; onClose: () 
             {rows.map((r, i) => (
               <ListRow
                 key={r.id}
-                avatar={<SimTeamLogo name={r.name} size="row" />}
+                avatar={<SimPersonLogo name={r.name} username={r.username} size="row" />}
                 title={r.name}
                 subtitle={blockedLine(r).handle ?? undefined}
                 divider={i < rows.length - 1}

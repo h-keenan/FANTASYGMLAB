@@ -1151,7 +1151,9 @@ def test_a_block_hides_both_ways_and_chat_off_and_terms_still_refuse():
 
 def test_the_read_says_the_league_name_status_and_who_the_commissioner_is():
     backend, store = ready()
-    assert page(store, "host")["league"] == {"name": "Chat League", "status": "playing", "commissioner": True}
+    # Changed with the one-colour crest: the answer also carries your own team (id and name) so the header crest has the colour the team has everywhere.
+    host_team = next(m for m in store.members([LID])[LID] if m["user_id"] == "host")
+    assert page(store, "host")["league"] == {"name": "Chat League", "status": "playing", "commissioner": True, "team_id": str(host_team["tid"]), "team_name": host_team["team_name"]}
     assert page(store, "ann")["league"]["commissioner"] is False
 
 

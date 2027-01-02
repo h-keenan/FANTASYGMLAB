@@ -39,10 +39,11 @@ describe("one crest family", () => {
     expect(screen.getByRole("img", { name: "Night Owls emblem" })).toBeInTheDocument();
   });
 
-  it("a friend is a person circle coloured by the crest seed, lettered by the username", () => {
+  // Changed with the one-colour crest: a person's colour comes from the username alone (the same as a leaderboard or Daily row), not from the server's crest seed.
+  it("a friend is a person circle coloured by the username, lettered by the username", () => {
     render(<FriendCrest person={{ username: "copperkid", crest_seed: "seed-77" }} />);
     const svg = screen.getByTestId("crest-person");
-    expect(fill(svg)).toBe(crestColor("seed-77"));
+    expect(fill(svg)).toBe(crestColor("copperkid"));
     expect(svg.querySelector("text")?.textContent).toBe("C");
   });
 

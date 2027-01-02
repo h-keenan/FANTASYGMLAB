@@ -11,6 +11,8 @@ export type InviteStatus = "open" | "full" | "started" | "closed" | "not_found";
 export interface SimInviteSeat {
   /** Null when the name is under review: the seat shows a plain crest and the words "Hidden name". */
   team_name: string | null;
+  /** The team's crest slot: the colour it keeps in the lobby and all season. Absent on an older server. */
+  crest_slot?: number | null;
 }
 
 export interface SimInvite {
@@ -94,14 +96,16 @@ export interface InviteSeatDraw {
   name: string | null;
   label: string;
   open: boolean;
+  /** The seat's crest slot (null for an open seat or an older server). */
+  slot: number | null;
 }
 
 /** Every seat of the league in order: the taken ones (with their crest name) then the open ones, so 8 to 14 seats all draw. */
 export function inviteSeats(invite: SimInvite): InviteSeatDraw[] {
   const total = Math.max(0, invite.teams ?? 0);
   const taken = (invite.seats ?? []).slice(0, total);
-  const out: InviteSeatDraw[] = taken.map((s, i) => ({ key: `t${i}`, name: s.team_name, label: s.team_name ? s.team_name : "Hidden name", open: false }));
-  for (let i = taken.length; i < total; i++) out.push({ key: `o${i}`, name: null, label: "Open seat", open: true });
+  const out: InviteSeatDraw[] = taken.map((s, i) => ({ key: `t${i}`, name: s.team_name, label: s.team_name ? s.team_name : "Hidden name", open: false, slot: s.crest_slot ?? null }));
+  for (let i = taken.length; i < total; i++) out.push({ key: `o${i}`, name: null, label: "Open seat", open: true, slot: null });
   return out;
 }
 

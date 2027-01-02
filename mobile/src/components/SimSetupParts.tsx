@@ -11,7 +11,9 @@ import SimGlyph from './SimGlyph';
 import { topicColor } from '../lib/destinationAccent';
 import { TILE_GLYPH, TILE_SIZE } from '../lib/topicColors';
 import { IconTileFrame } from './ExpandHeader';
+import LeagueCrest from './LeagueCrest';
 import { SimTeamLogo } from './SimTeamIdentity';
+import { SIM_TEAM_SIZES } from '../lib/simTeamIdentity';
 import Toggle from './Toggle';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { SIM_DIFFICULTY_COPY, type SimDifficulty, type SimGlyphName } from '../lib/simGame';
@@ -213,11 +215,11 @@ export function SetupStepper({ active, onSelect }: { active: number; onSelect: (
 }
 
 /** One selectable row of a pick list (a league, a team): the team logo leads, the check marks the choice. Replaces a stack of equal-weight buttons. */
-export function SetupChoiceRow({ label, avatarName, selected, onPress }: { label: string; avatarName: string; selected: boolean; onPress: () => void }) {
+export function SetupChoiceRow({ label, avatarName, seat, leagueId, selected, onPress }: { label: string; avatarName: string; /** A team's fixed seat (roster id): its shield colour. */ seat?: string | number | null; /** Set for a row that is a league, not a team: it gets the league crest. */ leagueId?: string; selected: boolean; onPress: () => void }) {
   const { colors, styles } = useStyles();
   return (
     <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: selected }} accessibilityLabel={label} style={[styles.choice, selected ? styles.tileOn : null]}>
-      <SimTeamLogo name={avatarName} size="row" />
+      {leagueId ? <LeagueCrest leagueId={leagueId} name={avatarName} size={SIM_TEAM_SIZES.row} /> : <SimTeamLogo name={avatarName} seat={seat} size="row" />}
       <AppText style={[styles.fieldLabel, styles.grow]} numberOfLines={2}>{label}</AppText>
       {selected ? <SimGlyph name="check" color={colors.accent} size={16} /> : null}
     </Pressable>

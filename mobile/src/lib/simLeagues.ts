@@ -56,6 +56,8 @@ export interface LeagueSummary {
   team_name: string | null;
   /** Your team id in this league (its fixed seat): the crest takes its colour from it. Null when you are not in it. */
   team_id?: string | null;
+  /** Only while the league has no team ids yet (it was made, its seats are not dealt): the slot your team will keep as its id. */
+  crest_slot?: number | null;
   name_hidden: boolean;
   day: number;
   next_due_at: string | null;

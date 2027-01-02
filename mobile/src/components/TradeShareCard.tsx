@@ -117,13 +117,16 @@ const TradeShareCard = forwardRef<View, {
   partnerTeamName?: string;
   partnerTeamAvatarUrl?: string | null;
   myTeamName?: string;
+  /** Each team's roster id in the league (its fixed seat): the avatar takes its colour from it, the same as on every other page. */
+  myRosterId?: string | null;
+  partnerRosterId?: string | null;
   /** Draft picks on each side. Listed after the players. */
   sendPicks?: DraftPickAsset[];
   receivePicks?: DraftPickAsset[];
   /** The server's reason the deal fits the other team (partner_fit_reason). */
   partnerReason?: string | null;
   onReadyChange?: (ready: boolean) => void;
-}>(({ leagueName, sendPlayers, receivePlayers, partnerTeamName, partnerTeamAvatarUrl, myTeamName, sendPicks = [], receivePicks = [], partnerReason, onReadyChange }, ref) => {
+}>(({ leagueName, sendPlayers, receivePlayers, partnerTeamName, partnerTeamAvatarUrl, myTeamName, myRosterId, partnerRosterId, sendPicks = [], receivePicks = [], partnerReason, onReadyChange }, ref) => {
   const me = myTeamName?.trim() || 'You';
   const partner = partnerTeamName?.trim() || 'Partner';
   const pitch = buildPartnerPitch(
@@ -179,10 +182,10 @@ const TradeShareCard = forwardRef<View, {
       <AppText style={styles.title}>{pitch.headline}</AppText>
 
       <View style={styles.matchup}>
-        <TeamAvatar avatarId={null} name={me} size={22} />
+        <TeamAvatar avatarId={null} name={me} seat={myRosterId} size={22} />
         <AppText style={styles.matchupName}>{me}</AppText>
         <Icon name="swap" size="sm" color={colors.textSecondary} />
-        <TeamAvatar avatarId={partnerTeamAvatarUrl} name={partner} size={22} />
+        <TeamAvatar avatarId={partnerTeamAvatarUrl} name={partner} seat={partnerRosterId} size={22} />
         <AppText style={styles.matchupName}>{partner}</AppText>
       </View>
 

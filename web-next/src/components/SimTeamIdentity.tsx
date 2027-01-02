@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { Crest } from "@/components/Crest";
 import { SimCrest } from "@/components/SimCrest";
+import { personCrestSeed } from "@/lib/simCrest";
 import { SIM_TEAM_SIZES, simTeamNameFit, type SimTeamSize } from "@/lib/simTeamIdentity";
 
 /**
@@ -10,6 +12,14 @@ import { SIM_TEAM_SIZES, simTeamNameFit, type SimTeamSize } from "@/lib/simTeamI
  */
 export function SimTeamLogo({ name, seat, size = "row", label = false }: { name: string; seat?: string | number | null; size?: SimTeamSize; label?: boolean }) {
   return <SimCrest name={name} seat={seat} size={SIM_TEAM_SIZES[size]} label={label} />;
+}
+
+/**
+ * A PERSON in a Sim list (a leaderboard or Daily row, a blocked person, the owner of a card): a circle, coloured from the username alone
+ * (`personCrestSeed`), so one person is one colour on every page. A team in a league is never drawn with this: it takes its seat (SimTeamLogo).
+ */
+export function SimPersonLogo({ name, username, size = "row" }: { name: string; username?: string | null; size?: SimTeamSize }) {
+  return <Crest kind="person" name={name} seed={personCrestSeed(username, name)} size={SIM_TEAM_SIZES[size]} />;
 }
 
 /** The crest at the score card's own pixel size (48, or 44 on a narrow phone): the score card fixes that size, not the slot table. */

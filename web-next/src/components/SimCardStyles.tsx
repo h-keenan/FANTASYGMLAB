@@ -7,7 +7,7 @@ import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
 import { muted } from "@/components/SimLeagueParts";
 import { useLeagueLoad } from "@/components/SimLeagueHooks";
-import { SimTeamLogo } from "@/components/SimTeamIdentity";
+import { SimPersonLogo } from "@/components/SimTeamIdentity";
 import { Icon } from "@/components/ui/Icon";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
@@ -96,7 +96,7 @@ export function CardRing({ card, children }: { card: CardStyleRef | null | undef
 
 const corner: CSSProperties = { position: "absolute", top: 6, display: "inline-flex", alignItems: "center", justifyContent: "center" };
 
-function Tile({ option, teamName, onPick, busy, radio }: { option: CardStyleOption; teamName: string; onPick: (id: string) => void; busy: boolean; radio: { role: "radio"; "aria-checked": boolean; tabIndex: number } }) {
+function Tile({ option, teamName, username, onPick, busy, radio }: { option: CardStyleOption; teamName: string; username?: string | null; onPick: (id: string) => void; busy: boolean; radio: { role: "radio"; "aria-checked": boolean; tabIndex: number } }) {
   const look = cardLook(option.id);
   const chosen = option.state === "chosen";
   const locked = option.state === "locked";
@@ -120,7 +120,7 @@ function Tile({ option, teamName, onPick, busy, radio }: { option: CardStyleOpti
         <span style={face} className="flex flex-col items-center justify-center gap-2">
           <CardSkin look={look} radius="var(--radius-md)" />
           <span className="relative flex flex-col items-center gap-2">
-            <SimTeamLogo name={teamName} size="row" />
+            <SimPersonLogo name={teamName} username={username} size="row" />
             <span aria-hidden="true" className="block rounded-full" style={{ height: 6, width: 56, background: "var(--color-text-secondary)", opacity: 0.55 }} />
             <span aria-hidden="true" className="block rounded-full" style={{ height: 6, width: 32, background: "var(--color-text-secondary)", opacity: 0.35 }} />
           </span>
@@ -148,12 +148,12 @@ function Tile({ option, teamName, onPick, busy, radio }: { option: CardStyleOpti
   );
 }
 
-function TileGroup({ shown, teamName, onPick, busy }: { shown: CardStyleOption[]; teamName: string; onPick: (id: string) => void; busy: boolean }) {
+function TileGroup({ shown, teamName, username, onPick, busy }: { shown: CardStyleOption[]; teamName: string; username?: string | null; onPick: (id: string) => void; busy: boolean }) {
   // Choosing saves to the server, so the arrows only move focus; Space or Enter chooses.
   const radios = useRadioGroup(shown.findIndex((o) => o.state === "chosen"), { selectOnMove: false });
   return (
     <div {...radios.group} aria-label={CARD_STYLE_TITLE} className="grid grid-cols-3 gap-3">
-      {shown.map((o, i) => <Tile key={o.id} option={o} teamName={teamName} onPick={onPick} busy={busy} radio={radios.item(i)} />)}
+      {shown.map((o, i) => <Tile key={o.id} option={o} teamName={teamName} username={username} onPick={onPick} busy={busy} radio={radios.item(i)} />)}
     </div>
   );
 }
@@ -163,7 +163,7 @@ function TileGroup({ shown, teamName, onPick, busy }: { shown: CardStyleOption[]
  * Hidden when the server says card styles are not there (table missing or the feature off); a failed read says so with Try again and
  * never reads as "nothing earned". Mobile twin: CardStylePicker in SimCardStyleViews.tsx.
  */
-export function CardStylePicker({ teamName, onWorn }: { teamName: string; onWorn?: (card: CardStyleRef) => void }) {
+export function CardStylePicker({ teamName, username, onWorn }: { teamName: string; username?: string | null; onWorn?: (card: CardStyleRef) => void }) {
   const res = useLeagueLoad<CardStylesResponse>(useCallback(() => api.getCardStyles(), []), () => null, CARD_STYLE_LOAD_ERROR, "card-styles");
   const [saved, setSaved] = useState<CardStylesResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -196,7 +196,7 @@ export function CardStylePicker({ teamName, onWorn }: { teamName: string; onWorn
     <section className="flex flex-col gap-3" data-testid="card-style-section" aria-label={CARD_STYLE_TITLE}>
       <SectionHeading note={CARD_STYLE_NOTE}>{CARD_STYLE_TITLE}</SectionHeading>
       <Surface>
-        <TileGroup shown={shown} teamName={teamName} onPick={pick} busy={busy} />
+        <TileGroup shown={shown} teamName={teamName} username={username} onPick={pick} busy={busy} />
         {error ? <p role="alert" className="mt-3 text-sm" style={muted}>{error}</p> : null}
       </Surface>
     </section>

@@ -94,6 +94,15 @@ export function crestSeat(id: string | number | null | undefined): number | null
   return n >= 1 ? n : null;
 }
 
+/**
+ * The colour key of a PERSON (a leaderboard row, a Daily row, a blocked person, a friend): the username, folded, so the same person is the same
+ * colour on every page and on both platforms. Only a person with no username (a name-only row) falls back to the name shown. People are circles,
+ * teams are shields: a team in a league takes its colour from its seat, a person from this key.
+ */
+export function personCrestSeed(username: string | null | undefined, fallbackName?: string | null): string {
+  return (username ?? "").trim().toLowerCase() || (fallbackName ?? "").trim().toLowerCase();
+}
+
 /** The team id of a name when the league's own names are at hand ({ id: name }) and exactly one team has it; else null (two look-alike names never guess). */
 export function crestSeatByName(names: Record<string, string> | null | undefined, name: string | null | undefined): string | null {
   if (!names || !name) return null;

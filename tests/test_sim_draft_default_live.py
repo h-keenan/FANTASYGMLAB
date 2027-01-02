@@ -38,6 +38,12 @@ def manual_league(people=3, teams=12, env=None, draft=MANUAL):
 # ------------------------------------------------------------------------------------------------ create and options
 
 
+def _rules(env, lid):
+    """The league's stored rules without its crest slots (modules/sim/crest_slots.py): a friends league now carries its slots beside its rules."""
+
+    return {k: v for k, v in (env.store.get(lid)["rules"] or {}).items() if k != "crest"}
+
+
 def test_the_options_make_live_the_default_and_list_it_first():
     env = make_app()
     options = env.client.get("/v1/sim/leagues/draft/options", headers=hdr("host")).json()
@@ -88,7 +94,7 @@ def test_an_older_client_that_sends_no_draft_gets_the_automatic_draft_exactly_as
     out = start(env, code)
     lid = out["lobby"]["league_id"]
     assert core.run_pass(env.store, T0, loader, open_weekly=False)["started"] == [{"league": lid, "result": "started"}]
-    assert env.store.get(lid)["rules"] is None
+    assert _rules(env, lid) == {}  # changed with the crest slots: the league stores only its slots, no draft rule
 
 
 def test_an_existing_automatic_lobby_keeps_its_rules_when_other_things_change():

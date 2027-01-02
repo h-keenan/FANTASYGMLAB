@@ -134,7 +134,7 @@ function Seats({ code, invite, styles, colors }: { code: string; invite: SimInvi
         s.open ? (
           <View key={s.key} style={styles.openSeat}><Icon name="plus" size="sm" color={colors.textTertiary} /></View>
         ) : (
-          <SimTeamLogo key={s.key} name={s.name ?? '?'} size="card" />
+          <SimTeamLogo key={s.key} name={s.name ?? '?'} seat={s.slot} size="card" />
         ),
       )}
     </View>

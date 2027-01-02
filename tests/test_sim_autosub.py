@@ -38,6 +38,12 @@ MINE = "/v1/sim/leagues/{}/commands"
 # ---------------------------------------------------------------------------------------------------------------- helpers
 
 
+def _rules(env, lid):
+    """The league's stored rules without its crest slots (modules/sim/crest_slots.py): a friends league now carries its slots beside its rules."""
+
+    return {k: v for k, v in (env.store.get(lid)["rules"] or {}).items() if k != "crest"}
+
+
 @functools.lru_cache(maxsize=None)
 def _base(seed: int, autosub_v: int, extra: tuple = ()):
     events: list = []
@@ -541,9 +547,9 @@ def test_the_commissioner_turns_it_off_and_on_in_a_new_league_and_the_seat_canno
     assert game_caps(env, "ann", lid)["my_settings"]["autosub"] == {"on": False, "by_commissioner": True}
     refused = cmd(env, "ann", lid, kind="my_settings", autosub=True)
     assert refused["ok"] is False and refused["reason"] == "commissioner_off"
-    assert env.store.get(lid)["rules"] == {"autosub": False}
+    assert _rules(env, lid) == {"autosub": False}
     assert post(env, "host", lid, "rules", autosub=True)["changed"] and state_of(env, lid).switches == {}
-    assert env.store.get(lid)["rules"] == {}
+    assert _rules(env, lid) == {}
     assert asub.team_on(snap_of(env, lid), state_of(env, lid), tid_of(env, lid, "ann"))
 
 
@@ -561,10 +567,10 @@ def test_a_running_league_made_before_autosub_reads_off_until_the_commissioner_t
     assert post(env, "host", lid, "rules", autosub=True)["changed"]
     state = state_of(env, lid)
     assert state.switches == {"autosub": True} and asub.team_on(snap_of(env, lid), state, tid_of(env, lid, "ann"))  # on for people and AI teams alike
-    assert env.store.get(lid)["rules"] == {"autosub": True}
+    assert _rules(env, lid) == {"autosub": True}
     assert cmd(env, "ann", lid, kind="my_settings", autosub=False)["settings"]["autosub"]["on"] is False  # the person can still opt out
     assert post(env, "host", lid, "rules", autosub=False)["changed"] and state_of(env, lid).switches == {}
-    assert env.store.get(lid)["rules"] == {} and digest_before
+    assert _rules(env, lid) == {} and digest_before
     snap = snap_of(env, lid)
     final = state_of(env, lid)
     assert fold(snap, env.store.load_events(lid, 0)).digest() == final.digest()

@@ -427,9 +427,15 @@ def invite_view(row: Mapping[str, Any], members: list[dict[str, Any]], hidden: f
         name = str(m.get("team_name") or "")
         return None if (str(m.get("user_id")), name) in hidden or not name_allowed(name) else name
 
+    seats = [{"team_name": shown(m)} for m in members]
     name = str(row.get("name") or "")
     seats_open = max(0, teams - len(members)) if not started else max(0, int(open_seats or 0))  # a started league: the teams its commissioner opened
     friend = {"seats_open": seats_open, "rules": invite_rules(row)} if open_seats is not None else {}  # only where friends leagues are on: the card of a lobby without them is as it was
+    if open_seats is not None:
+        from modules.sim import crest_slots  # late: it reads friend_rules
+
+        slots = crest_slots.resolve(row, members)  # the same slot the lobby page and the running league draw, so the invite shows the colour the team keeps
+        seats = [{**seat, "crest_slot": slots.get(str(m["user_id"]))} for seat, m in zip(seats, members)]
     status = "started" if started else "full" if len(members) >= teams else "open"
     return {
         "status": status,
@@ -437,7 +443,7 @@ def invite_view(row: Mapping[str, Any], members: list[dict[str, Any]], hidden: f
         "host_team": shown(host_member) if host_member else None,
         "teams": teams,
         "seats_filled": len(members),
-        "seats": [{"team_name": shown(m)} for m in members],
+        "seats": seats,
         "starts_text": "Already started" if started else INVITE_STARTS,
         "week_hours": hours,
         "week_text": f"A new week {WEEK_WORDS.get(hours, f'every {hours} hours')}",
