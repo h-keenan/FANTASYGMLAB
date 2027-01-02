@@ -73,7 +73,7 @@ def test_cancelling_a_claim_again_says_it_is_not_waiting_and_where_to_look(game)
     cid = _call(client, "post", f"/v1/sim/games/{gid}/waivers", json=body)[1]["claim"]["id"]
     assert _call(client, "delete", f"/v1/sim/games/{gid}/waivers/{cid}")[1]["ok"]
     st, again = _call(client, "delete", f"/v1/sim/games/{gid}/waivers/{cid}")
-    assert st == 422 and "not waiting any more" in again["detail"] and "roster" in again["detail"]
+    assert st == 422 and "no longer waiting" in again["detail"] and "roster" in again["detail"]
 
 
 def test_a_friends_league_claim_sent_again_under_a_new_command_id_is_the_saved_claim_too():

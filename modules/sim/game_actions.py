@@ -185,7 +185,7 @@ def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None,
     if any(c["add"] == add and c.get("team", user) == user for c in state.claims):  # shared leagues: several people may claim one player, the wire order settles it
         raise ValueError("You already have a claim on that player. Cancel it first to change the player you drop or your bid.")
     if drop is not None and any(c.get("drop") == drop and c.get("team", user) == user for c in state.claims):
-        raise ValueError("That player is already being dropped by another claim. Cancel that claim first to use him in this one.")
+        raise ValueError("That player is already being dropped by another claim. Cancel that claim first to drop them here instead.")
     if snap.settings.soft_limit and drop is None and over_by(snap, state, user) > 0:
         raise GameError("roster_full", over_limit_message(over_by(snap, state, user)), over_by=over_by(snap, state, user))
     offer = _claim_bid(snap, state, user, bid)
@@ -249,7 +249,7 @@ def cancel_claim(em: Emitter, claim_id: str) -> None:
     state = em.state
     _require_season(state)
     if not any(c["id"] == claim_id for c in state.claims):
-        raise ValueError("That claim is not waiting any more: it was cancelled, or the waiver run already handled it. Check your roster for the result.")
+        raise ValueError("That claim is no longer waiting. It was canceled, or waivers already ran. Check your roster for the result.")
     em.emit(state.week, "user", "waiver_cancel", id=claim_id)
 
 
@@ -552,7 +552,7 @@ def respond_offer(
         raise ValueError("action must be 'accept' or 'decline'.")
     offer = next((o for o in state.offers if o["id"] == offer_id), None)
     if offer is None:
-        raise GameError("offer_invalid", "That offer is already settled: you answered it, or it ran out. Check your roster and trades for the result.")
+        raise GameError("offer_invalid", "That offer is no longer open. You already answered it, or it ran out. Check your roster and trades for the result.")
     if action == "decline":
         em.emit(state.week, "user", "inbox_response", id=offer_id, action="decline")
         return None
