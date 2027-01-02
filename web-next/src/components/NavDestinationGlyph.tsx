@@ -25,6 +25,8 @@ export type NavGlyphName =
   | "moves"
   | "nflGames"
   | "fantasySim"
+  | "football"
+  | "basketball"
   | "commissioner"
   | "playoffOdds"
   | "pro"
@@ -262,7 +264,8 @@ export function NavDestinationGlyph({ name, size = 18 }: { name: NavGlyphName; s
         </svg>
       );
     case "games":
-      // A game controller.
+    case "fantasySim":
+      // A game controller: the one icon for Fantasy Sim (and for the Games page).
       return (
         <svg {...common}>
           <rect x="48" y="144" width="416" height="224" rx="100" {...stroke} />
@@ -271,13 +274,20 @@ export function NavDestinationGlyph({ name, size = 18 }: { name: NavGlyphName; s
           <circle cx="380" cy="284" r="16" fill="currentColor" />
         </svg>
       );
-    case "fantasySim":
-      // A calendar with a play triangle: the season-long Fantasy Sim.
+    case "football":
+      // A football with laces: the FantasyDesk product.
       return (
         <svg {...common}>
-          <rect x="64" y="96" width="384" height="352" rx="48" {...stroke} />
-          <path d="M64 208h384M160 48v80M352 48v80" {...stroke} />
-          <path d="M224 272l96 56-96 56z" {...stroke} />
+          <path d="M84 428C56 250 150 96 428 84c16 262-132 372-344 344z" {...stroke} />
+          <path d="M196 316 316 196M212 252l48 48M252 212l48 48" {...stroke} />
+          <path d="M96 330l86 86M330 96l86 86" {...stroke} />
+        </svg>
+      );
+    case "basketball":
+      return (
+        <svg {...common}>
+          <circle cx="256" cy="256" r="196" {...stroke} />
+          <path d="M60 256h392M256 60v392M118 118c76 76 76 200 0 276M394 118c-76 76-76 200 0 276" {...stroke} />
         </svg>
       );
     case "commissioner":

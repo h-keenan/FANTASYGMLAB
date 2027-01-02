@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Icon from './Icon';
 
 import AppText from './AppText';
+import PlaceButton from './PlaceButton';
+import PlaceSwitcherSheet from './PlaceSwitcherSheet';
 import { SimTeamLogo } from './SimTeamIdentity';
 import SimGlyph from './SimGlyph';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -26,12 +28,16 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
   const season = simCompactSeason(game.dynasty);
   const drafting = game.phase === 'draft';
   const showTeam = Boolean(you) && !drafting;
+  // The same product tile and menu as every other header: the controller says "Fantasy Sim", one tap opens the switcher.
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const place = { kind: 'solo', gameId: game.id } as const;
   return (
     <View style={styles.wrap} testID="sim-game-header">
       <View style={styles.bar}>
         <Pressable onPress={onHub} accessibilityRole="button" accessibilityLabel="Back to all games" style={styles.icon}>
           <Icon name="chevron-left" size="lg" color={colors.textSecondary} />
         </Pressable>
+        <PlaceButton compact place={place} onOpen={() => setSwitcherOpen(true)} />
         {showTeam && you ? (
           <Pressable
             onPress={() => you.team_id && onTeam(you.team_id)}
@@ -66,6 +72,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
           <Icon name="more" size="md" color={colors.textSecondary} />
         </Pressable>
       </View>
+      {switcherOpen ? <PlaceSwitcherSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} place={place} /> : null}
     </View>
   );
 }

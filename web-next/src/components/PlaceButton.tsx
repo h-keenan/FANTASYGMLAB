@@ -2,18 +2,19 @@
 
 import type { Ref } from "react";
 
-import { PlaceCrest } from "@/components/PlaceCrest";
+import { ProductTile, productColorVar } from "@/components/ProductTile";
 import { Icon } from "@/components/ui/Icon";
 import { VALUATION_LENS_OPTIONS, useValuationLens } from "@/context/ValuationLensContext";
-import { headerSportEntry, showSportSwitcher } from "@/lib/headerContext.model";
+import { headerSportEntry } from "@/lib/headerContext.model";
 import { placeButton, type Place } from "@/lib/headerPlace";
 import { simLeagueInfo } from "@/lib/placeSwitcher";
 import { useSwitcherSources } from "@/lib/useSwitcherSources";
 
 /**
- * THE header button: where you are, and the way to somewhere else. Crest, name and a short line under it ("Dynasty, 12 teams"); on the Sim
- * home "Fantasy Sim"; in a shared Sim league its name with "Fantasy Sim, friends"; outside any league "Your leagues". One tap opens the
- * switcher (components/PlaceSwitcher.tsx). `compact` is the crest alone, for detail pages whose header keeps its title.
+ * THE header button: where you are, and the way to somewhere else. A product tile (football, the controller for every Fantasy Sim place,
+ * basketball for a basketball league), the name, and a short line that names the product first in its colour ("Football · Dynasty",
+ * "Fantasy Sim · Friends"); on the Sim home "Fantasy Sim"; outside any league "Your leagues, Football". One tap opens the switcher
+ * (components/PlaceSwitcher.tsx). `compact` is the same tile alone, for detail pages whose header keeps its title.
  * Mobile twin: mobile/src/components/PlaceButton.tsx.
  */
 export function PlaceButton({
@@ -38,11 +39,10 @@ export function PlaceButton({
   const { lens } = useValuationLens(leagueId);
   const { sources } = useSwitcherSources(place.kind === "simLeague");
   const sim = place.kind === "simLeague" ? simLeagueInfo(sources, place.id) : null;
-  const sportEntry = showSportSwitcher() ? headerSportEntry(sport || "football") : undefined;
   const hasLens = place.kind !== "league" || (headerSportEntry(sport || "football")?.hasLens ?? true);
   const lensLabel = hasLens ? VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.label ?? "Dynasty" : null;
-  const model = placeButton(place, { lensLabel, teams, sportLabel: sportEntry?.label ?? null, simName: sim?.name ?? null, simKind: sim?.kind ?? null });
-  const crest = <PlaceCrest crest={model.crest} name={model.title} size={32} />;
+  const model = placeButton(place, { lensLabel, teams, sport: sport || null, simName: sim?.name ?? null, simKind: sim?.kind ?? null });
+  const crest = <ProductTile product={model.product} />;
   if (compact) {
     return (
       <button ref={buttonRef} type="button" onClick={onOpen} aria-label={model.ariaLabel} aria-haspopup="dialog" aria-expanded={open} className="shell-header-crest" data-testid="place-button-compact">
@@ -60,7 +60,14 @@ export function PlaceButton({
         </span>
         {model.line ? (
           <span className="text-caption font-bold leading-tight" style={{ color: "var(--color-text-muted)" }}>
-            {`${model.line} `}
+            {model.productLabel ? (
+              <>
+                <span style={{ color: productColorVar(model.product) }} data-testid="place-product">{model.productLabel}</span>
+                {model.detail ? ` · ${model.detail}` : null}{" "}
+              </>
+            ) : (
+              `${model.detail ?? ""} `
+            )}
             <Icon name="chevron-down" size="sm" />
           </span>
         ) : null}

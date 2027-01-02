@@ -8,18 +8,18 @@ import { Input } from "@/components/Input";
 import { MenuGrid, MenuHeading, type MenuGridItem } from "@/components/MenuGrid";
 import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { PlaceCrest } from "@/components/PlaceCrest";
+import { ProductCards } from "@/components/ProductCards";
 import { PillRow } from "@/components/PillRow";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow, Surface } from "@/components/ui/kit";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Sheet } from "@/components/ui/Sheet";
 import { useAuth } from "@/context/AuthContext";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
 import { VALUATION_LENS_OPTIONS, useValuationLens } from "@/context/ValuationLensContext";
 import { topicVar } from "@/lib/destinationAccent";
 import { placeButton, type Place } from "@/lib/headerPlace";
-import { MENU_COPY, MENU_SIDES, acrossCells, buildDeskMenu, buildSimMenu, footProLabel, leagueCells, menuInHeading, menuShowAll, menuSideOf, playItems, simGridLeague, simLeagueCells, startCells, type MenuSide } from "@/lib/headerMenu";
+import { MENU_COPY, acrossCells, buildDeskMenu, buildSimMenu, footProLabel, leagueCells, menuInHeading, menuShowAll, menuSideOf, playItems, productCards, simGridLeague, simLeagueCells, startCells, type MenuSide } from "@/lib/headerMenu";
 import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations } from "@/lib/navDestinations";
 import { type SavedLeagueLite, type SwitcherRow } from "@/lib/placeSwitcher";
 import { markOverlayNavigating } from "@/lib/overlayHistory";
@@ -65,8 +65,8 @@ export function PlaceSwitcherBody({ place, onClose, variant = "sheet" }: { place
   const [side, setSide] = useState<MenuSide>(() => menuSideOf(place));
   const saved = useSavedLeagues(true);
   const { sources, reload: reloadSim } = useSwitcherSources(true);
-  // The Sim switches are read only once the Sim side is showing (never for the FantasyDesk side).
-  const simPlace: Place = side === "sim" ? (menuSideOf(place) === "sim" ? place : { kind: "simHome", page: "home" }) : place;
+  // The Sim switches are read for the Sim side and for the Fantasy Sim card's line (Daily is named only when the server has it on).
+  const simPlace: Place = menuSideOf(place) === "sim" ? place : { kind: "simHome", page: "home" };
   const simSwitches = useSimSwitches(simPlace);
   const leagueId = place.kind === "league" ? place.leagueId : "";
   const { lens, setLens } = useValuationLens(leagueId);
@@ -76,7 +76,7 @@ export function PlaceSwitcherBody({ place, onClose, variant = "sheet" }: { place
   const [sport, setSport] = useState<string | null>(current?.sport ?? null);
   const lensLabel = VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.label ?? "Dynasty";
   const lensHint = VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.hint;
-  const currentLine = place.kind === "league" ? placeButton(place, { lensLabel }).line : null;
+  const currentLine = place.kind === "league" ? placeButton(place, { lensLabel }).detail : null;
   // Record and place come only from the Your leagues snapshot already on this device (no read of their own); no snapshot, the old lines.
   const userId = session?.user?.id ?? "";
   const [openedAt] = useState(() => Date.now());
@@ -156,7 +156,14 @@ export function PlaceSwitcherBody({ place, onClose, variant = "sheet" }: { place
 
   return (
     <div className="flex flex-col gap-3" data-testid="place-switcher">
-      <SegmentedControl options={MENU_SIDES.map((s) => ({ key: s.key, label: s.label }))} active={side} onChange={setSide} ariaLabel="Menu" testId="menu-side" />
+      <ProductCards
+        cards={productCards(simSwitches)}
+        activeKey={side === "sim" ? "sim" : sport ?? current?.sport ?? "football"}
+        onChoose={(card) => {
+          setSide(card.side);
+          if (card.side === "desk") setSport(card.key);
+        }}
+      />
       {side === "desk" ? (
         <>
           {desk.sports ? (

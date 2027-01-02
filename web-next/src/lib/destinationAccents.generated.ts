@@ -30,7 +30,7 @@ const TABLE = {
     "community": "premium",
     "gm-plan": "success",
     "draft-center": "danger",
-    "fantasy-sim": "opportunity",
+    "fantasy-sim": "diagnostic",
     "live-draft": "danger",
     "league-recaps": "information",
     "games": "opportunity",
