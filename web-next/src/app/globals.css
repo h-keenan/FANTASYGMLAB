@@ -5922,7 +5922,8 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .desk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
   .desk-tiles > * { min-width: 0; }
   .desk-tiles:empty { display: none; }
-  .desk-tiles .desk-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
+  .desk-tiles .desk-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); overflow: visible; }
+  .desk-tiles .desk-wrap { margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
   /* A tile fills its grid cell; a long name shortens or wraps instead of pushing into the next tile. */
   .desk-tiles .desk-wrap > *, .desk-side .desk-wrap > * { min-width: 0; }
   .desk-tiles .desk-tile, .desk-side .desk-tile { min-width: 0; width: 100%; }
@@ -5934,7 +5935,8 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .desk[data-solo="full"]:has(> .desk-side:empty) > .desk-main > :not(.desk-wide) { max-width: var(--prose-max); width: 100%; }
   .desk-only { display: block; }
   /* Tile strips (Position snapshot, shortlists) wrap inside the side column instead of scrolling sideways by a tile. */
-  .desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
+  .desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .desk-side .desk-wrap { margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
   .desk-prose { max-width: var(--prose-max); }
   .desk-compare { max-width: none; }
   .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); align-items: start; }
