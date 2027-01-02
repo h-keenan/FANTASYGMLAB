@@ -239,7 +239,9 @@ def clear() -> None:
 
 
 def game(seen: Seen, grade_letter: str | None = None) -> dict[str, Any]:
-    return view.game_view({**seen.game_row, "grade_letter": grade_letter}, seen.snap, seen.state, is_pro=True)
+    out = view.game_view({**seen.game_row, "grade_letter": grade_letter}, seen.snap, seen.state, is_pro=True)
+    out["seed"] = None  # the league's random seed is the league's: every page of a shared league hides it (the engine above needed it, the page does not)
+    return out
 
 
 def home_payload(seen: Seen) -> dict[str, Any]:

@@ -243,7 +243,8 @@ def test_coming_back_gives_the_seat_back_and_cover_on_again_resumes_from_the_nex
 # ------------------------------------------------------------------ trades off
 
 
-def test_with_trades_off_a_covered_seat_never_trades_in_either_direction_while_claims_still_happen():
+def test_with_trades_off_a_covered_seat_never_trades_in_either_direction_while_claims_still_happen(monkeypatch):
+    monkeypatch.setattr(secrets, "randbits", lambda n: 656247381085762037)  # one fixed league: in some leagues no AI team ever finds a trade
     env, code, lid = started()
     for _ in range(3):
         next_week(env, lid)  # some games played, so teams know their needs and standings

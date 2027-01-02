@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import secrets
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -963,7 +964,8 @@ def test_a_person_who_missed_a_week_is_told_before_an_ai_gm_takes_the_team_and_o
     assert taken == {"missed": 2, "after": 2, "takeover": True, "ai_runs": True, "taken_over": True}
 
 
-def test_what_the_ai_gm_does_with_a_team_is_what_the_banner_says():
+def test_what_the_ai_gm_does_with_a_team_is_what_the_banner_says(monkeypatch):
+    monkeypatch.setattr(secrets, "randbits", lambda n: 123456789)  # one fixed league: whether somebody on this team gets hurt in eight weeks is luck
     env, code, lid = started(("ann", "Ann FC"))
     t = tid_of(env, lid, "ann")
     for _ in range(8):
