@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PlayerLeagueActions, PlayerQuickFooter, PlayerQuickMore, PlayerQuickPills, usePlayerLeagueActions } from "./PlayerLeagueActions";
+import { PlayerLeagueActions, PlayerQuickActions, leagueStatusNote, usePlayerLeagueActions } from "./PlayerLeagueActions";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/api", async () => {
@@ -23,14 +23,14 @@ vi.mock("@/lib/api", async () => {
 
 type Args = { leagueId: string; leagueName: string; playerId: string; sourceSurface: string; hideAddToTrade?: boolean; showUntouchable?: boolean };
 
-/** The Player card's three slots drawn together: the pills, the other trade actions and the footer (the pop-up draws them apart). */
+/** The Player card's one action row, with the status line the pop-up draws at the head of its Overview. */
 function QuickActions(props: Args) {
   const m = usePlayerLeagueActions(props);
+  const note = leagueStatusNote(m);
   return (
     <>
-      <PlayerQuickPills m={m} compareHref="/c" fullHref="/f" />
-      <PlayerQuickMore m={m} />
-      <PlayerQuickFooter m={m} />
+      {note ? <span data-testid="player-league-status">{note}</span> : null}
+      <PlayerQuickActions m={m} compareHref="/c" fullHref="/f" />
     </>
   );
 }
@@ -43,6 +43,7 @@ function renderActions(playerId: string, hideAddToTrade = false) {
 function renderProfileRow(playerId: string) {
   return render(<PlayerLeagueActions leagueId="L1" leagueName="Dynasty Overlords" playerId={playerId} sourceSurface="player_profile" showUntouchable rowTrailing={null} />);
 }
+const menuItem = (name: string | RegExp) => screen.queryByRole("menuitem", { name });
 async function openMore() {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: /More actions/ }));
@@ -96,30 +97,31 @@ describe("PlayerLeagueActions", () => {
   it("links Add to Trade to the analyzer with this player", async () => {
     renderActions("other-1");
     await act(async () => {});
-    expect(screen.getByRole("link", { name: "Add to Trade" })).toHaveAttribute(
-      "href",
-      "/trade-analyzer/L1?name=Dynasty+Overlords&playerId=other-1",
-    );
+    await openMore();
+    expect(menuItem("Add to Trade")).toHaveAttribute("href", "/trade-analyzer/L1?name=Dynasty+Overlords&playerId=other-1");
   });
 
   it("shows no Add to Trade for a free agent or before ownership is known", async () => {
     renderActions("free-1");
     expect(screen.queryByRole("link", { name: "Add to Trade" })).toBeNull();
     await act(async () => {});
-    expect(screen.queryByRole("link", { name: "Add to Trade" })).toBeNull();
+    await openMore();
+    expect(menuItem("Add to Trade")).toBeNull();
   });
 
   it("hides Add to Trade when opened inside the Trade Analyzer", async () => {
     renderActions("other-1", true);
     await act(async () => {});
-    expect(screen.queryByRole("link", { name: "Add to Trade" })).toBeNull();
+    await openMore();
+    expect(menuItem("Add to Trade")).toBeNull();
   });
 
   it("shows nothing when my-roster fails, and my players only when /rosters fails", async () => {
     vi.mocked(api.getMyRoster).mockResolvedValue({ ok: false, roster: null, reason: "no_roster" });
     const { unmount } = renderActions("other-1");
     await act(async () => {});
-    expect(screen.queryByRole("link", { name: "Add to Trade" })).toBeNull();
+    await openMore();
+    expect(menuItem("Add to Trade")).toBeNull();
     unmount();
     vi.mocked(api.getMyRoster).mockResolvedValue({ ok: true, roster: { roster_id: 1, players: ["mine-1"] }, reason: "" });
     vi.mocked(api.getLeagueRosters).mockRejectedValue(new Error("down"));
@@ -137,12 +139,17 @@ describe("PlayerLeagueActions", () => {
     );
   });
 
-  it("makes only the first trade action the main footer button; Add to Trade is quiet and Watch is a pill", async () => {
+  it("makes only the first trade action the main button, Compare second, and puts the rest behind the one menu", async () => {
     renderActions("other-1");
     await act(async () => {});
     expect(screen.getByRole("link", { name: "Build an offer" }).className).toContain("btn-primary");
-    expect(screen.getByRole("link", { name: "Add to Trade" }).className).toContain("btn-secondary");
-    expect(screen.getByRole("button", { name: "Watch" }).className).toContain("quick-pill");
+    expect(screen.getByRole("link", { name: "Compare" })).toHaveAttribute("href", "/c");
+    expect(screen.getByRole("link", { name: "Compare" }).className).toContain("btn-secondary");
+    expect(screen.queryByRole("link", { name: "Add to Trade" })).toBeNull(); // not drawn twice
+    await openMore();
+    expect(menuItem("Full page")).toHaveAttribute("href", "/f");
+    expect(menuItem("Add to Trade")).toBeInTheDocument();
+    expect(menuItem("Add to Watchlist")).toBeInTheDocument();
   });
 
   it("a free agent gets View on Waivers as the main button under the green note, and keeps Add to Trade", async () => {
@@ -150,14 +157,18 @@ describe("PlayerLeagueActions", () => {
     await act(async () => {});
     expect(screen.getByRole("link", { name: "View on Waivers" }).className).toContain("btn-primary");
     expect(screen.getByTestId("player-league-status")).toHaveTextContent("Free agent in your league");
-    expect(screen.getByRole("button", { name: "Watch" })).toBeInTheDocument();
+    await openMore();
+    expect(menuItem("Add to Watchlist")).toBeInTheDocument();
   });
 
-  it("has no footer when there is no main action", async () => {
+  it("has no main button when there is no main action, but Compare and the menu stay", async () => {
     vi.mocked(api.getMyRoster).mockRejectedValue(new Error("offline"));
     renderActions("other-1");
     await act(async () => {});
-    expect(document.querySelector("[data-floating-footer]")).toBeNull();
+    expect(document.querySelector(".btn-primary")).toBeNull();
+    expect(screen.getByRole("link", { name: "Compare" })).toBeInTheDocument();
+    await openMore();
+    expect(menuItem("Full page")).toBeInTheDocument();
   });
 
   it("never offers Build an offer for my own player, a free agent, before ownership is known, or inside the Analyzer", async () => {
@@ -181,11 +192,9 @@ describe("PlayerLeagueActions", () => {
   it("offers Find trades (not Watchlist) for a player on my roster", async () => {
     renderActions("mine-1");
     await act(async () => {});
-    expect(screen.getByRole("link", { name: "Find trades" })).toHaveAttribute(
-      "href",
-      "/trade-finder/L1?name=Dynasty+Overlords&playerId=mine-1",
-    );
-    expect(screen.queryByRole("button", { name: "Watch" })).toBeNull();
+    await openMore();
+    expect(menuItem("Find trades")).toHaveAttribute("href", "/trade-finder/L1?name=Dynasty+Overlords&playerId=mine-1");
+    expect(menuItem(/Watchlist/)).toBeNull();
     expect(api.getGmTargets).not.toHaveBeenCalled();
   });
 
@@ -194,42 +203,46 @@ describe("PlayerLeagueActions", () => {
     vi.mocked(api.removeGmTarget).mockResolvedValue({ ok: true, reason: "" });
     renderActions("other-1");
     await act(async () => {});
-    expect(screen.queryByRole("link", { name: "Find trades" })).toBeNull();
+    await openMore();
+    expect(menuItem("Find trades")).toBeNull();
 
-    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "false");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Watch" }));
+      fireEvent.click(menuItem("Add to Watchlist")!);
     });
     expect(api.addGmTarget).toHaveBeenCalledWith("L1", "other-1", "player_quick_view");
-    // One fixed name with aria-pressed (the name never changes, so the two never contradict).
-    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "true");
+    await openMore();
+    expect(menuItem("Remove from Watchlist")).toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Watch" }));
+      fireEvent.click(menuItem("Remove from Watchlist")!);
     });
     expect(api.removeGmTarget).toHaveBeenCalledWith("L1", "other-1");
-    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "false");
+    await openMore();
+    expect(menuItem("Add to Watchlist")).toBeInTheDocument();
   });
 
-  it("shows an already-watched player as Watching", async () => {
+  it("shows an already-watched player as Remove from Watchlist", async () => {
     vi.mocked(api.getGmTargets).mockResolvedValue({
       ok: true,
       targets: [{ player_id: "other-1", source_surface: "gm_targets", created_at: null, untouchable: false }],
     });
     renderActions("other-1");
     await act(async () => {});
-    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "true");
+    await openMore();
+    expect(menuItem("Remove from Watchlist")).toBeInTheDocument();
   });
 
   it("explains a full Watchlist list", async () => {
     vi.mocked(api.addGmTarget).mockResolvedValue({ ok: false, reason: "at_cap", cap: 25 });
     renderActions("other-1");
     await act(async () => {});
+    await openMore();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Watch" }));
+      fireEvent.click(menuItem("Add to Watchlist")!);
     });
     expect(screen.getByRole("status")).toHaveTextContent("Watchlist is full (25). Remove a target before adding another.");
-    expect(screen.getByRole("button", { name: "Watch" })).toHaveAttribute("aria-pressed", "false");
+    await openMore();
+    expect(menuItem("Add to Watchlist")).toBeInTheDocument();
   });
 
   it("shows no trade actions when the roster can't be loaded", async () => {
@@ -237,8 +250,9 @@ describe("PlayerLeagueActions", () => {
     renderActions("other-1");
     await act(async () => {});
     expect(screen.queryByRole("link", { name: "Add to Trade" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Find trades" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Watch" })).toBeNull();
+    await openMore();
+    expect(menuItem("Find trades")).toBeNull();
+    expect(menuItem(/Watchlist/)).toBeNull();
   });
 
   describe("untouchable lock (player page only)", () => {
@@ -328,6 +342,7 @@ describe("Player card actions for an imported league", () => {
     await act(async () => {});
     expect(screen.getByRole("link", { name: "Add to Trade" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Build an offer" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Find trades" })).toBeNull();
+    await openMore();
+    expect(menuItem("Find trades")).toBeNull();
   });
 });

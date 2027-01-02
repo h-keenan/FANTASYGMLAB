@@ -8,17 +8,19 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { api, type PlayerAward, type PlayerNewsResponse, type QuickViewResponse } from "@/lib/api";
+import { api, type PlayerAward, type PlayerNewsResponse, type QuickViewResponse, type ScheduleWeek } from "@/lib/api";
 import type { PlayerQuickViewIdentity } from "@/context/PlayerQuickViewContext";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { playerQuickViewHelpLines } from "@/lib/beginnerScreenHelp";
-import { DecisionFitCard, PlayerHeroHeader } from "@/components/PlayerHeroHeader";
+import { PlayerQuickTop, type QuickTopNumber } from "@/components/PlayerQuickTop";
+import { PlayerQuickOverviewHead, PlayerQuickUsageRow } from "@/components/PlayerQuickOverviewHead";
 import { PlayerUsageBlock } from "@/components/PlayerUsageBlock";
 import { SeasonStatsRows } from "@/components/SeasonStatsRows";
 import { HeadlineTiles } from "@/components/StatRows";
-import { byeTile, nextGameTile, type NextGameWeek } from "@/lib/playerPage";
-import { headlineRows, withNextGame } from "@/lib/statRowsPresentation";
+import { headlineRows } from "@/lib/statRowsPresentation";
+import { nextGameNumber, overviewLine, projectedNumber, quickAdvice, valueLabelWithRank } from "@/lib/playerQuickTop";
+import { formatScore } from "@/lib/leagueRankingsPresentation";
 import { PlayerValueHistory } from "@/components/PlayerValueHistory";
 import { PlayerTrendsPanel } from "@/components/PlayerTrendsPanel";
 import { PercentileExplorerSheet } from "@/components/PercentileExplorerSheet";
@@ -39,12 +41,12 @@ import { injuryChipView, injuryPanelView } from "@/lib/injuryChip";
 import type { DepthChartData, InjuryRecordData } from "@/lib/playerDepthInjury";
 import { Tabs } from "@/components/Tabs";
 import { ListRow, Surface } from "@/components/ui/kit";
-import { PlayerQuickFooter, PlayerQuickMore, PlayerQuickPills, usePlayerLeagueActions } from "@/components/PlayerLeagueActions";
+import { PlayerQuickActions, leagueStatusNote, usePlayerLeagueActions } from "@/components/PlayerLeagueActions";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
-import { bioRows } from "@/lib/playerHeroView";
+import { bioRows, heroRankLine } from "@/lib/playerHeroView";
 import { pqvBioForContext, pqvRealWorld } from "@/lib/pqvContext";
 import { rowsAsOf, simAsOfSeason } from "@/lib/simAsOf";
-import { cleanInjuryLabel, playerProfileNewsHref } from "@/lib/playerAvailabilityPresentation";
+import { byePillText, cleanInjuryLabel, playerProfileNewsHref } from "@/lib/playerAvailabilityPresentation";
 import { waiverInjuryDisplay } from "@/lib/waiversPresentation";
 import {
   SUB_RATING_DISPLAY,
@@ -52,13 +54,14 @@ import {
   overallRatingBand,
   ordinal,
   rookieBadge,
+  sentenceCase,
   statPercentileBand,
   tierOpportunityMismatchCaption,
   opportunityUsageCaption,
   opportunityLabelTone,
 } from "@/lib/playerQuickViewPresentation";
 import { ValuesCredit } from "@/components/ValuesCredit";
-import { PlayerBadges } from "@/components/ui/PlayerBadge";
+import { PlayerBadge, PlayerBadges, SymbolKeyTap } from "@/components/ui/PlayerBadge";
 import { badgeFromInjury, badgeFromTag } from "@/lib/playerBadges";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { SheetCloseButton } from "@/components/ui/SheetChrome";
@@ -105,14 +108,18 @@ export interface SimPqvSections {
   overview: ReactNode;
   /** A real NFL league: no market value exists, so the page draws no FantasyCalc credit. */
   noMarket?: boolean;
-  /** The hero's letter-grade tile. Present in the sim: the numeric Player score ring, Value tile and overall / position ranks never show there. */
+  /** The ring's letter grade (a ring, like the player score ring). Present in the sim: the numeric Player score ring, Value tile and overall / position ranks never show there. */
   heroGrade?: ReactNode;
+  /** The one advice sentence under the numbers (the Sim builds it from its own answer); null or absent = no sentence. */
+  advice?: string | null;
+  /** The action row's buttons in place of the main action, Compare and "..." (the Sim: Add to trade, Put on the block). */
+  actions?: ReactNode;
   outlook?: ReactNode;
   scouting?: ReactNode;
   history?: ReactNode;
   /** The sim's own depth order at his position (undefined = still loading, null = not on a chart), drawn by the shared DepthChartSection. */
   depthChart?: DepthChartData | null;
-  /** The two hero tiles shown in place of Value and Usage (the sim never shows the model's value). */
+  /** The numbers shown in place of Value, next game and Projected (the sim: this week, rest of season, ADP; the sim never shows the model's value). */
   heroTiles?: { label: string; value: string; note: string }[];
   /** Real-NFL record cut to the as-of season (career + game log), shown first in the Stats tab. */
   stats?: ReactNode;
@@ -214,7 +221,9 @@ export function PlayerQuickView({
   const [loading, setLoading] = useState(remote);
   // News loads lazily and independently: it never gates the sheet. null =
   // not loaded (or failed -> section renders nothing).
-  const [weeks, setWeeks] = useState<NextGameWeek[] | null>(null);
+  const [weeks, setWeeks] = useState<ScheduleWeek[] | null>(null);
+  // false until the schedule answered or failed: the next game and Projected numbers hold their place until then.
+  const [scheduleDone, setScheduleDone] = useState(false);
   // The league the pop-up was opened from: points per game follow that league's scoring. Never for a game inside the Sim.
   const leagueIdForStats = isSim ? null : (identity.leagueId ?? null);
   const [news, setNews] = useState<PlayerNewsResponse | null>(null);
@@ -246,7 +255,7 @@ export function PlayerQuickView({
     later(300); // after the expand -> peek header transition settles
     if (typeof ResizeObserver === "undefined") return () => { if (timer) clearTimeout(timer); };
     const ro = new ResizeObserver(() => later(300));
-    scroll.querySelectorAll(".pqv-hero-shell, .pqv-signal-row, .tabs-strip").forEach((el) => ro.observe(el));
+    scroll.querySelectorAll(".pqv-hero-shell, .tabs-strip").forEach((el) => ro.observe(el));
     const onResize = () => later(100);
     window.addEventListener("resize", onResize);
     return () => { ro.disconnect(); window.removeEventListener("resize", onResize); if (timer) clearTimeout(timer); };
@@ -313,7 +322,10 @@ export function PlayerQuickView({
       .then((schedule) => {
         if (!cancelled) setWeeks(schedule.weeks);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setScheduleDone(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -437,10 +449,113 @@ export function PlayerQuickView({
     />
   ) : null;
 
-  const headline = withNextGame(
-    headlineRows(stats ?? null, model?.usage_profile, detail?.league_ppg),
-    isSim ? null : (nextGameTile(weeks, resolved?.bye_week ?? null) ?? byeTile(resolved?.bye_week ?? null)),
+  // The next game moved to the top (the numbers row), so the Overview's headline tiles no longer repeat it.
+  const headline = headlineRows(stats ?? null, model?.usage_profile, detail?.league_ppg);
+
+  // ---- The top: the three numbers, the one sentence, the action row (design A) ----
+  const score = isSim ? null : (identity.score ?? resolved?.value_score ?? null);
+  const valueWord = identity.value_label ?? "Value";
+  const byeWeek = realWorld.showBye ? (resolved?.bye_week ?? null) : null;
+  const spokenNumber = (label: string, value: string, sub: string | null) => `${label}: ${value === "—" ? "none yet" : value}${sub ? `, ${sub}` : ""}`;
+  let numbers: QuickTopNumber[];
+  if (sim?.heroTiles && sim.heroTiles.length > 0) {
+    numbers = sim.heroTiles.map((t) => ({ key: t.label, testId: "pqv-sim-tile", value: t.value, label: t.label, spoken: spokenNumber(t.label, t.value, t.note || null) }));
+  } else {
+    const next = nextGameNumber(weeks, byeWeek);
+    const projected = projectedNumber(weeks);
+    const valueText = score != null ? formatScore(score) : "—";
+    numbers = [
+      {
+        key: "value",
+        value: valueText,
+        label: valueLabelWithRank(valueWord, isSim ? null : identity.overall_rank),
+        spoken: score != null ? `${valueWord} ${valueText}` : "Value, none yet",
+        why:
+          score != null
+            ? { metric: identity.value_label ? "trade_value" : "value", chart: asOf != null ? null : <PlayerValueHistory playerId={identity.player_id} bare />, testId: "pqv-value-why" }
+            : loading
+              ? undefined
+              : {
+                  metric: identity.value_label ? "trade_value" : "value",
+                  title: "Why there is no value",
+                  extra: [identity.value_note ?? resolved?.value_note ?? "No market value yet", "A player gets a value once the market prices him. Until then the tile stays empty rather than showing a made-up number."],
+                  testId: "pqv-value-empty",
+                },
+      },
+      { key: "next", value: next.value, label: next.sub ?? next.label, spoken: spokenNumber(next.label, next.value, next.sub) },
+      { key: "projected", value: projected.value, label: projected.label, spoken: spokenNumber(projected.label, projected.value, null) },
+    ];
+  }
+  const numbersLoading = !isSim && remote && (loading || !scheduleDone);
+  const advice = quickAdvice(sim ? sim.advice : model?.decision_fit_narrative);
+  // Overview's quiet line: tier, role, owner, other tags, rookie, bye, where he sits in the league, his ranks. "+N" opens the chip row.
+  const rookie = rookieBadge(bio);
+  const rankLine = isSim ? "" : heroRankLine({ position: identity.position || resolved?.position, overallRank: identity.overall_rank, positionRank: identity.position_rank });
+  const leagueNote = leagueStatusNote(leagueActions);
+  const lineFacts = [
+    identity.tier ? `${sentenceCase(identity.tier)} tier` : null,
+    identity.opportunity_label,
+    ...(identity.tags ?? []).map((tag) => (tag.key === "owner" && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
+    rookie ? rookie.label : null,
+    byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null,
+    leagueNote,
+    rankLine,
+  ];
+  const overview = overviewLine(lineFacts);
+  const overviewNotes = [
+    ...(tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label) ? [tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label)!] : []),
+    ...(opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null) ? [opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null)!] : []),
+    ...(realWorld.showDepthChartNote && model?.depth_chart_note ? [model.depth_chart_note] : []),
+    // The numbers row shows a figure and a caption only; a sim or prospect tile's extra line (range, market pick, class year) reads here.
+    ...(sim?.heroTiles ?? []).filter((t) => t.note).map((t) => `${t.label}: ${t.note}`),
+  ];
+  const signalChips = (
+    <>
+      {identity.opportunity_label ? <ToneBadge label={identity.opportunity_label} color={TAG_TONE_COLOR[opportunityLabelTone(identity.opportunity_label)]} size="xs" testId="pqv-opportunity-chip" /> : null}
+      {identity.tags?.length ? (
+        <>
+          <PlayerBadges badges={identity.tags.map((tag) => headerBadge(tag))} max={6} showDetail testId="pqv-badges" />
+          {identity.tags.filter((tag) => !headerBadge(tag)).map((tag) =>
+            tag.key === "owner" ? (
+              // The owning fantasy team: a small "Owner" cue ahead of the (unaltered) team name so it never reads as a stray tag.
+              <span key={tag.key} className="pqv-owner-tag" role="group" aria-label={`Owner: ${tag.label}`} data-testid="pqv-owner-tag">
+                <span className="pqv-owner-label" aria-hidden="true">Owner</span>
+                <ToneBadge label={tag.label} color={TAG_TONE_COLOR[tag.tone]} size="xs" truncate testId="pqv-tag" />
+              </span>
+            ) : (
+              <ToneBadge key={tag.key} label={tag.label} color={TAG_TONE_COLOR[tag.tone]} size="xs" truncate testId="pqv-tag" />
+            ),
+          )}
+        </>
+      ) : injury.label && !chip ? (
+        badgeFromInjury(injury.label) ? (
+          <PlayerBadges badges={[{ kind: badgeFromInjury(injury.label)!, detail: injury.label }]} showDetail testId="pqv-badges" />
+        ) : (
+          <span className={`pqv-chip pqv-chip--${injury.tone}`}>Health: {injury.label}</span>
+        )
+      ) : null}
+      {rookie ? (
+        <span data-testid="pqv-rookie-badge" title={rookie.detail ?? undefined}>
+          <PlayerBadge kind="rookie" detail={rookie.detail} />
+        </span>
+      ) : null}
+      {byeWeek != null && realWorld.showBye && resolved?.on_bye_this_week && !(availability?.unavailable ?? false) ? (
+        <SymbolKeyTap id="bye" label="On bye">
+          <ToneBadge label="On bye this week" color="var(--color-text-muted)" />
+        </SymbolKeyTap>
+      ) : null}
+    </>
   );
+  // Sim: its own buttons (Add to trade, Put on the block). Desk: the main action, Compare and the "..." menu.
+  const actionsRow = sim ? (
+    sim.actions ? <div className="pp-action-row pqv-action-row" data-testid="pqv-actions">{sim.actions}</div> : null
+  ) : identity.leagueId ? (
+    <PlayerQuickActions
+      m={leagueActions}
+      compareHref={`/player-compare/${encodeURIComponent(identity.leagueId)}?a=${encodeURIComponent(identity.player_id)}&name=${encodeURIComponent(identity.leagueName || "")}`}
+      fullHref={`/players/${encodeURIComponent(identity.leagueId)}/${encodeURIComponent(identity.player_id)}?name=${encodeURIComponent(identity.leagueName || "")}`}
+    />
+  ) : null;
 
   return (
     <OverlayPortal>
@@ -477,99 +592,31 @@ export function PlayerQuickView({
 
           <div className="pqv-scroll" ref={scrollRef}>
 
-          <PlayerHeroHeader
+          <PlayerQuickTop
             playerId={identity.player_id}
+            avatarId={remote ? identity.player_id : null}
             name={name}
             nameId="pqv-name"
             contextLabel={identity.sourceLabel}
             position={identity.position || resolved?.position}
             team={identity.team || resolved?.team}
-            age={identity.age ?? resolved?.age ?? null}
+            ageText={sim?.headerMeta?.line ?? String(identity.age ?? resolved?.age ?? (loading ? "—" : "N/A"))}
             tier={identity.tier}
-            score={isSim ? null : (identity.score ?? resolved?.value_score ?? null)}
-            gradeTile={isSim ? (sim?.heroGrade ?? null) : null}
-            valueNote={identity.value_note ?? resolved?.value_note}
-            valueLabel={identity.value_label ?? null}
-            avatarId={remote ? identity.player_id : null}
             loadingIdentity={loading}
-            byeWeek={realWorld.showBye ? (resolved?.bye_week ?? null) : null}
-            onByeThisWeek={realWorld.showBye ? (resolved?.on_bye_this_week ?? false) : false}
-            unavailable={availability?.unavailable ?? false}
-            nameAccessory={chip ? <InjuryChip chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} controlsId={injuryPanelId} /> : null}
-            overallRating={overallRating}
-            overallRank={isSim ? null : identity.overall_rank}
-            positionRank={isSim ? null : identity.position_rank}
-            usageTrend={model?.usage_trend ?? null}
-            simTiles={sim?.heroTiles ?? null}
-            usageLoading={loading}
-            usageLocked={model?.usage_profile?.gated === true}
-            valueChart={asOf != null ? null : <PlayerValueHistory playerId={identity.player_id} bare />}
-            ovrChart={model && !isSim ? <SubRatingRow model={model} bare /> : null}
-            depthChartNote={realWorld.showDepthChartNote ? model?.depth_chart_note : null}
-            rookie={rookieBadge(bio)}
-            metaLine={sim?.headerMeta?.line ?? null}
             teamLogo={sim?.headerMeta?.logo ?? null}
-          />
-
-          {injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} id={injuryPanelId} /> : null}
-
-          <div className="pqv-signal-row">
-            {identity.opportunity_label ? <ToneBadge label={identity.opportunity_label} color={TAG_TONE_COLOR[opportunityLabelTone(identity.opportunity_label)]} size="xs" testId="pqv-opportunity-chip" /> : null}
-            {identity.tags?.length ? (
-              <>
-                <PlayerBadges badges={identity.tags.map((tag) => headerBadge(tag))} max={6} showDetail testId="pqv-badges" />
-                {identity.tags.filter((tag) => !headerBadge(tag)).map((tag) =>
-                  tag.key === "owner" ? (
-                    // The owning fantasy team: a small "Owner" cue ahead of the (unaltered) team name so it never reads as a stray tag.
-                    <span key={tag.key} className="pqv-owner-tag" role="group" aria-label={`Owner: ${tag.label}`} data-testid="pqv-owner-tag">
-                      <span className="pqv-owner-label" aria-hidden="true">Owner</span>
-                      <ToneBadge label={tag.label} color={TAG_TONE_COLOR[tag.tone]} size="xs" truncate testId="pqv-tag" />
-                    </span>
-                  ) : (
-                    <ToneBadge key={tag.key} label={tag.label} color={TAG_TONE_COLOR[tag.tone]} size="xs" truncate testId="pqv-tag" />
-                  ),
-                )}
-              </>
-            ) : injury.label && !chip ? (
-              badgeFromInjury(injury.label) ? (
-                <PlayerBadges badges={[{ kind: badgeFromInjury(injury.label)!, detail: injury.label }]} showDetail testId="pqv-badges" />
-              ) : (
-                <span className={`pqv-chip pqv-chip--${injury.tone}`}>Health: {injury.label}</span>
-              )
-            ) : null}
-            {/* Beginner-only "?" for the hero's Value / Overall / Tier labels (lib/experienceCopy.ts); renders nothing for advanced/unset. Inline at the end of the chip row with its text in a popover, so it never takes a row of its own. */}
-            <InfoMark
-              beginnerOnly
-              label={isSim ? "Overall and Tier" : "Value, Overall and Tier"}
-              lines={playerQuickViewHelpLines(helpCopy, {
-                value: identity.score != null && !isSim,
-                overall: overallRating != null,
-                tier: Boolean(identity.tier),
-              })}
-            />
-          </div>
-          <div className="pqv-peek-fold">
-          {/* coridian_, 2026-10-19 (screenshot): "the contributor tag doesnt
-              make sense if he hasnt been playing much" — tier (season-long
-              value) and opportunity_label (right-now depth-chart read) can
-              legitimately disagree; this names the specific combination that
-              caused the confusion instead of leaving two silently
-              contradicting chips. */}
-          {tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label) ? (
-            <p className="pqv-tier-mismatch-note">{tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label)}</p>
-          ) : null}
-          {opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null) ? (
-            <p className="pqv-tier-mismatch-note">{opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null)}</p>
-          ) : null}
-          </div>
-
-          {identity.leagueId ? (
-            <PlayerQuickPills
-              m={leagueActions}
-              compareHref={`/player-compare/${encodeURIComponent(identity.leagueId)}?a=${encodeURIComponent(identity.player_id)}&name=${encodeURIComponent(identity.leagueName || "")}`}
-              fullHref={`/players/${encodeURIComponent(identity.leagueId)}/${encodeURIComponent(identity.player_id)}?name=${encodeURIComponent(identity.leagueName || "")}`}
-            />
-          ) : null}
+            nameAccessory={chip ? <InjuryChip chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} controlsId={injuryPanelId} /> : null}
+            belowIdentity={injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} id={injuryPanelId} /> : null}
+            ring={isSim ? (sim?.heroGrade ?? null) : undefined}
+            overallRating={overallRating}
+            ovrChart={model && !isSim ? <SubRatingRow model={model} bare /> : null}
+            numbers={numbers}
+            numbersLoading={numbersLoading}
+            advice={advice}
+            adviceLoading={loading && !isSim}
+            snap={snap}
+          >
+            {actionsRow}
+          </PlayerQuickTop>
 
           <ExplorerLeagueProvider leagueId={identity.leagueId}>
             <Tabs
@@ -584,12 +631,24 @@ export function PlayerQuickView({
                   label: "Overview",
                   render: () => (
                     <>
+                      <PlayerQuickOverviewHead
+                        line={overview}
+                        chips={signalChips}
+                        notes={overviewNotes}
+                        help={
+                          <InfoMark
+                            beginnerOnly
+                            label={isSim ? "Overall and Tier" : "Value, Overall and Tier"}
+                            lines={playerQuickViewHelpLines(helpCopy, { value: identity.score != null && !isSim, overall: overallRating != null, tier: Boolean(identity.tier) })}
+                          />
+                        }
+                      />
                       {sim?.overview ?? null}
                       {isSim && realWorld.showDepthChart && sim?.depthChart !== undefined ? <DepthChartSection chart={sim.depthChart} idPrefix="simpqv" /> : null}
                       <div className="pqv-body">
                         {bodyGate ?? (
                           <>
-                            {model?.decision_fit_narrative ? <DecisionFitCard narrative={model.decision_fit_narrative} /> : null}
+                            {isSim ? null : <PlayerQuickUsageRow trend={model?.usage_trend ?? null} loading={loading} locked={model?.usage_profile?.gated === true} />}
                             <HeadlineTiles rows={headline} playerId={identity.player_id} />
                           </>
                         )}
@@ -683,9 +742,7 @@ export function PlayerQuickView({
             />
           </ExplorerLeagueProvider>
 
-          {identity.leagueId ? <PlayerQuickMore m={leagueActions} /> : null}
           {customSections || sim?.noMarket ? null : <ValuesCredit className="text-center" freshness={["values", "injuries"]} />}
-          {identity.leagueId ? <PlayerQuickFooter m={leagueActions} /> : null}
           </div>
         </div>
       </div>

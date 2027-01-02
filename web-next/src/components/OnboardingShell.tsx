@@ -49,6 +49,21 @@ export function usePortalRoot(): HTMLElement | null {
 }
 
 /**
+ * The stadium behind every step: the drifting field lines, the slow light sweep and a soft teal glow rising from the bottom.
+ * Pure decoration (aria-hidden, no pointer events). Drift and sweep stop under reduced motion (the reduce block in
+ * globals.css); the glow is still. The app draws the same thing in AppBackground (mobile/src/components/AppBackground.tsx).
+ */
+export function OnboardingField() {
+  return (
+    <>
+      <div className="onboarding-field" aria-hidden="true" />
+      <div className="onboarding-sweep" aria-hidden="true" />
+      <div className="onboarding-glow" aria-hidden="true" />
+    </>
+  );
+}
+
+/**
  * The glass onboarding stage: full-viewport, portaled to <body> (so the app
  * Header/search/ACCOUNT chrome and the landing footer are covered and inert),
  * one step at a time, with a scrolling body and a pinned footer for the
@@ -68,6 +83,7 @@ export function OnboardingShell({
   if (!portalRoot) return null;
   return createPortal(
     <div className="onboarding-shell">
+      <OnboardingField />
       <div className="onboarding-content">
         {topbar ? <div className="onboarding-topbar">{topbar}</div> : null}
         <div className="onboarding-scroll">{children}</div>

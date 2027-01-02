@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -197,7 +197,8 @@ describe("Account page Explanations setting", () => {
     await waitFor(() => expect(api.getDevicePreferences).toHaveBeenCalled());
     const advanced = screen.getByRole("radio", { name: /advanced/i });
     const beginner = screen.getByRole("radio", { name: /intermediate/i });
-    expect(screen.getByText(/Not set/)).toBeInTheDocument();
+    // The Favorite team row next to it also reads "Not set", so look inside the experience row.
+    expect(within(screen.getByText("Experience level").closest("details") as HTMLElement).getByText(/Not set/)).toBeInTheDocument();
     expect(advanced).toHaveAttribute("aria-checked", "false");
     expect(beginner).toHaveAttribute("aria-checked", "false");
 

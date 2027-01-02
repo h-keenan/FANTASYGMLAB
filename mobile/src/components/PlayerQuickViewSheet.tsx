@@ -3,22 +3,21 @@ import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutAnimation, Platform, StyleSheet, UIManager, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 
 import AppText from './AppText';
 import AwardsStrip from './AwardsStrip';
 import { Button, ListRow, Surface } from './kit';
+import { Icon } from './Icon';
+import Menu, { type MenuItem } from './Menu';
 import { bioRows } from '../lib/playerHeroView';
 import { listRowDivider } from '../lib/uiPrimitives';
-import DecisionFitCard from './DecisionFitCard';
 import MetricCard from './MetricCard';
 import ModelRadarChart from './ModelRadarChart';
 import PercentileExplorerSheet from './PercentileExplorerSheet';
-import PlayerHero from './PlayerHero';
+import PlayerQuickTop, { type QuickTopNumber } from './PlayerQuickTop';
+import { PlayerQuickOverviewHead, PlayerQuickUsageRow } from './PlayerQuickOverviewHead';
 import { usePlayerLeagueActions } from './PlayerLeagueActions';
-import ActionPills, { type ActionPill } from './ActionPills';
-import FloatingFooter from './FloatingFooter';
 import { LatestNewsSection } from './PlayerQuickViewNews';
 import { DepthChartSection } from './PlayerDepthInjury';
 import InjuryChip from './InjuryChip';
@@ -35,20 +34,20 @@ import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissShe
 import PlayerValueHistory from './PlayerValueHistory';
 import { ratingHistoryCaption } from '../lib/valueHistoryPresentation';
 import SubRatingRow from './SubRatingRow';
-import { PlayerBadges } from './PlayerBadge';
+import { PlayerBadge, PlayerBadges, SymbolKeyTap } from './PlayerBadge';
 import ToneBadge from './ToneBadge';
 import { badgeFromInjury, badgeFromTag } from '../lib/playerBadges';
 import SeasonStatsRows from './SeasonStatsRows';
 import { HeadlineTiles } from './StatRows';
 import UsageBlock from './UsageBlock';
-import { byeTile, nextGameTile } from '../lib/playerPage';
-import { headlineRows, withNextGame } from '../lib/statRows';
+import { headlineRows } from '../lib/statRows';
+import { nextGameNumber, overviewLine, projectedNumber, quickAdvice, valueLabelWithRank } from '../lib/playerQuickTop';
 import ValuesCredit from './ValuesCredit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { api } from '../lib/api';
 import { injuryTone } from '../lib/injuryDisplay';
-import { cleanInjuryLabel } from '../lib/playerAvailability';
+import { byePillText, cleanInjuryLabel } from '../lib/playerAvailability';
 import { getLastLeague } from '../lib/lastLeague';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import ErrorState from './ErrorState';
@@ -56,7 +55,6 @@ import { toUserErrorMessage } from '../lib/errorMessages';
 import { getShowingTradesPane, isTradeAnalyzerRoute } from '../lib/tradeShortcuts';
 import { type ExplorerPlayer } from '../lib/percentileExplorer';
 import { overallRatingColor } from '../lib/percentile';
-import { resolvePlayerTier } from '../lib/playerTier';
 import InfoMark from './InfoMark';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { playerQuickViewHelpLines } from '../lib/beginnerScreenHelp';
@@ -68,6 +66,7 @@ import {
   type QuickViewRequest,
 } from '../lib/playerQuickView';
 import { rankLine, rookieBadge, tierOpportunityMismatchCaption, opportunityUsageCaption, opportunityLabelTone } from '../lib/playerQuickViewPresentation';
+import { sentenceCase } from '../lib/usageTrendPresentation';
 import { queryKeys } from '../lib/queryKeys';
 import { isOnWaiverList } from '../lib/waiverHighlight';
 import { playerSubRatings } from '../lib/subRatings';
@@ -124,14 +123,18 @@ export interface SimPqvSections {
   overview: React.ReactNode;
   /** A real NFL league: no market value exists, so the page draws no FantasyCalc credit. */
   noMarket?: boolean;
-  /** The hero's letter-grade tile. Present in the sim: the numeric Player score ring, Value tile and overall / position ranks never show there. */
+  /** The ring's letter grade (a ring, like the player score ring). Present in the sim: the numeric Player score ring, Value tile and overall / position ranks never show there. */
   heroGrade?: React.ReactNode;
+  /** The one advice sentence under the numbers (the Sim builds it from its own answer); null or absent = no sentence. */
+  advice?: string | null;
+  /** The action row's buttons in place of the main action, Compare and "..." (the Sim: Add to trade, Put on the block). */
+  actions?: React.ReactNode;
   outlook?: React.ReactNode;
   scouting?: React.ReactNode;
   history?: React.ReactNode;
   /** The sim's own depth order at his position (undefined = still loading, null = not on a chart), drawn by the shared DepthChartSection. */
   depthChart?: DepthChartData | null;
-  /** The two hero tiles shown in place of Value and Usage (the sim never shows the model's value). */
+  /** The numbers shown in place of Value, next game and Projected (the sim: this week, rest of season, ADP; the sim never shows the model's value). */
   heroTiles?: { label: string; value: string; note: string }[];
   /** Real-NFL record cut to the as-of season (career + game log), shown first in the Stats tab. */
   stats?: React.ReactNode;
@@ -169,7 +172,7 @@ export default function PlayerQuickViewSheet({
   /** false for a synthetic sim player with no real data behind the id: same layout, no remote fetches. */
   remote?: boolean;
 }) {
-  const { colors, isDark } = useThemeMode();
+  const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { openPlayer } = usePlayerQuickView();
   // Fantasy Sim: the overlay marks the game's own world. No real news, real injury / availability notes or real bye here.
@@ -318,10 +321,8 @@ export default function PlayerQuickViewSheet({
   const actionsLeague = request.league ?? fallback;
   const loading = remote && detailQuery.isPending;
   // What a remote tab shows instead of its content while the detail loads or when it failed (null = show the content).
-  const headline = withNextGame(
-    headlineRows(stats ?? null, detail?.model?.usage_profile, detail?.league_ppg),
-    showNextGame ? (nextGameTile(scheduleQuery.data?.weeks ?? null, resolved?.bye_week ?? null) ?? byeTile(resolved?.bye_week ?? null)) : null,
-  );
+  // The next game moved to the top (the numbers row), so the Overview's headline tiles no longer repeat it.
+  const headline = headlineRows(stats ?? null, detail?.model?.usage_profile, detail?.league_ppg);
   const bodyGate: React.ReactNode | null = loading ? (
     <View style={styles.body}>
       <SkeletonBlock height={64} />
@@ -386,28 +387,22 @@ export default function PlayerQuickViewSheet({
     onNavigate: leaveQuickView,
     hideAddToTrade: insideTradeAnalyzer(),
   });
-  const pills: ActionPill[] = [
-    ...(leagueActions.watch
-      ? [{ key: 'watch', label: 'Watch', icon: 'eye' as const, onPress: leagueActions.watch.toggle, disabled: leagueActions.watch.busy, pressed: leagueActions.watch.watching }]
-      : []),
-    ...(target && remote
-      ? [
-          { key: 'compare', label: 'Compare', icon: 'compare' as const, onPress: openCompare },
-          { key: 'full', label: 'Full page', icon: 'expand' as const, onPress: openFullProfile },
-        ]
-      : []),
-  ];
-  // The ONE main action: View on Waivers for a player on the waiver list, else the first trade action. The rest stay as quiet buttons.
+  // The ONE main action: View on Waivers for a player on the waiver list, else the first trade action. The rest go in the "..." menu.
   const mainAction = onWaivers
     ? { label: 'View on Waivers', accessibilityLabel: 'View on Waivers', onPress: openWaivers }
     : leagueActions.trade[0] ?? null;
   const extraActions = onWaivers ? leagueActions.trade : leagueActions.trade.slice(1);
-  const [footerHeight, setFooterHeight] = useState(0);
+  const menuItems: MenuItem[] = [
+    ...(target && remote ? [{ key: 'full', label: 'Full page', icon: 'expand' as const, onSelect: openFullProfile }] : []),
+    ...extraActions.map((a): MenuItem => ({ key: a.key, label: a.label, icon: 'swap', onSelect: a.onPress })),
+    ...(leagueActions.watch
+      ? [{ key: 'watch', label: leagueActions.watch.watching ? 'Remove from Watchlist' : 'Add to Watchlist', icon: leagueActions.watch.watching ? ('star-filled' as const) : ('star' as const), onSelect: leagueActions.watch.toggle, disabled: leagueActions.watch.busy }]
+      : []),
+  ];
 
   const shownBio = bio ? pqvBioForContext(bio, isSim) : null;
   const bioRowList = shownBio ? bioRows(shownBio) : [];
 
-  const tierIdentity = resolvePlayerTier(scoped.tier, isDark);
   const helpCopy = useExperienceCopy();
   const helpLines = playerQuickViewHelpLines(helpCopy, {
     value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
@@ -420,7 +415,111 @@ export default function PlayerQuickViewSheet({
   const subRatings = model ? playerSubRatings(model) : [];
   const hasSubRatings = subRatings.some((item) => item.rating != null);
   const headerTags = request.tags ?? [];
-  const showSignals = !!scoped.opportunityLabel || (!!injury && !chip) || headerTags.length > 0;
+  // ---- The top: the three numbers, the one sentence, the action row (design A; twin of web PlayerQuickView) ----
+  const score = isSim ? null : (player.score ?? resolved?.value_score ?? null);
+  const valueWord = request.valueLabel ?? 'Value';
+  const byeWeek = realWorld.showBye ? (resolved?.bye_week ?? null) : null;
+  const spokenNumber = (label: string, value: string, sub: string | null) => `${label}: ${value === '—' ? 'none yet' : value}${sub ? `, ${sub}` : ''}`;
+  let numbers: QuickTopNumber[];
+  if (sim?.heroTiles && sim.heroTiles.length > 0) {
+    numbers = sim.heroTiles.map((t) => ({ key: t.label, testID: 'pqv-sim-tile', value: t.value, label: t.label, spoken: spokenNumber(t.label, t.value, t.note || null) }));
+  } else {
+    const weeks = showNextGame ? (scheduleQuery.data?.weeks ?? null) : null;
+    const next = nextGameNumber(weeks, byeWeek);
+    const projected = projectedNumber(weeks);
+    const valueText = score != null ? Math.round(score).toLocaleString() : '—';
+    numbers = [
+      {
+        key: 'value',
+        value: valueText,
+        label: valueLabelWithRank(valueWord, isSim ? null : scoped.overallRank),
+        spoken: score != null ? `${valueWord} ${valueText}` : 'Value, none yet',
+        why:
+          score != null
+            ? { metric: request.valueLabel ? 'trade_value' : 'value', chart: asOf == null && historyQuery.data && ratingHistoryCaption(historyQuery.data) ? <PlayerValueHistory history={historyQuery.data} /> : null, testID: 'pqv-value-why' }
+            : loading
+              ? undefined
+              : {
+                  metric: request.valueLabel ? 'trade_value' : 'value',
+                  title: 'Why there is no value',
+                  extra: [request.valueNote ?? resolved?.value_note ?? 'No market value yet', 'A player gets a value once the market prices him. Until then the tile stays empty rather than showing a made-up number.'],
+                  testID: 'pqv-value-empty',
+                },
+      },
+      { key: 'next', value: next.value, label: next.sub ?? next.label, spoken: spokenNumber(next.label, next.value, next.sub) },
+      { key: 'projected', value: projected.value, label: projected.label, spoken: spokenNumber(projected.label, projected.value, null) },
+    ];
+  }
+  const advice = quickAdvice(sim ? sim.advice : model?.decision_fit_narrative);
+  const rookie = rookieBadge(bio);
+  const leagueNote = onWaivers ? 'Free agent in your league' : null;
+  const overview = overviewLine([
+    scoped.tier ? `${sentenceCase(scoped.tier)} tier` : null,
+    scoped.opportunityLabel,
+    ...headerTags.map((tag) => (tag.key === 'owner' && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
+    rookie ? rookie.label : null,
+    byeWeek != null ? byePillText(byeWeek, resolved?.on_bye_this_week ?? false, availability?.unavailable ?? false) : null,
+    leagueNote,
+    ranks,
+  ]);
+  const overviewNotes = [
+    ...(mismatch ? [mismatch] : []),
+    ...(usageCaption ? [usageCaption] : []),
+    ...(realWorld.showDepthChartNote && model?.depth_chart_note ? [model.depth_chart_note] : []),
+    // The numbers row shows a figure and a caption only; a sim or prospect tile's extra line (range, market pick, class year) reads here.
+    ...(sim?.heroTiles ?? []).filter((t) => t.note).map((t) => `${t.label}: ${t.note}`),
+  ];
+  const signalChips = (
+    <>
+      {scoped.opportunityLabel ? <ToneBadge label={scoped.opportunityLabel} color={tagToneColor(opportunityLabelTone(scoped.opportunityLabel), colors)} size="xs" /> : null}
+      {headerTags.length > 0 ? (
+        <>
+          <PlayerBadges badges={headerTags.map((tag) => headerBadge(tag))} max={6} showDetail />
+          {headerTags.filter((tag) => !headerBadge(tag)).map((tag) =>
+            tag.key === 'owner' ? (
+              <View key={tag.key} style={styles.ownerTag} accessibilityLabel={`Owner: ${tag.label}`}>
+                <AppText style={styles.ownerLabel}>OWNER</AppText>
+                <ToneBadge label={tag.label} color={tagToneColor(tag.tone, colors)} size="xs" shrink />
+              </View>
+            ) : (
+              <ToneBadge key={tag.key} label={tag.label} color={tagToneColor(tag.tone, colors)} size="xs" shrink />
+            ),
+          )}
+        </>
+      ) : injury && !chip ? (
+        badgeFromInjury(injury) ? (
+          <PlayerBadges badges={[{ kind: badgeFromInjury(injury)!, detail: injury }]} showDetail />
+        ) : (
+          <ToneBadge label={`Health: ${injury}`} color={injuryTone(player.injury_status) === 'danger' ? colors.danger : colors.warning} size="xs" />
+        )
+      ) : null}
+      {rookie ? <PlayerBadge kind="rookie" detail={rookie.detail} /> : null}
+      {byeWeek != null && resolved?.on_bye_this_week && !(availability?.unavailable ?? false) ? (
+        <SymbolKeyTap id="bye" label="On bye">
+          <ToneBadge label="On bye this week" color={colors.textTertiary} />
+        </SymbolKeyTap>
+      ) : null}
+    </>
+  );
+  // Sim: its own buttons (Add to trade, Put on the block). Desk: the main action, Compare and the "..." menu.
+  const actionsRow = sim ? (
+    sim.actions ? <View style={styles.actionRow} testID="pqv-actions">{sim.actions}</View> : null
+  ) : target && remote ? (
+    <View style={styles.actionRow} testID="pqv-actions">
+      {mainAction ? <Button label={mainAction.label} size="sm" accessibilityLabel={mainAction.accessibilityLabel} onPress={mainAction.onPress} style={styles.actionMain} /> : null}
+      <Button label="Compare" variant="secondary" size="sm" onPress={openCompare} style={styles.actionButton} />
+      <Menu
+        label="More actions"
+        testID="player-more-actions"
+        items={menuItems}
+        trigger={
+          <View style={styles.moreButton}>
+            <Icon name="more" size="md" color={colors.textSecondary} />
+          </View>
+        }
+      />
+    </View>
+  ) : null;
 
   // Peek sheet (coridian_ pick 1b): opens at half height, drag the grip up (or tap it) for full; pills never move it.
   const [snap, setSnapRaw] = useState<SheetSnap>('peek');
@@ -448,11 +547,17 @@ export default function PlayerQuickViewSheet({
       label: 'Overview',
       render: () => (
         <>
+          <PlayerQuickOverviewHead
+            line={overview}
+            chips={signalChips}
+            notes={overviewNotes}
+            help={helpLines.some(Boolean) && helpCopy.showsHelp ? <InfoMark label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'} beginnerOnly lines={helpLines} /> : null}
+          />
           {sim?.overview ?? null}
           {isSim && realWorld.showDepthChart && sim?.depthChart !== undefined ? <DepthChartSection chart={sim.depthChart} idPrefix="simpqv" /> : null}
           {bodyGate ?? (
             <View style={styles.body}>
-              {model?.decision_fit_narrative ? <DecisionFitCard narrative={model.decision_fit_narrative} /> : null}
+              {isSim ? null : <PlayerQuickUsageRow trend={model?.usage_trend ?? null} loading={loading} locked={model?.usage_profile?.gated === true} />}
               <HeadlineTiles rows={headline} onExplore={setExplorer} />
             </View>
           )}
@@ -597,38 +702,24 @@ export default function PlayerQuickViewSheet({
             <SheetCloseButton label="Close" onClose={onClose} />
             </View>
           </View>
-          <SheetScrollView contentContainerStyle={[styles.content, mainAction ? { paddingBottom: footerHeight } : null]} showsVerticalScrollIndicator={false}>
-            <PlayerHero
-              flat
-              compact={snap === 'peek'}
+          <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <PlayerQuickTop
               reserveRight={layout.touchMin * 2 + spacing.sm}
               playerId={player.player_id}
               avatarId={remote ? player.player_id : null}
-              tier={scoped.tier}
-              tierLabel={scoped.tier ? tierIdentity.semanticLabel : null}
-              tierColor={tierIdentity.color}
               name={name}
+              contextLabel={request.sourceLabel}
               position={position}
               team={team}
-              age={age}
-              score={isSim ? null : (player.score ?? resolved?.value_score ?? null)}
-              gradeTile={isSim ? (sim?.heroGrade ?? null) : null}
-              valueNote={request.valueNote ?? resolved?.value_note}
-              valueLabel={request.valueLabel ?? null}
-              byeWeek={realWorld.showBye ? (resolved?.bye_week ?? null) : null}
-              onByeThisWeek={realWorld.showBye ? (resolved?.on_bye_this_week ?? false) : false}
-              unavailable={availability?.unavailable ?? false}
+              ageText={sim?.headerMeta?.line ?? String(age ?? (loading ? '—' : 'N/A'))}
+              tier={scoped.tier}
+              loadingIdentity={loading}
+              teamLogo={sim?.headerMeta?.logo ?? null}
               nameAccessory={chip ? <InjuryChip chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} /> : null}
-              rookie={rookieBadge(bio)}
+              belowIdentity={injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} /> : null}
+              ring={isSim ? (sim?.heroGrade ?? null) : undefined}
               overallRating={overallRating}
               ringColor={overallRating != null ? overallRatingColor(overallRating, colors) : colors.accent}
-              usageTrend={model?.usage_trend ?? null}
-              simTiles={sim?.heroTiles ?? null}
-              metaLine={sim?.headerMeta?.line ?? null}
-              teamLogo={sim?.headerMeta?.logo ?? null}
-              usageLoading={loading}
-              usageLocked={model?.usage_profile?.gated === true}
-              valueChart={asOf == null && historyQuery.data && ratingHistoryCaption(historyQuery.data) ? <PlayerValueHistory history={historyQuery.data} /> : null}
               ovrChart={
                 hasSubRatings && !isSim ? (
                   <>
@@ -637,54 +728,13 @@ export default function PlayerQuickViewSheet({
                   </>
                 ) : null
               }
+              numbers={numbers}
+              advice={advice}
+              adviceLoading={loading && !isSim}
+              snap={snap}
             >
-              {injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} /> : null}
-              {ranks || (realWorld.showDepthChartNote && model?.depth_chart_note) ? (
-                <AppText style={styles.rankLine}>
-                  {[ranks, realWorld.showDepthChartNote ? model?.depth_chart_note : null].filter(Boolean).join(' · ')}
-                </AppText>
-              ) : null}
-              {showSignals ? (
-                <View style={styles.signalRow}>
-                  {scoped.opportunityLabel ? (
-                    <ToneBadge label={scoped.opportunityLabel} color={tagToneColor(opportunityLabelTone(scoped.opportunityLabel), colors)} size="xs" />
-                  ) : null}
-                  {headerTags.length > 0 ? (
-                    <>
-                      <PlayerBadges badges={headerTags.map((tag) => headerBadge(tag))} max={6} showDetail />
-                      {headerTags.filter((tag) => !headerBadge(tag)).map((tag) =>
-                        tag.key === 'owner' ? (
-                          <View key={tag.key} style={styles.ownerTag} accessibilityLabel={`Owner: ${tag.label}`}>
-                            <AppText style={styles.ownerLabel}>OWNER</AppText>
-                            <ToneBadge label={tag.label} color={tagToneColor(tag.tone, colors)} size="xs" shrink />
-                          </View>
-                        ) : (
-                          <ToneBadge key={tag.key} label={tag.label} color={tagToneColor(tag.tone, colors)} size="xs" shrink />
-                        ),
-                      )}
-                    </>
-                  ) : injury && !chip ? (
-                    badgeFromInjury(injury) ? (
-                      <PlayerBadges badges={[{ kind: badgeFromInjury(injury)!, detail: injury }]} showDetail />
-                    ) : (
-                      <ToneBadge
-                        label={`Health: ${injury}`}
-                        color={injuryTone(player.injury_status) === 'danger' ? colors.danger : colors.warning}
-                        size="xs"
-                      />
-                    )
-                  ) : null}
-                </View>
-              ) : null}
-              {mismatch && snap === 'full' ? <AppText style={styles.note}>{mismatch}</AppText> : null}
-              {usageCaption && snap === 'full' ? <AppText style={styles.note}>{usageCaption}</AppText> : null}
-            </PlayerHero>
-
-            {pills.length > 0 ? (
-              <View style={styles.pillRow}>
-                <ActionPills pills={pills} />
-              </View>
-            ) : null}
+              {actionsRow}
+            </PlayerQuickTop>
 
             {/* Tab strip (not pinned; see styles.stickyTabs). */}
             <View
@@ -699,23 +749,8 @@ export default function PlayerQuickViewSheet({
             >{pqvTabs.bar}</View>
             {pqvTabs.panel}
 
-            {/* Quiet buttons for the other trade actions (web .pqv-actions); the main action is the floating footer. */}
-            {extraActions.length > 0 ? (
-              <View style={styles.actions}>
-                <View style={styles.actionButtons}>
-                  {extraActions.map((a) => (
-                    <Button key={a.key} label={a.label} variant="secondary" size="sm" onPress={a.onPress} accessibilityLabel={a.accessibilityLabel} style={styles.actionButton} />
-                  ))}
-                </View>
-              </View>
-            ) : null}
             {customSections || sim?.noMarket ? null : <ValuesCredit freshness={['values', 'injuries']} />}
           </SheetScrollView>
-          {mainAction ? (
-            <FloatingFooter note={onWaivers ? 'Free agent in your league' : null} noteTone="ok" fade={colors.sheetBacking} onHeight={setFooterHeight}>
-              <Button label={mainAction.label} accessibilityLabel={mainAction.accessibilityLabel} onPress={mainAction.onPress} />
-            </FloatingFooter>
-          ) : null}
         </SwipeDismissCard>
       </TapOutside>
       {explorer ? (
@@ -761,16 +796,11 @@ function createStyles(colors: ThemeColors) {
     stickyTabs: { paddingVertical: spacing.xs },
     // The grab strip above already gives the top breathing room, so content starts right under it.
     content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
-    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.touchMin },
     // 22 = grip row (24) + content top (4) - 6: the 44pt targets centre on the name row (the header has no card around it).
     topActions: { position: 'absolute', top: 22, right: spacing.lg, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     // The two buttons float over scrolling content: each gets the header button's round opaque backing (a 32 disc in its 44 cell), so text never shows through them.
     actionCell: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
     actionBacking: { position: 'absolute', width: layout.roundButton, height: layout.roundButton, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder },
-    kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.1, color: colors.textTertiary },
-    rankLine: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: '600', color: colors.textSecondary },
-    note: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
-    signalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     body: { gap: spacing.lg },
     section: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
     statGroup: { gap: spacing.xs },
@@ -778,14 +808,9 @@ function createStyles(colors: ThemeColors) {
     tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     muted: { fontSize: FS.bodySm, color: colors.textSecondary },
     adpLine: { fontSize: FS.label, color: colors.textSecondary },
-    actionButtons: { flexDirection: 'row', gap: spacing.sm },
     actionButton: { flex: 1 },
-    pillRow: { marginTop: spacing.sm },
-    actions: {
-      gap: spacing.sm,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-      paddingTop: spacing.md,
-    },
+    actionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    actionMain: { flex: 1.3 },
+    moreButton: { width: layout.touchMin, height: layout.touchMin, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   });
 }

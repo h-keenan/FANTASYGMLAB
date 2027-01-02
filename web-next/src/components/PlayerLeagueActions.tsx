@@ -4,8 +4,6 @@ import { watchlistFullText } from "@/lib/watchlistFull";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/kit";
-import { ActionPills, type ActionPill } from "@/components/ui/ActionPills";
-import { FloatingFooter } from "@/components/ui/FloatingFooter";
 import { Icon } from "@/components/ui/Icon";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { api } from "@/lib/api";
@@ -301,9 +299,9 @@ export function leagueStatusNote(m: PlayerLeagueActionsModel): string | null {
 }
 
 /**
- * Player card (Quick View) parts, drawn in three places by the caller: the pills under the header (Watch, Compare, Full page), the main
- * action in the floating footer (View on Waivers for a free agent, else the first trade action), and the other trade actions as quiet
- * compact buttons at the end of the content. Nothing is dropped: every action that applied in the old stacked list is in one of them.
+ * The Player card (Quick View) action row, drawn once under the advice sentence: the main action first (View on Waivers for a free agent,
+ * else the first trade action that applies), Compare second, then one "..." menu with everything else: Full page, the other trade
+ * actions (Add to Trade, Find trades ...), the Watchlist toggle and, where it applies, Untouchable. Nothing that was reachable before is dropped.
  */
 export function quickActionParts(m: PlayerLeagueActionsModel) {
   const isFree = m.leagueStatus?.kind === "free_agent";
@@ -318,57 +316,46 @@ export function quickActionParts(m: PlayerLeagueActionsModel) {
   return { main, extras };
 }
 
-export function PlayerQuickPills({ m, compareHref, fullHref }: { m: PlayerLeagueActionsModel; compareHref: string; fullHref: string }) {
-  const pills: ActionPill[] = [
-    ...(m.showWatch && m.watching !== null
-      ? [{ key: "watch", label: "Watch", icon: "eye" as const, onClick: m.toggleWatch, disabled: m.watchBusy, ariaPressed: m.watching, testId: "pqv-pill-watch" }]
-      : []),
-    { key: "compare", label: "Compare", icon: "compare" as const, href: compareHref, testId: "pqv-pill-compare" },
-    { key: "full", label: "Full page", icon: "expand" as const, href: fullHref, testId: "pqv-pill-full" },
-  ];
-  return <ActionPills pills={pills} label="Player actions" />;
-}
-
-/** The footer: only when there is a main action. The status line above it is green for a free agent. */
-export function PlayerQuickFooter({ m }: { m: PlayerLeagueActionsModel }) {
-  const { main } = quickActionParts(m);
-  if (!main) return null;
-  const note = leagueStatusNote(m);
-  return (
-    <FloatingFooter
-      note={note ? <span data-testid="player-league-status">{note}</span> : null}
-      noteTone={m.leagueStatus?.kind === "free_agent" ? "ok" : undefined}
-    >
-      <ButtonLink variant="primary" fullWidth href={main.href} onClick={m.track(main.feature)}>
-        {main.label}
-      </ButtonLink>
-    </FloatingFooter>
-  );
-}
-
-/** The other trade actions (Add to Trade, Find trades ...), the status line when there is no footer, and the Watchlist message. */
-export function PlayerQuickMore({ m }: { m: PlayerLeagueActionsModel }) {
+export function PlayerQuickActions({ m, compareHref, fullHref }: { m: PlayerLeagueActionsModel; compareHref: string; fullHref: string }) {
   const { main, extras } = quickActionParts(m);
-  const note = leagueStatusNote(m);
-  if (extras.length === 0 && !m.watchMessage && !(note && !main)) return null;
+  const items: MenuItem[] = [
+    { key: "full", icon: "expand", label: "Full page", href: fullHref },
+    ...extras.map((link): MenuItem => ({ key: link.feature, icon: "swap", label: link.label, href: link.href, onSelect: m.track(link.feature) })),
+    ...(m.showWatch && m.watching !== null
+      ? [{ key: "watch", icon: m.watching ? ("star-filled" as const) : ("star" as const), label: m.watching ? "Remove from Watchlist" : "Add to Watchlist", onSelect: m.toggleWatch, disabled: m.watchBusy }]
+      : []),
+    ...(m.showUntouchable && m.watching
+      ? [{ key: "untouchable", icon: "lock" as const, label: m.untouchable ? "Unmark untouchable" : "Mark untouchable", onSelect: m.toggleUntouchable, disabled: m.untouchableBusy }]
+      : []),
+  ];
   return (
-    <div className="pqv-actions">
-      {note && !main ? (
-        <span className="pqv-action-status" data-testid="player-league-status">
-          {note}
-        </span>
-      ) : null}
-      {extras.map((link) => (
-        <ButtonLink key={link.feature} variant="secondary" size="sm" href={link.href} onClick={m.track(link.feature)}>
-          {link.label}
+    <>
+      <div className="pp-action-row pqv-action-row" role="group" aria-label="Player actions" data-testid="pqv-actions">
+        {main ? (
+          <ButtonLink variant="primary" href={main.href} onClick={m.track(main.feature)}>
+            {main.label}
+          </ButtonLink>
+        ) : null}
+        <ButtonLink variant="secondary" href={compareHref} data-testid="pqv-pill-compare">
+          Compare
         </ButtonLink>
-      ))}
+        <Menu
+          label="More actions"
+          testId="player-more-actions"
+          items={items}
+          trigger={
+            <span className="pp-action-more" aria-hidden="true">
+              <Icon name="more" size="md" />
+            </span>
+          }
+        />
+      </div>
       {m.watchMessage ? (
         <p className="pqv-action-message" role="status">
           {m.watchMessage}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }
 

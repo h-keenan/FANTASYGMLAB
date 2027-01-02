@@ -53,7 +53,7 @@ describe("Fantasy Sim player sheet is the real Player Quick View", () => {
     vi.mocked(api.getSimGamePlayer).mockResolvedValue(detail({ player: player({ grade: "B+", grade_range: ["B", "A-"], grade_uncertain: true, attributes: [{ key: "volume", label: "Workload", grade: "B" }, { key: "durability", label: "Durability", grade: "C+", uncertain: true }] }) }));
     render(<SimPlayerSheet gameId="g1" player={player({ grade: "B+", grade_range: ["B", "A-"], grade_uncertain: true })} onClose={() => {}} />);
     const tile = await screen.findByTestId("hero-grade");
-    expect(await screen.findAllByTestId("pqv-sim-tile")).toHaveLength(2); // This week + ADP
+    expect(await screen.findAllByTestId("pqv-sim-tile")).toHaveLength(3); // This week + Rest of season + ADP
     expect(tile).toHaveTextContent("B+?");
     expect(screen.queryByTestId("pqv-value-empty")).toBeNull();
     expect(screen.queryByText(/Player score/)).toBeNull();
@@ -116,9 +116,10 @@ describe("Fantasy Sim player sheet is the real Player Quick View", () => {
     const hurt = player({ status: "out", out_weeks: 3, owner: { type: "free_agent" } as SimGamePlayer["owner"] });
     vi.mocked(api.getSimGamePlayer).mockResolvedValue(detail({ player: hurt }));
     render(<SimPlayerSheet gameId="g1" player={hurt} onClose={() => {}} />);
-    const strip = await screen.findByTestId("pqv-badges");
-    const badges = Array.from(strip.querySelectorAll("[data-badge]"));
-    expect(badges.map((b) => b.getAttribute("aria-label"))).toEqual(["Out: 3 wks", "Free agent"]);
+    // The tags are the Overview's quiet line now (design A); each once, and no separate Health chip.
+    const line = await screen.findByTestId("pqv-ov-line");
+    expect(line.textContent?.match(/Free agent/g)).toHaveLength(1);
+    expect(line.textContent).toMatch(/Out/);
     expect(screen.queryByText(/Health:/)).toBeNull();
   });
 

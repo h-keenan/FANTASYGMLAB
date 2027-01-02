@@ -152,7 +152,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
   const h1 = await env.page.locator("h1").first().boundingBox();
   if (!card || card.y + card.height > 844) fails.push(`the connect card is not fully above the fold (bottom ${card ? Math.round(card.y + card.height) : "missing"} > 844)`);
   if (card && h1 && card.y < h1.y + h1.height - 1) fails.push("the connect card is above the headline");
-  if (await env.page.locator(".onboarding-welcome, .onboarding-skip").count()) fails.push("the welcome tour showed before connecting");
+  if (await env.page.locator('[data-testid="onboarding-welcome-sample"], .onboarding-skip').count()) fails.push("the welcome tour showed before connecting");
   if (await env.page.locator('img[alt="FantasyDesk"]').count() > 1) fails.push("brand lockup rendered more than once");
   console.log(`${fails.length ? "FAIL" : "ok  "} 1a connect card above the fold, no tour first${fails.length ? "  " + fails.join("; ") : ""}`);
   results.push({ name: "1a above the fold", fails });
@@ -181,7 +181,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
 {
   const env = await newPage(browser, world({ signedIn: true }));
   await goto(env, "/");
-  await check(env, "2b onboarding intro", { expectSel: [".onboarding-welcome"] });
+  await check(env, "2b onboarding intro", { expectSel: ['[data-testid="onboarding-welcome-sample"]'] });
   await env.page.getByRole("button", { name: "Get started", exact: true }).click();
   await env.page.locator(".onboarding-skip").first().click();
   await check(env, "2b onboarding connect step", { expectSel: ['[data-testid="connect-first-heading"] [data-testid="connect-tiles"]'], expectText: ["Connect your league"] });

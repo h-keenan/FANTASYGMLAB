@@ -206,7 +206,6 @@ export function SimBlockToggle({ ctx, player }: { ctx: SimCtx; player: SimGamePl
   if (!enabled || player.owner?.type !== "you" || !simBlockable(ctx.game.settings, player.pos)) return null;
   return (
     <Button
-      size="sm"
       variant="secondary"
       loading={busy}
       disabled={on === null}

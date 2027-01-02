@@ -8,7 +8,7 @@ import { leaguesEntryVisible } from './simLeagues.ts';
 
 const src = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url).href), 'utf8') as string;
 
-test('the how to play step is offered only on the clean Fantasy Sim lobby answer; off, failed and unknown are the practice card', () => {
+test('the choice on the start step is offered only on the clean Fantasy Sim lobby answer; off, failed and unknown are the start card', () => {
   assert.equal(leaguesEntryVisible({ ok: true }), true);
   assert.equal(leaguesEntryVisible({ ok: false, reason: 'sim_storage_unavailable' }), false);
   assert.equal(leaguesEntryVisible(null), false);
@@ -19,11 +19,11 @@ test('the how to play step is offered only on the clean Fantasy Sim lobby answer
   assert.doesNotMatch(hook, /getFriendOptions/);
 });
 
-test('the practice card is never swapped under a person: the step keeps what it showed on entry', () => {
+test('the start card is never swapped under a person: the step keeps what it showed on entry', () => {
   const screen = src('../screens/OnboardingScreen.tsx');
   assert.match(screen, /useFriendLeaguesOn\(!isReplay && currentKey !== 'welcome'\)/);
   assert.match(screen, /if \(modeAtEntry\.key !== currentKey\) setModeAtEntry\(\{ key: currentKey, on: friendsOn \}\)/);
-  assert.match(screen, /const modeCard = !isReplay && currentKey === 'practice' && \(modeAtEntry\.key === currentKey \? modeAtEntry\.on : friendsOn\)/);
+  assert.match(screen, /const modeCard = !isReplay && currentKey === 'start' && \(modeAtEntry\.key === currentKey \? modeAtEntry\.on : friendsOn\)/);
   assert.doesNotMatch(screen, /useFriendOptions/);
 });
 

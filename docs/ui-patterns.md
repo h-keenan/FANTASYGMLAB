@@ -102,10 +102,14 @@ Rules:
 - **App light mode.** Every app screen and component reads `colors` from `useThemeMode()` and builds styles from it, so Day and Auto
   work everywhere. `scripts/check_app_theme.mjs` fails any new import of the static dark `colors`; the only exceptions are the ten share
   cards, which render an image to share and stay dark like web's share-card PNGs.
-- **First run (group 2).** The first screen has nothing at the top, a large `ScoreboardHero` (colour blocks plus our own scoreboard of
-  made-up teams from `lib/scoreboardSample.ts`; no photos, NFL logos or team marks, one swappable component), one headline, one line, a
-  "Get started" button and a plain "I already have an account" link. Every later onboarding step is a plain list (`.ob-list`, no numbered
-  boxes) with a small plain Skip; nothing traps a user.
+- **First run (group 2, redrawn 2027-01).** The first screen is a made-up "Sample lineup" (`OnboardingSamples`: Cole Hart, Miles Dorsey,
+  Tate Brennan, our own helmets, labelled as a sample), one headline, one line, "Get started" and a plain "I already have an account"
+  link. A beginner then sees level, team (`TeamPicker`, the same picker as Settings > Favorite team), "One game becomes your points",
+  plans, then "Where do you want to start?" (Connect my league opens the existing connect card, a sub-step that is not counted in the
+  progress bar; Start a practice season). An advanced person goes level, plans, connect and picks a favorite team later in Settings.
+  Steps live in `lib/onboardingFlow.ts`; a place saved by an older build maps through `resumeStepAlias`. Login: Apple and Google in their
+  own official button styles (`OAuthButton`, app `GoogleButton`), one title per screen, the email shown with "Change", and the age check
+  still before any account is made. Nothing traps a user: Skip is on every step.
 - **Today (group 2b).** Order: score strip (`TodayScoreStrip`), your matchup in large numbers (`TodayMatchupCard`, `todayBigNumbers`: live
   points with the projection under them, or the projection labelled "projected" before kickoff), one lead story (`HeroCard` with `team`: the
   header sits on the lead player's team colour from `lib/teamBlockColors.ts`, text colour computed, and `lib/teamBlockColors.test.ts`
@@ -113,7 +117,7 @@ Rules:
   only from the matchup read Today already makes (the API has no league-independent NFL slate), so no matchup, no games or a bye week means
   the slot is left out. Nothing is estimated. Names are "J. Surname", never cut with an ellipsis.
 - **Team, Matchup, Lineup, Waivers (group 5a).** The shared small pieces are now plain on both platforms: `ToneBadge`, `Tag`, `PositionBadge` and `InjuryChip` are bold text in their colour (no pill, fill or border; the injury chip keeps its glyph and red or yellow), `IconTile` is a bare glyph, `ValueChip` is plain text, `ExpandPanel` has no tint, and `AccentCard` is an open block under a hairline (no card, coloured rail or glow; the `accent` and `glow` props are accepted and ignored). `.open-section` is the web class for the same hairline block. The Matchup hero is an open section with the two scores in the display size; Waivers snapshot and stash lists are one grouped list of avatar rows. Room strength bars are flat position colours.
-- **Player card (group 5b).** The player page hero (`PlayerHeroPanel`) and the Quick View header (`PlayerHeroHeader`) put the photo and name on the team colour (`lib/teamBlockColors.ts`, computed ink, same as the Today lead story); an unknown team keeps the plain surface. Position, team and age are plain text, the key numbers (value, score, usage) are large plain text with no tiles, the tier is plain text, and the Quick View's field and sweep textures are gone. `TradePickerSheet` now runs on the shared `Sheet` (Escape closes its filter panel first). `PlayerQuickView` still uses its own shell because of its peek and full snap; moving it needs the Sheet to learn snap points first.
+- **Player card (group 5b).** The player page hero (`PlayerHeroPanel`) and the Quick View top (`PlayerQuickTop`, design A) show the photo, full name, "WR · helmet DET · 24", the injury chip and the rating ring; under it the three numbers (Value and rank, next game, Projected; the Fantasy Sim shows this week, rest of season, ADP), one advice sentence (one faded line at half height, whole when pulled up) and one action row (main action, Compare, "..." menu). Usage trend, tier, role, owner and tags live at the top of Overview (`PlayerQuickOverviewHead`, "+N" opens the rest). `TradePickerSheet` now runs on the shared `Sheet` (Escape closes its filter panel first). `PlayerQuickView` still uses its own shell because of its peek and full snap; moving it needs the Sheet to learn snap points first.
 - **Still the old look.** The Account "OLED black" switch has no effect (the page is already black in Night). Screens and modules that
   hard-code their own gradients, glows or gold are the allowlist; later screen jobs convert them.
 
@@ -1280,7 +1284,7 @@ and it works"), so the sim shows **letter grades** like Madden / 2K. Trades desc
 - **`GradeLegendSheet` / `GradeLegendButton`**: every band and what it means, what "?" means, what the attributes are. The hero `GradeTile`
   opens it.
 - **Player Quick View in the sim**: `simSections.heroGrade` replaces the Player score ring; the Value tile, the overall / position rank line
-  and the model radar do not show (`PlayerHeroHeader` `gradeTile` / `hideValue`). The Overview tile reads "Grade".
+  and the model radar do not show (`PlayerQuickTop` `ring` slot, `GradeTile`). The Overview tile reads "Grade".
 - Where it shows: draft room and board, Players / waivers, rosters and team sheets, league rosters, trades and the block, recap
   players, carousel rows, the draft hint, team cards (top assets), the quick view hero.
 - Tests: `lib/simGrade.test.ts` (web vitest + app node:test), `ui/LetterGrade.test.tsx`, `SimPhoneLayout.test.tsx`, `SimPlayerSheet.test.tsx`;

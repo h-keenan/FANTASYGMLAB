@@ -12,9 +12,6 @@ vi.mock("@/lib/publicPricing", async () => {
   const actual = await vi.importActual<typeof import("@/lib/publicPricing")>("@/lib/publicPricing");
   return { ...actual, fetchPublicBillingPlans: fetchPlans };
 });
-vi.mock("@/components/ConnectModeTabs", () => ({
-  ConnectModeTabs: ({ children }: { children: React.ReactNode }) => <div data-testid="connect-mode-tabs">{children}</div>,
-}));
 
 import { OnboardingCards } from "./OnboardingCards";
 import { api } from "@/lib/api";
@@ -116,20 +113,6 @@ describe("OnboardingCards", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it("sports: only Football is shown, as plain information (no fake checkbox); no unfinished sport or soon wording", () => {
-    render(<OnboardingCards onDone={vi.fn()} />);
-    chooseNew();
-    expect(heading()).toBe(ONBOARDING_CARDS.sports.title);
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(within(screen.getByRole("list", { name: "Sports" })).getByText("Football")).toBeInTheDocument();
-
-    expect(screen.queryByText(/coming soon|more sports/i)).toBeNull();
-    expect(screen.getByText("We cover NFL fantasy football.")).toBeInTheDocument();
-    expect(screen.queryByText("Basketball")).toBeNull();
-    expect(screen.queryByText("Baseball")).toBeNull();
-    expect(screen.queryByText("Hockey")).toBeNull();
-  });
-
   it("the first screen has only a floating Skip at the top: no Sign in, no step bar, no numbered boxes", () => {
     const onDone = vi.fn();
     render(<OnboardingCards onDone={onDone} onSignIn={vi.fn()} />);
@@ -140,7 +123,11 @@ describe("OnboardingCards", () => {
     cleanup();
     render(<OnboardingCards onDone={vi.fn()} onSignIn={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
-    expect(screen.getByTestId("scoreboard-hero")).toBeInTheDocument();
+    const sample = screen.getByTestId("onboarding-welcome-sample");
+    expect(sample).toHaveTextContent("Sample lineup");
+    expect(within(sample).getByText("Cole Hart")).toBeInTheDocument();
+    expect(within(sample).getByText("Miles Dorsey")).toBeInTheDocument();
+    expect(within(sample).getByText("Tate Brennan")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Get started" })).toBeInTheDocument();
     expect(document.querySelector(".onboarding-tag")).toBeNull();
   });
@@ -166,16 +153,38 @@ describe("OnboardingCards", () => {
   it("closed half-way and reopened: starts at the card they left, with the level answer already given", () => {
     const first = render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
-    next(); // sports -> team
-    next(); // team -> roles
+    next(); // team -> how
     const left = heading();
-    expect(left).toBe(ONBOARDING_CARDS.roles.title);
+    expect(left).toBe(ONBOARDING_CARDS.how.title);
     first.unmount();
 
     render(<OnboardingCards onDone={vi.fn()} />);
     expect(heading()).toBe(left);
     // The level question is not asked again: Back walks through the cards of the answered path.
     expect(progressMax()).toBe(BEGINNER_STEPS.length - 1);
+  });
+
+  it("a place saved by an older build on a step that no longer exists lands on the card that replaced it, never a crash", () => {
+    const key = "fgl:onboarding:resume:device";
+    const cases: [string, string, string][] = [
+      ["beginner", "sports", ONBOARDING_CARDS.team.title],
+      ["beginner", "roles", ONBOARDING_CARDS.how.title],
+      ["beginner", "practice", ONBOARDING_CARDS.start.title],
+      ["advanced", "team", ONBOARDING_CARDS.plans.title],
+    ];
+    for (const [path, step, title] of cases) {
+      window.localStorage.setItem(key, JSON.stringify({ path, step }));
+      const { unmount } = render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
+      expect(heading()).toBe(title);
+      // Not stuck: Back and Skip still work from there.
+      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
+      unmount();
+    }
+    // A step nothing maps to starts fresh.
+    window.localStorage.setItem(key, JSON.stringify({ path: "beginner", step: "nonsense" }));
+    render(<OnboardingCards onDone={vi.fn()} />);
+    expect(heading()).toBe(ONBOARDING_CARDS.welcome.title);
   });
 
   it("closed before answering the level: comes back on that card, nothing chosen", () => {
@@ -219,46 +228,62 @@ describe("OnboardingCards", () => {
     expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
   });
 
-  it("Beginner maps to new_to_fantasy and walks sports, team, roles, how it works, practice, plans, then connect", async () => {
+  it("Beginner maps to new_to_fantasy and walks team, how, plans, start, then the connect card (a sub-step, not counted)", async () => {
     render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
     chooseNew();
     await waitFor(() => expect(api.setExperienceLevel).toHaveBeenCalledWith("new_to_fantasy"));
-    expect(progressMax()).toBe(BEGINNER_STEPS.length);
-    // chooseNew already moved to the sports card (index 2).
+    expect(progressMax()).toBe(BEGINNER_STEPS.length - 1);
     const seen: (string | null)[] = [heading()];
-    for (let i = 3; i < BEGINNER_STEPS.length; i += 1) {
-      if (heading() === ONBOARDING_CARDS.plans.title) {
-        fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
-      } else {
-        next();
-      }
-      seen.push(heading());
-    }
-    expect(seen).toEqual(BEGINNER_STEPS.slice(2).map((k) => ONBOARDING_CARDS[k].title));
-    expect(screen.getByText("REAL FORM")).toBeInTheDocument();
+    next(); // team -> how
+    seen.push(heading());
+    next(); // how -> plans
+    seen.push(heading());
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
+    seen.push(heading());
+    expect(seen).toEqual(["team", "how", "plans", "start"].map((k) => ONBOARDING_CARDS[k as keyof typeof ONBOARDING_CARDS].title));
+    // The last counted step: the bar is full, and both ways in are one tap.
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", String(BEGINNER_STEPS.length - 1));
+    expect(screen.getByTestId("onboarding-start-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
+    // The guide moved here from the connect card.
     expect(screen.getByTestId("onboarding-guide-link")).toHaveAttribute("href", "/start-your-first-league");
+    fireEvent.click(screen.getByRole("button", { name: "Connect my league" }));
+    expect(heading()).toBe("Connect your league");
+    expect(screen.getByText("REAL FORM")).toBeInTheDocument();
+    // The sample league stays one tap from the connect card (one quiet link, no tab row), and the bar does not grow.
+    expect(screen.getByTestId("sample-league-button")).toBeInTheDocument();
+    expect(screen.queryByTestId("connect-mode-tabs")).toBeNull();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", String(BEGINNER_STEPS.length - 1));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(heading()).toBe(ONBOARDING_CARDS.start.title);
   });
 
-  it("Advanced maps to advanced and goes team, plans, connect (no teaching cards)", async () => {
+  it("the animated field, the light sweep and the teal glow sit behind the steps, hidden from screen readers", () => {
+    render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
+    for (const name of ["onboarding-field", "onboarding-sweep", "onboarding-glow"]) {
+      const el = document.querySelector(`.${name}`);
+      expect(el).not.toBeNull();
+      expect(el).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
+  it("Advanced maps to advanced and goes plans, connect: no team and no teaching cards", async () => {
     render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
     chooseAdvanced();
     await waitFor(() => expect(api.setExperienceLevel).toHaveBeenCalledWith("advanced"));
     expect(progressMax()).toBe(ADVANCED_STEPS.length);
-    expect(heading()).toBe(ONBOARDING_CARDS.team.title);
-    next();
     expect(heading()).toBe(ONBOARDING_CARDS.plans.title);
+    expect(screen.queryByRole("group", { name: "NFL teams" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
-    expect(heading()).toBe("Bring in your league");
-    expect(screen.getByTestId("connect-mode-tabs")).toBeInTheDocument();
+    expect(heading()).toBe("Connect your league");
+    expect(screen.queryByTestId("connect-mode-tabs")).toBeNull();
     expect(screen.getByText("REAL FORM")).toBeInTheDocument();
     expect(calls().find((c) => c.action === "path_selected")).toMatchObject({ experience: "expert" });
-    expect(screen.getByTestId("onboarding-connect-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
+    expect(screen.getByTestId("sample-league-button")).toBeInTheDocument();
   });
 
   it("plans: Free next to Pro, only the plans the server returns with their prices, no trial, Best value only on yearly", async () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseAdvanced();
-    next();
     expect(heading()).toBe(ONBOARDING_CARDS.plans.title);
     expect(await screen.findByText("$24.99")).toBeInTheDocument();
     expect(screen.getByText("$4.49")).toBeInTheDocument();
@@ -280,7 +305,6 @@ describe("OnboardingCards", () => {
     fetchPlans.mockResolvedValue(null);
     render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
     chooseAdvanced();
-    next();
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByText(/\$\d/)).toBeNull();
     expect(screen.queryByRole("link", { name: "Subscribe to Pro" })).toBeNull();
@@ -288,18 +312,26 @@ describe("OnboardingCards", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("$24.99")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
-    expect(heading()).toBe("Bring in your league");
+    expect(heading()).toBe("Connect your league");
   });
 
-  it("merges the three how-fantasy-works ideas into one card that also offers the practice season", () => {
+  it("how: one made-up game becomes points, labelled as a sample, with the chosen team on the player", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
-    next();
-    next();
+    fireEvent.click(screen.getByRole("button", { name: "Kansas City Chiefs" }));
     next();
     expect(heading()).toBe(ONBOARDING_CARDS.how.title);
-    expect(screen.getByTestId("onboarding-how").children).toHaveLength(3);
-    expect(screen.getByTestId("onboarding-how-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
+    const how = screen.getByTestId("onboarding-how");
+    expect(how).toHaveTextContent("Sample");
+    expect(how).toHaveTextContent("Cole Hart");
+    expect(how).toHaveTextContent("96 receiving yards");
+    expect(how).toHaveTextContent("+9.6");
+    expect(how).toHaveTextContent("+6.0");
+    expect(how).toHaveTextContent("15.6");
+    expect(how).toHaveTextContent("KC");
+    for (const spot of ["QB", "RB", "WR", "TE"]) expect(within(how).getAllByText(spot).length).toBeGreaterThan(0);
+    // The practice link moved to the start step.
+    expect(screen.queryByTestId("onboarding-how-practice")).toBeNull();
   });
 
   it("without a slot the plans card is the last one: the page behind has the connect form, so nothing only points at it", () => {
@@ -307,7 +339,6 @@ describe("OnboardingCards", () => {
     render(<OnboardingCards onDone={onDone} />);
     chooseAdvanced();
     expect(progressMax()).toBe(ADVANCED_STEPS.length - 1);
-    next();
     fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -315,10 +346,7 @@ describe("OnboardingCards", () => {
   it("team picker shows all 32 teams, remembers the pick locally, and draws our own helmets", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
-    next();
     expect(heading()).toBe("Pick a team you like");
-    // Sports moved to their own card.
-    expect(screen.queryByText("More sports soon")).toBeNull();
     const grid = screen.getByRole("group", { name: "NFL teams" });
     expect(grid.querySelectorAll("button")).toHaveLength(32);
     expect(NFL_TEAMS).toHaveLength(32);
@@ -329,14 +357,11 @@ describe("OnboardingCards", () => {
     expect(window.localStorage.getItem(FAVORITE_TEAM_KEY)).toBe("KC");
     expect(readFavoriteTeam()).toBe("KC");
     expect(screen.getByRole("button", { name: "Continue with Chiefs" })).toBeInTheDocument();
-    expect(calls().find((c) => c.action === "team_selected")).toEqual({ feature: "onboarding", action: "team_selected", step: "team", step_index: 3 });
+    expect(calls().find((c) => c.action === "team_selected")).toEqual({ feature: "onboarding", action: "team_selected", step: "team", step_index: 2 });
 
     // Our own helmet for every team: no NFL logo is ever loaded.
     expect(grid.querySelectorAll("[data-testid=team-helmet]")).toHaveLength(32);
     expect(grid.querySelector("img")).toBeNull();
-
-    next();
-    expect(screen.getByText(/shown for the Kansas City Chiefs/)).toBeInTheDocument();
   });
 
   it("shows a thin progress bar that speaks the step, with no caps eyebrow", () => {
@@ -354,27 +379,43 @@ describe("OnboardingCards", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "3");
   });
 
-  it("marks the chosen team with a selected state and a confirm row", () => {
+  it("marks the chosen team with a selected state, and the button names it", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
-    next();
-    expect(screen.queryByTestId("onboarding-team-confirm")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
     const chiefs = screen.getByRole("button", { name: "Kansas City Chiefs" });
     fireEvent.click(chiefs);
     expect(chiefs).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("onboarding-team-confirm")).toHaveTextContent("Kansas City Chiefs");
-    expect(screen.getByTestId("onboarding-team-confirm")).toHaveTextContent("Your starting team");
+    expect(chiefs).toHaveClass("onboarding-team--selected");
+    expect(screen.getByRole("button", { name: "Continue with Chiefs" })).toBeInTheDocument();
+    expect(screen.queryByTestId("onboarding-team-confirm")).toBeNull();
   });
 
-  it("practice card links to the existing quick-start and fires practice_started", () => {
-    render(<OnboardingCards onDone={vi.fn()} />);
+  it("start: Start a practice season links to the existing quick-start and fires practice_started; Connect my league opens connect", () => {
+    render(<OnboardingCards onDone={vi.fn()} connectSlot={<div>REAL FORM</div>} />);
     chooseNew();
-    while (heading() !== "Try a practice season") next();
-    const cta = screen.getByTestId("onboarding-practice-cta");
+    next(); // team -> how
+    next(); // how -> plans
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
+    expect(heading()).toBe(ONBOARDING_CARDS.start.title);
+    expect(screen.getByTestId("onboarding-start-sample")).toHaveTextContent("121.4");
+    const cta = screen.getByTestId("onboarding-start-practice");
+    expect(cta).toHaveTextContent("Start a practice season");
     expect(cta).toHaveAttribute("href", "/gm-game?quickstart=1");
     fireEvent.click(cta);
-    expect(calls().find((c) => c.action === "practice_started")).toMatchObject({ step: "practice" });
+    expect(calls().find((c) => c.action === "practice_started")).toMatchObject({ step: "start" });
     expect(window.localStorage.getItem("fgl:onboarding:carousel:device")).toBe("1");
+  });
+
+  it("start without a connect card on the page: Connect my league ends the cards so the page's own form is next", () => {
+    const onDone = vi.fn();
+    render(<OnboardingCards onDone={onDone} />);
+    chooseNew();
+    next(); // team -> how
+    next(); // how -> plans
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Free" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect my league" }));
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("Back returns and a revisit never double counts step_viewed; props stay on the allowlist", () => {
@@ -383,7 +424,7 @@ describe("OnboardingCards", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     next();
     const viewed = calls().filter((c) => c.action === "step_viewed");
-    expect(viewed.map((c) => c.step)).toEqual(["welcome", "level", "sports"]);
+    expect(viewed.map((c) => c.step)).toEqual(["welcome", "level", "team"]);
     expect(calls().filter((c) => c.action === "back")).toHaveLength(1);
     for (const c of calls()) {
       expect(Object.keys(c).every((k) => ["feature", "action", "step", "step_index", "experience"].includes(k))).toBe(true);
@@ -394,7 +435,6 @@ describe("OnboardingCards", () => {
     const onDone = vi.fn();
     render(<OnboardingCards onDone={onDone} />);
     chooseAdvanced();
-    next();
     expect(heading()).toBe(ONBOARDING_CARDS.plans.title);
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onDone).toHaveBeenCalledTimes(1);

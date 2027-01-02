@@ -46,6 +46,9 @@ import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow, Surface } from "@/components/ui/kit";
+import { TeamPicker } from "@/components/TeamPicker";
+import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
+import { findTeam } from "@/lib/onboardingFlow";
 import { UsernameProfileRow } from "@/components/UsernameProfileRow";
 import { FriendsProfileRow } from "@/components/friends/FriendsEntry";
 import { supportMailto } from "@/lib/support";
@@ -209,7 +212,7 @@ function DisplaySettings() {
   );
 }
 
-type RowGlyph = "mail" | "user" | "card" | "compass" | "sliders" | "bell" | "shield" | "download" | "trash" | "help" | "tour" | "grid" | "doc" | "people" | "gift" | "logout";
+type RowGlyph = "mail" | "user" | "card" | "compass" | "sliders" | "bell" | "shield" | "download" | "trash" | "help" | "tour" | "grid" | "doc" | "people" | "gift" | "logout" | "flag";
 
 const GLYPH_PATHS: Record<RowGlyph, string> = {
   mail: "M3 6h18v12H3zM3 7l9 6 9-6",
@@ -228,6 +231,7 @@ const GLYPH_PATHS: Record<RowGlyph, string> = {
   people: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 100-5M18 15c2 .5 3 2 3 5",
   gift: "M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-4-5-3-4 0M12 7c2-4 5-3 4 0",
   logout: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
+  flag: "M6 3.5V21M6 4.5h11.5l-2.5 3.8 2.5 3.7H6",
 };
 
 /** Each row glyph's topic (lib/topicColors.ts): the settings kinds. A state colour passed as `color` (Delete's red, the Pro plan's gold) wins. */
@@ -248,6 +252,7 @@ const ROW_TOPIC: Record<RowGlyph, Topic> = {
   people: "social",
   gift: "pro",
   logout: "session",
+  flag: "account",
 };
 
 function Glyph({ name, color }: { name: RowGlyph; color?: string }) {
@@ -782,6 +787,13 @@ export function AccountContent({
   const { density, themeMode } = useDisplayPreferences();
   const experienceValue = level === null ? "Not set" : EXPERIENCE_LEVEL_OPTIONS[level].title;
   const [guestLeaving, setGuestLeaving] = useState(false);
+  // The favorite team from the welcome steps, changeable any time. Local to this browser (lib/favoriteTeam.ts); storage is only readable after the first render.
+  const [favoriteTeam, setFavoriteTeam] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage is not readable during the first render
+    setFavoriteTeam(readFavoriteTeam());
+  }, []);
+  const favoriteTeamValue = findTeam(favoriteTeam)?.name ?? "Not set";
   const displayValue = `${DENSITY_OPTIONS.find((o) => o.value === density)?.label ?? ""} · ${THEME_OPTIONS.find((o) => o.value === themeMode)?.label ?? ""}`;
 
   return (
@@ -827,6 +839,15 @@ export function AccountContent({
           {[
             <ExpandSetting key="exp" icon="compass" label="Experience level" value={experienceValue}>
               <ExplanationsSetting />
+            </ExpandSetting>,
+            <ExpandSetting key="team" icon="flag" label="Favorite team" value={favoriteTeamValue}>
+              <TeamPicker
+                value={favoriteTeam}
+                onPick={(code) => {
+                  setFavoriteTeam(code);
+                  writeFavoriteTeam(code);
+                }}
+              />
             </ExpandSetting>,
             <ExpandSetting key="display" icon="sliders" label="Display" value={displayValue}>
               <DisplaySettings />
