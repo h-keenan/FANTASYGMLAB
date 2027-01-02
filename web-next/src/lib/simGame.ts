@@ -156,6 +156,8 @@ export interface SimGamePlayer {
   floor: number;
   ceiling: number;
   status: "healthy" | "out" | "bye";
+  /** status_v 1+: the game-day status he is listed with for the week to be played. It never says whether he plays; that is settled at kickoff. */
+  game_day?: "questionable" | "doubtful" | null;
   out_weeks: number;
   /** injury_v 1+: what he is out with ("Hamstring"), and the one line every surface shows ("Hamstring · out 4 wks"). Absent on a save from before it. */
   injury?: string | null;
@@ -2286,12 +2288,25 @@ export function simOutLine(player: Pick<SimGamePlayer, "out_weeks"> & Partial<Pi
   return n > 0 ? (legacy ?? `Out ${n}w`) : "Out";
 }
 
+/** The game-day status a healthy player is listed with ("Questionable" yellow, "Doubtful" red), else null. Says nothing about whether he plays. */
+export function simGameDayLabel(player: Partial<Pick<SimGamePlayer, "status" | "game_day">> | null | undefined): "Questionable" | "Doubtful" | null {
+  if (!player || (player.status && player.status !== "healthy")) return null;
+  return player.game_day === "questionable" ? "Questionable" : player.game_day === "doubtful" ? "Doubtful" : null;
+}
+
+/** The status the shared injury chip takes for a player row: "Out", "Doubtful", "Questionable" or null. */
+export function simInjuryStatus(player: Partial<Pick<SimGamePlayer, "status" | "game_day">>): "Out" | "Doubtful" | "Questionable" | null {
+  return player.status === "out" ? "Out" : simGameDayLabel(player);
+}
+
 /** Short status text/tone for a player's availability. */
-export function simPlayerStatusLabel(player: Pick<SimGamePlayer, "status" | "out_weeks" | "bye_week"> & Partial<Pick<SimGamePlayer, "injury">>): { label: string; tone: SimGameTone } | null {
+export function simPlayerStatusLabel(player: Pick<SimGamePlayer, "status" | "out_weeks" | "bye_week"> & Partial<Pick<SimGamePlayer, "injury" | "game_day">>): { label: string; tone: SimGameTone } | null {
   if (player.status === "out") {
     return { label: simOutLine(player, `Out ${player.out_weeks}w`), tone: "danger" };
   }
   if (player.status === "bye") return { label: "Bye", tone: "warning" };
+  const listed = simGameDayLabel(player);
+  if (listed) return { label: listed, tone: listed === "Doubtful" ? "danger" : "warning" };
   return null;
 }
 

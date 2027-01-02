@@ -27,7 +27,7 @@ from modules.sim import gauntlet_rules as rules
 from modules.sim import league_ranks as ranks
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState
-from modules.sim.game_types import GameSnapshot
+from modules.sim.game_types import GameSnapshot, new_game_flags
 from modules.sim.gauntlet_store import GauntletStore, chunks
 from modules.sim.league_store import EPOCH, LEAGUES, LeagueStore, iso, parse_time
 from modules.sim.names import clean_name
@@ -49,7 +49,8 @@ def pool_row(g: Mapping[str, Any], pool_no: int, now: datetime) -> dict[str, Any
     return {"id": rules.pool_league_id(str(g["id"]), pool_no), "slot_key": rules.slot_key(str(g["id"]), pool_no), "name": f"Gauntlet pool {pool_no}",
             "variant": "gauntlet", "ranked": False, "status": "open", "cadence_hours": 24, "teams": rules.POOL_SIZE, "season_days": 17,
             "opens_at": g["opens_at"], "starts_at": g["starts_at"], "next_due_at": iso(starts + timedelta(minutes=rules.start_due_offset_minutes(pool_no))),
-            "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": rules.pool_seed(int(g["seed"]), pool_no), "created_at": iso(now)}
+            "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": rules.pool_seed(int(g["seed"]), pool_no), "created_at": iso(now),
+            "settings": new_game_flags(shared=True)}  # the same rules as a new Ranked or Friends league
 
 
 def ensure_gauntlet(gs: GauntletStore, now: datetime) -> dict[str, Any] | None:

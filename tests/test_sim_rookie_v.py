@@ -19,10 +19,10 @@ SEEDS, SEASONS = 6, 10
 POS = ("QB", "RB", "WR", "TE")
 
 
-def _root(seed: int, rookie_v: int, seasons: int = SEASONS, **kw):
+def _root(seed: int, rookie_v: int, seasons: int = SEASONS, model: str | None = None, **kw):
     rows, byes = tail_report.pool_from_panel(dataset.load_panel())
     base = GameSettings.parse({"mode": "dynasty", "teams": 12, "user_slot": 3, "start_year": 2026, "seasons": seasons, "rookie_rounds": 3, "scoring": "ppr"})
-    return build_snapshot(rows, byes, replace(base, rookie_v=rookie_v, **kw), seed, scoring_model=game_scoring.default_model().model_id)
+    return build_snapshot(rows, byes, replace(base, rookie_v=rookie_v, **kw), seed, scoring_model=model or game_scoring.default_model().model_id)
 
 
 def _digest(root, season: int) -> str:
@@ -113,7 +113,7 @@ def test_the_depth_response_is_capped_and_a_quarterback_class_is_not_tapered():
 def test_a_rookie_v_0_save_builds_the_class_it_always_did():
     """The pool of a save without rookie_v is byte-for-byte what origin/main built before rookie_v existed."""
 
-    assert _digest(_root(3, 0, stability_v=2), 4) == "d92d072e4e4053f2"  # (a save made while stability_v 2 was current)
+    assert _digest(_root(3, 0, model="player_model-player-model-9", stability_v=2), 4) == "d92d072e4e4053f2"  # (a save made while stability_v 2 and player-model-9 were current; later seasons play under the save's own model)
     assert _digest(_root(3, 1), 1) == _digest(_root(3, 0), 1)  # season 1 is the real pool
     assert _digest(_root(3, 1), 2) != _digest(_root(3, 0), 2)
 

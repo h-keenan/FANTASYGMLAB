@@ -29,7 +29,7 @@ from modules.sim.game_eval import Evaluator
 from modules.sim.game_scoring import default_model
 from modules.sim.game_setup import build_snapshot
 from modules.sim.game_state import Emitter, GameState
-from modules.sim.game_types import START_LEAGUE, GameSettings, GameSnapshot
+from modules.sim.game_types import START_LEAGUE, GameSettings, GameSnapshot, new_game_flags
 from modules.sim.league_store import iso
 
 ENV_FLAG = "SIM_DAILY_ENABLED"
@@ -154,7 +154,9 @@ def _ordinal(n: int) -> str:
 
 
 def settings_for_day(user_slot: int = 1) -> GameSettings:
-    return GameSettings.parse({"teams": TEAMS, "user_slot": user_slot, "auto_lineup": True})
+    """A new day plays by the newest shared rules. They are frozen in the day's stored definition, so a day already made never changes."""
+
+    return GameSettings.parse({"teams": TEAMS, "user_slot": user_slot, "auto_lineup": True, **new_game_flags(shared=True)})
 
 
 def seat_for(day_key: str) -> int:

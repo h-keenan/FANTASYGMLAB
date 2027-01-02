@@ -55,6 +55,9 @@ class GameState:
         }
         # injury_v 1+: what each current injury is, {pid: type}. Inert (and out of the digest) while empty.
         self.out_kind: dict[str, str] = {}
+        # status_v 1+: the game-day status each player is listed with for the week to be played ({pid: "questionable" | "doubtful"}; everybody else is not listed).
+        # The PUBLIC half only: whether a Questionable player plays is settled when the week is scored. Inert (and out of the digest) while empty.
+        self.gameday: dict[str, str] = {}
         self.stand: dict[str, dict[str, float]] = {
             t.tid: {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0} for t in snapshot.teams
         }
@@ -248,7 +251,7 @@ class GameState:
         for key in ("ir", "taxi"):
             if not any(raw[key].values()):
                 del raw[key]
-        for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "posture", "real_teams", "real_opened", "real_locked", "real_out", "real_added", "real_seen"):
+        for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "gameday", "posture", "real_teams", "real_opened", "real_locked", "real_out", "real_added", "real_seen"):
             if not raw[key]:
                 del raw[key]
         for key in ("awards", "h2h_user", "h2h_since"):  # display history: left out always, so a save keeps its fingerprint whether or not it has any
@@ -663,8 +666,15 @@ def _injury(state, snap, week, p):
     del state.news[:-150]
 
 
+def _game_day(state, snap, week, p):
+    """``labels`` is {pid: "questionable" | "doubtful"} for the week to be played: the public status only, never whether he plays."""
+
+    state.gameday = {str(pid): str(label) for pid, label in (p.get("labels") or {}).items()}
+
+
 def _week_scored(state, snap, week, p):
     kind = p["kind"]
+    state.gameday = {}
     games = p["games"]
     played = p["points"]
     if "real" in p:
@@ -858,6 +868,7 @@ def _season_started(state, snap, week, p):
     state.recaps = {}
     state.out = {pid: pl.injury_weeks for pid, pl in snap.players.items() if pl.injury_weeks > 0 and pid in state.owner_map()}
     state.out_kind = {}
+    state.gameday = {}
     state.offseason = None
     if snap.settings.league_anchor:
         _compact_old_seasons(state, snap)
@@ -1208,7 +1219,7 @@ _HANDLERS = {
     "lineup_set": _lineup_set, "auto_manage_set": _auto_manage_set, "autosub": _autosub, "autosub_set": _autosub_set, "backup_set": _backup_set, "waiver_claim": _waiver_claim, "waiver_cancel": _waiver_cancel,
     "waiver_result": _waiver_result, "cut": _cut, "drop": _cut, "trade": _trade,
     "trade_reject": _offer_key, "trade_counter": _offer_key, "inbox_offer": _inbox_offer,
-    "inbox_response": _inbox_response, "injury": _injury, "week_scored": _week_scored,
+    "inbox_response": _inbox_response, "injury": _injury, "game_day": _game_day, "week_scored": _week_scored,
     "playoff_seeded": _playoff_seeded, "season_complete": _season_complete,
     "week_advanced": _week_advanced, "advance": _advance_requested,
     "clock_shift": _clock_shift, "real_teams": _real_teams, "real_hold": real_hold, "real_recap": _real_recap, "seat_join": _seat_join, "seat_set": _seat_set, "seat_prefs": _seat_prefs, "league_switch": _league_switch, "lock_in": _lock_in,

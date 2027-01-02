@@ -33,6 +33,8 @@ import {
   simPlayerSubline,
   simGamePreviewLine,
   simHeadshotId,
+  simGameDayLabel,
+  simInjuryStatus,
   simPlayerInitials,
   simSlotRepeatsPosition,
   type SimGlyphName,
@@ -221,7 +223,7 @@ export function SimPlayerChip({
       name={player.name}
       shortName={shortName}
       position={hidePosition ? null : player.pos}
-      injuryStatus={player.status === "out" ? "Out" : null}
+      injuryStatus={simInjuryStatus(player)}
       muted={muted}
       avatarSize={size}
       className={className}
@@ -878,13 +880,14 @@ export function SimMiniPlayer({
 }) {
   const hurt = player.status === "out";
   const bye = player.status === "bye";
+  const listed = simGameDayLabel(player);
   const body = (
     <span className={`flex w-full min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
       <PlayerAvatar playerId={simHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={size} />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <PlayerName name={player.name} className="text-xs font-bold" style={{ color: hurt || bye ? "var(--color-text-muted)" : undefined, textDecoration: hurt ? "line-through" : undefined }} />
         <span className={`flex items-center gap-1 text-caption ${align === "right" ? "justify-end" : ""}`} style={{ color: "var(--color-text-muted)" }}>
-          {hurt ? <SimToneBadge label="Out" tone="danger" /> : bye ? <SimToneBadge label="Bye" tone="warning" /> : <span className="min-w-0 break-words">{player.team ?? "FA"}</span>}
+          {hurt ? <SimToneBadge label="Out" tone="danger" /> : bye ? <SimToneBadge label="Bye" tone="warning" /> : listed ? <SimToneBadge label={listed} tone={listed === "Doubtful" ? "danger" : "warning"} /> : <span className="min-w-0 break-words">{player.team ?? "FA"}</span>}
           {extra}
         </span>
       </span>

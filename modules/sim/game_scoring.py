@@ -36,7 +36,8 @@ _MODEL_MODULES = {
     "player-model-6": "modules.sim.player_model_v6",  # frozen copy: + bounded single-game tail (STAT_CAPS, TAIL_SQUEEZE)
     "player-model-7": "modules.sim.player_model_v7",  # frozen copy: + rookie year-1 outcome variance, steady-state injuries
     "player-model-8": "modules.sim.player_model_v8",  # frozen copy: + shallower, rarer busts for top-tier players (the season low tail)
-    "player-model-9": "modules.sim.player_model",  # + teammates move together, backups inherit the lead role, real kickers, real injury rates
+    "player-model-9": "modules.sim.player_model_v9",  # frozen copy: + teammates move together, backups inherit the lead role, real kickers, real injury rates
+    "player-model-10": "modules.sim.player_model",  # + game-day status (Questionable, late scratches), real rookies, breakouts, receivers that do not move together
 }
 
 
@@ -73,6 +74,10 @@ class ScoringModel:
     # vacated starter's role) and whether the engine hands each player his NFL team's weekly ``team_shock`` (teammates move together).
     role_scheme = ""
     team_shock = False
+    # player-model-10+: the profile carries a public game-day status per week (``game_day_label``) next to the hidden availability mask.
+    game_day = False
+    # player-model-10+: {pos: (class rank 1-6, 7-12, 13+ multipliers)} on a generated dynasty rookie's projection (year-one opportunity by slot), or None.
+    rookie_fit: Any = None
 
     def week(
         self, player: Mapping[str, Any], profile: Any, week: int, rng: Any, scoring: Mapping[str, float],
@@ -163,6 +168,8 @@ class PlayerModelAdapter(ScoringModel):
         self.role_mode = str(getattr(module, "ROLE_MODE", "mult"))
         self.role_scheme = str(getattr(module, "ROLE_SCHEME", ""))
         self.team_shock = bool(getattr(module, "TEAM_SHOCK", False))
+        self.game_day = hasattr(module, "game_day_labels")
+        self.rookie_fit = getattr(module, "ROOKIE_SLOT_FIT", None)
 
     def profile(self, player, rng):
         return self._m.draw_season_profile(player, rng)
@@ -188,11 +195,41 @@ class PlayerModelAdapter(ScoringModel):
                 profile = self._m.with_role_multiplier(profile, week, role_mult)
         return float(self._m.expected_week_points(player, profile, week))
 
-    def shock(self, seed: int, team: str, week: int) -> dict[str, float]:
-        """The model's own team shocks (player-model-9+): per (seed, NFL team, week) the same numbers for every player of the team."""
+    def shock(self, seed: int, team: str, week: int, pos: str = "", rank: int = 0) -> dict[str, float]:
+        """The model's own shared normals. player-model-9: per (seed, NFL team, week) the same numbers for every player of the team. player-model-10: per
+        (seed, team, week, pass-catcher slot), and the quarterback's are the sum of his receivers' (``pos`` and ``rank`` say which slot the player holds)."""
 
+        fn = getattr(self._m, "player_shock", None)
+        if fn is not None:
+            z = fn(seed, team, week, pos, rank)
+            return {} if z is None else {"team_shock": z[0], "team_shock_yd": z[1], "team_shock_td": z[2]}
         v, y, t = self._m.team_week_shocks(seed, team, week)
         return {"team_shock": v, "team_shock_yd": y, "team_shock_td": t}
+
+    @property
+    def slot_shock(self) -> bool:
+        """player-model-10+: shared normals are per pass-catcher slot (the session ranks each team's players by position)."""
+
+        return hasattr(self._m, "player_shock")
+
+    def game_day_label(self, profile, week: int) -> str:
+        """The public game-day status of ``week`` ("" | "questionable" | "doubtful"). Says nothing about whether he plays."""
+
+        labels = getattr(profile, "game_day", ()) or ()
+        return str(labels[week - 1]) if 1 <= week <= len(labels) else ""
+
+    @staticmethod
+    def truth_out(profile, week: int) -> bool:
+        """HIDDEN: does the model keep him out of ``week``'s game with an injury? Only the engine's scoring step and the announcement that follows it may ask."""
+
+        mask = profile.games_available_mask
+        return 1 <= week <= len(mask) and not mask[week - 1] and profile.unavailable_reason[week - 1] == "injury"
+
+    @staticmethod
+    def run_after(profile, week: int) -> int:
+        """HIDDEN: calendar weeks he stays out after ``week`` (a bye inside the run counts), the length an injury is announced with."""
+
+        return calendar_weeks_out(profile, week)
 
     def healthy_profile(self, profile):
         fn = getattr(self._m, "without_injuries", None)

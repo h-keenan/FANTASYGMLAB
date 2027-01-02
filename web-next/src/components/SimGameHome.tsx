@@ -53,6 +53,7 @@ import {
   simProjText,
   simFmtRecord,
   simHeadshotId,
+  simGameDayLabel,
   simRowEdge,
   simSlotLabels,
   simTeamNameMap,
@@ -405,7 +406,7 @@ function simVersusSide(player: SimGamePlayer | null, lead: VersusLead, end: bool
     score: simShowsProjections(ctx.caps) ? simProjText(player) : simSidePoints(player),
     lead: unavailable ? "lose" : lead,
     name: <PlayerName name={player.name} className="text-label" style={{ textDecoration: player.status === "out" ? "line-through" : undefined }} />,
-    small: player.status === "out" ? <SimToneBadge label="Out" tone="danger" /> : player.status === "bye" ? <SimToneBadge label="Bye" tone="warning" /> : <span className="break-words">{player.team ?? "FA"}</span>,
+    small: player.status === "out" ? <SimToneBadge label="Out" tone="danger" /> : player.status === "bye" ? <SimToneBadge label="Bye" tone="warning" /> : simGameDayLabel(player) ? <SimToneBadge label={simGameDayLabel(player)!} tone={simGameDayLabel(player) === "Doubtful" ? "danger" : "warning"} /> : <span className="break-words">{player.team ?? "FA"}</span>,
     wrap: (content, cls) => (
       <button type="button" className={`${cls} ${end ? "" : "text-left"}`} style={{ color: "inherit" }} onClick={() => ctx.openPlayer(player)}>
         {content}

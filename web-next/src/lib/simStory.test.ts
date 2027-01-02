@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { compactSummaryText } from "./compactModule";
 import { injuryCoverageNote, injuryHistoryRows, injurySummaryParts, type InjuryRecordData } from "./playerDepthInjury";
 import { pqvRealWorld } from "./pqvContext";
-import { simOutLine, simPlayerStatusLabel, type SimStoryEntry } from "./simGame";
+import { simGameDayLabel, simInjuryStatus, simOutLine, simPlayerStatusLabel, type SimStoryEntry } from "./simGame";
 import { simStoryGroups, simStorySummaryParts, simStoryToneKey, simStoryWhen } from "./simStory";
 
 const line = (e: Partial<SimStoryEntry> & Pick<SimStoryEntry, "kind" | "season" | "week" | "text">): SimStoryEntry => ({ year: 2026 + e.season - 1, season_label: `S${e.season} ${2026 + e.season - 1}`, tone: "neutral", ...e });
@@ -43,6 +43,17 @@ describe("injury_v display", () => {
     expect(simOutLine({ out_weeks: 0 })).toBe("Out");
     expect(simPlayerStatusLabel({ status: "out", out_weeks: 9, bye_week: null, injury: "Torn ACL" })).toEqual({ label: "Torn ACL · out 9 wks", tone: "danger" });
     expect(simPlayerStatusLabel({ status: "out", out_weeks: 9, bye_week: null })).toEqual({ label: "Out 9w", tone: "danger" });
+  });
+  it("status_v: a listed player reads Questionable (yellow) or Doubtful (red) and nothing says whether he plays", () => {
+    const base = { status: "healthy" as const, out_weeks: 0, bye_week: null };
+    expect(simPlayerStatusLabel({ ...base, game_day: "questionable" })).toEqual({ label: "Questionable", tone: "warning" });
+    expect(simPlayerStatusLabel({ ...base, game_day: "doubtful" })).toEqual({ label: "Doubtful", tone: "danger" });
+    expect(simPlayerStatusLabel({ ...base, game_day: null })).toBeNull();
+    expect(simPlayerStatusLabel({ status: "out", out_weeks: 2, bye_week: null, game_day: "questionable" })?.tone).toBe("danger");
+    expect(simGameDayLabel({ status: "bye", game_day: "questionable" })).toBeNull();
+    expect(simInjuryStatus({ status: "healthy", game_day: "questionable" })).toBe("Questionable");
+    expect(simInjuryStatus({ status: "out" })).toBe("Out");
+    expect(simInjuryStatus({})).toBeNull();
   });
   it("the shared injury section reads a sim record: season labels, own coverage note", () => {
     const record: InjuryRecordData = {
