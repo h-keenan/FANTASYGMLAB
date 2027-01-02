@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FantasySimContent } from "./FantasySimContent";
@@ -85,6 +86,35 @@ describe("FantasySimContent (Season Forecast forecast)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Refresh forecast" }));
     await screen.findByLabelText("Playoff odds 62%");
     expect(api.getSimForecast).toHaveBeenCalledTimes(2);
+  });
+
+  it("a tap the instant the forecast is drawn keeps it on screen", async () => {
+    vi.mocked(api.getSimForecast).mockResolvedValueOnce(ok).mockReturnValue(new Promise(() => {}) as never);
+    // Taps inside the commit that first draws the button, before any passive effect has run.
+    let tapped = false;
+    function TapOnDraw() {
+      useLayoutEffect(() => {
+        const look = new MutationObserver(() => {
+          const button = [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").includes("Refresh forecast"));
+          if (!button || tapped) return;
+          tapped = true;
+          button.click();
+        });
+        look.observe(document.body, { childList: true, subtree: true });
+        return () => look.disconnect();
+      }, []);
+      return null;
+    }
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const before = env.IS_REACT_ACT_ENVIRONMENT;
+    render(<><TapOnDraw /><FantasySimContent leagueId="9" leagueName="Test League" /></>);
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      await waitFor(() => expect(api.getSimForecast).toHaveBeenCalledTimes(2));
+      expect(screen.getByLabelText("Playoff odds 62%")).toBeInTheDocument();
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = before;
+    }
   });
 
   it("Refresh forecast spins while the slow read runs, keeps the forecast on screen, and a second tap does not start another read", async () => {

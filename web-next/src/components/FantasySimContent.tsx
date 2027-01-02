@@ -2,7 +2,7 @@
 
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { TERMS } from "@/lib/terms";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button, ButtonLink } from "@/components/Button";
@@ -114,10 +114,9 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
   const [canCancelPick, setCanCancelPick] = useState(false);
   const phaseRef = useRef(phase);
   const refreshingRef = useRef(false);
-  useEffect(() => {
+  // Layout effects: a tap the instant the forecast is drawn must already see it, or the refresh would drop it for the loading screen.
+  useLayoutEffect(() => {
     refreshingRef.current = refreshing;
-  });
-  useEffect(() => {
     phaseRef.current = phase;
   });
   const choiceKey = simTeamChoiceKey(leagueId);
