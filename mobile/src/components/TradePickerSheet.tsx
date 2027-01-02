@@ -5,7 +5,9 @@ import Icon from './Icon';
 import AppText from './AppText';
 import Button from './Button';
 import DraftPickAssetRow from './DraftPickAssetRow';
-import Input from './Input';
+import ExpandingSearch from './ExpandingSearch';
+import { FilterTrigger, RemovableChips } from './FilterSheet';
+import { ListEmpty, ListSummary } from './ListControls';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import { SkeletonList } from './Skeleton';
@@ -17,7 +19,6 @@ import {
   activeFilterCount,
   applyLabel,
   filterSheetItems,
-  filterSummary,
   filtersEmpty,
   groupSheetItems,
   initialSheetState,
@@ -25,6 +26,7 @@ import {
   selectedItems,
   sheetReducer,
   summarizeItems,
+  type SheetCondition,
   type SheetFilters,
   type SheetItem,
 } from '../lib/tradeSheetPicker';
@@ -128,6 +130,19 @@ export default function TradePickerSheet<T = unknown>({
   const pickCount = visibleItems.length - playerCount;
   const atMax = max != null && state.selected.length >= max;
   const filterCount = activeFilterCount(state.filters);
+  const filterChips = useMemo(
+    () => [
+      ...state.filters.positions.map((position) => ({ key: position, label: position, groupLabel: 'Position' })),
+      ...state.filters.conditions.map((condition) => ({ key: condition, label: SHEET_CONDITIONS.find((o) => o.value === condition)?.label ?? condition, groupLabel: 'Condition' })),
+    ],
+    [state.filters],
+  );
+  const clearAppliedFilters = () => {
+    dispatch({ type: 'openFilters' });
+    dispatch({ type: 'clearDraft' });
+    dispatch({ type: 'applyFilters' });
+  };
+  const filterButtonRef = useRef<View>(null);
   const toneColor = sideDotColor(colors, tone);
 
   // Section headers for picks (by season); players are one flat list.
@@ -199,50 +214,31 @@ export default function TradePickerSheet<T = unknown>({
               />
             ) : null}
             <View style={styles.searchRow}>
-              <Input
-                style={styles.search}
-                placeholder={state.tab === 'picks' ? 'Search picks' : 'Search players'}
-                accessibilityLabel={state.tab === 'picks' ? 'Search picks' : 'Search players'}
+              <ExpandingSearch
+                field
                 value={state.query}
-                onChangeText={(query) => {
+                onChange={(query) => {
                   dispatch({ type: 'query', query });
                   onSearch?.(query);
                 }}
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="search"
+                label={state.tab === 'picks' ? 'Search picks' : 'Search players'}
+                placeholder={state.tab === 'picks' ? 'Search picks' : 'Search players'}
               />
-              {state.tab === 'players' ? (
-                <Pressable
-                  style={[styles.filterButton, filtersOpen && styles.filterButtonOpen]}
-                  onPress={() => dispatch({ type: filtersOpen ? 'closeFilters' : 'openFilters' })}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: filtersOpen }}
-                  accessibilityLabel={`Filters${filterCount ? ` (${filterCount})` : ''}`}
-                >
-                  <AppText style={[styles.filterButtonText, filtersOpen && { color: colors.accent }]}>Filters{filterCount ? ` (${filterCount})` : ''}</AppText>
-                </Pressable>
-              ) : null}
+              {state.tab === 'players' ? <FilterTrigger round count={filterCount} triggerRef={filterButtonRef} onPress={() => dispatch({ type: filtersOpen ? 'closeFilters' : 'openFilters' })} /> : null}
             </View>
-            {state.tab === 'players' && !filtersEmpty(state.filters) ? (
-              <View style={styles.activeFilters}>
-                <AppText style={styles.activeFiltersText} numberOfLines={1}>
-                  {filterSummary(state.filters)}
-                </AppText>
-                <Pressable
-                  onPress={() => {
-                    dispatch({ type: 'openFilters' });
-                    dispatch({ type: 'clearDraft' });
-                    dispatch({ type: 'applyFilters' });
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear filters"
-                  style={styles.clearLink}
-                >
-                  <AppText style={[styles.activeFiltersText, { color: colors.accent, fontWeight: '800' }]}>Clear</AppText>
-                </Pressable>
-              </View>
+            {state.tab === 'players' ? (
+              <RemovableChips
+                chips={filterChips}
+                onRemove={(chip) => {
+                  dispatch({ type: 'openFilters' });
+                  dispatch(chip.groupLabel === 'Position' ? { type: 'draftPosition', position: chip.key } : { type: 'draftCondition', condition: chip.key as SheetCondition });
+                  dispatch({ type: 'applyFilters' });
+                }}
+                onClear={clearAppliedFilters}
+                fallbackRef={filterButtonRef}
+              />
             ) : null}
+            <ListSummary<string> count={rows.length} position={state.tab === 'picks' ? 'PICKS' : null} />
           </View>
 
           {filtersOpen && state.draft ? (
@@ -278,7 +274,20 @@ export default function TradePickerSheet<T = unknown>({
                       <AppText style={styles.empty}>Couldn't search every player. Try again.</AppText>
                     )
                   ) : (
-                    <AppText style={styles.empty}>{state.query || !filtersEmpty(state.filters) ? `No matching ${state.tab}.` : `No ${state.tab} available.`}</AppText>
+                    state.query || !filtersEmpty(state.filters) ? (
+                      <ListEmpty
+                        query={state.query}
+                        position={state.tab === 'picks' ? 'PICKS' : null}
+                        filtersOn={filterCount}
+                        onClearSearch={() => {
+                          dispatch({ type: 'query', query: '' });
+                          onSearch?.('');
+                        }}
+                        onClearFilters={clearAppliedFilters}
+                      />
+                    ) : (
+                      <AppText style={styles.empty}>{`No ${state.tab} available.`}</AppText>
+                    )
                   )
                 }
                 renderItem={({ item: entry }) => {
@@ -475,13 +484,6 @@ function createStyles(colors: ThemeColors) {
     chipText: { flexShrink: 1, fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     controls: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
     searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    search: { flex: 1 },
-    filterButton: { minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.input, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-    filterButtonOpen: { borderColor: colors.accent },
-    filterButtonText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
-    activeFilters: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    activeFiltersText: { flexShrink: 1, fontSize: FS.label, color: colors.textSecondary },
-    clearLink: { minHeight: 44, justifyContent: 'center' },
     list: { flex: 1, paddingHorizontal: spacing.lg },
     groupLabel: { paddingTop: spacing.sm, paddingBottom: spacing.xs, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary },
     empty: { paddingVertical: spacing.xl, textAlign: 'center', color: colors.textTertiary },

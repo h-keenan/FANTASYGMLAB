@@ -5150,21 +5150,6 @@ main > header:has(> h1.sr-only:only-child) {
   gap: var(--space-sm);
   padding: 0 var(--space-md) var(--space-sm);
 }
-.tps-filter-button {
-  flex-shrink: 0;
-  min-height: var(--control-min-height);
-  padding: 0 var(--space-md);
-  font-size: var(--text-label);
-  font-weight: 800;
-  border-radius: var(--radius-control);
-  border: var(--border-width-default) solid var(--color-border-strong);
-  color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--color-surface-raised) 45%, transparent);
-}
-.tps-filter-button[aria-expanded="true"] {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
 .tps-body {
   position: relative;
   z-index: 1;

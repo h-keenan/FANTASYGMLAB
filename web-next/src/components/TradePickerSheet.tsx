@@ -27,12 +27,16 @@ import {
   selectedItems,
   sheetReducer,
   summarizeItems,
+  type SheetCondition,
   type SheetFilters,
   type SheetItem,
 } from "@/lib/tradeSheetPicker";
 import { SheetHeader } from "@/components/ui/SheetChrome";
 import { Icon } from "@/components/ui/Icon";
 import { SkeletonText } from "@/components/Skeleton";
+import { ExpandingSearch } from "@/components/ui/ExpandingSearch";
+import { FilterTrigger, RemovableChips } from "@/components/ui/FilterSheet";
+import { ListEmpty, ListSummary } from "@/components/ui/ListControls";
 
 /** Header / summary dot colour for a side: the user's own "danger" (You send) side is the shared neutral grey (never red), a "success" (You get) side stays green. */
 function sideDotColor(tone: "danger" | "success" | "neutral"): string {
@@ -125,6 +129,13 @@ export function TradePickerSheet<T = unknown>({
   const pickCount = items.length - playerCount;
   const atMax = max != null && state.selected.length >= max;
   const filterCount = activeFilterCount(state.filters);
+  const filterChips = useMemo(
+    () => [
+      ...state.filters.positions.map((position) => ({ key: position, label: position, groupLabel: "Position" })),
+      ...state.filters.conditions.map((condition) => ({ key: condition, label: SHEET_CONDITIONS.find((o) => o.value === condition)?.label ?? condition, groupLabel: "Condition" })),
+    ],
+    [state.filters],
+  );
 
   // Focus in whenever this is the visible pop-up, focus back to the trigger on close. Scroll lock is the overlay runtime's.
   const pickerVisible = !overlay.hidden;
@@ -229,51 +240,35 @@ export function TradePickerSheet<T = unknown>({
             />
           ) : null}
           <div className="flex items-center gap-2">
-            <input
-              type="search"
-              inputMode="search"
-              enterKeyHint="search"
-              aria-label={state.tab === "picks" ? "Search picks" : "Search players"}
-              placeholder={state.tab === "picks" ? "Search picks" : "Search players"}
+            <ExpandingSearch
+              field
               value={state.query}
-              onChange={(event) => {
-                dispatch({ type: "query", query: event.target.value });
-                onSearch?.(event.target.value);
+              onChange={(next) => {
+                dispatch({ type: "query", query: next });
+                onSearch?.(next);
               }}
-              className="glass-input min-w-0 flex-1 px-3 text-sm"
-              style={{ minHeight: "var(--control-min-height)", color: "var(--color-text-primary)" }}
+              label={state.tab === "picks" ? "Search picks" : "Search players"}
+              placeholder={state.tab === "picks" ? "Search picks" : "Search players"}
             />
-            {state.tab === "players" ? (
-              <button
-                ref={filterButtonRef}
-                type="button"
-                className="tps-filter-button"
-                aria-expanded={filtersOpen}
-                aria-controls={filterPanelId}
-                onClick={() => dispatch({ type: filtersOpen ? "closeFilters" : "openFilters" })}
-              >
-                Filters{filterCount ? ` (${filterCount})` : ""}
-              </button>
-            ) : null}
+            {state.tab === "players" ? <FilterTrigger round count={filterCount} buttonRef={filterButtonRef} expanded={filtersOpen} controls={filterPanelId} onClick={() => dispatch({ type: filtersOpen ? "closeFilters" : "openFilters" })} /> : null}
           </div>
-          {state.tab === "players" && !filtersEmpty(state.filters) ? (
-            <p className="flex items-center gap-2 text-xs" style={{ color: "var(--color-text-secondary)" }}>
-              <span className="min-w-0 truncate">{filterSummary(state.filters)}</span>
-              <button
-                type="button"
-                className="tap-link shrink-0 font-bold"
-                style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
-                aria-label="Clear filters"
-                onClick={() => {
-                  dispatch({ type: "openFilters" });
-                  dispatch({ type: "clearDraft" });
-                  dispatch({ type: "applyFilters" });
-                }}
-              >
-                Clear
-              </button>
-            </p>
+          {state.tab === "players" ? (
+            <RemovableChips
+              chips={filterChips}
+              onRemove={(chip) => {
+                dispatch({ type: "openFilters" });
+                dispatch(chip.groupLabel === "Position" ? { type: "draftPosition", position: chip.key } : { type: "draftCondition", condition: chip.key as SheetCondition });
+                dispatch({ type: "applyFilters" });
+              }}
+              onClear={() => {
+                dispatch({ type: "openFilters" });
+                dispatch({ type: "clearDraft" });
+                dispatch({ type: "applyFilters" });
+              }}
+              fallbackFocus={filterButtonRef}
+            />
           ) : null}
+          <ListSummary<string> count={visible.length} position={state.tab === "picks" ? "PICKS" : null} />
         </div>
 
         <div className="tps-body">
@@ -287,7 +282,15 @@ export function TradePickerSheet<T = unknown>({
                       ? <RefreshFailedStrip text="Couldn't search every player." onRetry={onRetrySearch} testId="picker-search-failed" />
                       : "Couldn't search every player. Try again."
                     : state.query || !filtersEmpty(state.filters)
-                      ? `No matching ${state.tab}.`
+                      ? (
+                        <ListEmpty
+                          query={state.query}
+                          position={state.tab === "picks" ? "PICKS" : null}
+                          filtersOn={filterCount}
+                          onClearSearch={() => { dispatch({ type: "query", query: "" }); onSearch?.(""); }}
+                          onClearFilters={() => { dispatch({ type: "openFilters" }); dispatch({ type: "clearDraft" }); dispatch({ type: "applyFilters" }); }}
+                        />
+                      )
                       : `No ${state.tab} available.`}
               </li>
             ) : (

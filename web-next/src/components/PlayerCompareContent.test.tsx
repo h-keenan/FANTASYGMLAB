@@ -111,10 +111,10 @@ describe("PlayerCompareContent", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Player B: choose a player" }));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Filters (1)" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Filters, 1 on" })).toBeInTheDocument();
     // WR is pre-selected, so the QB is hidden until the filter is cleared.
     expect(within(dialog).queryByRole("button", { name: "Choose Qb Nine" })).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Clear" }));
     expect(within(dialog).getByRole("button", { name: "Choose Qb Nine" })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Choose Qb Nine" }));
 
@@ -129,7 +129,7 @@ describe("PlayerCompareContent", () => {
     render(<PlayerCompareContent leagueId="L1" leagueName="Dynasty Overlords" playerA={PLAYER_A} initialPlayerB={null} pool={POOL} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Player B: choose a player" }));
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "beck" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Search/ }), { target: { value: "beck" } });
 
     expect(await screen.findByRole("button", { name: "Choose Carson Beck" })).toBeInTheDocument();
     expect(api.searchLeaguePlayers).toHaveBeenCalledWith("L1", "beck", "Dynasty");

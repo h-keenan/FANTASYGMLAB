@@ -14,7 +14,7 @@ export default function Input({
   invalid = false,
   style,
   ...rest
-}: TextInputProps & { invalid?: boolean; style?: StyleProp<TextStyle> }) {
+}: TextInputProps & { invalid?: boolean; style?: StyleProp<TextStyle>; ref?: React.Ref<TextInput> }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (

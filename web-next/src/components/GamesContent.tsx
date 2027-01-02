@@ -1,5 +1,6 @@
 "use client";
 
+import { ExpandingSearch } from "@/components/ui/ExpandingSearch";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { percentColorVar } from "@/lib/verdictToneCss";
@@ -15,7 +16,6 @@ import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
-import { Input } from "@/components/Input";
 import { RankingRow } from "@/components/LeagueRankingsContent";
 import { ViewTabs } from "@/components/ui/ViewTabs";
 import { PageControlsRow } from "@/components/ui/PageControls";
@@ -362,14 +362,7 @@ function WhatIfSection({ leagueId, lens, data }: { leagueId: string; lens: Valua
         ))}
         {adds.length < MAX_PLAYERS ? (
           <>
-            <Input
-              aria-label="Search players to add"
-              placeholder="Search players to add"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-              }}
-            />
+            <ExpandingSearch field value={search} onChange={setSearch} label="Search players to add" />
             {matches.map((player) => (
               <PlayerRow
                 key={player.player_id}

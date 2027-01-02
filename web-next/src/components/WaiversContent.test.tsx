@@ -546,9 +546,9 @@ describe("WaiversContent", () => {
 
   it("Explore tab shows the searchable free-agent list", () => {
     renderOpen(<WaiversContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
-    expect(screen.queryByPlaceholderText("Search free agents")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Search free agents")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Explore" }));
-    expect(screen.getByPlaceholderText("Search free agents")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search free agents")).toBeInTheDocument();
   });
 
   it("Watchlist tab lists Watchlist that are free agents", async () => {
@@ -606,26 +606,25 @@ describe("WaiversContent", () => {
     const { unmount } = renderOpen(<WaiversContent leagueName="IDP" data={{ ...BASE_RESPONSE, idp_players: idp }} />);
     fireEvent.click(screen.getByRole("tab", { name: "Explore" }));
     expect(screen.queryByText("Free Edge")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "DL" }));
+    fireEvent.click(screen.getByRole("tab", { name: "DL" }));
     expect(screen.getByText("Free Edge")).toBeInTheDocument();
     unmount();
 
     renderOpen(<WaiversContent leagueName="Std" data={BASE_RESPONSE} />);
     fireEvent.click(screen.getByRole("tab", { name: "Explore" }));
-    expect(screen.queryByRole("button", { name: "DL" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "DL" })).not.toBeInTheDocument();
   });
 
-  it("filters Explore with the shared 44px position Chip row (Any selected by default) and keeps search", () => {
+  it("filters Explore with the one position control (All selected by default) and keeps search", () => {
     renderOpen(<WaiversContent leagueName="L" data={BASE_RESPONSE} />);
     fireEvent.click(screen.getByRole("tab", { name: "Explore" }));
-    const group = screen.getByRole("group", { name: "Position" });
-    const chips = within(group).getAllByTestId("waiver-position-chip");
-    expect(chips.map((c) => c.textContent)).toEqual(["Any", "QB", "RB", "WR", "TE", "K"]);
-    expect(within(group).getByRole("button", { name: "Any" })).toHaveAttribute("aria-pressed", "true");
-    for (const chip of chips) expect(chip).toHaveClass("kit-chip");
-    fireEvent.click(within(group).getByRole("button", { name: "RB" }));
-    expect(within(group).getByRole("button", { name: "RB" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByPlaceholderText("Search free agents")).toBeInTheDocument();
+    const group = screen.getByRole("tablist", { name: "Position" });
+    const tabs = within(group).getAllByRole("tab");
+    expect(tabs.map((c) => c.textContent)).toEqual(["All", "QB", "RB", "WR", "TE", "K"]);
+    expect(within(group).getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(within(group).getByRole("tab", { name: "RB" }));
+    expect(within(group).getByRole("tab", { name: "RB" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("Search free agents")).toBeInTheDocument();
   });
 });
 
@@ -826,7 +825,7 @@ describe("WaiversContent surfaced computed fields", () => {
     it("asks the server for free agents only, under the league's lens, and shows a deeper match", async () => {
       const spy = vi.spyOn(api, "searchLeaguePlayers").mockResolvedValue(rankings([deep]));
       openExplore();
-      fireEvent.change(screen.getByPlaceholderText("Search free agents"), { target: { value: "Deep" } });
+      fireEvent.change(screen.getByLabelText("Search free agents"), { target: { value: "Deep" } });
       expect(await screen.findByText("Deep Cut")).toBeInTheDocument();
       expect(spy).toHaveBeenCalledWith("L9", "Deep", "Non-Dynasty", undefined, true);
       spy.mockRestore();
@@ -836,9 +835,9 @@ describe("WaiversContent surfaced computed fields", () => {
       const spy = vi.spyOn(api, "searchLeaguePlayers").mockResolvedValue(rankings([deep]));
       const data = { ...BASE_RESPONSE, droppable_players: { players: [{ ...DROP_SUGGESTION.drop, player_id: "deep9" }], total: 1, protected_count: 0, candidates_checked: 1, locked_count: 0 } } as unknown as WaiversResponse;
       openExplore({}, data);
-      fireEvent.change(screen.getByPlaceholderText("Search free agents"), { target: { value: "Deep" } });
+      fireEvent.change(screen.getByLabelText("Search free agents"), { target: { value: "Deep" } });
       await waitFor(() => expect(spy).toHaveBeenCalled());
-      await screen.findByText("No free agents match.");
+      await screen.findByText("No players named \u201cDeep\u201d");
       expect(screen.queryByText("Deep Cut")).not.toBeInTheDocument();
       spy.mockRestore();
     });
@@ -847,22 +846,24 @@ describe("WaiversContent surfaced computed fields", () => {
       let reject: (e: Error) => void = () => {};
       const spy = vi.spyOn(api, "searchLeaguePlayers").mockImplementation(() => new Promise((_, r) => { reject = r; }));
       openExplore();
-      fireEvent.change(screen.getByPlaceholderText("Search free agents"), { target: { value: "Zzzz" } });
+      fireEvent.change(screen.getByLabelText("Search free agents"), { target: { value: "Zzzz" } });
       expect(await screen.findByRole("status", { name: "Loading matching free agents" })).toBeInTheDocument();
-      expect(screen.queryByText("No free agents match.")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("list-empty")).not.toBeInTheDocument();
       await waitFor(() => expect(spy).toHaveBeenCalled());
       reject(new Error("offline"));
       expect(await screen.findByTestId("waiver-search-failed")).toBeInTheDocument();
-      expect(screen.queryByText("No free agents match.")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("list-empty")).not.toBeInTheDocument();
       spy.mockRestore();
     });
 
     it("draws a long wire a page at a time", () => {
       const many = Array.from({ length: 130 }, (_, i) => player({ player_id: `fa${i}`, name: `Free Agent ${i}`, score: 1000 - i }));
       openExplore({}, { ...BASE_RESPONSE, players: many });
-      expect(screen.getByText("Showing 60 of 130 available players.")).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Show more" }));
-      expect(screen.getByText("Showing 120 of 130 available players.")).toBeInTheDocument();
+      expect(screen.getByText("130 players")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Show 60 more" }));
+      expect(screen.getByRole("button", { name: "Show 10 more" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Show 10 more" }));
+      expect(screen.queryByRole("button", { name: /Show \d+ more/ })).not.toBeInTheDocument();
     });
   });
 });

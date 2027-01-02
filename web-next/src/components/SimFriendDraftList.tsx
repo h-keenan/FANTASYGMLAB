@@ -1,5 +1,6 @@
 "use client";
 
+import { ListToolbar } from "@/components/ui/ListControls";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -192,8 +193,11 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
                 ))}
               </Surface>
             )}
-            <Input value={q} placeholder="Search players" aria-label="Search players" onChange={(e) => setQ(e.target.value)} />
-            <SegmentedControl ariaLabel="Position" options={FA_POSITIONS.map((o) => ({ key: o.key || "all", label: o.label }))} active={pos || "all"} onChange={(k) => setPos(k === "all" ? "" : k)} />
+            <ListToolbar
+              search={{ value: q, onChange: setQ, label: "Search players" }}
+              position={{ ariaLabel: "Position", options: FA_POSITIONS.map((o) => ({ value: o.key, label: o.label })), active: pos, onChange: setPos }}
+              testId="friend-draft-toolbar"
+            />
             {full ? <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>{FRIEND_DRAFT_LIST_FULL}</p> : null}
             {searchError ? <ErrorState compact message={searchError} onRetry={() => { setSearchError(""); setSearchTry((n) => n + 1); }} /> : found === null ? <SkeletonCard lines={3} /> : (
               <Surface padding="none">

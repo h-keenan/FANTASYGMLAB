@@ -341,14 +341,14 @@ describe("players", () => {
     render(<SimLeaguePlayers id={ID} />);
     await screen.findByText("Player 0");
     apiMock.getLeagueFreeAgents.mockRejectedValueOnce({ status: 500, message: "Request failed" });
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show 25 more" }));
     await waitFor(() => expect(apiMock.getLeagueFreeAgents).toHaveBeenLastCalledWith(ID, expect.objectContaining({ page: 2 })));
     const second = { ...first, page: 2, items: Array.from({ length: 25 }, (_, i) => ({ ...first.items[0], id: `q${i}`, name: `Later ${i}` })) };
     apiMock.getLeagueFreeAgents.mockResolvedValueOnce(second);
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await waitFor(() => expect(apiMock.getLeagueFreeAgents).toHaveBeenLastCalledWith(ID, expect.objectContaining({ page: 2 })));
     expect(await screen.findByText("Later 0")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show \d+ more$/ })).toBeNull();
   });
 });
 

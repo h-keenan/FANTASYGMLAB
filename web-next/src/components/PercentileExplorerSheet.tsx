@@ -1,11 +1,11 @@
 "use client";
 
+import { ExpandingSearch } from "@/components/ui/ExpandingSearch";
 import { Icon } from "@/components/ui/Icon";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { useExplorerLeague } from "@/context/ExplorerLeagueContext";
 import { EmptyState } from "@/components/EmptyState";
-import { Input } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { api } from "@/lib/api";
@@ -389,15 +389,7 @@ export function PercentileExplorerSheet({
                 )
                     ) : tab.key === "find" ? (
                 <section className="pe-search" aria-label="Add a player to the chart">
-                  <Input
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={pool === "all" ? "Search any player to add" : `Search ${positionLabel || "position"} players to add`}
-                    aria-label="Search players to add to the chart"
-                    autoComplete="off"
-                    className="pe-search-input"
-                  />
+                  <ExpandingSearch field value={query} onChange={setQuery} label="Search players to add to the chart" />
                   {query.trim().length >= 2 ? (
                     results.length > 0 ? (
                       <PlayerList players={results} format={data.format} meId={me.player_id} comparisonId={comparison?.player_id} rosterIds={rosterIds} onPick={(player) => { pick(player); setQuery(""); }} />

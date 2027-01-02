@@ -31,7 +31,7 @@ describe("waiver row copy", () => {
     for (const text of [...Object.values(WAIVER_ROW_COPY), waiverRowSub({ position: "WR", team: "CIN" })]) expect(text).not.toContain("\u2014");
   });
   it("labels the Any position chip and names the sheet", () => {
-    expect(waiverPositionChipLabel("ALL")).toBe("Any");
+    expect(waiverPositionChipLabel("ALL")).toBe("All");
     expect(waiverPositionChipLabel("TE")).toBe("TE");
     expect(waiverSheetTitle("  ")).toBe("Player");
     expect(waiverSheetTitle("J. Chase")).toBe("J. Chase");

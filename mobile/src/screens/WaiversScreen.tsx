@@ -22,12 +22,11 @@ import FreshnessLabel from '../components/FreshnessLabel';
 import PlayerName from '../components/PlayerName';
 import { isEspnLeagueId, leaguePlatformName, leaguePlatformUrl } from '../lib/leaguePlatform';
 import GlassCard from '../components/GlassCard';
-import Input from '../components/Input';
 import { sharedBidNote, sharedDropCandidate } from '../lib/waiverGroups';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedControl from '../components/SegmentedControl';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
-import { WAIVER_COPY, WAIVER_ROW_COPY, WAIVER_TAB_LABELS, waiverPositionChipLabel } from '../lib/waiverHeroView';
+import { WAIVER_COPY, WAIVER_TAB_LABELS, waiverPositionChipLabel } from '../lib/waiverHeroView';
 import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from '../lib/waiverPickView';
 import { Collapse } from '../components/Presence';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
@@ -40,7 +39,7 @@ import ErrorState from '../components/ErrorState';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { fetchMissingPlayersById } from '../lib/leaguePlayerSearch';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
-import Chip from '../components/Chip';
+import { ListEmpty, ListToolbar } from '../components/ListControls';
 import FilterDropdownButton from '../components/FilterDropdownButton';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import GridBackground from '../components/GridBackground';
@@ -535,11 +534,6 @@ export default function WaiversScreen({ route, navigation }: Props) {
         </View>
         {tab === 'explore' ? (
           <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.positionChips} accessibilityLabel={WAIVER_ROW_COPY.positionFilter} testID="waiver-position-chips" {...swipeLockProps}>
-              {positionOptions.map((pos) => (
-                <Chip key={pos} label={waiverPositionChipLabel(pos)} selected={position === pos} onPress={() => setPosition(pos)} testID="waiver-position-chip" />
-              ))}
-            </ScrollView>
             <ViewModeToggle value={viewMode} onChange={setViewMode} />
           </>
         ) : null}
@@ -706,19 +700,18 @@ export default function WaiversScreen({ route, navigation }: Props) {
               </View>
             ) : tab === 'explore' ? (
               <View>
-                <GlassCard style={styles.discoveryCard}>
-                  <Input
-                    placeholder="Search free agents"
-                    value={search}
-                    onChangeText={setSearch}
-                    autoCapitalize="none"
+                <View style={styles.discoveryCard}>
+                  <ListToolbar
+                    search={{ value: search, onChange: setSearch, label: 'Search free agents' }}
+                    position={{ options: positionOptions.map((pos) => ({ value: pos, label: waiverPositionChipLabel(pos) })), active: position, onChange: setPosition }}
+                    testID="waiver-toolbar"
                   />
-                </GlassCard>
+                </View>
                 {searchState.failed ? (
                   <RefreshFailedStrip text="Couldn't search every free agent." onRetry={() => setSearchAttempt((n) => n + 1)} testID="waiver-search-failed" />
                 ) : null}
                 {waiverBoard ? (
-                  <ExploreAllHeader board={waiverBoard} count={filtered.length} sort={exploreSort} onSort={setExploreSort} />
+                  <ExploreAllHeader board={waiverBoard} count={searchState.pending || searchState.failed ? null : filtered.length} position={position} sort={exploreSort} onSort={setExploreSort} />
                 ) : (
                   <SectionTitle icon="players" topic="waivers">{WAIVER_COPY.allFreeAgents}</SectionTitle>
                 )}
@@ -750,16 +743,11 @@ export default function WaiversScreen({ route, navigation }: Props) {
             !showBody ? null : tab === 'explore' && searchState.pending ? (
               <SkeletonList label="matching free agents" count={3} />
             ) : tab === 'explore' && searchState.failed ? null : tab === 'explore' ? (
-              <EmptyState
-                icon="search-outline"
-                title="No free agents match"
-                subtitle="Try a different search term or position filter."
-                actionLabel="Clear filters"
-                onPressAction={() => {
-                  setSearch('');
-                  setPosition('ALL');
-                }}
-              />
+              position === 'ALL' && !search.trim() ? (
+                <EmptyState icon="search-outline" title="No free agents right now" />
+              ) : (
+                <ListEmpty query={search} position={position} filtersOn={position === 'ALL' ? 0 : 1} onClearSearch={() => setSearch('')} onClearFilters={() => setPosition('ALL')} />
+              )
             ) : tab === 'watchlist' && targetIds !== null && !targetsFailed && !watched.pending && !watched.failed ? (
               <EmptyState
                 icon="bookmark-outline"
@@ -1104,7 +1092,7 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.sm,
     lineHeight: 20,
   },
-  discoveryCard: { marginHorizontal: spacing.lg, marginBottom: spacing.md, gap: spacing.sm },
+  discoveryCard: { marginHorizontal: spacing.lg, marginBottom: spacing.md },
   // Position used to be a full row of always-expanded pills — now one
   // compact dropdown button (FilterDropdownButton), matching Players'
   // treatment of the same filter pattern.
@@ -1162,7 +1150,6 @@ function createStyles(colors: ThemeColors) {
   secondaryBoard: { marginTop: 0 },
   moreCount: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
   listFilterRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  positionChips: { gap: spacing.sm, paddingVertical: spacing.xs },
   secondaryCaption: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18, marginBottom: spacing.md },
   // Name line first (full width), value + chips on a second line, so names
   // never truncate to "Ja…" on phones.

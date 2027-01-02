@@ -1,3 +1,4 @@
+import ExpandingSearch from '../components/ExpandingSearch';
 import { percentColor, toneColor as sharedToneColor } from '../lib/verdictToneTheme';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { usePullRefresh } from '../lib/usePullRefresh';
@@ -18,7 +19,6 @@ import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import GridBackground from '../components/GridBackground';
-import Input from '../components/Input';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
 import PremiumLock from '../components/PremiumLock';
 import SectionHeading from '../components/SectionHeading';
@@ -338,13 +338,7 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
         ))}
         {adds.length < MAX_PLAYERS ? (
           <>
-            <Input
-              accessibilityLabel="Search players to add"
-              placeholder="Search players to add"
-              value={search}
-              onChangeText={setSearch}
-              autoCorrect={false}
-            />
+            <ExpandingSearch field value={search} onChange={setSearch} label="Search players to add" />
             {searchState.pending ? <SkeletonList label="matching players" count={2} /> : null}
             {searchState.failed ? (
               <RefreshFailedStrip text="Couldn't search every player." onRetry={() => setSearchAttempt((n) => n + 1)} testID="games-search-failed" />
