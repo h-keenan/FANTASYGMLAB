@@ -23,7 +23,7 @@ from modules.sim.game_types import GameSettings
 
 EASTERN = ZoneInfo("America/New_York")
 TYPES = ("auto", "live")
-SECONDS_CHOICES = (30, 60, 90, 120)
+SECONDS_CHOICES = (15, 30, 45, 60, 90, 120, 180, 300)
 DEFAULT_SECONDS = 90
 MIN_LEAD_SECONDS = 120  # a start time must be at least this far away when it is set
 MAX_LEAD_DAYS = 400
@@ -153,12 +153,19 @@ def manual_text(fallback: str | None) -> str:
     return f"{base} If nobody does, it starts by itself {eastern_text(parse_time(fallback))}." if fallback else base
 
 
+def pick_time(seconds: int) -> str:
+    """"45 seconds", "90 seconds", then "2 minutes", "3 minutes"."""
+
+    s = int(seconds)
+    return f"{s} seconds" if s < 120 or s % 60 else f"{s // 60} minutes"
+
+
 def say(draft: Mapping[str, Any] | None) -> str:
     if not draft:
         return AUTO_TEXT
     if is_manual(draft):
-        return f"Live draft, the commissioner starts it, {draft['seconds']} seconds a pick"
-    return f"Live draft, {eastern_text(parse_time(draft['start_at']))}, {draft['seconds']} seconds a pick"
+        return f"Live draft, the commissioner starts it, {pick_time(draft['seconds'])} a pick"
+    return f"Live draft, {eastern_text(parse_time(draft['start_at']))}, {pick_time(draft['seconds'])} a pick"
 
 
 def view(row: Mapping[str, Any], *, editable: bool = False) -> dict[str, Any]:
@@ -175,7 +182,7 @@ def options() -> dict[str, Any]:
     return {"types": [{"id": "live", "text": "Live draft: everyone picks their own players in a draft room, one at a time. AI teams fill empty seats."},
                       {"id": "auto", "text": "Automatic: the computer drafts every team for you in seconds when the league starts."}], "default_type": "live",
             "whens": [{"id": "manual", "text": "When I start it"}, {"id": "set", "text": "At a set time"}], "default_when": "manual",
-            "seconds": [{"id": s, "text": f"{s} seconds a pick"} for s in SECONDS_CHOICES], "default_seconds": DEFAULT_SECONDS,
+            "seconds": [{"id": s, "text": f"{pick_time(s)} a pick"} for s in SECONDS_CHOICES], "default_seconds": DEFAULT_SECONDS,
             "start": "For a set time send when set with start_local (Eastern, like 2027-08-28 19:00) or start_at (ISO), and the draft must finish before the first kickoff. "
                      "Send when manual and no time to start it yourself from the draft room.",
             "order": "Random by default, or set by the commissioner with draft_order before the draft starts."}

@@ -280,7 +280,7 @@ def test_pause_keeps_the_remaining_time_and_undo_works_only_while_paused_and_tim
     assert post(env, "host", lid, "add-time", seconds=30)["ok"]
     assert get(env, "host", lid, "/poll")["clock"]["ends_at"] == now_s + 90
     assert post(env, "host", lid, "add-time", seconds=30)["reason"] == "time_already_added"
-    assert env.client.post(f"/v1/sim/leagues/{lid}/draft/add-time", json={"seconds": 45}, headers=hdr("host")).status_code == 422
+    assert env.client.post(f"/v1/sim/leagues/{lid}/draft/add-time", json={"seconds": 50}, headers=hdr("host")).status_code == 422
     lines = changes_of(env, lid)
     assert any("paused the draft" in l for l in lines) and any("took back pick 1" in l for l in lines) and any("added 30 seconds" in l for l in lines)
     assert all("—" not in l and "–" not in l for l in lines)
@@ -368,6 +368,11 @@ def test_a_person_who_misses_two_picks_in_a_row_goes_on_autopick_until_they_come
     assert post(env, away, lid, "queue", pids=[])["ok"]
     assert not state_of(env, lid).room["auto"].get(tid) and tid not in state_of(env, lid).room["missed"]
     assert post(env, away, lid, "auto", on=True)["auto"] is True and state_of(env, lid).room["auto"][tid]
+    # autopick they turned on themselves stays on: a queue change or a tap that comes too late does not end it, only the toggle does
+    assert post(env, away, lid, "queue", pids=[])["ok"] and state_of(env, lid).room["auto"][tid]
+    if room_rules_on(state_of(env, lid), snap) != tid:
+        assert post(env, away, lid, "pick", command_id="late-tap-0001", pid=best_fit(env, lid, away))["ok"] is False
+        assert state_of(env, lid).room["auto"][tid]
     assert post(env, away, lid, "auto", on=False)["auto"] is False and not state_of(env, lid).room["auto"].get(tid)
     assert env.client.post(f"/v1/sim/leagues/{lid}/draft/auto", json={"on": "yes"}, headers=hdr(away)).status_code == 422
 
@@ -528,7 +533,7 @@ def test_the_commissioner_chooses_the_draft_in_the_lobby_and_everybody_sees_it()
     join(env, code)
     assert "draft" not in env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("ann")).json()["lobby"]["rules"]  # nothing chosen: the answer is what it always was
     for bad in ({"type": "live"}, {"type": "live", "start_at": "2027-01-04T12:00:30Z"}, {"type": "live", "start_at": "2026-01-01T00:00:00Z"},
-                {"type": "live", "start_at": "2027-01-04T14:00:00Z", "seconds": 45}, {"type": "sometimes"}, {"type": "auto", "seconds": 60},
+                {"type": "live", "start_at": "2027-01-04T14:00:00Z", "seconds": 50}, {"type": "sometimes"}, {"type": "auto", "seconds": 60},
                 {"type": "live", "start_at": "2029-01-04T14:00:00Z"}, {"type": "live", "start_local": "2027-03-14 02:30"}, {"nonsense": 1}):
         assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json={"draft": bad}, headers=hdr("host")).status_code == 422, bad
     assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json={"draft": {"type": "live", "start_at": "2027-01-04T14:00:00Z"}}, headers=hdr("ann")).json()["reason"] == "not_host"
@@ -539,11 +544,11 @@ def test_the_commissioner_chooses_the_draft_in_the_lobby_and_everybody_sees_it()
         d = env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr(who)).json()["lobby"]["rules"]["draft"]
         assert d["type"] == "live" and d["seconds"] == 90 and d["start_at"] == "2027-01-04T14:00:00Z" and d["start_text"] == "Monday, Jan 4 at 9:00 AM ET"
     assert edit(env, code, draft={"type": "live", "start_at": "2027-01-04T14:00:00Z"})["changed"] == []
-    assert edit(env, code, draft={"seconds": 120})["changed"][0]["to_text"].endswith("120 seconds a pick")
+    assert edit(env, code, draft={"seconds": 120})["changed"][0]["to_text"].endswith("2 minutes a pick")
     assert edit(env, code, playoff_teams=6)["ok"] and env.lobby.tables["sim_lobbies"][0]["rules"]["draft"]["seconds"] == 120  # other rule edits keep it
     assert any("Draft from" in c["summary"] for c in env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("ann")).json()["lobby"]["changes"] if "summary" in c)
     options = env.client.get("/v1/sim/leagues/draft/options", headers=hdr("host")).json()
-    assert options["ok"] and options["default_seconds"] == 90 and [s["id"] for s in options["seconds"]] == [30, 60, 90, 120]
+    assert options["ok"] and options["default_seconds"] == 90 and [s["id"] for s in options["seconds"]] == [15, 30, 45, 60, 90, 120, 180, 300]
     out = edit(env, code, draft={"type": "auto"})
     assert out["ok"] and "draft" not in env.lobby.tables["sim_lobbies"][0]["rules"]
     assert edit(env, code, draft={"type": "live", "start_at": "2027-01-04T14:00:00Z"})["ok"]
@@ -603,6 +608,53 @@ def test_the_queue_can_be_added_to_removed_from_and_reordered_and_players_taken_
     assert env.client.get(f"/v1/sim/leagues/{lid}/draft", headers=hdr("stranger")).json()["reason"] == "league_not_found"
 
 
+def test_autopick_can_be_turned_on_before_the_draft_and_survives_queue_changes_a_late_tap_and_an_undo():
+    env, lid, users = draft_league(people=2, teams=12)
+    at(env, GO - timedelta(minutes=5))
+    me, tid = "u1", tid_of(env, lid, "u1")
+    assert state_of(env, lid).room["state"] == "scheduled"
+    assert post(env, me, lid, "auto", on=True)["auto"] is True
+    wanted = get(env, me, lid)["best"]["items"][20]["id"]
+    assert post(env, me, lid, "queue", pids=[wanted])["ok"] and get(env, me, lid)["you"]["auto"] is True
+    snap, now = core.get_snapshot(env.store, lid), GO
+    for _ in range(400):
+        now += timedelta(seconds=1)
+        at(env, now)
+        state = live_draft.evaluate(env.store, env.store.get(lid), snap, now)
+        mine = [p for p in state.picks if p["team"] == tid]
+        if mine:
+            break
+        if room_rules_on(state, snap) == tid:
+            assert state.room["due"] - state.room["from"] == draft_room.AI_PAUSE  # nobody waits for the whole clock
+        if room_rules_on(state, snap) == tid_of(env, lid, "host"):
+            assert post(env, "host", lid, "pick", command_id=f"host-{state.pick_index:05d}-k", pid=best_fit(env, lid, "host"))["ok"]
+    assert mine[0]["pid"] == wanted
+    assert post(env, "host", lid, "pause")["ok"]
+    while [p for p in state_of(env, lid).picks if p["team"] == tid]:
+        assert post(env, "host", lid, "undo")["ok"]
+    assert state_of(env, lid).room["auto"][tid] == draft_room.KEPT  # taking the pick back does not turn it off
+
+
+def test_the_commissioner_changes_the_time_per_pick_while_the_draft_is_paused():
+    env, lid, users = draft_league(people=2, teams=12, seconds=60)
+    at(env, GO + timedelta(seconds=1))
+    assert get(env, "host", lid, "/poll")["ok"]
+    assert post(env, "host", lid, "settings", seconds=180)["reason"] == "pause_for_time"
+    assert post(env, "host", lid, "pause")["ok"]
+    can = get(env, "host", lid)["commissioner"]["can"]
+    assert can["pick_time"] is True and can["settings"] is False
+    out = post(env, "host", lid, "settings", seconds=180)
+    assert out["changed"] == ["The commissioner changed the draft to 3 minutes a pick."]
+    assert post(env, "host", lid, "settings", seconds=45, when="manual")["reason"] == "already_started"
+    assert post(env, "u1", lid, "settings", seconds=45)["reason"] == "not_host"
+    room = state_of(env, lid).room
+    snap = core.get_snapshot(env.store, lid)
+    tid = draft_room.on_clock(state_of(env, lid), snap)
+    assert room["seconds"] == 180 and room["left"] == draft_room.span(room, state_of(env, lid), tid)
+    assert post(env, "host", lid, "resume")["ok"]
+    assert replayed(env, lid).room == state_of(env, lid).room
+
+
 def test_autopick_takes_the_persons_queue_first_then_the_best_player_that_fits():
     env, lid, users = draft_league(people=2, teams=12)
     snap = core.get_snapshot(env.store, lid)
@@ -643,11 +695,11 @@ def test_start_now_waits_until_everybody_is_in_the_room_and_the_commissioner_can
     room = get(env, "host", lid)
     assert room["draft"]["seconds"] == 30 and room["draft"]["start_at"] == "2027-01-04T15:00:00Z" and [o["team_id"] for o in room["order"]][:3] == [tid_of(env, lid, u) for u in
         [next(u for u in users if friend_ref(lid, u) == r) for r in ordered]]
-    assert env.client.post(f"/v1/sim/leagues/{lid}/draft/settings", json={"seconds": 45}, headers=hdr("host")).status_code == 422
+    assert env.client.post(f"/v1/sim/leagues/{lid}/draft/settings", json={"seconds": 50}, headers=hdr("host")).status_code == 422
     assert post(env, "u1", lid, "settings", seconds=60)["reason"] == "not_host"
     assert post(env, "host", lid, "start")["ok"]
     assert get(env, "host", lid, "/poll")["state"] == "live" and post(env, "host", lid, "start")["reason"] == "already_started"
-    assert post(env, "host", lid, "settings", seconds=60)["reason"] == "already_started"
+    assert post(env, "host", lid, "settings", seconds=60)["reason"] == "pause_for_time"
     log = changes_of(env, lid)
     assert "The commissioner started the draft early." in log and any("30 seconds a pick" in l for l in log) and all("—" not in l for l in log)
 
