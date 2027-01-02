@@ -10,6 +10,7 @@ import { Surface } from '../kit';
 import { FriendGlyph } from './FriendGlyph';
 import { useFriendsCount } from './useFriends';
 import { useThemeMode } from '../../context/ThemeModeContext';
+import { useSettleSource } from '../../lib/useSettle';
 import { SOCIAL_TITLE, socialIconLabel } from '../../lib/simSocial';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { FS, radii, spacing, type ThemeColors } from '../../theme';
@@ -19,6 +20,8 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 /** The Social row on the profile. Nothing while friends are off. */
 export function FriendsProfileRow() {
   const { status, total } = useFriendsCount();
+  // The screen waits for this row (on, off or failed all count as an answer) so it never pushes the rows below it down when it lands.
+  useSettleSource(status !== 'pending');
   const navigation = useNavigation<Nav>();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);

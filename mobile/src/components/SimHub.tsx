@@ -21,6 +21,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { FriendGlyphName } from '../lib/friendGlyphs';
 import { GAUNTLET_PATH } from '../lib/simGauntlet';
 import { simCanManageGames, simFreeSeasonLine, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
+import { SkeletonPlayerRow, SkeletonTile } from './Skeleton';
 import { HOME_LIST_TITLE, HOME_PLAY_TITLE, HOME_SEE_ALL, HOME_SEE_LESS, HOME_TURN_TITLE, simHomeModel, type HomeIcon, type HomeSources, type HomeTag, type HomeTarget, type HomeTile, type HomeTileKey } from '../lib/simHomePage';
 import { simHubEmptyHint, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from '../lib/simHubPresets';
 import { disabledOpacity, spacing, type ThemeColors, FS } from '../theme';
@@ -124,13 +125,27 @@ export default function SimHub({
     </View>
   ) : null;
 
+  // A switch that has not answered keeps its tile's place (after the screen's short wait), so the tiles after it do not jump when it lands.
+  const held = (key: HomeTileKey): boolean =>
+    key === 'daily' ? home.daily.status === 'pending' : key === 'ranked' ? home.ranked.status === 'pending' : key === 'friends' ? home.lobbies.status === 'pending' : key === 'gauntlet' ? home.gauntlet.status === 'pending' : false;
+  const placed = (['daily', 'ranked', 'friends', 'solo', 'gauntlet'] as HomeTileKey[]).flatMap((key): { key: HomeTileKey; tile: HomeTile | null }[] => {
+    if (held(key)) return [{ key, tile: null }];
+    const tile = model.tiles.find((t) => t.key === key);
+    return tile ? [{ key, tile }] : [];
+  });
+  const listHeld = home.leagues.status === 'pending' || home.myLobbies.status === 'pending';
   const tiles = (
     <View style={styles.section} accessibilityLabel={HOME_PLAY_TITLE} testID="sim-play">
       <SectionHeading title={HOME_PLAY_TITLE} />
       <View style={styles.grid}>
-        {model.tiles.map((t, i) => (
-          <PlayTile key={t.key} tile={t} wide={model.tiles.length === 1 || (i === model.tiles.length - 1 && model.tiles.length % 2 === 1)} disabled={t.key === 'solo' && (Boolean(block) || creating)} busy={t.key === 'solo' && creating} onPress={() => press(t.key)} />
-        ))}
+        {placed.map(({ key, tile }, i) => {
+          const wide = placed.length === 1 || (i === placed.length - 1 && placed.length % 2 === 1);
+          return tile ? (
+            <PlayTile key={key} tile={tile} wide={wide} disabled={key === 'solo' && (Boolean(block) || creating)} busy={key === 'solo' && creating} onPress={() => press(key)} />
+          ) : (
+            <SkeletonTile key={key} wide={wide} />
+          );
+        })}
       </View>
     </View>
   );
@@ -151,12 +166,15 @@ export default function SimHub({
         title={HOME_LIST_TITLE}
         right={model.hasMore ? <Button label={expanded ? HOME_SEE_LESS : HOME_SEE_ALL} variant="ghost" size="sm" expanded={expanded} onPress={() => setExpanded((v) => !v)} /> : undefined}
       />
-      {model.rows.length === 0 ? (
+      {model.rows.length === 0 && listHeld ? (
+        <Surface padding="none"><SkeletonPlayerRow tier="card" /></Surface>
+      ) : model.rows.length === 0 ? (
         <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(presetNames)} />
       ) : (
         <>
           {managing ? <AppText style={styles.muted}>Open the menu on a game to delete it.</AppText> : null}
           <Surface padding="none">
+            {listHeld ? <SkeletonPlayerRow tier="card" /> : null}
             {model.shown.map((row, i) => {
               const content = (
                 <ListRow

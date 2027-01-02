@@ -31,7 +31,8 @@ import SimActionBar from '../components/SimActionBar';
 import { SimGameHeader, SimStatusChips } from '../components/SimGameHeader';
 import { SimNotificationBell, useSimNotifications } from '../components/SimNotificationBell';
 import SimGameOrb from '../components/SimGameOrb';
-import { SkeletonCard, SkeletonText } from '../components/Skeleton';
+import { SkeletonCard, SkeletonSimHome, SkeletonText } from '../components/Skeleton';
+import SettleGate from '../components/SettleGate';
 import { SimDraftRecapView, SimGameDraft } from '../components/SimGameDraft';
 import { SimWatchPlayback, SimWatchReportCard, SimWatchSliders } from '../components/SimWatch';
 import { simWatchSliders } from '../lib/simWatch';
@@ -905,12 +906,15 @@ export default function GmGameScreen({ navigation, route }: Props) {
   }
 
   // hub
+  // The home settles together: the switches and your leagues answer, then the whole screen shows once (components/SettleGate.tsx).
+  const homeReady = [homeSources.daily, homeSources.gauntlet, homeSources.ranked, homeSources.lobbies, homeSources.leagues, homeSources.myLobbies].every((source) => source.status !== 'pending') && homeSources.detailsDone === true;
   const block = simNewGameBlock(games.length, options?.max_games ?? 1, options?.is_premium, options?.free_season_used);
   return shell(
     <>
       <SimPreviewBanner preview={preview} />
       {flow.paywall ? <PaywallCard flow={flow} onDismiss={() => dispatch({ type: 'dismiss_paywall' })} /> : null}
       <SimNotice message={notice?.message ?? ''} tone={notice?.tone} onDismiss={() => setNotice(null)} />
+      <SettleGate ownAnswered={homeReady} skeleton={<SkeletonSimHome />}>
       <SimHub
         games={games}
         options={options}
@@ -930,6 +934,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         onCustomize={(seed) => { setSetupSeed(seed); dispatch({ type: 'setup' }); }}
         onCheckIn={checkIn}
       />
+      </SettleGate>
     </>,
   );
 }
