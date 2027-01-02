@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import { PopIn } from './Motion';
+import CircularProgressRing from './CircularProgressRing';
 import { Sheet } from './Sheet';
 import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -137,15 +138,24 @@ const styles = StyleSheet.create({
   keyButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
 });
 
-/** The quick view hero's grade tile: the big grade, tappable to open the legend (44pt target). */
+/**
+ * The quick view's grade ring (the Fantasy Sim's overall; twin of web GradeTile): the one rating ring, its arc filled by how high the grade sits
+ * and tinted by the grade ramp, the letter in the primary text colour. Tappable to open the legend (44pt target).
+ */
 export function GradeTile({ grade, style }: { grade: SimGradeInput | null | undefined; style?: object }) {
   const { colors } = useThemeMode();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${simGradeAria(grade)}. What the grades mean`} style={[{ minHeight: 44, alignItems: 'center', justifyContent: 'center', rowGap: 4 }, style]} testID="hero-grade">
-        <LetterGrade grade={grade} size="lg" testID="hero-letter-grade" />
-        <AppText style={{ fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary }}>GRADE</AppText>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${simGradeAria(grade)}. What the grades mean`} style={[{ minHeight: 52, minWidth: 52, alignItems: 'center', justifyContent: 'center' }, style]} testID="hero-grade">
+        <CircularProgressRing
+          percent={grade?.grade ? simGradeFill(grade.grade) : 0}
+          size={52}
+          strokeWidth={4}
+          color={grade?.grade ? toneColor(simGradeTone(grade.grade), colors) : undefined}
+          valueLabel={simGradeText(grade)}
+          valueFontScale={20 / 52}
+        />
       </Pressable>
       <GradeLegendSheet open={open} onClose={() => setOpen(false)} />
     </>
