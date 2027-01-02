@@ -9,7 +9,7 @@ import { SkeletonBlock } from "@/components/Skeleton";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { Tag } from "@/components/ui/Tag";
 import type { TeamRanking } from "@/lib/api";
-import { glueFacts } from "@/lib/textGlue";
+import { Facts } from "@/components/ui/Facts";
 import {
   RANKINGS_COPY,
   hasGap,
@@ -109,7 +109,7 @@ function TeamRow({ team, view, total, myRosterId, onOpen, divider }: { team: Tea
           <span className="text-body font-bold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-primary)" }}>{row.name}</span>
           {row.mine ? <Tag label={RANKINGS_COPY.you} tone="positive" /> : null}
         </span>
-        <span className="text-body-sm [overflow-wrap:anywhere]" style={{ color: "var(--color-text-secondary)" }}>{glueFacts(row.sub, true)}</span>
+        <span className="text-body-sm [overflow-wrap:anywhere]" style={{ color: "var(--color-text-secondary)" }}><Facts text={row.sub} joinHyphens /></span>
       </span>
       <span className="flex shrink-0 flex-col items-end text-right">
         <span className="text-title font-bold tabular-nums" style={{ color: green ? GREEN : "var(--color-text-primary)" }}>{row.metric}</span>

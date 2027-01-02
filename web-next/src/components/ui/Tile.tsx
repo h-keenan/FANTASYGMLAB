@@ -1,5 +1,6 @@
 "use client";
 
+import { Facts } from "@/components/ui/Facts";
 import type { CSSProperties, ReactNode } from "react";
 
 import { BENTO_QUIET_WIDE_MIN_HEIGHT, bentoMinHeight, type BentoMode } from "@/lib/todayBento";
@@ -159,7 +160,7 @@ export function Tile({
             {info ? <span className="pointer-events-auto relative shrink-0">{info}</span> : null}
           </span>
           <span className="min-w-0 break-words text-body-sm leading-snug" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
-            {summary}
+            {summary ? <Facts text={summary} /> : summary}
           </span>
         </div>
         <span className="pointer-events-none relative flex min-w-0 shrink-0 items-center gap-2">
@@ -183,7 +184,7 @@ export function Tile({
         <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 text-center">
           <QuietIcon state={state} />
           <span className="break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
-            {summary}
+            {summary ? <Facts text={summary} /> : summary}
           </span>
         </div>
       ) : (

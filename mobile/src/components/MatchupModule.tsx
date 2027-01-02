@@ -37,16 +37,22 @@ function toneColor(tone: 'success' | 'warning' | 'danger' | 'accent', colors: Th
   return tone === 'success' ? colors.success : tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : colors.accent;
 }
 
+/** The row width (pt) two swing players need side by side: 2 x 136pt and the gap. */
+const SWING_TWO_UP_MIN = 280;
+
 /** The widest-range player still to play on each side, with avatars; tapping one opens the player peek. Shared by the Matchup hero and Today's matchup card. */
 export function SwingPlayers({ swing, onOpenPlayer }: { swing: MatchupSwingPlayer[]; onOpenPlayer?: (player: MatchupSwingPlayer) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // Two side by side while each half is 136pt or more (whole surnames beside the photo, web: `.swing-list`); otherwise one under the other.
+  const [rowW, setRowW] = useState(0);
+  const stacked = rowW > 0 && rowW < SWING_TWO_UP_MIN;
   return (
     <>
         {swing.length > 0 ? (
           <View style={styles.swing} testID="matchup-swing">
             <AppText style={styles.swingTitle}>Swing players</AppText>
-            <View style={styles.swingRow}>
+            <View style={[styles.swingRow, stacked && styles.swingRowStacked]} onLayout={(e) => setRowW(Math.round(e.nativeEvent.layout.width))}>
               {swing.map((p) => {
                 const body = (
                   <>
@@ -63,7 +69,7 @@ export function SwingPlayers({ swing, onOpenPlayer }: { swing: MatchupSwingPlaye
                   </>
                 );
                 return (
-                  <PlayerTap key={p.key} player={{ id: p.playerId, name: p.name, position: p.position }} onOpen={onOpenPlayer ? () => onOpenPlayer(p) : undefined} style={styles.swingItem}>
+                  <PlayerTap key={p.key} player={{ id: p.playerId, name: p.name, position: p.position }} onOpen={onOpenPlayer ? () => onOpenPlayer(p) : undefined} style={[styles.swingItem, stacked && styles.swingItemStacked]}>
                     <View style={styles.swingItemInner} testID="matchup-swing-player">
                       {body}
                     </View>
@@ -335,6 +341,8 @@ function createStyles(colors: ThemeColors) {
     swing: { gap: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
     swingTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.1, color: colors.textTertiary, paddingTop: spacing.xs },
     swingRow: { flexDirection: 'row', gap: spacing.sm },
+    swingRowStacked: { flexDirection: 'column' },
+    swingItemStacked: { flex: 0, width: '100%' },
     swingItemInner: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     swingItem: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     swingText: { flex: 1, minWidth: 0 },

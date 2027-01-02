@@ -30,9 +30,10 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: {
         </button>
         {showTeam && you ? (
           <button type="button" className="sim-team-chip" onClick={() => you.team_id && onTeam(you.team_id)} data-testid="sim-team-chip">
-            <SimTeamLogo name={you.name} seat={you.team_id} size="chip" />
+            {/* Under 360px the crest steps aside so the team name gets the room (two lines at most); the name itself still says whose team it is. */}
+            <span className="inline-flex shrink-0 max-[359.98px]:hidden"><SimTeamLogo name={you.name} seat={you.team_id} size="chip" /></span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="break-words text-sm font-extrabold leading-tight">{you.name}</span>
+              <span className="narrow-clamp-2 break-words text-sm font-extrabold leading-tight" title={you.name}>{you.name}</span>
               {/* Week, season and record ride in the chip's second line (they used to be a ribbon row of their own). */}
               <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-caption font-bold leading-tight" style={{ color: "var(--color-text-secondary)" }}>
                 <span style={{ color: "var(--color-accent)" }} data-testid="game-heading-phone">{simCompactWeek(game)}</span>

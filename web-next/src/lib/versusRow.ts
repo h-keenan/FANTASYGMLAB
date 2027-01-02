@@ -8,6 +8,13 @@ export const VERSUS_ROW_MIN_HEIGHT = 68;
 /** The avatar at each end of a row (px). */
 export const VERSUS_AVATAR = 40;
 
+/** Under this screen width (px or pt) a side lays its name and small line under the face and score, across the whole side (web: `.versus-body` in ui.css). */
+export const VERSUS_STACK_BELOW = 400;
+
+/** Under this width the centre column narrows and the photo is drawn at `VERSUS_NARROW_AVATAR_SCALE` of its size. */
+export const VERSUS_NARROW_BELOW = 360;
+export const VERSUS_NARROW_AVATAR_SCALE = 0.75;
+
 /** Whose number is higher on a row: "win" draws primary text, "lose" draws muted text, "even" draws both primary. */
 export type VersusLead = "win" | "lose" | "even";
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { EASE, TRANSITION_MS } from '../lib/motion';
 import PressableScale from './PressableScale';
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -123,7 +123,10 @@ export default function SegmentedTabBar<T extends string>({
   const labels = Array.from(options, (o) => o.label);
   const rowWidth = scrollable ? viewport : flatWidth;
   const labelSize = tabFontSize(rowWidth, labels);
-  const scrolls = scrollable || tabsOverflow(flatWidth, labels);
+  // Under 360pt the fit estimate keeps 8% in reserve: real glyphs run wider than the average the estimate uses, and a tab label must show whole
+  // (the row scrolls instead) and never be cut to a letter.
+  const narrowScreen = useWindowDimensions().width < 360;
+  const scrolls = scrollable || tabsOverflow(narrowScreen ? flatWidth * 0.92 : flatWidth, labels);
   const scrollX = useRef(0);
   useEffect(() => {
     if (!scrolls || !target || !viewport) return;

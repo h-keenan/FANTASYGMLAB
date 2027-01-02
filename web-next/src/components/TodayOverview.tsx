@@ -1,5 +1,6 @@
 "use client";
 
+import { Facts } from "@/components/ui/Facts";
 import { quietReasonLine } from "@/lib/computedSurface";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -389,7 +390,8 @@ function AlsoPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r
 }
 
 function RowShell({ expandable, onToggle, open, panelId, label, testId, children }: { expandable: boolean; onToggle: () => void; open: boolean; panelId: string; label: string; testId: string; children: ReactNode }) {
-  const className = "flex w-full min-w-0 items-center gap-3 px-3 py-2 text-left";
+  // Under 360px the chip and chevron wrap onto their own line when the title would be left with less than 7rem, so a name is never a column of single letters.
+  const className = "flex w-full min-w-0 items-center gap-3 px-3 py-2 text-left max-[359.98px]:flex-wrap";
   const style = { minHeight: "var(--touch-target-min)", color: "inherit", background: "transparent", border: 0 } as const;
   if (!expandable) {
     return (
@@ -435,12 +437,12 @@ function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", rows, b
               >
                 <CategoryTile category={row.key} />
                 {row.players.length > 0 ? <FaceStack players={row.players} /> : null}
-                <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex min-w-0 flex-1 flex-col max-[359.98px]:min-w-[7rem]">
                   <AlsoTitle parts={row.parts} />
-                  {row.sub ? <span className="text-body-sm [overflow-wrap:break-word]" style={TEXT_MUTED}>{row.sub}</span> : null}
+                  {row.sub ? <span className="text-body-sm [overflow-wrap:break-word]" style={TEXT_MUTED}><Facts text={row.sub} /></span> : null}
                 </span>
                 {row.chip ? <span className="shrink-0"><AlsoChip chip={row.chip} /></span> : null}
-                {expandable ? <span aria-hidden="true" className="shrink-0" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-down" : "chevron-right"} size="md" /></span> : null}
+                {expandable ? <span aria-hidden="true" className="shrink-0 max-[359.98px]:ml-auto" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-down" : "chevron-right"} size="md" /></span> : null}
               </RowShell>
               <Collapse open={open} id={panelId}>
                 <AlsoPanel r={r} panelId={`${panelId}-body`} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} />

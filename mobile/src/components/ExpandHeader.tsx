@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AppText from './AppText';
@@ -121,7 +121,9 @@ export function ExpandPanel({ tone = 'accent', children }: { tone?: CompactTone;
   const { colors } = useThemeMode();
   const color = expandToneColor(tone, colors);
   const fill = /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}0D` : colors.glassInset;
-  return <View testID="expand-panel" style={{ gap: spacing.md, padding: spacing.md, borderRadius: radii.md, backgroundColor: fill }}>{children}</View>;
+  // Under 360pt the panel gives up side padding (web: px-2 under 360px) so what is inside, a lineup row above all, has the room.
+  const narrow = useWindowDimensions().width < 360;
+  return <View testID="expand-panel" style={{ gap: spacing.md, padding: spacing.md, paddingHorizontal: narrow ? spacing.sm : spacing.md, borderRadius: radii.md, backgroundColor: fill }}>{children}</View>;
 }
 
 /** The chevron's width (Icon "sm"), kept free by rows that do not open. */

@@ -33,17 +33,19 @@ function Side({ side, end }: { side: VersusSide | null; end: boolean }) {
   const dir = end ? " flex-row-reverse text-right" : " text-left";
   const cls = `flex h-full w-full min-w-0 items-center gap-1.5 py-2${dir}`;
   if (side.empty) return <div className={cls}>{side.empty}</div>;
+  // One body element holds the face and the text, so under 360px CSS can lay them on a small grid (face + score on one line, the name and
+  // the small line under them across the whole side) without the page's own tap wrapper getting in the way.
   const content = (
-    <>
-      <span className="shrink-0">{side.avatar}</span>
-      <span className={`flex min-w-0 flex-1 flex-col gap-0.5${end ? " items-end" : ""}`}>
-        <span className="text-title-sm font-bold leading-tight tabular-nums" style={{ color: side.lead === "lose" ? "var(--color-text-muted)" : "var(--color-text-primary)" }} data-testid="versus-score">
+    <span className={`versus-body flex w-full min-w-0 items-center gap-1.5${end ? " flex-row-reverse" : ""}`} data-end={end ? "" : undefined}>
+      <span className="versus-avatar shrink-0">{side.avatar}</span>
+      <span className={`versus-text flex min-w-0 flex-1 flex-col gap-0.5${end ? " items-end" : ""}`}>
+        <span className="versus-score text-title-sm font-bold leading-tight tabular-nums" style={{ color: side.lead === "lose" ? "var(--color-text-muted)" : "var(--color-text-primary)" }} data-testid="versus-score">
           {side.score}
         </span>
-        <span className="block max-w-full text-label leading-tight [overflow-wrap:break-word]" style={{ color: "var(--color-text-secondary)" }}>{side.name}</span>
-        {side.small ? <span className="text-caption leading-tight" style={{ color: "var(--color-text-muted)" }}>{side.small}</span> : null}
+        <span className="versus-name block max-w-full text-label leading-tight [overflow-wrap:break-word]" style={{ color: "var(--color-text-secondary)" }}>{side.name}</span>
+        {side.small ? <span className="versus-small text-caption leading-tight" style={{ color: "var(--color-text-muted)" }}>{side.small}</span> : null}
       </span>
-    </>
+    </span>
   );
   return side.wrap ? <>{side.wrap(content, cls)}</> : <div className={cls}>{content}</div>;
 }
@@ -76,7 +78,7 @@ export function VersusRow({
 }) {
   return (
     <li className="slot-row flex flex-col" style={first ? undefined : { borderTop: "var(--border-width-default) solid var(--color-border)" }} data-decides={close ? "true" : undefined} data-testid="slot-row" data-slot={slot} data-compact="true">
-      <div className="grid items-stretch gap-1" style={{ gridTemplateColumns: "minmax(0, 1fr) 2.75rem minmax(0, 1fr)", minHeight: VERSUS_ROW_MIN_HEIGHT }}>
+      <div className="versus-grid grid items-stretch gap-1" style={{ minHeight: VERSUS_ROW_MIN_HEIGHT }}>
         <Side side={mine} end={false} />
         {expanded != null ? (
           <button type="button" onClick={onToggle} aria-expanded={open === true} aria-label={centerLabel} className="flex flex-col items-center justify-center gap-0.5" style={{ color: "inherit", minHeight: "var(--touch-target-min)" }} data-testid="slot-center">

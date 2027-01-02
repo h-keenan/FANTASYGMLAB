@@ -43,6 +43,10 @@
   "max": 2,
   "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
  },
+ "mobile/src/components/PlaceButton.tsx": {
+  "max": 1,
+  "why": "A league or team name, two lines at most on a narrow phone (it used to take three to five); the whole name stays in the accessible name, the title and the switcher"
+ },
  "mobile/src/components/PlayerCard.tsx": {
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
@@ -58,6 +62,10 @@
  "mobile/src/components/SheetChrome.tsx": {
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/SimGameHeader.tsx": {
+  "max": 1,
+  "why": "A league or team name, two lines at most on a narrow phone (it used to take three to five); the whole name stays in the accessible name, the title and the switcher"
  },
  "mobile/src/components/SimGameLeague.tsx": {
   "max": 1,
@@ -106,6 +114,10 @@
  "mobile/src/screens/PlayerCompareScreen.tsx": {
   "max": 3,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "web-next/src/app/globals.css": {
+  "max": 1,
+  "why": "A league or team name, two lines at most on a narrow phone (it used to take three to five); the whole name stays in the accessible name, the title and the switcher"
  },
  "web-next/src/components/GamePlanCard.tsx": {
   "max": 1,
