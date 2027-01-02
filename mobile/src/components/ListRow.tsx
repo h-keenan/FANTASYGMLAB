@@ -17,6 +17,9 @@ const SHORT_VALUE = 10;
 /** Under this width (pt) a row asked to `stackNarrow` drops its trailing chip under the name and drops the chevron. Same 360 as web's `.narrow-stack`. */
 export const NARROW_STACK_BELOW = 360;
 
+/** The avatar slot's width (pt): the left edge a stacked chip lines up with. */
+const AVATAR_BOX = 40;
+
 /**
  * THE list row (kit foundation; twin of web-next/src/components/ui/ListRow.tsx, same props). Avatar slot, title, subtitle, a
  * trailing value (with a small label under it) or any trailing node such as a Tag or InjuryChip, an optional chevron, 44pt
@@ -134,9 +137,9 @@ function createStyles(colors: ThemeColors) {
     row: { minHeight: KIT_MIN_TARGET, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
     rowStacked: { flexWrap: 'wrap' },
     // The chip on its own line under the name, lined up with the name (the 40pt avatar box and the row gap are its left edge).
-    trailingStacked: { width: '100%', maxWidth: '100%', alignItems: 'flex-start', paddingLeft: 40 + spacing.md },
+    trailingStacked: { width: '100%', maxWidth: '100%', alignItems: 'flex-start', paddingLeft: AVATAR_BOX + spacing.md },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    avatar: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+    avatar: { minWidth: AVATAR_BOX, minHeight: AVATAR_BOX, alignItems: 'center', justifyContent: 'center' },
     main: { flex: 1, minWidth: 0 },
     title: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary },
     subtitle: { fontSize: FS.label, color: colors.textSecondary },
