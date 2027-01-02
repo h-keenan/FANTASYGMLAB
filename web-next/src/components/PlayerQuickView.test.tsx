@@ -779,17 +779,15 @@ describe("PlayerQuickView", () => {
   });
 
   describe("the top (design A)", () => {
-    it("opens at half height with at most two lines of the sentence, the server sentence only once it is known, and pulls up to the whole sentence", async () => {
+    it("opens at half height with the whole server sentence, and pulls up", async () => {
       vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView());
       vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
       render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
       const advice = await screen.findByTestId("pqv-advice");
       expect(advice).toHaveTextContent("Market value (92nd percentile at WR) is the biggest driver of this valuation.");
-      expect(advice).toHaveAttribute("data-lines", "2");
       expect(document.querySelector(".pqv-modal")).toHaveAttribute("data-snap", "peek");
       fireEvent.click(screen.getByRole("button", { name: /Expand player sheet|Shrink player sheet/ }));
       expect(document.querySelector(".pqv-modal")).toHaveAttribute("data-snap", "full");
-      expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-lines", "all");
     });
 
     it("writes no sentence when the server has none, and keeps the three numbers in place while data loads", async () => {

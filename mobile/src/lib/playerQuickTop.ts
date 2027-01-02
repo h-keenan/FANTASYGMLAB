@@ -61,15 +61,6 @@ export function quickAdvice(narrative: string | null | undefined): string | null
   return text ? text : null;
 }
 
-/**
- * How much of the advice sentence shows. At half height the tab bar must stay on screen on the smallest phone, so the sentence is
- * at most TWO lines (it ends on a whole word); pulled up it shows whole.
- */
-export function adviceDisplay(snap: QuickSnap, sentence: string | null | undefined): { lines: 2 | "all" } | null {
-  if (!sentence || !sentence.trim()) return null;
-  return { lines: snap === "peek" ? 2 : "all" };
-}
-
 /** The Fantasy Sim's sentence, from the fields already in its answer. Null when it has nothing real to say. */
 export function simAdviceSentence(player: {
   status?: "healthy" | "out" | "bye" | string | null;

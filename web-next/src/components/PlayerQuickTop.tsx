@@ -8,7 +8,7 @@ import { TapForWhy, type TapForWhyProps } from "@/components/ui/TapForWhy";
 import { TeamHelmet } from "@/components/ui/TeamHelmet";
 import { AVATAR_BASE_SIZE } from "@/lib/playerAnatomy";
 import { positionColorVar } from "@/lib/playerPresentation";
-import { adviceDisplay, quickLabelParts, type QuickSnap } from "@/lib/playerQuickTop";
+import { quickLabelParts } from "@/lib/playerQuickTop";
 import { heroInitials } from "@/lib/playerQuickViewPresentation";
 
 /** One of the three numbers under the name. `value` is "—" when the answer has none, so the row keeps its place while data loads. */
@@ -29,7 +29,7 @@ export interface QuickTopNumber {
 /**
  * The top of the Player Quick View (design A, 2026-12-31): photo, full name (two lines at most), "WR · helmet DET · 24", the injury chip
  * and the rating ring; then the three numbers, ONE advice sentence and the action row (`children`). The tabs follow at once, so at half
- * height on the smallest phone the name, ring, numbers and tab bar are all on screen (the sentence is one faded line there).
+ * height on the smallest phone the name, ring, numbers and tab bar are all on screen (the sentence always shows whole).
  *
  * Every part degrades on its own and keeps its place: no value, no schedule or no rating shows a dash in the same tile, never a
  * shorter row. The ring is the one rating ring (number in the primary text colour); in the Fantasy Sim `ring` is the letter-grade ring.
@@ -54,7 +54,6 @@ export function PlayerQuickTop({
   numbersLoading = false,
   advice,
   adviceLoading = false,
-  snap,
   teamLogo = null,
   children,
 }: {
@@ -84,13 +83,11 @@ export function PlayerQuickTop({
   advice: string | null;
   /** The sentence arrives with the detail: one line's room is kept until it does (no jump). */
   adviceLoading?: boolean;
-  snap: QuickSnap;
   /** College prospect: the school's logo instead of a helmet. */
   teamLogo?: string | null;
   children?: ReactNode;
 }) {
   const posVar = position ? positionColorVar(position) : null;
-  const display = adviceDisplay(snap, advice);
   return (
     <div className="pqv-hero-shell" data-testid="pqv-top">
       <div className="pqv-topbar">{contextLabel ? <span className="pqv-source-label">{contextLabel}</span> : null}</div>
@@ -161,8 +158,8 @@ export function PlayerQuickTop({
         })}
       </div>
 
-      {display ? (
-        <p className="pqv-advice" data-lines={display.lines} data-testid="pqv-advice">
+      {advice ? (
+        <p className="pqv-advice" data-testid="pqv-advice">
           {advice}
         </p>
       ) : adviceLoading ? (

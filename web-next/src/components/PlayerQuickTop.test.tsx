@@ -28,7 +28,6 @@ function top(overrides: Partial<Parameters<typeof PlayerQuickTop>[0]> = {}) {
       overallRating={94}
       numbers={NUMBERS}
       advice="A locked-in WR1 on a passing offense; start him every week."
-      snap="full"
       {...overrides}
     />,
   );
@@ -77,12 +76,10 @@ describe("PlayerQuickTop", () => {
     expect(screen.getByTestId("pqv-ovr-why")).toHaveAttribute("aria-haspopup", "dialog");
   });
 
-  it("makes the sentence one faded line at half height and whole when pulled up", () => {
-    const { unmount } = top({ snap: "peek" });
-    expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-lines", "2");
-    unmount();
-    top({ snap: "full" });
-    expect(screen.getByTestId("pqv-advice")).toHaveAttribute("data-lines", "all");
+  it("shows the sentence whole, with no clamp", () => {
+    top();
+    expect(screen.getByTestId("pqv-advice").getAttribute("data-lines")).toBeNull();
+    expect(screen.getByTestId("pqv-advice").textContent).not.toMatch(/…$/);
   });
 
   it("draws no sentence when there is none, and a skeleton line while it loads", () => {

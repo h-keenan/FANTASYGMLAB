@@ -619,7 +619,6 @@ export function PlayerQuickView({
             numbersLoading={numbersLoading}
             advice={advice}
             adviceLoading={loading && !isSim}
-            snap={snap}
           >
             {actionsRow}
           </PlayerQuickTop>

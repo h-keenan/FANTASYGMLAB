@@ -738,7 +738,6 @@ export default function PlayerQuickViewSheet({
               numbers={numbers}
               advice={advice}
               adviceLoading={loading && !isSim}
-              snap={snap}
             >
               {actionsRow}
             </PlayerQuickTop>

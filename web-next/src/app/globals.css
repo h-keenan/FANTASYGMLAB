@@ -2064,18 +2064,12 @@ button.injury-chip--compact::after { content: ""; position: absolute; inset: -12
   .pqv-number-sep { display: none; }
   .pp-action-row.pqv-action-row > a, .pp-action-row.pqv-action-row > button:not(.ui-menu-trigger) { font-size: var(--text-body-sm); }
 }
-/* One sentence. At half height it is at most two lines, so the tab bar stays on screen on the smallest phone; pulled up it wraps whole. */
+/* One sentence, always whole: a cut sentence helps nobody, and the tab bar still fits on the smallest phone. */
 .pqv-advice {
   margin: 0;
   font-size: var(--text-body);
   line-height: 1.4;
   color: var(--color-text-primary);
-}
-.pqv-advice[data-lines="2"] {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 .pqv-advice-skeleton { display: flex; align-items: center; min-height: 1.4em; }
 .pqv-action-row { flex-wrap: nowrap; }

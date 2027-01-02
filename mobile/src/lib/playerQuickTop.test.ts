@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { adviceDisplay, nextGameNumber, overviewFacts, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop.ts";
+import { nextGameNumber, overviewFacts, projectedNumber, quickAdvice, quickLabelParts, simAdviceSentence, valueLabelWithRank, type QuickWeek } from "./playerQuickTop.ts";
 
 const week = (over: Partial<QuickWeek> = {}): QuickWeek => ({ week: 10, opponent: "SEA", is_home: true, played: false, bye: false, opponent_defense_tier: "weak", projection: { status: "ok", point_estimate: 17.44 }, ...over });
 
@@ -35,16 +35,6 @@ test("is the trimmed server sentence, or nothing", () => {
   assert.equal(quickAdvice("   "), null);
   assert.equal(quickAdvice(null), null);
   assert.equal(quickAdvice(undefined), null);
-});
-test("is one line with a fade at half height and whole when pulled up (the tab bar must stay on a 667 high phone)", () => {
-  const s = "A useful starter at RB2 while his hamstring is checked; check his status before kickoff.";
-  assert.deepEqual(adviceDisplay("peek", s), { lines: 2 });
-  assert.deepEqual(adviceDisplay("full", s), { lines: "all" });
-});
-test("shows no sentence when there is none", () => {
-  assert.equal(adviceDisplay("peek", null), null);
-  assert.equal(adviceDisplay("full", "  "), null);
-  assert.equal(adviceDisplay("full", undefined), null);
 });
 test("builds the Fantasy Sim sentence only from what the answer holds", () => {
   assert.equal(simAdviceSentence({ status: "healthy", projection: 20.84 }), "Healthy and projected for 20.8 this week.");
