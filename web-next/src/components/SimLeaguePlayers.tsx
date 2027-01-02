@@ -6,14 +6,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
-import { Input } from "@/components/Input";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
 import { SimBidField } from "@/components/SimBidField";
 import { LeaguePlayerRow, muted } from "@/components/SimLeagueParts";
 import { SimLeagueWaiverLog } from "@/components/SimLeagueWaiverLog";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
-import { Chip } from "@/components/ui/Chip";
+import { ListEmpty, ListToolbar } from "@/components/ui/ListControls";
+import { showMoreLabel } from "@/lib/listControls";
 import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
@@ -149,10 +149,11 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
       <LargeTitle>Players</LargeTitle>
       {home.data?.ok ? <FriendPausedBanner league={home.data.league as { paused?: boolean }} friend={home.data.friend} /> : null}
       {standing ? <p className="text-sm font-semibold" data-testid="league-wire">{standing}</p> : null}
-      <Input value={text} type="search" placeholder="Search by name or team" aria-label="Search free agents" autoComplete="off" onChange={(e) => setText(e.target.value)} />
-      <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Position">
-        {FA_POSITIONS.map((p) => <Chip key={p.key || "all"} selected={pos === p.key} onPress={() => setPos(p.key)}>{p.label}</Chip>)}
-      </div>
+      <ListToolbar
+        search={{ value: text, onChange: setText, label: "Search players or NFL teams" }}
+        position={{ ariaLabel: "Position", options: FA_POSITIONS.map((p) => ({ value: p.key, label: p.label })), active: pos, onChange: setPos }}
+        testId="league-fa-toolbar"
+      />
       {closed ? <p className="text-sm" role="status" style={muted}>{CLOSED}</p> : null}
       {ai ? <p className="text-sm" role="status" style={muted}>An AI GM is running your team. A claim puts you back in control.</p> : null}
       {phase === "loading" ? (
@@ -160,7 +161,11 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
       ) : phase === "error" ? (
         <ErrorState compact message={error || "Could not load players. Try again."} onRetry={() => { setPhase("loading"); void fetchPage(1, true); }} />
       ) : items.length === 0 ? (
-        <EmptyState title="No players match" subtitle="Try a different name or position." />
+        text.trim() || pos ? (
+          <ListEmpty query={text} position={pos} filtersOn={pos ? 1 : 0} onClearSearch={() => setText("")} onClearFilters={() => setPos("")} />
+        ) : (
+          <EmptyState title="No free agents right now" subtitle="Check back after the next game." />
+        )
       ) : (
         <>
           <SectionHeading note={`${meta?.total ?? items.length} free agents, best grade first`}>Free agents</SectionHeading>
@@ -176,7 +181,7 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
           {nextPage === null ? null : moreFailed && !loadingMore ? (
             <ErrorState compact message={error || "Could not load more."} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
           ) : (
-            <Button variant="ghost" loading={loadingMore} onClick={() => { setLoadingMore(true); void fetchPage(nextPage, false); }}>Show more</Button>
+            <Button variant="secondary" fullWidth loading={loadingMore} onClick={() => { setLoadingMore(true); void fetchPage(nextPage, false); }}>{showMoreLabel(LEAGUE_FA_PAGE_SIZE, (meta?.total ?? items.length) - items.length) ?? "Show more"}</Button>
           )}
         </>
       )}

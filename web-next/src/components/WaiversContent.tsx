@@ -32,7 +32,7 @@ import { HighlightTarget } from "@/components/HighlightTarget";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { OvrGauge } from "@/components/OvrGauge";
 import { FilterDropdownButton } from "@/components/FilterDropdownButton";
-import { Chip, ListRow, Surface } from "@/components/ui/kit";
+import { ListRow, Surface } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/Sheet";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
@@ -67,6 +67,7 @@ import { CompactModule } from "@/components/ui/CompactModule";
 import { waiversHeaderParts } from "@/lib/waiversHeader";
 import { limitedDataNote, needsHeadline, teamNeedStat } from "@/lib/dropsPresentation";
 import { EmptyState } from "@/components/EmptyState";
+import { ListEmpty, ListSummary, ListToolbar, ShowMoreButton } from "@/components/ui/ListControls";
 import { PlayerName } from "@/components/PlayerName";
 import { MONEY_COLOR, Money } from "@/components/Money";
 import { TickNumber } from "@/components/TickNumber";
@@ -529,25 +530,16 @@ const BEST_AVAILABLE_POSITIONS = ["QB", "RB", "WR", "TE", "K"];
 const FREE_AGENT_LIST_PAGE_ROWS = 60;
 const FILTER_POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K"];
 
-/** The free-agent list's empty line. A search still running (a loading skeleton), or one that failed (the strip above), never reads as "no players". */
-function SearchEmpty({ pending, failed }: { pending: boolean; failed: boolean }) {
+/**
+ * The free-agent list's empty line. A search still running (a loading skeleton), or one that failed (the strip above), never reads as
+ * "no players"; a search or position with no match says why and clears itself; a wire with nobody on it is its own plain line.
+ */
+function SearchEmpty({ pending, failed, query, position, onClearSearch, onClearFilters }: { pending: boolean; failed: boolean; query: string; position: string; onClearSearch: () => void; onClearFilters: () => void }) {
   if (pending) return <SkeletonList label="matching free agents" count={3} />;
   if (failed) return null; // the failed-search strip above the list says so and offers Try again
-  return <EmptyState title="No free agents match." />;
-}
-
-/** "Showing 60 of 300" with a button that draws the next page of rows. */
-function ShowMoreFreeAgents({ onShowMore, shown, total }: { onShowMore: () => void; shown: number; total: number }) {
-  return (
-    <div className="flex flex-col items-start gap-1">
-      <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
-        Showing {shown} of {total} available players.
-      </p>
-      <Button variant="secondary" onClick={onShowMore}>
-        Show more
-      </Button>
-    </div>
-  );
+  const positionOn = position !== "ALL";
+  if (!query.trim() && !positionOn) return <EmptyState title="No free agents right now." />;
+  return <ListEmpty query={query} position={position} filtersOn={positionOn ? 1 : 0} onClearSearch={onClearSearch} onClearFilters={onClearFilters} />;
 }
 
 export function WaiversContent({
@@ -652,6 +644,22 @@ export function WaiversContent({
 
   const [shownRows, setShownRows] = useState(FREE_AGENT_LIST_PAGE_ROWS);
   const showMoreRows = () => setShownRows((n) => n + FREE_AGENT_LIST_PAGE_ROWS);
+  const changeSearch = (next: string) => {
+    setSearch(next);
+    setShownRows(FREE_AGENT_LIST_PAGE_ROWS);
+  };
+  const changePosition = (next: string) => {
+    setPosition(next);
+    setShownRows(FREE_AGENT_LIST_PAGE_ROWS);
+  };
+  const emptyProps = {
+    pending: searchState.pending,
+    failed: searchState.failed,
+    query: search,
+    position,
+    onClearSearch: () => changeSearch(""),
+    onClearFilters: () => changePosition("ALL"),
+  };
 
   const visibleFreeAgents = useMemo(() => {
     const base = filteredFreeAgents.slice(0, shownRows);
@@ -831,35 +839,14 @@ export function WaiversContent({
         </div>
         {tab === "explore" ? (
           <>
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setShownRows(FREE_AGENT_LIST_PAGE_ROWS);
-              }}
-              placeholder="Search free agents"
-              aria-label="Search free agents"
-              className="filter-input px-3 text-sm flex-1 min-w-[8rem]"
-              style={{ minHeight: "2.75rem" }}
+            <ListToolbar
+              search={{ value: search, onChange: changeSearch, label: "Search free agents" }}
+              position={{ ariaLabel: WAIVER_ROW_COPY.positionFilter, options: positionFilters.map((pos) => ({ value: pos, label: waiverPositionChipLabel(pos) })), active: position, onChange: changePosition }}
+              testId="waiver-toolbar"
             />
-            <div role="group" aria-label={WAIVER_ROW_COPY.positionFilter} className="flex w-full gap-2 overflow-x-auto" data-testid="waiver-position-chips">
-              {positionFilters.map((pos) => (
-                <Chip
-                  key={pos}
-                  selected={position === pos}
-                  onPress={() => {
-                    setPosition(pos);
-                    setShownRows(FREE_AGENT_LIST_PAGE_ROWS);
-                  }}
-                  testId="waiver-position-chip"
-                >
-                  {waiverPositionChipLabel(pos)}
-                </Chip>
-              ))}
-            </div>
             {searchState.failed ? <RefreshFailedStrip text="Couldn't search every free agent." onRetry={() => setSearchAttempt((n) => n + 1)} testId="waiver-search-failed" /> : null}
             {searchState.pending && filteredFreeAgents.length > 0 ? <SkeletonText label="more free agents" lines={1} /> : null}
+            <ListSummary<string> count={searchState.pending || searchState.failed ? null : filteredFreeAgents.length} position={position} />
           </>
         ) : null}
       </div>
@@ -936,8 +923,8 @@ export function WaiversContent({
       {tab === "explore" ? (
         <>
         {data.waiver_board ? <WaiverExploreTable players={filteredFreeAgents} board={data.waiver_board} limit={shownRows} /> : null}
-        {data.waiver_board && filteredFreeAgents.length === 0 ? <SearchEmpty pending={searchState.pending} failed={searchState.failed} /> : null}
-        {data.waiver_board && filteredFreeAgents.length > shownRows ? <ShowMoreFreeAgents onShowMore={showMoreRows} shown={shownRows} total={filteredFreeAgents.length} /> : null}
+        {data.waiver_board && filteredFreeAgents.length === 0 ? <SearchEmpty {...emptyProps} /> : null}
+        {data.waiver_board ? <ShowMoreButton pageSize={FREE_AGENT_LIST_PAGE_ROWS} remaining={filteredFreeAgents.length - shownRows} onShowMore={showMoreRows} /> : null}
         {data.waiver_board ? null : <section className="flex flex-col gap-3" aria-labelledby="all-free-agents-heading">
           <SectionHeading
             icon="players"
@@ -952,7 +939,7 @@ export function WaiversContent({
             <span id="all-free-agents-heading">{WAIVER_COPY.allFreeAgents}</span>
           </SectionHeading>
           {visibleFreeAgents.length === 0 ? (
-            <SearchEmpty pending={searchState.pending} failed={searchState.failed} />
+            <SearchEmpty {...emptyProps} />
           ) : (
             <>
               <div className="glass-surface flex flex-col px-3">
@@ -962,9 +949,7 @@ export function WaiversContent({
                   </HighlightTarget>
                 ))}
               </div>
-              {filteredFreeAgents.length > visibleFreeAgents.length ? (
-                <ShowMoreFreeAgents onShowMore={showMoreRows} shown={visibleFreeAgents.length} total={filteredFreeAgents.length} />
-              ) : null}
+              <ShowMoreButton pageSize={FREE_AGENT_LIST_PAGE_ROWS} remaining={filteredFreeAgents.length - visibleFreeAgents.length} onShowMore={showMoreRows} />
             </>
           )}
         </section>}

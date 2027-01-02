@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import EmptyState from './EmptyState';
-import Input from './Input';
 import { GradeBar, GradeTile } from './LetterGrade';
 import MetricCard from './MetricCard';
 import { simAsOfSeason } from '../lib/simAsOf';
@@ -14,7 +13,7 @@ import { SimSimSeasons } from './SimSimSeasons';
 import SimScoutingSections from './SimScoutingSections';
 import WeeklyPointsChart from './WeeklyPointsChart';
 import { ReviewGlyphChip } from './SeasonReviewSections';
-import FilterSheet from './FilterSheet';
+import { ListEmpty, ListSummary, ListToolbar, ShowMoreButton } from './ListControls';
 import { singleValue } from '../lib/filterSheet';
 import { SkeletonCard } from './Skeleton';
 import { SimDraftRow } from './SimDraftBoard';
@@ -36,7 +35,6 @@ import {
   simStatusOptions,
   simDefaultFilter,
   simFilterGroups,
-  simFilterSummary,
   simFilterValues,
   simFilterQuery,
   simFilterReducer,
@@ -57,7 +55,7 @@ import {
   type SimPlayerStatusFilter,
   type SimPosFilter,
 } from '../lib/simGame';
-import { spacing, FS } from '../theme';
+import { spacing } from '../theme';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
@@ -133,7 +131,9 @@ export function SimPlayerBrowser({
     [positions, sorts, fixedStatus, blockEnabled, initial?.sort],
   );
   const filterValues = useMemo(() => simFilterValues(filterGroups, filter), [filterGroups, filter]);
-  const filterSummary = simFilterSummary(filterGroups, filterValues);
+  // Position is the segmented control and sort is the count line; the sheet is only the Show (status) group, when the page has one.
+  const sheetGroups = useMemo(() => filterGroups.filter((group) => group.id === 'status'), [filterGroups]);
+  const filtersOn = (filter.pos ? 1 : 0) + (filter.status && !fixedStatus ? 1 : 0);
   const state: 'loading' | 'ready' | 'error' = answer.key !== windowKey ? 'loading' : answer.status;
   const suppressed = simSuppressedBadges(items);
   const rows = simWindow(items, visible);
@@ -186,35 +186,13 @@ export function SimPlayerBrowser({
 
   return (
     <View style={common.stack}>
-      {/* One control row: search and one Filters button (position, show and sort live in the sheet, like the Players screen). */}
-      <View style={controlRow} testID="sim-players-controls">
-        <Input
-          key={`search-${focusNonce}`}
-          autoFocus={focusNonce > 0}
-          value={text}
-          onChangeText={setText}
-          placeholder="Search players or NFL teams"
-          accessibilityLabel="Search players"
-          returnKeyType="search"
-          autoCorrect={false}
-          autoCapitalize="none"
-          clearButtonMode="while-editing"
-          style={{ flex: 1 }}
-        />
-        <FilterSheet
-          groups={filterGroups}
-          values={filterValues}
-          showChips={false}
-          testID="sim-players-filters"
-          onApply={(next) => {
-            dispatch({ type: 'pos', value: singleValue(filterGroups[0], next) as SimPosFilter | '' });
-            const status = filterGroups.find((g) => g.id === 'status');
-            if (status) dispatch({ type: 'status', value: singleValue(status, next) as SimPlayerStatusFilter });
-            const sort = filterGroups.find((g) => g.id === 'sort');
-            if (sort) dispatch({ type: 'sort', value: singleValue(sort, next) as SimPlayerSort });
-          }}
-        />
-      </View>
+      {/* Search with the round Filters button (Show, only when the page has it), the one position control, then the count and sort line. */}
+      <ListToolbar
+        search={{ value: text, onChange: setText, label: 'Search players or NFL teams', autoFocus: focusNonce > 0, focusKey: `search-${focusNonce}` }}
+        filters={sheetGroups.length > 0 ? { groups: sheetGroups, values: filterValues, testID: 'sim-players-filters', onApply: (next) => dispatch({ type: 'status', value: singleValue(sheetGroups[0], next) as SimPlayerStatusFilter }) } : undefined}
+        position={{ options: [{ label: 'All', value: '' }, ...positions.map((p) => ({ label: p.label, value: p.value as string }))], active: filter.pos, onChange: (value) => dispatch({ type: 'pos', value: value as SimPosFilter | '' }) }}
+        testID="sim-players-controls"
+      />
       {state === 'loading' && items.length === 0 ? (
         <SkeletonCard rows={6} />
       ) : state === 'error' ? (
@@ -229,14 +207,28 @@ export function SimPlayerBrowser({
           }}
         />
       ) : items.length === 0 ? (
-        <EmptyState icon="search-outline" title={emptyTitle} subtitle="Try a different search or filter." />
+        filter.q.trim() || filtersOn > 0 ? (
+          <ListEmpty
+            query={filter.q}
+            position={filter.pos}
+            filtersOn={filtersOn}
+            onClearSearch={() => setText('')}
+            onClearFilters={() => {
+              dispatch({ type: 'pos', value: '' });
+              if (!fixedStatus) dispatch({ type: 'status', value: '' });
+            }}
+          />
+        ) : (
+          <EmptyState icon="search-outline" title={emptyTitle} subtitle="Nothing to show yet." />
+        )
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
           {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
-          <AppText style={common.muted} accessibilityLiveRegion="polite" announce={false}>
-            {total} player{total === 1 ? '' : 's'}
-            {filterSummary ? `, ${filterSummary}` : ''}
-          </AppText>
+          <ListSummary<SimPlayerSort>
+            count={total}
+            position={filter.pos}
+            sort={sorts.length > 1 ? { value: filter.sort, options: sorts, onChange: (value) => dispatch({ type: 'sort', value }), label: 'Sort players' } : undefined}
+          />
           {rows.shown.map((player) => (
             <SimDraftRow
               key={player.id}
@@ -249,21 +241,17 @@ export function SimPlayerBrowser({
             />
           ))}
           {rows.remaining > 0 || Math.ceil(items.length / SIM_PAGE_SIZE) < simPageCount(total, SIM_PAGE_SIZE) ? (
-            <Pressable
-              disabled={pageBusy}
-              onPress={() => {
+            <ShowMoreButton
+              pageSize={SIM_WINDOW_STEP}
+              remaining={Math.max(0, total - Math.min(visible, items.length))}
+              busy={pageBusy}
+              onShowMore={() => {
                 const step = simShowMoreStep({ loaded: items.length, remaining: rows.remaining, page: filter.page, total, busy: pageBusy });
                 if (step.page !== null) dispatch({ type: 'page', value: step.page });
                 if (step.retry) setPageRetry((n) => n + 1);
                 if (step.reveal) setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP });
               }}
-              accessibilityRole="button"
-              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.accent }}>
-                {pageBusy ? 'Loading' : `Show more (${Math.max(0, total - Math.min(visible, items.length))} left)`}
-              </AppText>
-            </Pressable>
+            />
           ) : null}
         </View>
       )}
@@ -477,8 +465,6 @@ function SimOutlookSection({ player, detail, seasonLabel, model = true }: { play
     </View>
   );
 }
-
-const controlRow = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: spacing.md };
 
 function createStyles() {
   return StyleSheet.create({

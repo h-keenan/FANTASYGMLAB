@@ -85,13 +85,13 @@ describe("league Players view (find a player, position by position)", () => {
     expect(rows[0]).toHaveTextContent("Quinn Back");
     expandRow(rows[1]);
     expect(rows[1]).toHaveTextContent("Goal Line Gamblers");
-    expect(screen.getByText(/2 players at QB/)).toBeInTheDocument();
+    expect(screen.getByText("2 quarterbacks")).toBeInTheDocument();
   });
 
   it("find a player by name; tapping the owner opens that team, tapping the row opens the player", () => {
     const c = ctx();
     render(<SimLeaguePlayersView ctx={c} state={ready} onRetry={() => {}} />);
-    fireEvent.change(screen.getByLabelText("Find a player"), { target: { value: "wes" } });
+    fireEvent.change(screen.getByLabelText("Search players or NFL teams"), { target: { value: "wes" } });
     const rows = screen.getAllByTestId("sim-player-line");
     expect(rows).toHaveLength(1);
     expandRow(rows[0]);
@@ -100,8 +100,10 @@ describe("league Players view (find a player, position by position)", () => {
     expect(c.openPlayer).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Open profile" }));
     expect(c.openPlayer).toHaveBeenCalledTimes(1);
-    fireEvent.change(screen.getByLabelText("Find a player"), { target: { value: "zzz" } });
-    expect(screen.getByText("No one matches")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search players or NFL teams"), { target: { value: "zzz" } });
+    expect(screen.getByText("No players named \u201czzz\u201d")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId("list-empty")).getByRole("button", { name: "Clear search" }));
+    expect(screen.getAllByTestId("sim-player-line").length).toBeGreaterThan(1);
   });
 });
 

@@ -1,13 +1,13 @@
+import { ListEmpty, ListToolbar } from './ListControls';
+import { showMoreLabel } from '../lib/listControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
-import Chip from './Chip';
 import ConfirmInPlace from './ConfirmInPlace';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
-import Input from './Input';
 import { LetterGrade } from './LetterGrade';
 import ListRow from './ListRow';
 import PositionBadge from './PositionBadge';
@@ -369,10 +369,7 @@ function SimLeaguePlayersClassic({ id, onLineup }: { id: string; onLineup: () =>
     <LeagueScroll onRefresh={() => void fetchPage(1, true)}>
       <AppText style={styles.pageTitle} accessibilityRole="header">Players</AppText>
       {home.data?.ok ? <FriendPausedBanner league={home.data.league as { paused?: boolean }} friend={home.data.friend} /> : null}
-      <Input value={text} placeholder="Search by name or team" accessibilityLabel="Search free agents" autoCorrect={false} autoCapitalize="none" returnKeyType="search" onChangeText={setText} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wrap}>
-        {FA_POSITIONS.map((p) => <Chip key={p.key || 'all'} label={p.label} selected={pos === p.key} onPress={() => setPos(p.key)} />)}
-      </ScrollView>
+      <ListToolbar search={{ value: text, onChange: setText, label: 'Search players or NFL teams' }} position={{ options: FA_POSITIONS.map((p) => ({ value: p.key, label: p.label })), active: pos, onChange: setPos }} testID="league-fa-toolbar" />
       {standing ? <AppText style={styles.strong} testID="league-wire">{standing}</AppText> : null}
       {closed ? <AppText style={styles.body} accessibilityLiveRegion="polite">{CLOSED}</AppText> : null}
       {ai ? <AppText style={styles.body}>An AI GM is running your team. A claim puts you back in control.</AppText> : null}
@@ -381,7 +378,11 @@ function SimLeaguePlayersClassic({ id, onLineup }: { id: string; onLineup: () =>
       ) : phase === 'error' ? (
         <ErrorState compact message={error || 'Could not load players. Try again.'} onRetry={() => { setPhase('loading'); void fetchPage(1, true); }} />
       ) : items.length === 0 ? (
-        <EmptyState icon="search-outline" title="No players match" subtitle="Try a different name or position." />
+        text.trim() || pos ? (
+          <ListEmpty query={text} position={pos} filtersOn={pos ? 1 : 0} onClearSearch={() => setText('')} onClearFilters={() => setPos('')} />
+        ) : (
+          <EmptyState icon="search-outline" title="No free agents right now" subtitle="Check back after the next game." />
+        )
       ) : (
         <>
           <SectionHeading title="Free agents" caption={`${meta?.total ?? items.length} free agents, best grade first`} />
@@ -397,7 +398,7 @@ function SimLeaguePlayersClassic({ id, onLineup }: { id: string; onLineup: () =>
           {nextPage === null ? null : moreFailed && !loadingMore ? (
             <ErrorState compact message={error || 'Could not load more.'} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
           ) : (
-            <Button label="Show more" variant="ghost" loading={loadingMore} onPress={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+            <Button label={showMoreLabel(LEAGUE_FA_PAGE_SIZE, (meta?.total ?? items.length) - items.length) ?? 'Show more'} variant="secondary" loading={loadingMore} onPress={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
           )}
         </>
       )}

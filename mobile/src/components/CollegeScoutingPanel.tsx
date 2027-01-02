@@ -3,13 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 import AppText from './AppText';
-import Button from './Button';
 import FreshnessLabel from './FreshnessLabel';
 import { SkeletonList } from './Skeleton';
 import EmptyState from './EmptyState';
 import PremiumLock from './PremiumLock';
 import FilterDropdownButton from './FilterDropdownButton';
 import PageControlRow from './PageControlRow';
+import { ListEmpty, ListSummary, ShowMoreButton } from './ListControls';
 import ProspectListControls from './ProspectListControls';
 import ProspectListRow from './ProspectListRow';
 import { api, type CollegeProspect } from '../lib/api';
@@ -25,7 +25,7 @@ import { PROSPECT_OWN_LISTS_DOWN, prospectFollowFailedMessage } from '../lib/col
 import ProspectSheet from './ProspectSheet';
 import { draftFromProspect, type ReportDraft, type ReportFlash } from './ProspectReportForm';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
-import { PROSPECT_PAGE_SIZE, prospectShowingLine, type ProspectSortKey } from '../lib/prospectProfile';
+import { PROSPECT_PAGE_SIZE, PROSPECT_SORT_OPTIONS, type ProspectSortKey } from '../lib/prospectProfile';
 import { handOffPlayerId } from '../lib/prospectProfile';
 import { stubPlayer } from '../lib/playerQuickView';
 
@@ -296,24 +296,37 @@ export default function CollegeScoutingPanel({
           ) : null}
         </>,
       )}
-      <ProspectListControls search={search} onSearchChange={setSearch} position={position} onPositionChange={setPosition} sort={sort} onSortChange={setSort} show={isPremium ? filter : undefined} onShowChange={isPremium ? setFilter : undefined} />
+      <ProspectListControls search={search} onSearchChange={setSearch} position={position} onPositionChange={setPosition} show={isPremium ? filter : undefined} onShowChange={isPremium ? setFilter : undefined} />
       {leagueView ? (
         <AppText style={styles.lensNote}>Prospects that fit a position you need or a round you hold are listed first and tagged. Same prospects and grades as Best available.</AppText>
       ) : null}
       {!ownListsOk && !error ? <RefreshFailedStrip text={PROSPECT_OWN_LISTS_DOWN} onRetry={() => void load()} /> : null}
       {error ? <ErrorState compact title="Couldn't load prospects" message={error} onRetry={() => void load()} /> : null}
-      <AppText style={styles.muted} testID="prospect-showing" accessibilityLiveRegion="polite" announce={false}>
-        {loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : prospectShowingLine(visible.length, total, sort)}
-      </AppText>
+      <ListSummary<ProspectSortKey>
+        testID="prospect-showing"
+        count={loadingRows && visible.length === 0 ? null : total}
+        position={position}
+        text={loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : undefined}
+        sort={{ value: sort, options: PROSPECT_SORT_OPTIONS, onChange: setSort, label: 'Sort prospects' }}
+      />
       {noneHaveStats ? (
         <AppText style={styles.muted} testID="prospect-no-stats-note">No stats yet. Stats appear after a prospect&apos;s first season.</AppText>
       ) : null}
       {visible.length === 0 && !loadingRows && !error && !(filter === 'watchlist' && !ownListsOk) ? (
-        <EmptyState
-          icon={filter === 'watchlist' ? 'star-outline' : 'search-outline'}
-          title={filter === 'watchlist' ? 'No prospects followed yet' : 'No prospects match'}
-          subtitle={filter === 'watchlist' ? 'Tap the star on any prospect to follow them here.' : 'Try a different name, school or position.'}
-        />
+        filter === 'watchlist' && debouncedSearch === '' && position === 'All' ? (
+          <EmptyState icon="star-outline" title="No prospects followed yet" subtitle="Tap the star on any prospect to follow them here." />
+        ) : (
+          <ListEmpty
+            query={debouncedSearch}
+            position={position}
+            filtersOn={(position === 'All' ? 0 : 1) + (filter === 'watchlist' ? 1 : 0)}
+            onClearSearch={() => setSearch('')}
+            onClearFilters={() => {
+              setPosition('All');
+              setFilter('all');
+            }}
+          />
+        )
       ) : (
         <View style={[styles.list, loadingRows && styles.dim]}>
           {visible.map((item) => (
@@ -329,7 +342,7 @@ export default function CollegeScoutingPanel({
           ))}
         </View>
       )}
-      {prospects.length < total ? <Button label="Show more" variant="secondary" onPress={() => void showMore()} disabled={loadingRows} /> : null}
+      <ShowMoreButton pageSize={PROSPECT_PAGE_SIZE} remaining={total - prospects.length} onShowMore={() => void showMore()} busy={loadingRows} />
     </View>
   );
 }

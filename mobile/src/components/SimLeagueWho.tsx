@@ -5,8 +5,7 @@ import { Pressable, View } from 'react-native';
 import AppText from './AppText';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
-import Input from './Input';
-import SegmentedTabBar from './SegmentedTabBar';
+import { ListEmpty, ListSummary, ListToolbar, ShowMoreButton } from './ListControls';
 import { SkeletonCard } from './Skeleton';
 import { SimTeamLogo } from './SimTeamIdentity';
 import { SimPlayerLine, SimSectionTitle, createSimStyles, type SimCtx } from './SimGameParts';
@@ -18,7 +17,6 @@ import { simBlockEntryCount, simBlockNote, simRosterEntries, simRosterPositions,
 import type { SimLeagueRostersState } from '../lib/useSimLeagueRosters';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
-import { FS } from '../theme';
 function Loading({ state, onRetry }: { state: SimLeagueRostersState; onRetry: () => void }) {
   if (state.status === 'error') return <ErrorState title={SIM_LOAD_ERROR.rosters} message="Check your connection and try again." onRetry={onRetry} />;
   return <SkeletonCard rows={6} />;
@@ -60,35 +58,26 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
   return (
     <View style={common.stack} accessibilityLabel="League players">
       <SimSectionTitle glyph="league" title="Find a player" caption="Every rostered player and who owns him. Free agents are on the Players tab." />
-      <Input
-        value={text}
-        onChangeText={(value) => {
-          setText(value);
-          setVisible(SIM_WINDOW_STEP);
+      <ListToolbar
+        search={{ value: text, onChange: (value) => { setText(value); setVisible(SIM_WINDOW_STEP); }, label: 'Search players or NFL teams' }}
+        position={{
+          options: [{ value: 'ALL', label: 'All' }, ...positions.map((p) => ({ value: p as string, label: p as string })), ...(blockCount > 0 || onlyBlock ? [{ value: 'BLOCK', label: `On the block ${blockCount}` }] : [])],
+          active: onlyBlock ? 'BLOCK' : pos,
+          onChange: (key) => {
+            setOnlyBlock(key === 'BLOCK');
+            setPos(key === 'BLOCK' ? 'ALL' : (key as SimRosterPosFilter));
+            setVisible(SIM_WINDOW_STEP);
+          },
         }}
-        placeholder="Search by player name or NFL team"
-        accessibilityLabel="Find a player"
-        returnKeyType="search"
-        autoCorrect={false}
-        autoCapitalize="none"
-        clearButtonMode="while-editing"
+        testID="who-toolbar"
       />
-      <SegmentedTabBar<string>
-        scrollable
-        options={[{ key: 'ALL', label: 'All' }, ...positions.map((p) => ({ key: p as string, label: p as string })), ...(blockCount > 0 || onlyBlock ? [{ key: 'BLOCK', label: `On the block ${blockCount}` }] : [])]}
-        active={onlyBlock ? 'BLOCK' : pos}
-        onChange={(key) => {
-          setOnlyBlock(key === 'BLOCK');
-          setPos(key === 'BLOCK' ? 'ALL' : (key as SimRosterPosFilter));
-          setVisible(SIM_WINDOW_STEP);
-        }}
-      />
-      <AppText style={common.muted} accessibilityLiveRegion="polite" announce={false}>
-        {entries.length} {entries.length === 1 ? 'player' : 'players'}
-        {onlyBlock ? ' on a trade block' : pos === 'ALL' ? '' : ` at ${pos}`}, best first
-      </AppText>
+      <ListSummary<string> count={entries.length} position={onlyBlock ? null : pos} text={onlyBlock ? `${entries.length} ${entries.length === 1 ? 'player' : 'players'} on a trade block` : undefined} />
       {entries.length === 0 ? (
-        <EmptyState icon="search-outline" title="No one matches" subtitle="Try another name, or pick All positions. Free agents are on the Players tab." />
+        text.trim() || pos !== 'ALL' || onlyBlock ? (
+          <ListEmpty query={text} position={onlyBlock ? null : pos} filtersOn={pos !== 'ALL' || onlyBlock ? 1 : 0} onClearSearch={() => setText('')} onClearFilters={() => { setPos('ALL'); setOnlyBlock(false); }} />
+        ) : (
+          <EmptyState icon="search-outline" title="No rostered players yet" subtitle="Free agents are on the Players tab." />
+        )
       ) : (
         <View>
           {shown.map(({ player, team }) => (
@@ -111,11 +100,7 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
               }
             />
           ))}
-          {remaining > 0 ? (
-            <Pressable onPress={() => setVisible((n) => n + SIM_WINDOW_STEP)} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.accent }}>Show {Math.min(SIM_WINDOW_STEP, remaining)} more</AppText>
-            </Pressable>
-          ) : null}
+          <ShowMoreButton pageSize={SIM_WINDOW_STEP} remaining={remaining} onShowMore={() => setVisible((n) => n + SIM_WINDOW_STEP)} />
         </View>
       )}
     </View>

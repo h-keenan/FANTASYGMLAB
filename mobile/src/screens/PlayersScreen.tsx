@@ -21,11 +21,12 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useHeaderHeight } from '@react-navigation/elements';
 
-import EmptyState from '../components/EmptyState';
 import { SkeletonList } from '../components/Skeleton';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
-import FilterSheet from '../components/FilterSheet';
-import { singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from '../lib/filterSheet';
+import FilterSheet, { FilterChips } from '../components/FilterSheet';
+import { ListEmpty } from '../components/ListControls';
+import { listCountLabel } from '../lib/listControls';
+import { activeFilterCount, clearFilters, singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from '../lib/filterSheet';
 import GridBackground from '../components/GridBackground';
 import OverallRatingBadge from '../components/OverallRatingBadge';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
@@ -339,6 +340,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
   const [picks, setPicks] = useState<DraftPickAsset[]>([]);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const filtersRef = useRef<View>(null);
   const [players, setPlayers] = useState<RankedPlayer[] | null>(null);
   const [idp, setIdp] = useState<LeagueIdpValuesResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -517,6 +519,18 @@ export default function PlayersScreen({ route, navigation }: Props) {
     [filterGroups, position, ageFilter, statusFilter, availabilityFilter, rosterFilter, activeSortOption.key, sortMode, viewMode],
   );
   // How many players a draft selection would show, so Apply can say "Show 24 results".
+  // Sorting and the list/grid layout do not narrow the list, so they are not a "filter on" for the nothing-found copy.
+  const filtersOn = activeFilterCount(filterGroups.slice(0, 5), filterValues);
+  const applyFilters = (next: FilterValues) => {
+    setPosition(singleValue(filterGroups[0], next));
+    setAgeFilter(singleValue(filterGroups[1], next) as PlayersAgeFilter);
+    setStatusFilter(singleValue(filterGroups[2], next) as PlayersStatusFilter);
+    setAvailabilityFilter(singleValue(filterGroups[3], next) as PlayersAvailabilityFilter);
+    setRosterFilter(singleValue(filterGroups[4], next) as PlayersRosterFilter);
+    setSortKey(singleValue(filterGroups[5], next));
+    setSortMode(singleValue(filterGroups[6], next) as PlayersSortMode);
+    setViewMode(singleValue(filterGroups[7], next) as 'list' | 'grid');
+  };
   const filterResultCount = (draft: FilterValues): number | null => {
     const draftPosition = singleValue(filterGroups[0], draft);
     const draftIdp = idpPlayers.length > 0 && isIdpPositionFilter(draftPosition);
@@ -587,23 +601,9 @@ export default function PlayersScreen({ route, navigation }: Props) {
         <PageControlRow testID="players-controls">
           {searchOpen ? null : viewSelect}
           <ExpandingSearch value={search} onChange={setSearch} open={searchOpen} onOpenChange={setSearchOpen} label="Search players" placeholder="Search players" />
-          {searchOpen ? null : <FilterSheet
-            groups={filterGroups}
-            values={filterValues}
-            showChips={false}
-            resultCount={filterResultCount}
-            onApply={(next) => {
-              setPosition(singleValue(filterGroups[0], next));
-              setAgeFilter(singleValue(filterGroups[1], next) as PlayersAgeFilter);
-              setStatusFilter(singleValue(filterGroups[2], next) as PlayersStatusFilter);
-              setAvailabilityFilter(singleValue(filterGroups[3], next) as PlayersAvailabilityFilter);
-              setRosterFilter(singleValue(filterGroups[4], next) as PlayersRosterFilter);
-              setSortKey(singleValue(filterGroups[5], next));
-              setSortMode(singleValue(filterGroups[6], next) as PlayersSortMode);
-              setViewMode(singleValue(filterGroups[7], next) as 'list' | 'grid');
-            }}
-          />}
+          {searchOpen ? null : <FilterSheet round showChips={false} triggerRef={filtersRef} groups={filterGroups} values={filterValues} resultCount={filterResultCount} onApply={applyFilters} />}
         </PageControlRow>
+        <FilterChips groups={filterGroups} values={filterValues} onApply={applyFilters} fallbackRef={filtersRef} />
       </View>
       {/* One state at a time: loading, or the failure with its retry, or the list (whose own empty state is only for a real empty result). */}
       {error ? (
@@ -637,7 +637,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
             {sortedPlayers.length > 0 ? (
               <>
                 {idpSelected ? <AppText style={styles.idpNote}>{idpMethodNote(idp)}</AppText> : null}
-                <AppText style={styles.idpNote} testID="players-result-count">{`${sortedPlayers.length} matching player${sortedPlayers.length === 1 ? '' : 's'}`}</AppText>
+                <AppText style={styles.idpNote} testID="players-result-count">{`${listCountLabel(sortedPlayers.length, position)}, sorted by ${activeSortOption.label}`}</AppText>
                 <AppText style={styles.idpNote}>{"Ranked by value for this league's scoring, roster, and format settings. OVR percentiles a player against others at their position; tap any player for the full breakdown."}</AppText>
                 <ValuesCredit freshness={['values', 'injuries']} />
               </>
@@ -651,19 +651,12 @@ export default function PlayersScreen({ route, navigation }: Props) {
             ) : search.trim() && searchState.failed ? (
               <RefreshFailedStrip text="Couldn't search every player." onRetry={() => setSearchAttempt((n) => n + 1)} testID="players-search-failed" />
             ) : (
-            <EmptyState
-              icon="search-outline"
-              title="No players match"
-              subtitle="Try a different search term or filter combination."
-              actionLabel="Clear filters"
-              onPressAction={() => {
-                setSearch('');
-                setPosition('ALL');
-                setAgeFilter('ALL');
-                setStatusFilter('ALL');
-                setAvailabilityFilter('ALL');
-                setRosterFilter('ALL');
-              }}
+            <ListEmpty
+              query={search}
+              position={position}
+              filtersOn={filtersOn}
+              onClearSearch={() => setSearch('')}
+              onClearFilters={() => applyFilters(clearFilters())}
             />
             )
           }

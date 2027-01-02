@@ -3,9 +3,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
-import { Input, Select } from "@/components/Input";
-import { PillRow } from "@/components/PillRow";
-import { SimDraftGlyph } from "@/components/SimDraftGlyphs";
+import { ListEmpty, ListSummary, ListToolbar, ShowMoreButton } from "@/components/ui/ListControls";
 import { SimPlayerLine, useSimDebounced, useSimWide } from "@/components/SimGameParts";
 import { SkeletonRows } from "@/components/Skeleton";
 import { api } from "@/lib/api";
@@ -214,70 +212,44 @@ export function SimDraftBoard({
   const rows = simWindow(shownItems, wide ? shownItems.length : visible);
   return (
     <section className="flex flex-col gap-3" aria-label="Players">
-      <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--color-text-muted)" }}>
-          <SimDraftGlyph name="search" />
-        </span>
-        <Input
-          type="search"
-          inputMode="search"
-          placeholder="Search players or NFL teams"
-          aria-label="Search players"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          className="w-full"
-          style={{ paddingLeft: 36 }}
-        />
-      </div>
-      {/* One compact row: position filter and sort together (not a strip each). */}
-      <div className="flex items-center gap-2" data-testid="draft-filters">
-        <div className="min-w-0 flex-1">
-          <PillRow
-            ariaLabel="Position filter"
-            variant="scroll"
-            options={[{ label: "All", value: "" }, ...positions]}
-            active={filter.pos}
-            onSelect={(value) => dispatch({ type: "pos", value: value as SimPosFilter | "" })}
-          />
-        </div>
-        {showSort ? <Select aria-label="Sort players" value={filter.sort} onChange={(event) => dispatch({ type: "sort", value: event.target.value as SimPlayerSort })} style={{ width: "auto", flexShrink: 0 }}>
-          {SIM_DRAFT_SORTS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select> : null}
-      </div>
+      <ListToolbar
+        search={{ value: text, onChange: setText, label: "Search players or NFL teams" }}
+        position={{ ariaLabel: "Position filter", options: [{ label: "All", value: "" }, ...positions], active: filter.pos, onChange: (value) => dispatch({ type: "pos", value: value as SimPosFilter | "" }) }}
+        testId="draft-filters"
+      />
       {state === "loading" && items.length === 0 ? (
         <SkeletonRows count={6} />
       ) : state === "error" ? (
         <EmptyState title={SIM_LOAD_ERROR.players} subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => setAttempt((n) => n + 1)} />
       ) : items.length === 0 ? (
-        <EmptyState title="No players left that match" subtitle="Try a different search or filter." />
+        filter.q.trim() || filter.pos ? (
+          <ListEmpty query={filter.q} position={filter.pos} filtersOn={filter.pos ? 1 : 0} onClearSearch={() => setText("")} onClearFilters={() => dispatch({ type: "pos", value: "" })} />
+        ) : (
+          <EmptyState title="No players left" subtitle="Everyone has been drafted." />
+        )
       ) : (
         <div className="flex flex-col" style={{ opacity: state === "loading" ? 0.6 : 1 }}>
           {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
-          <p className="text-xs pb-1" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
-            {total} player{total === 1 ? "" : "s"} left
-          </p>
+          <ListSummary<SimPlayerSort>
+            count={total}
+            position={filter.pos}
+            sort={showSort ? { value: filter.sort, options: SIM_DRAFT_SORTS, onChange: (value) => dispatch({ type: "sort", value }), label: "Sort players" } : undefined}
+          />
           {rows.shown.map((player) => (
             <SimDraftRow key={player.id} player={player} suppressBadges={suppressed} onOpen={onOpen} week={week} drafted={draftedIds?.includes(player.id)} actions={actions ? actions(player) : null} chipsExtra={chipsExtra ? chipsExtra(player) : undefined} />
           ))}
           {rows.remaining > 0 || Math.ceil(items.length / SIM_PAGE_SIZE) < simPageCount(total, SIM_PAGE_SIZE) ? (
-            <button
-              type="button"
-              className="tap-link self-center text-sm font-bold"
-              style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
-              disabled={pageBusy}
-              onClick={() => {
+            <ShowMoreButton
+              pageSize={SIM_WINDOW_STEP}
+              remaining={Math.max(0, total - Math.min(wide ? items.length : visible, items.length))}
+              busy={pageBusy}
+              onShowMore={() => {
                 const step = simShowMoreStep({ loaded: items.length, remaining: rows.remaining, page: filter.page, total, busy: pageBusy });
                 if (step.page !== null) dispatch({ type: "page", value: step.page });
                 if (step.retry) setPageRetry((n) => n + 1);
                 if (step.reveal) setVisible((n) => n + SIM_WINDOW_STEP);
               }}
-            >
-              {pageBusy ? "Loading" : `Show more (${Math.max(0, total - Math.min(wide ? items.length : visible, items.length))} left)`}
-            </button>
+            />
           ) : null}
         </div>
       )}

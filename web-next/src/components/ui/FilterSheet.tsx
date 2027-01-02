@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 
 import { Button } from "@/components/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -37,9 +37,147 @@ export type FilterSheetProps = {
   resultCount?: (draft: FilterValues) => number | null;
   /** Show removable chips for the active filters under the trigger. Default true. */
   showChips?: boolean;
+  /** The round 44px icon button for a search row (count in a badge; the spoken name is "Filters" / "Filters, 2 on"). */
+  round?: boolean;
+  /** The caller's own ref to the trigger, so a chip row elsewhere can return focus to it. */
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   className?: string;
   testId?: string;
 };
+
+export type RemovableChip = { key: string; label: string; groupLabel: string };
+
+/**
+ * A row of removable chips with a "Clear" at the end, for any list that narrows by chips ("Under 25 x"): one tap removes that one,
+ * "Clear" removes them all. The row does not exist when there are none. After a removal focus moves to the next chip, or to
+ * `fallbackFocus` (the Filters button) when none is left.
+ */
+export function RemovableChips({
+  chips,
+  onRemove,
+  onClear,
+  fallbackFocus,
+}: {
+  chips: readonly RemovableChip[];
+  onRemove: (chip: RemovableChip) => void;
+  onClear: () => void;
+  fallbackFocus?: RefObject<HTMLElement | null>;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const focusIndex = useRef<number | null>(null);
+  const count = chips.length;
+  useEffect(() => {
+    const index = focusIndex.current;
+    if (index === null) return;
+    focusIndex.current = null;
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>("button");
+    if (buttons && buttons.length > 0) buttons[Math.min(index, buttons.length - 1)].focus();
+    else fallbackFocus?.current?.focus();
+  }, [count, fallbackFocus]);
+  if (count === 0) return null;
+  return (
+    <div className="ui-fs-chiprow" data-testid="filter-chips">
+      <ul ref={listRef} className="ui-fs-chips" aria-label="Active filters">
+        {chips.map((chip, index) => (
+          <li key={chip.key} className="ui-fs-active">
+            <span>{chip.label}</span>
+            <button
+              type="button"
+              aria-label={`Remove ${chip.groupLabel} filter: ${chip.label}`}
+              onClick={() => {
+                focusIndex.current = index;
+                onRemove(chip);
+              }}
+            >
+              <Icon name="close" size="sm" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        className="ui-fs-clear"
+        onClick={() => {
+          focusIndex.current = 0;
+          onClear();
+        }}
+      >
+        Clear
+      </button>
+    </div>
+  );
+}
+
+/** The chips of a FilterSheet's groups that are on. `excludeGroupIds` leaves a group out (the position choice is never repeated as a chip). */
+export function FilterChips({
+  groups,
+  values,
+  onApply,
+  excludeGroupIds = [],
+  fallbackFocus,
+}: {
+  groups: readonly FilterGroup[];
+  values: FilterValues;
+  onApply: (next: FilterValues) => void;
+  excludeGroupIds?: readonly string[];
+  fallbackFocus?: RefObject<HTMLElement | null>;
+}) {
+  const chips = activeFilterChips(groups, values).filter((chip) => !excludeGroupIds.includes(chip.groupId));
+  return (
+    <RemovableChips
+      chips={chips.map((chip) => ({ key: `${chip.groupId}:${chip.value}`, label: chip.label, groupLabel: chip.groupLabel }))}
+      onRemove={(removed) => {
+        const chip = chips.find((entry) => `${entry.groupId}:${entry.value}` === removed.key);
+        if (chip) onApply(removeFilterChip(values, chip));
+      }}
+      onClear={() => {
+        let next = values;
+        for (const chip of chips) next = removeFilterChip(next, chip);
+        onApply(next);
+      }}
+      fallbackFocus={fallbackFocus}
+    />
+  );
+}
+
+/** The Filters button: a round 44px icon button beside the search pill (`round`) or the labelled pill. Teal with the count when filters are on. */
+export function FilterTrigger({
+  count,
+  round = false,
+  onClick,
+  buttonRef,
+  expanded,
+  controls,
+}: {
+  count: number;
+  round?: boolean;
+  onClick: () => void;
+  buttonRef?: RefObject<HTMLButtonElement | null>;
+  /** For a panel that opens in place instead of a dialog. */
+  expanded?: boolean;
+  controls?: string;
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={`${round ? "ui-fs-round" : "ui-fs-trigger"}${count ? " ui-fs-trigger-on" : ""}`}
+      {...(expanded === undefined ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": expanded, "aria-controls": controls })}
+      aria-label={filterTriggerAria(count)}
+      onClick={onClick}
+    >
+      <svg aria-hidden="true" width={round ? 20 : 16} height={round ? 20 : 16} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+        <path d="M2 4h12M4.5 8h7M7 12h2" />
+      </svg>
+      {round ? null : <span className="ui-fs-trigger-label">Filters</span>}
+      {count ? (
+        <span className="ui-fs-badge" aria-hidden="true">
+          {count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
 
 /**
  * One "Filters (n)" button that opens a Sheet of grouped chips, committed
@@ -75,13 +213,13 @@ function FilterOptions({ group, draft, id, onToggle }: { group: FilterGroup; dra
   );
 }
 
-export function FilterSheet({ title = "Filters", groups, values, onApply, resultCount, showChips = true, className = "", testId }: FilterSheetProps) {
+export function FilterSheet({ title = "Filters", groups, values, onApply, resultCount, showChips = true, round = false, triggerRef: outerRef, className = "", testId }: FilterSheetProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterValues>(values);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const ownRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = outerRef ?? ownRef;
   const baseId = useId();
   const count = activeFilterCount(groups, values);
-  const chips = showChips ? activeFilterChips(groups, values) : [];
   const shown = visibleGroups(groups);
   const live = resultCount ? resultCount(draft) : null;
 
@@ -93,37 +231,9 @@ export function FilterSheet({ title = "Filters", groups, values, onApply, result
   return (
     <div className={`ui-fs ${className}`.trim()} data-testid={testId}>
       <div className="ui-fs-bar">
-        <button
-          ref={triggerRef}
-          type="button"
-          className={`ui-fs-trigger${count ? " ui-fs-trigger-on" : ""}`}
-          aria-haspopup="dialog"
-          aria-label={filterTriggerAria(count)}
-          onClick={openSheet}
-        >
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <path d="M2 4h12M4.5 8h7M7 12h2" />
-          </svg>
-          <span className="ui-fs-trigger-label">Filters</span>
-          {count ? (
-            <span className="ui-fs-badge" aria-hidden="true">
-              {count}
-            </span>
-          ) : null}
-        </button>
-        {chips.length ? (
-          <ul className="ui-fs-chips" aria-label="Active filters">
-            {chips.map((chip) => (
-              <li key={`${chip.groupId}:${chip.value}`} className="ui-fs-active">
-                <span>{chip.label}</span>
-                <button type="button" aria-label={`Remove ${chip.groupLabel} filter: ${chip.label}`} onClick={() => onApply(removeFilterChip(values, chip))}>
-                  <Icon name="close" size="sm" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <FilterTrigger count={count} round={round} onClick={openSheet} buttonRef={triggerRef} />
       </div>
+      {showChips ? <FilterChips groups={groups} values={values} onApply={onApply} fallbackFocus={triggerRef} /> : null}
       <Sheet
         open={open}
         onClose={() => setOpen(false)}

@@ -1,12 +1,11 @@
+import { ListToolbar } from './ListControls';
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
 import ErrorState from './ErrorState';
-import Input from './Input';
 import ListRow from './ListRow';
-import SegmentedTabBar from './SegmentedTabBar';
 import { LeaguePlayerPhoto } from './SimLeagueViews';
 import { useFriendStyles } from './SimFriendSettings';
 import { SkeletonCard } from './Skeleton';
@@ -184,8 +183,7 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
                 ))}
               </Surface>
             )}
-            <Input value={q} placeholder="Search players" accessibilityLabel="Search players" autoCorrect={false} onChangeText={setQ} />
-            <SegmentedTabBar<string> scrollable options={FA_POSITIONS.map((o) => ({ key: o.key || 'all', label: o.label }))} active={pos || 'all'} onChange={(k) => setPos(k === 'all' ? '' : k)} />
+            <ListToolbar search={{ value: q, onChange: setQ, label: 'Search players' }} position={{ options: FA_POSITIONS.map((o) => ({ value: o.key, label: o.label })), active: pos, onChange: setPos }} testID="friend-draft-toolbar" />
             {full ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{FRIEND_DRAFT_LIST_FULL}</AppText> : null}
             {searchError ? (
               <ErrorState compact message={searchError} onRetry={() => { setSearchError(''); setSearchTry((n) => n + 1); }} />
