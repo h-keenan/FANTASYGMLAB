@@ -232,3 +232,23 @@ def test_an_offer_to_an_ai_team_in_a_league_draft_says_it_is_answered_in_seconds
     me = next(t for t in assets["teams"] if t["is_you"])
     out = tpost(env, "host", lid, "offer", partner=ai["team_id"], give=[me["picks"][6]["id"]], get=[ai["picks"][6]["id"]])
     assert out["ok"] and "a few seconds" in out["answer_text"]
+
+
+def test_an_offer_for_the_pick_on_the_clock_is_refused_at_once_in_words_and_never_stored_as_an_open_offer():
+    from modules.sim import draft_room
+    from tests.test_sim_live_draft import on_clock_user
+
+    env, lid, users = room()
+    user, _clock = on_clock_user(env, lid, users)
+    for _ in range(60):  # an AI GM is on the clock: it picks after its short pause, until a person is
+        if user is not None:
+            break
+        env.clock[0] += timedelta(seconds=draft_room.AI_PAUSE)
+        user, _clock = on_clock_user(env, lid, users)
+    assert user is not None
+    snap, state = core.get_snapshot(env.store, lid), state_of(env, lid)
+    locked = draft_slots.on_clock_pick(snap, state)
+    assert draft_slots.owner_at(snap, state, state.pick_index) == tid_of(env, lid, user)
+    other = "u1" if user != "u1" else "host"
+    out = tpost(env, user, lid, "offer", partner=tid_of(env, lid, other), give=[locked], get=[picks(env, lid, other)[4]])
+    assert out["ok"] is False and out["reason"] == "pick_on_clock" and "on the clock" in out["message"], out

@@ -10,6 +10,7 @@ champion; then leaving and deleting. After every step the invariants in ``kit`` 
 from __future__ import annotations
 
 import random
+import json
 import threading
 from datetime import timedelta
 from types import SimpleNamespace
@@ -242,6 +243,10 @@ class Run:
                 self.api.get(self.L("/draft"), u, where="draft room")
             if n == 3:
                 self.screens("during the draft")
+            if n == 4 or (n == 14 and not self.fast):
+                self.draft_trades(people, n)
+            if n == 24:
+                self.settle_draft_trades()
             if n == 6 and not paused:  # the host pauses, a pick during the pause is refused, then resumes
                 st, out = self.api.post(self.L("/draft/pause"), self.host, where="draft pause", expect_ok=True)
                 paused = True
@@ -284,6 +289,94 @@ class Run:
         picks = [p["pid"] for p in state.picks]
         if len(picks) != len(set(picks)) or len(picks) != total:
             self.rec.bad(f"draft has {len(picks)} picks, {len(set(picks))} distinct, expected {total}")
+
+    def draft_trades(self, people: list[str], step: int) -> None:
+        """Picks change hands during the live draft (dtrade_v): an offer, a repeat of it after a lost answer, an accept pressed twice, a decline, an offer
+        for the pick on the clock (refused in words), an offer to an AI team, and a deal left waiting until a later step. Every pick is still used once."""
+
+        from modules.sim import draft_slots
+
+        snap, state = self.state()
+        if not snap.settings.dtrade_v or state.status != "drafting" or len(people) < 2:
+            return
+        api = self.api
+        a, b = self.rng.sample(people, 2)
+        ta, tb = self.tid(a), self.tid(b)
+        if not ta or not tb:
+            return
+
+        def movable(t):
+            return [p for p in draft_slots.picks_sorted(snap, state, t) if draft_slots.movable(snap, state, p)]
+
+        ma, mb = movable(ta), movable(tb)
+        st, cent = api.get(self.L(f"/trades?partner={tb}"), a, where="draft trade centre")
+        if not cent.get("open"):
+            self.rec.bad(f"the trade centre is closed during the live draft: {cent.get('closed')} {cent.get('closed_text')}")
+            return
+        if len(ma) < 3 or len(mb) < 3:
+            return
+        on_clock = draft_slots.on_clock_pick(snap, state)
+
+        def offer(u, partner, give, get, where):
+            body = {"command_id": self.next_id(u), "expected_week": state.week, "partner": partner, "give": give, "get": get}
+            st, out = api.post(self.L("/trades/offer"), u, body, where=where)
+            self.stats.trades += 1
+            return body, out
+
+        if on_clock and on_clock in draft_slots.picks_sorted(snap, state, ta):
+            body, out = offer(a, tb, [on_clock], [self.rng.choice(mb)], "draft trade offer of the pick on the clock")
+            if out.get("ok"):
+                self.rec.bad(f"the pick on the clock was offered in a trade: {on_clock} at index {state.pick_index} owner {draft_slots.owner_at(snap, state, state.pick_index)} seats {ta} {tb} -> {out}; refusal now {draft_slots.refusal(*self.state()[:1], self.state()[1], on_clock)} index now {self.state()[1].pick_index} room {(self.state()[1].room or {}).get('state')}")
+            elif not out.get("message"):
+                self.rec.bad(f"an offer of the pick on the clock was refused without words: {out.get('reason')}")
+        body, out = offer(a, tb, [self.rng.choice(ma[1:])], [self.rng.choice(mb[1:])], "draft trade offer")
+        if not out.get("ok"):
+            if not out.get("message"):
+                self.rec.bad(f"a draft trade offer was refused without words: {out.get('reason')}")
+            return
+        tid = out["trade_id"]
+        st, again = api.post(self.L("/trades/offer"), a, body, where="draft trade offer repeat")
+        self.stats.doubles += 1
+        if again.get("ok") and again.get("trade_id") != tid:
+            self.rec.bad("a repeated draft trade offer made a second offer")
+        pending = getattr(self, "_dtr", [])
+        if step != 4:
+            pending = []
+        if self.rng.random() < 0.5:
+            pending.append((tid, a, b, body))  # left waiting: answered at a later step, when a pick in it may have been used
+        else:
+            st, r1 = api.post(self.L(f"/trades/{tid}/accept"), b, {"command_id": self.next_id(b), "expected_week": state.week}, where="draft trade accept")
+            st, r2 = api.post(self.L(f"/trades/{tid}/accept"), b, {"command_id": self.next_id(b), "expected_week": state.week}, where="draft trade accept again")
+            self.stats.doubles += 1
+            if r1.get("ok") and r2.get("ok") and not r2.get("duplicate") and r2.get("status") == "accepted" and r1.get("status") == "accepted" and r2.get("trade_id") == tid and r2.get("moved"):
+                self.rec.bad("an accept pressed twice moved the picks twice")
+            if r1.get("ok"):
+                _, st2 = self.state()
+                if st2.pick_owner.get(body["give"][0]) != tb or st2.pick_owner.get(body["get"][0]) != ta:
+                    self.rec.bad(f"after a draft trade the picks are not where the deal put them: {body['give']} -> {st2.pick_owner.get(body['give'][0])}, {body['get']} -> {st2.pick_owner.get(body['get'][0])}")
+            elif not r1.get("message"):
+                self.rec.bad(f"a draft trade accept was refused without words: {r1.get('reason')}")
+        # a decline, and an AI team
+        body3, out3 = offer(b, ta, [self.rng.choice(movable(tb)[1:] or movable(tb))], [self.rng.choice(movable(ta)[1:] or movable(ta))], "draft trade offer 2")
+        if out3.get("ok") and out3.get("trade_id"):
+            api.post(self.L(f"/trades/{out3['trade_id']}/decline"), a, {"command_id": self.next_id(a), "expected_week": state.week}, where="draft trade decline")
+        ai = [x for x in snap.tids if x not in state.seats]
+        if ai:
+            ap = self.rng.choice(ai)
+            mp = movable(ap)
+            mine = movable(ta)
+            if mp and mine:
+                api.post(self.L("/game/trades/preview"), a, {"partner": ap, "give": [self.rng.choice(mine)], "get": [self.rng.choice(mp)]}, where="draft ai trade preview")
+                offer(a, ap, [self.rng.choice(mine)], [self.rng.choice(mp)], "draft ai trade offer")
+        self._dtr = pending
+        self.check(f"draft trades step {step}", agree=False)
+
+    def settle_draft_trades(self) -> None:
+        for tid, a, b, body in getattr(self, "_dtr", []):
+            st, r = self.api.post(self.L(f"/trades/{tid}/accept"), b, {"command_id": self.next_id(b), "expected_week": 0}, where="late draft trade accept")
+            if not r.get("ok") and not r.get("message"):
+                self.rec.bad(f"a late draft trade accept was refused without words: {r.get('reason')}")
+        self._dtr = []
 
     # ---------------------------------------------------------------- one week
     def screens(self, where: str) -> None:
@@ -358,6 +451,49 @@ class Run:
             self.stats.doubles += 1
             if not again.get("duplicate") and not again.get("reason"):
                 self.rec.bad(f"a repeated lineup command was applied twice: {out} then {again}")
+
+    def marks(self, u: str) -> None:
+        """Untouchable and the trade block: mark, repeat, and see that a marked player cannot be offered, that a block listing is public to the league and
+        that taking a mark off works. A mark is the person's own; nobody else can mark a player who is not on their team."""
+
+        snap, state = self.state()
+        t = self.tid(u)
+        if not t or len(state.rosters.get(t, ())) < 3:
+            return
+        pid = self.rng.choice(state.rosters[t])
+        st, r = self.cmd(u, "untouchable", player=pid, on=True)
+        if not r.get("ok"):
+            if not r.get("message") and not r.get("reason"):
+                self.rec.bad(f"marking Untouchable was refused without words: {r}")
+            return
+        other = next((x for x in self.members() if x != u and self.tid(x)), None)
+        if other:
+            st, bad = self.cmd(other, "untouchable", player=pid, on=True)  # not the other person's player
+            if bad.get("ok"):
+                self.rec.bad("a person marked another person's player Untouchable")
+            elif not bad.get("message"):
+                self.rec.bad(f"marking another person's player was refused without words: {bad.get('reason')}")
+            tb = self.tid(other)
+            if tb and state.rosters.get(tb):
+                body = {"command_id": self.next_id(u), "expected_week": state.week, "partner": tb, "give": [pid], "get": [state.rosters[tb][0]]}
+                st, off = self.api.post(self.L("/trades/offer"), u, body, where="offer of an Untouchable player")
+                if off.get("ok"):
+                    self.rec.bad("a player marked Untouchable was offered in a trade")
+                elif not off.get("message"):
+                    self.rec.bad(f"an offer of an Untouchable player was refused without words: {off.get('reason')}")
+        st, gone = self.cmd(u, "untouchable", player=pid, on=False)
+        if not gone.get("ok"):
+            self.rec.bad(f"taking Untouchable off failed: {gone}")
+        blk = self.rng.choice(state.rosters[t])
+        st, r1 = self.cmd(u, "block", asset_id=blk, on=True, looking_for="RB")
+        st, r2 = self.cmd(u, "block", asset_id=blk, on=True, looking_for="RB")  # a repeat
+        self.stats.doubles += 1
+        if r1.get("ok") and not r2.get("ok"):
+            self.rec.bad(f"the same block listing sent again was refused: {r2}")
+        st, listing = self.api.get(self.L("/game/block"), other or u, where="block listing seen by another person")
+        if r1.get("ok") and blk not in json.dumps(listing):
+            self.rec.bad("a player on the trade block is not on the league's block listing")
+        self.cmd(u, "block", asset_id=blk, on=False)
 
     def claim(self, u: str) -> None:
         tid = self.tid(u)
@@ -550,6 +686,8 @@ class Run:
                 self.cmd(u, "check_in")
             if self.rng.random() < 0.2:
                 self.ai_trade(u)
+            if self.rng.random() < 0.25 and not self.real:
+                self.marks(u)
             if self.rng.random() < 0.08:
                 self.api.post(self.L("/game/lineup/auto"), u, where="auto lineup")
             if self.rng.random() < 0.1:

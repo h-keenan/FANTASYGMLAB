@@ -864,9 +864,10 @@ def _starter_injuries(ev: Evaluator, hurt: Sequence[Sequence], W: int) -> list[d
     return out
 
 
-def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W: int, people: set[str], shared: bool):
+def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W: int, people: set[str], shared: bool, fill_holes: bool = True):
     """Steps shared by a nightly sim week and a real NFL week: posture, waivers, AI trades, then the lineups (AI sets its own, the people's are filled).
-    Returns ``(waiver rows, AI trades, the evaluator after those moves, the user's auto-filled slots)``."""
+    Returns ``(waiver rows, AI trades, the evaluator after those moves, the user's auto-filled slots)``.
+    ``fill_holes`` False (a real NFL league): a person's empty slot stays empty unless "Best lineup every week" is on for them; nothing else is done for a person."""
 
     S = snap.settings
     user = snap.user_team.tid
@@ -900,7 +901,7 @@ def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
         for tid in sorted(people):
             if auto_sets(snap, state, tid, W):
                 em.emit(W, "engine", "lineup_set", team=tid, slots=ev.best_lineup(state.rosters[tid], W)[0], auto=True)
-            else:  # what a person set for the week wins; with "Best lineup" off the last lineup stays
+            elif fill_holes:  # what a person set for the week wins; with "Best lineup" off the last lineup stays
                 fill_empty_slots(em, ev, tid, W)
         auto_filled: list[str] = []
     else:

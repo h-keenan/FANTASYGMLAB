@@ -26,8 +26,52 @@ class _Sink(io.StringIO):
     pass
 
 
+class Chaos:
+    """The season as it really goes wrong, built from the 2025 fixture in the test (no network): one game cancelled, one moved out of its week, a week in
+    which nobody scores (every game a tie, in the regular season and in the first playoff round), and a provider that later says a settled week was
+    different. ``reads`` counts how often each week's stats were read: a settled week must never be read again."""
+
+    def __init__(self, inner, plan: dict) -> None:
+        self.inner, self.plan, self.reads = inner, plan, {}
+        self.corrected = False
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def games(self, season):
+        out = []
+        for g in self.inner.games(season):
+            g = dict(g)
+            if g["game_id"] == self.plan.get("cancel"):
+                g.update(status="cancelled", reason="Weather", home_score=None, away_score=None)
+            if g["game_id"] == self.plan.get("postpone"):
+                g.update(kickoff_at=(real_clock.parse_utc(g["kickoff_at"]) + timedelta(days=9)).strftime("%Y-%m-%dT%H:%M:%SZ"), status="scheduled", home_score=None, away_score=None)
+            out.append(g)
+        return out
+
+    def week_snapshot(self, season, week):
+        import dataclasses
+
+        from modules.fantasy_stats_source import WeekSnapshot
+
+        self.reads[week] = self.reads.get(week, 0) + 1
+        snap = self.inner.week_snapshot(season, week)
+        if snap is None:
+            return None
+        if week == self.plan.get("cancel_week"):  # a game that was cancelled has no stat lines
+            gone = set(self.plan["cancel"].split("_")[2:])
+            snap = WeekSnapshot(snap.season, snap.week, snap.source, snap.retrieved_at, {pid: ln for pid, ln in snap.lines.items() if ln.team not in gone})
+        if week in self.plan.get("zero", ()):  # nobody scores anything: every game of the week is a tie (a defense that allowed 21 scores 0 as well)
+            lines = {pid: dataclasses.replace(ln, stats={}, points_allowed=21 if ln.position == "DEF" else None) for pid, ln in snap.lines.items()}
+            return WeekSnapshot(snap.season, snap.week, snap.source, snap.retrieved_at, lines)
+        if self.corrected and week == self.plan.get("correct"):  # the provider changed its mind about a week that is already settled
+            lines = {pid: dataclasses.replace(ln, stats={**ln.stats, "pass_td": ln.stats.get("pass_td", 0) + 5}) if ln.position == "QB" else ln for pid, ln in snap.lines.items()}
+            return WeekSnapshot(snap.season, snap.week, snap.source, "2026-02-01T00:00:00Z", lines)
+        return snap
+
+
 class RealRun(friends.Run):
-    def __init__(self, seed: int, *, teams: int | None = None, humans: int | None = None, verbose: bool = False, fast: bool = False, **_ignored) -> None:
+    def __init__(self, seed: int, *, teams: int | None = None, humans: int | None = None, verbose: bool = False, fast: bool = False, chaos: bool | None = None, **_ignored) -> None:
         os.environ["REAL_LEAGUES_ENABLED"] = "1"
         from tests import test_real_league_create as rc
 
@@ -41,16 +85,29 @@ class RealRun(friends.Run):
         self.env = rc.make_app(league_backend=InMemoryLeagueBackend(trades=True))
         self.users = ["host"] + [f"r{seed}u{i}" for i in range(1, self.humans)] + ["late", "stranger"]
         self.api = kit.Api(self.env.client, self.rec, self.users)
-        self.clock = rc.Clock(rc.T0) if hasattr(rc, "Clock") else None
+
         from tests.real_week_support import Clock, GuardedSource
 
         self.clock = Clock(rc.T0)
+        self.plan = {}
+        self.chaos = None
+        roll = self.rng.random()
+        if (roll < 0.6) if chaos is None else chaos:  # a season where things go wrong: see Chaos
+            games = self.env.source.games(rc.SEASON)
+            regular = real_league.season_layout(self.teams)["regular_weeks"]
+            weeks = self.rng.sample(range(3, min(regular, 12)), 3)
+            pick = lambda w: self.rng.choice([g for g in games if int(g["week"]) == w and g["status"] == "final"])["game_id"]  # noqa: E731
+            self.plan = {"cancel": pick(weeks[0]), "cancel_week": weeks[0], "postpone": pick(weeks[1]), "postpone_week": weeks[1], "zero": {weeks[2], regular + 1},
+                         "correct": self.rng.randint(3, 9), "regular": regular}
+            self.chaos = Chaos(self.env.source, self.plan)
+            self.env.source = self.chaos
         self.source = GuardedSource(self.env.source, self.clock)
         self.real = True
         self.base = "/v1/sim/real-leagues"
         self.join_extra = dict(ADULT)
         self.quiet: str | None = None
-        self.away_off = self.rng.random() < 0.5  # the commissioner turns off "AI GM takes over" and "Best lineup every week" before week 1
+        self.manual = self.rng.random() < 0.5  # True: the whole season keeps the default (nothing automatic); False: the commissioner flips the switches on and off
+        self.away_off = self.manual  # the quiet-person check holds until the commissioner turns a switch on
         self.locked_refusals = 0
         self.locked_accepted = 0
 
@@ -115,6 +172,12 @@ class RealRun(friends.Run):
         acted = [e for e in self.env.store.load_events(self.lid, 0) if e["actor"] == tid and e["type"] not in ("seat_join", "draft_pick", "draft_queue")]
         if acted:
             self.rec.bad(f"{where}: the log has things done for the person who did nothing: {sorted({e['type'] for e in acted})}")
+        drafted = self.env.store.load_events(self.lid, 0)
+        first_week = next((e["seq"] for e in drafted if e["type"] == "week_scored"), 10**12)  # the draft's own week-1 lineup is the one automatic thing
+        for_them = [e for e in drafted if e["seq"] > first_week and e["type"] in ("lineup_set", "waiver_claim", "waiver_result", "drop", "slot_move", "trade", "pickup", "add")
+                    and tid in (str((e.get("payload") or {}).get("team")), str((e.get("payload") or {}).get("tid")))]
+        if for_them:
+            self.rec.bad(f"{where}: the engine moved the team of a person who did nothing, with every switch off: {[(e['type'], (e.get('payload') or {}).get('week')) for e in for_them][:5]}")
 
     def lock_probe(self, u: str, week: int) -> None:
         """After the first kickoff: moving a player whose game has started is refused with words; moving one who has not kicked off goes through."""
@@ -189,8 +252,27 @@ class RealRun(friends.Run):
                 before = env.clock[0] + timedelta(minutes=5)
             self.timer(before)  # the worker runs all the time: a pass between the settle and the actions
             if week == 1:
-                if self.away_off:
-                    api.post(self.L("/commissioner/rules"), self.host, {"ai_takeover": False, "best_lineup": False}, where="switches off", expect_ok=True)
+                from modules.sim.game_state import switch_on
+
+                snap0, state0 = self.state()
+                st_sw, page = api.get(self.L(""), self.host, where="switches of a fresh real league")
+
+                def find(node, key="switches"):
+                    if isinstance(node, dict):
+                        if isinstance(node.get(key), dict):
+                            return node[key]
+                        for v in node.values():
+                            got = find(v, key)
+                            if got:
+                                return got
+                    return None
+
+                shown = find(page) or {}
+                if not shown:
+                    self.rec.bad("the league page carries no switches block")
+                for k in ("ai_takeover", "best_lineup"):
+                    if switch_on(state0, k, snap0) or (k in shown and shown[k].get("current") is not False):
+                        self.rec.bad(f"a fresh real league has {k} on (log {switch_on(state0, k, snap0)}, page {shown.get(k)})")
                 self.screens("real week 1")
             # people-only trades: an offer to an AI team is refused with words, between people it works
             if week in (2, 3):
@@ -202,11 +284,12 @@ class RealRun(friends.Run):
                     s2, out = api.post(self.L("/trades/offer"), me, body, where="offer to an AI team in a real league")
                     if out.get("ok"):
                         self.rec.bad("a real league accepted a trade offer to an AI team")
-            if week == 5:
+            if week == 5 and not self.manual:
+                self.away_off = False
                 s2, out = api.post(self.L("/commissioner/rules"), self.host, {"best_lineup": True}, where="switch best lineup on", expect_ok=True)
-            if week == 7:
+            if week == 7 and not self.manual:
                 s2, out = api.post(self.L("/commissioner/rules"), self.host, {"best_lineup": False}, where="switch best lineup off", expect_ok=True)
-            if week == 9:
+            if week == 9 and not self.manual:
                 s2, out = api.post(self.L("/commissioner/rules"), self.host, {"best_lineup": bool(self.rng.random() < 0.5), "free_pickups": True}, where="switch pickups on", expect_ok=True)
             self.mid_season(week, leaver, kicked, heir)
             self.week_actions(week)
@@ -231,6 +314,8 @@ class RealRun(friends.Run):
     def timer_due(self, week: int, cal) -> None:
         due = cal.settle_at
         self.timer(due)
+        if self.chaos and week == self.plan["correct"]:
+            self.chaos.corrected = True  # from here the provider says this (settled) week was different
         # a pass at the same moment again changes nothing (nothing is settled twice)
         before = len(self.env.store.load_events(self.lid, 0))
         self.timer(due)
@@ -254,14 +339,68 @@ class RealRun(friends.Run):
                 st, out = self.api.get(self.L(p), u, where="after the real season")
                 if u != "stranger" and out.get("reason") in friends.UNEXPECTED:
                     self.rec.bad(f"{p} after the real season answered {out.get('reason')} to {u}")
+        self.chaos_checks()
         C = f"/v1/sim/real-leagues/{self.code}"
         self.api.get(C, "host", where="real league page after the season")
         self.api.get("/v1/sim/real-leagues/mine", "host", where="real mine")
         self.api.post(f"{C}/leave", self.users[1], where="leave real after the season")
         self.api.delete(C, "host", where="delete real after the season")
 
+    def chaos_checks(self) -> None:
+        """A season with a cancelled game, a moved game, a stat correction after a settle, a regular season tie week and a tied playoff round."""
+
+        if not self.chaos:
+            return
+        plan = self.plan
+        snap, state = self.state()
+        events = self.env.store.load_events(self.lid, 0)
+        scored = {e["week"]: e["payload"] for e in events if e["type"] == "week_scored"}
+        recaps = {e["payload"].get("week"): e["payload"] for e in events if e["type"] == "real_recap"}
+        real = lambda w: (scored.get(w) or {}).get("real") or {}  # noqa: E731
+        c, pw = plan["cancel_week"], plan["postpone_week"]
+        if plan["cancel"] not in [g["game_id"] for g in real(c).get("cancelled", ())]:
+            self.rec.bad(f"week {c}: the cancelled game {plan['cancel']} is not named in the week's result")
+        if not any(v == "cancelled" for v in real(c).get("players", {}).values()):
+            self.rec.bad(f"week {c}: no player is marked as having a cancelled game")
+        if plan["postpone"] not in [g["game_id"] for g in real(pw).get("postponed", ())]:
+            self.rec.bad(f"week {pw}: the moved game {plan['postpone']} is not named in the week's result")
+        if not any(v == "postponed" for v in real(pw).get("players", {}).values()):
+            self.rec.bad(f"week {pw}: no player is marked as having a moved game")
+        for w in (c, pw):
+            if w not in scored:
+                self.rec.bad(f"week {w} never settled")
+        if self.chaos.reads.get(plan["correct"]) != 1:
+            self.rec.bad(f"week {plan['correct']} was read {self.chaos.reads.get(plan['correct'])} times: a settled week is never read again, and the provider's later correction must not change it")
+        hist = {h["week"]: h for h in state.history if h.get("week")}
+        for w in sorted(plan["zero"]):
+            h = hist.get(w)
+            if not h:
+                continue
+            games = [g for g in h["games"] if g.get("home") and g.get("away")]
+            if any(abs(g["home_pts"]) > 1e-9 or abs(g["away_pts"]) > 1e-9 for g in games):
+                self.rec.bad(f"week {w}: a week nobody scored in has points: {[(g['home_pts'], g['away_pts']) for g in games][:3]}")
+            if w <= plan["regular"]:
+                if any(g.get("winner") for g in games):
+                    self.rec.bad(f"week {w}: a tied regular season game has a winner")
+                if w in recaps and recaps[w].get("ties"):
+                    self.rec.bad(f"week {w}: a regular season tie has a tie-break row ({recaps[w]['ties'][:1]})")
+            else:
+                seeds = list((state.playoff or {}).get("seeds") or ())
+                for g in games:
+                    if g["home"] in seeds and g["away"] in seeds:
+                        better = min((g["home"], g["away"]), key=seeds.index)
+                        if g.get("winner") != better:
+                            self.rec.bad(f"week {w}: a tied playoff game went to {g.get('winner')}, the better seed is {better}")
+                tied = [g for g in games if g["home"] in seeds and g["away"] in seeds]
+                if tied and len((recaps.get(w) or {}).get("ties") or ()) != len(tied):
+                    self.rec.bad(f"week {w}: {len(tied)} tied playoff games but {len((recaps.get(w) or {}).get('ties') or ())} tie-break rows in the recap")
+        ties_seen = sum(int(s.get("t", 0)) for s in state.stand.values())
+        if plan["zero"] and min(plan["zero"]) <= plan["regular"] and ties_seen == 0:
+            self.rec.bad("a regular season week where nobody scored left no tie in the standings")
+
     def summary(self) -> dict:
         out = super().summary()
+        out["chaos"] = bool(self.chaos)
         out["lock_refusals"] = self.locked_refusals
         out["lock_moves_ok"] = self.locked_accepted
         return out

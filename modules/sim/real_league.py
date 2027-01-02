@@ -31,7 +31,6 @@ from typing import Any, Callable, Mapping
 from modules.sim import age_check, draft_config, friend_commissioner, friend_league, friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import lobby, real_clock, real_week
-from modules.sim.game_state import AUTOPILOT_AFTER
 from modules.sim.game_types import TEAM_COUNTS, GameSettings, playoff_rounds
 from modules.sim.league_store import GONE, LEAGUES, NFL_ROSTERS, LeagueStore, iso
 from modules.sim.lobby import LOBBIES, MEMBERS, LobbyStore, reply
@@ -102,7 +101,6 @@ def utc(now: datetime) -> datetime:
 def season_rules(regular: int, last: int) -> list[dict[str, str]]:
     """What every member is told before it matters: ties, moved games, byes, people who stop playing, corrections and the end of the season."""
 
-    after = AUTOPILOT_AFTER
     return [
         {"key": "ties", "text": "A tied game in the regular season is a tie in the standings. A tied playoff game goes to the team with the better seed, "
                                 "and the week's recap says so when it decides a game."},
@@ -110,9 +108,9 @@ def season_rules(regular: int, last: int) -> list[dict[str, str]]:
                                       "One that is not played in its week scores 0 for that week and never counts later. A cancelled game scores 0 and never holds up the week."},
         {"key": "byes", "text": "A player on a bye scores 0. Your lineup shows a warning for every starter who is on a bye, and nothing is changed behind your back. "
                                 "An automatic lineup never starts a player on a bye when another player can start in his place."},
-        {"key": "away", "text": f"A person who sets nothing for {after} weeks in a row during the regular season is replaced by an AI GM, who is always labelled. "
-                                f"Any command takes the seat back. Nobody is replaced during the playoffs (weeks {regular + 1} to {last}). "
-                                "The commissioner can turn this off, and then nobody touches a team whose manager is away."},
+        {"key": "away", "text": "Nothing is done for you except the draft. A week you set nothing scores the lineup you last set, and nobody takes your team when you are away. "
+                                "The commissioner can turn on \"Best lineup every week\" and, for people who are away, an AI GM (always labelled); "
+                                f"the switches list shows which are on. Nobody is replaced during the playoffs (weeks {regular + 1} to {last})."},
         {"key": "corrections", "text": "Scores are final when a week settles. A stat correction after that never changes a finished week."},
         {"key": "season_end", "text": "After the final the league is closed. The champion, the final standings and the history stay, "
                                        "and claims and trades are refused."},

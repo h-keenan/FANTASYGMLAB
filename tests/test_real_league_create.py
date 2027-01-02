@@ -957,6 +957,7 @@ def test_a_person_who_takes_an_open_seat_after_the_start_is_a_member_everywhere(
 def test_a_person_who_left_after_the_start_is_no_longer_a_member_and_may_only_come_back_to_an_open_seat():
     env = make_app()
     code, lid = started(env)
+    assert tool(env, "host", lid, "rules", ai_takeover=True)["ok"]  # the commissioner's "AI GM takes over" is on here: the leaver's team goes to an AI GM, so no seat opens (it is OFF by default, see the test below)
     assert post(env, code, "leave", "ann")["ok"]
     assert get(env, code, "ann")["real_league"]["is_member"] is False
     assert code not in mine_codes(env, "ann")
@@ -964,6 +965,13 @@ def test_a_person_who_left_after_the_start_is_no_longer_a_member_and_may_only_co
     assert join(env, code, "ann")["reason"] == "lobby_started"  # no open seat
     open_one(env, lid)
     assert join(env, code, "ann")["ok"] and code in mine_codes(env, "ann")
+
+
+def test_with_the_default_switches_nobody_runs_the_team_of_a_person_who_left_and_the_seat_is_open():
+    env = make_app()
+    code, lid = started(env)
+    assert post(env, code, "leave", "ann")["ok"]
+    assert join(env, code, "stranger", "Stranger FC")["ok"]  # nothing took the team over: it waits for a new manager
 
 
 def test_a_person_removed_after_the_start_is_out_and_is_told_so_plainly():

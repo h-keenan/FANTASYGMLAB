@@ -172,3 +172,17 @@ def test_review_carries_trade_roundup_on_a_real_season():
     assert blk["tracked"] and len(blk["managers"]) == len(snap.tids)
     real = sum(1 for e in em.events if e["type"] == "trade" and e["payload"].get("source") == "ai_ai")
     assert sum(r["sent"] for r in blk["managers"]) >= real
+
+
+def test_a_deal_with_a_draft_pick_in_it_does_not_empty_the_whole_review():
+    """A draft pick trades in a live draft of a friends league (and in a dynasty): it has no points and no player row, so the trade award skips such a deal
+    instead of raising, which used to leave the season with no awards at all."""
+
+    snap, state, em, _ = season(4, user_slot=2)
+    user = snap.user_team.tid
+    other = next(t for t in snap.tids if t != user)
+    pick = {"seq": 1, "week": 1, "actor": "user", "type": "trade",
+            "payload": {"team_a": user, "team_b": other, "give": ["pick:0:7:1"], "get": [state.rosters[other][0]], "source": "user_offer"}}
+    review = build_review(snap, [pick, *em.events], state, {})
+    assert review and review["awards"], "the review was thrown away because of one deal with a pick in it"
+    assert "pick:0:7:1" not in json.dumps([a for a in review["awards"] if a["kind"] == "trade"])

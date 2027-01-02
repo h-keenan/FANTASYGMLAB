@@ -219,7 +219,7 @@ def open_real_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int,
         rows += moved["waivers"]
         trades: list[dict[str, Any]] = moved["transactions"]
     else:
-        waivers, trades, _, _ = eng._week_moves(em, snap, state, seed, W, managed_tids(snap, state), bool(state.seats))
+        waivers, trades, _, _ = eng._week_moves(em, snap, state, seed, W, managed_tids(snap, state), bool(state.seats), fill_holes=False)
         rows += waivers
     ran = {e["payload"].get("claim_id") for e in em.events[first:] if e["type"] == "waiver_result"}
     for c in [dict(c) for c in state.claims if c["id"] in ran]:
@@ -256,7 +256,7 @@ def _late_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W:
     ev = Evaluator(snap, state)
     people = managed_tids(snap, state)
     for tid in sorted(snap.tids):
-        if tid in people and not best_lineup_for(state, tid):  # "Best lineup every week" is off: a person's last lineup stays as it was
+        if tid in people and not (best_lineup_for(state, tid) and (state.seats.get(tid) or {}).get("manual_week") != W):  # "Best lineup every week" is off, or the person set this week's by hand: their lineup stays as it was
             continue
         lineup = [list(r) for r in state.lineups[tid]]
         used = {pid for _, pid in lineup if pid and pid in locked}

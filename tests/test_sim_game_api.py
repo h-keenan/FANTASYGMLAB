@@ -345,7 +345,10 @@ def test_cut_claim_and_waiver_resolution(season):
     assert len(mine) == 14 and fa and all(p["owner"]["type"] == "free_agent" for p in fa)
     claim = client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[0]["id"]}, headers=hdr()).json()
     assert claim["reason"] == "" and claim["claim"]["add"]["id"] == fa[0]["id"]
-    assert client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[0]["id"]}, headers=hdr()).status_code == 422
+    # the same claim again (a double tap, a retry after a lost response) is the saved claim, not an error: nothing is queued twice
+    same = client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[0]["id"]}, headers=hdr())
+    assert same.status_code == 200 and same.json()["claim"]["id"] == claim["claim"]["id"] and len(same.json()["claims"]) == 1
+    assert client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[0]["id"], "drop": mine[-1]["id"]}, headers=hdr()).status_code == 422  # a different claim on the same player still is
     assert client.post(f"/v1/sim/games/{gid}/waivers", json={"add": mine[0]["id"]}, headers=hdr()).status_code == 422
     assert client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[1]["id"], "drop": fa[2]["id"]}, headers=hdr()).status_code == 422
     assert client.get(f"/v1/sim/games/{gid}", headers=hdr()).json()["game"]["pending"]["claims"] == 1
