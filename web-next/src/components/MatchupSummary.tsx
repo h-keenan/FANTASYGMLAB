@@ -134,8 +134,8 @@ export function BestSwapCard({
           <PhotoRow testId="matchup-swap-sit" title={swap.sit.title} sub={swap.sit.sub} photo={photoOf(swap.sit.player)} trailingTag={{ label: MATCHUP_COPY.sit, tone: "caution" }} last />
         ) : null}
         <p className="text-body" style={{ color: "var(--color-text-primary)" }} data-testid="matchup-swap-reason">{swap.reason}</p>
-        <div className="flex gap-2">
-          <div className="flex-1">
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-[min(100%,9rem)] flex-1">
             <Button fullWidth onClick={onPlan} data-testid="matchup-plan-swap">{MATCHUP_COPY.planSwap}</Button>
           </div>
           <Button variant="secondary" onClick={() => setShowRange((open) => !open)} aria-expanded={showRange} data-testid="matchup-swap-range">

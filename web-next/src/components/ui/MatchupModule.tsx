@@ -213,7 +213,7 @@ function SectionRow({ id, title, icon, tone, summary, value, valueTone, children
     <div className="flex flex-col" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid={`matchup-section-${id}`}>
       <button
         type="button"
-        className="flex w-full items-center gap-3 text-left"
+        className="flex w-full flex-wrap items-center gap-3 text-left"
         style={{ color: "inherit", minHeight: EXPAND_ROW_MIN_HEIGHT }}
         aria-expanded={open}
         aria-controls={`matchup-section-body-${id}`}

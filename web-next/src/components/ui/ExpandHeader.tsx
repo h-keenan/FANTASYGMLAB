@@ -65,7 +65,7 @@ export const EXPAND_CHEVRON_WIDTH = 14;
 
 export function ExpandChevron({ open }: { open: boolean }) {
   return (
-    <svg aria-hidden="true" width={EXPAND_CHEVRON_WIDTH} height={EXPAND_CHEVRON_WIDTH} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="shrink-0" data-testid="compact-chevron" data-open={open ? "true" : "false"} style={{ color: "var(--color-text-muted)", transform: open ? "rotate(180deg)" : "none", transition: "transform var(--motion-fast, 160ms) ease" }}>
+    <svg aria-hidden="true" width={EXPAND_CHEVRON_WIDTH} height={EXPAND_CHEVRON_WIDTH} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="ml-auto shrink-0" data-testid="compact-chevron" data-open={open ? "true" : "false"} style={{ color: "var(--color-text-muted)", transform: open ? "rotate(180deg)" : "none", transition: "transform var(--motion-fast, 160ms) ease" }}>
       <path d="m6 9 6 6 6-6" />
     </svg>
   );
@@ -114,7 +114,8 @@ export function ExpandHeaderFace({
   return (
     <>
       {leading ?? <IconTile icon={icon} tone={tone} topic={topic}>{iconNode}</IconTile>}
-      <span className="flex min-w-0 flex-1 flex-col">
+      {/* min-w-[6rem]: the title never gets less than this (a column of single letters); the chip and chevron wrap under it instead. */}
+      <span className="flex min-w-[6rem] flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className={`min-w-0 ${wrapTitle ? "break-words" : "truncate"} text-title-sm font-semibold leading-tight`} style={{ color: "var(--color-text-primary)" }}>
             {title}

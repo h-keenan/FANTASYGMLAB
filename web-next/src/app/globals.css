@@ -2720,6 +2720,7 @@ a {
   --btn-shadow: 0 0 0 0 transparent;
   box-shadow: var(--btn-shadow);
 }
+.btn-plain { max-width: 100%; text-align: center; } /* a label wraps inside its button instead of running past the screen (large text, narrow phone) */
 .btn-plain.btn-sm { min-height: var(--button-height-compact); font-size: var(--text-body-sm); padding-inline: var(--space-md); }
 .btn-plain:focus-visible { box-shadow: var(--focus-ring), var(--btn-shadow); }
 .btn-primary {

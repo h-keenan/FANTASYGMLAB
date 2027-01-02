@@ -156,7 +156,7 @@ export function CompactModule({
           aria-label={compactAriaLabel(name, valueText ? [...shown, { key: "value", text: valueText }] : shown, open)}
           onClick={hasBody ? toggle : undefined}
           disabled={!hasBody}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
           style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}
         >
           <ExpandHeaderFace
