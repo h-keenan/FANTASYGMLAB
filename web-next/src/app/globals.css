@@ -2006,7 +2006,7 @@ a {
 .pqv-meta-pos { font-weight: 700; }
 .pqv-meta-team { display: inline-flex; align-items: center; gap: var(--space-xs); }
 /* The chip inherits this size, the same small text as the app: at body size it ran into the ring on a 320 wide phone. */
-.pqv-ident-chip { max-width: 100%; font-size: var(--text-label); }
+.pqv-ident-chip { max-width: 100%; font-size: var(--text-caption); }
 .pqv-ring { display: grid; place-items: center; min-width: 0; }
 .pqv-ring:empty { display: none; }
 .pqv-grade-ring { display: inline-grid; place-items: center; min-width: var(--touch-target-min); min-height: var(--touch-target-min); padding: 0; border: 0; background: none; cursor: pointer; }
@@ -2041,6 +2041,7 @@ a {
 .pqv-number-part { display: inline; }
 /* Under about 360px of screen a long caption stacks its parts and drops the dot, so a dot never ends or starts a line. */
 @container (max-width: 289px) {
+  .pqv-ident { column-gap: var(--space-sm); }
   .pqv-number-label { white-space: normal; }
   .pqv-number-part { display: block; }
   .pqv-number-sep { display: none; }
