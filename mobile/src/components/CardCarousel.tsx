@@ -66,6 +66,7 @@ export default function CardCarousel({ children, label }: { children: React.Reac
 const styles = StyleSheet.create({
   // The scroll box clips at its edges: room inside for the cards' shadows.
   bleed: { marginHorizontal: -GAP, marginVertical: -GAP },
-  content: { gap: GAP, padding: GAP, alignItems: 'flex-start' },
+  // The extra room at the end lets the last card reach the same spot as the others.
+  content: { gap: GAP, padding: GAP, paddingRight: GAP + PEEK, alignItems: 'flex-start' },
   position: { paddingTop: GAP + spacing.xs, textAlign: 'center', fontSize: FS.caption, fontWeight: fontWeights.bold, fontVariant: ['tabular-nums'] },
 });

@@ -5905,7 +5905,14 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
    tall as the card in view. */
 .card-carousel > * { width: calc(100% - 0.75rem); flex: none; scroll-snap-align: start; }
 @media (max-width: 767.98px) {
-  .card-carousel { height: var(--carousel-height, auto); overflow-y: hidden; }
+  .card-carousel {
+    height: var(--carousel-height, auto); overflow-y: hidden;
+    /* A taller next card fades out at the bottom as well, so its edge never ends in a hard cut. */
+    mask-image: linear-gradient(to right, transparent, #000 var(--rail-bleed), #000 calc(100% - 1.5rem), transparent), linear-gradient(to top, transparent, #000 1.25rem);
+    mask-composite: intersect;
+  }
+  /* Room for the last card to reach the same spot as the others. */
+  .card-carousel > :last-child { margin-right: 0.75rem; }
 }
 @media (min-width: 768px) { .card-carousel > * { width: auto; display: flex; flex-direction: column; } .card-carousel > * > * { flex: 1; } }
 @media (min-width: 768px) {
