@@ -54,7 +54,7 @@ export function PlaceButton({
     <button ref={buttonRef} type="button" onClick={onOpen} aria-haspopup="dialog" aria-expanded={open} aria-label={model.ariaLabel} className="shell-header-identity" data-testid="league-identity">
       {crest}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="shell-header-league narrow-clamp-2 break-words" title={model.title}>
+        <span className="shell-header-league" title={model.title}>
           {model.title}
           {model.line ? null : <> <Icon name="chevron-down" size="sm" /></>}
         </span>

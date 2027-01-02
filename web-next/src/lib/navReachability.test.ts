@@ -119,7 +119,7 @@ describe("the header menu still reaches everything the switcher and the More she
     expect(sim.rows.map((r) => r.place.kind).sort()).toEqual(["simLeague", "solo"]);
   });
 
-  it("Fantasy Sim pages: every item of the Sim side menu group has a menu item (Leagues is Create or join)", () => {
+  it("Fantasy Sim pages: every item of the Sim side menu group has a menu item (Leagues is Start or join a league)", () => {
     const home = placeMenuGroup({ kind: "simHome", page: "home" }, { sim: ALL_ON })!.items.map((i) => i.key);
     const play = new Set(playItems(ALL_ON).map((i) => i.key as string));
     for (const key of home) expect(key === "leagues" || play.has(key), key).toBe(true);

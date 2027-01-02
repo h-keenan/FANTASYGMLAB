@@ -30,6 +30,7 @@ import { placeButton, socialPlaceParams, type Place } from '../lib/headerPlace.t
 import { glanceCache } from '../lib/glanceStore';
 import { standingsFromGlance } from '../lib/glanceStandings.ts';
 import { newsRouteParams } from '../lib/newsLinks';
+import { requestOrbSearch } from '../lib/orbEvents';
 import { ROUTE_BY_PAGE } from '../lib/orbTabs';
 import { isProOrNull, showProMarkers } from '../lib/plan';
 import { type SavedLeagueLite, type SwitcherRow } from '../lib/placeSwitcher.ts';
@@ -54,7 +55,7 @@ const NARROW_WIDTH = 360;
  * THE header menu: the one menu the header button opens (rules and lists in lib/headerMenu.ts, web twin: components/PlaceSwitcher.tsx). A switch at
  * the top picks FantasyDesk or Fantasy Sim and opens on the side you are in.
  *   FantasyDesk: Your leagues (with Add a league), then All your leagues; inside a real league a grid of that league's pages; the grid of pages
- *   across your leagues; Getting started; the value view. Fantasy Sim: Play, Your Sim leagues (with Create or join), and inside a Sim league a
+ *   across your leagues; Getting started; the value view. Fantasy Sim: Play, Your Sim leagues (with Start or join a league), and inside a Sim league a
  *   grid of its pages. Both end with Account and Pro.
  * A check marks where you are, a dot marks a league that needs you. Search shows from 6 leagues; with more than 5 leagues the list shows the
  * current one and the next four behind "Show all". Each side says when its own read failed and offers Try again.
@@ -63,15 +64,15 @@ const NARROW_WIDTH = 360;
  * froze touches on iOS before. Closing it never changes the page; choosing a place is one navigation, one step back. The body is mounted only
  * while the sheet is open, so nothing is read before it opens.
  */
-export default function PlaceSwitcherSheet({ open, onClose, place }: { open: boolean; onClose: () => void; place: Place }) {
+export default function PlaceSwitcherSheet({ open, onClose, place, onSearch }: { open: boolean; onClose: () => void; place: Place; /** A solo game searches its own players; every other page opens the one search. */ onSearch?: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title={MENU_COPY.title}>
-      <MenuBody place={place} onClose={onClose} />
+      <MenuBody place={place} onClose={onClose} onSearch={onSearch} />
     </Sheet>
   );
 }
 
-function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
+function MenuBody({ place, onClose, onSearch }: { place: Place; onClose: () => void; onSearch?: () => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const narrow = useWindowDimensions().width < NARROW_WIDTH;
@@ -205,11 +206,22 @@ function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
     : [];
   const currentLeagueName = desk.leagues.find((r) => r.current)?.title || (place.kind === 'league' ? place.leagueName : '') || 'this league';
   const currentSimName = sim.rows.find((r) => r.current)?.title || 'this league';
+  const simLoading = sources.leagues.status === 'pending' && sources.games.status === 'pending';
   const account = () => to('More');
   const pro = () => (storeSubscriber ? leaveThen(() => openStoreSubscriptionSettings()) : to('Paywall'));
 
   return (
     <>
+      <PressableScale
+        style={styles.searchRow}
+        onPress={() => leaveThen(onSearch ?? requestOrbSearch)}
+        accessibilityRole="button"
+        accessibilityLabel={onSearch ? MENU_COPY.searchGame : MENU_COPY.search}
+        testID="menu-search"
+      >
+        <Icon name="search" size="sm" color={colors.textSecondary} />
+        <AppText style={styles.searchText}>{onSearch ? MENU_COPY.searchGame : MENU_COPY.search}</AppText>
+      </PressableScale>
       <ProductCards
         cards={productCards(simSwitches)}
         activeKey={side === 'sim' ? 'sim' : sport ?? 'football'}
@@ -286,6 +298,11 @@ function MenuBody({ place, onClose }: { place: Place; onClose: () => void }) {
             {heading(MENU_COPY.yourSimLeagues, { label: MENU_COPY.createOrJoin, onPress: () => to('SimLeagues') })}
             {sim.failed ? <ErrorState compact title={MENU_COPY.simFailed} onRetry={reloadSim} /> : null}
             {sim.rows.length ? <GlassCard padding="none">{sim.rows.map(row)}</GlassCard> : null}
+            {!sim.rows.length && !simLoading && !sim.failed ? (
+              <GlassCard padding="none">
+                <ListRow avatar={<IconCircle name="add" color={colors.textSecondary} size={spacing.xxl} iconSize={spacing.xl} />} title={MENU_COPY.simEmpty} subtitle={MENU_COPY.simEmptyLine} onPress={() => to('SimLeagues')} />
+              </GlassCard>
+            ) : null}
           </View>
           {simGridId ? (
             <View style={styles.group}>
@@ -333,6 +350,8 @@ function createStyles(colors: ThemeColors) {
     footLink: { minHeight: KIT_MIN_TARGET, justifyContent: 'center' },
     footText: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     footAccent: { color: colors.accent },
+    searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, borderWidth: 1, borderColor: colors.glassInputBorder, backgroundColor: colors.glassInput, borderRadius: radii.input, paddingHorizontal: spacing.md },
+    searchText: { flex: 1, fontSize: FS.body, color: colors.textSecondary },
     search: { minHeight: 44, borderWidth: 1, borderColor: colors.glassInputBorder, backgroundColor: colors.glassInput, borderRadius: radii.input, paddingHorizontal: spacing.md, fontSize: FS.bodyLg, color: colors.textPrimary },
   });
 }

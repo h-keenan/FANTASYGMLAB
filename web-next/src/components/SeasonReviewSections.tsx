@@ -8,6 +8,7 @@ import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { ReviewGlyphIcon } from "@/components/SimReviewGlyph";
+import { CardCarousel } from "@/components/ui/CardCarousel";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
@@ -275,22 +276,18 @@ function TallyGroup({ group }: { group: ReviewTallyGroup }) {
   );
 }
 
-/** Phone: swipeable snap cards (one screen of height, not a tall stack); md and up: the original grid. */
-const CAROUSEL = "card-rail card-rail-grid snap-x gap-2";
-const CAROUSEL_ITEM = "flex w-[84%] shrink-0 snap-start flex-col md:w-auto md:[&>*]:flex-1";
-
 function SectionBody({ section }: { section: ReviewSection }): ReactNode {
   switch (section.kind) {
     case "stats":
       return <ReviewStatCards section={section} />;
     case "cards":
-      return <div className={CAROUSEL}>{section.cards.map((c) => <div key={c.id} className={CAROUSEL_ITEM}><ReviewCardView card={c} /></div>)}</div>;
+      return <CardCarousel label={section.title}>{section.cards.map((c) => <ReviewCardView key={c.id} card={c} />)}</CardCarousel>;
     case "path":
       return <PathView steps={section.steps} caption={section.caption} />;
     case "journey":
       return <JourneyView points={section.points} teams={section.teams} />;
     case "leaders":
-      return <div className={CAROUSEL}>{section.groups.map((g, i) => <div key={`${g.title}-${i}`} className={CAROUSEL_ITEM}><LeaderGroup group={g} /></div>)}</div>;
+      return <CardCarousel label={section.title}>{section.groups.map((g, i) => <LeaderGroup key={`${g.title}-${i}`} group={g} />)}</CardCarousel>;
     case "tally":
       return <div className="flex flex-col gap-3" data-testid="review-tally">{section.groups.map((g) => <TallyGroup key={g.key} group={g} />)}</div>;
     case "games":
