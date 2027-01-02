@@ -266,7 +266,7 @@ function WinProbabilityNote({ matchup, myPct }: { matchup: MatchupResponse; myPc
   ) : null;
 }
 
-function MatchupHero({ matchup, leagueId, leagueName, ageSeconds, desk = false, onOpenLineup }: { matchup: MatchupResponse; leagueId?: string | null; leagueName?: string; ageSeconds?: number | null; desk?: boolean; onOpenLineup: () => void }) {
+export function MatchupHero({ matchup, leagueId, leagueName, ageSeconds, desk = false, onOpenLineup }: { matchup: MatchupResponse; leagueId?: string | null; leagueName?: string; ageSeconds?: number | null; desk?: boolean; /** Absent in the sample league, which has no lineup page to open. */ onOpenLineup?: () => void }) {
   const { openPlayer } = usePlayerQuickView();
   const { model, liveSections, myPct } = useMatchupHeroModel(matchup, leagueId, ageSeconds);
   return (
@@ -279,13 +279,15 @@ function MatchupHero({ matchup, leagueId, leagueName, ageSeconds, desk = false, 
         desk={desk}
         onOpenPlayer={(p) => p.playerId && openPlayer({ player_id: p.playerId, name: p.name, position: p.position, team: p.team, tier: p.tier })}
         action={
-          <Button
-            fullWidth
-            onClick={onOpenLineup}
-            data-testid="matchup-open-lineup"
-          >
-            Open lineup
-          </Button>
+          onOpenLineup ? (
+            <Button
+              fullWidth
+              onClick={onOpenLineup}
+              data-testid="matchup-open-lineup"
+            >
+              Open lineup
+            </Button>
+          ) : undefined
         }
       />
       <WinProbabilityNote matchup={matchup} myPct={myPct} />
@@ -499,7 +501,7 @@ function MatchupInsights({ matchup, platform }: { matchup: MatchupResponse; plat
 
 type LineupView = "suggested" | "actual";
 
-function LineupComparison({
+export function LineupComparison({
   matchup,
   view,
   onViewChange,
