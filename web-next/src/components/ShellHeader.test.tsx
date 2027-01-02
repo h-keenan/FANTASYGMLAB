@@ -41,7 +41,7 @@ describe("ShellHeader", () => {
     const identity = screen.getByTestId("league-identity");
     expect(identity).toHaveTextContent("The Revivalry Dynasty Superflex League of Champions");
     expect(identity).toHaveTextContent("Dynasty");
-    expect(screen.getByTestId("league-crest")).toBeInTheDocument();
+    expect(screen.getByTestId("crest-league")).toBeInTheDocument();
     // The page name is for screen readers only (the bottom pill names the page).
     expect(screen.getByTestId("shell-title")).toHaveClass("sr-only");
     await waitFor(() => expect(supabase.from).toHaveBeenCalled());

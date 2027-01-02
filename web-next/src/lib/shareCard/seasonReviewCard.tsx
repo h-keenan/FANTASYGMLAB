@@ -9,7 +9,7 @@
 
 import type { CSSProperties } from "react";
 
-import { simCrestArt, simCrestSpec } from "@/lib/simCrest";
+import { crestArt } from "@/lib/simCrest";
 import { splitReviewGrade, type ReviewGlyph, type ReviewShareModel, type ReviewTone } from "@/lib/simReview";
 
 import { ShareFrame, ShareFooterRow, eyebrowStyle, glassStyle, initials, type ShareBrandAssets } from "./frame";
@@ -58,14 +58,13 @@ export function ReviewGlyphSvg({ glyph, size, color, strokeWidth = 1.5 }: { glyp
   );
 }
 
-/** The team's generated crest (lib/simCrest.ts). The letter is a real text
+/** The team's crest (the shared shield, lib/simCrest.ts). The letters are a real text
  * node over the shape: text inside an svg image would not get the card fonts. */
 export function ShareCrest({ name, size }: { name: string; size: number }) {
-  const spec = simCrestSpec(name);
-  const art = simCrestArt(spec);
+  const art = crestArt("team", name, name, size);
   const clip = "crest-clip";
-  const fontSize = Math.round((art.letterSize / 64) * size);
-  const top = Math.round(((art.letterY - art.letterSize * 0.74) / 64) * size);
+  const fontSize = Math.round((art.fontSize / 64) * size);
+  const top = Math.round(((art.textY - art.fontSize * 0.74) / 64) * size);
   return (
     <div style={{ display: "flex", position: "relative", width: size, height: size, flexShrink: 0 }}>
       <svg width={size} height={size} viewBox={art.viewBox} style={{ position: "absolute", top: 0, left: 0 }}>
@@ -74,13 +73,8 @@ export function ShareCrest({ name, size }: { name: string; size: number }) {
             <path d={art.outline} />
           </clipPath>
         </defs>
-        <path d={art.outline} fill={spec.primary} />
-        {art.pattern ? (
-          <g clipPath={`url(#${clip})`}>
-            <path d={art.pattern} fill={spec.secondary} opacity={0.92} />
-          </g>
-        ) : null}
-        <path d={art.outline} fill="none" stroke={spec.secondary} strokeWidth={3} strokeLinejoin="round" />
+        <path d={art.outline} fill={art.fill} />
+        <path d={art.outline} fill="none" stroke="#fff" strokeOpacity={art.rimOpacity} strokeWidth={art.rimWidth} clipPath={`url(#${clip})`} />
       </svg>
       <div
         style={{
@@ -92,11 +86,11 @@ export function ShareCrest({ name, size }: { name: string; size: number }) {
           justifyContent: "center",
           fontSize,
           lineHeight: 1,
-          fontWeight: 900,
-          color: spec.ink,
+          fontWeight: 800,
+          color: art.ink,
         }}
       >
-        {art.letter}
+        {art.text}
       </div>
     </div>
   );

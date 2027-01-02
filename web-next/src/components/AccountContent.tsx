@@ -18,7 +18,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import type { MeResponse, PushCategories, PushCategory, ReferralStatusResponse } from "@/lib/api";
 import { SkeletonCard } from "@/components/Skeleton";
-import { TeamAvatar } from "@/components/TeamAvatar";
+import { Crest } from "@/components/Crest";
 import { ReferralCard } from "@/components/ReferralCard";
 import { OptionRadioGroup } from "@/components/OptionRadioGroup";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
@@ -402,7 +402,9 @@ function ProfileHeader({ user, sleeperUsername, guest }: { user: MeResponse["use
   return (
     <section aria-label="Profile">
     <Surface padding="md" className="flex items-center gap-3" testId="account-profile">
-      <TeamAvatar name={name} size={56} ringColor={plan === "pro" ? "var(--color-premium)" : "var(--color-border)"} />
+      <span className="inline-flex shrink-0 rounded-full" style={{ padding: 2, boxShadow: `inset 0 0 0 2px ${plan === "pro" ? "var(--color-premium)" : "var(--color-border)"}` }}>
+        <Crest kind="person" name={name} size={52} />
+      </span>
       <div className="flex flex-col min-w-0 flex-1 gap-1">
         <span className="text-lg font-bold break-words">{name}</span>
         {sleeperUsername && user.email ? (

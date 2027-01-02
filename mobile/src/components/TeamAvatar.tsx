@@ -1,19 +1,16 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import { View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 
-import AppText from './AppText';
-import { useThemeMode } from '../context/ThemeModeContext';
+import Crest from './Crest';
 import { IMAGE_FADE_MS, REDUCED_FADE_MS } from '../lib/motion';
 import { useMotion } from '../lib/useMotion';
-import { teamInitials } from '../lib/teamInitials';
-import type { ThemeColors } from '../theme';
 
 const SLEEPER_AVATAR_BASE = 'https://sleepercdn.com/avatars/thumbs';
 
 interface TeamAvatarProps {
   avatarId: string | null | undefined;
-  /** Name for the initials fallback when there is no (or a broken) avatar. */
+  /** Name for the team shield shown when there is no (or a broken) avatar. */
   name?: string | null;
   size?: number;
   style?: StyleProp<ViewStyle>;
@@ -29,20 +26,14 @@ interface TeamAvatarProps {
  * RN's own `Image`) avoids re-fetching the same avatar every time.
  */
 export default function TeamAvatar({ avatarId, name, size = 36, style }: TeamAvatarProps) {
-  const { colors } = useThemeMode();
   const { reduced } = useMotion();
-  const styles = useMemo(() => createStyles(colors), [colors]);
   const [failed, setFailed] = useState(false);
   const dimension = { width: size, height: size, borderRadius: size / 2 };
 
+  // Never an empty circle: a team with no picture (or a broken one) gets the team shield; a nameless team a shield with "?".
   if (!avatarId || failed) {
-    // Never an empty circle: a nameless team still shows "?".
-    const text = teamInitials(name) || '?';
-    return (
-      <View style={[styles.fallback, dimension, style, text ? styles.fallbackCentered : null]}>
-        {text ? <AppText style={{ fontSize: size * 0.38, fontWeight: '800', color: colors.textSecondary }}>{text}</AppText> : null}
-      </View>
-    );
+    const crest = <Crest kind="team" name={name} size={size} />;
+    return style ? <View style={style}>{crest}</View> : crest;
   }
 
   const uri = avatarId.startsWith('http') ? avatarId : `${SLEEPER_AVATAR_BASE}/${avatarId}`;
@@ -56,13 +47,4 @@ export default function TeamAvatar({ avatarId, name, size = 36, style }: TeamAva
       onError={() => setFailed(true)}
     />
   );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    fallbackCentered: { alignItems: 'center', justifyContent: 'center' },
-    fallback: {
-      backgroundColor: colors.surfaceSolid,
-    },
-  });
 }

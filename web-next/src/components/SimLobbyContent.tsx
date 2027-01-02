@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { LeagueCrest } from "@/components/LeagueCrest";
+import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { InviteFriendsSheet } from "@/components/friends/InviteFriendsSheet";
 import { useFriendsCount } from "@/components/friends/useFriends";
 import { FriendOpenSeats } from "@/components/SimFriendSeats";
@@ -633,7 +634,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
         {shown.map((m, index) => (
           <ListRow
             key={`${index}-${m.team_name}`}
-            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
+            avatar={<SimTeamLogo name={m.team_name} size="card" />}
             title={m.team_name}
             subtitle={friendLobby ? (m.is_you ? "You" : undefined) : m.is_you ? (m.is_host ? "You, commissioner" : "You") : m.is_host ? "Commissioner" : undefined}
             trailing={m.is_host ? <Tag label={FRIEND_COMMISSIONER} tone="accent" /> : undefined}

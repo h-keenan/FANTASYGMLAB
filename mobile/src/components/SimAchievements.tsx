@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
-import SimGlyph from './SimGlyph';
+import Svg, { Path } from 'react-native-svg';
 import { SimFold, SimPlayerNameTap, createSimStyles } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import TrophyIcon from './TrophyIcon';
@@ -11,7 +11,6 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import {
   simAchievementColor,
   simAchievementDate,
-  simAchievementGlyph,
   simAchievementGroups,
   simAchievementLine,
   simAchievementProgressPct,
@@ -22,7 +21,7 @@ import {
   type SimTrophyRow,
 } from '../lib/simAchievements';
 import { Collapse } from './Presence';
-import { simStreakNumber } from '../lib/simMoments';
+import { BADGE_GRID, BADGE_STROKE, badgeLook, badgeSymbol, badgeTagToken } from '../lib/simBadge';
 import { ProgressFill } from './Motion';
 
 import { FS, spacing } from '../theme';
@@ -40,19 +39,33 @@ export function useAchievementColor() {
   };
 }
 
-/** The round badge: a rarity-coloured ring around the glyph (muted while locked). Decorative; the row carries the name. */
-export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 'icon' | 'rarity' | 'tone' | 'unlocked'> & Partial<Pick<SimAchievement, 'key' | 'detail' | 'tier' | 'progress'>>; size?: number }) {
-  const colorOf = useAchievementColor();
-  const streak = simStreakNumber(a);
-  const color = colorOf(a);
+/**
+ * The round badge: one symbol per achievement key (lib/simBadge.ts), filled by rarity (epic gold, rare teal, common and every bad badge
+ * neutral, never red or green); locked is the same symbol in a muted outline. Decorative; the row carries the name and the rarity word.
+ */
+export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 'rarity' | 'tone' | 'unlocked'> & Partial<Pick<SimAchievement, 'key' | 'detail' | 'tier' | 'progress'>>; size?: number }) {
+  const { colors } = useThemeMode();
+  const look = badgeLook(a);
+  const sym = badgeSymbol(a);
+  const locked = look.tone === 'locked';
+  const ink = look.ink ?? (locked ? colors.textTertiary : colors.textSecondary);
+  const inner = Math.round(size * 0.58);
   return (
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
       testID="achievement-badge"
-      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: color + (a.unlocked ? 'B3' : '59'), backgroundColor: a.unlocked ? color + '24' : 'transparent', opacity: a.unlocked ? 1 : 0.8 }}
+      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: look.fill ?? (locked ? 'transparent' : colors.textTertiary + '2E'), borderWidth: locked ? 2 : 0, borderColor: colors.textTertiary }}
     >
-      {streak !== null ? <AppText style={{ color, fontSize: Math.max(12, Math.round(size * 0.46)), fontWeight: '800' }} testID="streak-number">{streak}</AppText> : <SimGlyph name={simAchievementGlyph(a.icon)} color={color} size={Math.round(size * 0.5)} />}
+      {sym.kind === 'number' ? (
+        <AppText style={{ color: ink, fontSize: Math.max(12, Math.round(size * (sym.text.length > 1 ? 0.4 : 0.46))), fontWeight: '800' }} testID="streak-number">{sym.text}</AppText>
+      ) : (
+        <Svg width={inner} height={inner} viewBox={`0 0 ${BADGE_GRID} ${BADGE_GRID}`} testID="badge-symbol">
+          {sym.paths.map((p, i) => (
+            <Path key={i} d={p.d} fill={p.mode === 'fill' || p.mode === 'both' ? ink : 'none'} stroke={p.mode === 'fill' ? 'none' : ink} strokeWidth={p.w ?? BADGE_STROKE} strokeLinecap="round" strokeLinejoin="round" />
+          ))}
+        </Svg>
+      )}
     </View>
   );
 }
@@ -60,9 +73,8 @@ export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 
 function Row({ a }: { a: SimAchievement }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
-  const colorOf = useAchievementColor();
   const [open, setOpen] = useState(false);
-  const color = colorOf(a);
+  const color = { premium: colors.premium, accent: colors.accent, 'text-secondary': colors.textSecondary, 'text-muted': colors.textTertiary }[badgeTagToken(a)];
   const pct = simAchievementProgressPct(a.progress);
   return (
     <View>
@@ -79,7 +91,7 @@ function Row({ a }: { a: SimAchievement }) {
           <AppText style={[common.bodyStrong, { color: a.unlocked ? colors.textPrimary : colors.textSecondary }]}>{a.name}</AppText>
           <AppText numberOfLines={1} style={common.muted}>{a.unlocked ? simAchievementDate(a) : a.progress ? a.progress.text : 'Locked'}</AppText>
         </View>
-        <ToneBadge label={simAchievementRarityLabel(a.rarity)} color={a.unlocked ? color : colors.textTertiary} size="xs" />
+        <ToneBadge label={simAchievementRarityLabel(a.rarity)} color={color} size="xs" />
       </Pressable>
       {!a.unlocked && a.progress ? (
         <View style={{ marginLeft: 48, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: colors.border }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }}>

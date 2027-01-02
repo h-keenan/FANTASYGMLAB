@@ -25,7 +25,6 @@ const COMPONENT_FILES = {
 const SKIP = /\/(TeamNameLink|TeamAvatar|ManagerProfileSheet|ManagerProfileModal)\.tsx$|\/shareCard\/|ShareCard\.tsx$|\/design\//;
 
 const OWN = "shows the user's own team / league card (a switcher or setup list, not a league-mate), so there is no other team sheet to open; audited in the 2026-11 team tap sweep";
-const PROFILE = "the avatar is the signed-in user's own profile picture on the Account/More header, not a league-mate's team, so there is no team sheet to open";
 const STORY = "the full-screen Season Wrapped deck: team sheets would open underneath it, so a tap on the user's own team or the rival would only hide the story; each card is a shareable summary";
 const CREST = "the score card draws the team crest as initials only when a caller passes no tappable sides; every page passes sides (crest and name open the team sheet through TeamNameLink or the Sim tap context)";
 const ROW = "the whole row is already one tap target that opens the team sheet (a name inside it must not nest a second button)";
@@ -42,8 +41,6 @@ export const RAW_ALLOWLIST = {
   "web-next/src/components/ui/MatchupModule.tsx": CREST,
   "mobile/src/screens/DashboardScreen.tsx": ROW,
   "mobile/src/screens/HomeScreen.tsx": OWN,
-  "mobile/src/screens/MoreScreen.tsx": PROFILE,
-  "web-next/src/components/AccountContent.tsx": PROFILE,
   "web-next/src/components/EspnImportForm.tsx": OWN,
   "web-next/src/components/GmPlanSteps.tsx": ROW,
   "web-next/src/components/LeagueRankingsContent.tsx": ROW,

@@ -61,3 +61,40 @@ describe("team and player rows", () => {
     expect(screen.getByTestId("sim-badge-chips").textContent).toContain("S3 2028");
   });
 });
+
+describe("badges", () => {
+  const badge = (over: Partial<SimAchievement>) => {
+    const { container } = render(<SimBadgeChips items={[ach(over)]} />);
+    return container.querySelector("[data-testid=achievement-badge]") as HTMLElement;
+  };
+
+  it("fills by rarity: epic gold, rare teal, common neutral, and every bad badge neutral", () => {
+    expect(badge({ rarity: "epic", key: "perfect_season" }).dataset.tone).toBe("epic");
+    expect(badge({ rarity: "rare", key: "champion" }).dataset.tone).toBe("rare");
+    expect(badge({ rarity: "common", key: "perfect_lineup" }).dataset.tone).toBe("neutral");
+    expect(badge({ rarity: "rare", tone: "bad", key: "winless" }).dataset.tone).toBe("neutral");
+  });
+
+  it("a locked badge keeps its symbol in a muted outline, with no dashes", () => {
+    const el = badge({ rarity: "epic", key: "perfect_season", unlocked: false });
+    expect(el.dataset.tone).toBe("locked");
+    expect(el.style.boxShadow).toContain("inset");
+    expect(el.style.border).not.toContain("dashed");
+    expect(el.querySelector("[data-testid=badge-symbol]")).not.toBeNull();
+  });
+
+  it("draws the number for a streak and 2x for back-to-back", () => {
+    expect(badge({ key: "win_streak", detail: "8 wins in a row (through week 9)." }).textContent).toBe("8");
+    expect(badge({ key: "back_to_back" }).textContent).toBe("2×");
+  });
+
+  it("an unknown key from a newer server draws the trophy fallback and does not crash", () => {
+    const el = badge({ key: "some_future_badge", icon: "sparkle" });
+    expect(el.querySelector("[data-testid=badge-symbol] path")).not.toBeNull();
+  });
+
+  it("keeps the rarity word in the row, so colour is never the only signal", () => {
+    render(<SimAchievementsModule payload={{ items: [ach({ id: "a:1", key: "perfect_season", rarity: "epic", name: "Perfect Season" })] }} seasonNo={3} openOnPhone />);
+    expect(within(screen.getAllByTestId("achievement-row")[0]).getByText("Epic")).toBeTruthy();
+  });
+});

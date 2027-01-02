@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
 import { InviteFeatures } from "@/components/invite/InviteFeatures";
-import { LeagueCrest } from "@/components/LeagueCrest";
+import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SignInForm } from "@/components/SignInForm";
 import { SkeletonBlock, SkeletonRegion } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
@@ -51,14 +51,14 @@ function Seats({ code, invite }: { code: string; invite: SimInviteData }) {
   const seats = inviteSeats(invite);
   return (
     <ul className="flex flex-wrap gap-3" aria-label={`${invite.seats_filled ?? 0} of ${invite.teams ?? 0} seats taken`}>
-      {seats.map((s, i) => (
+      {seats.map((s) => (
         <li key={s.key} aria-label={s.label} className="inline-flex" style={{ width: SEAT, height: SEAT }}>
           {s.open ? (
             <span className="inline-flex items-center justify-center rounded-full" style={{ width: SEAT, height: SEAT, border: "1px dashed var(--color-text-muted)", color: "var(--color-text-muted)" }}>
               <Icon name="plus" size="sm" />
             </span>
           ) : (
-            <LeagueCrest leagueId={`${code}-${i}`} name={s.name ?? "?"} size={SEAT} />
+            <SimTeamLogo name={s.name ?? "?"} size="card" />
           )}
         </li>
       ))}

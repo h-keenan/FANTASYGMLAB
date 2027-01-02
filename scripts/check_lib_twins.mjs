@@ -120,7 +120,6 @@ export const IDENTICAL = [
   "leaguesGlance.ts", // types and wording of the leagues glance (deskView uses its ordinal)
   "simSignals.ts",
   "friendsCountStore.ts",
-  "leagueCrest.ts",
   "simHomeView.ts",
   "simAnalytics.ts",
   "beginnerWeekly.ts",
@@ -228,6 +227,7 @@ export const IDENTICAL = [
   "simWatch.ts",
   "simMoments.ts",
   "simAchievements.ts",
+  "simBadge.ts",
   "simOffseasonSummary.ts",
   "simTradeSheet.ts",
   "simSetupView.ts",
@@ -318,7 +318,6 @@ export const IDENTICAL = [
   "tabIcons.ts",
   "iconNames.ts",
   "iconPaths.ts",
-  "teamInitials.ts",
   "teamLabel.ts",
   "terms.ts",
   "tradeCautions.ts",
