@@ -187,7 +187,7 @@ function versusSideOf(cell: SlotComparison["mine"], { mirror, lead, pulseKey, on
   const proj = head.kind === "pts" ? (card.projectedFinal ?? card.projection) : null;
   const small =
     primary || flag || gameLine || proj != null ? (
-      <span className={`inline-flex flex-wrap items-center gap-x-1${mirror ? " flex-row-reverse justify-end" : ""}`} data-testid="compact-game-line">
+      <span className={`inline-flex flex-wrap items-center gap-x-1${mirror ? " flex-row-reverse" : ""}`} data-testid="compact-game-line">
         {primary ? (
           <span className="inline-flex items-center" data-testid={`compact-status-${primary.kind}`} title={primary.label}>
             <StatusGlyph kind={primary.kind as GlyphKind} tone={primary.tone} />

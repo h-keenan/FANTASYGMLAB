@@ -5510,7 +5510,7 @@ main > header:has(> h1.sr-only:only-child) {
 }
 /* Under 400px a name that would run past two lines stops at two (never three to five); the full text stays in the accessible name / title. */
 @media (max-width: 399.98px) {
-  .narrow-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .narrow-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; padding-bottom: 0.15em; }
 }
 
 /* Overlay layers (lib/overlayStack.ts OVERLAY_Z): sheets 70, real dialogs 90, toasts 100. Toasts are not pop-ups. */
