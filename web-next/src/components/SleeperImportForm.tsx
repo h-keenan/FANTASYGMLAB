@@ -14,7 +14,7 @@ import { trackFeatureUse } from "@/lib/analytics";
 import { importProviderOf, trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
 import { trackConnectCta, trackConnectPlatform, trackLeaguesFound } from "@/lib/connectAnalytics";
 import { HeroCard, HeroLinks, HeroUsernameForm } from "@/components/LandingHeroCard";
-import { CONNECT_CHECKING_SLOW_MS, connectCheckingLines } from "@/lib/connectChecking";
+import { CONNECT_CHECKING_LABEL, CONNECT_CHECKING_SLOW_MS, connectCheckingLines } from "@/lib/connectChecking";
 import { readLandingDraft } from "@/lib/landingHeroField";
 import { redeemWaitingReferral } from "@/lib/referralRedeemWeb";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
@@ -822,7 +822,7 @@ function SleeperUsernameImport({
         {CONNECT_FIELD_LABEL}
         <Input value={username} onChange={(event) => setUsername(event.target.value)} placeholder={CONNECT_PLACEHOLDER} autoCapitalize="none" autoCorrect="off" {...usernameError.field} />
       </label>
-      <Button type="submit" loading={loading}>
+      <Button type="submit" loading={loading} loadingLabel={CONNECT_CHECKING_LABEL}>
         {submitLabel ?? CONNECT_PRIMARY_LABEL}
       </Button>
       <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
@@ -830,7 +830,7 @@ function SleeperUsernameImport({
       </p>
       <div role="status" aria-live="polite" className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="connect-status">
         {checkingLines.map((line) => (
-          <p key={line} className="m-0">
+          <p key={line} className={line === CONNECT_CHECKING_LABEL ? "sr-only" : "m-0"}>
             {line}
           </p>
         ))}
