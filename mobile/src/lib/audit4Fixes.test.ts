@@ -121,7 +121,9 @@ test('no win bar when the server sent no win probability', () => {
   const parts = src('components/SimHomeParts.tsx');
   assert.match(parts, /model\.winProb == null \? null/);
   assert.doesNotMatch(parts, /winProb == null \? 50/);
-  assert.match(parts, /pct == null \? null/);
+  // The bar itself is drawn by the shared score card from scoreCardView, whose winBarPercent returns null for a missing chance.
+  assert.match(parts, /scoreCardView\(/);
+  assert.match(src('lib/scoreCard.ts'), /typeof pct !== ["']number["'][^\n]*return null/);
 });
 
 // 10

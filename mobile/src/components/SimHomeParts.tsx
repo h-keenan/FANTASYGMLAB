@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import HoldWhileClosing from './HoldWhileClosing';
@@ -11,11 +11,12 @@ import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
 import { SimAchievementBadge, useAchievementColor } from './SimAchievements';
 import { SimRaceBlock } from './SimArcParts';
-import { SimPlayerChip, SimProgressBar, SimSheet, SimTeamLink, simToneColor } from './SimGameParts';
-import { SimTeamLogo } from './SimTeamIdentity';
+import { SimPlayerChip, SimProgressBar, SimSheet, SimTeamLink, SimTeamOpenContext, simToneColor } from './SimGameParts';
+import ScoreCard from './ScoreCard';
+import { scoreCardView } from '../lib/scoreCard';
+import { SimScoreCrest, SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
 import { simStreakText, simFeedOpenLabel, simFeedRowView, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
@@ -92,7 +93,30 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
   );
 }
 
-/** This week's game card: both crests, win chance, the top projected starters' faces, Set lineup and Matchup. */
+/** A Fantasy Sim crest as the team-sheet tap target (the screen's SimTeamOpenContext); a plain crest with no team to open. */
+export function SimCrestTap({ teamId, name, size }: { teamId: string | null | undefined; name: string; size: number }) {
+  const open = useContext(SimTeamOpenContext);
+  const crest = <SimScoreCrest name={name} size={size} />;
+  if (!open || !teamId) return crest;
+  return (
+    <Pressable onPress={() => open(teamId)} accessibilityRole="button" accessibilityLabel={`${name}. Open team`} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
+      {crest}
+    </Pressable>
+  );
+}
+
+/** The team name (and record) as the same tap target; plain with no team to open. */
+export function SimNameTap({ teamId, name, children }: { teamId: string | null | undefined; name: string; children: ReactNode }) {
+  const open = useContext(SimTeamOpenContext);
+  if (!open || !teamId) return <>{children}</>;
+  return (
+    <Pressable onPress={() => open(teamId)} accessibilityRole="button" accessibilityLabel={`${name}. Open team`} style={{ minHeight: 44, justifyContent: 'center' }}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** This week's game card: the shared score card (both crests, scores, win chance), the top projected starters' faces, Set lineup and Matchup. */
 export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onMatchup, playsAt, note }: { model: SimThisWeekModel; youName: string; onOpenPlayer: (player: SimGamePlayer) => void; onSetLineup: () => void; onMatchup: () => void; /** A shared league: when the game plays ("Plays 9:05 AM"), top right. */ playsAt?: string; /** A shared league: the one quiet line under the buttons. */ note?: string }) {
   const { colors, styles } = useStyles();
   if (model.bye || !model.opponentName) {
@@ -103,51 +127,40 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
       </GlassCard>
     );
   }
-  // No projection from the server: no win bar and no percentage (the neutral tone only colours the header dot).
+  // No projection from the server: no win bar and no percentage, and no score is made up.
   const pct = model.winProb == null ? null : Math.round(model.winProb * 100);
-  const band = bandSimNoRedTone(percentBand(pct ?? 50));
-  const tone = band;
+  const oppName = model.opponentName;
+  const view = scoreCardView({
+    week: `${model.playoff ? 'Playoffs · ' : ''}Week ${model.week}`,
+    status: [model.playoff ? null : model.tag, playsAt].filter(Boolean).join(' · ') || null,
+    mineScore: model.youScore,
+    theirsScore: model.oppScore,
+    winPercent: pct,
+    basis: model.scoreBasis,
+    mineName: 'You',
+    theirsName: oppName,
+  });
   return (
     <GlassCard open testID="sim-this-week">
       <View style={styles.gap}>
-        <View style={styles.between}>
-          <View style={styles.dotRow}>
-            <View style={[styles.dot, { backgroundColor: simToneColor(tone, colors) }]} />
-            <AppText style={[styles.eyebrow, { color: colors.success }]}>{model.playoff ? `Playoffs · Week ${model.week}` : `This week · Week ${model.week}`}</AppText>
-          </View>
-          {model.tag || playsAt ? (
-            <View style={styles.dotRow}>
-              {model.tag ? <ToneBadge label={model.tag} color={colors.premium} /> : null}
-              {playsAt ? <AppText style={[styles.caption, { color: colors.textSecondary }]} testID="sim-this-week-plays">{playsAt}</AppText> : null}
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.vsRow}>
-          <View style={styles.side}>
-            <SimTeamLogo name={youName} size="card" />
-            <View style={styles.grow}>
-              <AppText style={styles.sideName} numberOfLines={1}>You</AppText>
-              <AppText style={styles.caption}>{model.youLine}</AppText>
-            </View>
-          </View>
-          <View style={[styles.side, styles.sideRight]}>
-            <View style={[styles.grow, { alignItems: 'flex-end' }]}>
-              <AppText style={[styles.sideName, { textAlign: 'right' }]}>{model.opponentName}</AppText>
-              <AppText style={styles.caption}>{model.oppLine}</AppText>
-            </View>
-            <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
-          </View>
-        </View>
-        {model.winLabel ? <View style={{ alignItems: 'center' }}><ToneBadge label={model.winLabel} color={simToneColor(tone, colors)} /></View> : null}
-        {pct == null ? null : (
-          <View style={[styles.track, { backgroundColor: colors.glassInset }]} accessibilityLabel={`${pct}% win chance`}>
-            <View style={[styles.fill, { width: `${pct}%`, backgroundColor: simToneColor(tone, colors) }]} />
-          </View>
-        )}
+        <ScoreCard
+          view={view}
+          mine={{ name: 'You', record: model.youRecord, crest: (size) => <SimScoreCrest name={youName} size={size} /> }}
+          theirs={{
+            name: oppName,
+            record: model.oppRecord,
+            crest: (size) => <SimCrestTap teamId={model.opponentId} name={oppName} size={size} />,
+            wrapName: (content) => <SimNameTap teamId={model.opponentId} name={oppName}>{content}</SimNameTap>,
+          }}
+          emptyText="Not played yet"
+          testIDs={{ root: 'sim-this-week-card', win: 'sim-this-week-win', status: 'sim-this-week-plays' }}
+        />
         {model.faces.length > 0 ? (
-          <View style={styles.faces} testID="sim-this-week-faces">
-            {model.faces.map((p) => <SimFace key={p.id} player={p} size={40} onOpen={onOpenPlayer} />)}
-            <AppText style={[styles.small, styles.grow]}>{model.facesLabel}</AppText>
+          <View style={styles.facesBlock} testID="sim-this-week-faces">
+            <View style={styles.faces}>
+              {model.faces.map((p) => <SimFace key={p.id} player={p} size={40} onOpen={onOpenPlayer} />)}
+            </View>
+            <AppText style={styles.small}>{model.facesLabel}</AppText>
           </View>
         ) : null}
         <View style={styles.buttons}>
@@ -315,6 +328,7 @@ function createStyles(colors: ThemeColors) {
     track: { height: 6, borderRadius: radii.pill, overflow: 'hidden' },
     fill: { height: 6, borderRadius: radii.pill },
     faces: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    facesBlock: { gap: spacing.xs },
     buttons: { flexDirection: 'row', gap: spacing.sm },
     milestone: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   });

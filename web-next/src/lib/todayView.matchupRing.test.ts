@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { buildTeamStatusMatchup } from "./teamStatus";
-import { todayMatchupRing } from "./todayView";
+import { scoreCardView } from "./scoreCard";
+import { todayMatchupRing, todayScoreCardInput } from "./todayView";
 
 const line = (mine: number, theirs: number, pct: number) =>
   buildTeamStatusMatchup({
@@ -45,5 +46,25 @@ describe("Today matchup hero model", () => {
     expect(pre.winLabel).toBe("60% to win");
     const live = todayMatchupRing(buildTeamStatusMatchup({ ...base, game_state: "live", real_comparison: { my_points: 12.4, opponent_points: 3 } })!);
     expect([live.beforeKickoff, live.mine, live.theirs]).toEqual([false, "12.4", "3.0"]);
+  });
+});
+
+describe("Today score card input", () => {
+  it("shows the projections, labelled Projected, before kickoff (never as a score) with 'Before kickoff' as the status", () => {
+    const m = { ...line(94.8, 97.2, 46), beforeKickoff: true };
+    const view = scoreCardView(todayScoreCardInput(m));
+    expect(view).toMatchObject({ week: "Week 12", status: "Before kickoff", mine: "94.8", theirs: "97.2", basisLabel: "Projected", winText: "46% to win", leader: "theirs" });
+  });
+
+  it("uses the real points once games are live and puts the lead line beside the state", () => {
+    const m = { ...line(94.8, 97.2, 46), live: { mine: 40.2, opponent: 31.1 }, stateLabel: "Live" as const, beforeKickoff: false };
+    const view = scoreCardView(todayScoreCardInput(m));
+    expect(view).toMatchObject({ mine: "40.2", theirs: "31.1", basisLabel: "Live", leader: "mine" });
+    expect(view.status).toBe("Live \u00B7 Leading by 9.1");
+  });
+
+  it("a final game may read 100% and says Final", () => {
+    const m = { ...line(94.8, 97.2, 100), live: { mine: 101, opponent: 99 }, stateLabel: "Final" as const, beforeKickoff: false };
+    expect(scoreCardView(todayScoreCardInput(m))).toMatchObject({ pct: 100, basisLabel: "Final" });
   });
 });

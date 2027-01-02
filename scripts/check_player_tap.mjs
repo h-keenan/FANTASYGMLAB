@@ -40,6 +40,8 @@ const TEMPLATE_FILES = [
 ];
 // Files allowed to render a raw <PlayerAvatar>/<PlayerName>: path (relative to repo root) -> reason.
 export const RAW_ALLOWLIST = {
+  "web-next/src/components/SimGameHome.tsx": "the Sim matchup rows are VersusRow sides: the face and name sit inside one Pressable that opens the player (ctx.openPlayer), like the shared player lines",
+  "mobile/src/components/SimGameHome.tsx": "the Sim matchup rows are VersusRow sides: the face and name sit inside one Pressable that opens the player (ctx.openPlayer), like the shared player lines",
   "web-next/src/components/SimLeagueParts.tsx": "shared league players are a sealed view (name, position, letter grade only): there is no player page or quick view to open for them, so the row is plain or picks the player for a lineup slot",
   "mobile/src/components/SimLeagueViews.tsx": "shared league players are a sealed view (name, position, letter grade only): there is no player page or quick view to open for them, so the row is plain or picks the player for a lineup slot",
   "web-next/src/components/ui/PlayerLine.tsx": "TODO web: only the avatar opens the quick view today; wrap the whole line in PlayerTap like mobile (the name must open the player too)",

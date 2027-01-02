@@ -136,7 +136,7 @@ describe("Matchup lineup planner", () => {
     post.mockResolvedValue(whatIf(60));
     const { rerender } = render(<MatchupContent leagueName="L" leagueId="9" lens="Dynasty" matchup={matchup()} />);
     fireEvent.click(screen.getByRole("button", { name: "Plan lineup" }));
-    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("Win chance 60%"));
+    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("60% to win"));
     rerender(<MatchupContent leagueName="L" leagueId="9" lens="Non-Dynasty" matchup={matchup()} />);
     expect(screen.getByRole("button", { name: "Plan lineup" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Plan lineup" }));
@@ -153,8 +153,8 @@ describe("Matchup lineup planner", () => {
       { slot: "QB", player_id: "qb" },
       { slot: "WR", player_id: "wr1" },
     ]);
-    // The hero carries the planned lineup's odds ("Win chance 60%").
-    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("Win chance 60%"));
+    // The hero carries the planned lineup's odds ("60% to win").
+    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("60% to win"));
 
     post.mockResolvedValueOnce(
       whatIf(60, {
@@ -201,7 +201,7 @@ describe("Matchup lineup planner", () => {
       { slot: "QB", player_id: "qb" },
       { slot: "WR", player_id: "bench" },
     ]);
-    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("Win chance 66%"));
+    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("66% to win"));
 
     post.mockResolvedValueOnce(whatIf(60));
     const reset = screen.getByRole("button", { name: "Reset to suggested" });

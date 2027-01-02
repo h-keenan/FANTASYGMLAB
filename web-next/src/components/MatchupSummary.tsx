@@ -3,71 +3,84 @@
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
-import { HeroCard } from "@/components/ui/HeroCard";
+import { ScoreCard, ScoreHeadline, type ScoreCardSide } from "@/components/ui/ScoreCard";
 import { PhotoRow, type PhotoRowPlayer } from "@/components/ui/PhotoRow";
 import { Tag } from "@/components/ui/Tag";
 import { SectionTitle } from "@/components/ui/TitleKit";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { MATCHUP_COPY, type MatchupHeroView, type MatchupPlayerLike, type MatchupSwapView } from "@/lib/matchupView";
-import { recordLabel } from "@/lib/matchupPresentation";
+import { scoreCardView } from "@/lib/scoreCard";
 import type { MatchupSide } from "@/lib/api";
 
 /**
  * The Matchup hero and the best-swap card (twins of mobile/src/components/MatchupSummary.tsx; logic in lib/matchupView.ts).
- * Hero: win chance, both teams with the projected points, a win-chance bar whose opponent side is neutral grey, and the one
- * line that says who leads. Best swap: Start and Sit photo rows, the gain in green, the full reason, Plan this swap and Range.
+ * Hero: the headline ("You lead by 8.6") with the rest of the sentence under it, then the shared score card (lib/scoreCard.ts). Best swap: Start and Sit photo rows, the gain in green, the full reason, Plan this swap and Range.
  */
+/** "3-6" or "3-6-1"; null when the league has not reported a record (never a dash placeholder). */
+function sideRecord(team: MatchupSide): string | null {
+  return team.wins == null || team.losses == null ? null : `${team.wins}-${team.losses}${team.ties ? `-${team.ties}` : ""}`;
+}
+
+/** Both sides of the score card for a real matchup: the crest and the name (with the record) each open the team sheet. */
+export function matchupScoreSides(mine: MatchupSide, opponent: MatchupSide, leagueId?: string, leagueName?: string): { mine: ScoreCardSide; theirs: ScoreCardSide } {
+  const side = (team: MatchupSide, shown: string, you: boolean): ScoreCardSide => ({
+    name: shown,
+    record: sideRecord(team),
+    crest: (size) => (
+      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={team.roster_id} name={team.team_name} ownerName={team.owner_name} avatarUrl={team.avatar_url} avatarOnly avatarSize={size} ringColor={you ? "var(--color-accent)" : "var(--color-border-strong)"} />
+    ),
+    wrapName: (content) => (
+      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={team.roster_id} name={team.team_name} ownerName={team.owner_name} className={`max-w-full no-underline! ${you ? "" : "justify-end text-right"}`}>
+        {content}
+      </TeamNameLink>
+    ),
+  });
+  return { mine: side(mine, "You", true), theirs: side(opponent, opponent.team_name || "Opponent", false) };
+}
+
 export function MatchupSummaryHero({
   hero,
+  week,
   mine,
   opponent,
   leagueId,
   leagueName,
 }: {
   hero: MatchupHeroView;
+  /** "Week 10"; null when the league has no current week. */
+  week: string | null;
   mine: MatchupSide;
   opponent: MatchupSide;
   leagueId?: string;
   leagueName?: string;
 }) {
-  const side = (team: MatchupSide, projected: string | null, ring: string) => (
-    <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
-      <TeamNameLink
-        leagueId={leagueId}
-        leagueName={leagueName}
-        rosterId={team.roster_id}
-        name={team.team_name}
-        ownerName={team.owner_name}
-        avatarUrl={team.avatar_url}
-        showAvatar
-        avatarSize={56}
-        ringColor={ring}
-        className="w-full flex-col justify-center text-center text-body-lg font-semibold"
-      />
-      <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{recordLabel(team)}</span>
-      {projected ? (
-        <>
-          <span className="font-bold tabular-nums" style={{ fontSize: "var(--text-display)", lineHeight: "var(--text-display--line-height)", color: "var(--color-text-primary)" }}>{projected}</span>
-          <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{MATCHUP_COPY.projected}</span>
-        </>
-      ) : (
-        <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{MATCHUP_COPY.notProjected}</span>
-      )}
-    </div>
-  );
+  const view = scoreCardView({
+    week,
+    status: hero.stateTag,
+    mineScore: hero.myProjected != null ? Number(hero.myProjected) : null,
+    theirsScore: hero.opponentProjected != null ? Number(hero.opponentProjected) : null,
+    winPercent: hero.barPercent,
+    decided: hero.stateTag === "Final",
+    basis: "projected",
+    mineName: "You",
+    theirsName: opponent.team_name || "Opponent",
+  });
+  const sides = matchupScoreSides(mine, opponent, leagueId, leagueName);
   return (
-    <HeroCard testId="matchup-hero" kicker={hero.winChance ?? undefined} title={hero.summary} tag={{ label: hero.stateTag, tone: "neutral" }}>
-      <div className="flex items-start justify-between gap-2">
-        {side(mine, hero.myProjected, "var(--color-accent)")}
-        <span className="mt-8 text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>vs</span>
-        {side(opponent, hero.opponentProjected, "var(--color-border-strong)")}
-      </div>
-      {hero.barPercent != null ? (
-        <div role="img" aria-label={hero.winChance ?? undefined} data-testid="matchup-win-bar" className="h-2 w-full overflow-hidden" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-border)" }}>
-          <div className="h-2" style={{ width: `${hero.barPercent}%`, borderRadius: "var(--radius-pill)", background: "var(--color-accent)" }} />
-        </div>
-      ) : null}
-    </HeroCard>
+    <section
+      data-testid="matchup-hero"
+      className="enter-hero glass-surface glass-surface--primary flex flex-col gap-4 p-4"
+      style={{ backgroundImage: "linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%)" }}
+    >
+      <ScoreHeadline title={hero.headline} detail={hero.detail} testId="matchup-headline" />
+      <ScoreCard
+        view={view}
+        mine={sides.mine}
+        theirs={sides.theirs}
+        emptyText={MATCHUP_COPY.notProjected}
+        ids={{ root: "matchup-score-card", bar: "matchup-win-bar", win: "matchup-win-chance", score: "matchup-my-score", oppScore: "matchup-opp-score", week: "matchup-kicker", status: "matchup-state" }}
+      />
+    </section>
   );
 }
 

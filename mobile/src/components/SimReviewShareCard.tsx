@@ -99,7 +99,7 @@ const SimReviewShareCard = forwardRef<View, { model: ReviewShareModel }>(({ mode
               <Ionicons name={REVIEW_ICON[h.glyph]} size={11} color={toneColor(h.tone)} />
               <AppText style={[styles.kind, { color: toneColor(h.tone) }]} numberOfLines={1}>{h.label}</AppText>
             </View>
-            <AppText style={styles.rowTitle} numberOfLines={2}>{h.text}</AppText>
+            <AppText style={styles.rowTitle}>{h.text}</AppText>
             {h.player ? (
               <AppText style={styles.meta} numberOfLines={1}>
                 <AppText style={[styles.meta, { color: positionColor(h.player.pos), fontWeight: '800' }]}>{h.player.pos}</AppText>
