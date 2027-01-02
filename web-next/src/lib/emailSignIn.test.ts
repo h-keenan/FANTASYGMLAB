@@ -8,13 +8,13 @@ const bad = (message: string) => async () => ({ error: message });
 describe("continueWithEmail", () => {
   it("offline at sign-in never creates an account", async () => {
     let signUps = 0;
-    const out = await continueWithEmail({ email: "a@b.co", password: "x", signIn: bad("Failed to fetch"), signUp: async () => { signUps += 1; return { error: null, signedIn: true }; } });
+    const out = await continueWithEmail({ confirmNewAccount: () => true, email: "a@b.co", password: "x", signIn: bad("Failed to fetch"), signUp: async () => { signUps += 1; return { error: null, signedIn: true }; } });
     expect(out).toEqual({ kind: "error", message: AUTH_OFFLINE_MESSAGE });
     expect(signUps).toBe(0);
   });
 
   it("an existing account with a wrong password says so", async () => {
-    const out = await continueWithEmail({ email: "a@b.co", password: "x", signIn: bad("Invalid login credentials"), signUp: bad("An account with this email already exists. Try signing in instead.") });
+    const out = await continueWithEmail({ confirmNewAccount: () => true, email: "a@b.co", password: "x", signIn: bad("Invalid login credentials"), signUp: bad("An account with this email already exists. Try signing in instead.") });
     expect(out).toEqual({ kind: "error", message: WRONG_PASSWORD_MESSAGE });
   });
 
@@ -23,13 +23,13 @@ describe("continueWithEmail", () => {
     let asked = 0;
     const signUp = async () => { signUps += 1; return { error: null, signedIn: true }; };
     let aged = false;
-    const confirmAgeBeforeSignUp = () => { asked += 1; return aged; };
-    expect(await continueWithEmail({ email: "a@b.co", password: "x", signIn: bad("Invalid login credentials"), signUp, confirmAgeBeforeSignUp })).toEqual({ kind: "age-required" });
+    const confirmNewAccount = () => { asked += 1; return aged; };
+    expect(await continueWithEmail({ email: "a@b.co", password: "x", signIn: bad("Invalid login credentials"), signUp, confirmNewAccount })).toEqual({ kind: "confirm-new-account" });
     expect(signUps).toBe(0);
     aged = true;
-    expect(await continueWithEmail({ email: "a@b.co", password: "x", signIn: bad("Invalid login credentials"), signUp, confirmAgeBeforeSignUp })).toEqual({ kind: "signed-in" });
+    expect(await continueWithEmail({ email: "a@b.co", password: "x", signIn: bad("Invalid login credentials"), signUp, confirmNewAccount })).toEqual({ kind: "signed-in" });
     asked = 0;
-    await continueWithEmail({ email: "a@b.co", password: "x", signIn: bad("Failed to fetch"), signUp, confirmAgeBeforeSignUp });
+    await continueWithEmail({ email: "a@b.co", password: "x", signIn: bad("Failed to fetch"), signUp, confirmNewAccount });
     expect(asked).toBe(0);
   });
 });

@@ -1,9 +1,9 @@
 "use client";
 
-import type { InjuryChipView } from "@/lib/injuryChip";
+import { injuryChipLetter, type InjuryChipView } from "@/lib/injuryChip";
 
 /** The fields the chip draws; a roster row passes just these. */
-type InjuryChipLike = Pick<InjuryChipView, 'tone' | 'text' | 'ariaLabel' | 'pulse'>;
+type InjuryChipLike = Pick<InjuryChipView, 'tone' | 'text' | 'ariaLabel' | 'pulse'> & Partial<Pick<InjuryChipView, 'kind'>>;
 
 /**
  * The injury chip (coridian_, 2026-12-18): a small medical glyph plus short status text ("IR | ? wks", "Out",
@@ -19,16 +19,25 @@ export function InjuryChip({
   onToggle,
   controlsId,
   testId = "injury-chip",
+  compact = false,
 }: {
   chip: InjuryChipLike;
   expanded?: boolean;
   onToggle?: () => void;
   controlsId?: string;
   testId?: string;
+  /** Small enough to sit on a line of text (the quick view's position and team line): no icons, a tap area larger than its face, and just the letter where the word does not fit. */
+  compact?: boolean;
 }) {
   const color = chip.tone === "danger" ? "var(--color-injury)" : "var(--color-injury-q)";
   const soft = chip.tone === "danger" ? "var(--color-injury-soft)" : "var(--color-injury-q-soft)";
-  const body = (
+  const letter = compact && chip.kind ? injuryChipLetter(chip.kind) : null;
+  const body = compact ? (
+    <>
+      <span aria-hidden="true" className={letter ? "injury-chip-word" : undefined}>{chip.text}</span>
+      {letter ? <span aria-hidden="true" className="injury-chip-letter">{letter}</span> : null}
+    </>
+  ) : (
     <>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" data-testid="injury-chip-glyph">
         <rect x="1.5" y="3.5" width="13" height="10" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -43,11 +52,11 @@ export function InjuryChip({
     </>
   );
   const style = {
-    minHeight: onToggle ? 44 : 24,
+    minHeight: compact ? 22 : onToggle ? 44 : 24,
     display: "inline-flex",
     alignItems: "center",
     gap: 6,
-    padding: "0 10px",
+    padding: compact ? "0 7px" : "0 10px",
     borderRadius: "var(--radius-pill)",
     border: `1px solid color-mix(in srgb, ${color} 55%, transparent)`,
     background: soft,
@@ -58,11 +67,11 @@ export function InjuryChip({
     whiteSpace: "nowrap",
   } as const;
   const control = onToggle ? (
-    <button type="button" onClick={onToggle} aria-expanded={expanded === true} aria-controls={controlsId} aria-label={chip.ariaLabel} data-testid={testId} data-tone={chip.tone} className="text-caption" style={{ ...style, cursor: "pointer" }}>
+    <button type="button" onClick={onToggle} aria-expanded={expanded === true} aria-controls={controlsId} aria-label={chip.ariaLabel} data-testid={testId} data-tone={chip.tone} className={compact ? "text-caption injury-chip--compact" : "text-caption"} style={{ ...style, cursor: "pointer" }}>
       {body}
     </button>
   ) : (
-    <span role="img" aria-label={chip.ariaLabel} data-testid={testId} data-tone={chip.tone} className="text-caption" style={style}>
+    <span role="img" aria-label={chip.ariaLabel} data-testid={testId} data-tone={chip.tone} className={compact ? "text-caption injury-chip--compact" : "text-caption"} style={style}>
       {body}
     </span>
   );

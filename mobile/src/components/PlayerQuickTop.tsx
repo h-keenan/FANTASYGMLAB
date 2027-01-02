@@ -23,6 +23,8 @@ export interface QuickTopNumber {
   value: string;
   /** The small line under the figure ("Value · #6", "Wk 10 · soft"). */
   label: string;
+  /** Each part of the label on its own line, without the dot (a caption too long for one). */
+  stack?: boolean;
   /** What a screen reader hears for the tile. */
   spoken: string;
   testID?: string;
@@ -71,6 +73,7 @@ export default function PlayerQuickTop({
   team?: string | null;
   ageText: string | null;
   tier?: string | null;
+  /** On the meta line after the team (the injury chip). It takes the age's place; the age then opens the Overview line. */
   nameAccessory?: ReactNode;
   belowIdentity?: ReactNode;
   /** Replaces the rating ring (the Fantasy Sim's grade ring, a prospect's projected ring); null = no ring. Undefined = the player score ring. */
@@ -108,10 +111,10 @@ export default function PlayerQuickTop({
             {position ? <AppText style={styles.metaDot} accessibilityElementsHidden importantForAccessibility="no">·</AppText> : null}
             {teamLogo ? <Image source={{ uri: teamLogo }} style={styles.teamLogo} contentFit="contain" accessibilityLabel="" /> : <TeamHelmet team={team} size={18} />}
             <AppText style={styles.meta}>{team || (loadingIdentity ? '—' : 'FA')}</AppText>
-            {ageText ? <AppText style={styles.metaDot} accessibilityElementsHidden importantForAccessibility="no">·</AppText> : null}
-            {ageText ? <AppText style={styles.meta}>{ageText}</AppText> : null}
+            {ageText && !nameAccessory ? <AppText style={styles.metaDot} accessibilityElementsHidden importantForAccessibility="no">·</AppText> : null}
+            {ageText && !nameAccessory ? <AppText style={styles.meta}>{ageText}</AppText> : null}
+            {nameAccessory ? <View style={styles.chip}>{nameAccessory}</View> : null}
           </View>
-          {nameAccessory ? <View style={styles.chip}>{nameAccessory}</View> : null}
         </View>
         {ring !== undefined ? (
           ring
@@ -131,7 +134,7 @@ export default function PlayerQuickTop({
       <View style={styles.numbers} testID="pqv-numbers">
         {numbers.map((n, i) => {
           const parts = quickLabelParts(n.label);
-          const stack = narrow && parts.length > 1;
+          const stack = (narrow || n.stack) && parts.length > 1;
           const cell = (
             <View style={[styles.number, i > 0 ? styles.numberDivider : null]}>
               <AppText style={styles.numberValue} numberOfLines={1}>
@@ -198,7 +201,7 @@ function createStyles(colors: ThemeColors) {
     meta: { fontSize: FS.label, color: colors.textSecondary },
     metaPos: { fontWeight: fontWeights.bold },
     teamLogo: { width: 16, height: 16 },
-    chip: { alignSelf: 'flex-start', maxWidth: '100%' },
+    chip: { marginLeft: spacing.xs },
     fill: { flex: 1 },
     advice: { fontSize: FS.body, lineHeight: 21, color: colors.textPrimary },
     fade: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 40 },

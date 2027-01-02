@@ -231,8 +231,9 @@ export function OnboardingCards({
           </div>
         )}
 
-        <div className="onboarding-scroll">
-          <div key={key} className={`onboarding-section onboarding-slide onboarding-slide--${direction}`} data-step={key}>
+        {/* Keyed by the step, so each one opens at its top and not where the last one was scrolled to. */}
+        <div key={key} className="onboarding-scroll">
+          <div className={`onboarding-section onboarding-slide onboarding-slide--${direction}`} data-step={key}>
             {welcome ? <WelcomeSample /> : null}
             <h1 className="onboarding-headline onboarding-headline--sm">{card.title}</h1>
             {card.body ? <p className="onboarding-body">{card.body}</p> : null}

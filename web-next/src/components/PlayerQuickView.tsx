@@ -120,7 +120,7 @@ export interface SimPqvSections {
   /** The sim's own depth order at his position (undefined = still loading, null = not on a chart), drawn by the shared DepthChartSection. */
   depthChart?: DepthChartData | null;
   /** The numbers shown in place of Value, next game and Projected (the sim: this week, rest of season, ADP; the sim never shows the model's value). */
-  heroTiles?: { label: string; value: string; note: string }[];
+  heroTiles?: { label: string; value: string; note: string; caption?: string }[];
   /** Real-NFL record cut to the as-of season (career + game log), shown first in the Stats tab. */
   stats?: ReactNode;
   /** A Profile tab of the world's own (college prospect: recruiting, hometown). */
@@ -459,7 +459,7 @@ export function PlayerQuickView({
   const spokenNumber = (label: string, value: string, sub: string | null) => `${label}: ${value === "—" ? "none yet" : value}${sub ? `, ${sub}` : ""}`;
   let numbers: QuickTopNumber[];
   if (sim?.heroTiles && sim.heroTiles.length > 0) {
-    numbers = sim.heroTiles.map((t) => ({ key: t.label, testId: "pqv-sim-tile", value: t.value, label: t.label, spoken: spokenNumber(t.label, t.value, t.note || null) }));
+    numbers = sim.heroTiles.map((t) => ({ key: t.label, testId: "pqv-sim-tile", value: t.value, label: t.caption ?? t.label, stack: t.caption != null, spoken: spokenNumber(t.label, t.value, t.note || null) }));
   } else {
     const next = nextGameNumber(weeks, byeWeek);
     const projected = projectedNumber(weeks);
@@ -492,7 +492,10 @@ export function PlayerQuickView({
   const rookie = rookieBadge(bio);
   const rankLine = isSim ? "" : heroRankLine({ position: identity.position || resolved?.position, overallRank: identity.overall_rank, positionRank: identity.position_rank });
   const leagueNote = leagueStatusNote(leagueActions);
+  const shownAge = identity.age ?? resolved?.age ?? null;
   const lineFacts = [
+    // The injury chip takes the age's place beside the team, so the age opens this line instead.
+    chip && shownAge != null ? `Age ${shownAge}` : null,
     identity.tier ? `${sentenceCase(identity.tier)} tier` : null,
     identity.opportunity_label,
     ...(identity.tags ?? []).map((tag) => (tag.key === "owner" && !/^your\b/i.test(tag.label) ? `On ${tag.label}` : tag.label)),
@@ -501,7 +504,7 @@ export function PlayerQuickView({
     leagueNote,
     rankLine,
   ];
-  const overview = overviewLine(lineFacts);
+  const overview = overviewLine(lineFacts, chip && shownAge != null ? 4 : 3);
   const overviewNotes = [
     ...(tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label) ? [tierOpportunityMismatchCaption(identity.tier, identity.opportunity_label)!] : []),
     ...(opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null) ? [opportunityUsageCaption(identity.opportunity_label, model?.usage_trend ?? null)!] : []),
@@ -604,7 +607,7 @@ export function PlayerQuickView({
             tier={identity.tier}
             loadingIdentity={loading}
             teamLogo={sim?.headerMeta?.logo ?? null}
-            nameAccessory={chip ? <InjuryChip chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} controlsId={injuryPanelId} /> : null}
+            nameAccessory={chip ? <InjuryChip compact chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} controlsId={injuryPanelId} /> : null}
             belowIdentity={injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} id={injuryPanelId} /> : null}
             ring={isSim ? (sim?.heroGrade ?? null) : undefined}
             overallRating={overallRating}

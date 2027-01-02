@@ -8,14 +8,14 @@ vi.mock("@/context/AuthContext", () => ({
   useAuth: vi.fn(),
 }));
 
-async function fillAgeGate() {
+async function fillAgeGate(button = "Confirm date of birth") {
   // Appears asynchronously here — signIn's mocked promise must resolve
   // and the resulting setNeedsAgeGate(true) must flush before this field
   // exists in the DOM.
   fireEvent.change(await screen.findByLabelText("Birth month"), { target: { value: "1" } });
   fireEvent.change(screen.getByLabelText("Birth day"), { target: { value: "1" } });
   fireEvent.change(screen.getByLabelText("Birth year"), { target: { value: "1990" } });
-  fireEvent.click(screen.getByRole("button", { name: "Confirm date of birth" }));
+  fireEvent.click(screen.getByRole("button", { name: button }));
 }
 
 // coridian_, 2026-10-18: "Redo the entire auth create account page... Just
@@ -182,7 +182,7 @@ describe("SignInForm", () => {
     expect(await screen.findByLabelText("Birth month")).toBeInTheDocument();
     expect(signUp).not.toHaveBeenCalled();
 
-    await fillAgeGate();
+    await fillAgeGate("Create my account");
 
     await waitFor(() => expect(signUp).toHaveBeenCalledWith("new@example.com", "password1"));
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
@@ -210,7 +210,7 @@ describe("SignInForm", () => {
 
     continuePastEmailStep("new@example.com");
     enterPasswordAndContinue("password1");
-    await fillAgeGate();
+    await fillAgeGate("Create my account");
 
     await waitFor(() => expect(signUp).toHaveBeenCalledWith("new@example.com", "password1"));
     expect(onSignedIn).not.toHaveBeenCalled();
@@ -241,22 +241,50 @@ describe("SignInForm", () => {
 
     continuePastEmailStep("already@example.com");
     enterPasswordAndContinue("wrong-password");
-    await fillAgeGate();
+    await fillAgeGate("Create my account");
 
     expect(await screen.findByText("Incorrect password. Try again.")).toBeInTheDocument();
     expect(onSignedIn).not.toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: "Check your email" })).not.toBeInTheDocument();
   });
 
-  it("says the password is wrong, without a date-of-birth form, for a browser that already passed the age gate", async () => {
+  it("a browser that already passed the age gate is still asked before an account is made, without a date-of-birth form", async () => {
     window.localStorage.setItem("fgl:age-gate-passed", "true");
     signIn.mockResolvedValue({ error: "Invalid login credentials" });
     signUp.mockResolvedValue({ error: "An account with this email already exists. Try signing in instead.", signedIn: false });
     render(<SignInForm onSignedIn={vi.fn()} />);
     continuePastEmailStep("already@example.com");
     enterPasswordAndContinue("wrong-password");
-    expect(await screen.findByText("Incorrect password. Try again.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Do you already have an account?" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Birth month")).not.toBeInTheDocument();
+    expect(signUp).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Create my account" }));
+    expect(await screen.findByText("Incorrect password. Try again.")).toBeInTheDocument();
+  });
+
+  it("a failed sign-in offers the reset link for the same email, and makes no account", async () => {
+    signIn.mockResolvedValue({ error: "Invalid login credentials" });
+    resetPassword.mockResolvedValue({ error: null });
+    render(<SignInForm onSignedIn={vi.fn()} />);
+    continuePastEmailStep("old@example.com");
+    enterPasswordAndContinue("wrongpass1");
+    fireEvent.click(await screen.findByRole("button", { name: "Reset my password" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    await waitFor(() => expect(resetPassword).toHaveBeenCalledWith("old@example.com"));
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it("asks again after a second failed sign-in, even once an account attempt was made", async () => {
+    signIn.mockResolvedValue({ error: "Invalid login credentials" });
+    signUp.mockResolvedValue({ error: "An account with this email already exists. Try signing in instead.", signedIn: false });
+    render(<SignInForm onSignedIn={vi.fn()} />);
+    continuePastEmailStep("old@example.com");
+    enterPasswordAndContinue("wrongpass1");
+    await fillAgeGate("Create my account");
+    await screen.findByText("Incorrect password. Try again.");
+    enterPasswordAndContinue("wrongpass2");
+    expect(await screen.findByRole("button", { name: "Try my password again" })).toBeInTheDocument();
+    expect(signUp).toHaveBeenCalledTimes(1);
   });
 
   it("offline: plain words, no date-of-birth form, and no account is created", async () => {
@@ -287,7 +315,7 @@ describe("SignInForm", () => {
 
     continuePastEmailStep("dupe@example.com");
     enterPasswordAndContinue("short1");
-    await fillAgeGate();
+    await fillAgeGate("Create my account");
 
     expect(await screen.findByText("Password should be at least 6 characters")).toBeInTheDocument();
     expect(onSignedIn).not.toHaveBeenCalled();
@@ -373,9 +401,10 @@ describe("SignInForm", () => {
     expect(screen.getByRole("heading", { name: "Enter your password" })).toBeInTheDocument();
     expect(screen.getByText("New? Choose a password (6+). Have one? Enter it.")).toBeInTheDocument();
     enterPasswordAndContinue("wrongpass1");
-    expect(await screen.findByRole("heading", { name: "One quick check" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Do you already have an account?" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading")).toHaveLength(1);
-    expect(screen.getByText("Only for new accounts. Asked before anything is created.")).toBeInTheDocument();
+    expect(screen.getByText("That email and password did not match an account.")).toBeInTheDocument();
+    expect(screen.getByText("old@example.com")).toBeInTheDocument();
     // The age check is still asked before any account is made.
     expect(signUp).not.toHaveBeenCalled();
   });
@@ -389,7 +418,7 @@ describe("SignInForm", () => {
     expect(screen.queryByRole("heading")).toBeNull();
     expect(onHeading).toHaveBeenLastCalledWith({ title: "Enter your password", description: undefined });
     enterPasswordAndContinue("wrongpass1");
-    await waitFor(() => expect(onHeading).toHaveBeenLastCalledWith({ title: "One quick check", description: "Only for new accounts. Asked before anything is created." }));
+    await waitFor(() => expect(onHeading).toHaveBeenLastCalledWith({ title: "Do you already have an account?", description: "That email and password did not match an account." }));
     fireEvent.click(screen.getByRole("button", { name: "Try my password again" }));
     expect(onHeading).toHaveBeenLastCalledWith({ title: "Enter your password", description: undefined });
   });
