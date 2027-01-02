@@ -20,6 +20,9 @@ export const CONNECT_WHAT_IS_SLEEPER =
 /** Where the username lives. Shown under "What is Sleeper?" (web) and under the trust line in the app's add-league sheet. */
 export const CONNECT_FIND_USERNAME = "Find it in the Sleeper app: profile > your username, not your email.";
 
+/** The same help as one plain line, shown right under the username field (front page hero and the app's add-league sheet). It says what CONNECT_FIND_USERNAME says. */
+export const CONNECT_USERNAME_HELP = "Your Sleeper username, not your email. Find it in the Sleeper app under your profile.";
+
 /** Up-front limit for a non-Sleeper platform. Same sentence the server sends as `platform_notice` on Today (services/mobile_api_service.py). */
 export function connectPlatformNotice(platformLabel: string): string {
   return `Waiver and trade suggestions aren't available for ${platformLabel} leagues, so you'll only see what your imported roster can support.`;

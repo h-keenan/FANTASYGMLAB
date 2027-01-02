@@ -47,6 +47,18 @@ Unknown event names and non-allowlisted props are silently dropped server-side, 
 
 `feature_use` with `feature=onboarding`. Actions: `step_viewed` (once per step per session, deduped client-side), `back`, `skipped`, `experience_selected`, `completed`, and (swipeable-card onboarding, 2026-12) `path_selected`, `team_selected`, `practice_started`. These ride the existing `feature_use` event and only the already-allowlisted props (`step`, `step_index`, `experience`), so no `TRACKED_EVENTS` or `ALLOWED_PROP_KEYS` change was needed; the team code is deliberately NOT sent (it stays on the device). Card step ids: `level`, `team`, `roles`, `how_picks`, `how_points`, `how_friends`, `practice`, `real`, `connect`; `step_index` is the position on the chosen path. Props (all fixed ids, added to `ALLOWED_PROP_KEYS`): `step` (since 2026-10-23: `value` idx 0, `connect` idx 1, `level` idx 2, web-only `paywall`; before that `gameplan`..`waivers` idx 0-7, `connect` 8, `level` 9 -- do not compare step-by-step across the cutover; `completed`, `skipped`, `experience_selected` keep their names), `step_index`, `experience` (`new` = beginner, `expert` = advanced). `connect_started` is not emitted: the Connect step is informational (the actual Sleeper/ESPN connect is already `league_connect`). The founder page shows an "Onboarding funnel" section (users per step, drop-off vs previous step, skip rate, experience split, completion rate) from `founder_analytics._onboarding_funnel`; it is omitted entirely when no onboarding events are stored. Users are distinct account/anon ids; rates are among users who viewed at least one step.
 
+## Connect funnel changes (2027-01-01)
+
+The signed-out front page now shows the Sleeper username form in the hero (it used to sit collapsed at the bottom). What changed in the numbers:
+
+- **`onboarding step_viewed step=connect` changed meaning on 2027-01-01.** Before: the form was collapsed, so the event meant the visitor asked for it (tapped Connect, or scrolled to it). From that date: the form is on screen on load, so it means the visitor's screen showed the hero form, which is nearly every visitor who stays a moment. Counts before and after are not comparable. The landing now sends `item_kind=hero_form` with it, so the two eras can be told apart; other surfaces (signed-in connect step) send no `item_kind`. Keep the date as the cutover in any chart.
+- **New `feature_use` with `feature=connect_funnel`** (fixed tokens only, never a name, username or league id; not counted as engagement, see `modules/analytics_metrics.NON_ENGAGEMENT_FEATURES`):
+  - `cta_clicked` with `source_surface` = `hero` (Show me my team), `sticky`, `platform_link`, `header` (public header "Start free"), `public_page` (a connect button on a public page) or `plans` (the button under the Free/Pro table).
+  - `platform_selected` with `provider` = `sleeper | espn | yahoo | mfl | fleaflicker` (a tile or a hero platform link).
+  - `leagues_found` with `result` = `0 | 1 | 2_3 | 4_plus` and `provider=sleeper`.
+- **Web now logs `league_import_failed reason=no_leagues`** for a username that resolves but has no leagues, as the app does. Before 2027-01-01 those lookups were only a `league_import_started` with no outcome, so older "abandoned" counts include them.
+- Props used are already on the server allow-list (`source_surface`, `provider`, `result`, `feature`, `action`, `reason`, `item_kind`); tests: `tests/test_launch_analytics_foundation.py`, `tests/test_analytics_metrics.py`.
+
 ## Gaps remaining
 
 > 2026-11 update: audience metric definitions (DAU/WAU/MAU, sessions, visitors, registered, guest, engaged), sign-up tracking, attribution and sample-league analytics are now specified in `docs/analytics-metric-definitions.md`.

@@ -64,6 +64,30 @@ def test_league_id_hashed_and_raw_blocked(analytics_path):
     assert "sleeper-league-123" not in json.dumps(row)
 
 
+def test_connect_funnel_props_pass_the_allow_list():
+    # 2027-01-01 connect measuring: fixed tokens only. Each prop is on the allow-list and survives; a username never does.
+    clean = la._safe_props(
+        {
+            "feature": "connect_funnel",
+            "action": "cta_clicked",
+            "source_surface": "platform_link",
+            "provider": "fleaflicker",
+            "result": "4_plus",
+            "reason": "no_leagues",
+            "username": "someone",
+        }
+    )
+    assert clean == {
+        "feature": "connect_funnel",
+        "action": "cta_clicked",
+        "source_surface": "platform_link",
+        "provider": "fleaflicker",
+        "result": "4_plus",
+        "reason": "no_leagues",
+    }
+    assert la.normalize_event_name("league_import_failed") == "league_import_failed"
+
+
 def test_pii_and_secrets_stripped(analytics_path):
     assert la.track_event(
         "application_error",

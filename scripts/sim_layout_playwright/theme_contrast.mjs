@@ -20,8 +20,8 @@ const STEPS = [
   { name: "landing", path: "/" },
   { name: "pricing", path: "/pricing" },
   { name: "sign-in", path: "/", act: click("Log in") },
-  { name: "onboarding-1", path: "/", act: click("Connect my league, free") },
-  { name: "onboarding-2", path: "/", act: async (page) => { await click("Connect my league, free")(page); await click("Get started")(page); } },
+  // 2027-01-01: the tour no longer opens from the landing; these cover the hero's own states instead.
+  { name: "landing-platform-step", path: "/", act: click("ESPN") },
   { name: "sample-league-today", path: "/sample-league" },
   { name: "account", path: "/account" },
 ];

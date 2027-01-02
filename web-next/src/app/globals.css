@@ -6387,6 +6387,335 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   }
 }
 
+/* Front page v4 (2027-01-01, components/LandingHeroCard.tsx + LandingSections.tsx): the Sleeper username field is the hero itself.
+   Same glass panels and tokens as the rest of the landing. On this page only: no colour blobs behind it, no glow under the buttons
+   (the shared Button look is untouched), and the streaks of the animated background are kept faint so no line runs hard through text. */
+.lv4-home::before {
+  content: none;
+}
+.lv4-home {
+  --field-opacity: 0.32;
+}
+.lv4-home .btn-primary {
+  --btn-shadow: inset 0 1px 0 var(--btn-main-edge);
+}
+.lv4-home .lp.lv2 {
+  max-width: 60rem;
+}
+.lv4-hero {
+  align-items: start;
+}
+.lv4-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+.lv4-connect {
+  width: 100%;
+  max-width: 28rem;
+  min-width: 0;
+  scroll-margin-top: var(--space-lg);
+}
+.lv4-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+  padding: var(--space-lg);
+}
+.lv4-title {
+  margin: 0;
+  font-size: var(--text-title-sm);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+.lv4-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.lv4-input {
+  width: 100%;
+  font-size: var(--text-body-lg);
+}
+.lv4-help,
+.lv4-free,
+.lv4-note,
+.lv4-fine,
+.lv4-sub {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+.lv4-help {
+  margin-top: calc(var(--space-xs) * -1);
+}
+.lv4-free {
+  text-align: center;
+  color: var(--color-text-muted);
+}
+.lv4-status {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+.lv4-status:empty {
+  display: none;
+}
+.lv4-status p {
+  margin: 0;
+}
+.lv4-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+  text-align: center;
+}
+.lv4-other {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--color-text-primary);
+}
+.lv4-note {
+  color: var(--color-text-muted);
+}
+.lv4-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+.lv4-link:hover {
+  text-decoration: underline;
+}
+.lv4-account {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-text-secondary);
+}
+.lv4-week,
+.lv4-trade,
+.lv4-friends {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.lv4-week {
+  max-width: 28rem;
+  width: 100%;
+}
+.lv4-h2 {
+  font-size: clamp(1.5rem, 6.4vw, 2rem);
+}
+.lv4-verdict {
+  font-size: var(--text-body);
+}
+.lv4-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+  margin-top: var(--space-sm);
+  padding: var(--space-lg);
+  border-radius: 20px;
+}
+.lv4-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.lv4-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.lv4-row b,
+.lv4-row div > span {
+  display: block;
+}
+.lv4-row b {
+  font-size: var(--text-body-lg);
+  line-height: 1.25;
+}
+.lv4-row b.lv4-lead {
+  font-size: var(--text-title-sm);
+}
+.lv4-row div > span {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+.lv4-row--rule {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border);
+}
+.lv4-why {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+.lv4-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.lv4-side-label {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+.lv4-rule {
+  border-top: 1px solid var(--color-border);
+}
+.lv4-pick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 1.9rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+.lv4-example-tag {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+.lv4-fine {
+  color: var(--color-text-muted);
+}
+.lv4-wide-button {
+  align-self: flex-start;
+}
+.lv4-new {
+  margin: var(--space-xl) 0 0;
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.lv4-new b {
+  color: var(--color-text-primary);
+}
+.lv4-play {
+  min-width: 0;
+}
+.lv4-plans-cta {
+  align-items: flex-start;
+}
+[data-landing-signed-in] .lv4-hero {
+  display: block;
+}
+[data-landing-signed-in] .lv4-connect {
+  max-width: none;
+}
+@media (max-width: 899px) {
+  .lv4-wide-button {
+    align-self: stretch;
+  }
+}
+@media (min-width: 900px) {
+  .lv4-hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--space-3xl);
+    padding-top: var(--space-3xl);
+  }
+  .lv4-week {
+    justify-self: end;
+    padding-top: var(--space-xl);
+  }
+  .lv4-home .lv2-flow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3xl);
+    align-items: start;
+  }
+  .lv4-home .lv2-flow > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The not-found and error pages (components/StatusPage.tsx): the stadium picture under a dark wash, the landing's streaks on top, the
+   text left aligned and kept readable. */
+.status-page {
+  min-height: 70dvh;
+  justify-content: center;
+  padding: var(--space-3xl) var(--space-lg);
+  background:
+    linear-gradient(color-mix(in srgb, var(--color-bg) 78%, transparent), color-mix(in srgb, var(--color-bg) 88%, transparent)),
+    url("/landing/stadium-bg.jpg") center / cover no-repeat,
+    var(--color-bg);
+  --field-opacity: 0.3;
+}
+.status-page::before {
+  content: none;
+}
+.status-page-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+}
+.status-page-code {
+  margin: 0;
+  font-size: clamp(4.5rem, 24vw, 7.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+.status-page-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+}
+.status-page-line {
+  margin: 0;
+  font-size: var(--text-body-lg);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.status-page-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-md);
+  width: 100%;
+  margin-top: var(--space-lg);
+}
+.status-page-ref {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+@media (min-width: 640px) {
+  .status-page-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: auto;
+  }
+}
+
 /* Today, phones and tablets (below 1024): a row with something to do lives in the "Do this first" hero or the "Also today" group, so its
    bento tile (and open panel) steps aside. From 1024 the Top-moves rail and the cockpit tiles are unchanged. */
 @media (max-width: 1023.98px) {

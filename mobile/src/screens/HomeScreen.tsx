@@ -68,6 +68,7 @@ import {
   CONNECT_CONTINUE_LABEL,
   CONNECT_TRUST_LINE,
   CONNECT_FIND_USERNAME,
+  CONNECT_USERNAME_HELP,
   connectCtaLabel,
   connectPlatformLabel,
   type ConnectPlatformKey,
@@ -77,6 +78,7 @@ import {
   planSaves,
   toggleLeague,
 } from '../lib/connectFlow';
+import { CONNECT_CHECKING_SLOW_MS, connectCheckingLines } from '../lib/connectChecking';
 import { glanceRecordParts, glanceSectionState, type LeagueGlance } from '../lib/leaguesGlance';
 import { isCacheableGlance } from '../lib/glanceCache';
 import { continueInStats, LEAGUE_ROW_COPY, leagueStatusLabel, leagueStatusTone } from '../lib/leagueRowView';
@@ -133,6 +135,30 @@ interface SavedLeague {
   league_id: string;
   league_name: string;
   is_default: boolean;
+}
+
+/**
+ * "Checking Sleeper…" at once while a lookup runs, and after CONNECT_CHECKING_SLOW_MS a second line that it is taking longer than
+ * usual. Announced politely by screen readers (live region). Words: lib/connectChecking.ts, the twin of the web's.
+ */
+function CheckingNote({ busy }: { busy: boolean }) {
+  const { colors } = useThemeMode();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setSlow(true), CONNECT_CHECKING_SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [busy]);
+  const lines = connectCheckingLines(busy, slow ? CONNECT_CHECKING_SLOW_MS : 0);
+  if (lines.length === 0) return null;
+  return (
+    <AppText accessibilityLiveRegion="polite" style={{ fontSize: FS.label, lineHeight: 19, color: colors.textSecondary }}>
+      {lines.join('\n')}
+    </AppText>
+  );
 }
 
 export default function HomeScreen({ navigation, route }: Props) {
@@ -1155,7 +1181,11 @@ export default function HomeScreen({ navigation, route }: Props) {
               onSubmitEditing={() => void findLeagues()}
               returnKeyType="search"
               maxLength={64}
+              accessibilityHint={CONNECT_USERNAME_HELP}
             />
+            {/* Where to find the username, right by the field (the web front page says the same: lib/connectFlow.ts). */}
+            <ModalFormHint>{CONNECT_USERNAME_HELP}</ModalFormHint>
+            <CheckingNote busy={addBusy} />
 
             {addCapMessage ? (
               <View style={styles.capLockInModal}>
