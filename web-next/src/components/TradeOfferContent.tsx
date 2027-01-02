@@ -1,7 +1,7 @@
 "use client";
 
 import { GainSplit } from "@/components/ui/GainSplit";
-import { offerGainLines } from "@/lib/computedSurface";
+import { offerGainLines, offerWhyLines } from "@/lib/computedSurface";
 import { bandColorVar } from "@/lib/verdictToneCss";
 import { useCallback, useEffect, useState } from "react";
 
@@ -138,6 +138,7 @@ export function TradeOfferContent({
 export function OfferCard({ offer, leagueId, leagueName }: { offer: TradeTargetOffer; leagueId: string; leagueName: string }) {
   const give = offer.package.send.map((a, i) => tradeCardAsset(a, i));
   const get = offer.package.receive.map((a, i) => tradeCardAsset(a, i));
+  const why = offerWhyLines(offer);
   return (
     <TradeCard
       testId="offer-card"
@@ -165,11 +166,13 @@ export function OfferCard({ offer, leagueId, leagueName }: { offer: TradeTargetO
         </p>
       ) : null}
       <GainSplit gains={offerGainLines(offer)} />
-      <ul className="flex flex-col gap-1 list-disc pl-5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {offer.why.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      {why.length > 0 ? (
+        <ul className="flex flex-col gap-1 list-disc pl-5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          {why.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         {offer.acceptance.reason}
       </p>

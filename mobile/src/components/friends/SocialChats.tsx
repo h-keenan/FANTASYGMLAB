@@ -91,8 +91,15 @@ export function SocialChats() {
             avatar={<LeagueCrest leagueId={c.league_id} name={c.name} size={40} />}
             title={c.name}
             subtitle={chatRowLine(c, data.terms_needed)}
-            trailing={unread ? <Tag label={unread} tone="accent" count /> : time ? <AppText style={styles.small}>{time}</AppText> : undefined}
-            chevron={!unread && !time}
+            trailing={
+              unread || time ? (
+                <View style={styles.trailing}>
+                  {time ? <AppText style={styles.small}>{time}</AppText> : null}
+                  {unread ? <Tag label={unread} tone="accent" count /> : null}
+                </View>
+              ) : undefined
+            }
+            chevron={false}
             onPress={() => navigation.navigate('SimLeagueChat', { id: c.league_id })}
             accessibilityLabel={chatRowLabel(c, data.terms_needed)}
           />
@@ -108,5 +115,6 @@ function createStyles(colors: ThemeColors) {
     strong: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     muted: { fontSize: FS.bodySm, color: colors.textSecondary },
     small: { fontSize: FS.label, color: colors.textSecondary },
+    trailing: { alignItems: 'flex-end', gap: spacing.xs },
   });
 }

@@ -21,7 +21,7 @@ import { stubPlayer } from '../lib/playerQuickView';
 import { setLastLeague } from '../lib/lastLeague';
 import { useDeskRefresh, useDeskState } from '../lib/useDesk';
 import { api } from '../lib/api';
-import { errorStatus, keyPlayersPlan, keyPlayersPollMs } from '../lib/gameKeyPlayers';
+import { errorStatus, keyPlayersPlan, keyPlayersPollMs, startersBesideKey, startersLeagues } from '../lib/gameKeyPlayers';
 import { queryKeys } from '../lib/queryKeys';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { FS, fontWeights, spacing } from '../theme';
@@ -55,6 +55,7 @@ export default function GameDetailScreen() {
   const starters = g.game.your_starters ?? [];
   const points = useMemo(() => new Map(playerViews(state.snapshot.glance?.leagues ?? [], now).map((p) => [p.id, p])), [state.snapshot.glance, now]);
   const yoursIds = useMemo(() => new Set(starters.map((x) => x.player_id)), [starters]);
+  const yourLeagues = useMemo(() => startersLeagues(starters), [starters]);
   // The whole game's best performers: a light read of its own (not part of what Today polls). An older server answers 404 and the section stays hidden.
   const keyQuery = useQuery({
     queryKey: queryKeys.gameKeyPlayers(keyId ?? 'none'),
@@ -65,7 +66,10 @@ export default function GameDetailScreen() {
     refetchInterval: (query) => (isFocused && AppState.currentState === 'active' ? keyPlayersPollMs(query.state.data) : false),
     refetchIntervalInBackground: false,
   });
-  const keyPlan = keyPlayersPlan({ data: keyQuery.data, pending: keyId != null && keyQuery.isPending, error: keyQuery.error, yoursIds });
+  const keyPlan = keyPlayersPlan({ data: keyQuery.data, pending: keyId != null && keyQuery.isPending, error: keyQuery.error, yoursIds, yourLeagues });
+  // A player of yours who is also a key player shows once, in Key players, marked "Yours"; the Your players part lists only the rest.
+  const others = startersBesideKey(starters, keyPlan);
+  const allInKey = starters.length > 0 && others.length === 0;
   const refetchQuery = keyQuery.refetch;
   const refetchKey = useCallback(async () => (keyId != null ? refetchQuery() : undefined), [keyId, refetchQuery]);
   // The game moved on (kickoff, halftime, final) according to the Desk's own poll: ask for the list again now, not at the next tick.
@@ -101,14 +105,14 @@ export default function GameDetailScreen() {
             <TeamSide code={g.home} name={nickname(g.home)} />
           </View>
         </GlassCard>
-        {g.game.your_starters === undefined ? null : (
+        {g.game.your_starters === undefined || allInKey ? null : (
           <AppText style={[styles.section, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
             Your players
           </AppText>
         )}
-        {starters.length === 0 && g.game.your_starters === undefined ? null : starters.length ? (
+        {allInKey || (starters.length === 0 && g.game.your_starters === undefined) ? null : others.length ? (
           <View style={{ gap: spacing.sm }}>
-            {starters.map((s) => {
+            {others.map((s) => {
               const lg = s.leagues?.[0];
               const row = points.get(s.player_id);
               return (

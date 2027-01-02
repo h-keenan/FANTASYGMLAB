@@ -1687,6 +1687,13 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 }
 /* The check-off circle already stands left of the row, so the row adds no second gap (the app's PhotoCard does the same). */
 .move-row .kit-row { padding-left: 0; }
+.move-check { width: 52px; }
+/* Under 360px the check is the 44px touch size and the chevron goes (the whole row is the link), so the words get a readable column. */
+@media (max-width: 359.98px) {
+  .move-check { width: var(--touch-target-min); }
+  .move-row .kit-row { padding-right: var(--space-md); }
+  .move-row .kit-row-chevron { display: none; }
+}
 .kit-row-main {
   flex: 1 1 auto;
   min-width: 0;
@@ -1704,6 +1711,14 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   .kit-row:has(.kit-row-trailing :is(a, button) + button) { flex-wrap: wrap; }
   .kit-row:has(.kit-row-trailing :is(a, button) + button) .kit-row-main { flex-basis: 60%; }
   .kit-row:has(.kit-row-trailing :is(a, button) + button) .kit-row-trailing { margin-left: auto; }
+}
+/* A row whose name is long and whose trailing chip would starve it (a league card, a feed row), under 360px: the chip drops under the name
+   and the chevron goes, so the name keeps the width instead of wrapping to four lines or breaking inside a word. Put `narrow-stack` on the row's wrapper. */
+@media (max-width: 359.98px) {
+  .narrow-stack .kit-row { flex-wrap: wrap; }
+  .narrow-stack .kit-row-main { flex: 1 1 0; }
+  .narrow-stack .kit-row-trailing { order: 3; flex-basis: 100%; max-width: none; align-items: flex-start; padding-left: calc(40px + var(--space-sm)); }
+  .narrow-stack .kit-row-chevron { display: none; }
 }
 .kit-row-subtitle {
   display: block;

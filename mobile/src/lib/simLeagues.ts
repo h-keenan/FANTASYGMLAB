@@ -339,6 +339,12 @@ export const AI_GM_DOES = "sets your lineup, claims and drops players, moves hur
 export const LEAGUE_AI_RUNNING = `An AI GM is running your team because you were away. It ${AI_GM_DOES}. Take back control to run it yourself. What it already did stays.`;
 export const LEAGUE_HELD = "Nobody is running your team because you were away. It makes no pickups, drops or trades until you are back, and its lineup still sets itself. Take back control to run it yourself.";
 export const LEAGUE_IM_HERE = "I'm here";
+/** The one short line over "Take back control" on a league page while an AI GM (or nobody) runs the seat; the long lists stay in the seat settings. */
+export const LEAGUE_AI_RUNNING_SHORT = "An AI GM is running your team.";
+export const LEAGUE_HELD_SHORT = "Nobody is running your team while you are away.";
+export function awayTakenShortText(away: Pick<LeagueAway, "ai_runs"> | null | undefined): string {
+  return away && !away.ai_runs ? LEAGUE_HELD_SHORT : LEAGUE_AI_RUNNING_SHORT;
+}
 
 /** The banner for a team an AI GM (or nobody, with the commissioner's switch off) runs because its manager was away. */
 export function awayTakenText(away: Pick<LeagueAway, "ai_runs"> | null | undefined): string {
