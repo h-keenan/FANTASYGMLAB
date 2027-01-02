@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonList } from "@/components/Skeleton";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
@@ -152,7 +153,7 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
     }, reload);
 
   const body = (): ReactNode => {
-    if (state === "loading") return <p role="status" className="m-0 text-sm" style={muted}>Loading</p>;
+    if (state === "loading") return <SkeletonList label="this person" count={3} />;
     if (state === "error" || !card) {
       return (
         <div className="flex flex-col gap-3">
@@ -165,7 +166,7 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
       return (
         <div className="flex flex-col gap-3">
           {lobbiesFailed ? <ErrorState compact message={PERSON_LEAGUES_ERROR} onRetry={loadLobbies} /> : null}
-          {lobbies === null && !lobbiesFailed ? <p role="status" className="m-0 text-sm" style={muted}>Loading</p> : null}
+          {lobbies === null && !lobbiesFailed ? <SkeletonList label="your leagues" count={3} /> : null}
           {lobbies && lobbies.length === 0 ? <p className="m-0 text-sm" style={muted}>{PERSON_NO_LEAGUES}</p> : null}
           {lobbies && lobbies.length ? (
             <Surface padding="none">

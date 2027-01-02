@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonList } from "@/components/Skeleton";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/Button";
@@ -504,7 +505,7 @@ export function ChatBlockedSheet({ open, onClose, onChange }: { open: boolean; o
   return (
     <Sheet open={open} onClose={onClose} title={CHAT_BLOCKS_TITLE} description={CHAT_BLOCKS_NOTE} size="sm" testId="chat-blocked-sheet">
       <div className="flex flex-col gap-3">
-        {rows === null && !error ? <p className="m-0 text-sm" style={muted}>Loading</p> : null}
+        {rows === null && !error ? <SkeletonList label="blocked people" count={3} /> : null}
         {rows && rows.length === 0 ? <EmptyState title={CHAT_BLOCKS_EMPTY} centered /> : null}
         {rows && rows.length > 0 ? (
           <Surface padding="none">

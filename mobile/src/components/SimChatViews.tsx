@@ -22,7 +22,7 @@ import { SimBirthFields } from './SimBirthFields';
 import { useChatStore } from './SimChatHooks';
 import { useNow } from './SimLeagueHooks';
 import { SimPersonLogo, SimTeamLogo } from './SimTeamIdentity';
-import { SkeletonCard } from './Skeleton';
+import { SkeletonCard, SkeletonList } from './Skeleton';
 import Tag from './Tag';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useNavigation } from '@react-navigation/native';
@@ -893,7 +893,7 @@ function BlockedSheet({ open, onClose, onChange }: { open: boolean; onClose: () 
   return (
     <Sheet open={open} onClose={onClose} title={CHAT_BLOCKS_TITLE} description={CHAT_BLOCKS_NOTE} size="sm">
       <View style={styles.sheetBody}>
-        {rows === null && !error ? <AppText style={styles.note2}>Loading</AppText> : null}
+        {rows === null && !error ? <SkeletonList label="blocked people" count={3} /> : null}
         {rows && rows.length === 0 ? <AppText style={styles.note2}>{CHAT_BLOCKS_EMPTY}</AppText> : null}
         {rows && rows.length > 0 ? (
           <GlassCard padding="none">

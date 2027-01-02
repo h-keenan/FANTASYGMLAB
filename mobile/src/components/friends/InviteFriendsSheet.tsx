@@ -135,7 +135,7 @@ export function InviteFriendsSheet({ code, open, onClose, onShareLink, onFindFri
   let body: ReactNode;
   if (gone) body = <EmptyState title={INVITE_TITLE} subtitle={gone === 'off' ? 'Inviting friends is not available yet.' : gone} />;
   else if (failed) body = <ErrorState message={failed} onRetry={() => { setData(null); setAttempt((n) => n + 1); }} />;
-  else if (!data) body = <SkeletonList label="Loading your friends" count={4} />;
+  else if (!data) body = <SkeletonList label="your friends" count={4} />;
   else if (friends.length === 0) {
     body = <EmptyState title="No friends to invite" subtitle={INVITE_NONE_BODY} actionLabel="Find friends" onPressAction={() => { onClose(); onFindFriends(); }} />;
   } else {

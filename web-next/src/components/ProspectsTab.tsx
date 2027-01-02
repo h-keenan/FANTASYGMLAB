@@ -78,7 +78,6 @@ export function ProspectsTab({ leagueId, lens }: { leagueId?: string; lens: stri
     return (
       <div className="flex flex-col gap-2">
         <SkeletonList label="prospects" count={6} />
-        <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }}>Loading prospects and last season&apos;s stats</p>
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { SkeletonList } from './Skeleton';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -82,7 +83,7 @@ export default function TopProspectsAtPick({
       {failed ? (
         <ErrorState compact title="Prospects didn't load" message="Check your connection and try again." onRetry={() => { setFailed(false); setRetry((n) => n + 1); }} />
       ) : !top ? (
-        <AppText style={styles.muted}>Loading prospects and last season&apos;s stats</AppText>
+        <SkeletonList label="prospects" count={3} />
       ) : top.rows.length === 0 ? (
         <AppText style={styles.body}>No projected scores yet{pick?.season ? ` for the ${pick.season} class` : ''}. They appear once a prospect has a season of stats.</AppText>
       ) : (

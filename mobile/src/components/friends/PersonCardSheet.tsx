@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { SkeletonList } from '../Skeleton';
 import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -161,7 +162,7 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
     }, reload);
 
   const body = (): ReactNode => {
-    if (state === 'loading') return <AppText style={styles.muted} accessibilityRole="progressbar">Loading</AppText>;
+    if (state === 'loading') return <SkeletonList label="this person" count={3} />;
     if (state === 'error' || !card) {
       return (
         <View style={styles.stack}>
@@ -174,7 +175,7 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged, onR
       return (
         <View style={styles.stack}>
           {lobbiesFailed ? <ErrorState compact message={PERSON_LEAGUES_ERROR} onRetry={loadLobbies} /> : null}
-          {lobbies === null && !lobbiesFailed ? <AppText style={styles.muted} accessibilityRole="progressbar">Loading</AppText> : null}
+          {lobbies === null && !lobbiesFailed ? <SkeletonList label="your leagues" count={3} /> : null}
           {lobbies && lobbies.length === 0 ? <AppText style={styles.muted}>{PERSON_NO_LEAGUES}</AppText> : null}
           {lobbies && lobbies.length ? (
             <Surface padding="none">
