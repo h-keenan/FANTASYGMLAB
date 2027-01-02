@@ -282,7 +282,7 @@ def annotate(out: dict[str, Any], locks: Locks, snap: GameSnapshot) -> dict[str,
 
 def refresh_lineups(em: Emitter, snap: GameSnapshot, state: GameState, locks: Locks, week: int) -> list[str]:
     """Fill what is empty, and swap out a starter who cannot play (bye, out), using only players who are not locked, with the public numbers
-    the AI already uses. A lineup a person set by hand keeps every player in it: only an empty slot is filled. Returns the teams changed."""
+    the AI already uses. A lineup a person set by hand keeps every player in it; with "Best lineup every week" on, an empty slot is filled, with it off nothing is touched. Returns the teams changed."""
 
     ev = Evaluator(snap, state)
     changed: list[str] = []
@@ -296,6 +296,8 @@ def refresh_lineups(em: Emitter, snap: GameSnapshot, state: GameState, locks: Lo
         edited = False
         for row in lineup:
             slot, pid = row
+            if by_hand and tid in people and not best_lineup_for(state, tid):  # nothing is done for a person unless the commissioner turned "Best lineup every week" on: an empty slot stays empty
+                continue
             if pid is not None and (by_hand or locks.player_locked(snap, pid) or ev.status(pid, week) == "healthy"):
                 continue
             cands = sorted((p for p in state.rosters[tid]

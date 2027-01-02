@@ -43,8 +43,8 @@ def test_a_live_draft_friends_league_finishes_its_draft_and_its_season():
 def test_a_real_league_plays_its_whole_season_with_nothing_wrong():
     from tests import test_sim_end_to_end_real as real
 
-    out, rec = real.play(2, teams=8, fast=True)
-    assert out["weeks"] >= 14 and out["findings"] == [], out["findings"]
+    out, rec = real.play(2, teams=8, fast=True, chaos=True)  # with a cancelled game, a moved game, a stat correction after a settle, a tie week and a tied playoff round
+    assert out["weeks"] >= 14 and out["chaos"] and out["findings"] == [], out["findings"]
 
 
 def test_a_one_season_solo_game_plays_to_the_end_with_nothing_wrong():

@@ -684,7 +684,7 @@ def _cmd_pickup(em, snap, state, tid, seed, args):
 def _cmd_cancel_claim(em, snap, state, tid, seed, args):
     cid = str(args.get("id") or "")
     if not any(c["id"] == cid and c.get("team") == tid for c in state.claims):
-        raise ValueError("No such claim.")
+        raise ValueError("That claim is not waiting any more: it was cancelled, or the waiver run already handled it. Check your roster for the result.")
     act.cancel_claim(em, cid)
     return {}
 

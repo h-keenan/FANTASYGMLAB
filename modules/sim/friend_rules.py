@@ -136,8 +136,26 @@ def stored(row: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+ACTS_BY_ITSELF = ("ai_takeover", "best_lineup")  # the switches that move a person's team without the person: in a real NFL league they start OFF (the commissioner may turn them on)
+
+
+def is_real_row(row: Mapping[str, Any]) -> bool:
+    return row.get("real_season") is not None
+
+
 def switch_default(row: Mapping[str, Any], key: str) -> bool:
-    """What a switch is when its rules do not say: ON, except ``autosub`` in a league row made before it (no ``autosub_v`` in its settings), where it is OFF until the commissioner turns it on."""
+    """What a switch is when its rules do not say, the ONE place every reader asks (server, rules text, settings answers, banner). ON, except: ``autosub`` in a
+    league row made before it (no ``autosub_v`` in its settings), where it is OFF until the commissioner turns it on; and the switches that act for a person
+    (``ACTS_BY_ITSELF``) in a real NFL league, where nothing is automatic unless the commissioner turns it on."""
+
+    if key in ACTS_BY_ITSELF and is_real_row(row):
+        return False
+    return log_default(row, key)
+
+
+def log_default(row: Mapping[str, Any], key: str) -> bool:
+    """What the league's LOG means for a switch it never wrote (``game_state.switch_on``): ON, except ``autosub`` of an older league row. A real league writes its
+    own OFF switches into the log when it opens (``emit_switches``), so the log stays the only truth."""
 
     if key == "autosub" and "variant" in row:  # a league row (a lobby row has no variant: what it starts is a new league)
         return bool((row.get("settings") or {}).get("autosub_v"))
@@ -155,10 +173,10 @@ def emit_switches(em: Any, league: Mapping[str, Any] | None) -> None:
     """The opening of a league's log: one ``league_switch`` for each switch the commissioner turned OFF in the lobby (none for a league that kept the
     defaults, so its log is exactly what it was). From here the log is the only truth for a switch."""
 
-    if league is None or league.get("variant") != "private":
+    if league is None or (league.get("variant") != "private" and not is_real_row(league)):
         return
     for key, on in switches_of(league).items():
-        if on != switch_default(league, key):
+        if on != log_default(league, key):
             em.emit(0, "engine", "league_switch", key=key, value=on)
 
 
@@ -281,14 +299,14 @@ def parse_draft_order(value: Any, refs: list[str]) -> dict[str, Any]:
     return {"mode": "set", "order": list(order)}
 
 
-def options(teams: int) -> dict[str, Any]:
+def options(teams: int, *, real: bool = False) -> dict[str, Any]:
     return {"playoff_teams": {"choices": [{"id": n, "text": say("playoff_teams", n)} for n in playoff_choices(teams)],
                               "default": default_playoff_teams(teams)},
             "draft_order": {"choices": [{"id": m, "text": _ORDER_TEXT[m]} for m in DRAFT_ORDERS], "default": "lot"},
             "trade_deadline": {"choices": [{"id": c, "text": say("trade_deadline", c)} for c in trade_deadline_choices(teams)],
                                "default": default_trade_deadline(teams)},
             "trade_review": {"choices": [{"id": m, "text": _REVIEW_TEXT[m]} for m in TRADE_REVIEWS], "default": "none"},
-            "switches": {k: {"label": _SWITCH_LABEL[k], "detail": _SWITCH_DETAIL[k], "default": True,
+            "switches": {k: {"label": _SWITCH_LABEL[k], "detail": _SWITCH_DETAIL[k], "default": switch_default({"real_season": 0} if real else {}, k),
                              "choices": [{"id": v, "text": switch_text(k, v)} for v in (True, False)], "real_only": k in REAL_ONLY_SWITCHES, **({"not_real": True} if k in NOT_REAL_SWITCHES else {})} for k in SWITCHES},
             "waiver": {"choices": [{"id": m, "text": _WAIVER_TEXT[m], "detail": _WAIVER_DETAIL[m]} for m in WAIVER_MODES], "default": "worst",
                        "budgets": list(WAIVER_BUDGETS), "default_budget": DEFAULT_WAIVER_BUDGET}}
@@ -297,4 +315,4 @@ def options(teams: int) -> dict[str, Any]:
 __all__ = ["DRAFT_ORDERS", "PLAYOFF_CHOICES", "TEAM_COUNTS", "default_playoff_teams", "playoff_choices", "member_ref", "season_weeks", "stored",
            "trade_deadline_week", "say", "parse_playoff_teams", "parse_draft_order", "options", "default_trade_deadline", "trade_deadline_choices", "parse_trade_deadline",
            "parse_trade_review", "TRADE_REVIEWS", "NO_DEADLINE", "waiver_of", "waiver_text", "parse_waiver", "WAIVER_MODES", "WAIVER_BUDGETS",
-           "SWITCHES", "REAL_ONLY_SWITCHES", "NOT_REAL_SWITCHES", "switch_default", "switches_of", "switch_text", "switch_label", "emit_switches", "switch_view", "parse_switch"]
+           "SWITCHES", "REAL_ONLY_SWITCHES", "NOT_REAL_SWITCHES", "switch_default", "log_default", "ACTS_BY_ITSELF", "switches_of", "switch_text", "switch_label", "emit_switches", "switch_view", "parse_switch"]

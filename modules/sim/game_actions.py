@@ -14,7 +14,7 @@ drop, start_slot}, ``waiver_cancel`` {id}, ``cut`` {team, pid}, ``trade``
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 from modules.sim import draft_slots
 from modules.sim.game_ai import (
@@ -151,10 +151,23 @@ def _claim_bid(snap, state, tid: str, bid: Any) -> int | None:
     return bid
 
 
+def same_claim(claim: Mapping[str, Any], add: str, drop: str | None, start_slot: str | None, bid: Any) -> bool:
+    """Is ``claim`` exactly the claim these arguments ask for? A bid that was not sent matches whatever bid the saved claim holds."""
+
+    return (claim["add"] == add and (claim.get("drop") or None) == (drop or None) and (claim.get("start_slot") or None) == (start_slot or None)
+            and (bid is None or claim.get("bid") == bid))
+
+
 def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None, bid: Any = None) -> dict[str, Any]:
+    """Queue a waiver claim. The same claim asked again (a double tap, or a retry after the answer was lost) is the claim that is already saved: it is
+    answered as that claim and nothing is written, so a person never sees an error for something that worked."""
+
     state, snap = em.state, em.snap
     _require_season(state)
     user = snap.user_team.tid
+    saved = next((c for c in state.claims if c.get("team", user) == user and same_claim(c, add, drop, start_slot, bid)), None)
+    if saved is not None:
+        return saved
     if add not in snap.players:
         raise ValueError("Unknown player.")
     if add in state.owner_map():
@@ -170,9 +183,9 @@ def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None,
     if start_slot is not None and start_slot not in snap.settings.slots:
         raise ValueError("Unknown lineup slot.")
     if any(c["add"] == add and c.get("team", user) == user for c in state.claims):  # shared leagues: several people may claim one player, the wire order settles it
-        raise ValueError("You already have a claim on that player.")
+        raise ValueError("You already have a claim on that player. Cancel it first to change the player you drop or your bid.")
     if drop is not None and any(c.get("drop") == drop and c.get("team", user) == user for c in state.claims):
-        raise ValueError("That player is already being dropped by another claim.")
+        raise ValueError("That player is already being dropped by another claim. Cancel that claim first to use him in this one.")
     if snap.settings.soft_limit and drop is None and over_by(snap, state, user) > 0:
         raise GameError("roster_full", over_limit_message(over_by(snap, state, user)), over_by=over_by(snap, state, user))
     offer = _claim_bid(snap, state, user, bid)
@@ -236,7 +249,7 @@ def cancel_claim(em: Emitter, claim_id: str) -> None:
     state = em.state
     _require_season(state)
     if not any(c["id"] == claim_id for c in state.claims):
-        raise ValueError("No such claim.")
+        raise ValueError("That claim is not waiting any more: it was cancelled, or the waiver run already handled it. Check your roster for the result.")
     em.emit(state.week, "user", "waiver_cancel", id=claim_id)
 
 
@@ -539,7 +552,7 @@ def respond_offer(
         raise ValueError("action must be 'accept' or 'decline'.")
     offer = next((o for o in state.offers if o["id"] == offer_id), None)
     if offer is None:
-        raise GameError("offer_invalid", "That offer is no longer available.")
+        raise GameError("offer_invalid", "That offer is already settled: you answered it, or it ran out. Check your roster and trades for the result.")
     if action == "decline":
         em.emit(state.week, "user", "inbox_response", id=offer_id, action="decline")
         return None

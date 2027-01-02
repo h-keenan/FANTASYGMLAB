@@ -86,7 +86,7 @@ def test_a_slot_left_empty_when_the_lock_comes_stays_empty_and_is_never_filled_a
 
 
 def test_an_empty_slot_is_filled_in_the_ten_minutes_before_a_kickoff_with_a_player_who_has_not_started():
-    store, lid, source, clock, _ = replay(weeks=range(1, 6))
+    store, lid, source, clock, _ = replay(weeks=range(1, 6), rules={"best_lineup": True})  # only with the commissioner's "Best lineup every week" on (it is off by default: next test)
     real_data.save_games(store.b, source.games(SEASON))
     snap = core.get_snapshot(store, lid)
     state = store.load_state(lid, snap)

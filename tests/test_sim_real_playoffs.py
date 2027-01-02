@@ -107,7 +107,8 @@ def test_the_rules_say_how_ties_moved_games_byes_absent_people_and_corrections_w
     assert keys == ["ties", "postponed", "byes", "away", "corrections", "season_end"]
     text = " ".join(r["text"] for r in layout["rules"])
     assert "tied playoff game goes to the team with the better seed" in text and "never changes a finished week" in text and "never holds up the week" in text
-    assert "Nobody is replaced during the playoffs (weeks 15 to 17)" in text and "for 2 weeks in a row" in text and no_dashes(text)
+    assert "Nobody is replaced during the playoffs (weeks 15 to 17)" in text and no_dashes(text)
+    assert "Nothing is done for you except the draft" in text and "scores the lineup you last set" in text and "replaced by an AI GM" not in text  # a real league is manual unless the commissioner turns a switch on
     assert real_league.options()["layouts"]["12"]["6"]["rules"] == layout["rules"]  # the commissioner reads them while choosing, before the league exists
 
 
@@ -234,7 +235,7 @@ def test_a_postponed_games_players_score_zero_in_the_settle_and_the_recap_says_w
 
 
 def test_a_starter_on_a_bye_is_a_warning_in_the_lineup_and_the_command_answer_and_nothing_is_changed():
-    lg = League()
+    lg = League(rules={"best_lineup": True})
     lg.play_to(5)  # week 5: ATL, CHI, GB and PIT are on a bye
     ann = lg.tid("ann")
     state = lg.state()
@@ -257,7 +258,7 @@ def test_a_starter_on_a_bye_is_a_warning_in_the_lineup_and_the_command_answer_an
 
 
 def test_a_seat_on_automatic_never_starts_a_bye_player_when_another_can_start_in_his_place():
-    lg = League()
+    lg = League(rules={"best_lineup": True, "ai_takeover": True})  # an AI GM plays a seat only when the commissioner turned "AI GM takes over" on
     lg.play_to(4)
     ann = lg.tid("ann")
     from modules.sim.game_state import Emitter

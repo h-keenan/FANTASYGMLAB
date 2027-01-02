@@ -139,6 +139,10 @@ class SoloRun:
                     api.post(self.G("/waivers"), UID, body, where="claim")
                     st, again = api.post(self.G("/waivers"), UID, body, where="claim repeated")
                     self.stats.doubles += 1
+            if rng.random() < 0.5:
+                self.reserves(snap, state)
+            if rng.random() < 0.3:
+                self.block(snap, state)
             if rng.random() < 0.1:
                 st, inbox = api.get(self.G("/inbox"), UID, where="inbox")
                 for it in (inbox.get("items") or [])[:1]:
@@ -157,6 +161,59 @@ class SoloRun:
             if w % 5 == 0:
                 self.screens(f"week {w}")
         return "stuck"
+
+    def reserves(self, snap, state) -> None:
+        """Injured reserve: a hurt player goes to IR (and the same tap again is not an error nobody can read), a healthy one is refused in words, and a
+        player comes back to the roster with room made by a cut. The limits are checked by ``check`` afterwards."""
+
+        api = self.api
+        user = snap.user_team.tid
+        hurt = [p for p in state.rosters[user] if state.out.get(p, 0) > 0]
+        healthy = [p for p in state.rosters[user] if state.out.get(p, 0) <= 0]
+        if healthy:
+            st, out = api.post(self.G("/roster/move"), UID, {"player_id": healthy[0], "to": "ir"}, where="healthy player to IR")
+            if out.get("ok") and not out.get("reason") and not state.out.get(healthy[0]):
+                self.rec.bad("a healthy player went on injured reserve")
+            elif out.get("reason") and not out.get("message"):
+                self.rec.bad(f"a healthy player to IR was refused without words: {out.get('reason')}")
+        for pid in hurt[:1]:
+            body = {"player_id": pid, "to": "ir"}
+            st, one = api.post(self.G("/roster/move"), UID, body, where="player to IR")
+            st, two = api.post(self.G("/roster/move"), UID, body, where="player to IR repeated")
+            self.stats.doubles += 1
+            if one.get("ok") and not one.get("reason") and two.get("reason") and not two.get("message"):
+                self.rec.bad(f"the repeat of a move to IR was refused without words: {two.get('reason')}")
+            snap2, state2 = self.load()
+            if pid in state2.ir.get(user, ()):
+                st, back = api.post(self.G("/roster/move"), UID, {"player_id": pid, "to": "roster"}, where="player back from IR")
+                if back.get("reason") == "roster_full":
+                    make_room = next((p for p in state2.rosters[user] if p not in {x for _, x in state2.lineups[user] if x}), None)
+                    if make_room:
+                        api.post(self.G("/roster/move"), UID, {"player_id": pid, "to": "roster", "make_room": make_room}, where="player back from IR with room made")
+                elif back.get("reason") and not back.get("message"):
+                    self.rec.bad(f"a move back from IR was refused without words: {back.get('reason')}")
+        self.check("after reserve moves")
+
+    def block(self, snap, state) -> None:
+        """The trade block: list, list again (a repeat), take off. A player cannot be listed for someone else's team."""
+
+        api = self.api
+        user = snap.user_team.tid
+        if not state.rosters.get(user):
+            return
+        pid = state.rosters[user][-1]
+        body = {"asset_id": pid, "on": True, "looking_for": "WR"}
+        st, a = api.put(self.G("/block"), UID, body, where="block on")
+        st, b = api.put(self.G("/block"), UID, body, where="block on repeated")
+        self.stats.doubles += 1
+        if a.get("ok") and not b.get("ok"):
+            self.rec.bad(f"the same block listing sent again was refused: {b.get('reason')} {b.get('message')}")
+        other = next((p for t, ps in state.rosters.items() if t != user for p in ps[:1]), None)
+        if other:
+            st, c = api.put(self.G("/block"), UID, {"asset_id": other, "on": True}, where="block for a player of another team")
+            if c.get("ok") and not c.get("reason"):
+                self.rec.bad("a player of another team was put on my trade block")
+        api.put(self.G("/block"), UID, {"asset_id": pid, "on": False}, where="block off")
 
     def agree(self, where: str) -> None:
         snap, state = self.load()
