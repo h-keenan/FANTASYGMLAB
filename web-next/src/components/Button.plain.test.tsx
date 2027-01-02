@@ -83,9 +83,25 @@ describe("a working button keeps its colour", () => {
     for (const rule of CSS.match(/^\.btn-[a-z]+:disabled[^{]*\{[^}]*(background|color:)[^}]*\}/gm) ?? []) {
       expect(rule).toContain(':disabled:not([aria-busy="true"])');
     }
-    expect(CSS).toContain('.btn-primary:disabled:not([aria-busy="true"])');
-    // Same strength as the rule that draws the hairline, or a disabled outline button gets two edges.
-    expect(CSS).toContain('.btn-secondary:disabled:not([aria-busy="true"]), .btn-ghost:disabled:not([aria-busy="true"]) { --btn-shadow: 0 0 0 0 transparent; }');
+    expect(CSS).toContain('.btn-ghost:disabled:not([aria-busy="true"]), .btn-ghost[aria-disabled="true"] { background: transparent;');
+  });
+
+  it("disabled is one flat grey look: never a white pill, never the outline of a live button", () => {
+    const rule = CSS.split("\n").find((line) => line.startsWith('.btn-plain:disabled:not([aria-busy="true"])')) ?? "";
+    expect(rule).toContain("background: var(--btn-disabled-fill)");
+    expect(rule).toContain("color: var(--color-text-muted)");
+    expect(CSS).toContain('.btn-secondary[aria-disabled="true"] { border-color: var(--btn-disabled-edge);');
+    expect(CSS).not.toMatch(/btn-(primary|danger|secondary):disabled[^{]*\{ background/);
+  });
+
+  it("loadingLabel: its room is kept from the start, and the name a screen reader hears does not change", () => {
+    const { rerender } = render(<Button loadingLabel="Checking Sleeper…">Show me my team</Button>);
+    const el = screen.getByRole("button", { name: "Show me my team" });
+    expect(el).toHaveClass("btn-stack");
+    expect(el.querySelector(".btn-working")).toHaveTextContent("Checking Sleeper…");
+    rerender(<Button loading loadingLabel="Checking Sleeper…">Show me my team</Button>);
+    expect(screen.getByRole("button", { name: "Show me my team" })).toHaveAttribute("aria-busy", "true");
+    expect(el.querySelectorAll(".btn-spinner")).toHaveLength(1);
   });
   it("flush drops the side padding but not the height", () => {
     render(<Button variant="ghost" size="sm" flush>See all</Button>);

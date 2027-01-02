@@ -72,6 +72,7 @@ export function ModalFormActions({
   onConfirm,
   confirmDisabled = false,
   confirmLoading = false,
+  confirmLoadingLabel,
 }: {
   /** Omit when the card's header has an X (and steps have Back): a Cancel beside Back is two ways to leave. */
   onCancel?: () => void;
@@ -81,13 +82,15 @@ export function ModalFormActions({
   onConfirm: () => void;
   confirmDisabled?: boolean;
   confirmLoading?: boolean;
+  /** Words beside the spinner while it works (Button `loadingLabel`). */
+  confirmLoadingLabel?: string;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.actions}>
       {onCancel ? <Button label={cancelLabel} variant="ghost" onPress={onCancel} disabled={cancelDisabled} /> : null}
-      <Button label={confirmLabel} onPress={onConfirm} disabled={confirmDisabled} loading={confirmLoading} />
+      <Button label={confirmLabel} onPress={onConfirm} disabled={confirmDisabled} loading={confirmLoading} loadingLabel={confirmLoadingLabel} />
     </View>
   );
 }

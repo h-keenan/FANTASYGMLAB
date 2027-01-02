@@ -1,5 +1,6 @@
 "use client";
 
+import { CONNECT_CHECKING_LABEL } from "@/lib/connectChecking";
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type FormEventHandler, type ReactNode } from "react";
 
@@ -91,13 +92,14 @@ export function HeroUsernameForm({
       <p id={LANDING_USERNAME_HELP_ID} className="lv4-help">
         {CONNECT_USERNAME_HELP}
       </p>
-      <Button type="submit" fullWidth loading={loading} className="lv4-button">
+      <Button type="submit" fullWidth loading={loading} loadingLabel={CONNECT_CHECKING_LABEL} className="lv4-button">
         {LANDING_CONNECT_BUTTON}
       </Button>
       <p className="lv4-free">{LANDING_CONNECT_FREE_LINE}</p>
       <div role="status" aria-live="polite" className="lv4-status" data-testid="connect-status">
         {(status ?? []).map((line) => (
-          <p key={line}>{line}</p>
+          // The button itself shows the first line; here it is for screen readers only.
+          <p key={line} className={line === CONNECT_CHECKING_LABEL ? "sr-only" : undefined}>{line}</p>
         ))}
       </div>
       {children}

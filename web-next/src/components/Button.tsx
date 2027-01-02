@@ -28,6 +28,7 @@ export function Button({
   fullWidth,
   flush,
   loading = false,
+  loadingLabel,
   disabledReason,
   className = "",
   style,
@@ -38,11 +39,13 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> &
   ButtonLook & {
     loading?: boolean;
+    /** Short words beside the spinner while it works ("Checking Sleeper…"). The button reserves room for them from the start, so its width never changes. Say it in a status region too. */
+    loadingLabel?: string;
     /** Why the button is disabled ("Pick one to continue"). Shown as a short line under the button while it is disabled. */
     disabledReason?: string;
     ref?: Ref<HTMLButtonElement>;
   }) {
-  const look = buttonLook({ variant, size, fullWidth, flush }, className, style);
+  const look = buttonLook({ variant, size, fullWidth, flush }, `${loadingLabel ? "btn-stack " : ""}${className}`, style);
   const reasonId = useId();
   const showReason = Boolean(rest.disabled && disabledReason);
   const button = (
@@ -57,7 +60,14 @@ export function Button({
       aria-describedby={showReason ? reasonId : rest["aria-describedby"]}
     >
       <span className="btn-label inline-flex items-center justify-center gap-1">{children}</span>
-      {loading ? <span aria-hidden="true" className="btn-spinner animate-spin" /> : null}
+      {loadingLabel ? (
+        <span aria-hidden="true" className="btn-working">
+          <span className="btn-spinner animate-spin" />
+          {loadingLabel}
+        </span>
+      ) : loading ? (
+        <span aria-hidden="true" className="btn-spinner animate-spin" />
+      ) : null}
     </button>
   );
   if (!showReason) return button;
