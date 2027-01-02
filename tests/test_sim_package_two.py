@@ -97,8 +97,8 @@ def test_a_late_scratch_is_covered_by_autosub_and_never_becomes_the_sub():
     assert covered > 0, "the test games have a late scratch among the user's starters"
 
 
-def _scratch_cover(seed: int) -> int:
-    snap, state, seed = _start(seed=seed)
+def _scratch_cover(seed: int, model_id: str = V10_ID) -> int:
+    snap, state, seed = _start(model_id, seed=seed)
     session = eng_mod.session_for(snap, seed)
     user = snap.user_team.tid
     covered = 0

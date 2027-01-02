@@ -730,7 +730,17 @@ Internals worth knowing:
 - Weekly scoring goes through `modules/sim/game_scoring.py`. `player_model`
   (`draw_season_profile` / `draw_week_points`) is used when `modules/sim/player_model.py`
   exists, else a labelled mean/sd fallback. The model id is stored per game
-  (`scoring_model`), so swapping models never changes an existing save.
+  (`scoring_model`), so swapping models never changes an existing save. Every model a save can
+  name is registered in `_MODEL_MODULES` (`game_scoring.py`): `player_model_v1.py` to
+  `player_model_v10.py` are frozen copies (their file hashes and the state digests of a played
+  game are pinned in `tests/test_sim_game_model_versions.py`), and `player_model.py` is the
+  newest, **`player-model-11`**, the model every fresh game gets (`default_model()`, with the rule
+  flags of `game_types.new_game_flags()`). player-model-11 (see
+  `docs/audits/2027-01-sim-realism-package-3.md`): a quarterback's weekly points follow each of
+  his five pass catchers (third receiver included), running backs below the top 24 of the
+  projections change jobs like depth backs (more breakouts), the back behind a hurt lead back
+  inherits a little more. Saved games, running leagues and stored Daily days keep the model id
+  they were created with and replay to the same digest; real NFL leagues do not use a player model.
 
 Ops: apply `docs/supabase_sim_game.sql` by hand (idempotent); `select
 public.sim_prune_old_games();` deletes games idle 90 days (manual). Flag off
