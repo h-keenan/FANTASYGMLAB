@@ -7,29 +7,28 @@ import { TeamNameLink } from "@/components/TeamNameLink";
 import { SwingPlayers } from "@/components/ui/MatchupModule";
 import { Collapse } from "@/components/ui/Presence";
 import { Surface, ButtonLink } from "@/components/ui/kit";
-import { TickNumber } from "@/components/TickNumber";
-import { ToneBadge } from "@/components/ToneBadge";
+import { ScoreCard, type ScoreCardSide } from "@/components/ui/ScoreCard";
 import type { MatchupResponse } from "@/lib/api";
 import { matchupSwingPlayers, swingInputsFromMatchup } from "@/lib/matchupModules";
 import { TODAY_COPY } from "@/lib/todayHeroView";
 import { BENTO_HERO_HEIGHT } from "@/lib/todayBento";
 import type { TeamStatusMatchup } from "@/lib/teamStatus";
-import { todayMatchupRing } from "@/lib/todayView";
+import { scoreCardView } from "@/lib/scoreCard";
+import { todayMatchupRing, todayScoreCardInput } from "@/lib/todayView";
 import { Icon } from "@/components/ui/Icon";
 
-// Today never draws a verdict red: a trailing score or a long shot is amber (lib/todayView.ts todayMatchupRing).
-const TONE = { success: "var(--color-success)", accent: "var(--color-accent)", warning: "var(--color-warning)", muted: "var(--color-text-muted)" } as const;
-
-/** One side of the hero: avatar over name (the shared team tap target, so a tap opens the team sheet), then the record. */
-function HeroTeam({ name, shown, avatar, record, rosterId, ownerName, leagueId, leagueName, you }: { name: string; shown: string; avatar: string | null; record: string | null; rosterId: string | null; ownerName?: string | null; leagueId: string; leagueName: string; you?: boolean }) {
-  return (
-    <span className="flex min-w-0 flex-col items-center text-center" style={{ width: "100%" }} data-testid={you ? "today-matchup-me" : "today-matchup-opponent"}>
-      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} avatarUrl={avatar} ownerName={ownerName} showAvatar avatarSize={52} ringColor={you ? "var(--color-accent)" : "var(--color-border)"} className="max-w-full flex-col gap-0.5 text-center text-sm font-bold no-underline min-[420px]:text-base">
-        <span className="block max-w-full text-center [overflow-wrap:break-word] [text-wrap:balance] [hyphens:none]" title={name}>{shown}</span>
+/** One side's tap targets: the crest and the name (with the record) both open the team sheet (the shared TeamNameLink). */
+function sideOf({ name, shown, avatar, record, rosterId, ownerName, leagueId, leagueName, you }: { name: string; shown: string; avatar: string | null; record: string | null; rosterId: string | null; ownerName?: string | null; leagueId: string; leagueName: string; you?: boolean }): ScoreCardSide {
+  return {
+    name: shown,
+    record,
+    crest: (size) => <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} avatarUrl={avatar} ownerName={ownerName} avatarOnly avatarSize={size} ringColor={you ? "var(--color-accent)" : "var(--color-border)"} />,
+    wrapName: (content) => (
+      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} ownerName={ownerName} className={`max-w-full no-underline! ${you ? "" : "justify-end text-right"}`}>
+        {content}
       </TeamNameLink>
-      <span className="h-4 text-xs leading-4" style={{ color: "var(--color-text-muted)" }}>{record ?? ""}</span>
-    </span>
-  );
+    ),
+  };
 }
 
 /**
@@ -43,51 +42,24 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const ring = todayMatchupRing(line);
+  const view = scoreCardView(todayScoreCardInput(line));
   const swing =
     matchup?.my_team && matchup.opponent
       ? matchupSwingPlayers(swingInputsFromMatchup(matchup.my_team, matchup.opponent).inputs, matchup.opponent.team_name)
       : [];
-  const color = TONE[ring.tone];
-  const total = ring.mine != null && ring.theirs != null ? Number(ring.mine) + Number(ring.theirs) : 0;
-  const split = total > 0 ? Math.max(4, Math.min(96, (Number(ring.mine) / total) * 100)) : null;
-  const kicker = [ring.week, line.stateLabel ? line.stateLabel : null].filter(Boolean).join(" · ");
   return (
     <Surface className="today-hero flex flex-col gap-2 lg:min-h-[var(--hero-min-height)]" padding="lg" style={{ "--hero-min-height": `${BENTO_HERO_HEIGHT}px` } as CSSProperties} testId="today-matchup">
-      <span className="flex min-w-0 items-center justify-center gap-2">
-        <span className="text-caption font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
-          {kicker}
-        </span>
-        {ring.chip ? <ToneBadge label={ring.chip.label} color={TONE[ring.chip.tone]} size="xs" testId="today-matchup-chip" /> : null}
-      </span>
-      <span className="grid w-full items-start gap-1" style={{ gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)" }} data-testid="today-matchup-teams">
-        <HeroTeam name={line.myName} shown="You" avatar={line.myAvatar} record={line.myRecord} rosterId={matchup?.my_team?.roster_id ?? null} ownerName={matchup?.my_team?.owner_name} leagueId={leagueId} leagueName={leagueName} you />
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-controls={bodyId}
-          aria-label={[ring.kicker, ring.scoreLine, ring.winLabel, ring.chip?.label].filter(Boolean).join(". ")}
-          data-testid="today-matchup-toggle"
-          className="flex shrink-0 flex-col items-center gap-2 pt-1 text-center"
-          style={{ color: "inherit", minHeight: "var(--touch-target-min)" }}
-        >
-          {ring.mine != null ? (
-            <span className="flex items-baseline gap-2 tabular-nums max-[359px]:gap-1" data-testid="today-matchup-score">
-              <TickNumber value={Number(ring.mine)} className="hero-numeral text-2xl font-bold leading-none max-[359px]:text-title-sm min-[420px]:text-3xl" />
-              <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }}>vs</span>
-              <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-bold leading-none max-[359px]:text-title-sm min-[420px]:text-3xl" />
-            </span>
-          ) : (
-            <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">{ring.beforeKickoff ? "Games have not started" : "Score not available yet"}</span>
-          )}
-          {ring.winLabel ? <ToneBadge label={ring.winLabel} display={ring.pct != null ? <><TickNumber value={ring.pct} decimals={0} />{"% to win"}</> : undefined} color={color} testId="today-matchup-win" /> : <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Win chance not modeled</span>}
-          <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-up" : "chevron-down"} size="sm" /></span>
-        </button>
-        <HeroTeam name={line.opponentName} shown={line.opponentName} avatar={line.opponentAvatar} record={line.opponentRecord} rosterId={matchup?.opponent?.roster_id ?? null} ownerName={matchup?.opponent?.owner_name} leagueId={leagueId} leagueName={leagueName} />
-      </span>
-      <span className="block w-full overflow-hidden lg:hidden" style={{ height: 6, borderRadius: "var(--radius-pill)", background: "var(--color-surface-raised)" }} role="img" aria-label={ring.pct != null ? `Win chance ${ring.pct}%` : "Win chance not modeled"} data-testid="today-matchup-bar" data-pct={ring.pct ?? ""}>
-        {ring.pct != null ? <span className="block h-full" style={{ width: `${Math.max(2, Math.min(100, ring.pct))}%`, borderRadius: "var(--radius-pill)", background: color }} /> : null}
-      </span>
+      <ScoreCard
+        view={view}
+        mine={sideOf({ name: line.myName, shown: "You", avatar: line.myAvatar, record: line.myRecord, rosterId: matchup?.my_team?.roster_id ?? null, ownerName: matchup?.my_team?.owner_name, leagueId, leagueName, you: true })}
+        theirs={sideOf({ name: line.opponentName, shown: line.opponentName, avatar: line.opponentAvatar, record: line.opponentRecord, rosterId: matchup?.opponent?.roster_id ?? null, ownerName: matchup?.opponent?.owner_name, leagueId, leagueName })}
+        emptyText={ring.beforeKickoff ? "Games have not started" : "Score not available yet"}
+        noWinText="Win chance not modeled"
+        expanded={open}
+        onToggle={() => setOpen((v) => !v)}
+        controls={bodyId}
+        ids={{ root: "today-matchup-card", mine: "today-matchup-me", theirs: "today-matchup-opponent", score: "today-matchup-score", oppScore: "today-matchup-opp-score", bar: "today-matchup-bar", win: "today-matchup-win", toggle: "today-matchup-toggle", week: "today-matchup-kicker", status: "today-matchup-status" }}
+      />
       {move ? (
         <Link href={move.href} aria-label={`Best move: ${move.text}. Open the lineup`} className="flex items-center gap-2 text-sm lg:hidden" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)", textDecoration: "none" }} data-testid="today-matchup-move">
           <span className="min-w-0 flex-1">
@@ -98,21 +70,6 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
       ) : move === null ? (
         <span className="flex items-center text-sm lg:hidden" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-muted)" }} data-testid="today-matchup-nomove">
           No better lineup move right now
-        </span>
-      ) : null}
-      {/* Desktop (1024+): the model's two projected totals on one bar, and the best move as a strip with its action. No time series
-          exists for the win chance (the matchup read is a single point in time), so nothing is drawn as a trend. */}
-      {split != null ? (
-        <span className="today-hero-desktop flex-col gap-1" data-testid="today-matchup-range">
-          <span className="flex items-center justify-between text-caption font-bold tabular-nums" style={{ color: "var(--color-text-secondary)" }}>
-            <span>You {ring.mine}</span>
-            <span style={{ color: "var(--color-text-muted)" }}>{ring.scoreCaption ?? "projected"}</span>
-            <span>{ring.theirs} {line.opponentName}</span>
-          </span>
-          <span className="relative block w-full" style={{ height: 8, borderRadius: "var(--radius-pill)", background: "var(--color-surface-raised)", overflow: "hidden" }} role="img" aria-label={`${ring.scoreCaption ?? "projected"} ${ring.mine} to ${ring.theirs}`} data-testid="today-matchup-range-bar" data-split={Math.round(split)}>
-            <span className="block h-full" style={{ width: `${split}%`, borderRadius: "var(--radius-pill)", background: color, opacity: 0.85 }} />
-            <span aria-hidden="true" className="absolute top-0 h-full" style={{ left: "50%", width: 2, background: "var(--color-text-muted)", opacity: 0.6 }} />
-          </span>
         </span>
       ) : null}
       {move ? (

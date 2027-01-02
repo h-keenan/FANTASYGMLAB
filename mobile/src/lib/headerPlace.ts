@@ -166,7 +166,7 @@ export function placeBarTabs(place: Place, _opts: BarOptions = {}): BottomTab[] 
       ];
     case "all":
       return [
-        { key: "home", label: "Leagues", glyph: "home" },
+        { key: "home", label: "Leagues", glyph: "leagues" },
         { key: "moves", label: "Moves", glyph: "moves" },
         { key: "news", label: "News", glyph: "news" },
         { key: "more", label: "More", glyph: "more" },

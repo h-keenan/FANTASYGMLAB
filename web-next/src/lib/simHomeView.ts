@@ -170,6 +170,19 @@ export interface SimThisWeekModel {
   oppLine: string;
   /** The label next to the faces. */
   facesLabel: string;
+  /** The two big scores of the shared score card (lib/scoreCard.ts): projections in a simulated game, points so far in a real league; null with none (never a made-up 0.0). */
+  youScore: number | null;
+  oppScore: number | null;
+  scoreBasis: "projected" | "live";
+  /** "3-6" under each team name; null when the league has none yet. */
+  youRecord: string | null;
+  oppRecord: string | null;
+}
+
+/** The points so far as a number (null until one game has a score). */
+function pointsSoFar(players: ReadonlyArray<{ points?: number | null } | null>): number | null {
+  const got = players.map((p) => p?.points).filter((n): n is number => typeof n === "number");
+  return got.length === 0 ? null : got.reduce((a, b) => a + b, 0);
 }
 
 /** "Not played yet" until a game is final, then the provisional total (an opponent's side counts only the players whose game has started). */
@@ -206,6 +219,11 @@ export function simThisWeekModel(home: Pick<SimHomeResponse, "matchup" | "standi
     youLine: projections ? `proj ${simProjectionText(m.you_projection)}` : simPointsSoFar(m.rows.map((r) => r.you)),
     oppLine: projections ? `proj ${simProjectionText(m.opp_projection)}` : simPointsSoFar(m.rows.map((r) => r.opp)),
     facesLabel: projections ? `Your top ${starters.length} projected starters` : `Your ${starters.length === 1 ? "starter" : "starters"}`,
+    youScore: projections ? (m.you_projection ?? null) : pointsSoFar(m.rows.map((r) => r.you)),
+    oppScore: projections ? (m.opp_projection ?? null) : pointsSoFar(m.rows.map((r) => r.opp)),
+    scoreBasis: projections ? "projected" : "live",
+    youRecord: m.you_record ? simFmtRecord(m.you_record) : null,
+    oppRecord: opp?.record ? simFmtRecord(opp.record) : null,
   };
 }
 

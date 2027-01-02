@@ -75,7 +75,7 @@ test('where the footer is drawn', () => {
 test('outside a league the bar is "All your leagues": Leagues, Moves, News, More, going to the app\'s matching pages', () => {
   const tabs = footerTabs(false);
   // web-next/src/lib/shellNav.ts shellTabs, no league
-  assert.deepEqual(tabs.map((t) => [t.key, t.label, t.glyph]), [['home', 'Leagues', 'home'], ['moves', 'Moves', 'moves'], ['news', 'News', 'news'], ['more', 'More', 'more']]);
+  assert.deepEqual(tabs.map((t) => [t.key, t.label, t.glyph]), [['home', 'Leagues', 'leagues'], ['moves', 'Moves', 'moves'], ['news', 'News', 'news'], ['more', 'More', 'more']]);
   assert.deepEqual([footerOutsideTarget('home'), footerOutsideTarget('moves'), footerOutsideTarget('news')], [{ name: 'Home' }, { name: 'Moves' }, { name: 'News' }]);
   assert.equal(footerOutsideTarget('more'), null);
   assert.equal(footerOutsideTarget('sim'), null);

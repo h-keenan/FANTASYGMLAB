@@ -145,11 +145,11 @@ describe("SimGameContent", () => {
     expect(within(hero).getByText("#2 of 2")).toBeInTheDocument();
     expect(within(hero).getByText("In +1")).toBeInTheDocument();
     const week = screen.getByTestId("sim-this-week");
-    expect(within(week).getByTestId("sim-this-week-win")).toHaveTextContent("62% win");
+    expect(within(week).getByTestId("sim-this-week-win")).toHaveTextContent("62% to win");
     expect(within(week).getByTestId("sim-this-week-faces")).toBeInTheDocument();
     // The Matchup button opens the head to head (lineups, projections) in a sheet.
     fireEvent.click(within(week).getByRole("button", { name: "Matchup" }));
-    expect(await screen.findByTestId("sim-matchup-hero")).toHaveTextContent("Projected points");
+    expect(await screen.findByTestId("sim-matchup-hero")).toHaveTextContent("Projected");
     expect(screen.getByRole("list", { name: "Lineups head to head" }).querySelectorAll("li")).toHaveLength(2);
     expect(screen.getByText("Otis Opp")).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });

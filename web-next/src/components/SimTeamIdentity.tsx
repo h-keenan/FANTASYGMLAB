@@ -12,6 +12,11 @@ export function SimTeamLogo({ name, size = "row", label = false }: { name: strin
   return <SimCrest name={name} size={SIM_TEAM_SIZES[size]} label={label} />;
 }
 
+/** The crest at the score card's own pixel size (48, or 44 on a narrow phone): the score card fixes that size, not the slot table. */
+export function SimScoreCrest({ name, size }: { name: string; size: number }) {
+  return <SimCrest name={name} size={size} />;
+}
+
 /**
  * THE way a Fantasy Sim team is shown: logo + name. The name is never ellipsized and never cut mid-word: it walks the fit ladder
  * (full name, wrapped to two balanced lines, one font step smaller; lib/simTeamIdentity.ts). `stacked` puts the logo above a
